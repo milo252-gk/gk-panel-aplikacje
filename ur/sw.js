@@ -10,7 +10,7 @@
    TA LISTA MUSI WYMIENIAĆ KAŻDY PLIK Z web/ (pilnuje tego test). Pominięty plik
    działa przy sieci, a bez niej aplikacja nie wstaje wcale.                    */
 
-const WERSJA = 'ur-dfb75a34c974';
+const WERSJA = 'ur-fd775b4806a6';
 
 // Dotknięcie powiadomienia (np. awaria → #awaria/<id>) obsługuje wspólny hala-push-sw.js, jak w GK Produkcja i KJ — UR miało
 // własną kopię tej samej obsługi (audyt 2026-11-30).
@@ -27,7 +27,7 @@ const ZASOBY = [
   './', './index.html', './ur.css', './ur.js', './widok.js',
   './awarie.js', './przeglady.js', './kpi.js', './plan.js', './instrukcja.html',
   './manifest.webmanifest', './ikona.svg', './ikona-192.png', './ikona-512.png', './ikona-maskable-512.png', './apple-touch-icon.png',
-  '../wspolne/hala.js', '../wspolne/motyw.js', '../wspolne/aktualizacja.js', '../wspolne/konto.js', '../wspolne/eksport.js', '../wspolne/miary.js', '../wspolne/wyniki.js', '../wspolne/hala-push-sw.js', '../wspolne/hala-sync-sw.js', '../wspolne/hala-siec-sw.js', '../wspolne/kolejka-ui.js', '../wspolne/palec.js', '../wspolne/zlecenia.js', '../wspolne/gk-dzwieki.js', '../wspolne/gk-ikony.js', '../wspolne/reakcje.js', '../wspolne/okna-x.js', '../wspolne/dzialania.js', '../wspolne/naglowek.js', '../wspolne/urlopy.js', '../wspolne/hala.css', '../wspolne/logo-gkf.png', '../wspolne/skaner.js',
+  '../wspolne/hala.js', '../wspolne/motyw.js', '../wspolne/aktualizacja.js', '../wspolne/konto.js', '../wspolne/eksport.js', '../wspolne/miary.js', '../wspolne/wyniki.js', '../wspolne/hala-push-sw.js', '../wspolne/hala-sync-sw.js', '../wspolne/hala-siec-sw.js', '../wspolne/kolejka-ui.js', '../wspolne/palec.js', '../wspolne/zlecenia.js', '../wspolne/gk-dzwieki.js', '../wspolne/gk-ikony.js', '../wspolne/reakcje.js', '../wspolne/okna-x.js', '../wspolne/dzialania.js', '../wspolne/naglowek.js', '../wspolne/urlopy.js', '../wspolne/hala.css', '../wspolne/logo-gkf.png', '../wspolne/skaner.js', '../wspolne/rdzen.js',
   '../wspolne/skaner-zxing.js',          // zapasowy dekoder (iPhone) — bez sieci też musi czytać kody
 ];
 

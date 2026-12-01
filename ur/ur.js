@@ -10,16 +10,31 @@
 (function (global) {
   'use strict';
 
+  /* Komunikat, zdjęcia (aparat, miniatury, podgląd), „Nie wysłane”, pasek połączenia, skaner i nagłówek są we wspólnym
+     ../wspolne/rdzen.js (HalaRdzen, etap 2 nocy 30.11/1.12 — ten sam kod co w KJ). Service worker kładzie pliki do pamięci
+     przez Promise.allSettled, więc telefon może go nie mieć (pobranie nie udało się przy aktualizacji). Wtedy zamiast pustego
+     ekranu mówimy, co zrobić. */
+  if (!global.HalaRdzen) {
+    console.error('GK Utrzymanie Ruchu: brak ../wspolne/rdzen.js (HalaRdzen) — aplikacja nie wystartuje bez niego.');
+    const pokaz = () => {
+      document.body.innerHTML = `<p class="blad" style="padding:20px">Aplikacja nie wczytała się do końca — w telefonie brakuje części nowej wersji.
+        Odśwież aplikację, gdy będzie internet.</p><p style="padding:0 20px"><button type="button" class="glowny" id="odswiez-aplikacje">Odśwież</button></p>`;
+      document.getElementById('odswiez-aplikacje').addEventListener('click', () => location.reload());
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pokaz); else pokaz();
+    return;
+  }
+  const Rdzen = global.HalaRdzen;
+
   const W = global.URWidok;
   const $ = id => document.getElementById(id);
-  const esc = s => String(s === null || s === undefined ? '' : s)
-    .replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const esc = Rdzen.esc;
 
   // 30 dni: KPI z telefonu (instrukcja §5) i „zrealizowane ostatnio” w przeglądach.
   const hala = global.Hala.utworz({ aplikacja: 'ur', typy: ['awaria', 'przeglad', 'licznik_maszyny', 'zlecenie', 'zgloszenie'], dni: 30 });
 
   const UR = global.UR = { hala, W, $, esc, ekrany: {}, biezacy: null,
-    ik: (nazwa, rozmiar) => (global.GKIkony && global.GKIkony.html(nazwa, rozmiar) ? `<span class="ik">${global.GKIkony.html(nazwa, rozmiar)}</span>` : '') };   // ikona liniowa z gk-ikony.js w <span class="ik">
+    ik: Rdzen.ik };   // ikona liniowa z gk-ikony.js w <span class="ik">
 
   // ------------------------------------------------------------ kto i co może
 
@@ -40,20 +55,9 @@
 
   // ------------------------------------------------------------ komunikaty i okna
 
-  let komunikatZegar = null;
-  /* rodzaj: ok (zielony) | alarm (czerwony) | uwaga (żółty) | bez rodzaju — ciemny, informacja. Wygląd w hala.css. */
-  UR.komunikat = (tekst, rodzaj) => {
-    const k = $('komunikat');
-    k.textContent = tekst;
-    k.className = 'komunikat ' + (rodzaj || '');
-    k.hidden = false;
-    // Okno (<dialog>) leży w warstwie górnej — komunikat wchodzi nad nie jako popover (hala.css → .komunikaty).
-    const pudlo = $('komunikaty');
-    if (pudlo.showPopover) { try { pudlo.hidePopover(); } catch (e) { /* nie był otwarty */ } try { pudlo.showPopover(); } catch (e) { /* stara przeglądarka */ } }
-    clearTimeout(komunikatZegar);
-    // D64: błąd wisi 7 s jak w Panelu i Liderze — także „blad” z konto.js (wcześniej znikał po 3,5 s).
-    komunikatZegar = setTimeout(() => { k.hidden = true; }, rodzaj === 'alarm' || rodzaj === 'blad' ? 7000 : 4000);
-  };
+  /* rodzaj: ok (zielony) | alarm (czerwony) | uwaga (żółty) | bez rodzaju — ciemny, informacja; alarm i blad wiszą 7 s (D64).
+     Kod we wspólnym rdzen.js (HalaRdzen.komunikat), wygląd w hala.css. */
+  UR.komunikat = Rdzen.komunikat();
 
   /* Okno z pytaniem. przyciski: [{tekst, wartosc, glowny?, alarm?, sprawdz?(FormData)}]. Zwraca
      {wartosc, dane: FormData} klikniętego przycisku, a przy „Wstecz”/Esc — null. przy(okno) —
@@ -127,35 +131,13 @@
 
   // ------------------------------------------------------------ zdjęcia
 
-  /* Zdjęcie jednym dotknięciem: aparat → zmniejszenie → kolejka plików w telefonie.
-     Zwraca id pliku (do pola typu „pliki”) albo null. Plik jedzie do huba przed
-     zdarzeniem, które go wskazuje — pilnuje tego hala.js.                          */
-  let wyborZdjecia = null;
-  $('plik-zdjecia').addEventListener('change', async ev => {
-    const plik = ev.target.files && ev.target.files[0];
-    ev.target.value = '';
-    const r = wyborZdjecia; wyborZdjecia = null;
-    if (!r) return;
-    if (!plik) return r(null);
-    try { r(await hala.dodajPlik(plik)); }
-    catch (e) { UR.komunikat(e.message || 'Nie udało się zapisać zdjęcia. Spróbuj jeszcze raz.', 'alarm'); r(null); }
-  });
-  // Anulowanie wyboru pliku nie wysyła 'change' — bez 'cancel' obietnica wisiałaby do następnego zdjęcia.
-  $('plik-zdjecia').addEventListener('cancel', () => { const r = wyborZdjecia; wyborZdjecia = null; if (r) r(null); });
-  UR.zrobZdjecie = () => new Promise(ok => {
-    if (wyborZdjecia) wyborZdjecia(null);
-    wyborZdjecia = ok;
-    $('plik-zdjecia').click();
-  });
-
-  UR.miniatury = (ids, usuwalne) => (ids || []).map(id =>
-    `<figure class="miniatura"><img data-plik="${esc(id)}" alt="Zdjęcie">${usuwalne
-      ? `<button type="button" class="usun-zdjecie" data-usun-zdjecie="${esc(id)}" aria-label="Usuń zdjęcie">${UR.ik('zamknij', 18)}</button>` : ''}</figure>`).join('');
-  UR.wypelnijZdjecia = async kontener => {
-    for (const img of (kontener || document).querySelectorAll('img[data-plik]:not([src])')) {
-      try { img.src = await hala.adresPliku(img.dataset.plik); } catch (e) { /* bez podglądu */ }
-    }
-  };
+  /* Zdjęcie jednym dotknięciem (aparat → zmniejszenie → kolejka plików w telefonie; zwraca id pliku albo null), miniatury
+     i podgląd na cały ekran: wspólny rdzen.js (HalaRdzen.zdjecia). Słuchacze pola plik-zdjecia rejestrują się tutaj, w tym
+     samym miejscu co wcześniej. Podgląd UR woła w swoim słuchaczu pola zdjęć niżej (tylko przy zamkniętym oknie). */
+  const zdjeciaRdzen = Rdzen.zdjecia({ hala, komunikat: (t, r) => UR.komunikat(t, r), okno: o => UR.okno(o), ik: (n, r) => UR.ik(n, r) });
+  UR.zrobZdjecie = zdjeciaRdzen.zrobZdjecie;
+  UR.miniatury = zdjeciaRdzen.miniatury;
+  UR.wypelnijZdjecia = zdjeciaRdzen.wypelnijZdjecia;
 
   /* Pole zdjęć w formularzu: <div class="zdjecia" data-zdjecia="klucz"> z miniaturami i „+ Zdjęcie”.
      Ids trzyma ukryte pole (JSON), więc przechodzą przez FormData i brudnopis jak tekst.  */
@@ -169,7 +151,7 @@
     const pole = (dodaj || usun) && (dodaj || usun).closest('[data-zdjecia]');
     if (!pole) {
       const img = ev.target.closest && ev.target.closest('figure.miniatura img');
-      if (img && img.src && !$('okno').open) UR.okno({ tytul: 'Zdjęcie', tresc: `<img class="podglad-zdjecia" src="${esc(img.src)}" alt="Zdjęcie">` });
+      if (img && img.src && !$('okno').open) zdjeciaRdzen.pokazPodglad(img);      // okno „Zdjęcie” na cały ekran (rdzen.js)
       return;
     }
     const ukryte = pole.querySelector('input[type=hidden]');
@@ -190,10 +172,8 @@
 
   // ------------------------------------------------------------ skaner
 
-  UR.skanuj = async (tytul, podpowiedz) => {
-    if (!global.HalaSkaner) { UR.komunikat('Brak skanera. Odśwież aplikację.', 'alarm'); return null; }
-    return global.HalaSkaner.skanuj({ tytul, podpowiedz });
-  };
+  // HalaSkaner sprawdzany przy każdym skanie (rdzen.js, HalaRdzen.skanuj): bez niego „Brak skanera. Odśwież aplikację.”
+  UR.skanuj = Rdzen.skanuj({ komunikat: (t, r) => UR.komunikat(t, r) });
 
   /* Skan maszyny jako dowód obecności (awaria „Na miejscu”, start przeglądu). Zła maszyna
      jest odrzucana w telefonie, zanim cokolwiek pójdzie do huba. Wpisany sam kod („WT-01”) działa
@@ -385,13 +365,8 @@
     });
   };
 
-  function rysujNaglowek() {
-    const z = hala.zmianaTeraz();
-    // D64: „Poza zmianą” jak w Liderze; w nagłówku sama ikona konta (STYL-GK §3) — imię tylko w menu na komputerze.
-    $('zmiana').innerHTML = z ? `<b>${esc(z.nazwa)}</b> <span>${esc(W.godzina(z.od))}–${esc(W.godzina(z.do))}</span>` : '<span>Poza zmianą</span>';
-    $('menu-kto').textContent = hala.pracownik ? hala.pracownik.nazwa : '';   // nagłówek menu na komputerze, jak w Panelu Zarządczym SP
-    $('menu-rola').textContent = hala.pracownik ? global.Hala.nazwaRoliMenu(hala.pracownik, hala.kontrakt, 'ur') : '';   // 2026-11-23: rola pod imieniem, program stały
-  }
+  // Zmiana w nagłówku („Poza zmianą” jak w Liderze), osoba i rola w menu na komputerze — rdzen.js (HalaRdzen.naglowek).
+  const rysujNaglowek = Rdzen.naglowek({ hala, godzina: g => W.godzina(g), aplikacja: 'ur' });
 
   /* Plakietki na zakładkach: ile awarii czeka na przyjęcie i ile przeglądów jest opóźnionych. */
   function rysujPlakietki() {
@@ -491,54 +466,19 @@
 
   // ------------------------------------------------------------ pasek połączenia (KONTRAKT §9)
 
-  let kolejka = { oczekuje: 0, moje: 0, odrzucone: 0 };
-  const START = Date.now(), LASKA_MS = 5000;
-
-  function rysujPasek() {
-    const p = hala.polaczenie, pasek = $('pasek');
-    // Tuż po otwarciu strumień dopiero się łączy — bez okresu łaski każde odświeżenie mignęłoby „Brak sieci”.
-    const laska = Date.now() - START < LASKA_MS && p.online && !p.blad;
-    // D64: wspólne słowa Lidera, UR i KJ (Hala.pasekPolaczenia); tylko zapisy zalogowanej osoby (moje).
-    const w = global.Hala.pasekPolaczenia({ zalogowany: hala.zalogowany(), polaczenie: p, kolejka, laska, zadzwon: 'do lidera Utrzymania Ruchu',
-                                            komputer: !global.matchMedia('(max-width: 820px)').matches });
-    pasek.className = 'hala-polaczenie ' + w.klasa;
-    pasek.textContent = w.tekst;
-    pasek.disabled = !(kolejka.odrzucone || kolejka.plikiOdrzucone);
-  }
-  $('pasek').addEventListener('click', () => { if (kolejka.odrzucone || kolejka.plikiOdrzucone) UR.idz('odrzucone'); });
+  /* Pasek połączenia: rdzen.js (HalaRdzen.pasek) — wspólne słowa Lidera, UR i KJ (Hala.pasekPolaczenia), tylko zapisy zalogowanej
+     osoby, 5 s łaski po otwarciu (bez niej każde odświeżenie mignęłoby „Brak sieci”). Fabryka woła się tutaj, przy wczytaniu
+     skryptu jak dawniej: od tej chwili liczy się okres łaski i tu rejestruje się kliknięcie (lista „Nie wysłane”). */
+  const pasekPolaczenia = Rdzen.pasek({ hala, zadzwon: 'do lidera Utrzymania Ruchu', idz: a => UR.idz(a) });
+  const rysujPasek = pasekPolaczenia.rysuj;
+  const LASKA_MS = pasekPolaczenia.LASKA_MS;
   UR.online = () => !!hala.polaczenie.strumien || !!(hala.polaczenie.dociaganie && !hala.polaczenie.blad) || (hala.polaczenie.online && !hala.polaczenie.blad);
 
-  // „Nie wysłane” = zapisy odrzucone przez serwer (na ekranie nie „hub” — tak mówią ludzie): nic nie znika samo — człowiek czyta powód i decyduje (KONTRAKT §5.2).
-  UR.ekran('odrzucone', {
-    zakladka: 'wiecej',
-    async rysuj(el) {
-      el.innerHTML = '<h1>Nie wysłane</h1><div class="lista" id="lista-odrzuconych"><p class="pusto">Wczytuję…</p></div>';
-      const lista = await hala.odrzucone();
-      const zdjecia = await hala.odrzuconePliki();
-      $('lista-odrzuconych').innerHTML = (lista.map(o => `
-        <article class="karta">
-          <div><b>${esc(opisTypu(o.zd.typ))}</b> <span class="slaby">${esc(W.kiedy(o.zd.czas, hala.teraz()))}</span></div>
-          <p class="blad">${esc(o.powod)}</p>
-          <details><summary>Co było w zapisie</summary><pre>${esc(JSON.stringify(o.zd.dane, null, 1))}</pre></details>
-          ${global.HalaKolejkaUI.przyciskPonow(o.id)} <button type="button" data-usun-odrzucone="${esc(o.id)}">Usuń z listy</button>
-        </article>`).join('') + global.HalaKolejkaUI.zdjeciaHtml(zdjecia)) || '<p class="pusto ok">Wszystko wysłane</p>';
-    },
-    odswiez() { /* lista czyta IndexedDB — przerysowanie na każde zdarzenie migałoby */ },
-  });
-  // „Spróbuj ponownie” przy zapisie i zdjęciu (etap 3) — wspólny kolejka-ui.js; po akcji lista czyta IndexedDB od nowa.
-  global.HalaKolejkaUI.podlacz(document, hala, { odswiez: () => pokazEkran(), komunikat: (t, r) => UR.komunikat(t, r === 'ok' ? 'ok' : 'alarm') });
-  document.addEventListener('click', async ev => {
-    const b = ev.target.closest && ev.target.closest('[data-usun-odrzucone]');
-    if (!b) return;
-    if (!(await UR.potwierdz('Usunąć z listy?', 'Ten zapis nie trafił na serwer. Po usunięciu trzeba go wprowadzić jeszcze raz.', 'Usuń', true))) return;
-    await hala.usunOdrzucone(b.dataset.usunOdrzucone);
-    pokazEkran();
-  });
-
-  function opisTypu(typ) {
-    const spec = hala.kontrakt && hala.kontrakt.zdarzenia[typ];
-    return (spec && spec.opis) ? spec.opis.split(/[.—(]/)[0].trim() : typ;
-  }
+  /* „Nie wysłane” = zapisy odrzucone przez serwer: nic nie znika samo — człowiek czyta powód i decyduje (KONTRAKT §5.2).
+     Ekran, „Spróbuj ponownie” (kolejka-ui.js) i „Usuń z listy” (pyta czerwonym „Usuń”: alarm) — rdzen.js (HalaRdzen.ekranOdrzucone). */
+  UR.ekran('odrzucone', Rdzen.ekranOdrzucone({ hala, kiedy: (c, t) => W.kiedy(c, t), alarm: true,
+                                               potwierdz: (t, tr, tak, alarm) => UR.potwierdz(t, tr, tak, alarm),
+                                               pokazEkran: () => pokazEkran(), komunikat: (t, r) => UR.komunikat(t, r) }));
 
 
   // ------------------------------------------------------------ „Więcej”
@@ -565,6 +505,7 @@
   // STYL-GK §8: Plan (menu `.w-wiecej`) jest na telefonie tylko tutaj (dolny pasek: najwyżej 4 ekrany + Więcej); #plan działa jak dawniej.
   UR.ekran('wiecej', {
     rysuj(el) {
+      const kolejka = pasekPolaczenia.kolejka();
       el.innerHTML = `<h1>Więcej</h1>
         <nav class="menu">
           <a class="przycisk" href="#liczniki">Liczniki maszyn (motogodziny, cykle)</a>
@@ -589,8 +530,7 @@
   /* „Nie wysłane” nie przerysowuje się przy każdym zdarzeniu (czyta IndexedDB) — ale nowe odrzucenie, „Spróbuj ponownie” z innego
      miejsca albo opróżniona kolejka zmieniają listę: wtedy (tylko przy zmianie liczby odrzuconych) czytamy ją od nowa. */
   hala.na('kolejka', k => {
-    const zmiana = (k.odrzucone || 0) !== (kolejka.odrzucone || 0) || (k.plikiOdrzucone || 0) !== (kolejka.plikiOdrzucone || 0);
-    kolejka = k; rysujPasek();
+    const zmiana = pasekPolaczenia.ustawKolejke(k);      // zapisuje stan kolejki i rysuje pasek; true = inna liczba odrzuconych
     if (zmiana && hala.zalogowany() && UR.biezacy && UR.biezacy.nazwa === 'odrzucone') pokazEkran();
   });
   /* Opis naprawy nie może przepaść: brudnopis „Zakończ naprawę” kasujemy, gdy zdarzenie jest w kolejce,
