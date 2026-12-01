@@ -488,6 +488,9 @@ function oknoChecklisty(g) {
           b.classList.add('wybrany');
         };
       });
+      // Okno zamknięte krzyżykiem, tłem albo Escape nie woła „Anuluj” — słuchacz resize poprzedniego
+      // płótna zdejmujemy tutaj, zanim powstanie nowe (audyt 2026-11-30, F6).
+      stan._podpisPrzegladu?.rozlacz();
       stan._podpisPrzegladu = Podpis.wstawDo(tresc.querySelector('#ch-podpis'),
                                              'Podpis osoby wykonującej przegląd');
     },

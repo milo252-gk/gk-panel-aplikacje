@@ -113,8 +113,8 @@ EKRANY.zaproszenie = {
 
         <div class="wstega info">Kierowca loguje się imieniem i nazwiskiem
         (albo loginem) i swoim hasłem — tak samo jak w innych aplikacjach GK.
-        Konto zakładasz w zakładce <b>Konta</b> (albo w Panelu Zarządczym GK, gdy
-        konta przychodzą z Panelu).</div>${naGithubie ? `
+        Konto zakładasz w <b>Administracja → Pracownicy</b> (biuro: <b>Konta kierowców</b>)
+        albo w Panelu Zarządczym GK, gdy konta przychodzą z Panelu.</div>${naGithubie ? `
 
         <div class="wstega info"><b>Ten krok robi się raz na zawsze.</b>
         Ikona na ekranie telefonu prowadzi pod stały adres, więc kierowca nie

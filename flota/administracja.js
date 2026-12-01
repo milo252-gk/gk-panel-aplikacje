@@ -3,10 +3,11 @@
    Jedna pozycja menu administratora, wszędzie ta sama nazwa i ikona, a w środku zakładki-pigułki jak w Panelu
    Zarządczy GK → Administracja: Pracownicy · Kody QR · Role i uprawnienia · Ustawienia (od 2026-11-27; Czyszczenie — na ekranie Usterki).
 
-   To nowe WEJŚCIE do istniejących funkcji, nie nowe funkcje: Konta i Ustawienia rysuje ten sam kod co dotąd
-   (EKRANY.konta w konta.js, EKRANY.ustawienia w ustawienia.js — rejestr zostaje, pokazEkran przekierowuje stare
-   wejścia tutaj), kody QR to to samo okno co w „Moje konto” (oknoKodowAplikacji). Nowe jest tylko „Dane
-   i czyszczenie” (POST /api/czyszczenie): wybór konkretnych usterek i wpisów historii przeglądów do usunięcia. */
+   To nowe WEJŚCIE do istniejących funkcji, nie nowe funkcje: Pracownicy (dawne Konta) i Ustawienia rysuje ten sam
+   kod co dotąd (EKRANY.konta w konta.js, EKRANY.ustawienia w ustawienia.js — rejestr zostaje, pokazEkran przekierowuje
+   stare wejścia tutaj), kody QR to to samo okno co w „Moje konto” (oknoKodowAplikacji). Czyszczenie
+   (POST /api/czyszczenie: wybór konkretnych usterek i wpisów historii przeglądów do usunięcia) mieszka w tym pliku,
+   ale od 27.11 otwiera je przycisk na ekranie Usterki (przyciskCzyszczenia/podepnijCzyszczenie niżej). */
 
 // Przegląd UI 2026-11-27 (jak Panel i Panel Zarządczy SP, STYL-GK §8): każdy chip z ikoną liniową. Decyzje właściciela 27.11:
 // „Pracownicy” zamiast „Konta” (P11; kod części 'konta' bez zmian), bez chipu „Dane i czyszczenie” — Czyszczenie to przycisk na

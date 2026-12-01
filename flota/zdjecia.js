@@ -413,11 +413,3 @@ const Zdjecia = (() => {
     kluczSzkicu, zapiszSzkic, wczytajSzkic, skasujSzkic, pilnujSzkicu,
   };
 })();
-
-/* Dwie nazwy globalne, bo tak wołają je ekrany kierowcy i przeglądów.
-   Cała treść jest wyżej, w module — te dwie linie istnieją po to, żeby
-   wywołanie z formularza nie musiało wiedzieć, że zdjęcia mają swój moduł. */
-function zmniejszZdjecie(plik, maksBok, jakosc) { return Zdjecia.zmniejsz(plik, maksBok, jakosc); }
-function dodajZdjecia(pliki, zbior, pojemnik, wejscie, opcje) {
-  return Zdjecia.dodaj(pliki, zbior, pojemnik, wejscie, opcje);
-}

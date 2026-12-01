@@ -6,7 +6,7 @@
    API, sprobuj). Pliki ekranow nic wlasnego w tych sprawach nie robia.
    Instrukcja "jak dodac ekran" stoi na samym koncu pliku.                   */
 
-const WERSJA_SKRYPTU = 'flotex-8bec7130c36a';   // stempluje zbuduj.py
+const WERSJA_SKRYPTU = 'flotex-12ed827f7e83';   // stempluje zbuduj.py
 
 /* localStorage tylko przez te trzy funkcje.
 
@@ -607,7 +607,7 @@ function przeladujGdyWolno() {
    nadpisywało formularz, a odpowiedź — obojętnie która — zamykała wszystko.
    Kierowca kasujący jedno rozmazane zdjęcie tracił komplet ujęć.
 
-   opcje: { tak, nie, groznie, html }. Nazwy przycisków bywają ważniejsze od
+   opcje: { tak, nie, groznie } (opis zawsze jako tekst — bez wstawiania HTML). Nazwy przycisków bywają ważniejsze od
    pytania — „Zgłoś usterkę" i „Popraw licznik" mówią kierowcy przy aucie
    znacznie więcej niż „Tak" i „Nie". groznie maluje potwierdzenie na czerwono. */
 function potwierdz(pytanie, opis, opcje) {
@@ -616,7 +616,7 @@ function potwierdz(pytanie, opis, opcje) {
     const tlo = document.getElementById('pytanie-tlo');
     document.getElementById('pytanie-tytul').textContent = pytanie || 'Na pewno?';
     document.getElementById('pytanie-tresc').innerHTML =
-      opis ? `<p class="slaby">${opcje.html ? opis : escHtml(opis)}</p>`
+      opis ? `<p class="slaby">${escHtml(opis)}</p>`
            : '<p class="slaby">Na pewno?</p>';
 
     const stopka = document.getElementById('pytanie-stopka');
@@ -1328,8 +1328,6 @@ const API = {
       throw blad;
     }
     programOdpowiada();
-    // Zapis zmienia dane, które przeszukuje pole „Szukaj” — nie trzymaj ich jeszcze 30 s.
-    if (metoda !== 'GET' && typeof szukajPrzeterminuj === 'function') szukajPrzeterminuj();
     if (metoda === 'GET') zapamietajOdpowiedz(sciezka, wynik).catch(() => { /* pamięć to tylko zapas */ });
     return wynik;
   },

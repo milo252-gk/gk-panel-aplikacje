@@ -17,7 +17,7 @@
 
 :root{
   color-scheme:light;
-  --wersja-arkusza:'flotex-8bec7130c36a';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
+  --wersja-arkusza:'flotex-12ed827f7e83';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
 
   /* ---- A) BARWY MARKI -------------------------------------------------
      Wzięte wprost z firmowych znaków — próbkowane z plików logo, nie dobrane
@@ -37,10 +37,6 @@
   --mata-zdjecia:#ffffff;      /* passe-partout pod zdjęciem stanu auta */
   --logowanie-karta:#ffffff;   /* karta logowania — patrz komentarz przy .karta-logowania */
   --logowanie-zloto:#8A6A38;   /* koniec gradientu za kartą — ten sam we wszystkich aplikacjach GK */
-  /* Podgląd zdjęcia na cały ekran to ciemnia, nie okno programu: zdjęcie
-     karoserii ogląda się tak samo o świcie i w południe, a jasna zasłona
-     zjadałaby rysę na lakierze. Dlatego NIE bierze --zaslona.              */
-  --podglad-tlo:#0f0f10; --na-podgladzie:#ECEBE9;
   /* Krzyżyk „usuń" leży NA zdjęciu, a nie na powierzchni programu — zdjęcie
      bywa i białe, i czarne, więc plamka musi być ciemna w obu motywach.    */
   --nakladka:rgba(0,0,0,.72); --na-nakladce:#ffffff;
@@ -607,7 +603,6 @@ main h3{scroll-margin-top:calc(var(--gora-wys) + 12px)}
 /* Pojazd, którym kierowca ma się zająć TERAZ — obwódka, nie tylko pasek,
    bo na telefonie trzymanym w wyciągniętej ręce 5 px to za mało.            */
 .pozycja.nastepny{border-color:var(--pomarancz); box-shadow:0 0 0 2px var(--pomarancz)}
-.pozycja.nasze{background:var(--nasze-tlo)}
 
 .pozycja .numer{
   flex:none; min-width:38px; height:32px; padding:0 6px; border-radius:9px;
@@ -782,23 +777,6 @@ td.liczba,th.liczba{text-align:right; font-variant-numeric:tabular-nums; white-s
 .kadr.brak.wymagany .mata{border-color:var(--czerwony); color:var(--czerwony)}
 .kadr.brak.wymagany .etykieta{color:var(--czerwony)}
 
-/* Podgląd na cały ekran — biuro ogląda rysę, a nie miniaturę 150 px.
-   Warstwa 1090: nad oknem z formularzem (1080), pod pytaniem „na pewno?"
-   (1100), żeby dało się otworzyć zdjęcie z otwartej karty protokołu.        */
-.podglad-tlo{position:fixed; inset:0; z-index:1090; background:var(--podglad-tlo);
-             display:flex; align-items:center; justify-content:center; flex-direction:column;
-             padding:calc(12px + env(safe-area-inset-top)) 12px
-                     calc(12px + env(safe-area-inset-bottom))}
-.podglad-tlo img{max-width:100%; max-height:100%; object-fit:contain; display:block;
-                 background:var(--mata-zdjecia); border-radius:8px}
-.podglad-opis{color:var(--na-podgladzie); font-size:14px; font-weight:600; margin-top:10px;
-              text-align:center}
-/* Zamknięcie w prawym górnym rogu ma 52 px i własną plamkę — pod nim jest
-   raz jasne niebo ze zdjęcia, raz ciemny podwozie.                          */
-.podglad-zamknij{position:absolute; top:calc(8px + env(safe-area-inset-top)); right:10px;
-                 width:52px; height:52px; min-height:52px; padding:0; border:0;
-                 border-radius:50%; background:var(--nakladka); color:var(--na-nakladce);
-                 font-size:22px; line-height:1}
 
 /* ------------------------------------------------ galeria zdjęć usterki */
 .galeria{display:flex; flex-wrap:wrap; gap:10px; margin-top:8px}
@@ -1140,6 +1118,10 @@ a.chip{display:inline-flex; align-items:center; text-decoration:none}
   justify-content:center; gap:8px; width:100%; min-height:36px; max-height:40px; padding:4px 12px; border:0;
   border-bottom:2px solid var(--zolty); border-radius:0; background:var(--zolty-tlo); color:var(--tekst);
   font-size:14px; font-weight:700; line-height:1.2; text-align:center; cursor:pointer}
+/* Dzwonek 44 px (decyzja właściciela, jak w Trasach): pasek ma 36–40 px wysokości, a pole dotyku powiększa
+   niewidoczny ::after o 4 px w górę i w dół — wygląd bez zmian. Bez position:relative: pasek jest sticky, a to
+   już wyznacza miejsce dla ::after. Nagłówek (.gora, z-index 1040) leży wyżej, więc jego przyciski zostają klikalne. */
+.baner-dzwieku::after{content:''; position:absolute; inset:-4px 0}
 .baner-dzwieku .ik{margin-right:0}
 .baner-dzwieku .baner-dzwieku-wlacz{flex:none; padding:2px 12px; border:1px solid var(--zolty); border-radius:8px; font-size:13px}
 .baner-dzwieku[hidden]{display:none}

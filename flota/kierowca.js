@@ -386,7 +386,8 @@ const MAKS_ZDJEC_USTERKI = 6;
 
 function podepnijZgloszenieUsterki(tresc, zdjecia) {
   const pojemnik = tresc.querySelector('#u-miniatury');
-  // Decyzja właściciela 26.11: do 6 zdjęć przy zgłoszeniu (program przyjmuje do 12 w paczce — MAKS_ZDJEC we flotex.py).
+  // Decyzja właściciela 26.11: do 6 zdjęć przy zgłoszeniu (program bierze tyle samo — MAKS_ZDJEC_USTERKI we flotex.py;
+  // nadmiar ze starej aplikacji pomija i zapisuje w dzienniku).
   const opcje = { maks: MAKS_ZDJEC_USTERKI, nazwa: 'Usterka' };
   ['#u-aparat', '#u-galeria'].forEach(sel => {
     const we = tresc.querySelector(sel);

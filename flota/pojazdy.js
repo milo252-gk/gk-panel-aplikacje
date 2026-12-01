@@ -451,9 +451,8 @@ function szukajZapomnij() {
   if (szukajWyczysc) szukajWyczysc();
 }
 
-/* Po zapisie nic nie trzeba unieważniać: każde szukanie pyta program o stan bieżący. Funkcja zostaje, bo woła ją
-   API.zadanie() po każdym zapisie (miejsce na przyszłą pamięć wyników). */
-function szukajPrzeterminuj() { /* szukanie bez własnej pamięci — zawsze świeże */ }
+/* Po zapisie nic nie trzeba unieważniać: szukanie nie ma własnej pamięci, każde pyta program o stan bieżący
+   (dawna pusta szukajPrzeterminuj() usunięta w audycie 2026-11-30). */
 
 /* Mapowanie wierszy list na wyniki {rodzaj, id, pojazd, tytul, opis} — bez filtrowania (to robi program). */
 function szukajMapuj(dane) {
