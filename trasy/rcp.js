@@ -13,7 +13,7 @@ EKRANY.rcp = {
   async rysuj(pole) {
     // ------------------------------------------------------------ czyste funkcje (kopia W.rcp* z Panelu)
     const UWAGI = { brak_wyjscia: 'Brak wyjścia', wyjscie_bez_wejscia: 'Wyjście bez wejścia', podwojne_wejscie: 'Podwójne wejście',
-                    za_dluga_doba: 'Doba dłuższa niż 13 h', odpoczynek_dobowy_ponizej_11h: 'Odpoczynek krótszy niż 11 h',
+                    za_dluga_doba: 'Doba dłuższa niż 13 h',
                     poza_grafikiem: 'Poza grafikiem', brak_odbic_w_grafiku: 'Brak odbić w grafiku' };
     const FILTRY = [['do_zatwierdzenia', 'Do zatwierdzenia'], ['z_uwagami', 'Z uwagami'], ['spoznienia', 'Spóźnienia'],
                     ['zatwierdzone', 'Zatwierdzone'], ['wszystkie', 'Wszystkie']];
@@ -249,7 +249,10 @@ EKRANY.rcp = {
       const wstecz = przycisk('Poprzedni', 'maly', 'tydzien-wstecz'); wstecz.insertAdjacentHTML('afterbegin', ikonka('strzalka-lewo', 14));
       const dalej = przycisk('Następny', 'maly', 'tydzien-dalej'); dalej.insertAdjacentHTML('beforeend', ikonka('strzalka-prawo', 14));
       pasek.append(wstecz, el('b', '', poPolsku(S.tydzien) + ' – ' + poPolsku(dni[6])), dalej, przycisk('Kopiuj ten tydzień na następny', 'maly', 'kopiuj-tydzien'));
-      const wiersze_ = osoby.map(p => [el('th', '', p.nazwa, { scope: 'row' })].concat(dni.map(d => {
+      // Własne godziny pracy osoby (np. 7:00–15:00) — przy nazwisku widać, od czego liczy się spóźnienie; ustawia je formularz niżej (rysujGodziny).
+      const godziny = g.godziny || {};
+      const opisGodzin = id => (godziny[id] ? ' · godziny ' + [godziny[id].od, godziny[id].do].map(t => String(t).replace(/^0(\d)/, '$1')).join('–') : '');
+      const wiersze_ = osoby.map(p => [el('th', '', p.nazwa + opisGodzin(p.id), { scope: 'row' })].concat(dni.map(d => {
         const td = el('td');
         const s = el('select', '', '', { 'data-grafik': '', 'data-pracownik': p.id, 'data-dzien': d, 'aria-label': p.nazwa + ' ' + d });
         s.appendChild(el('option', '', '—', { value: '' }));
@@ -265,6 +268,38 @@ EKRANY.rcp = {
         el('p', 'slaby', 'Zmiany zaczynają się: ' + Object.keys(g.zmiany || {}).map(k => k + ' o ' + String(g.zmiany[k].od || '').replace(/^0/, '')).join(', ') + ' — odbicie po starcie zmiany to spóźnienie. Bez planu zmianę podpowiada godzina wejścia. Breloki przypisujesz w części „Breloki”; tu pojawiają się osoby z brelokiem.'),
         osoby.length ? tabela(['Osoba'].concat(dni.map((d, i) => dniTyg[i] + ' ' + d.slice(8) + '.' + d.slice(5, 7))), wiersze_)
                      : el('div', 'karta', 'Brak osób z brelokiem — przypisz je w części „Breloki”.'));
+      rysujGodziny(godziny);
+    }
+
+    // Własne godziny pracy (właściciel 2026-11-30: „także w Trasach — tylko administratorzy”) — to samo co Panel → RCP → Grafik.
+    function rysujGodziny(godziny) {
+      const opis = g => [g.od, g.do].map(t => String(t).replace(/^0(\d)/, '$1')).join('–');
+      const nazwa = id => (S.osoby.find(p => p.id === id) || { nazwa: id }).nazwa;
+      const maja = Object.keys(godziny).sort((a, b) => String(nazwa(a)).localeCompare(String(nazwa(b)), 'pl'));
+      tresc.append(el('h3', '', 'Własne godziny pracy · ' + maja.length),
+        el('p', 'slaby', 'Dla osoby, która pracuje w innych godzinach niż zmiana, np. 7:00–15:00. Spóźnienie i braki odbić liczą się od jej godzin w dni, gdy jest na tej zmianie albo nie ma planu. Gdy wyjątkowo pracuje na innej zmianie, wpisz ją w grafiku. Zmiana przelicza też niezatwierdzone dni wstecz.'));
+      const f = el('form', 'rcp-godziny-formularz', '', { autocomplete: 'off' });
+      const wybor = el('select', '', '', { name: 'pracownik', required: 'required' });
+      wybor.appendChild(el('option', '', '— wybierz —', { value: '' }));
+      for (const p of S.osoby) wybor.appendChild(el('option', '', p.nazwa, { value: p.id }));
+      const od = el('input', '', '', { type: 'time', name: 'od', required: 'required' });
+      const dd = el('input', '', '', { type: 'time', name: 'do', required: 'required' });
+      for (const [t, c] of [['Osoba', wybor], ['Od', od], ['Do', dd]]) { const l = el('label', '', t); l.appendChild(c); f.appendChild(l); }
+      f.appendChild(el('button', 'glowny', 'Zapisz godziny', { type: 'submit' }));
+      f.addEventListener('submit', async ev => {
+        ev.preventDefault();
+        try { const w = await api.post('godziny', { pracownik: wybor.value, od: od.value, do: dd.value }); komunikat('Godziny zapisane: ' + opis(w.godziny), 'ok'); await wczytaj(); }
+        catch (e) { komunikat(komunikatBledu(e), 'blad'); }
+      });
+      tresc.appendChild(f);
+      if (!maja.length) tresc.appendChild(el('div', 'karta', 'Wszyscy pracują w godzinach zmian.'));
+      for (const id of maja) {
+        const a = el('article', 'karta', '', { 'data-pracownik': id });
+        const gora = el('div', 'karta-gora');
+        const o = el('div'); o.append(el('h3', '', nazwa(id)), el('div', 'slaby', opis(godziny[id])));
+        gora.append(o, przycisk('Wróć do godzin zmian', 'maly', 'godziny-usun'));
+        a.appendChild(gora); tresc.appendChild(a);
+      }
     }
 
     // ------------------------------------------------------------ widok „Breloki”
@@ -382,6 +417,10 @@ EKRANY.rcp = {
         case 'odepnij':
           if (await potwierdz('Odpiąć brelok?', 'Osoba nie będzie mogła odbijać się tym brelokiem, aż przypiszesz nowy.', { tak: 'Odepnij', nie: 'Nie' }))
             await wykonaj(() => api.post('karty', { pracownik, odepnij: true }), 'Brelok odpięty');
+          break;
+        case 'godziny-usun':
+          if (await potwierdz('Wrócić do godzin zmian?', 'Spóźnienia tej osoby będą liczone od startu zmiany.', { tak: 'Wróć', nie: 'Nie' }))
+            await wykonaj(() => api.post('godziny', { pracownik, od: '', do: '' }), 'Osoba wróciła do godzin zmian');
           break;
         case 'tydzien-wstecz': S.tydzien = dodajDni(S.tydzien, -7); await wczytaj(); break;
         case 'tydzien-dalej': S.tydzien = dodajDni(S.tydzien, 7); await wczytaj(); break;

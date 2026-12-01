@@ -278,7 +278,7 @@ EKRANY.zaladunek = {
               ${zrobione ? `<span class="dopisek">${zle
                   ? (ikonka('ostrzezenie') + 'numer nie zgadza się z zamówieniem')
                   : (ikonka('raporty') + 'numer ') + escHtml(p.numer_kierowcy || '') + ' — zgodny'}</span>` : ''}
-              ${p.z_dnia ? `<span class="dopisek">${ikonka('zegar')}zaległe z ${escHtml(p.z_dnia)}</span>` : ''}
+              ${p.z_dnia ? `<span class="dopisek">${ikonka('zegar')}zaległe z ${escHtml(polskaData(p.z_dnia))}</span>` : ''}
             </span>
           </button>`;
         }).join('')}
@@ -300,7 +300,7 @@ EKRANY.zaladunek = {
 function oknoZaladunku(p, trasa, odswiez) {
   const zdjecia = [];
   okno({
-    tytul: escHtml(p.klient_nazwa),
+    tytul: p.klient_nazwa,              // tytuł idzie przez textContent — bez escHtml (inaczej „&amp;” w nazwie)
     tresc: `
       <p class="male slaby">${escHtml(p.towar || 'towar nieokreślony')}</p>
       ${p.zaladowano_o ? `<div class="wstega ${p.zaladunek_zgodny ? 'ok' : 'blad'}">

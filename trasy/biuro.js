@@ -58,7 +58,6 @@ EKRANY.pulpit = {
       ${p.nieudane.length ? `
         <h2 style="margin-top:20px" id="p-nieudane">Nieudane dostawy — do decyzji</h2>
         ${nieudaneWidoczne.length < p.nieudane.length ? `<p class="male slaby" style="margin:0 0 6px">Filtry ukrywają ${p.nieudane.length - nieudaneWidoczne.length} z ${p.nieudane.length}.</p>` : ''}
-        ${nieudaneWidoczne.length ? '' : '<span id="p-nieudane-karta" hidden></span>'}
         <div class="karta" id="p-nieudane-karta"${nieudaneWidoczne.length ? '' : ' hidden'}>
           ${nieudaneWidoczne.map(n => `<div style="padding:9px 0;border-bottom:1px solid var(--ramka)" data-nieudany="${n.id}">
               <b>${escHtml(n.klient_nazwa)}</b>
@@ -665,10 +664,10 @@ function podepnijPrzelacznikWidokuTras(pole, data) {
   if (kalendarz) kalendarz.onclick = () => pokazEkran('miesiac', { miesiac: String(data).slice(0, 7) });
 }
 
-/* Filtr „Auto” w widoku dnia i tygodnia (właściciel 2026-11-17: zobaczyć i filtrować zlecenia, które realizowało dane auto).
-   Wybór pamiętany na tym urządzeniu pod nowym kluczem 'filtr_auta' (id auta albo pusty = wszystkie). Filtruje po stronie
-   przeglądarki to, co już pobrano — bez zmiany endpointów. Lista auta = wszystkie aktywne auta (gdy API ich nie poda,
-   to te, które występują w pobranych trasach). */
+/* Lista aut do filtra „Auto” w widokach tras (właściciel 2026-11-17). Sam filtr (wybór, „Bez auta”, pamięć osoby) robi wspólny
+   blok Filtry niżej (FILTRY_POLA, klucz „filtry-trasy-<id>”); stąd bierze tylko `opcje`: [id, nazwa] wszystkich aktywnych aut
+   (gdy API ich nie poda — te, które występują w pobranych trasach). Dawny osobny selektor z kluczem „filtr_auta” zniknął
+   (audyt 2026-11-30, martwy kod); klucza nie kasujemy — czytajFiltry dalej bierze z niego podpowiedź dla nowej osoby. */
 let _autaDoFiltra = null;   // lista aut z API na czas sesji strony; kasowana po zapisie auta (D5)
 async function filtrAutaTras(trasy) {
   let auta = _autaDoFiltra;
@@ -678,30 +677,11 @@ async function filtrAutaTras(trasy) {
   const mapa = new Map();
   (Array.isArray(auta) ? auta : []).forEach(a => { if (a && a.id != null && a.aktywny !== 0 && a.aktywny !== false) mapa.set(String(a.id), a.nazwa || a.rejestracja || ('Auto ' + a.id)); });
   trasy.forEach(t => { if (t.pojazd && !mapa.has(String(t.pojazd))) mapa.set(String(t.pojazd), t.pojazd_nazwa || ('Auto ' + t.pojazd)); });
-  let wybrane = String(Pamiec.czytaj('filtr_auta') || '');
-  if (wybrane && wybrane !== '-' && !mapa.has(wybrane)) wybrane = '';   // '-' = „Bez auta”, nie ma go na liście aut
   const opcje = [...mapa.entries()].sort((a, b) => {
     const m = n => { const i = KOLEJNOSC_AUT.indexOf(String(n).trim().toLowerCase()); return i < 0 ? 100 : i; };
     return m(a[1]) - m(b[1]) || a[1].localeCompare(b[1], 'pl');
   });
-  return {
-    opcje,
-    wybrane,
-    nazwa: wybrane === '-' ? 'bez auta' : (mapa.get(wybrane) || ''),
-    html: opcje.length ? `<label${wybrane ? ' class="filtr-aktywny"' : ''}>Auto<select id="t-filtr-auta">
-        <option value="">Wszystkie auta</option>
-        ${opcje.map(([id, nazwa]) => `<option value="${escHtml(id)}"${id === wybrane ? ' selected' : ''}>${escHtml(nazwa)}</option>`).join('')}
-        <option value="-"${wybrane === '-' ? ' selected' : ''}>Bez auta</option>
-      </select></label>${wybrane ? '<button type="button" class="maly" data-filtr-wszystkie>Pokaż wszystkie auta</button>' : ''}` : '',
-    zastosuj: lista => !wybrane ? lista
-      : lista.filter(t => wybrane === '-' ? !t.pojazd : String(t.pojazd || '') === wybrane),
-    podepnij(pole, odswiez) {
-      const s = pole.querySelector('#t-filtr-auta');
-      if (s) s.onchange = () => { Pamiec.zapisz('filtr_auta', s.value); odswiez(); };
-      pole.querySelectorAll('[data-filtr-wszystkie]').forEach(b =>
-        b.onclick = () => { Pamiec.zapisz('filtr_auta', ''); odswiez(); });
-    },
-  };
+  return { opcje };
 }
 
 /* ---------------------------------------------------------------- filtry list
@@ -1761,7 +1741,7 @@ EKRANY.trasa = {
         ${t.uwagi ? `<div class="wstega info" style="margin:10px 0 0">${ikonka('pinezka')}${escHtml(t.uwagi)}</div>` : ''}
       </div>`}
 
-      ${(t.uwagi_trasy || []).length || admin ? `<div class="karta" id="tr-uwagi">
+      ${(t.uwagi_trasy || []).length || admin ? `<div class="karta" id="tr-uwagi-trasy">
         <div class="karta-gora"><h2>Uwagi w trasie (${(t.uwagi_trasy || []).length})</h2>
           ${admin ? '<button class="maly" id="tr-uwaga-dopisz">' + ikonka('plus') + 'Dopisz uwagę</button>' : ''}
         </div>
@@ -2032,7 +2012,7 @@ function wierszPrzystanku(p, indeks, ile, admin) {
   // ostrzezenie o niezgodnym numerze byloby tu falszywym alarmem.
   const nasze = !!p.nasze;
   if (p.z_dnia) dopiski.push(('<span style="color:var(--czerwony)">' + ikonka('zegar') + 'zaległe z ')
-    + escHtml(p.z_dnia) + '</span>');
+    + escHtml(polskaData(p.z_dnia)) + '</span>');
   if (p.zaladowano_o && !nasze) {
     // Niezgodny numer to najwazniejsza informacja na tym ekranie — znaczy,
     // ze kierowca wzial spod rampy cos innego, niz mowi zamowienie.
@@ -2359,7 +2339,7 @@ function stanPunktu(t, p) {
     return ['ciezarowka', p.eta ? 'Kierowca w trasie — u klienta ok. ' + p.eta : 'Kierowca w trasie'];
   }
   if (p.zaladowano_o) return ['paczka', 'Załadowane, czeka na wyjazd'];
-  return ['zegar', 'Zaplanowane' + (t.data ? ' na ' + t.data : '')];
+  return ['zegar', 'Zaplanowane' + (t.data ? ' na ' + polskaData(t.data) : '')];
 }
 
 /* Rodzaj czynności i wymogi dla kierowcy w NASZYCH punktach. Puste = jak dotąd (zwykły postój/doładunek).
@@ -2425,7 +2405,7 @@ function osCzasuPunktu(t, p, d) {
       czas: kiedy(zrodlo.utworzono || p.utworzono) });
   }
   if (p.z_dnia) {
-    zdarzenia.push({ klasa: 'nie', tekst: 'Nadrobienie zaległości z ' + escHtml(p.z_dnia), czas: '' });
+    zdarzenia.push({ klasa: 'nie', tekst: 'Nadrobienie zaległości z ' + escHtml(polskaData(p.z_dnia)), czas: '' });
   }
   if (p.zaladowano_o) {
     zdarzenia.push({
@@ -3017,7 +2997,7 @@ EKRANY.klienci = {
           <span class="srodek">
             <span class="nazwa">${escHtml(k.nazwa)}${k.aktywny ? ''
               : (k.przeniesiony_do
-                 ? ' <span class="male slaby">— przeniesiony do naszych lokalizacji</span>'
+                 ? ' <span class="male slaby">— przeniesiony do miejsc wyjazdu</span>'
                  : ' <span class="male slaby">(ukryty)</span>')}</span>
             <span class="adres">${escHtml(adresJednymCiagiem(k)) || 'brak adresu'}</span>
             ${k.telefon || k.osoba ? `<span class="dopisek">${escHtml([k.osoba, k.telefon].filter(Boolean).join(' · '))}</span>` : ''}
@@ -3043,7 +3023,7 @@ EKRANY.klienci = {
           ${stan.ukryciKlienci.przeniesieni
             ? `<span class="slaby">— w tym ${stan.ukryciKlienci.przeniesieni}
                ${odmiana(stan.ukryciKlienci.przeniesieni, 'przeniesiony', 'przeniesione',
-                         'przeniesionych')} do naszych lokalizacji</span>` : ''}` : ''}
+                         'przeniesionych')} do miejsc wyjazdu</span>` : ''}` : ''}
       </div>
       <div id="k-lista">${rysujListe(szukaj)}</div>`;
 
@@ -3231,8 +3211,8 @@ function oknoKlienta(k) {
         <button class="maly" id="kl-geo" style="margin-top:6px">${ikonka('szukaj')}Znajdź adres na mapie</button>`}`,
     przyciski: [
       ...(nowy ? [] : [{ napis: 'Historia', klik: () => oknoHistoriiKlienta(k.id, k.nazwa) }]),
-      ...(nowy ? [] : [{ napis: 'Przenieś do lokalizacji', ikona: 'fabryka', klik: async z => {
-        if (!await potwierdz('Przenieść do naszych lokalizacji?',
+      ...(nowy ? [] : [{ napis: 'Przenieś do miejsc wyjazdu', ikona: 'fabryka', klik: async z => {
+        if (!await potwierdz('Przenieść do miejsc wyjazdu?',
           'Ten wpis przestanie być odbiorcą, a stanie się naszym miejscem, z którego '
           + 'wyjeżdżamy. Adres, telefon i uwagi idą razem z nim. Jeśli był już na jakiejś '
           + 'trasie, zostanie w historii jako ukryty klient.')) return;
@@ -3242,7 +3222,7 @@ function oknoKlienta(k) {
         komunikat(w.schowany
           ? 'Przeniesione. Stary wpis został schowany, bo trzyma go historia dostaw — '
             + 'nie ma go już na liście klientów.'
-          : 'Przeniesione do naszych lokalizacji', 'ok');
+          : 'Przeniesione do miejsc wyjazdu', 'ok');
         stan.klienci = []; await odswiezLokalizacje();
         pokazEkran('lokalizacje');
       } }]),
@@ -3845,9 +3825,9 @@ async function rysujUstawieniaBiura(pole) {
 EKRANY.ustawienia = {
   get tytul() { return jestAdministratorem() ? 'Ustawienia' : 'Ustawienia firmy'; },
   // Biuro widzi ten ekran, ale tylko trzy sekcje operacyjne (wymogi wobec tras
-  // i kierowców) — reszta zostaje administratorowi. Osobny znacznik zamiast
-  // `tylkoAdministrator`, żeby reguła dla innych ekranów się nie zmieniła.
-  dlaBiura: true,
+  // i kierowców) — reszta zostaje administratorowi (rysuj niżej). Dawny znacznik `dlaBiura`
+  // działał dokładnie jak `tylkoBiuro` (audyt 2026-11-30) — jeden znacznik zamiast dwóch.
+  tylkoBiuro: true,
   async rysuj(pole, param) {
     if (!jestAdministratorem()) { await rysujUstawieniaBiura(pole); return; }
     // Administrator ma ten ekran w Administracji → Ustawienia (pokazEkran przekierowuje stary adres).
@@ -5439,7 +5419,8 @@ async function zRyzykiemKolejki(dane, wyslij, komunikatSukcesu) {
   zajety(true);
   try {
     const w = await wyslij(dane);
-    if (komunikatSukcesu) komunikat(komunikatSukcesu, 'ok');
+    // Zapis, który czeka w komputerze (brak programu), nie jest jeszcze „Przeniesione” (audyt 2026-11-30, T4).
+    if (komunikatSukcesu) komunikat(w && w.wKolejce ? KOMUNIKAT_KOLEJKI_BIURA : komunikatSukcesu, 'ok');
     return w;
   } catch (e) {
     if (e.kod !== 428) { komunikat(poLudzku(e), 'blad'); return null; }

@@ -13,7 +13,7 @@
 
 :root{
   color-scheme:light;
-  --wersja-arkusza:'trasex-e43a8c0e5335';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
+  --wersja-arkusza:'trasex-81bc92004cc5';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
 
   /* ---- A) BARWY MARKI -------------------------------------------------
      Wzięte wprost z firmowych znaków — próbkowane z plików logo, nie dobrane
@@ -284,7 +284,6 @@ button.ikona-btn{border:0; background:none; font-size:20px; padding:0 10px; line
                  min-height:44px; min-width:44px; display:inline-flex; align-items:center;
                  justify-content:center}
 .przyciski{display:flex; gap:9px; flex-wrap:wrap}
-.przyciski.rozstaw{justify-content:space-between}
 
 /* -------------------------------------------------------------- szkielet */
 .gora{
@@ -337,7 +336,7 @@ button.ikona-btn{border:0; background:none; font-size:20px; padding:0 10px; line
 .mapa-podpowiedz{margin:0 0 8px; display:flex; flex-wrap:wrap; gap:8px; align-items:center}
 /* Cele dotyku na telefonie (ocena UX 2026-11-17, poz. 9): linki w tabelach i przyciski tekstowe co najmniej 44 px. */
 @media (max-width:820px){
-  main td a, main .link-dotyk{display:inline-flex; align-items:center; min-height:44px; padding:0 8px}
+  main td a{display:inline-flex; align-items:center; min-height:44px; padding:0 8px}
   main button.tekstowy{min-height:44px}
   main button[data-gora], main button[data-dol]{min-width:44px; min-height:44px}
   main button.maly{min-width:44px}
@@ -1128,8 +1127,6 @@ body.okno-otwarte .mapa{visibility:hidden}
 .dp-miniatura img{width:72px; height:72px; object-fit:cover; display:block}
 .dp-miniatura.dp-podpis img{width:120px; object-fit:contain}
 .dp-miniatura:hover{border-color:var(--akcent)}
-.dp-duze{text-align:center; background:var(--mata-zdjecia); border-radius:10px}
-.dp-duze img{max-width:100%; max-height:70vh; object-fit:contain}
 
 /* Powiększenie zdjęcia z „Do zatwierdzenia” / karty punktu: nakładka ponad oknem, nie zamyka karty pod spodem. */
 .dp-lightbox{position:fixed; inset:0; z-index:1200; background:rgba(0,0,0,.82); display:flex; flex-direction:column}
@@ -1141,8 +1138,8 @@ body.okno-otwarte .mapa{visibility:hidden}
 .dowody-zywo{min-height:0; padding:1px 8px; font-size:13px; vertical-align:baseline}
 
 /* RCP (D93, ekran rcp.js): pasek zakresu, formularze, wiersze dni — układ jak w Panelu Zarządczym GK → RCP. */
-.rcp-pasek,.rcp-korekta,.rcp-eksport,.rcp-karta-formularz{display:flex; flex-wrap:wrap; align-items:flex-end; gap:10px; margin:0 0 10px}
-.rcp-pasek label,.rcp-korekta label,.rcp-eksport label,.rcp-karta-formularz label{display:grid; gap:4px; font-size:13px; color:var(--tekst-slaby)}
+.rcp-pasek,.rcp-korekta,.rcp-eksport,.rcp-karta-formularz,.rcp-godziny-formularz{display:flex; flex-wrap:wrap; align-items:flex-end; gap:10px; margin:0 0 10px}
+.rcp-pasek label,.rcp-korekta label,.rcp-eksport label,.rcp-karta-formularz label,.rcp-godziny-formularz label{display:grid; gap:4px; font-size:13px; color:var(--tekst-slaby)}
 .rcp-wybor{display:flex!important; align-items:center; gap:8px}
 .rcp-wybor input[type="checkbox"]{width:20px; height:20px; min-height:0; padding:0; flex:none}
 .rcp-dzien{margin-bottom:10px}

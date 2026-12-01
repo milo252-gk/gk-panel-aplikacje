@@ -26,14 +26,14 @@ EKRANY.lokalizacje = {
         <div class="male slaby" style="flex:1">
           Miejsca, z których wyjeżdżamy. Jedno z nich jest domyślną bazą całej firmy,
           a każdemu kierowcy można przypisać własne (${jestAdministratorem() ? 'Administracja → Konta' : 'Ustawienia → Konta kierowców'}).</div>
-        <button class="glowny" id="l-nowa">+ Nowa lokalizacja</button>
+        <button class="glowny" id="l-nowa">+ Nowe miejsce wyjazdu</button>
       </div>
       ${lista.length ? lista.map(l => `
         <button class="przystanek ${l.domyslna ? 's-dostarczone' : 's-oczekuje'}"
                 data-lok="${l.id}" style="${l.aktywna ? '' : 'opacity:.55'}">
           <span class="numer">${escHtml(l.nazwa[0] || '?')}</span>
           <span class="srodek">
-            <span class="nazwa">${escHtml(l.nazwa)}${l.aktywna ? '' : ' <span class="male slaby">(ukryta)</span>'}</span>
+            <span class="nazwa">${escHtml(l.nazwa)}${l.aktywna ? '' : ' <span class="male slaby">(ukryte)</span>'}</span>
             <span class="adres">${escHtml(adresJednymCiagiem(l)) || 'brak adresu'}</span>
             ${l.godziny ? `<span class="dopisek">${ikonka('zegar')}${escHtml(l.godziny)}</span>` : ''}
           </span>
@@ -43,7 +43,7 @@ EKRANY.lokalizacje = {
           </span>
         </button>`).join('')
         : `<div class="karta"><div class="pusto"><span class="duza-ikona">${ikonka('fabryka')}</span>
-             Nie ma jeszcze żadnej lokalizacji. Dodaj magazyn, z którego wyjeżdżają auta.</div></div>`}
+             Nie ma jeszcze żadnego miejsca wyjazdu. Dodaj magazyn, z którego wyjeżdżają auta.</div></div>`}
 
       ${lista.some(l => l.lat != null) ? `<div class="karta">
         <div class="karta-gora"><h2>Na mapie</h2></div>
@@ -72,7 +72,7 @@ function oknoLokalizacji(l, administrator) {
              email: '', nip: '', godziny: '', uwagi: '', domyslna: 0, aktywna: 1 };
   okno({
     szkic: 'lokalizacja-' + (nowa ? 'nowa' : l.id),
-    tytul: nowa ? 'Nowa lokalizacja' : escHtml(l.nazwa),
+    tytul: nowa ? 'Nowe miejsce wyjazdu' : l.nazwa,       // tytuł idzie przez textContent — bez escHtml (inaczej „&amp;”)
     tresc: `
       <label>Nazwa<input id="lo-nazwa" value="${escHtml(l.nazwa)}"
              placeholder="np. Strefa Płyt Wolsztyn"></label>
@@ -95,13 +95,13 @@ function oknoLokalizacji(l, administrator) {
       <label class="plaska"><input type="checkbox" id="lo-domyslna" ${l.domyslna ? 'checked' : ''}>
         Domyślna baza wyjazdowa firmy</label>
       ${nowa ? '' : `<label class="plaska"><input type="checkbox" id="lo-aktywna"
-        ${l.aktywna ? 'checked' : ''}> Lokalizacja używana</label>`}
+        ${l.aktywna ? 'checked' : ''}> Miejsce wyjazdu używane</label>`}
       <p class="male slaby">Współrzędne program znajdzie sam po adresie. Domyślna baza jest
         punktem, od którego liczy się kilometry i czas trasy.</p>`,
     przyciski: [
       ...(nowa ? [] : [{ napis: '→ Przenieś do klientów', klik: async z => {
         if (!await potwierdz('Przenieść do kartoteki klientów?',
-          'To miejsce przestanie być naszą lokalizacją, a stanie się zwykłym odbiorcą. '
+          'To miejsce przestanie być naszym miejscem wyjazdu, a stanie się zwykłym odbiorcą. '
           + 'Adres, telefon i uwagi idą razem z nim.')) return;
         const w = await sprobuj(() => API.post(`/api/lokalizacje/${l.id}/na-klienta`));
         if (!w) return;
@@ -113,16 +113,16 @@ function oknoLokalizacji(l, administrator) {
         pokazEkran('lokalizacje');
       } }]),
       ...(!nowa && administrator ? [{ napis: 'Usuń', klasa: 'niszczacy', klik: async z => {
-        if (!await potwierdz('Usunąć lokalizację?',
+        if (!await potwierdz('Usunąć miejsce wyjazdu?',
           'Jeśli jest gdzieś użyta, zostanie tylko ukryta.')) return;
         const w = await sprobuj(() => API.del(`/api/lokalizacje/${l.id}`));
         if (!w) return;
         z();
         komunikat(w.schowana
-          ? (w.na_trasach ? `Ukryta — stoi na ${w.na_trasach} `
+          ? (w.na_trasach ? `Ukryte — stoi na ${w.na_trasach} `
               + `${odmiana(w.na_trasach, 'trasie', 'trasach', 'trasach')}, więc nie kasuję`
-              : 'Lokalizacja ukryta')
-          : 'Lokalizacja usunięta', 'ok');
+              : 'Miejsce wyjazdu ukryte')
+          : 'Miejsce wyjazdu usunięte', 'ok');
         await odswiezLokalizacje();
         pokazEkran('lokalizacje');
       } }] : []),
@@ -139,11 +139,11 @@ function oknoLokalizacji(l, administrator) {
           domyslna: document.getElementById('lo-domyslna').checked,
           aktywna: nowa ? 1 : (document.getElementById('lo-aktywna').checked ? 1 : 0),
         };
-        if (!dane.nazwa) return komunikat('Podaj nazwę lokalizacji', 'blad');
+        if (!dane.nazwa) return komunikat('Podaj nazwę miejsca wyjazdu', 'blad');
         // Edycja istniejącej lokalizacji może poczekać w komputerze; nowa — nie (numer nadaje program, ekran go potrzebuje).
         const w = await sprobuj(() => nowa ? API.post('/api/lokalizacje', dane)
           : zapisBiura('POST', '/api/lokalizacje', dane, {
-            opis: 'lokalizacja „' + dane.nazwa + '”', zrodla: ['/api/lokalizacje'],
+            opis: 'miejsce wyjazdu „' + dane.nazwa + '”', zrodla: ['/api/lokalizacje'],
             popraw: (sciezka, d) => {
               if (sciezka.split('?')[0] !== '/api/lokalizacje') return;
               wPamieci(d, l.id, x => Object.assign(x, dane, { domyslna: dane.domyslna ? 1 : 0 }));
@@ -164,8 +164,9 @@ EKRANY.zalegle = {
   tytul: 'Zaległe dostawy',
   tylkoBiuro: true,
   async rysuj(pole) {
-    const wynik = await sprobuj(() => API.get('/api/zalegle'));
-    if (!wynik) return;
+    // Wprost przez API (audyt 2026-11-30, T13): błąd łapie pokazEkran i pokazuje „Nie udało się wczytać” z „Spróbuj
+    // ponownie”. Przez sprobuj() ekran zostawał na zawsze na „Wczytuję…” z samym dymkiem.
+    const wynik = await API.get('/api/zalegle');
     // Bez tego rozwijana lista kierowców jest pusta i nadrobienie ląduje
     // na trasie bez przypisanego kierowcy — czyli u nikogo.
     await listaKierowcow();
@@ -279,8 +280,7 @@ EKRANY.odrzucone = {
   tytul: 'Odrzucone zapisy',
   tylkoBiuro: true,
   async rysuj(pole) {
-    const wynik = await sprobuj(() => API.get('/api/odrzucone'));
-    if (!wynik) return;
+    const wynik = await API.get('/api/odrzucone');       // błąd → karta „Nie udało się wczytać” (pokazEkran), T13
     const lista = wynik.odrzucone || [];
     if (!lista.length) {
       pole.innerHTML = `<div class="karta"><div class="pusto"><span class="duza-ikona">${ikonka('haczyk')}</span>
@@ -337,7 +337,7 @@ EKRANY.odrzucone = {
     pole.querySelectorAll('[data-pokaz-podglad]').forEach(b => b.onclick = () => wczytajPodglad(b.dataset.pokazPodglad));
     (async () => {
       for (const b of [...pole.querySelectorAll('[data-pokaz-podglad]')].slice(0, 6)) {
-        if (!pole.isConnected) return;
+        if (stan.ekran !== 'odrzucone') return;         // biuro przeszło na inny ekran — reszta podglądów na przycisk
         await wczytajPodglad(b.dataset.pokazPodglad);
       }
     })();

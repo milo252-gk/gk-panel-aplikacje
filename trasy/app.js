@@ -1,7 +1,7 @@
 /* Rdzen aplikacji: logowanie, przelaczanie ekranow, rozmowa z serwerem
    i wysylanie kolejki offline.                                              */
 
-const WERSJA_SKRYPTU = 'trasex-e43a8c0e5335';   // stempluje zbuduj.py
+const WERSJA_SKRYPTU = 'trasex-81bc92004cc5';   // stempluje zbuduj.py
 
 /* Pamięć przeglądarki (localStorage) — wyłącznie przez Pamiec i ZAWSZE
    z przedrostkiem „gk-trasy.”.
@@ -145,9 +145,6 @@ function poLudzku(e) {
   if (/unexpected token|json parse|json\.parse|not valid json/i.test(tekst)) {
     return 'Serwer odpowiedział czymś, czego program nie rozumie. Sprawdź adres '
       + 'albo spróbuj za chwilę.';
-  }
-  if (/indexeddb|object stores|database|transaction/i.test(tekst)) {
-    return 'Pamięć telefonu nie odpowiada. Zamknij i otwórz aplikację jeszcze raz.';
   }
   if (/insecure/i.test(tekst)) {
     return 'Przeglądarka w trybie prywatnym nie pozwala nic zapisać. Otwórz aplikację '
@@ -450,7 +447,8 @@ function zamknijOkno() {
    „gk-trasy.szkic.<id osoby>.<nazwa>” (ta sama konwencja przedrostka co reszta pamięci Tras; istniejących kluczy
    i kolejki nie ruszamy). Po odświeżeniu strony, po aktualizacji programu albo po powrocie połączenia pytamy
    „Przywrócić niezapisane?”. Szkic kasuje zapis, zamknięcie okna i „Odrzuć”; ważny jest dobę. Pola haseł, PIN-ów,
-   tokenów i kluczy nigdy do szkicu nie trafiają. */
+   tokenów i kluczy z formularzy nigdy do szkicu nie trafiają. Wyjątek: szkic kreatora importu (import.js) trzyma numer
+   wgranego pliku Excela — to uchwyt pliku w programie (ważny godzinę), nie token sesji ani hasło. */
 const Szkice = (() => {
   const WAZNOSC_MS = 24 * 60 * 60 * 1000;
   const TAJNE = /(^|[-_])(pin|haslo|hasło|token|sekret|klucz)([-_]|$)|password/i;
@@ -1141,18 +1139,23 @@ async function zapisBiura(metoda, sciezka, dane, opcje) {
                opis: o.opis || sciezka, uzytkownik: stan.uz ? stan.uz.id : null,
                dodano: new Date().toISOString(), zrodla: [] };
   // Bez zaległych zapisów i z programem — zwyczajnie, od razu. Zaległe zapisy
-  // idą pierwsze: kolejność zmian na tym komputerze ma zostać zachowana.
-  if (!bezProgramu.od && !(await zapisyBiuraOsoby()).length) {
+  // idą pierwsze: kolejność zmian na tym komputerze ma zostać zachowana. Wpis, którego program nie przyjął (op.blad,
+  // czeka na „Usuń z listy”), nie jest zaległym zapisem — nigdy już nie wyjdzie, więc nie blokuje następnych
+  // (audyt 2026-11-30, T2: jeden taki wpis kierował każdy kolejny zapis do kolejki z fałszywą wstęgą „Bez połączenia”).
+  let programNieOdpowiedzial = false;
+  if (!bezProgramu.od && !(await zapisyBiuraOsoby()).filter(x => !x.blad).length) {
     try {
       return await API.zadanie(metoda, sciezka, dane, { 'X-GK-Operacja': op.uuid });
     } catch (e) {
       if (!bezPolaczeniaZProgramem(e)) throw e;
+      programNieOdpowiedzial = true;
     }
   }
   if (!stan.uz) throw new Error('Zaloguj się ponownie — zapis bez konta nie poczeka');
   // Program nie odpowiedział na zapis: od tej chwili wstęga „Bez połączenia” i próba co kilkanaście sekund — także wtedy,
   // gdy nic nie czytaliśmy (sam zapis, bez zapamiętanej odpowiedzi GET), inaczej zapis czekałby do ręcznego odświeżenia.
-  if (!bezProgramu.od) pracaBezProgramu(bezProgramu.ostatniSukces || new Date().toISOString());
+  // Zapis, który tylko stanął w kolejce za wcześniejszym (np. konflikt czekający na decyzję), wstęgi nie włącza — program działa.
+  if (!bezProgramu.od && programNieOdpowiedzial) pracaBezProgramu(bezProgramu.ostatniSukces || new Date().toISOString());
   for (const z of o.zrodla || []) {
     const kopia = await odpowiedzZPamieci(z);
     const rodzaj = rodzajOdcisku(z);
@@ -1184,14 +1187,35 @@ async function wyslijZapisyBiura() {
       if (op.konflikt) break;                       // kolejka stoi do decyzji
       if (!op.mimoTo) {
         let zmienione = false;
+        let bladZrodla = null;
         for (const z of op.zrodla || []) {
-          const teraz = await API.zadanie('GET', z.sciezka);
+          let teraz;
+          try {
+            teraz = await API.zadanie('GET', z.sciezka);
+          } catch (e) {
+            // Program odpowiedział, że źródła już nie ma (404, 410 — np. trasę usunięto). Dawniej wyjątek kończył całą
+            // wysyłkę po cichu, przy każdym powrocie programu od nowa — kolejka stała na zawsze (audyt 2026-11-30, T3).
+            // Teraz wpis trafia na listę „Program nie przyjął” z powodem, reszta idzie dalej. Inne odmowy (403, 408,
+            // 429 — bywają chwilowe, z tunelu albo pośrednika), 5xx i wygasła sesja kończą wysyłkę jak dotąd: wpis czeka.
+            if (e && (e.kod === 404 || e.kod === 410)) { bladZrodla = e; break; }
+            // Brak połączenia (bez kodu HTTP przy żywym tokenie — 401 czyści token w sesjaWygasla — albo 502/503/504/530):
+            // wstęga „Bez połączenia” i próba co kilkanaście sekund, inaczej kolejka czekałaby do ręcznego odświeżenia.
+            if (!bezProgramu.od && (bezPolaczeniaZProgramem(e) || (e && !e.kod && stan.token))) {
+              pracaBezProgramu(bezProgramu.ostatniSukces || new Date().toISOString());
+            }
+            throw e;
+          }
           if (bezProgramu.od) return;               // odpowiedź z pamięci — programu dalej nie ma
           // Po własnym zapisie z tej kolejki pamiętamy odpowiedź programu (oczekiwane), a odcisk liczymy tym samym
           // rodzajem co wpis — inaczej nasz własny poprzedni zapis wyglądałby na cudzą zmianę.
           const po = zapisyBiura.oczekiwane[z.sciezka];
           const oczekiwany = po !== undefined ? odciskZrodla(z.rodzaj || '', po) : z.odcisk;
           if (oczekiwany && odciskZrodla(z.rodzaj || '', teraz) !== oczekiwany) zmienione = true;
+        }
+        if (bladZrodla) {
+          op.blad = 'nie da się sprawdzić danych, na których zrobiono zmianę — ' + poLudzku(bladZrodla);
+          await Kolejka.zapamietaj(PAMIEC_ZAPISOW + op.uuid, op);
+          continue;
         }
         if (zmienione) {
           op.konflikt = new Date().toISOString();
@@ -1209,6 +1233,9 @@ async function wyslijZapisyBiura() {
           return;
         }
         op.blad = poLudzku(e);
+        // 428 = program pyta o zgodę na ryzyko (telefon kierowcy może mieć czekające zapisy). Kod zostaje przy wpisie
+        // (nowe, opcjonalne pole), żeby wstęga dała „Wyślij mimo to” — ten sam znacznik mimo_to co okno „Przenieść mimo to?”.
+        if (e.kod === 428) op.kod = 428;
         await Kolejka.zapamietaj(PAMIEC_ZAPISOW + op.uuid, op);
         continue;
       }
@@ -1223,7 +1250,16 @@ async function wyslijZapisyBiura() {
   } finally {
     zapisyBiura.wysyla = false;
     await pokazZapisyBiura();
+    // Odpowiedzi „po własnym zapisie” służą tylko wpisom, które czekały razem z nim. Gdy kolejka jest pusta, nikt ich
+    // już nie potrzebuje — zostawione porównywałyby zapis zrobiony godziny później ze starym stanem (fałszywy konflikt, T8).
+    if (!zapisyBiura.ile) zapisyBiura.oczekiwane = {};
   }
+}
+
+/* Odmowa 428 (ryzyko: telefon kierowcy może mieć czekające zapisy — przeniesienie punktu, zaległe) zapisu, który czekał
+   w komputerze: można go wysłać jeszcze raz ze zgodą (mimo_to), jak w oknie „Przenieść mimo to?” (audyt 2026-11-30, T9). */
+function mimoToPoOdmowie(op) {
+  return !!(op && op.blad && op.kod === 428 && op.dane && typeof op.dane === 'object' && !Array.isArray(op.dane));
 }
 
 /* Wstęga zapisów biura: konflikt i odrzucone (z decyzją człowieka); liczba
@@ -1252,12 +1288,26 @@ async function pokazZapisyBiura() {
         <button class="maly" data-mimo-to="${escHtml(op.uuid)}">Wyślij mimo to</button>
         <button class="maly" data-porzuc="${escHtml(op.uuid)}">Porzuć</button></div>`
     : `<div>Program nie przyjął „${escHtml(op.opis)}”: ${escHtml(op.blad)}
+        ${mimoToPoOdmowie(op) ? `<button class="maly" data-mimo-to-ryzyko="${escHtml(op.uuid)}">Wyślij mimo to</button>` : ''}
         <button class="maly" data-porzuc="${escHtml(op.uuid)}">Usuń z listy</button></div>`).join('');
   wstega.querySelectorAll('[data-mimo-to]').forEach(b => b.onclick = async () => {
     const op = await Kolejka.przypomnij(PAMIEC_ZAPISOW + b.dataset.mimoTo).catch(() => null);
     if (!op) return;
     op.konflikt = '';
     op.mimoTo = true;
+    await Kolejka.zapamietaj(PAMIEC_ZAPISOW + op.uuid, op);
+    await pokazZapisyBiura();
+    await wyslijZapisyBiura();
+    odswiezEkran();
+  });
+  wstega.querySelectorAll('[data-mimo-to-ryzyko]').forEach(b => b.onclick = async () => {
+    const op = await Kolejka.przypomnij(PAMIEC_ZAPISOW + b.dataset.mimoToRyzyko).catch(() => null);
+    if (!mimoToPoOdmowie(op)) return;
+    // Ten sam numer operacji: odmowa 428 nie zapisała go w programie, więc ponowienie ze zgodą wykona zapis raz.
+    op.dane = Object.assign({}, op.dane, { mimo_to: true });
+    op.blad = '';
+    delete op.kod;
+    op.mimoTo = true;                  // człowiek zdecydował — bez ponownego porównania źródeł
     await Kolejka.zapamietaj(PAMIEC_ZAPISOW + op.uuid, op);
     await pokazZapisyBiura();
     await wyslijZapisyBiura();
@@ -1447,6 +1497,21 @@ async function sprobuj(praca, komunikatSukcesu) {
 
 /* --------------------------------------------------------- kolejka offline */
 
+/* Telefon bywa wspólny: w kolejce i na półce odrzuconych leżą też zapisy innych osób (czekają na swojego właściciela).
+   Liczymy i pokazujemy tylko te osoby, która jest zalogowana (audyt 2026-11-30, T5/T6). Odrzucony zapis bez właściciela
+   (bardzo stary, sprzed pola `uzytkownik`) widzi każdy — nie ma go komu przypisać. */
+function zapisyOsoby(lista, idOsoby) {
+  return (lista || []).filter(o => o && o.uzytkownik === idOsoby);
+}
+function odrzuconeOsoby(lista, idOsoby) {
+  return (lista || []).filter(o => o && (o.uzytkownik === idOsoby || o.uzytkownik == null));
+}
+/* Ile WŁASNYCH zapisów zostaje w telefonie po tej wysyłce — tyle mówimy programowi (`w_kolejce`). Dawniej liczyła się
+   cała kolejka urządzenia, a program pisał biuru „telefon kierowcy ma N zapisów” także o cudzych zapisach. */
+function ileZostajeWTelefonie(paczka, wysylka) {
+  return Math.max(0, (paczka || []).length - (wysylka || []).length);
+}
+
 async function doKolejki(op, komunikatSukcesu) {
   // Po odrzuconej sesji ekran jest tylko do odczytu: nowe zapisy dopiero po
   // ponownym zalogowaniu (sesjaWygasla). Ślad GPS idzie w tle, bez ludzkiej
@@ -1490,11 +1555,16 @@ async function synchronizuj(cicho = true) {
   // 'visibilitychange' potrafią wypaść w tym samym ticku i bez tego dwie
   // wysyłki ruszyłyby równolegle, dublując zdjęcia.
   stan.synchronizuje = true;
+  // Kolejka ze zdjęciami potrafi ważyć megabajty — czytamy ją raz na wysyłkę i podajemy dalej (T12). Po wysłaniu
+  // (`wyslano`) stan liczymy od nowa, bo kolejka się zmieniła.
+  let cala = null;
+  let wyslano = false;
   try {
     // Wysyłamy wyłącznie własne zapisy. Cudze czekają na swojego właściciela.
-    const paczka = (await Kolejka.lista()).filter(o => o.uzytkownik === stan.uz.id);
-    if (!paczka.length || !navigator.onLine) { await odswiezStanSieci(); return; }
-    await odswiezStanSieci();
+    cala = await Kolejka.lista();
+    const paczka = zapisyOsoby(cala, stan.uz.id);
+    if (!paczka.length || !navigator.onLine) return;
+    await odswiezStanSieci(cala);
     // Zapis po bledzie serwera czeka swoj odstep (`nast`), a razem z nim to, co dotyczy tego samego punktu albo
     // trasy — inaczej kolejny zapis tego punktu ("najpierw zaladunek") zuzywalby proby. Reczne "Wyslij" (nie cicho)
     // ponawia od razu.
@@ -1524,7 +1594,8 @@ async function synchronizuj(cicho = true) {
     }
     // Mówimy serwerowi, ile zapisów zostaje w telefonie — biuro musi odróżnić
     // „kierowca tego nie zrobił" od „zrobił, ale nie ma zasięgu".
-    const zostaje = Math.max(0, (await Kolejka.ile().catch(() => 0)) - wysylka.length);
+    const zostaje = ileZostajeWTelefonie(paczka, wysylka);
+    wyslano = true;
     const wynik = await API.post('/api/sync', { operacje: wysylka, w_kolejce: zostaje });
     for (const p of wynik.przyjete) await Kolejka.usun(p.uuid);
 
@@ -1565,19 +1636,35 @@ async function synchronizuj(cicho = true) {
     if (!cicho) komunikat('Nie udało się wysłać. ' + poLudzku(e), 'blad');
   } finally {
     stan.synchronizuje = false;
-    await odswiezStanSieci();
+    await odswiezStanSieci(wyslano ? null : cala);
   }
 }
 
-async function odswiezStanSieci() {
+/* Ile odrzuconych należy do zalogowanej osoby — liczone od nowa tylko po zmianie liczby na półce albo osoby. */
+const pamiecOdrzuconych = { ile: -1, uz: null, moje: 0 };
+
+/* `lista` — kolejka już przeczytana przez wołającego (synchronizuj); bez niej czytamy sami. */
+async function odswiezStanSieci(lista) {
   stan.online = navigator.onLine;
   try {
-    const wszystkie = await Kolejka.lista();
-    const moje = stan.uz ? wszystkie.filter(o => o.uzytkownik === stan.uz.id) : wszystkie;
+    const wszystkie = lista || await Kolejka.lista();
+    const moje = stan.uz ? zapisyOsoby(wszystkie, stan.uz.id) : wszystkie;
     stan.wKolejce = moje.length;
     stan.zdjecWKolejce = moje.reduce((suma, o) => suma + ((o && Array.isArray(o.zdjecia)) ? o.zdjecia.length : 0), 0);
     stan.obceWKolejce = wszystkie.length - moje.length;
-    stan.odrzucone = await Kolejka.ileOdrzuconych();
+    // Czerwona kropka tylko za WŁASNE odrzucone (T5). Półkę (odrzucony zapis ze zdjęciami waży megabajty) czytamy całą
+    // tylko wtedy, gdy zmieniła się liczba leżących na niej zapisów (odrzuc / ponow / zapomnijOdrzucona) albo osoba —
+    // nie przy każdym odświeżeniu co 25 s.
+    const ileOdrzuconych = await Kolejka.ileOdrzuconych();
+    if (ileOdrzuconych && stan.uz) {
+      if (pamiecOdrzuconych.ile !== ileOdrzuconych || pamiecOdrzuconych.uz !== stan.uz.id) {
+        const moje = odrzuconeOsoby(await Kolejka.listaOdrzuconych(), stan.uz.id).length;
+        Object.assign(pamiecOdrzuconych, { ile: ileOdrzuconych, uz: stan.uz.id, moje });
+      }
+      stan.odrzucone = pamiecOdrzuconych.moje;
+    } else {
+      stan.odrzucone = ileOdrzuconych;
+    }
     stan.bezPamieci = false;
   } catch (e) {
     // Padnięte IndexedDB (tryb prywatny, zablokowane dane witryny, pełna pamięć)
@@ -1861,7 +1948,9 @@ async function przyjmijLogowanie(odpowiedz, wpisany) {
 
 async function wyloguj(cicho) {
   if (!cicho) {
-    const czeka = stan.wKolejce;
+    // Także zapisy biura czekające w tym komputerze (zapisBiura) — wyśle je tylko ta sama osoba po ponownym zalogowaniu (T7).
+    const biura = (await zapisyBiuraOsoby().catch(() => [])).filter(op => !op.blad).length;
+    const czeka = stan.wKolejce + biura;
     if (czeka && !await potwierdz(
       `W kolejce czeka ${czeka} ${odmiana(czeka, 'zapis', 'zapisy', 'zapisów')}`,
       `Zostaną w ${slowoUrzadzenia('miejscownik')} i wyślą się, gdy zalogujesz się ponownie. `
@@ -2178,7 +2267,6 @@ async function pokazEkran(nazwa, parametry) {
   if (jestPodgladem() && !EKRANY_PODGLADU.includes(nazwa)) return;      // podgląd: tylko Pulpit i Trasy
   if (ekran.tylkoBiuro && !jestBiuro()) return;
   if (ekran.tylkoAdministrator && !jestAdministratorem()) return;
-  if (ekran.dlaBiura && !jestBiuro()) return;     // np. Ustawienia: biuro widzi swoje sekcje
   stan.ekran = nazwa;
   stan.parametryEkranu = parametry || {};
   document.getElementById('tytul-ekranu').textContent = ekran.tytul;
@@ -2453,8 +2541,11 @@ function pokazKolejkeWKoncie(pole) {
   const ile = pole.querySelector('#ile-w-kolejce');
   const wyslij = pole.querySelector('#btn-wyslij-teraz');
   if (!ile || !wyslij) return;
-  ile.textContent = stan.wKolejce;
-  wyslij.parentNode.classList.toggle('ukryty', !(stan.wKolejce > 0));
+  // Zapisy biura czekające w tym komputerze (zapisBiura) też są „do wysłania” — dawniej licznik i „Wyślij teraz” ich
+  // nie widziały (audyt 2026-11-30, T7).
+  const razem = stan.wKolejce + (zapisyBiura.ile || 0);
+  ile.textContent = razem;
+  wyslij.parentNode.classList.toggle('ukryty', !(razem > 0));
 }
 
 /* ------------------------------------------------ D65: kody QR aplikacji GK
@@ -2717,6 +2808,7 @@ function oknoKonta() {
       }
       rysujOdrzucone(pole.querySelector('#odrzucone-zapisy'));
       pole.querySelector('#btn-wyslij-teraz').onclick = async () => {
+        await wyslijZapisyBiura();
         await synchronizuj(false);
         pokazKolejkeWKoncie(pole);
       };
@@ -2897,8 +2989,15 @@ function podepnijZmianeSekretu(pole) {
 /* Zapisy, ktorych serwer nie przyjal. Nie kasujemy ich za czlowieka —
    pokazujemy, co i dlaczego nie przeszlo, i zostawiamy decyzje jemu.        */
 async function rysujOdrzucone(pole) {
-  const lista = await Kolejka.listaOdrzuconych();
-  if (!lista.length) { pole.innerHTML = ''; return; }
+  // Tylko zapisy zalogowanej osoby (T5): na wspólnym telefonie druga osoba nie może „Porzucić” cudzego podpisu
+  // i zdjęć. Cudze odrzucone tylko liczymy — wrócą, gdy zaloguje się ich właściciel.
+  const naUrzadzeniu = await Kolejka.listaOdrzuconych();
+  const lista = stan.uz ? odrzuconeOsoby(naUrzadzeniu, stan.uz.id) : naUrzadzeniu;
+  const obce = naUrzadzeniu.length - lista.length;
+  const napisObcych = obce ? `<p class="konto-drobne">${ikonka('ostrzezenie')}Na tym urządzeniu ${obce === 1 ? 'leży'
+    : 'leżą'} jeszcze ${obce} ${odmiana(obce, 'odrzucony zapis', 'odrzucone zapisy', 'odrzuconych zapisów')} innej osoby —
+    zobaczy ${obce === 1 ? 'go' : 'je'} ona po zalogowaniu się tutaj. Nie kasuj danych aplikacji.</p>` : '';
+  if (!lista.length) { pole.innerHTML = napisObcych; return; }
 
   const opis = (o) => {
     if (o.typ === 'dostawa') {
@@ -2929,7 +3028,7 @@ async function rysujOdrzucone(pole) {
           <button class="maly" data-ponow="${escHtml(o.uuid)}">Spróbuj ponownie</button>
           <button class="maly" data-porzuc="${escHtml(o.uuid)}">Porzuć</button>
         </div>
-      </div>`).join('')}`;
+      </div>`).join('')}${napisObcych}`;
 
   // Jedno dotknięcie dla wszystkich (np. 15 zapisów po braku załadunku): ponawia je po kolei, nic nie porzuca.
   const wszystkie = pole.querySelector('#ponow-wszystkie');
@@ -2990,8 +3089,6 @@ async function uruchom() {
   };
 
   // D65: ☰ już nie w nagłówku, tylko „Więcej” na dolnym pasku (menuDlaRoli).
-  const przyciskMenu = document.getElementById('btn-menu');
-  if (przyciskMenu) przyciskMenu.onclick = otworzMenu;
   document.getElementById('pasek-polaczenia').onclick = oknoKonta;
   document.getElementById('zaslona').onclick = zamknijMenu;
   document.getElementById('okno-zamknij').onclick = zamknijZPytaniem;

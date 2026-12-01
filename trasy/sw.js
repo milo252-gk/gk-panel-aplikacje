@@ -2,7 +2,7 @@
    Trzyma kopie samego programu (HTML, style, skrypty, mapa). Danych nie
    buforuje tutaj — od tego jest IndexedDB w kolejka.js.                      */
 
-const WERSJA = 'trasex-e43a8c0e5335';
+const WERSJA = 'trasex-81bc92004cc5';
 /* Zasoby wołamy ZE STEMPLEM wersji w adresie (?v=...). To jedyne, czego żadna
    pamięć podręczna nie obejdzie: po zmianie pliku zmienia się adres, więc stara
    kopia nie ma jak zostać podana. Poprzednio wystarczyło, że przeglądarka
@@ -187,7 +187,10 @@ self.addEventListener('notificationclick', e => {
   e.notification.close();
   const adres = (e.notification.data && e.notification.data.adres) || '';
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(okna => {
-    const okno = okna[0];
+    // Tylko okno TEJ aplikacji (zakres workera), jak w handlerze push wyżej i w GK Flota: na GitHub Pages wszystkie
+    // aplikacje GK mają jedno źródło, a okna[0] bywało otwartą GK Flota albo Panelem (audyt 2026-11-30, T1).
+    const zakres = new URL(self.registration.scope).pathname;
+    const okno = okna.find(o => new URL(o.url).pathname.startsWith(zakres));
     if (okno) {
       if (adres) okno.postMessage({ typ: 'otworz', adres });
       return okno.focus();

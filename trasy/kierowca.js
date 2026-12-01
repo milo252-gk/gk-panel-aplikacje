@@ -772,6 +772,9 @@ function oknoDostarczone(p) {
       } },
     ],
     poOtwarciu: async pole => {
+      // Słuchacz z POPRZEDNIEGO okna dostawy (zamkniętego krzyżykiem, Escape albo podmienionego innym oknem) schodzi tu —
+      // inaczej zapisywał szkic tamtego punktu z pól tego okna (audyt 2026-11-30, T10).
+      if (oknoDostarczone.odepnij) oknoDostarczone.odepnij();
       const wyjscieAwaryjne = pole.querySelector('#d-nie-moge');
       if (wyjscieAwaryjne) wyjscieAwaryjne.onclick = nieMoge;
       const plotno = pole.querySelector('#d-podpis');
@@ -793,7 +796,6 @@ function oknoDostarczone(p) {
           : Kolejka.zapamietaj(kluczSzkicu(p), szkic);
         return zadanie.catch(() => { /* brak miejsca nie moze blokowac dostawy */ });
       };
-      oknoDostarczone.zapiszSzkic = zapiszSzkic;
 
       pole.querySelector('#d-zdjecia').onchange = async e => {
         await dodajZdjecia(e.target.files, zdjecia, pole.querySelector('#d-miniatury'), e.target);
@@ -807,9 +809,18 @@ function oknoDostarczone(p) {
         if (p2) p2.onblur = zapiszSzkic;
       });
       if (plotno) ['touchend', 'mouseup'].forEach(n => plotno.addEventListener(n, zapiszSzkic));
-      const naSchowanie = () => { if (document.hidden) zapiszSzkic(); };
+      // Pole notatki jest w każdym wariancie okna: gdy zniknęło z dokumentu, okno podmieniono innym — słuchacz schodzi sam.
+      const znakOkna = pole.querySelector('#d-notatka');
+      const odepnij = () => {
+        document.removeEventListener('visibilitychange', naSchowanie);
+        if (oknoDostarczone.odepnij === odepnij) oknoDostarczone.odepnij = null;
+      };
+      const naSchowanie = () => {
+        if (!znakOkna || !znakOkna.isConnected) { odepnij(); return; }
+        if (document.hidden) zapiszSzkic();
+      };
       document.addEventListener('visibilitychange', naSchowanie);
-      oknoDostarczone.odepnij = () => document.removeEventListener('visibilitychange', naSchowanie);
+      oknoDostarczone.odepnij = odepnij;
 
       // Odtworzenie tego, co zostało po poprzednim razie.
       let szkic = null;

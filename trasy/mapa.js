@@ -31,13 +31,6 @@ const Mapa = (() => {
     shadowUrl: 'vendor/marker-shadow.png', iconSize: [25, 41], iconAnchor: [12, 41],
   });
 
-  function znacznikNumer(numer, klasa) {
-    return L.divIcon({
-      className: '', iconSize: [26, 26], iconAnchor: [13, 13],
-      html: '<div class="znacznik-nr ' + (klasa || '') + '">' + numer + '</div>',
-    });
-  }
-
   /* --------------------------------------------------- wspólne pomocnicze */
 
   function wsp(punkt) {                       // [lat, lon] albo {lat, lng}
@@ -95,13 +88,24 @@ const Mapa = (() => {
      są widoczne, inaczej Leaflet zostaje z rozmiarem policzonym „na ślepo". */
   const WSZYSTKIE = [];
 
-  function odswiezWszystkie() {
+  /* Mapa z ekranu, którego już nie ma: Leaflet trzyma słuchacza „resize” okna i warstwy, dopóki nie zawołamy remove()
+     (audyt 2026-11-30, T11 — każde wejście na Pulpit, trasę i mapę kierowcy zostawiało dawniej całą mapę w pamięci).
+     Przy otwartym oknie NIE sprzątamy: wtedy mapy są celowo wyjęte z dokumentu (schowajMapyFizycznie w app.js)
+     i wracają po zamknięciu okna. */
+  function usunOsierocone() {
+    if (document.body.classList.contains('okno-otwarte')) return;
     for (let i = WSZYSTKIE.length - 1; i >= 0; i--) {
       const m = WSZYSTKIE[i];
-      if (!m._container || !document.body.contains(m._container)) {
-        WSZYSTKIE.splice(i, 1);                 // mapa z ekranu, którego już nie ma
-        continue;
-      }
+      if (m._container && document.body.contains(m._container)) continue;
+      WSZYSTKIE.splice(i, 1);
+      try { m.remove(); } catch (e) { /* kontener już zniknął — i tak nic po niej nie zostaje */ }
+    }
+  }
+
+  function odswiezWszystkie() {
+    usunOsierocone();
+    for (let i = WSZYSTKIE.length - 1; i >= 0; i--) {
+      const m = WSZYSTKIE[i];
       try {
         m.invalidateSize();
         if (m._ostatnieDopasowanie) dopasujWidok(m, m._ostatnieDopasowanie);
@@ -114,6 +118,7 @@ const Mapa = (() => {
     // układania. Kiedyś polegało to na tym, że autor szablonu jej nie zapomni —
     // i wystarczyła jedna zapomniana, żeby mapa przykryła okno modalne.
     element.classList.add('mapa');
+    usunOsierocone();
     const mapa = L.map(element, Object.assign({
       zoomControl: true, attributionControl: true, tap: true,
     }, opcje || {})).setView(SRODEK_PL, 6);
@@ -137,6 +142,7 @@ const Mapa = (() => {
       element.style.setProperty('visibility', 'hidden', 'important');
     }
     setTimeout(() => {
+      if (WSZYSTKIE.indexOf(mapa) < 0) return;   // w tych 60 ms ekran zdążył się przerysować — mapa już usunięta
       mapa.invalidateSize();
       if (mapa._ostatnieDopasowanie) dopasujWidok(mapa, mapa._ostatnieDopasowanie);
       // Dopiero TERAZ, gdy Leaflet skończył się składać, przepuszczamy tę mapę
@@ -308,7 +314,7 @@ const Mapa = (() => {
   return {
     zaloz, odswiezWszystkie, rysujTrase, rysujSlad, znacznikPozycji,
     przesunZnacznik, usunZnacznik, przyblizDo, przesunDo, otworzDymek,
-    znacznikFirmowy, znacznikNumer, zwykla, dopasujWidok, przebiegPoDrogach,
+    znacznikFirmowy, dopasujWidok, przebiegPoDrogach,
   };
 })();
 
