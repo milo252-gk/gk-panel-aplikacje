@@ -666,6 +666,29 @@ function brakiTwardeDostawy(wymogi, dane) {
   return brakuje;
 }
 
+/* „Załadowane wczoraj” (właściciel 2026-12-01): dzień skończył się w naszym magazynie załadunkiem na jutro, a jutrzejsza
+   trasa zaczyna się od tego samego miejsca. Serwer podaje przy takim punkcie `poprzedni_postoj` ({id, zamkniete_o, data,
+   zdjec}); jeden przycisk zamyka punkt tamtymi zdjęciami (serwer sam je przypina i dopisuje notatkę dla biura).
+   Czysta funkcja: napis i etykieta przycisku. */
+function opisZaladowanegoWczesniej(pp, dataTrasy) {
+  if (!pp || !pp.id) return null;
+  const dzien = String(pp.data || pp.zamkniete_o || '').slice(0, 10);
+  const godzina = samaGodzina(pp.zamkniete_o);
+  let wczoraj = false;
+  if (dataTrasy && /^\d{4}-\d{2}-\d{2}$/.test(dzien)) {
+    const d = new Date(dataTrasy.slice(0, 10) + 'T12:00:00');
+    d.setDate(d.getDate() - 1);
+    wczoraj = dataLokalna(d) === dzien;
+  }
+  const kiedy = wczoraj ? 'Wczoraj' : polskaData(dzien).slice(0, 5);
+  const ile = Number(pp.zdjec) || 0;
+  return {
+    tekst: `${kiedy}${godzina ? ' o ' + godzina : ''} zapisałeś tu postój ze zdjęciem${ile > 1 ? ` (${ile})` : ''}. `
+      + 'Jeśli ładunek jest ten sam, nie rób zdjęcia drugi raz.',
+    przycisk: 'Załadowane ' + (wczoraj ? 'wczoraj' : polskaData(dzien).slice(0, 5)) + ' — zapisz postój',
+  };
+}
+
 function oknoDostarczone(p) {
   let podpisPole = null;
   const zdjecia = [];
@@ -718,9 +741,29 @@ function oknoDostarczone(p) {
     try { await Kolejka.zapomnij(kluczSzkicu(p)); } catch (e) { /* trudno */ }
   };
 
+  // Wczorajszy załadunek w tym samym miejscu — jeden przycisk zamiast drugiego zdjęcia tego samego ładunku.
+  // Tylko pierwsza czynność dnia: gdy coś na tej trasie jest już zamknięte (np. drugi postój w tym samym magazynie w środku
+  // dnia, kopia trasy bez zasięgu), przycisku nie ma — serwer i tak by tych zdjęć nie przypiął.
+  const nicNieZamkniete = !((mojaTrasa && mojaTrasa.przystanki) || [])
+    .some(x => x.status === 'dostarczone' || x.status === 'nieudane');
+  const wczesniej = nasze && nicNieZamkniete
+    ? opisZaladowanegoWczesniej(p.poprzedni_postoj, (mojaTrasa && mojaTrasa.data) || '') : null;
+  const zaladowaneWczesniej = async () => {
+    const dane = zbierzDane();
+    dane.zdjecia_z = p.poprzedni_postoj.id;      // serwer sprawdza go sam i przypina tamte zdjęcia
+    zamknijOkno();
+    if (oknoDostarczone.odepnij) oknoDostarczone.odepnij();
+    await zapiszDostawe(p, dane);
+    p.ile_zalacznikow = (p.ile_zalacznikow || 0) + (Number(p.poprzedni_postoj.zdjec) || 0);
+    try { await Kolejka.zapomnij(kluczSzkicu(p)); } catch (e) { /* trudno */ }
+  };
+
   okno({
     tytul: (nasze ? 'Postój: ' : 'Dostawa: ') + p.klient_nazwa,
     tresc: `
+      ${wczesniej ? `<div class="wstega info" style="margin-bottom:12px">${escHtml(wczesniej.tekst)}
+        <button class="zielony duzy" id="d-zaladowane-wczesniej" type="button" style="margin-top:8px">${ikonka('haczyk')}${escHtml(wczesniej.przycisk)}</button>
+      </div>` : ''}
       ${!nasze || wymogi.includes('odebral') ? `<label>Kto odebrał <span class="slaby">(imię i nazwisko lub „magazyn”)</span>
         <input id="d-odebral" autocapitalize="words" placeholder="np. Jan Kowalski">
       </label>` : ''}
@@ -777,6 +820,8 @@ function oknoDostarczone(p) {
       if (oknoDostarczone.odepnij) oknoDostarczone.odepnij();
       const wyjscieAwaryjne = pole.querySelector('#d-nie-moge');
       if (wyjscieAwaryjne) wyjscieAwaryjne.onclick = nieMoge;
+      const przyciskWczesniej = pole.querySelector('#d-zaladowane-wczesniej');
+      if (przyciskWczesniej) przyciskWczesniej.onclick = zaladowaneWczesniej;
       const plotno = pole.querySelector('#d-podpis');
       if (plotno) {
         podpisPole = Podpis.zaloz(plotno);
