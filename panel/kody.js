@@ -43,7 +43,8 @@
       bladAplikacji = '';
     } catch (e) {
       aplikacje = null;
-      bladAplikacji = e && e.kod === 0 ? 'Kody aplikacji wymagają połączenia z serwerem.' : P.komunikatBledu(e);
+      // Brak sieci: hala.js rzuca goły TypeError (bez e.kod) albo błąd limitu czasu — dawne `e.kod === 0` nigdy nie zachodziło.
+      bladAplikacji = window.HalaKonto.bezSieci(e) ? 'Kody aplikacji wymagają połączenia z serwerem.' : P.komunikatBledu(e);
     }
     if ($('okno-kodow').open) rysuj();
   }

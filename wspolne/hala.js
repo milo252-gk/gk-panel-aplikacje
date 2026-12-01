@@ -885,7 +885,8 @@
 
   /* 1.44.0 (właściciel 2026-11-26): rola „Prezes” — tylko Panel Zarządczy GK, wgląd jak Kierownik zakładu, zleca tylko Kierownikowi
      zakładu i Menedżerowi. jestPrezesem — rola Prezesa bez roli zakładu (wtedy obowiązują zawężenia; bliźniak: tylko_prezes w hala.py).
-     zlecilPrezes — zlecenie wydał Prezes (role zlecającego z hala.pracownicy): odbiera, zwraca, zmienia i odwołuje je on albo Menedżer. */
+     zlecilPrezes — zlecenie wydał Prezes bez roli zakładu (role zlecającego z hala.pracownicy; Prezes i kierownik w jednej osobie zleca jak
+     kierownik — właściciel 2026-11-30): odbiera, zwraca, zmienia i odwołuje je on albo Menedżer. */
   function jestPrezesem(role) {
     const r = [].concat(role || []);
     return r.includes('prezes') && !r.some(x => ROLE_ZAKLADU.includes(x));
@@ -893,7 +894,7 @@
   function zlecilPrezes(zlecenie, pracownicy) {
     const zlecil = ((zlecenie && zlecenie.dane) || {}).zlecil;
     const osoba = zlecil ? (pracownicy || []).find(p => p && p.id === zlecil) : null;
-    return !!osoba && (osoba.role || []).includes('prezes');
+    return !!osoba && jestPrezesem(osoba.role);
   }
 
   /* D76 (właściciel 2026-10-19): „Kierownik zakładu wyznacza zadania (…) kierownikom innych działów. Kierownicy innych
@@ -1025,7 +1026,8 @@
     if (c.length < 2) return c[0] || '';
     return `${c[0]} ${c[c.length - 1].charAt(0).toUpperCase()}.`;
   }
-  const godzinaZgloszenia = ms => { if (isNaN(ms)) return ''; const l = lokalny(ms); return `${String(l.godz).padStart(2, '0')}:${String(l.min).padStart(2, '0')}`; };
+  /* „HH:MM” czasu zakładu (jedna funkcja dla zgłoszeń i paska połączenia); zła chwila — pusty napis. */
+  const godzinaZakladu = ms => { if (isNaN(ms)) return ''; const l = lokalny(ms); return `${String(l.godz).padStart(2, '0')}:${String(l.min).padStart(2, '0')}`; };
   function wierszeMoichZgloszen(obiekty, o) {
     const op = o || {};
     const ludzie = op.pracownicy || [];
@@ -1056,7 +1058,7 @@
       const wiersz = { rodzaj, id: x.id, numer: x.numer || '', status: slowo, statusKod: x.status, klasa, aktywny: !!x.aktywny,
                        tytul: rodzaj === 'awaria' ? `Awaria${m ? ' — ' + m : ''}` : (d.tytul || 'Nieprawidłowość'), maszyna: d.maszyna || '',
                        opis: d.opis || '', czas: d.czas_zgloszenia || x.utworzono || '', czasMs: isNaN(czasMs) ? 0 : czasMs,
-                       godzina: godzinaZgloszenia(czasMs), mozeAnulowac: rodzaj === 'awaria' && d.zglosil === op.ja && (x.status === 'zgloszona' || x.status === 'przyjeta'), szczegol: czesci.filter(Boolean).join(' · '), oczekuje: !!x._oczekuje, zmieniono: x.zmieniono || '' };
+                       godzina: godzinaZakladu(czasMs), mozeAnulowac: rodzaj === 'awaria' && d.zglosil === op.ja && (x.status === 'zgloszona' || x.status === 'przyjeta'), szczegol: czesci.filter(Boolean).join(' · '), oczekuje: !!x._oczekuje, zmieniono: x.zmieniono || '' };
       const klucz = rodzaj + '|' + x.id;
       const byl = wyniki.get(klucz);
       // Ten sam obiekt z widoku telefonu i z serwera: bierzemy świeższy (zapis z kolejki jest zawsze świeższy).
@@ -1078,7 +1080,7 @@
     const d = (a && a.dane) || {};
     const m = d.maszyna ? ((((op.slowniki || {}).maszyny || {})[d.maszyna] || {}).nazwa || d.maszyna) : '';
     const kto = d.zglosil ? skrotOsoby((((op.pracownicy || []).find(x => x && x.id === d.zglosil)) || {}).nazwa || '') : '';
-    const od = godzinaZgloszenia(Date.parse(d.czas_zgloszenia));
+    const od = godzinaZakladu(Date.parse(d.czas_zgloszenia));
     const poczatek = `Maszyna ${m} ma już otwartą awarię${od ? ' od ' + od : ''}${kto ? ` (${kto})` : ''}.`;
     return op.mozeDopisac === false ? poczatek : `${poczatek} Dodać do niej?`;
   }
@@ -1097,9 +1099,7 @@
   /* Gdy kontraktu jeszcze nie ma (pierwszy start bez sieci i bez kopii) — te same nazwy co stale.role w zdarzenia.json. */
   const NAZWY_ROL_AWARYJNE = { prezes: 'Prezes', admin: 'Menedżer', kierownik: 'Kierownik zakładu', kierownik_ur: 'Lider Utrzymania Ruchu', kierownik_kj: 'Kierownik Kontroli Jakości', kierownik_mag: 'Kierownik Magazynu',
     mistrz: 'Mistrz Produkcji GK', lider: 'Lider Produkcji GK', brygadzista_sp: 'Lider Produkcji SP', mechanik: 'Pracownik Utrzymania Ruchu', kontroler: 'Pracownik Kontroli Jakości', pracownik_mag: 'Pracownik Magazynu', ekran: 'Ekran' };
-  /* Od 2026-11-25 pełne nazwy ról są w kontrakcie (stale.role: „Lider Utrzymania Ruchu” itd.), więc menu nie potrzebuje osobnych;
-     mapa zostaje pusta jako miejsce na ewentualny wyjątek tylko dla nagłówka menu. */
-  const NAZWY_ROL_W_MENU = {};
+  /* Od 2026-11-25 pełne nazwy ról są w kontrakcie (stale.role: „Lider Utrzymania Ruchu” itd.), więc menu nie ma osobnych nazw. */
   function nazwaRoliMenu(pracownik, kontrakt, aplikacja) {
     const role = [].concat((pracownik && pracownik.role) || []);
     if (!role.length) return '';
@@ -1109,7 +1109,7 @@
     const rangi = r => { const i = NAJWYZSZA_ROLA.indexOf(r); return i < 0 ? 99 : i; };
     const kod = lista.slice().sort((a, b) => rangi(a) - rangi(b))[0];
     const nazwy = (((kontrakt || {}).stale || {}).role) || {};
-    return String(NAZWY_ROL_W_MENU[kod] || nazwy[kod] || NAZWY_ROL_AWARYJNE[kod] || kod).split(' (')[0];
+    return String(nazwy[kod] || NAZWY_ROL_AWARYJNE[kod] || kod).split(' (')[0];
   }
 
   /* Etap 6c: czy po tej czynności na zleceniu pokazać „Cofnij”. `przed` = zlecenie PRZED czynnością (jego status wraca). Zgodnie z kontraktem
@@ -1498,7 +1498,6 @@
   // Etap 3: zdjęcia w kolejce są widoczne („2 zdjęcia czekają”) — wcześniej pasek pokazywał „0 czeka”, a awaria szła bez zdjęcia.
   const zdjeciaCzekaja = n => liczebnik(n, 'zdjęcie czeka', 'zdjęcia czekają', 'zdjęć czeka');
   const zdjeciaNieWyslane = n => `Zdjęcia nie wysłane: ${n} — dotknij`;
-  const godzinaZakladu = ms => { const l = lokalny(ms); return `${dwie(l.godz)}:${dwie(l.min)}`; };
   function pasekPolaczenia({ zalogowany, polaczenie, kolejka, laska, komputer, zadzwon } = {}) {
     const p = polaczenie || {}, k = kolejka || {}, n = k.moje || 0;
     if (!zalogowany) return { klasa: 'ok', tekst: '' };
@@ -1569,7 +1568,7 @@
 
   // ---------------------------------------------------------------- IndexedDB
 
-  const NIE_ZAPISANO = 'NIE ZAPISANO — telefon nie zapisał tego w swojej pamięci (brak miejsca albo przeglądarka zamknęła bazę). '
+  const NIE_ZAPISANO = 'NIE ZAPISANO — urządzenie nie zapisało tego w swojej pamięci (brak miejsca albo przeglądarka zamknęła bazę). '
     + 'Spróbuj jeszcze raz; jeśli się powtarza, zamknij aplikację i otwórz ją ponownie.';
   /* Błąd, po którym warto otworzyć bazę od nowa: przeglądarka (iOS po długim uśpieniu karty, czyszczenie pamięci) potrafi
      zamknąć połączenie z IndexedDB — kolejne transakcje rzucają InvalidStateError. */
@@ -1707,8 +1706,11 @@
     function zapiszStanPozniej() {
       clearTimeout(zapisStanuTimer);
       zapisStanuTimer = setTimeout(() => {
-        pamiec.zapisz('stan', Array.from(stanSerwera.values())).catch(console.error);
-        pamiec.zapisz('seq', seq).catch(console.error);
+        // Kursor seq dopiero PO udanym zapisie stanu: gdy duży zapis stanu padnie (brak miejsca), a seq by przeszedł, po przeładowaniu
+        // telefon miałby stary stan z nowym kursorem — dociąganie od `po=seq` pominęłoby brakujące zmiany (monitor nie robi pełnego
+        // wczytania). seq z tej samej chwili co stan. Klucze i format bez zmian.
+        const s = seq;
+        pamiec.zapisz('stan', Array.from(stanSerwera.values())).then(() => pamiec.zapisz('seq', s)).catch(console.error);
       }, 400);
     }
 
@@ -1886,16 +1888,6 @@
       if (typeof sciezka !== 'string' || !sciezka.startsWith('/api/v1/admin/') || /\/\.\.?(\/|$|\?)|\/\//.test(sciezka))
         return Promise.reject(new Error('hala.admin: tylko trasy /api/v1/admin/…'));
       return api(metoda, sciezka, cialo);
-    };
-    /* Dawna zmiana własnego PIN-u (D32, D43 §4). Od 2026-11-26 PIN-ów nie ma — hub odpowiada 410 „pin_wylaczony” z tekstem
-       (zostaje dla zgodności API; żaden ekran już tego nie woła). */
-    h.zmienPin = async (stary, nowy) => {
-      const z = h.pracownik ? znacznikDla(h.pracownik.nazwa) : null;
-      const r = await api('POST', '/api/v1/zmien-pin', { stary: String(stary || ''), nowy: String(nowy || ''), znacznik: z ? z.znacznik : null,
-                                                         offline: offlineMozliwy() });
-      if (r && r.znacznik) przepiszZnacznik(r, [h.pracownik.nazwa, h.pracownik.id]);
-      if (r && h.pracownik) await zapamietajOffline(Object.assign({ pracownik: h.pracownik }, r), [h.pracownik.nazwa, h.pracownik.id]);
-      return r;
     };
     /* Zmiana własnego hasła (D43 §4): obecne hasło + nowe. Hub kończy inne sesje i zaufanie WSZYSTKICH urządzeń osoby,
        a to urządzenie dostaje nowy znacznik (16 h) — zapisujemy go od razu. */
@@ -2368,6 +2360,9 @@
       if (!token || !h.pracownik) { const e = new Error('Zaloguj się przy sieci, żeby wysłać zapisy innej osoby.'); e.kod = 401; throw e; }
       if (!autor || autor === h.pracownik.id) { await h.synchronizuj(); return { wyslane: 0, odrzucone: 0 }; }
       for (let i = 0; synchronizuje && i < 300; i++) await new Promise(ok => setTimeout(ok, 100));
+      // Wysyłka dalej trwa (słaby zasięg, dużo zdjęć): nie ruszamy drugiej obok — dwie naraz wysyłały te same zapisy i zerowały
+      // sobie nawzajem flagę `synchronizuje`.
+      if (synchronizuje) { const e = new Error('Trwa wysyłka zapisów — spróbuj za chwilę.'); e.kod = 409; throw e; }
       synchronizuje = true;
       const mojToken = token;
       const innaOsoba = () => token !== mojToken;
@@ -2379,6 +2374,8 @@
       } finally {
         synchronizuje = false;
         await odswiezKolejke();
+        // Jak w h.synchronizuj: zapis tej osoby zrobiony w trakcie „Wyślij” idzie od razu, nie dopiero za 20 s.
+        if (synchronizujPonownie) { synchronizujPonownie = false; setTimeout(() => h.synchronizuj(), 0); }
       }
     };
 
@@ -2582,10 +2579,9 @@
       for (const k of Object.keys(m)) if (m[k] && m[k].znacznik === znacznik) delete m[k];
       zapiszZnaczniki(m);
     }
-    /* Nowy znacznik osoby (logowanie hasłem, zmiana hasła albo PIN-u, „Ustaw hasło i PIN”): pod podanymi kluczami i pod
-       KAŻDYM innym, który trzymał jej poprzedni znacznik (np. karta K1001, gdy tym razem wpisała imię i nazwisko). Hub
-       stary znacznik unieważnia — zostawiony pod kartą dawał przy następnym logowaniu kartą pole PIN, a po wpisaniu
-       PIN-u „wpisz hasło”. */
+    /* Nowy znacznik osoby (logowanie hasłem, zmiana hasła, „Ustaw hasło”): pod podanymi kluczami i pod KAŻDYM innym, który
+       trzymał jej poprzedni znacznik (np. karta K1001, gdy tym razem wpisała imię i nazwisko). Hub stary znacznik unieważnia —
+       zostawiony pod kartą psułby logowanie bez sieci (weryfikator D78 jest związany ze znacznikiem). */
     function przepiszZnacznik(r, klucze) {
       const m = czytajZnaczniki();
       const kl = klucze.map(loginZNazwy).filter(Boolean);
@@ -2593,7 +2589,8 @@
       for (const k of Object.keys(m)) if (m[k] && stare.has(m[k].znacznik)) kl.push(k);
       zapamietajZnacznik(r, kl);
     }
-    /* Pole logowania: od 2026-11-26 zawsze 'haslo' (PIN-ów nie ma). Funkcja zostaje — woła ją konto.js i stare ekrany. */
+    /* Pole logowania: od 2026-11-26 zawsze 'haslo' (PIN-ów nie ma). Funkcja zostaje jako część API klienta (dziś wołają ją tylko
+       testy — konto.js rysuje pole hasła bez pytania). */
     h.trybLogowania = () => 'haslo';
     h.loginZNazwy = loginZNazwy;
 

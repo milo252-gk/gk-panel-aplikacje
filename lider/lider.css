@@ -15,7 +15,7 @@ button[aria-label] > .ik, .usun-zdjecie .ik, .miniatura .usun .ik { margin-right
 .maly { font-size: .85em; }
 .blad, .tekst-alarm { color: var(--czerwony); font-weight: 600; }
 .tekst-uwaga { color: var(--zolty); font-weight: 600; }
-.ok-tekst, .tekst-ok { color: var(--zielony); font-weight: 600; }   /* tekst-ok: stan powiadomień w menu (jak w UR i KJ) */
+.ok-tekst { color: var(--zielony); font-weight: 600; }
 button.maly { min-height: max(40px, var(--dotyk-maly)); padding: 0 12px; font-size: .9em; }   /* telefon: 52 px (D29, --dotyk-maly z hala.css) */
 button.szeroki { width: 100%; }
 button.duzy { min-height: 54px; font-size: 16px; }   /* jak button.duzy w GK Trasy */
@@ -120,7 +120,7 @@ dl.dane dd { margin: 0; white-space: pre-wrap; }
 .pozycja.ostatni-krok { border-style: dashed; border-left-style: solid; margin-top: 12px; }
 .pozycja.ostatni-krok.stan-czeka { background: var(--tlo-neutralne); }       /* przygaszone kolorem, nie opacity — tekst zostaje czytelny (AA) */
 .pozycja.ostatni-krok.stan-czeka .tresc { color: var(--tekst-slaby); }
-/* Przed „Przyjmuję zadania” pozycje są przygaszone kolorem tła i tekstu słabego (bez opacity na tekście). */
+/* Przed „Przyjmuję zlecenia” pozycje są przygaszone kolorem tła i tekstu słabego (bez opacity na tekście). */
 .lista.zablokowana .pozycja:not(.stan-wykonana) { background: var(--tlo-neutralne); }
 .lista.zablokowana .pozycja:not(.stan-wykonana) .tresc, .lista.zablokowana .pozycja:not(.stan-wykonana) .czas { color: var(--tekst-slaby); }
 .podpis-blokady { margin: 4px 2px; font-weight: 600; }

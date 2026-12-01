@@ -16,6 +16,10 @@
   const esc = s => String(s === null || s === undefined ? '' : s)
     .replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const H = () => global.Hala;
+  /* Brak połączenia: hala.js rzuca goły TypeError (bez e.kod), błąd limitu czasu albo odpowiedź spoza huba (e.odHuba === false).
+     Ta sama reguła co HalaKonto.bezSieci (konto.js) — dawne `e.kod === 0` nie zachodziło nigdy i bez sieci było „Failed to fetch”. */
+  const bezSieci = e => (global.HalaKonto && global.HalaKonto.bezSieci ? global.HalaKonto.bezSieci(e)
+    : !e || e instanceof TypeError || !e.kod || e.odHuba === false);
 
   // ================================================================ dźwięki
 
@@ -48,7 +52,8 @@
     const dopisz = () => { for (const t of TYPY) for (const x of (hala.obiekty(t) || [])) znane.add(`${t}|${x.id}|${x.status}`); };
     hala.na('sesja', () => { znane.clear(); dopisz(); });
     hala.na('zmiana', ({ typ, id, obiekt }) => {
-      if (typ === '*') { dopisz(); return; }
+      // Pełne wczytanie: zbiór od nowa — inaczej na monitorze z sesją na 90 dni rósłby o każdy dawny stan każdego obiektu.
+      if (typ === '*') { znane.clear(); dopisz(); return; }
       if (!TYPY.includes(typ) || !obiekt) return;
       const klucz = `${typ}|${id}|${obiekt.status}`;
       if (znane.has(klucz)) return;
@@ -120,6 +125,16 @@
 
   // ================================================================ okno (wspólne)
 
+  /* Adresy blob: podglądów zdjęć w oknie (zdjęcie zgłoszenia, odbioru, przekazania). Zwalniane przy następnym otwarciu okna — wcześniej
+     każde wybrane zdjęcie zostawało w pamięci strony do jej zamknięcia (telefon lidera ma ją otwartą całą zmianę). Najwyżej jedno okno
+     zdjęć naraz, więc w pamięci zostaje co najwyżej jego komplet. */
+  let adresyOkna = [];
+  const adresPodgladu = plik => { const u = URL.createObjectURL(plik); adresyOkna.push(u); return u; };
+  function zwolnijAdresyOkna() {
+    for (const u of adresyOkna) { try { URL.revokeObjectURL(u); } catch (e) { /* stara przeglądarka */ } }
+    adresyOkna = [];
+  }
+
   /* Jedno okno na raz: tworzone przy pierwszym użyciu, treść podmieniana. zamknij() — po zapisie albo „Anuluj”. */
   function okno(html, przy) {
     let d = global.document.getElementById('hala-dzialania-okno');
@@ -130,6 +145,7 @@
       global.document.body.appendChild(d);
     }
     if (d.open) d.close();
+    zwolnijAdresyOkna();
     d.innerHTML = html;
     const zamknij = () => { if (d.open) d.close(); };
     for (const b of d.querySelectorAll('[data-zamknij]')) b.addEventListener('click', zamknij);
@@ -161,7 +177,7 @@
       const plik = input.files && input.files[0];
       if (img.src) { try { URL.revokeObjectURL(img.src); } catch (e) { /* – */ } }
       img.hidden = !plik;
-      if (plik) { img.src = URL.createObjectURL(plik); napis.innerHTML = (global.GKIkony ? `<span class="hala-ikona">${global.GKIkony.html('aparat', 18)}</span>` : '') + 'Zmień zdjęcie'; }
+      if (plik) { img.src = adresPodgladu(plik); napis.innerHTML = (global.GKIkony ? `<span class="hala-ikona">${global.GKIkony.html('aparat', 18)}</span>` : '') + 'Zmień zdjęcie'; }
     });
   }
 
@@ -178,8 +194,6 @@
     'zlecenie.anulowane': 'Odwołane', 'zlecenie.przepadlo': 'Minął koniec zmiany', 'zlecenie.cofniete': 'Cofnięte przez autora',
     'zgloszenie.utworzone': 'Zgłoszone', 'zgloszenie.przyjete': 'Przyjęte przez kierownika', 'zgloszenie.odrzucone': 'Odrzucone',
     'narzedzia.odlozone': 'Odłożone do odbioru', 'narzedzia.odebrane': 'Odebrane',
-    // Test właściciela 2026-10-13: krok wykonania (D56) pokazywał się w historii jako surowe „postep”.
-    'zlecenie.postep': 'Krok wykonania',
     'zlecenie.przekazane': 'Przekazane', 'zlecenie.rozdzielone': 'Rozdzielone',       // D76
     'zlecenie.zatwierdzone_automatycznie': 'Zatwierdzone automatycznie (koniec zmiany)', 'zlecenie.pozycja_odebrana': 'Pozycja odebrana', 'zlecenie.pozycja_zwrocona': 'Pozycja zwrócona do poprawy',   // D87
     'bhp.zgloszenie': 'Zgłoszone', 'bhp.zamkniete': 'Zamknięte przez kierownika',
@@ -230,7 +244,7 @@
         </div>`).join('') || '<p class="hala-okno-opis">Brak zdarzeń.</p>';
       for (const el of lista.querySelectorAll('[data-plik]')) hala.adresPliku(el.dataset.plik).then(u => { if (el.tagName === 'IMG') el.src = u; else el.href = u; }).catch(() => {});
     } catch (e) {
-      lista.innerHTML = `<p class="hala-okno-blad">${esc(e && e.kod === 0 ? 'Historia wymaga połączenia z serwerem.' : (e && e.message) || 'Nie udało się wczytać historii.')}</p>`;
+      lista.innerHTML = `<p class="hala-okno-blad">${esc(bezSieci(e) ? 'Historia wymaga połączenia z serwerem.' : (e && e.message) || 'Nie udało się wczytać historii.')}</p>`;
     }
   }
 
@@ -312,7 +326,7 @@
 
   /* D91 (właściciel 2026-11-19: „daj możliwość dołączania zdjęć do zlecanych zadań”): przy przekazaniu można dołożyć
      zdjęcia. Pole zdjecia w zlecenie.przekazane = PEŁNA lista (istniejące + nowe) — hub zastępuje listę i odrzuca taką, która
-     gubi istniejące albo przekracza 8. Bez nowych zdjęć — undefined (pola nie wysyłamy, zdjęcia zostają bez zmian). */
+     gubi istniejące albo przekracza MAKS_ZDJEC_ZLECENIA (9). Bez nowych zdjęć — undefined (pola nie wysyłamy, zdjęcia zostają bez zmian). */
   const MAKS_ZDJEC_ZLECENIA = 9;                      // właściciel 2026-11-24: „Limit to 9 zdjęć” (hub: MAKS_ZDJEC_ZLECENIA)
   function zdjeciaPrzekazania(stare, noweIds) {
     const s = [].concat(stare || []).filter(x => typeof x === 'string');
@@ -325,7 +339,7 @@
   function podlaczWieleZdjec(kontener, maks) {
     const pliki = [];
     const rysuj = () => {
-      for (const p of pliki) if (!p.url) p.url = URL.createObjectURL(p.plik);
+      for (const p of pliki) if (!p.url) p.url = adresPodgladu(p.plik);
       kontener.innerHTML = pliki.map((p, i) => `<span class="hala-zlecenie-miniatura"><img src="${esc(p.url)}" alt="Zdjęcie ${i + 1}">
           <button type="button" data-usun="${i}" aria-label="Usuń zdjęcie ${i + 1}">${global.GKIkony ? global.GKIkony.html('zamknij', 16) : '×'}</button></span>`).join('')
         + (pliki.length < maks ? `<label class="hala-zlecenie-zdjecie">${global.GKIkony ? `<span class="hala-ikona">${global.GKIkony.html('aparat', 18)}</span>` : ''}${pliki.length ? 'Jeszcze jedno' : 'Dołącz zdjęcie (opcjonalnie)'}
@@ -566,7 +580,7 @@
   /* Czynności odwracalne na zleceniu (Biorę, Zrobione, Odbierz, Odwołaj) wykonują się od razu, a pod ręką jest pasek
      „Zrobione. Cofnij” na ok. 8 s. Cofnięcie najpierw próbuje wycofać zapis z kolejki telefonu (jeszcze nie wyszedł — bez
      śladu na serwerze, hala.wycofajZKolejki); gdy już poszedł, wysyła zlecenie.cofniete (hub sprawdza: ta sama osoba, nic się
-     nie zmieniło, okno czasu — stale.cofniecia). Czynności nieodwracalne (usuń, wyczyść, reset PIN, odrzucenie) zostają z pytaniem.
+     nie zmieniło, okno czasu — stale.cofniecia). Czynności nieodwracalne (usuń, wyczyść, reset hasła, odrzucenie) zostają z pytaniem.
      Starszy serwer bez zlecenie.cofniete: paska po prostu nie ma (Hala.mozeCofnac). */
   const CZAS_COFNIECIA_MS = 8000;
   const TEKSTY_CZYNNOSCI = { 'zlecenie.przyjete': 'Przyjęte.', 'zlecenie.wykonane': 'Zrobione.', 'zlecenie.zamkniete': 'Odebrane.', 'zlecenie.anulowane': 'Odwołane.' };

@@ -18,6 +18,8 @@
 
   const H = () => global.Hala;
   const M = () => global.HalaMiary;
+  /* „Do Excela (CSV)” w Wynikach: decyzja właściciela 26.11 — Prezes (sama rola Prezesa, Hala.jestPrezesem) bez „Do Excela”. Czysta funkcja (testy). */
+  const mozeEksport = role => !(H() && H().jestPrezesem && H().jestPrezesem(role));
   const dwa = n => String(n).padStart(2, '0');
   const esc = s => String(s === null || s === undefined ? '' : s)
     .replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -338,7 +340,7 @@
       if (!st.dzial && dzialy.length > 1) html += `<h3 class="wyniki-tytul">Działy</h3><div class="wyniki-karty">${dzialy.map(karta).join('')}</div>`;
       if (lista2.length) html += `<h3 class="wyniki-tytul">Osoby</h3><div class="wyniki-karty">${lista2.map(karta).join('')}</div>`;
       if (wybrana) html += `<h3 class="wyniki-tytul">${esc(nazwaRazem)}</h3><div class="wyniki-karty">${karta(wierszeWyniku[0])}</div>`;
-      html += `<div class="wyniki-eksport"><button type="button" data-w-csv>${global.GKIkony ? `<span class="ik">${global.GKIkony.html('pobierz', 16)}</span>` : ''}Do Excela (CSV)</button></div>`;
+      if (mozeEksport(hala.pracownik.role)) html += `<div class="wyniki-eksport"><button type="button" data-w-csv>${global.GKIkony ? `<span class="ik">${global.GKIkony.html('pobierz', 16)}</span>` : ''}Do Excela (CSV)</button></div>`;
     }
     tresc.innerHTML = html;
     const przycisk = tresc.querySelector('[data-w-csv]');
@@ -353,6 +355,6 @@
     });
   }
 
-  global.HalaWyniki = { licz, okno, dostep, wiersze, csv, rysuj, kafelki, NAGLOWKI, dniRobocze };
+  global.HalaWyniki = { licz, okno, dostep, wiersze, csv, rysuj, kafelki, NAGLOWKI, dniRobocze, mozeEksport };
   if (typeof module !== 'undefined' && module.exports) module.exports = global.HalaWyniki;
 })(typeof window !== 'undefined' ? window : globalThis);

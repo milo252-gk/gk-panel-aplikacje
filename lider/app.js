@@ -34,7 +34,7 @@
     wezwania: [],               // funkcje -> [{ klasa, html, akcja }] — pasek wezwań nad każdym ekranem
     poRysowaniu: [],            // funkcje wołane po każdym przerysowaniu (np. ekran blokujący alertu)
     stan: { ekran: 'zmiana', linia: null, kolejka: { oczekuje: 0, moje: 0, odrzucone: 0 }, konflikty: [],
-            // „Przyjmuję zadania”: powody odrzucenia przyjęcia z huba (id zlecenia → powód), zdjęta blokada (klucz zmiany) i dotknięcia
+            // „Przyjmuję zlecenia”: powody odrzucenia przyjęcia z huba (id zlecenia → powód), zdjęta blokada (klucz zmiany) i dotknięcia
             // zablokowanej pozycji (klucz zmiany → ile razy) — tylko w pamięci tej karty, bez klucza localStorage.
             przyjecie: { odrzucone: {}, bez: {}, dotkniecia: {} } },
   };
@@ -267,8 +267,11 @@
   /* Zdjęcia do obejrzenia (alert, reklamacja) — adresy lokalne albo z huba. */
   Lider.galeria = async (kontener, lista, podpis) => {
     if (!lista || !lista.length) { kontener.innerHTML = ''; return; }
-    const img = await Promise.all(lista.map(async id => `<a href="${esc(await hala.adresPliku(id))}" target="_blank" rel="noopener">
-      <img src="${esc(await hala.adresPliku(id))}" alt="${esc(podpis || 'Zdjęcie')}"></a>`));
+    // Adres raz na zdjęcie; błąd odczytu jednego podglądu nie może zostawić pustej galerii (jak Lider.poleZdjec).
+    const img = await Promise.all(lista.map(async id => {
+      const u = esc(await hala.adresPliku(id).catch(() => ''));
+      return `<a href="${u}" target="_blank" rel="noopener"><img src="${u}" alt="${esc(podpis || 'Zdjęcie')}"></a>`;
+    }));
     kontener.innerHTML = `${podpis ? `<div class="podpis">${esc(podpis)}</div>` : ''}<div class="galeria">${img.join('')}</div>`;
   };
 
@@ -503,20 +506,8 @@
 
   // ------------------------------------------------------------ odrzucone i konflikty
 
-  const NAZWY_TYPOW = {
-    'zlecenie.postep': 'Skan maszyny', 'zlecenie.wykonane': 'Zrobione (zlecenie)', 'zlecenie.przyjete': 'Biorę', 'zlecenie.odrzucone': 'Nie mogę',
-    'zlecenie.cofniete': 'Cofnięcie czynności',
-    'awaria.zgloszona': 'Zgłoszenie awarii', 'awaria.potwierdzona': 'Potwierdzenie naprawy',
-    'awaria.potwierdzenie_odrzucone': 'Odrzucenie naprawy', 'awaria.anulowana': 'Odwołanie awarii',
-    'zmiana.rozpoczeta': 'Otwarcie zmiany', 'checklista.pozycja_wykonana': 'Odhaczenie pozycji',
-    'zlecenie.pozycja_wykonana': 'Odhaczenie pozycji', 'zlecenie.pozycja_pominieta': 'Pominięcie pozycji', 'zlecenie.pozycja_cofnieta': 'Cofnięcie pozycji',
-    'checklista.pozycja_cofnieta': 'Cofnięcie pozycji', 'checklista.pozycja_pominieta': 'Pominięcie pozycji',
-    'zmiana.przekazanie': 'Przekazanie zmiany', 'zmiana.raport': 'Raport zmiany', 'zmiana.przekazanie_odczytane': 'Odczyt przekazania',
-    'proba.zarejestrowana': 'Próba', 'alert.potwierdzony': 'Potwierdzenie alertu', 'reklamacja.odczytana': 'Odczyt reklamacji',
-    'obsada.zgloszona': 'Obsada', 'obsada.zdarzenie': 'Zdarzenie obsady', 'bhp.audyt': 'Audyt BHP',
-    'bhp.zgloszenie': 'Zgłoszenie BHP', 'bhp.zamkniete': 'Zamknięcie BHP',
-  };
-  Lider.nazwaTypu = typ => NAZWY_TYPOW[typ] || typ;
+  // Słowa Lidera, a dla pozostałych typów opis z kontraktu (W.nazwaTypu) — bez surowego kodu typu na ekranie.
+  Lider.nazwaTypu = typ => W.nazwaTypu(typ, hala.kontrakt);
 
   async function pokazOdrzucone() {
     const lista = await hala.odrzucone();
@@ -654,7 +645,7 @@
     nazwy: { obsada: 'Wpisz obsadę', proba: 'Wypełnij próbę', bhp: 'Zrób audyt BHP', przekazanie: 'Napisz notatkę dla następnej zmiany' },   // te same czasowniki co w oknie pozycji na ekranie Zmiana (zmiana.js)
     wykonaj: (z, q) => Lider.wykonajPozycje(`${z.id}|${q.id}`),
   };
-  /* „Przyjmuję zadania” (ekran Zmiana) to jedyna droga przejęcia checklisty: pozycji checklisty bieżącej zmiany nie otwieramy w karcie
+  /* „Przyjmuję zlecenia” (ekran Zmiana) to jedyna droga przejęcia checklisty: pozycji checklisty bieżącej zmiany nie otwieramy w karcie
      zlecenia, dopóki nie zostanie przyjęta (tylko interfejs). Karta checklisty nie ma „Biorę” — przyciski zależą od pozycji (zlecenia.js). */
   /* Opcje przyjęcia dla bieżącej zmiany (W.przyjecieChecklisty): powody odrzuceń z huba, zdjęta blokada, dotknięcia. */
   Lider.opcjePrzyjecia = klucz => {

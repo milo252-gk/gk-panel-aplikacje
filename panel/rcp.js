@@ -254,6 +254,8 @@
         }).join('')}</select></td>`;
     };
     const startyZmian = zmiany.map(([k, z]) => `${esc(k)} o ${esc(String(z.od).replace(/^0/, ''))}`).join(', ');
+    const godziny = g.godziny || {};
+    const nazwaOsoby = p => `${esc(p.nazwa)}${godziny[p.id] ? `<br><span class="slaby">${esc(W.rcpGodzinyOpis(godziny[p.id]))}</span>` : ''}`;
     return `<div class="rcp-pasek">
         <button type="button" class="maly" data-akcja="tydzien-wstecz">${P.ik('strzalka-lewo', 14)}Poprzedni</button>
         <b>${esc(S.tydzien.split('-').reverse().join('.'))} – ${esc(dni[6].split('-').reverse().join('.'))}</b>
@@ -263,8 +265,30 @@
       <p class="slaby opis-widoku">Zmiany zaczynają się: ${startyZmian} — odbicie po starcie zmiany to spóźnienie. Bez planu zmianę
         podpowiada godzina wejścia. Breloki przypisujesz w części „Breloki”; tu pojawiają się osoby z brelokiem.</p>
       <div class="rcp-siatka-pudlo"><table class="rcp-siatka"><thead><tr><th>Osoba</th>${dni.map((d, i) => `<th>${DNI_TYG[i]} ${esc(d.slice(8))}.${esc(d.slice(5, 7))}</th>`).join('')}</tr></thead>
-        <tbody>${osoby.map(p => `<tr><th scope="row">${esc(p.nazwa)}</th>${dni.map(d => komorka(p, d)).join('')}</tr>`).join('')
-          || '<tr><td colspan="8" class="pusto">Brak osób z brelokiem — przypisz je w części „Breloki”.</td></tr>'}</tbody></table></div>`;
+        <tbody>${osoby.map(p => `<tr><th scope="row">${nazwaOsoby(p)}</th>${dni.map(d => komorka(p, d)).join('')}</tr>`).join('')
+          || '<tr><td colspan="8" class="pusto">Brak osób z brelokiem — przypisz je w części „Breloki”.</td></tr>'}</tbody></table></div>
+      ${trescGodzin(godziny)}`;
+  }
+
+  // Własne godziny pracy (właściciel 2026-11-30): osoba, która zaczyna i kończy inaczej niż zmiana (np. 7:00–15:00 przy zmianie I 6:00–14:00).
+  function trescGodzin(godziny) {
+    const osoby = osobyRcp().sort((a, b) => String(a.nazwa).localeCompare(String(b.nazwa), 'pl'));
+    const maja = W.rcpGodzinyLista(godziny, osoby);
+    return `<h3>Własne godziny pracy · ${maja.length}</h3>
+      <p class="slaby">Dla osoby, która pracuje w innych godzinach niż zmiana, np. 7:00–15:00. Spóźnienie, „brak wejścia” i „brak wyjścia” liczą się
+        od jej godzin w dni, gdy jest na tej zmianie albo nie ma planu. Gdy wyjątkowo pracuje na innej zmianie, wpisz ją w grafiku. W dni ze zmienionymi
+        godzinami zakładu (plan zmian) liczą się godziny zakładu. Zmiana przelicza też niezatwierdzone dni wstecz; zatwierdzonych nie rusza.</p>
+      <form class="rcp-godziny-formularz" autocomplete="off">
+        <label>Osoba<select name="pracownik" required><option value="">— wybierz —</option>${osoby.map(p => `<option value="${esc(p.id)}">${esc(p.nazwa)}</option>`).join('')}</select></label>
+        <label>Od<input name="od" type="time" required></label>
+        <label>Do<input name="do" type="time" required></label>
+        <button type="submit" class="glowny maly">Zapisz godziny</button>
+        <p class="blad" role="alert" hidden></p>
+      </form>
+      <div class="lista">${maja.map(o => `<article class="zlecenie" data-pracownik="${esc(o.id)}">
+          <div class="opis"><div class="tytul"><b>${esc(o.nazwa)}</b></div><div class="szczegoly"><span>${esc(o.opis)}</span></div></div>
+          <div class="akcje"><button type="button" class="maly" data-akcja="godziny-usun">Wróć do godzin zmian</button></div></article>`).join('')
+        || '<p class="pusto">Wszyscy pracują w godzinach zmian.</p>'}</div>`;
   }
 
   // ---- widok „Plik dla płac”
@@ -369,6 +393,11 @@
           }
           break;
         }
+        case 'godziny-usun': {
+          if (await P.potwierdz('Wrócić do godzin zmian?', 'Spóźnienia tej osoby będą liczone od startu zmiany.', 'Wróć'))
+            await wykonaj(() => api('POST', 'godziny', { pracownik, od: '', do: '' }), 'Osoba wróciła do godzin zmian');
+          break;
+        }
         case 'odepnij': {
           if (await P.potwierdz('Odpiąć brelok?', 'Osoba nie będzie mogła odbijać się tym brelokiem, aż przypiszesz nowy.', 'Odepnij'))
             await wykonaj(() => api('POST', 'karty', { pracownik, odepnij: true }), 'Brelok odpięty');
@@ -409,6 +438,11 @@
         } catch (e) { pokazBlad(tekstBledu(e)); }
       } else if (f.classList.contains('rcp-pula-formularz')) {
         await wykonaj(() => api('POST', 'pule', { pracownik: f.dataset.pracownik, rok: f.rok.value, dni: f.dni.value }), 'Pula urlopu zapisana');
+      } else if (f.classList.contains('rcp-godziny-formularz')) {
+        try {
+          const w = await api('POST', 'godziny', { pracownik: f.pracownik.value, od: f.od.value, do: f.do.value });
+          P.komunikat('Godziny zapisane: ' + W.rcpGodzinyOpis(w.godziny), 'ok'); await wczytaj();
+        } catch (e) { pokazBlad(tekstBledu(e)); }
       } else if (f.classList.contains('rcp-karta-formularz')) {
         try {
           const w = await api('POST', 'karty', { pracownik: f.pracownik.value, karta: f.karta.value.trim() });

@@ -122,6 +122,7 @@
         // Okno „od–do” (2026-10-26): przed godziną „od” zlecenie jest widoczne, ale nie do zrobienia (hub też odrzuci).
         const odMs = Date.parse(d.od);
         const przedZl = doZrobienia && !isNaN(odMs) && odMs > teraz;
+        const maszyny = maszynyZlecenia(d), pozycje = pozycjeWiersza(d, teraz, H);      // liczone raz na wiersz
         return {
           id: z.id, numer: z.numer || '—', status: z.status, etykieta: etykietaStatusu(z, d),
           tytul: d.tytul || '', opis: d.opis || '', pilne: d.priorytet === 'pilne', maszyna: d.maszyna || null, linia: d.linia || null,
@@ -136,13 +137,13 @@
           odMs: isNaN(odMs) ? null : odMs, odGodz: godz(d.od), przed: przedZl,
           wymagajZdjecia: d.wymagaj_zdjecia === true, wymagajNotatki: d.wymagaj_notatki === true, stale: !!d.stale,
           // D56: kilka maszyn jednego zlecenia, postęp krok po kroku (zlecenie.postep) i czynność, która zalicza sama.
-          maszyny: maszynyZlecenia(d), wymagajSkanu: d.wymagaj_skanu === true && maszynyZlecenia(d).length > 0,
+          maszyny, wymagajSkanu: d.wymagaj_skanu === true && maszyny.length > 0,
           postep: [].concat(d.postep || []), juz: juzZrobione(d), czynnosc: d.czynnosc || null,
           // D67: checklista — pozycje do odhaczenia (każda z godziną i wymaganiami) zamiast jednego „Zrobione”.
-          pozycje: pozycjeWiersza(d, teraz, H), postepPozycji: H && H.postepPozycji ? H.postepPozycji(d) : null,
+          pozycje, postepPozycji: H && H.postepPozycji ? H.postepPozycji(d) : null,
           // Maszyny, które jeszcze trzeba zeskanować w pozycjach tej checklisty (menu po skanie QR maszyny).
           // Zlecenie przed godziną „od”, pozycje z czynnością (zalicza je formularz) i maszyny już zeskanowane nie wchodzą do menu po skanie.
-          maszynySkanu: przedZl ? [] : [...new Set(pozycjeWiersza(d, teraz, H).filter(q => q.wymagajSkanu && !q.czynnosc
+          maszynySkanu: przedZl ? [] : [...new Set(pozycje.filter(q => q.wymagajSkanu && !q.czynnosc
             && (q.stan === 'czeka' || q.stan === 'po-terminie')).flatMap(q => q.maszyny.filter(m => !q.skany.includes(m))))],
           uwagiZwrotu: d.uwagi_zwrotu || null, czas: d.czas_zlecenia || '',
           zdjecia: [].concat(d.zdjecia || []), zdjeciaWykonania: [].concat(d.zdjecia_wykonania || []),
@@ -373,7 +374,7 @@
   const miniatury = ids => ids.map(id => `<img class="hala-zlecenie-foto" data-plik="${esc(id)}" alt="Zdjęcie" loading="lazy">`).join('');
 
   /* Zdjęcia w formularzach (Zrobione / Nie mogę / pozycja) zapisują się do IndexedDB OD RAZU przy wyborze (hala.dodajPlik — zmniejszone do
-     1600 px), a formularz pamięta tylko ich id i adres podglądu (hala.adresPliku, zwalniany przez hala.js). Dzięki temu po powrocie z tła
+     1280 px, D13), a formularz pamięta tylko ich id i adres podglądu (hala.adresPliku, zwalniany przez hala.js). Dzięki temu po powrocie z tła
      (system zabił kartę) niewysłane zdjęcia i tekst wracają (przywrocSzkice) zamiast przepadać. Brudnopis trzyma same id (nie dane zdjęć).
      zwolnij(f) = formularz zamknięty bez wysyłki albo po wysyłce: zdjęcia, których nie wskazuje żaden zapis w kolejce, znikają z telefonu
      (hala.usunPlik odmawia dla tych z zapisu w kolejce i wysłanych), szkic wypada z brudnopisu. opcje.szkic === false: nie ruszaj szkicu
@@ -725,10 +726,6 @@
     if (b.dataset.gora && DZ) {
       if (b.dataset.gora === 'zglos') DZ.zglos(hala, { gotowe: info });
       if (b.dataset.gora === 'narzedzia') DZ.odlozNarzedzia(hala, { gotowe: info });
-      if (b.dataset.gora === 'skanuj') {
-        DZ.skanujMaszyne(hala, { zlecenia: () => o, gotowe: info, komunikat: info, awaria: o.zglosAwarie,
-                                 wykonaj: (zid, maszyna) => zaliczSkan(hala, zid, maszyna).then(t => info(t)) });
-      }
       return;
     }
     if (b.dataset && 'historia' in b.dataset && DZ) {
@@ -901,8 +898,6 @@
      formularz, podaje opcje.czynnosc = { nazwy: {kod: napis}, wykonaj(zlecenie, pozycja) } (GK Produkcja); próba i przegląd
      odhaczają się też same (hub). Ostatnia pozycja wysyła „Zrobione” sama (odhaczPozycje → zakonczJesliGotowe). */
   const ZNAK_POZYCJI = { wykonana: '✓', pominieta: '–', niewykonana: '✗', 'po-terminie': '○', czeka: '○', przed: '⏳' };
-  const OPIS_CZYNNOSCI = { obsada: 'Raport obsady', obchod: 'Obchód — skan QR', proba: 'Próba jakościowa',
-                           bhp: 'Audyt BHP', przekazanie: 'Przekazanie zmiany', przeglad: 'Przegląd UR' };
   // Ikona czynności pozycji (liniowa, gk-ikony.js); obchód to ▣ — znak skanu QR jak na naklejkach.
   const IKONA_CZYNNOSCI = { obsada: 'konta', proba: 'proba', bhp: 'ratunek', przekazanie: 'zlecenia', przeglad: 'przeglady' };
 
@@ -1230,22 +1225,24 @@
       <div class="hala-okno-przyciski"><button type="button" data-wracam>Wracam dokończyć</button>
         <button type="button" class="glowny" data-zamknij-zmiane>Zamknij z tym, co jest</button></div></form>`;
     return new Promise(resolve => {
-      const zgas = wynik => { if (dlg.open) dlg.close(); resolve(wynik); };
+      const zgas = wynik => { dlg.oncancel = null; if (dlg.open) dlg.close(); resolve(wynik); };
       dlg.querySelector('[data-wracam]').addEventListener('click', () => { odloz(hala, zl, hala.teraz()); zgas('wracam'); });
       dlg.querySelector('[data-zamknij-zmiane]').addEventListener('click', async ev => {
         const b = ev.currentTarget, blad = dlg.querySelector('[data-blad]');
         b.disabled = true;
         try {
           const dane = { niewykonane: brak, uwagi: `Zamknięte przy końcu zmiany: ${wszystkie - brak.length} z ${wszystkie} pozycji, niewykonane: ${brak.length}.` };
-          await zCofnieciem(hala, 'zlecenie.wykonane', id, dane, { komunikat: 'Zmiana zamknięta — kierownik zobaczy braki' });
+          // komunikat MUSI być funkcją: zCofnieciem podaje go pasku „Cofnij” jako komunikat i cofnieto (tekst rzucał TypeError po „Cofnij”).
+          await zCofnieciem(hala, 'zlecenie.wykonane', id, dane, { komunikat: typeof o.komunikat === 'function' ? o.komunikat : null });
           if (o.komunikat) o.komunikat('Zmiana zamknięta — niewykonane pozycje zostały u kierownika');
           zgas('zamknieto');
         } catch (e) {
           b.disabled = false; blad.textContent = (e && e.message) || 'Nie udało się zamknąć. Spróbuj jeszcze raz.'; blad.hidden = false;
         }
       });
-      // Esc = „Wracam dokończyć”: niczego nie zamykamy po cichu.
-      dlg.addEventListener('cancel', () => { odloz(hala, zl, hala.teraz()); resolve('wracam'); }, { once: true });
+      // Esc = „Wracam dokończyć”: niczego nie zamykamy po cichu. Przypisanie (nie addEventListener): okno jest wspólne, a słuchacz
+      // dokładany przy każdym pytaniu zostawał po zamknięciu przyciskiem i Esc w następnym oknie odkładał też dawne zlecenia.
+      dlg.oncancel = () => { odloz(hala, zl, hala.teraz()); resolve('wracam'); };
       dlg.showModal();
     });
   }
@@ -1327,7 +1324,7 @@
 
   const HalaZlecenia = { etykietaStatusu, maszynyZlecenia, juzZrobione, wymaganiaZ, zaliczSkan, dopiszPostep, wiersze, wierszeDla, przepadlo, poCzasieDoZrobienia, widoczneDla, krokiStatusu, otworzFormularz, mojeZgloszenia,
                          brakuje, tekstBraku, skanMaszyny, doZrobienia, zalegle, rysujZalegle, rysuj, sledz, formularz, opisPowiadomienia,
-                         pozycjeWiersza, odhaczPozycje, zakonczJesliGotowe, otworzPozycje, doZamkniecia, zapytajOZamknieciu, pilnujZamkniecia, odlozZamkniecie: odloz, odlozoneZamkniecie: odlozoneTeraz, OPIS_CZYNNOSCI, daneRozdzialu, rozdzialWiersza, mozeOdlozycNarzedzia, akcjeKarty, LIMIT_ZDJECIA };
+                         pozycjeWiersza, odhaczPozycje, zakonczJesliGotowe, otworzPozycje, doZamkniecia, zapytajOZamknieciu, pilnujZamkniecia, odlozZamkniecie: odloz, odlozoneZamkniecie: odlozoneTeraz, daneRozdzialu, rozdzialWiersza, mozeOdlozycNarzedzia, akcjeKarty, LIMIT_ZDJECIA };
   global.HalaZlecenia = HalaZlecenia;
   if (typeof module !== 'undefined' && module.exports) module.exports = HalaZlecenia;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -642,9 +642,6 @@
   /* Liczba z ułamkiem po polsku: 2.5 → „2,5”. */
   const procent = n => String(n).replace('.', ',');
 
-  /* „2 z 3 braków”, ale „1 z 1 braku”. */
-  const opisWad = (suma, braki) => `${suma} z ${braki} ${odmiana(braki, 'braku', 'braków', 'braków')}`;
-
   /* Czy zapis wyjdzie do huba od razu: strumień albo dociąganie (szybki tunel — zapisy wychodzą normalnie, tylko
      zmiany od innych przychodzą co kilka sekund; ta sama reguła co pasek w kj.js). Bez tego alert w trybie dociągania
      mówił „wyśle się, gdy wróci sieć”, choć już poszedł. */
@@ -734,7 +731,7 @@
     planZmiany, stanPaskaPlanu, probyZmiany, pareto, okres, stopkaPareto, linieAlertu, postepAlertu, bledyAlertu, daneAlertu, listaAlertow,
     liniaWyrobu, bledyReklamacji, daneReklamacji, odczytyReklamacji, listaReklamacji, listaPartii, partieZmiany, kodZNazwy, katalogWad, wadyDoProby, WADA_INNA, PODPIS_SPOZA_KATALOGU,
     jedynaLinia, miejscaDoWyboru, miejsceZWyboru, domyslneMiejsce, napisSkanu, miejsceZeSkanu, nazwaMiejsca, wierszePlanu,
-    liniaPoWyrobie, liniaKliknieta, naglowekOdczytow, bladIlosci, kolejnoscWOknie, procent, opisWad, wysylaNaZywo, komunikatBleduZapisu,
+    liniaPoWyrobie, liniaKliknieta, naglowekOdczytow, bladIlosci, kolejnoscWOknie, procent, wysylaNaZywo, komunikatBleduZapisu,
     brakiZWad, kluczPominietych, pominiete, pomin, bezPominietych, pokazZleceniaNaPlanie,
     NAJNOWSZYCH_PROB, najnowsze, pokazKody, wiecejProbyOtwarte, liniaPrzyProbie,
   };

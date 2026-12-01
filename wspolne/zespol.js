@@ -144,8 +144,10 @@
     return o;
   }
 
-  // Jak w konto.js: odpowiedź spoza huba (Cloudflare 530, bramka 502 — e.odHuba === false) to brak połączenia, a nie „HTTP 530”.
-  const bezSieci = e => !e || e instanceof TypeError || !e.kod || e.odHuba === false;
+  // Jedna reguła z konto.js (HalaKonto.bezSieci): odpowiedź spoza huba (Cloudflare 530, bramka 502 — e.odHuba === false) to brak
+  // połączenia, a nie „HTTP 530”. Zapas na wypadek strony bez konto.js (testy w Node).
+  const bezSieci = e => (global.HalaKonto && global.HalaKonto.bezSieci ? global.HalaKonto.bezSieci(e)
+    : !e || e instanceof TypeError || !e.kod || e.odHuba === false);
   /* Teksty o osobie bez rodzaju gramatycznego: „Paweł Kaczmarek zostanie wylogowana” — imię i nazwisko bywa męskie
      i żeńskie, więc mówimy o koncie albo bezosobowo — tak samo jak Panel (administracja.js). */
   const TEKSTY = {

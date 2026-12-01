@@ -265,7 +265,7 @@
              opis: brakuje ? `Niezrobione: ${brakuje} z ${poz.length}.` : '' };
   }
 
-  /* Jedno zdanie, gdy ktoś chce odhaczyć pozycję przed „Przyjmuję zadania” (ekran Zmiana i karta zlecenia). */
+  /* Jedno zdanie, gdy ktoś chce odhaczyć pozycję przed „Przyjmuję zlecenia” (ekran Zmiana i karta zlecenia). */
   const NAJPIERW_PRZYJMIJ = 'Najpierw dotknij „Przyjmuję zlecenia” na ekranie Moja zmiana';
 
   /* Linia na starcie: zapamiętana (przesunięcie), inaczej pierwsza z przypisanych, inaczej pierwsza w zakładzie.
@@ -365,11 +365,6 @@
      pozycji z wczorajszym czasem rozpoczęcia i wczorajszym skanem — KJ liczyła taką próbę do złej zmiany. */
   function kluczBrudnopisuProby(linia, zmianaId, pozycja) {
     return `proba:${linia}:${zmianaId || '-'}:${pozycja || 'dodatkowa'}`;
-  }
-
-  /* Czy checklista zmiany ma pozycję o tym id — odhaczamy tylko pozycje TEJ zmiany (D67: checklisty-zlecenia tej zmiany). */
-  function pozycjaZmiany(zmianaLinii, id) {
-    return !!id && (((zmianaLinii && zmianaLinii.dane) || {}).pozycje || []).some(p => p && p.id === id);
   }
 
   // ------------------------------------------------------------ checklista
@@ -680,6 +675,28 @@
     return { tekst: t, blad: null };
   }
 
+  /* Nazwa typu zdarzenia dla człowieka („Nie wysłane”, komunikat „serwer nie przyjął”). Własne słowa Lidera tam, gdzie są krótsze
+     niż w kontrakcie; inne typy (awaria.komentarz, zgloszenie.utworzone, narzedzia.*, zlecenie.przekazane — wysyłają je wspólne moduły)
+     biorą opis z kontraktu jak UR i KJ (opisTypu), a nie surowy kod „awaria.komentarz” (audyt 2026-11-30). */
+  const NAZWY_TYPOW = {
+    'zlecenie.postep': 'Skan maszyny', 'zlecenie.wykonane': 'Zrobione (zlecenie)', 'zlecenie.przyjete': 'Biorę', 'zlecenie.odrzucone': 'Nie mogę',
+    'zlecenie.cofniete': 'Cofnięcie czynności',
+    'awaria.zgloszona': 'Zgłoszenie awarii', 'awaria.potwierdzona': 'Potwierdzenie naprawy',
+    'awaria.potwierdzenie_odrzucone': 'Odrzucenie naprawy', 'awaria.anulowana': 'Odwołanie awarii', 'awaria.komentarz': 'Notatka do awarii',
+    'zmiana.rozpoczeta': 'Otwarcie zmiany', 'checklista.pozycja_wykonana': 'Odhaczenie pozycji',
+    'zlecenie.pozycja_wykonana': 'Odhaczenie pozycji', 'zlecenie.pozycja_pominieta': 'Pominięcie pozycji', 'zlecenie.pozycja_cofnieta': 'Cofnięcie pozycji',
+    'checklista.pozycja_cofnieta': 'Cofnięcie pozycji', 'checklista.pozycja_pominieta': 'Pominięcie pozycji',
+    'zmiana.przekazanie': 'Przekazanie zmiany', 'zmiana.raport': 'Raport zmiany', 'zmiana.przekazanie_odczytane': 'Odczyt przekazania',
+    'proba.zarejestrowana': 'Próba', 'alert.potwierdzony': 'Potwierdzenie alertu', 'reklamacja.odczytana': 'Odczyt reklamacji',
+    'obsada.zgloszona': 'Obsada', 'obsada.zdarzenie': 'Zdarzenie obsady', 'bhp.audyt': 'Audyt BHP',
+    'bhp.zgloszenie': 'Zgłoszenie BHP', 'bhp.zamkniete': 'Zamknięcie BHP',
+  };
+  function nazwaTypu(typ, kontrakt) {
+    if (NAZWY_TYPOW[typ]) return NAZWY_TYPOW[typ];
+    const opis = ((((kontrakt || {}).zdarzenia || {})[typ]) || {}).opis;
+    return (opis && String(opis).split(/[.—(]/)[0].trim()) || typ;
+  }
+
   /* Ekran z adresu dotkniętego powiadomienia (data.adres z huba, np. '#zlecenia', '#jakosc') — jak w UR, KJ i Panelu.
      Lider nie trzyma ekranu w adresie strony, więc '#…' zamieniamy na nazwę ekranu; pusty albo nieznany → null (ekran
      zostaje). Przegląd 2026-10-07: dotknięcie pusha „Zlecenie od kierownika” tylko otwierało aplikację. */
@@ -785,9 +802,6 @@
     return czesci.length ? `Zapisy czekające na wysłanie: ${czesci.join(', ')}. Wyślą się, gdy zaloguje się ich autor.` : '';
   }
 
-  /* „z 1 braku”, „z 2 braków”, „z 5 braków” (wcześniej „1 z 1 braków”). */
-  const zBrakow = b => `z ${b} ${b === 1 ? 'braku' : 'braków'}`;
-
   /* Awaria zakończona na zmianie od `od`: liczy się chwila zamknięcia (potwierdzenie albo anulowanie), a nie `zmieniono` —
      notatka UR dopisana do wczoraj zamkniętej awarii przesuwała `zmieniono` i awaria wracała do „Zakończone na tej zmianie”. */
   function zakonczonaNaZmianie(a, od) {
@@ -842,11 +856,11 @@
   global.LiderWidok = {
     kafelekMaszyny,
     wieleLinii, nazwaPriorytetu, coStoi, rodzajeZdarzenObsady, skanProby, punktyAudytuBhp, kluczBrudnopisu, zmianaFormularza, czekaNaWyslanie,
-    opisCzekajacych, zBrakow, zakonczonaNaZmianie, przyciskiZmiany, zgloszenieZaczete, przebudowacZgloszenie, liczbyProby,
-    maksPola, licznikZnakow, sprawdzOdpowiedz, ekranZAdresu,
+    opisCzekajacych, zakonczonaNaZmianie, przyciskiZmiany, zgloszenieZaczete, przebudowacZgloszenie, liczbyProby,
+    maksPola, licznikZnakow, sprawdzOdpowiedz, ekranZAdresu, nazwaTypu,
     godzina, dataKrotka, opisZmiany, liczebnik, nazwaPracownika, nazwaLinii, liniePosortowane, liniaStartowa, dzialZlecen, listaChecklisty, przyjecieChecklisty, stanKonca, profilMagazynu, ukryteEkrany, ekranStartowy, wozkiMagazynu, LINIA_AWARII_MAGAZYNU, mozeRcp, rcpOsoba, rcpPodsumowanie, NAJPIERW_PRZYJMIJ, PODPIS_BLOKADY, bezKopiiLinii, kategorieOsoby, mojRaportWyslany,
     linieMistrza, liniaWidoczna, linieDoWyboru, maszynyLinii, stanowiskaLinii, wyrobyLinii, katalogWad, wadyDoProby, WADA_INNA,
-    kluczZmiany, poprzedniaZmiana, zmianaPoId, zalegleRaporty, RAPORT_ZALEGLY_MS, kontekstFormularza, pozycjaZmiany, kluczBrudnopisuProby,
+    kluczZmiany, poprzedniaZmiana, zmianaPoId, zalegleRaporty, RAPORT_ZALEGLY_MS, kontekstFormularza, kluczBrudnopisuProby,
     checklista, kodZeSkanu, kodDlaLinii, doPrzypomnienia,
     awarie, sprawdzAwarie, aktywnaAwariaMaszyny, pytanieODuplikat,
     alertyDoPotwierdzenia, alertyLinii, proby, reklamacje, sprawdzProbe,

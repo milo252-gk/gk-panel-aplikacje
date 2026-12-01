@@ -10,8 +10,11 @@
    TA LISTA MUSI WYMIENIAĆ KAŻDY PLIK Z web/ (pilnuje tego test). Pominięty plik
    działa przy sieci, a bez niej aplikacja nie wstaje wcale.                    */
 
-const WERSJA = 'ur-ae2043835947';
+const WERSJA = 'ur-dfb75a34c974';
 
+// Dotknięcie powiadomienia (np. awaria → #awaria/<id>) obsługuje wspólny hala-push-sw.js, jak w GK Produkcja i KJ — UR miało
+// własną kopię tej samej obsługi (audyt 2026-11-30).
+self.HALA_PUSH_OBSLUZ_KLIK = true;
 // Powiadomienia przy zamkniętej aplikacji (D28) — wspólne dla Lidera, UR i KJ.
 importScripts('../wspolne/hala-push-sw.js');
 // Kolejka po powrocie sieci bez otwierania aplikacji (D78, Background Sync — Android/Chromium; iPhone: przy otwarciu).
@@ -55,21 +58,4 @@ self.addEventListener('fetch', e => {
   // Najpierw sieć (poprawki docierają od razu), kopia gdy sieci nie ma ALBO nie odpowiada w 4 s (etap 3: wifi bez internetu
   // nie wiesza już otwarcia aplikacji). Logika, `cache: 'no-cache'` i kopia bieżącej wersji — wspolne/hala-siec-sw.js.
   e.respondWith(self.halaOdpowiedzSieciowa(e.request, WERSJA));
-});
-
-/* Dotknięcie powiadomienia o awarii: otwórz (albo pokaż) aplikację na karcie tej awarii.
-   Powiadomienie pokazuje ur.js przez registration.showNotification — na Androidzie
-   „new Notification” z samej strony nie działa. */
-self.addEventListener('notificationclick', e => {
-  e.notification.close();
-  const adres = (e.notification.data && e.notification.data.adres) || '';
-  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(okna => {
-    for (const o of okna) {
-      if (new URL(o.url).pathname.startsWith(new URL(self.registration.scope).pathname)) {
-        o.postMessage({ typ: 'otworz', adres });
-        return o.focus();
-      }
-    }
-    return self.clients.openWindow('./' + adres);
-  }));
 });

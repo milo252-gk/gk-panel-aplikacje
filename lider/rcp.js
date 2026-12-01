@@ -10,20 +10,53 @@
 
   const L = window.Lider, hala = L.hala, W = L.W, esc = L.esc;
   const ODSWIEZ_MS = 20000;
-  const S = { stan: null, blad: '', ostatnio: 0, wczytuje: false, notatka: '', uwagi: {}, zajete: new Set() };
+  // wybrana: id poprzedniej zmiany, gdy Lider ją wybrał (null = bieżąca). Właściciel 2026-11-30: poprzednią zmianę da się sprawdzać jeszcze
+  // godzinę po jej końcu, dłużej przy osobach z własnymi godzinami (np. 7:00–15:00) — serwer podaje ją w polu `poprzednia`.
+  const S = { stan: null, blad: '', ostatnio: 0, wczytuje: false, notatka: '', uwagi: {}, zajete: new Set(), wybrana: null };
   let korzen = null;
 
   const api = (metoda, sciezka, cialo) => hala.zapytaj(metoda, '/api/v1/lider/rcp/' + sciezka, cialo);
   const tekstBledu = e => (e && e.message) || 'Brak połączenia z serwerem — RCP działa tylko z siecią.';
 
   async function wczytaj() {
-    if (S.wczytuje) return;
-    S.wczytuje = true;
+    // Wczytywanie już trwa (odświeżanie co 20 s, po „Sprawdzone”) — zapamiętujemy, żeby po nim wczytać jeszcze raz: przełączenie zmiany
+    // w tym czasie nie może zostawić na ekranie listy innej zmiany niż wybrana (recenzja 30.11).
+    if (S.wczytuje) { S.ponownie = true; return; }
+    S.wczytuje = true; S.ponownie = false;
+    const kto = (hala.pracownik || {}).id;          // odpowiedź dla osoby, która w międzyczasie się wylogowała, nie trafia do następnej
+    const wybrana = S.wybrana;                      // odpowiedź dla innej zmiany niż wybrana teraz — odrzucamy
+    const aktualne = () => kto === (hala.pracownik || {}).id && wybrana === S.wybrana;
     try {
-      S.stan = await api('GET', 'zmiana' + (S.zmiana ? `?zmiana=${encodeURIComponent(S.zmiana)}` : ''));
-      S.blad = '';
-    } catch (e) { S.blad = tekstBledu(e); }
-    finally { S.wczytuje = false; S.ostatnio = Date.now(); rysujListe(); }
+      const st = await api('GET', wybrana ? 'zmiana?zmiana=' + encodeURIComponent(wybrana) : 'zmiana');
+      if (aktualne()) { S.stan = st; S.blad = ''; } else S.ponownie = true;
+    } catch (e) {
+      if (!aktualne()) S.ponownie = true;
+      else if (wybrana && e.kod === 409) {          // okno poprzedniej zmiany minęło — wracamy do bieżącej i mówimy to
+        wybierz(null); S.stan = null; S.ponownie = true;
+        L.komunikat('Minął czas sprawdzania poprzedniej zmiany — wracam do bieżącej.', 'blad');
+      } else S.blad = tekstBledu(e);
+    } finally {
+      S.wczytuje = false;
+      if (kto !== (hala.pracownik || {}).id) { S.ostatnio = 0; if (korzen && hala.zalogowany()) wczytaj(); }   // od razu dla nowej osoby
+      else if (S.ponownie) { rysujListe(); wczytaj(); }
+      else { S.ostatnio = Date.now(); rysujListe(); }
+    }
+  }
+
+  /* Przełączenie między bieżącą a poprzednią zmianą: notatka i uwagi są do JEDNEJ zmiany, więc nie przechodzą na drugą. */
+  function wybierz(id) {
+    S.wybrana = id; S.notatka = ''; S.uwagi = {};
+    const t = korzen && korzen.querySelector('[data-notatka]');
+    if (t) t.value = '';
+  }
+
+  function rysujPrzelacznik() {
+    const el = korzen && korzen.querySelector('[data-przelacz]');
+    if (!el) return;
+    const st = S.stan;
+    const html = S.wybrana ? '<button type="button" class="maly" data-a="biezaca">Wróć do bieżącej zmiany</button>'
+      : (st && st.poprzednia ? `<button type="button" class="maly" data-a="poprzednia">Poprzednia zmiana (${esc(String(st.poprzednia).split('/')[1] || '')})</button>` : '');
+    if (el.innerHTML !== html) el.innerHTML = html;
   }
 
   const znacznik = (z) => `<span class="znacznik ${esc(z.rodzaj || '')}">${esc(z.tekst)}</span>`;
@@ -47,6 +80,7 @@
     const st = S.stan, lista = korzen.querySelector('[data-lista]'), info = korzen.querySelector('[data-info]');
     korzen.querySelector('[data-blad]').textContent = S.blad;
     korzen.querySelector('[data-blad]').hidden = !S.blad;
+    rysujPrzelacznik();
     if (!st || !st.zmiana) {
       info.textContent = st && !st.zmiana ? 'Teraz nie trwa żadna zmiana.' : (S.blad ? '' : 'Wczytuję…');
       lista.innerHTML = '';
@@ -89,6 +123,7 @@
       <p class="slaby">Sprawdź odbicia osób ze swojej zmiany ${L.magazyn() ? 'w Magazynie' : 'i swoich linii'}, napisz jedną notatkę do zmiany i potwierdź. Dzień zatwierdza kierownik.</p>
       <p class="blad" role="alert" data-blad hidden></p>
       <p data-info>Wczytuję…</p>
+      <p data-przelacz></p>
       <ul class="rcp-lista" data-lista></ul>
       <label class="rcp-notatka">Notatka do zmiany
         <textarea data-notatka rows="3" maxlength="1000" placeholder="np. wszyscy obecni, Kowalski spóźniony — korek"></textarea></label>
@@ -98,7 +133,15 @@
     korzen = el;
     el.addEventListener('click', ev => {
       const b = ev.target.closest('[data-a]');
-      if (!b || b.disabled || !S.stan) return;
+      if (!b || b.disabled) return;
+      // Przełączenie działa także bez danych (błąd sieci przy poprzedniej zmianie) — „Wróć do bieżącej zmiany” nie może być martwy.
+      if (b.dataset.a === 'poprzednia' || b.dataset.a === 'biezaca') {
+        if (b.dataset.a === 'poprzednia' && !(S.stan && S.stan.poprzednia)) return;
+        wybierz(b.dataset.a === 'poprzednia' ? S.stan.poprzednia : null);
+        S.stan = null; S.ostatnio = 0; rysujListe(); wczytaj();
+        return;
+      }
+      if (!S.stan) return;
       if (b.dataset.a === 'sprawdz') {
         const id = b.closest('[data-osoba]').dataset.osoba;
         polecenie(id, () => api('POST', 'sprawdz', { zmiana: S.stan.zmiana, osoba: id, uwaga: S.uwagi[id] || '' }));
@@ -116,9 +159,21 @@
     });
   }
 
+  /* Wspólny telefon (audyt 2026-11-30): lista, notatka i uwagi poprzedniej osoby nie mogą przejść na następną — po zmianie sesji
+     szkielet budujemy od nowa (pusta notatka) i dane zmiany czytamy z serwera jeszcze raz, już jako nowa osoba. */
+  let ktoEkranu = null;                 // id osoby, dla której zbudowano ekran — 'sesja' leci też przy przejściu tej samej osoby z trybu bez sieci
+  hala.na('sesja', () => {
+    const kto = (hala.pracownik || {}).id || null;
+    if (kto === ktoEkranu) return;      // ta sama osoba (np. sieć wróciła) — notatka i uwagi zostają
+    ktoEkranu = kto;
+    S.stan = null; S.blad = ''; S.ostatnio = 0; S.notatka = ''; S.uwagi = {}; S.zajete.clear(); S.wybrana = null;
+    if (korzen) korzen.textContent = '';
+    korzen = null;
+  });
+
   L.ekrany.rcp = {
     rysuj(el) {
-      if (!korzen || !el.contains(korzen)) { korzen = null; el.textContent = ''; zbuduj(el); rysujListe(); wczytaj(); return; }
+      if (!korzen || !el.contains(korzen)) { korzen = null; el.textContent = ''; ktoEkranu = (hala.pracownik || {}).id || null; zbuduj(el); rysujListe(); wczytaj(); return; }
       if (Date.now() - S.ostatnio > ODSWIEZ_MS) wczytaj();
     },
   };

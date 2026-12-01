@@ -78,7 +78,7 @@
     if (!p) return;
     if (p.stan === 'przed') { L.komunikat(`„${p.nazwa}” zrobisz od ${p.odGodz}${p.godz ? ` (do ${p.godz})` : ''}`, 'info', 'pozycja-przed'); return; }
     const zrobiona = p.stan === 'wykonana';
-    // „Przyjmuję zadania” najpierw (tylko UI; hub nadal przyjmie odhaczenie bez przyjęcia). Zrobionej pozycji nie blokujemy — „Cofnij”.
+    // „Przyjmuję zlecenia” najpierw (tylko UI; hub nadal przyjmie odhaczenie bez przyjęcia). Zrobionej pozycji nie blokujemy — „Cofnij”.
     if (!zrobiona) { const t = L.blokadaPrzyjecia(); if (t) { L.komunikat(t, 'info', 'najpierw-przyjmij'); return; } }
     const wpis = p.wpis || {};
     const kto = W.nazwaPracownika(hala.pracownicy, wpis.autor);
@@ -316,7 +316,7 @@
     else if (a === 'bez-przyjecia') L.pracujBezPrzyjecia();
   });
 
-  /* „Przyjmuję zadania”: zlecenie.przyjete dla każdego zlecenia checklisty tej zmiany w statusie „nowe”, po kolei.
+  /* „Przyjmuję zlecenia”: zlecenie.przyjete dla każdego zlecenia checklisty tej zmiany w statusie „nowe”, po kolei.
      Pierwszy błąd zatrzymuje (ponowne dotknięcie dokończy resztę). */
   async function przyjmijZadania(przycisk) {
     const pr = L.przyjecieTeraz();

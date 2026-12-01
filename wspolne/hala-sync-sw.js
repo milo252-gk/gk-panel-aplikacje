@@ -10,7 +10,7 @@
    Zasady te same co w hala.js (KONTRAKT §8):
      * wysyłamy TYLKO zapisy osoby, której sesja (token) leży w pamięci aplikacji — nigdy cudzym tokenem; zapisy innych
        osób na wspólnym telefonie czekają (albo wyśle je kierownik: Moje konto → „Wyślij”);
-     * najpierw zdjęcia, potem zdarzenia (paczki po 50, `wyslano` w skali zegara huba — pamiec 'zegar');
+     * najpierw zdarzenia (paczki po 50, `wyslano` w skali zegara huba — pamiec 'zegar'), potem zdjęcia (D13, jak hala.js);
      * odrzucone przez hub → magazyn „odrzucone” (nic nie znika samo), błąd sieci → przeglądarka ponowi sync sama;
      * bez sesji (tryb bez sieci D78, wylogowany, sesja wygasła) i przy ostatniej próbie — powiadomienie lokalne
        „N zapisów czeka — otwórz aplikację” (tylko gdy jest zgoda na powiadomienia).
@@ -92,43 +92,51 @@
       const zegar = await czytaj(db, 'zegar');
       const przes = zegar && typeof zegar.p === 'number' && Date.now() - zegar.kiedy < 7 * 86400000 ? zegar.p : 0;
       const nag = { Authorization: 'Bearer ' + token };
-      for (const p of pliki) {
-        let r, json = null;
-        try {
-          ({ r, j: json } = await zLimitem(`${hub}/api/v1/pliki/${encodeURIComponent(p.id)}`, { method: 'PUT', cache: 'no-store', body: p.blob,
-                          headers: Object.assign({ 'Content-Type': p.mime || 'image/jpeg' }, nag) }, LIMIT_PLIKU_MS));
-        } catch (e) { break; }                      // zdjęcie poczeka, zdarzenia idą dalej (jak hala.js, etap 1)
-        if (r.status === 401) { wynik.powod = 'sesja'; return wynik; }
-        if (r.ok) { p.wyslany = true; p.wyslanyKiedy = Date.now(); }
-        else if (r.status < 500 && json && typeof json === 'object') p.odrzucony = json.blad || `HTTP ${r.status}`;
-        else break;
-        await dzialanie(db, 'pliki', 'readwrite', s => s.put(p));
+      // D13 (jak hala.js → synchronizuj): najpierw ZDARZENIA (np. zgłoszenie awarii), potem zdjęcia — przy słabym zasięgu zdjęcia
+      // zjadały cały czas życia workera, zanim poszła awaria. Błąd zdarzeń nie blokuje zdjęć; rzucamy go po nich (przeglądarka ponowi).
+      let bladZdarzen = null;
+      try {
+        while (moje.length) {
+          const paczka = moje.slice(0, PACZKA);
+          const { r, j: dane } = await zLimitem(`${hub}/api/v1/zdarzenia`, {
+            method: 'POST', cache: 'no-store', headers: Object.assign({ 'Content-Type': 'application/json' }, nag),
+            body: JSON.stringify({ wyslano: iso(Date.now() + przes), zdarzenia: paczka.map(w => w.zd) }) }, LIMIT_ZDARZEN_MS);
+          if (r.status === 401) { wynik.powod = 'sesja'; break; }
+          if (!r.ok || !dane) throw new Error('HTTP ' + r.status);      // 5xx, brama Cloudflare, odpowiedź bez treści — przeglądarka ponowi
+          const wyniki = new Map((dane.wyniki || []).map(w => [w.id, w]));
+          await new Promise((ok, zle) => {
+            const t = db.transaction(['kolejka', 'odrzucone'], 'readwrite');
+            for (const w of paczka) {
+              const x = wyniki.get(w.zd.id);
+              if (!x) continue;
+              if (x.status === 'odrzucone') {
+                t.objectStore('odrzucone').put({ id: w.zd.id, zd: w.zd, autor: w.autor, powod: x.powod, kiedy: iso(Date.now()) });
+                wynik.odrzucone++;
+              } else wynik.wyslane++;
+              t.objectStore('kolejka').delete(w.nr);
+            }
+            t.oncomplete = ok; t.onerror = () => zle(t.error); t.onabort = () => zle(t.error || new Error('przerwane'));
+          });
+          if (paczka.every(w => !wyniki.has(w.zd.id))) break;    // hub nic nie rozpoznał — nie kręcimy się w kółko
+          kolejka = await dzialanie(db, 'kolejka', 'readonly', s => s.getAll());
+          moje = kolejka.filter(w => w.autor === ja.id);
+        }
+      } catch (e) { bladZdarzen = e; }
+      if (wynik.powod !== 'sesja') {
+        for (const p of pliki) {
+          let r, json = null;
+          try {
+            ({ r, j: json } = await zLimitem(`${hub}/api/v1/pliki/${encodeURIComponent(p.id)}`, { method: 'PUT', cache: 'no-store', body: p.blob,
+                            headers: Object.assign({ 'Content-Type': p.mime || 'image/jpeg' }, nag) }, LIMIT_PLIKU_MS));
+          } catch (e) { break; }                      // zdjęcie poczeka do następnej próby (jak hala.js, etap 1)
+          if (r.status === 401) { wynik.powod = 'sesja'; break; }
+          if (r.ok) { p.wyslany = true; p.wyslanyKiedy = Date.now(); }
+          else if (r.status < 500 && json && typeof json === 'object') p.odrzucony = json.blad || `HTTP ${r.status}`;
+          else break;
+          await dzialanie(db, 'pliki', 'readwrite', s => s.put(p));
+        }
       }
-      while (moje.length) {
-        const paczka = moje.slice(0, PACZKA);
-        const { r, j: dane } = await zLimitem(`${hub}/api/v1/zdarzenia`, {
-          method: 'POST', cache: 'no-store', headers: Object.assign({ 'Content-Type': 'application/json' }, nag),
-          body: JSON.stringify({ wyslano: iso(Date.now() + przes), zdarzenia: paczka.map(w => w.zd) }) }, LIMIT_ZDARZEN_MS);
-        if (r.status === 401) { wynik.powod = 'sesja'; break; }
-        if (!r.ok || !dane) throw new Error('HTTP ' + r.status);      // 5xx, brama Cloudflare, odpowiedź bez treści — przeglądarka ponowi
-        const wyniki = new Map((dane.wyniki || []).map(w => [w.id, w]));
-        await new Promise((ok, zle) => {
-          const t = db.transaction(['kolejka', 'odrzucone'], 'readwrite');
-          for (const w of paczka) {
-            const x = wyniki.get(w.zd.id);
-            if (!x) continue;
-            if (x.status === 'odrzucone') {
-              t.objectStore('odrzucone').put({ id: w.zd.id, zd: w.zd, autor: w.autor, powod: x.powod, kiedy: iso(Date.now()) });
-              wynik.odrzucone++;
-            } else wynik.wyslane++;
-            t.objectStore('kolejka').delete(w.nr);
-          }
-          t.oncomplete = ok; t.onerror = () => zle(t.error); t.onabort = () => zle(t.error || new Error('przerwane'));
-        });
-        if (paczka.every(w => !wyniki.has(w.zd.id))) break;    // hub nic nie rozpoznał — nie kręcimy się w kółko
-        kolejka = await dzialanie(db, 'kolejka', 'readonly', s => s.getAll());
-        moje = kolejka.filter(w => w.autor === ja.id);
-      }
+      if (bladZdarzen) throw bladZdarzen;
       wynik.czeka = (await dzialanie(db, 'kolejka', 'readonly', s => s.getAll())).length;
       return wynik;
     } finally {

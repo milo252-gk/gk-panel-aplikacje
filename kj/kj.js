@@ -71,7 +71,7 @@
       const i = ev.submitter && ev.submitter.value !== undefined ? +ev.submitter.value : lista.findIndex(p => p.wartosc !== false);
       const p = lista[i];
       if (p && p.sprawdz) {
-        const blad = p.sprawdz(new FormData(f));
+        const blad = p.sprawdz(new FormData(f), f);      // jak UR.okno: (dane, formularz)
         if (blad) { ev.preventDefault(); const b = f.querySelector('.blad'); b.textContent = blad; b.hidden = false; b.scrollIntoView({ block: 'nearest' }); return; }
       }
       ev.preventDefault();
@@ -84,8 +84,11 @@
     f.addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.tagName === 'INPUT') ev.preventDefault(); });
     o.oncancel = ev => { ev.preventDefault(); zamknij(null); };      // Esc / „wstecz” — jedna obsługa na okno
     o.showModal();
-    const pierwsze = o.querySelector('input, textarea, select');
-    if (pierwsze) pierwsze.focus();
+    // showModal sam stawia fokus na pierwszym polu, a to na telefonie otwiera klawiaturę i zasłania pół okna (reguła jak w UR.okno):
+    // pole dostaje fokus tylko, gdy pisanie jest głównym zadaniem okna (bez data-bez-fokusu); inaczej — pierwszy przycisk.
+    const pierwsze = o.querySelector('textarea, input:not([type=hidden]):not([type=checkbox]):not([type=radio])');
+    if (pierwsze && pierwsze.dataset.bezFokusu === undefined) pierwsze.focus();
+    else { const b = o.querySelector('.okno-przyciski button'); if (b) b.focus(); }
   });
 
   /* Obsługa „Zapisz” formularza: raz naraz (W.raz) i przycisk wyszarzony na czas zapisu,
@@ -280,10 +283,14 @@
       if (wymus) { wymus = false; powod = 'wymus'; }
       if (!hala.zalogowany() || !KJ.biezacy) return;
       rysujNaglowek();
+      plakietkaZlecen();               // raz na klatkę, nie przy każdym zdarzeniu strumienia (jak rysujPlakietki w UR)
       const def = KJ.biezacy.def, el = $('ekran');
       // Formularz odświeżamy tylko po zmianie słowników (nowe stanowisko, wada) — każde zdarzenie z hali
       // zwijało rozwinięte „Wybierz z listy” i zamykało otwartą listę wyrobów.
       if (def.formularz) { if (slowniki && def.odswiez) def.odswiez(el, KJ.biezacy.parametr); return; }
+      // Ekran, który sam wie, co podmienić (np. „Nie wysłane” czyta IndexedDB — przerysowanie przy każdym zdarzeniu migało
+      // „Wczytuję…” i zwijało „Co było w zapisie”). Jak w UR (ur.js → UR.odswiez).
+      if (def.odswiez) { def.odswiez(el, KJ.biezacy.parametr); return; }
       // Otwarta lista wyboru (filtr Pareto) — nie podmieniamy jej spod palca; odświeżymy po wyjściu z pola.
       const a = document.activeElement;
       if (powod !== 'wymus' && a && el.contains(a) && /^(SELECT|INPUT|TEXTAREA)$/.test(a.tagName)) {
@@ -293,7 +300,7 @@
       // Rozwinięte sekcje („Wycofane”, „Co było w zapisie”) zostają rozwinięte po przerysowaniu.
       const rozwiniete = new Set(Array.from(el.querySelectorAll('details[open] > summary')).map(x => x.textContent.replace(/\d+/g, '#')));
       const y = global.scrollY;
-      try { def.rysuj(el, KJ.biezacy.parametr); } catch (e) { pokazBlad(e); }
+      try { const w = def.rysuj(el, KJ.biezacy.parametr); if (w && w.catch) w.catch(pokazBlad); } catch (e) { pokazBlad(e); }
       for (const x of el.querySelectorAll('details > summary')) if (rozwiniete.has(x.textContent.replace(/\d+/g, '#'))) x.parentElement.open = true;
       KJ.wypelnijZdjecia(el);
       global.scrollTo(0, y);
@@ -320,9 +327,8 @@
   }
 
   /* Logowanie identyfikatorem i hasłem (D24, D43; od 2026-11-26 bez PIN-u). Identyfikator = kod z karty (aparat, czytnik „piszący”
-     jak klawiatura) albo login. Skan tylko WPISUJE kod w pole — sekret i tak trzeba podać. Enter z czytnika
-     w polu identyfikatora przenosi do drugiego pola. Drugie pole: hasło (raz na 16 godzin na tym urządzeniu)
-     albo PIN (4 cyfry) — konto.js → poleLogowania. */
+     jak klawiatura) albo login. Skan tylko WPISUJE kod w pole — hasło i tak trzeba podać. Enter z czytnika
+     w polu identyfikatora przenosi do pola hasła (raz na 16 godzin na tym urządzeniu) — konto.js → poleLogowania. */
   const poleSekretu = HalaKonto.poleLogowania({ hala, ident: $('identyfikator'), sekret: $('pin'), etykieta: $('pin-etykieta') });
   $('formularz-logowania').addEventListener('submit', async ev => {
     ev.preventDefault();
@@ -418,6 +424,7 @@
           ${global.HalaKolejkaUI.przyciskPonow(o.id)} <button type="button" data-usun-odrzucone="${esc(o.id)}">Usuń z listy</button>
         </article>`).join('') + global.HalaKolejkaUI.zdjeciaHtml(zdjecia)) || '<p class="pusto ok">Wszystko wysłane</p>';
     },
+    odswiez() { /* lista czyta IndexedDB — przerysowanie na każde zdarzenie migałoby (jak w UR); po akcji pokazEkran() */ },
   });
   // „Spróbuj ponownie” przy zapisie i zdjęciu (etap 3) — wspólny kolejka-ui.js; po akcji lista czyta IndexedDB od nowa.
   global.HalaKolejkaUI.podlacz(document, hala, { odswiez: () => pokazEkran(), komunikat: (t, r) => KJ.komunikat(t, r === 'ok' ? 'ok' : 'alarm') });
@@ -468,7 +475,7 @@
           <a class="przycisk" href="#partie">Partie brakowe</a>
           <a class="przycisk" href="#katalog">${KJ.kierownikKJ() ? 'Katalog, wyroby, plan' : 'Katalog wad'}</a>
           ${global.Hala.mozeUrlopyZespolu(hala.pracownik) ? '<a class="przycisk" href="#urlopy">Urlopy zespołu</a>' : ''}
-          ${global.Hala.skrotyDoPanelu(hala.pracownik).map(s => `<a class="przycisk" href="${s.adres}">${s.tekst}</a>`).join('')}
+          ${global.Hala.skrotyDoPanelu(hala.pracownik).map(s => `<a class="przycisk" href="${esc(s.adres)}">${esc(s.tekst)}</a>`).join('')}
           <a class="przycisk" href="#zgloszenia">Moje zgłoszenia</a>
           <a class="przycisk" href="#wyniki">Moje wyniki</a>
           <a class="przycisk" href="#odrzucone">Nie wysłane${kolejka.odrzucone ? ` (${kolejka.odrzucone})` : ''}</a>
@@ -483,12 +490,17 @@
   // Plakietka przy „Zlecenia” (D64; wcześniej przy „Plan”): ile zleceń od kierownika czeka na KJ.
   const plakietkaZlecen = () => { const e = document.getElementById('licznik-zlecen'); const n = global.HalaZlecenia.doZrobienia(hala, { dzial: 'kj' });
     e.hidden = !n; e.textContent = n > 99 ? '99+' : String(n); };
-  hala.na('zmiana', plakietkaZlecen);
-  hala.na('sesja', plakietkaZlecen);
+  hala.na('sesja', plakietkaZlecen);     // po zmianach z hali liczy ją KJ.odswiez (raz na klatkę)
   hala.na('slowniki', () => KJ.odswiez('slowniki'));
   hala.na('sesja', pokazSesje);
   hala.na('polaczenie', rysujPasek);
-  hala.na('kolejka', k => { kolejka = k; rysujPasek(); });
+  /* „Nie wysłane” nie przerysowuje się przy każdym zdarzeniu (czyta IndexedDB) — ale nowe odrzucenie, „Spróbuj ponownie” z innego
+     miejsca albo opróżniona kolejka zmieniają listę: wtedy (tylko przy zmianie liczby odrzuconych) czytamy ją od nowa. */
+  hala.na('kolejka', k => {
+    const zmiana = (k.odrzucone || 0) !== (kolejka.odrzucone || 0) || (k.plikiOdrzucone || 0) !== (kolejka.plikiOdrzucone || 0);
+    kolejka = k; rysujPasek();
+    if (zmiana && hala.zalogowany() && KJ.biezacy && KJ.biezacy.nazwa === 'odrzucone') pokazEkran();
+  });
   hala.na('odrzucone', ({ powod }) => KJ.komunikat(`Serwer nie przyjął zapisu: ${powod}`, 'alarm'));
   /* Konflikt = ktoś (inny telefon) zmienił to wcześniej. Zapis jest w historii, stan się nie zmienił —
      mówimy to po ludzku, a techniczny powód huba zostaje w konsoli. */
@@ -498,7 +510,14 @@
   });
 
   document.addEventListener('DOMContentLoaded', async () => {
-    await hala.start();
+    // Tryb prywatny, pełna pamięć albo zablokowana IndexedDB: bez tego zostawał pusty ekran (logowanie i aplikacja schowane) — jak w GK Produkcja.
+    try {
+      await hala.start();
+    } catch (e) {
+      document.body.innerHTML = `<p class="blad" style="padding:20px">Telefon nie otworzył pamięci aplikacji (${esc(e && e.message)}).
+        Wyjdź z trybu prywatnego przeglądarki albo zwolnij miejsce i otwórz aplikację ponownie.</p>`;
+      return;
+    }
     pokazSesje();
     // D64: pasek „Dźwięk powiadomień wyłączony — dotknij” jak w UR i Liderze (HalaDzwieki.pasek).
     if (global.HalaDzwieki) global.HalaDzwieki.pasek(hala);

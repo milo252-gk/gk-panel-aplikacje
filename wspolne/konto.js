@@ -6,7 +6,7 @@
    Jedno okno dla Panelu, Lidera, UR i KJ (wszędzie z „Moje konto” — ikona osoby w nagłówku, niżej mojeKonto) — ten sam wygląd i te same
    słowa, jak Wygląd (motyw.js). Aplikacja woła:
        HalaKonto.zaloguj(hala, { identyfikator, pin }, { komunikat })   // jak hala.zaloguj („pin” = hasło); hasło startowe → okno „Ustaw hasło”
-       HalaKonto.poleLogowania({ hala, ident, sekret, etykieta, przelacz, naZmiane })   // zawsze „Hasło”
+       HalaKonto.poleLogowania({ hala, ident, sekret, etykieta })   // zawsze „Hasło”
        HalaKonto.zmienHaslo(hala, { komunikat })   // true = zmienione, false = anulowano
    albo dorysowuje przycisk:  HalaKonto.przycisk(el, hala, { komunikat })   // „Zmień hasło”
 
@@ -18,10 +18,8 @@
 (function (global) {
   'use strict';
 
-  const ROLE_BIUROWE = ['trasy_biuro', 'trasy_admin', 'flota_biuro', 'flota_admin'];
   const HASLO_STARTOWE = 'haslo123';
 
-  const biuro = pracownik => !!pracownik && (pracownik.role || []).some(r => ROLE_BIUROWE.includes(r));
   const ekran = pracownik => !!pracownik && (pracownik.role || []).length === 1 && pracownik.role[0] === 'ekran';
 
   /* Błędy nowego hasła po polsku (pusta lista = można wysłać). Czysta funkcja — testy: reduktor-testy.js.
@@ -177,22 +175,17 @@
   }
 
   /* Pole sekretu na ekranie logowania (D43, STYL-GK §2). Od 2026-11-26 zawsze „Hasło” z pełną klawiaturą (do 128 znaków) —
-     PIN-ów nie ma, przełącznik „Zaloguj PIN-em/hasłem” (przelacz, opcjonalny) jest zawsze schowany. naZmiane(tryb) woła się
-     raz z 'haslo' (np. Lider chowa wtedy dawną klawiaturę cyfr). Zwraca { tryb(), odswiez(), haslo() } jak dotąd — ekrany
-     aplikacji wołają odswiez() po błędzie „wymagane_haslo”. */
+     PIN-ów nie ma (bez przełącznika „Zaloguj PIN-em”). Zwraca { tryb(), odswiez(), haslo() } jak dotąd — ekrany aplikacji wołają
+     odswiez() po wyczyszczeniu formularza, a haslo() po błędzie „wymagane_haslo” (dziś to samo). */
   const ETYKIETY = { haslo: 'Hasło' };
-  function poleLogowania({ hala, ident, sekret, etykieta, przelacz, naZmiane }) {
-    let ostatni = null;
+  function poleLogowania({ hala, ident, sekret, etykieta }) {
     function rysuj() {
-      const tryb = 'haslo';
       if (etykieta) etykieta.textContent = ETYKIETY.haslo;
       sekret.inputMode = 'text';
       sekret.maxLength = 128;
       sekret.autocomplete = 'current-password';
-      sekret.dataset.tryb = tryb;
-      if (przelacz) przelacz.hidden = true;
-      if (tryb !== ostatni) { ostatni = tryb; if (naZmiane) naZmiane(tryb); }
-      return tryb;
+      sekret.dataset.tryb = 'haslo';
+      return 'haslo';
     }
     /* D78: tryb bez sieci właśnie się skończył (sieć wróciła po przeładowaniu strony) — ekran logowania wpisuje tę samą
        osobę: zostaje wpisać hasło, a jej zapisy z kolejki wyjdą JEJ sesją. */
@@ -493,7 +486,7 @@
         });
       }
     } catch (e) {
-      el.innerHTML = `<p class="hala-okno-blad">${esc(e && e.kod === 0 ? 'Lista aplikacji wymaga połączenia z serwerem.' : (e && e.message) || 'Nie udało się wczytać listy.')}</p>`;
+      el.innerHTML = `<p class="hala-okno-blad">${esc(bezSieci(e) ? 'Lista aplikacji wymaga połączenia z serwerem.' : (e && e.message) || 'Nie udało się wczytać listy.')}</p>`;
     }
   }
 
@@ -560,6 +553,6 @@
   }
 
   global.HalaKonto = { aplikacjeNaTelefon, wierszeAplikacji, arkuszKodow, bezKodu, drukujKodyAplikacji, drukujKody, drukujArkusz, wczytajZXing, svgQR, zmienHaslo, ustawKonto, zaloguj, poleLogowania, przycisk, bledyHasla, trescUstawienia,
-                       biuro, bezSieci, mojeKonto, trescKonta, trescCudzych, IKONA_KONTA, powiadomienia, trescPowiadomien, ETYKIETY };
+                       bezSieci, mojeKonto, trescKonta, trescCudzych, IKONA_KONTA, powiadomienia, trescPowiadomien, ETYKIETY };
   if (typeof module !== 'undefined' && module.exports) module.exports = global.HalaKonto;
 })(typeof window !== 'undefined' ? window : globalThis);

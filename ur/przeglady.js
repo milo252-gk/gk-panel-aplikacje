@@ -327,10 +327,11 @@
       (hala.obiekt('licznik_maszyny', d.maszyna) || {}).seq || null]);
   };
   let ostatniPodpis = '';
+  let czekaNaBlur = false;          // jeden słuchacz „blur” naraz — każde zdarzenie z huba w trakcie pisania dokładało nowego
 
   UR.ekran('przeglad', {
     zakladka: 'przeglady',
-    rysuj(el, id) { ostatniPodpis = podpis(id); rysujKarte(el, id); },
+    rysuj(el, id) { ostatniPodpis = podpis(id); czekaNaBlur = false; rysujKarte(el, id); },
     /* Zmiana z huba albo własny zapis punktu: przerysowanie nie może zabrać pola spod palca
        (pomiar w trakcie wpisywania) ani zwinąć rozwiniętych „Uwagi i zdjęcie”. */
     odswiez(el, id) {
@@ -338,7 +339,10 @@
       if (podpis(id) === ostatniPodpis) return;
       const a = document.activeElement;
       if (a && el.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) {
-        a.addEventListener('blur', () => setTimeout(() => UR.odswiez(), 0), { once: true });
+        if (!czekaNaBlur) {
+          czekaNaBlur = true;
+          a.addEventListener('blur', () => { czekaNaBlur = false; setTimeout(() => UR.odswiez(), 0); }, { once: true });
+        }
         return;
       }
       const otwarte = new Set(Array.from(el.querySelectorAll('[data-punkt] details[open]')).map(x => x.closest('[data-punkt]').dataset.punkt));

@@ -99,18 +99,19 @@
     const zgl = W.zgloszeniaLista({ zgloszenia: hala.obiekty('zgloszenie'), slowniki: d.slowniki, pracownicy: d.pracownicy, stale: d.stale })
       .map(g => ({ rodzaj: 'zgloszenie', id: g.id, czas: g.kiedy, dzial: g.dzial, osoby: [(hala.obiekt('zgloszenie', g.id) || { dane: {} }).dane.zglosil].filter(Boolean),
                    czeka: g.nowe, alarm: g.nowe && g.pilne, pilne: g.nowe && g.pilne, decyzja: g.nowe && kier, tytul: g.tytul,
-                   spoznione: false, html: htmlZgloszenia(g, kier) }));
+                   spoznione: false, html: () => htmlZgloszenia(g, kier) }));
     const nz = hala.obiekty('narzedzia').map(n => {
       const x = n.dane || {};
       return { rodzaj: 'narzedzia', id: n.id, czas: x.czas_odlozenia, dzial: 'mistrz', osoby: [x.odlozyl, x.odebral].filter(Boolean),
                czeka: n.status === 'do_odbioru', alarm: false, pilne: false, decyzja: n.status === 'do_odbioru' && kier, tytul: x.co || '',
-               spoznione: false, html: htmlNarzedzi(n, d, kier) };
+               spoznione: false, html: () => htmlNarzedzi(n, d, kier) };
     });
     const bhp = W.bhpLista({ zgloszenia: hala.obiekty('bhp_zgloszenie'), slowniki: d.slowniki, pracownicy: d.pracownicy, stale: d.stale })
       .map(b => ({ rodzaj: 'bhp', id: b.id, czas: b.kiedy, dzial: 'produkcja', osoby: [(hala.obiekt('bhp_zgloszenie', b.id) || { dane: {} }).dane.zglosil].filter(Boolean),
                    czeka: b.otwarte, alarm: b.otwarte && b.pilne, pilne: b.otwarte && b.pilne, decyzja: b.otwarte && moze, tytul: b.rodzajNazwa,
-                   spoznione: false, html: htmlBhp(b, moze) }));
-    return [...zgl, ...nz, ...bhp].filter(chce);
+                   spoznione: false, html: () => htmlBhp(b, moze) }));
+    // HTML dopiero po filtrze (audyt kodu 2026-11-30, P5): wołane przy każdym rysowaniu, a zamkniętych wierszy jest zwykle najwięcej.
+    return [...zgl, ...nz, ...bhp].filter(chce).map(r => Object.assign(r, { html: r.html() }));
   }
 
   /* Przyciski wierszy innych rodzajów (lista Zleceń w panel.js przekazuje tu kliknięcia z data-rodzaj). */

@@ -29,7 +29,7 @@
   function zdjeciaHtml(lista) {
     if (!lista || !lista.length) return '';
     return `<h3>Zdjęcia nie wysłane</h3>
-      <p class="slaby">Serwer nie przyjął tych zdjęć. „Spróbuj ponownie” wysyła je jeszcze raz (np. po poprawie połączenia); „Usuń z listy” kasuje je z telefonu.</p>
+      <p class="slaby">Serwer nie przyjął tych zdjęć. „Spróbuj ponownie” wysyła je jeszcze raz (np. po poprawie połączenia); „Usuń z listy” kasuje je z tego urządzenia.</p>
       <ul class="lista-prosta">${lista.map(p => `<li><b>Zdjęcie</b> <span class="slaby">${esc(rozmiar(p.rozmiar))}</span>
         <div class="tekst-alarm">${esc(p.powod)}</div>
         <button type="button" class="maly" data-ponow-plik="${esc(p.id)}">Spróbuj ponownie</button>

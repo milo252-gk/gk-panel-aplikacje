@@ -540,7 +540,8 @@
         // D60: rodzaj zadania — znacznik na wierszu i filtr „Rodzaj” (jedna lista zamiast osobnych zakładek).
         rodzaj: rodzajZlecenia(d, szablony), checklista: Array.isArray(d.pozycje) && d.pozycje.length ? H().postepPozycji(d) : null,
         maszynyPostep: maszynyPostepZlecenia(d), okno: d.od ? `od ${godzina(d.od)}` : null,
-        moznaEdytowac: (z.status === 'nowe' || z.status === 'przyjete') && !d.nadrzedne && !cudzePrezesa,
+        // Prezes zmienia tylko swoje zlecenia (właściciel 2026-11-30), jego zlecenia — on albo Menedżer.
+        moznaEdytowac: (z.status === 'nowe' || z.status === 'przyjete') && !d.nadrzedne && !cudzePrezesa && !(jaPrezes && !(ja && ja.id === d.zlecil)),
         pozycje: Array.isArray(d.pozycje) ? d.pozycje.map(p => ({ nazwa: p.nazwa || '', opis: p.opis || '', godz: p.termin ? godzina(p.termin) : '',
           terminMs: p.termin && !isNaN(Date.parse(p.termin)) ? Date.parse(p.termin) : null,
           od: p.od ? godzina(p.od) : '', maszynyPostep: maszynyPostepPozycji(d, p),
@@ -727,14 +728,14 @@
     }));
   }
 
-  function kafelki({ kafelkiLinii, wierszeAwarii, incydenty: inc, zlecenia: wszystkieZlecenia, teraz, bezRaportu, slowniki, bhp, urzadzenia, czeka }) {
+  // incydenty — przyjmowane dla zgodności wywołań; kafelka jakości na Pulpicie nie ma od 2026-11-18 (alerty liczy tylko dźwięk i miganie).
+  function kafelki({ kafelkiLinii, wierszeAwarii, zlecenia: wszystkieZlecenia, teraz, bezRaportu, slowniki, urzadzenia, czeka }) {
     const lista = bezCzesci(wszystkieZlecenia);           // D76: rozdzielone zlecenie to jedno zadanie, nie N
     // „Stoi linii” liczy LINIE (etap 3): dwie zatrzymane maszyny na jednej linii to jedna stojąca linia.
     // D51: zakład z jedną linią (slowniki podane, linia jedna) — liczą się MASZYNY, a kafelek mówi „Maszyna stoi”.
     const naMaszyny = slowniki !== undefined && !wieleLinii(slowniki);
     const stoi = new Set((wierszeAwarii || []).filter(w => w.zatrzymuje).map(w => (naMaszyny ? w.maszyna : w.linia))).size;
     const opoznione = (kafelkiLinii || []).filter(k => k.kolor === 'czerwony').length;
-    const jakosc = ((inc && inc.lista) || []).length;
     const otwarte = (lista || []).filter(z => OTWARTE.has(z.status)).length;
     const doZamkniecia = (lista || []).filter(z => DO_ZAMKNIECIA.has(z.status)).length;
     const spoznione = (lista || []).filter(z => poTerminie(z, teraz === undefined ? Date.now() : teraz)).length;
@@ -774,6 +775,31 @@
   function czekaNaCiebie(wiersze) {
     return (wiersze || []).filter(w => w && w.decyzja)
       .sort((a, b) => (!!b.pilne - !!a.pilne) || String(b.czas || '').localeCompare(String(a.czas || '')));
+  }
+
+  /* Zlecenia OD PREZESA czekające na wykonanie przez zalogowaną osobę (właściciel 2026-11-30: „zlecenia wydane przez Prezesa dla
+     kierownika mają być w »Czeka na Ciebie«”). Tylko od Prezesa — zwykłe zadania działu „kierownik” zostają w Zleceniach. Warunek ten sam
+     co przycisk „Wykonaj” w panel.js (wierszZlecenia → zrob): dział „kierownik”, w toku, osoba bez wykonawcy albo to ja, rola kierownik/admin.
+     Zwraca wiersze W.zlecenia z decyzja = true (W.czekaNaCiebie je przepuszcza). Najpierw zawężamy surową listę — W.zlecenia liczy tylko
+     kandydatów, nie całą pamięć przy każdym zdarzeniu. */
+  function zleceniaOdPrezesaDlaMnie({ zlecenia: lista, slowniki, pracownicy, stale, teraz, ja }) {
+    if (!ja || !((ja.role || []).some(r => r === 'kierownik' || r === 'admin'))) return [];
+    const kandydaci = (lista || []).filter(z => {
+      const d = (z && z.dane) || {};
+      return d.dzial === 'kierownik' && OTWARTE.has(z.status) && (!d.wykonawca || d.wykonawca === ja.id)
+        && !!(H().zlecilPrezes && H().zlecilPrezes(z, pracownicy));
+    });
+    if (!kandydaci.length) return [];
+    return zlecenia({ zlecenia: kandydaci, slowniki, pracownicy, stale, teraz, filtr: 'otwarte', ja })
+      .filter(z => z.rodzaj === 'kierownik' && z.otwarte).map(z => Object.assign(z, { decyzja: true }));
+  }
+
+  /* Liczba na plakietce „Zlecenia” w menu (audyt kodu 2026-11-30, P12): to, co TA osoba może teraz odebrać — te same wiersze co w Zleceniach
+     (W.zlecenia: części rozdzielonego zlecenia nie liczą się osobno, lider UR i kierownik KJ — swój dział, Prezes — swoje) i ten sam warunek co
+     przycisk „Odbierz” (moznaOdebrac). mozeOdbierac = rola ma w kontrakcie zlecenie.zamkniete (konto ekranu nie — wtedy 0). */
+  function plakietkaZlecen({ zlecenia: lista, slowniki, pracownicy, stale, teraz, ja, mozeOdbierac }) {
+    if (!mozeOdbierac) return 0;
+    return zlecenia({ zlecenia: lista, slowniki, pracownicy, stale, teraz, filtr: 'do-zamkniecia', ja }).filter(z => z.moznaOdebrac).length;
   }
 
   /* Które kafelki pokazać (szlif UI 2026-10-12): rząd zer na monitorze to szum, w którym ginie jedyna ważna liczba —
@@ -2354,19 +2380,6 @@
     return k;
   };
 
-  /* Długość zmian zakresu w zwykłej dobie (minuty) i czy zmiana obejmuje 02:00 (noc zmiany czasu). Puste = wszystkie. */
-  function dlugosciZmian(slowniki, numery) {
-    const zm = zmianySl(slowniki);
-    const min = t => { const m = /^(\d{1,2}):(\d{2})$/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : null; };
-    return ((numery && numery.length) ? numery : Object.keys(zm)).filter(nr => zm[nr]).map(nr => {
-      const od = min(zm[nr].od), d = min(zm[nr].do);
-      if (od === null || d === null) return null;
-      const dlugosc = ((d - od) % 1440 + 1440) % 1440 || 1440;
-      const przez2 = ((120 - od) % 1440 + 1440) % 1440 < dlugosc;
-      return { nr, min: dlugosc, przez2 };
-    }).filter(Boolean);
-  }
-
   // ------------------------------------------------------------ wskaźniki (2026-09-28, decyzja właściciela)
 
   /* Okres wskaźników: bieżąca zmiana, dziś albo wczoraj (doba ZAKŁADU, nie strefa monitora). */
@@ -2581,7 +2594,7 @@
 
   /* Części Administracji dla tej osoby, w kolejności chipów. Checklisty (szablony obchodów lidera) zeszły z górnego menu
      do Administracji — zmienia się je raz na kilka tygodni, a w menu zabierały miejsce codziennym pozycjom.
-     admin — wszystko (Pracownicy, Urlopy, Maszyny, Dane, Logowania, Kody QR, Progi i godziny, Ustawienia); zespol (D49: kierownik zakładu / UR / KJ) — Pracownicy; maszyny (R10, kontrakt: zapis
+     admin — wszystko (Pracownicy, Urlopy, Maszyny, Logowania, Wskaźniki, Wyniki, Raporty, RCP, Kody QR, Role i uprawnienia, Plan zmian, Progi i godziny, Ustawienia; chipu „Dane” nie ma od 26.11); zespol (D49: kierownik zakładu / UR / KJ) — Pracownicy; maszyny (R10, kontrakt: zapis
      słownika maszyn — kierownik zakładu) — Maszyny; szablony (kontrakt: zapis szablony_checklist) — Checklisty. */
   function czesciAdministracji({ admin, zespol, szablony, urlopy, maszyny, kody, analityka, plan, wyniki, podglad } = {}) {
     const c = [];
@@ -3535,7 +3548,7 @@
 
   // ---- RCP (rejestracja czasu pracy): co pokazać w zakładce RCP. Godziny liczy serwer (gk_rcp.py), tu tylko opis dla człowieka.
   const RCP_UWAGI = { brak_wyjscia: 'Brak wyjścia', wyjscie_bez_wejscia: 'Wyjście bez wejścia', podwojne_wejscie: 'Podwójne wejście',
-                      za_dluga_doba: 'Doba dłuższa niż 13 h', odpoczynek_dobowy_ponizej_11h: 'Odpoczynek krótszy niż 11 h',
+                      za_dluga_doba: 'Doba dłuższa niż 13 h',
                       poza_grafikiem: 'Poza grafikiem', brak_odbic_w_grafiku: 'Brak odbić w grafiku' };
   const RCP_FILTRY = [['do_zatwierdzenia', 'Do zatwierdzenia'], ['z_uwagami', 'Z uwagami'], ['spoznienia', 'Spóźnienia'], ['zatwierdzone', 'Zatwierdzone'], ['wszystkie', 'Wszystkie']];
   const rcpUwaga = kod => RCP_UWAGI[kod] || String(kod);
@@ -3583,21 +3596,33 @@
       odbicia: (d.odbicia || []).slice().sort((a, b) => String(a.czas).localeCompare(String(b.czas))),
     })).sort((a, b) => b.dzien.localeCompare(a.dzien) || a.nazwa.localeCompare(b.nazwa, 'pl'));
   }
+  /* Własne godziny pracy osoby (właściciel 2026-11-30): {od: '07:00', do: '15:00'} → „7:00–15:00”; brak → ''. */
+  function rcpGodzinyOpis(g) {
+    if (!g || !g.od || !g.do) return '';
+    const krotko = t => String(t).replace(/^0(\d)/, '$1');
+    return `${krotko(g.od)}–${krotko(g.do)}`;
+  }
+  /* Lista osób z własnymi godzinami ({pracownik: {od, do}} z serwera) po nazwie; osoby bez konta w Panelu — po identyfikatorze. */
+  function rcpGodzinyLista(godziny, osoby) {
+    const nazwy = new Map((osoby || []).map(p => [p.id, p.nazwa]));
+    return Object.entries(godziny || {}).map(([id, g]) => ({ id, nazwa: nazwy.get(id) || id, opis: rcpGodzinyOpis(g) }))
+      .sort((a, b) => String(a.nazwa).localeCompare(String(b.nazwa), 'pl'));
+  }
   /* Domyślny okres zakładki: ostatnie 7 dni włącznie z dziś (dni zakładu). */
   function rcpOkres(teraz) {
     const ms = typeof teraz === 'number' ? teraz : Date.parse(teraz);
     return { od: dzienZakladu(ms - 6 * 86400000), do: dzienZakladu(ms) };
   }
 
-  const PanelWidok = { ktoPracowal, rcpCzas, rcpUwaga, RCP_FILTRY, rcpWiersze, rcpLiczby, rcpOkres, rcpPrzedzialy, CZYNNOSCI_POZYCJI, GOTOWE_CZYNNOSCI, podpowiedziCzynnosci, gotowaCzynnosc, checklistaDoFormularza, pozycjaZZapisanego, zmianyPowiazane, zastosujPowiazane, nazwaPorownawcza, checklistaTeraz, wieluAdresatow, zleceniaTeraz, RODZAJE_ZADAN, nazwaRodzaju, rodzajZlecenia, polaczZadania, listaProb, postepZlecenia, maszynyPostepZlecenia, maszynyPostepPozycji, szczegolyPozycji, zadaniaDoChecklisty, nazwaPracownika, filtrujZlecenia, zleceniaWedlugFiltrow, zakresDat, sortujWgDaty, kluczFiltrow, filtryZPamieci, filtryDoPamieci, opisFiltrow, filtryAktywne, SORTOWANIA, OKRESY_DNI, naZmiane, zleceniaNaZmiane, statystykiOsob, urlopyLista, urlopZFormularza, osobyDoUrlopow, zgloszeniaLista, zlecenieZeZgloszenia, bhpLista, zlecenieZBhp,
+  const PanelWidok = { ktoPracowal, rcpCzas, rcpUwaga, RCP_FILTRY, rcpWiersze, rcpLiczby, rcpOkres, rcpPrzedzialy, rcpGodzinyOpis, rcpGodzinyLista, CZYNNOSCI_POZYCJI, GOTOWE_CZYNNOSCI, podpowiedziCzynnosci, gotowaCzynnosc, checklistaDoFormularza, pozycjaZZapisanego, zmianyPowiazane, zastosujPowiazane, nazwaPorownawcza, checklistaTeraz, wieluAdresatow, zleceniaTeraz, RODZAJE_ZADAN, nazwaRodzaju, rodzajZlecenia, polaczZadania, listaProb, postepZlecenia, maszynyPostepZlecenia, maszynyPostepPozycji, szczegolyPozycji, zadaniaDoChecklisty, nazwaPracownika, filtrujZlecenia, zleceniaWedlugFiltrow, zakresDat, sortujWgDaty, kluczFiltrow, filtryZPamieci, filtryDoPamieci, opisFiltrow, filtryAktywne, SORTOWANIA, OKRESY_DNI, naZmiane, zleceniaNaZmiane, statystykiOsob, urlopyLista, urlopZFormularza, osobyDoUrlopow, zgloszeniaLista, zlecenieZeZgloszenia, bhpLista, zlecenieZBhp,
                        pilneBezUkrytych, checklistaZFormularza, dzienZakladu, napisJeszcze, procent, czesciAdministracji, czescAdministracji, DRZWI_TELEFONU, osobyDoZlecenia, zapisaneDlaOsoby, moznaZmieniacZapisane, obchody, obchodyMistrza, obchodyDzialow, obchodyKarty, DZIALY_OBCHODOW, bezKopiiLiniiMistrza, przyjecieListy, pilneOdZespolu, stanKafelkaCzerwony, DZIALY_NOWEJ_CHECKLISTY, awarie, incydenty, raporty, zmianyBezRaportu, pasekPolaczenia, opisUrzadzen, autorNieZleca, staleAutora, ostrzezenieAutora,
-                       pokrycieDoby, uzyciaZmian, ZAKRESY_USTAWIEN, ustawieniaZFormularza, wynikZapisu, dlugosciZmian, opisBiezacejZmiany, godzina, dataKrotka, opisZmiany, licznik, noweAlarmy,
+                       pokrycieDoby, uzyciaZmian, ZAKRESY_USTAWIEN, ustawieniaZFormularza, wynikZapisu, opisBiezacejZmiany, godzina, dataKrotka, opisZmiany, licznik, noweAlarmy,
                        dlaKogoPoLudzku, adresaciPoLudzku, kierownicyStalego, czasZPola, uprawnienia, agendaZlecen, automatDlaStalego, juzZleconeNaZmianie, zlecenieEdytowane, zdjeciaEdycji, pozycjeDlaInstancji, wzorzecZInstancji, instancjeWzorca, pozycjeZFormularza, siatkaMiesiaca, podgladKalendarza, przelaczDzien, najblizszeWystapienia,
                        zmianyDniZMacierzy, obslugujeZmianyWgDni, obslugujeWymogRcp, pozycjeZTekstu, pominDzisiajAkcja, doDodaniaSoboty, duplikatStalego, kalendarzZlecen, powodPominiecia, ktoryDzienPoLudzku, MIESIACE, komunikatUciecia, logowania,
                        zlecenia, odbiorObchodu, pozycjeObchodu, pozycjaPasujeDoFiltru, FILTRY_POZYCJI, zmianaWKarencji, zmianaKarty, czyZamknacPoOdbiorze, kafelki, DNI_NAZWY, dniPoLudzku, harmonogramPoLudzku, nastepneWystapienie, zleceniaStale, stalyZFormularza, ZESTAW_STARTOWY, brakujaceZestawu, LINIA_KAZDA,
                        stalyDoFormularza, stalyZZlecenia, terminTeraz, wczytacPonownie, raz, przyWysylce, PONOW_PO_BLEDZIE_MS, zlecenieZeStalego, poleCzasu, loginZNazwy, pracownicyAdmin, nazwaRoliKrotka, pracownikZFormularza, stanHasla, bladHasla, pozycjaZFormularza, LINIA_HALI, wieleLinii, liniaDomyslna, grupyRol, biuroTransportu, polaczenieGK, programyNaPages, dostepZTelefonow, aktualizacjaSerwera, logowanieZInternetu, dostepZFormularza, kopieZFormularza, stanKopii, alarmyAdmina, chipyZlecen, wiecejOpcjiZlecenia,
                        planDoFormularza, planZeStanu, planZmianZapisy, skutkiPlanu, zmianyZFormularza, oknoWskaznikow, wskazniki, zakresZPamieci, planZFormularza, terminPoZFormularza, terminAktywacji, opisTerminuPlanu, dataDluga, startPierwszejZmiany, minutyZTekstu, godzinaPozycji,
-                       brakMaszyn, pustyObchod, tekstBledu, kafelkiDoPokazania, czekaNaCiebie, nazwaPriorytetu, priorytetyDoWyboru, MASZYNA_STOI,
+                       brakMaszyn, pustyObchod, tekstBledu, kafelkiDoPokazania, czekaNaCiebie, zleceniaOdPrezesaDlaMnie, plakietkaZlecen, nazwaPriorytetu, priorytetyDoWyboru, MASZYNA_STOI,
                        bezCzesci, rozdzialZlecenia, MOJE_DZIALY, szukaj, NAZWY_WYNIKOW, maszynyAdmin, dzialyDoZlecania, opisDlaKogo, podsumowanieDlaKogo, objasnienieDlaKogo, zleceniaDzialow, pustaListaZlecen, nazwaAdministracji };
   global.PanelWidok = PanelWidok;
   if (typeof module !== 'undefined' && module.exports) module.exports = PanelWidok;

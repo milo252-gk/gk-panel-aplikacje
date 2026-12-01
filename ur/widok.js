@@ -246,12 +246,25 @@
     const kto = nazwaPracownika(pracownicy, prowadzi) || 'kolega';
     return { tytul: 'Przejąć awarię?', tresc: `Awarię prowadzi ${kto}. Po tym kroku będzie Twoja.`, przycisk: 'Przejmij' };
   }
-  function akcjeAwarii(awaria, { kontrakt, pracownik }) {
+  /* Kroki naprawy przy awarii kolegi, których Pracownik UR (bez nadzoru) nie może zrobić — bliźniak hala.py → TYPY_PROWADZENIA_AWARII
+     (także „Wstrzymaj”: hub odrzucał je z „Tę awarię prowadzi …”, a telefon pokazywał przycisk — audyt 2026-11-30). */
+  const KROKI_PROWADZENIA = ['awaria.przyjeta', 'awaria.przypisana', 'awaria.naprawa_rozpoczeta', 'awaria.wstrzymana', 'awaria.wznowiona', 'awaria.zakonczona_ur'];
+  /* Czy prowadzący naprawę blokuje innych Pracowników UR (hala.py → blad_cudzej_awarii): nie, gdy nie ma go w systemie, ma wyłączone
+     konto albo jest dziś na urlopie — wtedy awarię przejmuje każdy z działu (z pytaniem „Przejąć awarię?”). Bez listy pracowników
+     (stary wywołujący) — blokuje, jak dotąd. */
+  function prowadzacyBlokuje(prowadzi, { pracownicy, slowniki, teraz }) {
+    if (!Array.isArray(pracownicy)) return true;
+    const p = pracownicy.find(x => x.id === prowadzi);
+    if (!p || p.aktywny === false) return false;
+    if (typeof teraz === 'number' && H() && H().naUrlopie && H().naUrlopie(slowniki, prowadzi, dzienZakladu(teraz))) return false;
+    return true;
+  }
+  function akcjeAwarii(awaria, { kontrakt, pracownik, pracownicy, slowniki, teraz }) {
     // Zamknięta / anulowana: koniec pracy UR. Notatkę kontrakt by przyjął, ale na hali nikt jej już nie przeczyta.
     if (!awaria || !kontrakt || !pracownik || awaria.aktywny === false) return [];
     const st = awaria.status;
     let lista = KROKI.filter(k => dozwolonyZ(kontrakt, k.typ, st) && mozna(kontrakt, pracownik, k.typ));
-    // „Zakończ” z „Mechanik w drodze” pozwala kontrakt, ale mechanik najpierw jest na miejscu —
+    // „Zakończ” z „Pracownik UR w drodze” pozwala kontrakt, ale Pracownik UR najpierw jest na miejscu —
     // pokazujemy go dopiero od „Naprawa w toku”, żeby nikt nie zamknął awarii jadąc do niej.
     if (st === 'przyjeta' || st === 'zgloszona') lista = lista.filter(k => k.typ !== 'awaria.zakonczona_ur');
     // Awarię prowadzi kolega: „Na miejscu” przejęłoby ją bez słowa (kontrakt nadpisuje mechanika) —
@@ -261,11 +274,12 @@
     const prowadzi = ((awaria.dane || {}).mechanik) || null;
     const cudza = !!prowadzi && prowadzi !== pracownik.id;
     // W3 (właściciel 2026-11-26; bliźniak hala.py → blad_cudzej_awarii): awarię kolegi kontynuuje i kończy on albo nadzór (Lider UR,
-    // kierownik zakładu, Menedżer). Mechanik nie dostaje przy niej kroków przejmujących ani „Przekaż koledze” — hub by je odrzucił;
-    // zostają notatka, priorytet i „Fałszywy alarm”. Nadzór dalej przejmuje z pytaniem „Przejąć awarię?”.
+    // kierownik zakładu, Menedżer). Pracownik UR nie dostaje przy niej kroków naprawy (Jadę, Na miejscu, Wstrzymaj, Wznów, Zakończ)
+    // ani „Przekaż koledze” — hub by je odrzucił; zostają notatka, priorytet i „Fałszywy alarm”. Nadzór dalej przejmuje z pytaniem
+    // „Przejąć awarię?”. Prowadzący nieaktywny albo na urlopie nie blokuje (jak hub) — kroki wracają z tym samym pytaniem.
     const nadzor = (pracownik.role || []).some(r => ['kierownik_ur', 'kierownik', 'admin'].includes(r));
-    if (cudza && !nadzor && (pracownik.role || []).includes('mechanik')) {
-      lista = lista.filter(k => !KROKI_PRZEJMUJACE.includes(k.typ) && k.typ !== 'awaria.przypisana');
+    if (cudza && !nadzor && (pracownik.role || []).includes('mechanik') && prowadzacyBlokuje(prowadzi, { pracownicy, slowniki, teraz })) {
+      lista = lista.filter(k => !KROKI_PROWADZENIA.includes(k.typ));
     }
     // Na liście jest tylko jeden główny krok — ten pierwszy.
     let byl = false;
@@ -984,18 +998,7 @@
 
   // ------------------------------------------------------------ UI etap 3 (2026-10-12, ocena właściciela)
 
-  /* „Wersja z 12.10.2026” w Więcej zamiast surowego skrótu „wersja 1726f7030f5d”. Data = dzień, w którym ten telefon
-     dostał tę wersję (pierwszy raz zobaczył ten stempel service workera) — zapis {stempel, dzien} w telefonie.
-     Skrót zostaje w podpowiedzi dla serwisu. Bez stempla (http, bez workera) — null: zostaje wersja klienta. */
-  function wersjaZDnia(stempel, zapis, dzis) {
-    const s = String(stempel || '');
-    if (!s) return { zapis: zapis || null, tekst: null };
-    const z = zapis && zapis.stempel === s && /^\d{4}-\d{2}-\d{2}$/.test(String(zapis.dzien || '')) ? zapis : { stempel: s, dzien: dzis };
-    return { zapis: z, tekst: 'Wersja z ' + dataPelna(z.dzien) };
-  }
-
   global.URWidok = {
-    wersjaZDnia,
     wieleLinii, dzienRoboczy, maszynyBezHarmonogramu, opcjeKart, kolizjaPlanowania, filtryKpi, oknoPlanuKpi, bladZapytania, czekaNaWyslanie,
     raz, odmiana, liczba, linie, maszyny, nazwaLinii, nazwaMaszyny, nazwaKarty, nazwaPracownika, godzina, data, dataPelna, kiedy, numer,
     dzienZakladu, koniecDnia, dodajDni, mozna, dozwolonyZ, kodZNazwy, priorytetInfo, nazwaPriorytetu, napisStoi, nazwaZeStalej, zatrzymuje,

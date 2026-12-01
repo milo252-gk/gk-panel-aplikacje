@@ -571,7 +571,7 @@
           ${UR.mozeKpi() ? '<a class="przycisk" href="#kpi">KPI: wskaźniki Utrzymania Ruchu</a>' : ''}
           ${UR.kierownikUR() ? '<a class="przycisk" href="#plan">Plan przeglądów: karty i harmonogram</a>' : ''}
           ${global.Hala.mozeUrlopyZespolu(hala.pracownik) ? '<a class="przycisk" href="#urlopy">Urlopy zespołu</a>' : ''}
-          ${global.Hala.skrotyDoPanelu(hala.pracownik).map(s => `<a class="przycisk" href="${s.adres}">${s.tekst}</a>`).join('')}
+          ${global.Hala.skrotyDoPanelu(hala.pracownik).map(s => `<a class="przycisk" href="${esc(s.adres)}">${esc(s.tekst)}</a>`).join('')}
           <a class="przycisk" href="#zgloszenia">Moje zgłoszenia</a>
           <a class="przycisk" href="#wyniki">Moje wyniki</a>
           <a class="przycisk" href="#odrzucone">Nie wysłane${kolejka.odrzucone ? ` (${kolejka.odrzucone})` : ''}</a>
@@ -586,7 +586,13 @@
   hala.na('slowniki', () => UR.odswiez());
   hala.na('sesja', pokazSesje);
   hala.na('polaczenie', rysujPasek);
-  hala.na('kolejka', k => { kolejka = k; rysujPasek(); });
+  /* „Nie wysłane” nie przerysowuje się przy każdym zdarzeniu (czyta IndexedDB) — ale nowe odrzucenie, „Spróbuj ponownie” z innego
+     miejsca albo opróżniona kolejka zmieniają listę: wtedy (tylko przy zmianie liczby odrzuconych) czytamy ją od nowa. */
+  hala.na('kolejka', k => {
+    const zmiana = (k.odrzucone || 0) !== (kolejka.odrzucone || 0) || (k.plikiOdrzucone || 0) !== (kolejka.plikiOdrzucone || 0);
+    kolejka = k; rysujPasek();
+    if (zmiana && hala.zalogowany() && UR.biezacy && UR.biezacy.nazwa === 'odrzucone') pokazEkran();
+  });
   /* Opis naprawy nie może przepaść: brudnopis „Zakończ naprawę” kasujemy, gdy zdarzenie jest w kolejce,
      a hub może je potem odrzucić albo zapisać bez skutku (ktoś zamknął awarię wcześniej). Wtedy wraca
      do brudnopisu — mechanik zobaczy go przy następnym „Zakończ” (błąd z przeglądu kodu). */
@@ -618,7 +624,14 @@
   });
 
   document.addEventListener('DOMContentLoaded', async () => {
-    await hala.start();
+    // Tryb prywatny, pełna pamięć albo zablokowana IndexedDB: bez tego zostawał pusty ekran (logowanie i aplikacja schowane) — jak w GK Produkcja.
+    try {
+      await hala.start();
+    } catch (e) {
+      document.body.innerHTML = `<p class="blad" style="padding:20px">Telefon nie otworzył pamięci aplikacji (${esc(e && e.message)}).
+        Wyjdź z trybu prywatnego przeglądarki albo zwolnij miejsce i otwórz aplikację ponownie.</p>`;
+      return;
+    }
     pokazSesje();
     if (global.HalaDzwieki) global.HalaDzwieki.pasek(hala);
     global.HalaNaglowek.zamontuj(hala, { zrodla: () => {

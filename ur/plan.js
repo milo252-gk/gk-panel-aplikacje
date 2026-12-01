@@ -10,12 +10,14 @@
 
   const UR = global.UR, W = UR.W, hala = UR.hala, esc = UR.esc;
 
-  async function zapiszSlownik(slownik, klucz, wartosc) {
-    await hala.zapisz('slownik.zapisany', `${slownik}/${klucz}`, { slownik, klucz, wartosc });
+  /* true = zapis jest w kolejce telefonu; false = nie zapisano (komunikat już pokazany, formularz i brudnopis zostają). Wcześniej błąd
+     hala.zapisz (pełna pamięć, wygasła sesja) ginął bez słowa — „Zapisz kartę” nic nie robił (audyt 2026-11-30; jak zapisz() w przeglady.js). */
+  async function zapiszZdarzenie(typ, obiekt, dane) {
+    try { await hala.zapisz(typ, obiekt, dane); return true; }
+    catch (e) { UR.komunikat(e.message || 'Nie udało się zapisać planu. Spróbuj jeszcze raz.', 'alarm'); return false; }
   }
-  async function usunSlownik(slownik, klucz) {
-    await hala.zapisz('slownik.usuniety', `${slownik}/${klucz}`, { slownik, klucz });
-  }
+  const zapiszSlownik = (slownik, klucz, wartosc) => zapiszZdarzenie('slownik.zapisany', `${slownik}/${klucz}`, { slownik, klucz, wartosc });
+  const usunSlownik = (slownik, klucz) => zapiszZdarzenie('slownik.usuniety', `${slownik}/${klucz}`, { slownik, klucz });
 
   /* Generator w hubie widzi plan dopiero, gdy zapis dojdzie do huba — czekamy chwilę na kolejkę. */
   async function zaplanujTeraz(cicho) {
@@ -89,8 +91,9 @@
     const plan = W.przykladowyPlan(hala.slowniki, W.dzienZakladu(hala.teraz()));
     const nk = Object.keys(plan.karty).length, nh = Object.keys(plan.harmonogram).length;
     if (!(await UR.potwierdz('Wstawić przykładowy plan?', `${nk} ${W.odmiana(nk, 'karta', 'karty', 'kart')} i ${nh} ${W.odmiana(nh, 'pozycja', 'pozycje', 'pozycji')} harmonogramu (od dziś). Wszystko możesz potem zmienić albo usunąć.`, 'Wstaw'))) return;
-    for (const [kod, w] of Object.entries(plan.karty)) await zapiszSlownik('karty_przegladow', kod, w);
-    for (const [klucz, w] of Object.entries(plan.harmonogram)) await zapiszSlownik('harmonogram_przegladow', klucz, w);
+    // Pierwszy błąd zatrzymuje wstawianie (komunikat pokazał zapisz) — część kart już jest; ponowne „Wstaw” ich nie zdubluje (te same kody).
+    for (const [kod, w] of Object.entries(plan.karty)) if (!(await zapiszSlownik('karty_przegladow', kod, w))) return;
+    for (const [klucz, w] of Object.entries(plan.harmonogram)) if (!(await zapiszSlownik('harmonogram_przegladow', klucz, w))) return;
     UR.komunikat('Przykładowy plan wstawiony');
     zaplanujTeraz(true);
   });
@@ -133,7 +136,7 @@
     if (!w || w.wartosc === false) return;
     if (w.wartosc === 'usun') {
       if (!(await UR.potwierdz('Usunąć z harmonogramu?', 'Przyszłe przeglądy z tej pozycji znikną z planu. Opóźnione i rozpoczęte zostają.', 'Usuń', true))) return;
-      await usunSlownik('harmonogram_przegladow', klucz);
+      if (!(await usunSlownik('harmonogram_przegladow', klucz))) return;
       UR.komunikat('Usunięte z harmonogramu');
       zaplanujTeraz(true);
       return;
@@ -141,7 +144,7 @@
     const h = W.harmonogramZFormularza(Object.fromEntries(w.dane), sl);
     if (!klucz && (sl.harmonogram_przegladow || {})[h.klucz] &&
         !(await UR.potwierdz('Już jest w harmonogramie', 'Ta maszyna ma już harmonogram z tą kartą. Zastąpić go nowym?', 'Zastąp'))) return;
-    await zapiszSlownik('harmonogram_przegladow', klucz || h.klucz, h.wartosc);
+    if (!(await zapiszSlownik('harmonogram_przegladow', klucz || h.klucz, h.wartosc))) return;
     UR.komunikat('Harmonogram zapisany');
     zaplanujTeraz(true);
   });
@@ -261,7 +264,7 @@
     const blad = el.querySelector('#blad-karty');
     if (r.bledy.length) { blad.textContent = r.bledy[0]; blad.hidden = false; UR.brzeczyk.blad(); return; }
     const kod = stan.kod || W.kodZNazwy(r.wartosc.nazwa, Object.keys(sl.karty_przegladow || {}));
-    await zapiszSlownik('karty_przegladow', kod, r.wartosc);
+    if (!(await zapiszSlownik('karty_przegladow', kod, r.wartosc))) return;      // brudnopis zostaje — nic nie ginie
     await hala.brudnopis.usun(kluczBrudnopisu(kodB));
     stan = null;
     UR.komunikat('Karta zapisana');
@@ -274,7 +277,7 @@
       ? `Karta jest w harmonogramie (${uzywa.map(h => h.maszynaNazwa).join(', ')}). Po usunięciu te pozycje przestaną planować przeglądy.`
       : 'Zaplanowane już przeglądy z tą kartą stracą listę punktów.';
     if (!(await UR.potwierdz('Usunąć kartę?', tresc, 'Usuń', true))) return;
-    await usunSlownik('karty_przegladow', kod);
+    if (!(await usunSlownik('karty_przegladow', kod))) return;
     await hala.brudnopis.usun(kluczBrudnopisu(kod));
     UR.komunikat('Karta usunięta');
     UR.idz('plan');

@@ -122,8 +122,8 @@ section h2 .licznik { margin-left: auto; display: flex; gap: 6px; text-transform
 
 /* RCP (rcp.js) — tylko tokeny GK; wiersze dni to zwykłe karty .zlecenie, więc dodajemy tylko pasek, formularze i listę odbić. */
 .rcp-widok { padding: 12px 16px; }
-.rcp-pasek, .rcp-korekta, .rcp-eksport, .rcp-karta-formularz, .rcp-osoba-formularz { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin: 0 0 10px; }
-.rcp-pasek label, .rcp-korekta label, .rcp-eksport label, .rcp-karta-formularz label, .rcp-osoba-formularz label, .rcp-lista-formularz label { display: grid; gap: 4px; font-size: 13px; color: var(--tekst-slaby); }
+.rcp-pasek, .rcp-korekta, .rcp-eksport, .rcp-karta-formularz, .rcp-godziny-formularz { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin: 0 0 10px; }
+.rcp-pasek label, .rcp-korekta label, .rcp-eksport label, .rcp-karta-formularz label, .rcp-godziny-formularz label, .rcp-lista-formularz label { display: grid; gap: 4px; font-size: 13px; color: var(--tekst-slaby); }
 .rcp-szukaj { flex: 1 1 180px; }
 .rcp-sprawdzone { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; font-size: 13px; color: var(--tekst-slaby); }
 .rcp-lista { margin: 0 0 12px; }
@@ -199,9 +199,12 @@ section h2 .licznik { margin-left: auto; display: flex; gap: 6px; text-transform
 .kafelek .stan-zmiany.nieotwarta { color: var(--czerwony); font-weight: 600; }
 .postep { height: 10px; border-radius: 5px; background: var(--ramka); overflow: hidden; }
 .postep span { display: block; height: 100%; background: var(--kolor); transition: width .4s; }
-.kafelek .liczby { margin-top: 6px; font-size: .9em; display: flex; gap: 8px; align-items: baseline; }
+.kafelek .liczby { margin-top: 6px; font-size: .9em; display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; }
 .kafelek .liczby b { font-size: 1.3em; font-variant-numeric: tabular-nums; }
-.kafelek .liczby span { color: var(--tekst-slaby); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* „Następne 14:30 · nazwa pozycji” zawsze w całości (audyt kodu 2026-11-30): w wąskiej karcie (4 kolumny na komputerze, monitor) jednowierszowy
+   napis z wielokropkiem ucinał się do „Nast…”. Gdy obok liczby nie ma ~11em, napis schodzi pod nią; nazwa najwyżej w 2 wierszach (pełna w title). */
+.kafelek .liczby span { flex: 1 1 11em; min-width: 0; color: var(--tekst-slaby); white-space: normal; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 /* D87 (właściciel 2026-11-17): „Do odbioru” w karcie obchodu — rozwinięta karta zajmuje cały rząd kafelków (pozycje z dowodami i
    przyciskami potrzebują szerokości); kolor i obrys karty bez zmian. Na dużym ekranie strona się nie przewija, więc kafelki
    przewijają się w sekcji, żeby Awarie zostały na widoku. */
@@ -219,7 +222,7 @@ section h2 .licznik { margin-left: auto; display: flex; gap: 6px; text-transform
 .opoznione .link-wiecej { background: none; border: 0; padding: 0; min-height: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
 /* Filtry pozycji w rozwiniętej karcie: zwarte chipy, na telefonie jeden przewijany rząd. */
 .karta-chipy { margin: 4px 0 8px; }
-.karta-chipy .chip { min-height: 36px; padding: 0 10px; font-size: 13px; }
+.karta-chipy .chip { min-height: max(36px, var(--dotyk-maly)); padding: 0 10px; font-size: 13px; }   /* telefon: 52 px jak button.maly (D29); 36 px trzymało chipy filtrów pozycji poniżej 44 px */
 @media (max-width: 600px) { .karta-chipy { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .karta-chipy .chip { flex: none; } }
 .karta-pozycje { margin-top: 8px; border-top: 1px solid var(--ramka); padding-top: 6px; }
 .karta-pozycje ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
@@ -755,8 +758,6 @@ button.tytul-historii:focus-visible { outline: 2px solid var(--akcent); outline-
 .kal-wpis { font-size: 12px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-left: 3px solid var(--akcent); padding-left: 4px; }
 .kal-wpis.plan { border-left-color: var(--niebieski); }
 .kal-wiecej { font-size: 12px; color: var(--tekst-slaby); }
-.kal-dzien { margin-top: 14px; display: grid; gap: 8px; }
-.kal-dzien h3 { margin: 0 0 4px; }
 .kal-pozycja { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 12px;
   border: 1px solid var(--ramka); border-left: 4px solid var(--akcent); border-radius: var(--promien); background: var(--karta); }
 .kal-pozycja.pominieta { border-left-color: var(--szary); opacity: .75; }

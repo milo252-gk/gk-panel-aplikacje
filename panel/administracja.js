@@ -211,7 +211,7 @@
     if (w.niedostepne) { lista.innerHTML = ''; return; }
     if (w.pusto) { lista.innerHTML = '<p class="pusto">Brak wpisów w tym okresie.</p>'; return; }
     lista.innerHTML = `<p class="slaby">${esc(w.podsumowanie)}</p>` + w.wiersze.map(z => `
-      <article class="admin-osoba" data-wpis="${z.id}">
+      <article class="admin-osoba" data-wpis="${esc(z.id)}">
         <div class="opis">
           <div><b>${esc(z.kto)}</b> <span class="slaby">${esc(z.kiedy)} · ${esc(z.program)}</span></div>
           <div class="szczegoly"><span class="znacznik ${z.klasa}">${esc(z.wynik)}</span>

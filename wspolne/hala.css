@@ -247,8 +247,6 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--akcent); ou
 .hala-logo { width: min(230px, 62vw); height: auto; display: block; margin: 0 auto 6px; }
 .hala-karta-logowania h1 { font-size: 22px; margin: 8px 0 4px; color: var(--grafit); }
 .hala-karta-logowania .pod { margin: 0 0 20px; color: var(--tekst-slaby); font-size: 13px; }
-/* „PIN-em” nie łamie się na dywizie (STYL-GK §2) — „PIN-” na końcu wiersza i „em” w następnym. */
-.hala-karta-logowania .bez-lamania { white-space: nowrap; }
 .hala-karta-logowania form { display: block; }
 /* Jak w GK Trasy: podpis nad polem, wyrównany do lewej; „Zaloguj” na całą szerokość. */
 .hala-karta-logowania label { display: block; text-align: left; margin-bottom: 14px; font-weight: 600; font-size: 13px; }
@@ -572,7 +570,7 @@ body.hala-ma-skan .hala-cofnij { bottom: calc(var(--dol-wys) + 56px + env(safe-a
 .hala-moje-wiersz .gora { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
 .hala-moje-wiersz .opis { overflow-wrap: anywhere; }
 
-/* ------------------------------------------------ wspólne okno (konto.js: „Zmień PIN”) i pasek „Pobierz CSV” (eksport.js) — D32 */
+/* ------------------------------------------------ wspólne okno (konto.js: „Zmień hasło”) i pasek „Pobierz CSV” (eksport.js) — D32 */
 /* Jedno okno we wszystkich czterech aplikacjach — ich własne okna mają różne klasy (.okno w Liderze to nie <dialog>),
    więc wspólne ma swoją: .hala-okno. <dialog> leży w warstwie górnej — nad menu Lidera i nad oknami UR, KJ, Panelu. */
 dialog.hala-okno { width: min(440px, calc(100vw - 24px)); box-sizing: border-box; border: 0; border-radius: 16px; padding: 0;
@@ -590,7 +588,7 @@ dialog.hala-moje-konto { max-height: calc(100dvh - 24px); overflow: auto; }
 /* Części aplikacji (dodatki: linia, powiadomienia…) w tym samym rytmie co reszta okna; pusta część nie robi przerwy. */
 .hala-moje-konto [data-dodatki] { display: grid; gap: 12px; }
 .hala-moje-konto :is([data-dodatki], [data-pin]):empty { display: none; }
-/* D43: „Zmień hasło” i „Zmień PIN” obok siebie (na wąskim telefonie jeden pod drugim). */
+/* D43: przycisk „Zmień hasło” (kontener [data-pin] — nazwa z czasów PIN-u; od 2026-11-26 sam przycisk hasła). */
 .hala-moje-konto [data-pin] { display: flex; flex-wrap: wrap; gap: 8px; }
 .hala-moje-konto [data-pin] > button { flex: 1 1 140px; }
 dialog.hala-okno fieldset { border: 1px solid var(--ramka); border-radius: 10px; padding: 8px 12px 10px; margin: 0; display: grid; gap: 8px; }
@@ -621,11 +619,6 @@ dialog.hala-okno legend { padding: 0 4px; font-size: 13px; font-weight: 700; col
 /* Przycisk „Moje konto” w nagłówku: ikona osoby (konto.js → IKONA_KONTA) w kolorze napisu paska — biała na graficie. */
 .hala-konto-przycisk { min-width: 44px; color: var(--na-marce); }
 .hala-konto-przycisk svg { display: block; flex: 0 0 auto; }
-/* D43: „Zaloguj hasłem” / „Zaloguj PIN-em” pod polem sekretu (konto.js → poleLogowania) — szary link jak linki
-   pomocnicze, nie przycisk; widać go tylko, gdy ta osoba ma na urządzeniu ważny znacznik (12 h od hasła). */
-.hala-karta-logowania .hala-przelacz-sekret { display: block; width: auto; margin: -6px 0 12px auto; padding: 4px 0; min-height: 0;
-  background: none; border: 0; color: var(--tekst-slaby); font-size: 13px; font-weight: 600; text-decoration: underline; cursor: pointer; }
-.hala-karta-logowania .hala-przelacz-sekret[hidden] { display: none; }
 /* Linia pod przyciskiem „Zaloguj” (STYL-GK §2): skąd się bierze konto. */
 .hala-karta-logowania .hala-konto-skad { margin: 14px 0 0; font-size: 12px; color: var(--tekst-slaby); }
 /* „Mój zespół” (zespol.js, D49): lista osób zespołu i okno osoby — ten sam rytm co „Moje konto”. */
@@ -734,12 +727,20 @@ a.hala-konto-aplikacje { display: flex; align-items: center; justify-content: ce
    (Panel, Lider, UR, KJ — HalaDzwieki.pasek i panel.js); gdy stoi, nagłówek przykleja się pod nim, a nie pod krawędzią okna. */
 :root { --baner-wys: calc(36px + env(safe-area-inset-top, 0px)); --pasek-wys: 0px; }
 .baner-dzwieku { position: sticky; top: var(--pasek-wys); z-index: 30; display: flex; box-sizing: border-box; height: var(--baner-wys);
-  align-items: center; justify-content: center; gap: 10px; padding: calc(2px + env(safe-area-inset-top, 0px)) 12px 2px; overflow: hidden;
+  align-items: center; justify-content: center; gap: 10px; padding: calc(2px + env(safe-area-inset-top, 0px)) 12px 2px; overflow: visible;
   background: var(--zolty-tlo); color: var(--tekst); border-bottom: 2px solid var(--zolty); text-align: center; font-weight: 700;
   font-size: 14px; line-height: 1.2; cursor: pointer; }
 .hala-uklad > .naglowek { top: var(--pasek-wys); }
 /* Baner już wypełnia pas pod notchem (padding wyżej), więc przyklejony pod nim nagłówek nie dolicza go drugi raz. */
 .hala-uklad:has(> .baner-dzwieku:not([hidden])) > .naglowek { top: calc(var(--pasek-wys) + var(--baner-wys)); min-height: var(--gora-wys); padding-top: 0; }
+/* „Dzwonek 44 px” (właściciel, 30.11): baner wygląda jak dotąd (36 px, STYL-GK §8: najwyżej 40 px), ale CEL DOTYKU ma co najmniej 44 px.
+   Lider, UR, KJ: cały baner jest przyciskiem (HalaDzwieki.pasek, role="button") — niewidoczne ::after dokłada 8 px pod nim; Panel: przycisk
+   „Włącz” ma pole od -8 px do +14 px (górna krawędź baneru to i tak brzeg ekranu). Dlatego baner ma overflow: visible (hidden obcinało
+   też pole dotyku). Te 8 px leży na górze nagłówka i zabiera górny pas jego przycisków (mają 44–52 px, reszta klika się jak dotąd) —
+   świadomie: każde dotknięcie i tak odblokowuje dźwięk, a nagłówek nie przepuszcza dotyku do listy pod spodem. */
+.baner-dzwieku[role="button"]::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: calc(var(--baner-wys) + 8px); }
+.baner-dzwieku button { position: relative; }
+.baner-dzwieku button::after { content: ''; position: absolute; inset: -8px -6px -14px; }
 /* Komputer: pasek „Brak połączenia” jest przyklejony u góry (z-index 50) — ma stałe 30 px, a baner i nagłówek przyklejają się pod nim. */
 @media (min-width: 821px) {
   .hala-polaczenie:not(.ok) { box-sizing: border-box; height: 30px; min-height: 0; padding-top: 0; padding-bottom: 0; display: flex; align-items: center; justify-content: center;
@@ -773,11 +774,8 @@ a.hala-konto-aplikacje { display: flex; align-items: center; justify-content: ce
 /* Przegląd UI 2026-11-27: dawne „button > .ik:only-child” zjadało odstęp także w przyciskach ikona + napis („Kody QR aplikacji”,
    „Sprawdź dźwięki”, chipy Administracji) — CSS nie widzi węzłów tekstowych, więc :only-child pasował do każdej ikony z napisem.
    Przycisk z samą ikoną ma zawsze aria-label (czytnik ekranu), więc to on wyznacza „samą ikonę”. */
-/* Szewron rozwijania (summary::before) jako ta sama ikona liniowa co szewron-prawo w gk-ikony.js — bez znaku tekstowego. */
+/* Szewron rozwijania (summary::before w panel.css) jako ta sama ikona liniowa co szewron-prawo w gk-ikony.js — bez znaku tekstowego. */
 :root { --szewron-prawo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 18l6-6-6-6'/%3E%3C/svg%3E"); }
-.szewron-summary::before { content: ''; display: inline-block; flex: none; width: 16px; height: 16px; background: currentColor;
-  -webkit-mask: var(--szewron-prawo) center / contain no-repeat; mask: var(--szewron-prawo) center / contain no-repeat; transition: transform .15s; }
-details[open] > .szewron-summary::before { transform: rotate(90deg); }
 .ik svg { display: block; width: 16px; height: 16px; }
 /* Właściciel 2026-11-10: na ekranie, który ma własny przycisk skanu (klasa .wlasny-skan: skan maszyny w zgłoszeniu awarii, „Na miejscu”,
    przegląd, miejsce kontroli KJ), pływający „Skanuj” nie dubluje go. Wszędzie indziej zostaje. */
@@ -830,8 +828,6 @@ dialog.hala-zamkniecie .hala-zamkniecie-tytul { margin: 0; font-size: 16px; }
 .hala-pozycja-panel .szeroki { width: 100%; }
 .hala-zlecenie-czynnosc { margin: 8px 0 0; font-weight: 700; color: var(--niebieski); }
 .hala-zlecenie-postep { margin: 6px 0 0; font-size: 13px; overflow-wrap: anywhere; }
-.hala-zlecenie-postep-akcje { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-.hala-zlecenie-postep-akcje > * { flex: 1 1 120px; }
 .hala-przycisk-pliku { display: inline-flex; align-items: center; justify-content: center; min-height: var(--dotyk); padding: 0 12px; box-sizing: border-box;
   border: 1px solid var(--ramka-mocna); border-radius: 10px; background: var(--pole-tlo); color: var(--tekst); font-weight: 600; cursor: pointer; }
 
@@ -970,14 +966,14 @@ body.hala-ma-skan :is(.hala-zlecenie-formularz, .hala-pozycja-panel) { padding-b
 .wyniki .hala-kafelki small { display: block; font-size: 12px; color: var(--tekst-slaby); margin-top: 2px; }
 /* Telefon: kafelki Moich wyników po dwa w rzędzie (jeden na wiersz marnował ekran i wydłużał stronę ponad miarę). */
 @media (max-width: 600px) { .wyniki .hala-kafelki { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-/* Dostępność (audyt 2026-11-24): na telefonie cel dotyku co najmniej 44 px — ikony w nagłówku, tytuły zleceń (zwykłe button.maly mają już 52 px wyżej); przycisk „Włącz” w banerze
-   dźwięku ma wizualnie 30 px (baner ma stałą wysokość), więc dostaje niewidoczne pole dotyku. */
+/* Dostępność (audyt 2026-11-24): na telefonie cel dotyku co najmniej 44 px — ikony w nagłówku, tytuły zleceń (zwykłe button.maly mają już 52 px wyżej);
+   pole dotyku baneru dźwięku — przy .baner-dzwieku wyżej (na każdej szerokości). */
+/* Przyciski nagłówka (Szukaj, dzwonek, konto) — cel dotyku na każdej szerokości, niezależnie od kolejności arkuszy aplikacji. */
+.naglowek .kto > button { min-width: var(--dotyk); min-height: var(--dotyk); }
 @media (max-width: 600px) {
   button.hala-zlecenie-tytul { display: inline-flex; align-items: center; min-height: 44px; }
   button.hala-checklista-naglowek { min-height: 44px; }
   .naglowek .kto > button { min-width: 44px; min-height: 44px; }
-  .baner-dzwieku button { position: relative; }
-  .baner-dzwieku button::after { content: ''; position: absolute; inset: -8px -6px; }
   /* Recenzja 25.11 (W4): mały przycisk z samą ikoną (np. Panel → Pracownicy „Drukuj identyfikator”) miał 42 px szerokości. */
   button.maly { min-width: 44px; }
 }
