@@ -951,11 +951,90 @@ function podsumowanieDnia(trasy) {
     + (doPrzyjecia ? ` · <b style="color:var(--zolty)">${ikonka('klepsydra')}${doPrzyjecia} do zatwierdzenia</b>` : '');
 }
 
+/* Widok „Tydzień” w kolumnach (właściciel 2026-12-02, wzór: kalendarz zadań ze zrzutu): dni obok siebie, nagłówek
+   „30 listopada – 4 grudnia 2026” ze strzałkami i „Dziś”, dzisiejsza kolumna obramowana pomarańczowo, „Brak tras” w pustym
+   dniu. Decyzje: Pn–Pt, a sobota i niedziela tylko w tygodniu, w którym mają trasę; jedna karta = jedna trasa z klientami
+   w kolejności jazdy; pasek z lewej = stan trasy; na telefonie (≤ 820 px) dni dalej jeden pod drugim, karty te same. */
+const MIESIACE_DOPELNIACZ = ['stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca', 'lipca', 'sierpnia', 'września',
+  'października', 'listopada', 'grudnia'];
+const KLIENCI_NA_KARCIE = 3;              // dłuższa lista: pierwszych 3 i „+ jeszcze N” (zwarte kolumny)
+
+/* Dni-kolumny tygodnia od `pon`: zawsze pn–pt, sobota/niedziela tylko gdy w tym dniu jest jakakolwiek trasa (`daty` —
+   daty WSZYSTKICH pobranych tras, nie tylko widocznych po filtrach, żeby kolumny nie skakały przy filtrowaniu) albo gdy
+   to dzień wybrany w kalendarzu lub dzisiejszy (`zawsze`) — wtedy widać go i można na nim dodać pierwszą trasę. */
+function dniKolumnTygodnia(pon, daty, zawsze) {
+  const sa = new Set((daty || []).concat(zawsze || []));
+  return Array.from({ length: 7 }, (_, i) => przesunDate(pon, i)).filter((d, i) => i < 5 || sa.has(d));
+}
+
+/* „30 listopada – 4 grudnia 2026”, „7 – 11 grudnia 2026”, „29 grudnia 2025 – 2 stycznia 2026”. */
+function zakresTygodniaSlownie(od, doDnia) {
+  const [r1, m1, d1] = od.split('-').map(Number);
+  const [r2, m2, d2] = doDnia.split('-').map(Number);
+  const koniec = `${d2} ${MIESIACE_DOPELNIACZ[m2 - 1]} ${r2}`;
+  if (r1 !== r2) return `${d1} ${MIESIACE_DOPELNIACZ[m1 - 1]} ${r1} – ${koniec}`;
+  if (m1 !== m2) return `${d1} ${MIESIACE_DOPELNIACZ[m1 - 1]} – ${koniec}`;
+  return `${d1} – ${koniec}`;
+}
+
+/* Stan trasy do koloru paska karty: odwolana | problem (są nieudane albo minął dzień, a punkty nie są zamknięte) |
+   zakonczona | w_drodze | zaplanowana. */
+function stanKartyTrasy(t, dzis) {
+  if (t.status === 'odwolana') return 'odwolana';
+  const zamkniete = (t.ile_ok || 0) + (t.ile_nie || 0);
+  if ((t.ile_nie || 0) > 0 || (t.data < dzis && t.status !== 'zakonczona' && zamkniete < (t.ile || 0))) return 'problem';
+  if (t.status === 'zakonczona') return 'zakonczona';
+  if (t.status === 'w_toku') return 'w_drodze';
+  return 'zaplanowana';
+}
+
+/* Karta trasy w kolumnie dnia — ZWARTA (właściciel 2.12: „czytelność, nie zawalić pulpitu natłokiem informacji”; przy ~5 trasach
+   dziennie po 6–12 klientów pierwsza wersja dawała kolumny po 1600 px). Wiersz 1: kto jedzie (albo nazwa trasy). Wiersz 2:
+   wyjazd · auto. Potem najwyżej 3 klientów (każdy w jednej linii, pełna nazwa w podpowiedzi) i „+ jeszcze N”:
+     - trasa jeszcze nie ruszyła — klienci w kolejności jazdy,
+     - trasa w trakcie albo zamknięta — tylko klienci NIEDOSTARCZENI (✗ nieudane, • do dowiezienia); dostarczonych nie powtarzamy,
+     - zakończona bez problemów — bez listy (wystarczy „9 z 9”).
+   Stopka: stan słowem (kolor paska nie jest jedynym znakiem) · „12 punktów” przed wyjazdem, potem „3 z 12”, nieudane; „do zatwierdzenia” i uwagi tylko gdy są. */
+function kartaTrasyTydzien(t, dzis) {
+  const stanK = stanKartyTrasy(t, dzis);
+  const tytul = t.nazwa || t.kierowca_imie || 'Bez kierowcy';
+  const wszyscy = t.klienci || [];
+  const ruszyla = wszyscy.some(k => k.status !== 'oczekuje');
+  const klienci = stanK === 'zakonczona' ? [] : ruszyla ? wszyscy.filter(k => k.status !== 'dostarczone') : wszyscy;
+  // role="img" + aria-label: czytnik ekranu też powie, który klient nieudany (sam kolor ikony by tego nie przekazał).
+  const znak = s => s === 'nieudane' ? `<span class="kt-znak kt-nie" role="img" aria-label="nieudane" title="nieudane">${GKIkony.html('zamknij', 14)}</span>`
+    : '<span class="kt-znak kt-czeka" aria-hidden="true"></span>';
+  const meta = [t.wyjazd_o ? escHtml(t.wyjazd_o) : '', escHtml(t.pojazd_nazwa || 'bez auta'),
+    t.nazwa ? escHtml(t.kierowca_imie || 'bez kierowcy') : ''].filter(Boolean).join(' · ');
+  const slowo = etykietaStatusuTrasy(t.status);
+  return `<button type="button" class="karta-tygodnia kt-${stanK}" data-trasa="${t.id}">
+      <span class="kt-tytul">${ikonka('ciezarowka')}<span>${escHtml(tytul)}</span></span>
+      <span class="kt-wiersz">${meta}</span>
+      ${klienci.length ? `<span class="kt-klienci">${klienci.slice(0, KLIENCI_NA_KARCIE).map(k =>
+        `<span class="kt-klient" title="${escHtml(k.nazwa)}">${znak(k.status)}<span class="kt-nazwa">${escHtml(k.nazwa)}</span></span>`).join('')}${
+        klienci.length > KLIENCI_NA_KARCIE ? `<span class="kt-wiecej">+ jeszcze ${klienci.length - KLIENCI_NA_KARCIE}</span>` : ''}</span>`
+        : (!wszyscy.length && !t.ile ? '<span class="kt-wiersz">bez punktów</span>' : '')}
+      <span class="kt-stopka"><span>${escHtml(slowo.charAt(0).toUpperCase() + slowo.slice(1))} · ${(t.ile_ok || 0) + (t.ile_nie || 0)
+        ? `${t.ile_ok || 0} z ${t.ile || 0}` : `${t.ile || 0} ${odmiana(t.ile || 0, 'punkt', 'punkty', 'punktów')}`}${
+        t.ile_nie ? `, <b class="kt-nie-tekst">${t.ile_nie} ${odmiana(t.ile_nie, 'nieudana', 'nieudane', 'nieudanych')}</b>` : ''}</span>${
+        t.ile_do_przyjecia ? `<b class="kt-uwaga">${ikonka('klepsydra', 14)}${t.ile_do_przyjecia} do zatwierdzenia</b>` : ''}${
+        t.ile_uwag ? `<b class="kt-uwaga">${ikonka('ostrzezenie', 14)}uwagi: ${t.ile_uwag}</b>` : ''}</span>
+    </button>`;
+}
+
+/* W kolumnie listy „Kierowca” i „Auto” (przydział jednym wyborem) dostaje tylko trasa, której czegoś brakuje — inaczej
+   każda karta miałaby pod sobą dwie listy i kolumny robiłyby się dwa razy dłuższe. Zmiana kierowcy lub auta trasy, która
+   je już ma: widok Dzień albo karta trasy (bez zmian). */
+function kartaWKolumnieDnia(t, dzis) {
+  const karta = kartaTrasyTydzien(t, dzis);
+  return (!t.kierowca || !t.pojazd) ? kartaTrasyZPrzydzialem(t, karta) : karta;
+}
+
 async function rysujTydzienTras(pole, data, kierowcy) {
   const pon = poczatekTygodnia(data);
   const niedz = przesunDate(pon, 6);
-  // Biuro widzi też odwołane (na końcu dnia, wyszarzone) — jak w widoku dnia.
-  const trasy = await API.get(`/api/trasy?odwolane=1&od=${pon}&do=${niedz}`);
+  // Biuro widzi też odwołane (na końcu dnia, wyszarzone) — jak w widoku dnia. klienci=1: nazwy klientów na kartach.
+  const trasy = await API.get(`/api/trasy?odwolane=1&od=${pon}&do=${niedz}&klienci=1`);
   trasy.sort((a, b) => (a.status === 'odwolana') - (b.status === 'odwolana') || a.id - b.id);
   const filtr = await filtrAutaTras(trasy);
   const f = czytajFiltry('trasy');
@@ -963,31 +1042,43 @@ async function rysujTydzienTras(pole, data, kierowcy) {
   const widoczne = zastosujFiltry(trasy, f, def.pola, AKCESORIA_TRAS);
   const wg = {};
   widoczne.forEach(t => { (wg[t.data] = wg[t.data] || []).push(t); });
-  Object.keys(wg).forEach(d => { wg[d] = odwolaneNaKoniec(wg[d]); });
+  // W dniu: trasy po autach (kolejność aut jak w widoku dnia), odwołane na końcu.
+  Object.keys(wg).forEach(d => { wg[d] = odwolaneNaKoniec(grupyTrasWgAuta(wg[d]).flatMap(g => g.trasy)); });
   const dzis = dzisiaj();
-  const dni = Array.from({ length: 7 }, (_, i) => przesunDate(pon, i));
+  const dni = dniKolumnTygodnia(pon, trasy.map(t => t.data), [data, dzis]);
+  const nrDnia = dz => (new Date(dz + 'T12:00:00').getDay() + 6) % 7;
+  const nazwaDnia = dz => DNI_TYGODNIA[nrDnia(dz)].charAt(0).toUpperCase() + DNI_TYGODNIA[nrDnia(dz)].slice(1);
   pole.innerHTML = `
     <div class="pasek-narzedzi">
       ${przelacznikWidokuTras('tydzien')}
       <label>Dzień w tygodniu<input type="date" id="t-data" value="${data}"></label>
-      <button id="t-wczoraj">${ikonka('strzalka-lewo')}Poprzedni tydzień</button><button id="t-jutro">Następny tydzień${ikonka('strzalka-prawo', 16, true)}</button>
-      <button id="t-ten-tydzien">Ten tydzień</button>
       <button id="t-import">${ikonka('raporty')}Wczytaj z Excela</button>
       ${przyciskCzyszczeniaTras()}
     </div>
     ${htmlFiltrow(f, def, widoczne.length, trasy.length)}
-    <div class="male slaby" style="margin-bottom:10px">Tydzień ${polskaData(pon)} – ${polskaData(niedz)}</div>
-    ${dni.map((dz, i) => {
+    <div class="tydzien-nawigacja">
+      <button type="button" id="t-wczoraj" class="maly" aria-label="Poprzedni tydzień" title="Poprzedni tydzień">${GKIkony.html('szewron-lewo', 18)}</button>
+      <button type="button" id="t-ten-tydzien" class="maly" title="Ten tydzień">Dziś</button>
+      <button type="button" id="t-jutro" class="maly" aria-label="Następny tydzień" title="Następny tydzień">${GKIkony.html('szewron-prawo', 18)}</button>
+      <h2 class="tydzien-zakres">${zakresTygodniaSlownie(dni[0], dni[dni.length - 1])}</h2>
+    </div>
+    <div class="tydzien-kolumny" style="--dni:${dni.length}">
+    ${dni.map(dz => {
       const lista = wg[dz] || [];
-      return `<section class="dzien-tygodnia${dz === dzis ? ' dzisiaj' : ''}" aria-label="${DNI_TYGODNIA[i]} ${polskaData(dz)}">
-          <div class="dzien-tygodnia-gora">
-            <span class="dzien-tygodnia-nazwa"><b>${DNI_TYGODNIA[i]}</b> ${polskaData(dz)}${dz === dzis ? ' <span class="plakietka p-w_toku">dziś</span>' : ''}</span>
-            <span class="male slaby dzien-tygodnia-podsumowanie">${podsumowanieDnia(lista)}</span>
-            <button type="button" class="maly" data-nowa-na="${dz}">+ Nowa trasa</button>
+      const ile = lista.filter(t => t.status !== 'odwolana').length;
+      return `<section class="kolumna-dnia${dz === dzis ? ' dzisiaj' : ''}" aria-label="${DNI_TYGODNIA[nrDnia(dz)]} ${polskaData(dz)}">
+          <div class="kolumna-dnia-gora" title="${escHtml(podsumowanieDnia(lista).replace(/<[^>]*>/g, ''))}">
+            <b>${nazwaDnia(dz)}</b>
+            <span class="kolumna-dnia-data">${polskaData(dz).slice(0, 5)}${ile ? ' · ' + ile : ''}</span>
           </div>
-          ${kartyTrasWgAuta(lista)}
+          <div class="kolumna-dnia-karty">
+            ${lista.length ? lista.map(t => kartaWKolumnieDnia(t, dzis)).join('')
+              : '<div class="kolumna-dnia-pusto">Brak tras</div>'}
+            <button type="button" class="maly kolumna-dnia-nowa" data-nowa-na="${dz}">+ Nowa trasa</button>
+          </div>
         </section>`;
-    }).join('')}`;
+    }).join('')}
+    </div>`;
   podepnijPrzelacznikWidokuTras(pole, data);
   podepnijFiltry(pole, 'trasy', f, def, () => pokazEkran('trasy', { data, widok: 'tydzien' }));
   pole.querySelector('#t-data').onchange = e => e.target.value && pokazEkran('trasy', { data: e.target.value, widok: 'tydzien' });
@@ -1435,8 +1526,7 @@ function kartyTrasWgAuta(trasy) {
    (dawniej 4 kliknięcia). Zapis idzie tą samą drogą co „Zapisz zmiany” w trasie (zapisBiura, więc działa też w kolejce
    podczas aktualizacji serwera), a serwer zmienia tylko to jedno pole. Trasy zakończone i odwołane są bez list;
    konto „podgląd” też. */
-function kartaTrasyZPrzydzialem(t) {
-  const karta = kartaTrasy(t);
+function kartaTrasyZPrzydzialem(t, karta = kartaTrasy(t)) {
   if (!kontoBiura() || t.status === 'zakonczona' || t.status === 'odwolana') return karta;
   const auta = (stan.pojazdy || []).filter(b => b.aktywny || b.id === t.pojazd);
   const kierowcy = (stan.kierowcy || []).slice();
