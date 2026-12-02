@@ -1,6 +1,6 @@
 {
   "hub": "https://loads-farmer-courage-yields.trycloudflare.com",
-  "zmieniono": "2026-12-02T14:24:33.877Z",
+  "zmieniono": "2026-12-02T14:25:29.470Z",
   "wersje": {
     "wspolne": "wspolne-0effb3f0f67a",
     "panel": "panel-fd099050fb55",
@@ -9,6 +9,7 @@
     "kj": "kj-148d7e5356b4"
   },
   "programy": {
-    "szkolenia": "https://microwave-raymond-ciao-appointed.trycloudflare.com"
+    "szkolenia": "https://microwave-raymond-ciao-appointed.trycloudflare.com",
+    "wycena": "https://coalition-ctrl-regards-external.trycloudflare.com"
   }
 }
