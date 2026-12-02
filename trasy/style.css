@@ -13,7 +13,7 @@
 
 :root{
   color-scheme:light;
-  --wersja-arkusza:'trasex-dba46f82f131';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
+  --wersja-arkusza:'trasex-42bda4a08f0d';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
 
   /* ---- A) BARWY MARKI -------------------------------------------------
      Wzięte wprost z firmowych znaków — próbkowane z plików logo, nie dobrane
@@ -1148,7 +1148,18 @@ body.okno-otwarte .mapa{visibility:hidden}
 .kt-czeka::before{content:""; width:6px; height:6px; border-radius:50%; background:var(--ramka-mocna)}
 .kt-ok{color:var(--zielony)}
 .kt-nie, .kt-nie-tekst{color:var(--czerwony)}
-.kt-wiecej{font-size:12px; color:var(--tekst-slaby); padding-left:20px}
+.kt-wiecej{font-size:12px; color:var(--tekst-slaby); padding-left:20px; display:inline-flex; align-items:center}
+/* Długa karta (2026-12-02): rozwijana pełna lista klientów i przyciski pod kartą. */
+.kt-opak{margin-bottom:8px}
+.kt-opak>.karta-tygodnia{margin-bottom:0}
+.trasa-z-przydzialem>.kt-opak{margin-bottom:0}
+.kt-pelna, .kt-akcje{display:none}
+.kt-opak.rozwiniety .kt-pelna{display:flex}
+.kt-opak.rozwiniety .kt-krotka{display:none}
+.kt-opak.rozwiniety .kt-akcje{display:flex; flex-wrap:wrap; gap:6px; margin-top:6px}
+.kt-akcje button{flex:1 1 auto; justify-content:center; white-space:nowrap; padding-left:8px; padding-right:8px}   /* wąska kolumna: przyciski w dwóch rzędach, bez ucinania napisu */
+.kt-akcje button.glowny{flex-grow:2}
+.kt-opak.rozwiniety .karta-tygodnia{box-shadow:var(--cien)}
 .kt-uwaga{color:var(--zolty); display:inline-flex; align-items:center}
 .kt-stopka{display:flex; flex-direction:column; align-items:flex-start; gap:2px; margin-top:4px;
   padding-top:6px; border-top:1px solid var(--ramka); font-size:12px; color:var(--tekst-slaby)}

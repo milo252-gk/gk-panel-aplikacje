@@ -1003,23 +1003,32 @@ function kartaTrasyTydzien(t, dzis) {
   const klienci = stanK === 'zakonczona' ? [] : ruszyla ? wszyscy.filter(k => k.status !== 'dostarczone') : wszyscy;
   // role="img" + aria-label: czytnik ekranu też powie, który klient nieudany (sam kolor ikony by tego nie przekazał).
   const znak = s => s === 'nieudane' ? `<span class="kt-znak kt-nie" role="img" aria-label="nieudane" title="nieudane">${GKIkony.html('zamknij', 14)}</span>`
-    : '<span class="kt-znak kt-czeka" aria-hidden="true"></span>';
+    : s === 'dostarczone' ? `<span class="kt-znak kt-ok" role="img" aria-label="dostarczone" title="dostarczone">${GKIkony.html('haczyk', 14)}</span>`
+      : '<span class="kt-znak kt-czeka" aria-hidden="true"></span>';
+  const wiersz = k => `<span class="kt-klient" title="${escHtml(k.nazwa)}">${znak(k.status)}<span class="kt-nazwa">${escHtml(k.nazwa)}</span></span>`;
+  // Długa trasa („+ jeszcze N”, właściciel 2.12): 1. klik rozwija WSZYSTKICH klientów w kolejności jazdy ze stanem
+  // (✓ ✗ •) i pokazuje pod kartą „Otwórz trasę” / „Zwiń”; kolejny klik w kartę otwiera trasę. Krótkie otwierają się od razu.
+  const dluga = klienci.length > KLIENCI_NA_KARCIE;
   const meta = [t.wyjazd_o ? escHtml(t.wyjazd_o) : '', escHtml(t.pojazd_nazwa || 'bez auta'),
     t.nazwa ? escHtml(t.kierowca_imie || 'bez kierowcy') : ''].filter(Boolean).join(' · ');
   const slowo = etykietaStatusuTrasy(t.status);
-  return `<button type="button" class="karta-tygodnia kt-${stanK}" data-trasa="${t.id}">
+  const karta = `<button type="button" class="karta-tygodnia kt-${stanK}" data-trasa="${t.id}"${dluga ? ' data-rozwin aria-expanded="false"' : ''}>
       <span class="kt-tytul">${ikonka('ciezarowka')}<span>${escHtml(tytul)}</span></span>
       <span class="kt-wiersz">${meta}</span>
-      ${klienci.length ? `<span class="kt-klienci">${klienci.slice(0, KLIENCI_NA_KARCIE).map(k =>
-        `<span class="kt-klient" title="${escHtml(k.nazwa)}">${znak(k.status)}<span class="kt-nazwa">${escHtml(k.nazwa)}</span></span>`).join('')}${
-        klienci.length > KLIENCI_NA_KARCIE ? `<span class="kt-wiecej">+ jeszcze ${klienci.length - KLIENCI_NA_KARCIE}</span>` : ''}</span>`
-        : (!wszyscy.length && !t.ile ? '<span class="kt-wiersz">bez punktów</span>' : '')}
+      ${klienci.length ? `<span class="kt-klienci kt-krotka">${klienci.slice(0, KLIENCI_NA_KARCIE).map(wiersz).join('')}${
+        dluga ? `<span class="kt-wiecej">+ jeszcze ${klienci.length - KLIENCI_NA_KARCIE}${ikonka('szewron-dol', 14, true)}</span>` : ''}</span>`
+        : (!wszyscy.length && !t.ile ? '<span class="kt-wiersz">bez punktów</span>' : '')}${
+        dluga ? `<span class="kt-klienci kt-pelna">${wszyscy.map(wiersz).join('')}</span>` : ''}
       <span class="kt-stopka"><span>${escHtml(slowo.charAt(0).toUpperCase() + slowo.slice(1))} · ${(t.ile_ok || 0) + (t.ile_nie || 0)
         ? `${t.ile_ok || 0} z ${t.ile || 0}` : `${t.ile || 0} ${odmiana(t.ile || 0, 'punkt', 'punkty', 'punktów')}`}${
         t.ile_nie ? `, <b class="kt-nie-tekst">${t.ile_nie} ${odmiana(t.ile_nie, 'nieudana', 'nieudane', 'nieudanych')}</b>` : ''}</span>${
         t.ile_do_przyjecia ? `<b class="kt-uwaga">${ikonka('klepsydra', 14)}${t.ile_do_przyjecia} do zatwierdzenia</b>` : ''}${
         t.ile_uwag ? `<b class="kt-uwaga">${ikonka('ostrzezenie', 14)}uwagi: ${t.ile_uwag}</b>` : ''}</span>
     </button>`;
+  if (!dluga) return karta;
+  return `<div class="kt-opak">${karta}
+      <div class="kt-akcje"><button type="button" class="maly glowny" data-trasa="${t.id}">Otwórz trasę</button><button type="button" class="maly" data-zwin>Zwiń</button></div>
+    </div>`;
 }
 
 /* W kolumnie listy „Kierowca” i „Auto” (przydział jednym wyborem) dostaje tylko trasa, której czegoś brakuje — inaczej
@@ -1090,6 +1099,21 @@ async function rysujTydzienTras(pole, data, kierowcy) {
   pole.querySelectorAll('[data-nowa-na]').forEach(b => b.onclick = () => oknoNowejTrasy(b.dataset.nowaNa, kierowcy));
   pole.querySelectorAll('[data-trasa]').forEach(b =>
     b.onclick = () => pokazEkran('trasa', { id: Number(b.dataset.trasa) }));
+  podepnijRozwijanieKart(pole);
+}
+
+/* Długa karta tygodnia: 1. klik rozwija (pełna lista + „Otwórz trasę” / „Zwiń”), kolejny otwiera trasę. */
+function podepnijRozwijanieKart(pole) {
+  const ustaw = (opak, rozwin) => {
+    opak.classList.toggle('rozwiniety', rozwin);
+    opak.querySelector('[data-rozwin]').setAttribute('aria-expanded', rozwin ? 'true' : 'false');
+  };
+  pole.querySelectorAll('[data-rozwin]').forEach(b => b.onclick = () => {
+    const opak = b.closest('.kt-opak');
+    if (opak.classList.contains('rozwiniety')) pokazEkran('trasa', { id: Number(b.dataset.trasa) });
+    else ustaw(opak, true);
+  });
+  pole.querySelectorAll('[data-zwin]').forEach(b => b.onclick = () => ustaw(b.closest('.kt-opak'), false));
 }
 
 /* Przyjmowanie dostaw od kierowców (właściciel 2026-11-03: „niech działa jak w Panelu kierownika”): dostawa zamknięta na
