@@ -1007,7 +1007,7 @@ function kartaTrasyTydzien(t, dzis) {
       : '<span class="kt-znak kt-czeka" aria-hidden="true"></span>';
   const wiersz = k => `<span class="kt-klient" title="${escHtml(k.nazwa)}">${znak(k.status)}<span class="kt-nazwa">${escHtml(k.nazwa)}</span></span>`;
   // Długa trasa („+ jeszcze N”, właściciel 2.12): 1. klik rozwija WSZYSTKICH klientów w kolejności jazdy ze stanem
-  // (✓ ✗ •) i pokazuje pod kartą „Otwórz trasę” / „Zwiń”; kolejny klik w kartę otwiera trasę. Krótkie otwierają się od razu.
+  // (✓ ✗ •) i pokazuje pod kartą „Otwórz trasę” / „Zwiń”; kolejny klik w kartę ją zwija. Krótkie otwierają się od razu.
   const dluga = klienci.length > KLIENCI_NA_KARCIE;
   const meta = [t.wyjazd_o ? escHtml(t.wyjazd_o) : '', escHtml(t.pojazd_nazwa || 'bez auta'),
     t.nazwa ? escHtml(t.kierowca_imie || 'bez kierowcy') : ''].filter(Boolean).join(' · ');
@@ -1102,7 +1102,8 @@ async function rysujTydzienTras(pole, data, kierowcy) {
   podepnijRozwijanieKart(pole);
 }
 
-/* Długa karta tygodnia: 1. klik rozwija (pełna lista + „Otwórz trasę” / „Zwiń”), kolejny otwiera trasę. */
+/* Długa karta tygodnia: klik w kartę rozwija i zwija (pełna lista + „Otwórz trasę” / „Zwiń”); trasę otwiera
+   tylko przycisk „Otwórz trasę” (właściciel 2.12: drugie kliknięcie ma zwijać, nie przenosić do edycji). */
 function podepnijRozwijanieKart(pole) {
   const ustaw = (opak, rozwin) => {
     opak.classList.toggle('rozwiniety', rozwin);
@@ -1110,8 +1111,7 @@ function podepnijRozwijanieKart(pole) {
   };
   pole.querySelectorAll('[data-rozwin]').forEach(b => b.onclick = () => {
     const opak = b.closest('.kt-opak');
-    if (opak.classList.contains('rozwiniety')) pokazEkran('trasa', { id: Number(b.dataset.trasa) });
-    else ustaw(opak, true);
+    ustaw(opak, !opak.classList.contains('rozwiniety'));
   });
   pole.querySelectorAll('[data-zwin]').forEach(b => b.onclick = () => ustaw(b.closest('.kt-opak'), false));
 }
