@@ -207,15 +207,38 @@ const ETA = (() => {
     return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
   }
 
+  /* „Teraz” w minutach od północy DNIA TRASY — albo null, gdy zegara nie stosujemy.
+     Zegar dotyczy tylko trasy, która dzieje się teraz: dzisiejszej albo w toku (ta
+     może przejść przez północ). Trasa jutrzejsza, zakończona czy odwołana zostaje
+     przy planie. `teraz` (Date) podają testy; ekran bierze bieżącą chwilę. */
+  function zegarTrasy(trasa, teraz) {
+    if (!trasa || trasa.status === 'zakonczona' || trasa.status === 'odwolana') return null;
+    const d = teraz instanceof Date ? teraz : new Date();
+    const dw = (n) => String(n).padStart(2, '0');
+    const dzis = d.getFullYear() + '-' + dw(d.getMonth() + 1) + '-' + dw(d.getDate());
+    if (trasa.status !== 'w_toku' && String(trasa.data || '').slice(0, 10) !== dzis) return null;
+    return minutyOdPoczatkuDnia(dzis + ' ' + dw(d.getHours()) + ':' + dw(d.getMinutes()), trasa.data);
+  }
+
   /* Dokłada każdemu punktowi pola: eta (HH:MM), spoznienie (minuty po oknie)
-     i za_wczesnie (minuty przed oknem). Zwraca liczbę punktów, dla których
-     dało się to policzyć. */
-  function policz(trasa) {
+     i za_wczesnie (minuty przed oknem), a trasie pole koniec_teraz (koniec
+     albo powrót do bazy liczony z tego, co już się wydarzyło). Zwraca liczbę
+     punktów, dla których dało się policzyć godzinę.
+
+     Kierowca 3.12.2026: „gdy czynności trwały dłużej lub krócej, czas całej
+     trasy się nie zmienia”. Dlatego (decyzja właściciela) godziny idą też
+     z ZEGAREM: gdy kierowca powinien już skończyć bieżący punkt, a nic nie
+     zamknął, reszta dnia przesuwa się o tyle, o ile minęła przewidziana
+     godzina — zanim cokolwiek kliknie. Odbicie zostaje od ostatniej
+     zamkniętej dostawy (nie od GPS). */
+  function policz(trasa, teraz) {
     const u = ustawienia(trasa);
     const punkty = trasa.przystanki.filter(p => p.status !== 'odwolany');
     punkty.forEach(p => {
       p.eta = null; p.eta_dni = 0; p.spoznienie = null; p.za_wczesnie = null; p.przerwa_przed = 0;
     });
+    trasa.koniec_teraz = null;
+    const chwilaTeraz = zegarTrasy(trasa, teraz);
 
     // punkt startowy: ostatnia zamknięta dostawa (jeśli dziś już jeżdżą),
     // w przeciwnym razie baza i planowana godzina wyjazdu.
@@ -233,8 +256,13 @@ const ETA = (() => {
       skad = u.startWBazie ? u.baza : null;
       minuty = trasa.start_o ? minutyOdPoczatkuDnia(trasa.start_o, trasa.data)
         : naMinuty(u.wyjazd);
+      // Trasa jeszcze nie ruszyła, a godzina wyjazdu minęła: nie wyjedzie wcześniej niż teraz.
+      if (minuty != null && chwilaTeraz != null && !trasa.start_o && !ostatnia) {
+        minuty = Math.max(minuty, chwilaTeraz);
+      }
     }
     if (minuty == null) return 0;
+    const poczatek = trasa.start_o ? minutyOdPoczatkuDnia(trasa.start_o, trasa.data) : minuty;
 
     /* Kroki dla modelu: jeden na każdy punkt, który został do zrobienia.
        Punkt bez odnalezionego adresu nie dostanie godziny, ale jego postój
@@ -252,15 +280,35 @@ const ETA = (() => {
       });
       if (p.mapa_lat != null) poprzedni = [p.mapa_lat, p.mapa_lon];
     });
+    /* Powrót do bazy jako ostatni krok bez postoju — tak jak w szacuj_trase().
+       Ostatni krok nie zmienia godzin wcześniejszych punktów. */
+    const powrotWBazie = ['baza_baza', 'punkt_baza'].includes(trasa.uklad || 'baza_baza') && !!u.baza;
+    if (powrotWBazie && poprzedni) {
+      kroki.push({ jazda_min: minutyPrzejazdu(poprzedni, u.baza, u.predkosc, u.kretosc) || 0,
+        postoj_min: 0, nasze: false });
+    }
 
     const wynik = modelCzasu(kroki, u.model);
+
+    /* Zegar: bieżący (pierwszy czekający) punkt miał się skończyć o
+       dojazd + postój. Gdy ta chwila minęła, a punkt dalej czeka, cała reszta
+       dnia przesuwa się o spóźnienie. Sam bieżący punkt nie pokazuje godziny
+       z przeszłości — najwcześniej „teraz”. */
+    let przesuniecie = 0;
+    if (chwilaTeraz != null && doZrobienia.length && wynik.punkty[0]) {
+      const koniecBiezacego = minuty + wynik.punkty[0].dojazd_min + kroki[0].postoj_min;
+      przesuniecie = Math.max(0, chwilaTeraz - koniecBiezacego);
+    }
+
     let policzonych = 0;
     doZrobienia.forEach((p, i) => {
       const krok = wynik.punkty[i];
       if (!krok) return;
       p.przerwa_przed = krok.przerwa_przed_min;
       if (p.mapa_lat == null) return;
-      const chwila = minuty + krok.dojazd_min;
+      let chwila = minuty + krok.dojazd_min;
+      if (i === 0) { if (chwilaTeraz != null) chwila = Math.max(chwila, chwilaTeraz); }
+      else chwila += przesuniecie;
       p.eta = naGodzine(chwila);
       // Ile dni po dniu trasy wypada ta godzina (0 = ten sam dzień). Bez tego długa trasa „zawijała się” przez północ
       // i „ok. 07:13” po „ok. 23:40” wyglądało jak pomyłka (recenzja 2026-11-25, D5). p.eta zostaje samym HH:MM.
@@ -271,7 +319,70 @@ const ETA = (() => {
       if (doGodz != null && chwila > doGodz) p.spoznienie = Math.round(chwila - doGodz);
       if (od != null && chwila < od) p.za_wczesnie = Math.round(od - chwila);
     });
+
+    /* Koniec trasy: start dnia + cały model + przesunięcie z zegara. Gdy zostało
+       coś do zrobienia (punkt albo powrót), nie wcześniej niż teraz. Bez punktów
+       i bez powrotu trasa praktycznie się skończyła — o godzinie ostatniej dostawy. */
+    if (doZrobienia.length || kroki.length) {
+      let koniec = minuty + wynik.minuty + przesuniecie;
+      if (chwilaTeraz != null) koniec = Math.max(koniec, chwilaTeraz);
+      trasa.koniec_teraz = {
+        godzina: naGodzine(koniec),
+        dni: Math.max(0, Math.floor(koniec / 1440)),
+        minuty: koniec,
+        trwa_min: poczatek != null ? Math.max(0, koniec - poczatek) : null,
+        powrot: powrotWBazie,
+        // Liczony z tego, co już się wydarzyło (start, zamknięte dostawy, zegar) — ekran
+        // pokazuje wtedy tę godzinę zamiast porannego szacunku.
+        zywy: chwilaTeraz != null || !!trasa.start_o || !!ostatnia,
+      };
+    } else if (ostatnia) {
+      const koniec = minuty;
+      trasa.koniec_teraz = {
+        godzina: naGodzine(koniec), dni: Math.max(0, Math.floor(koniec / 1440)), minuty: koniec,
+        trwa_min: poczatek != null ? Math.max(0, koniec - poczatek) : null,
+        powrot: false, zywy: true,
+      };
+    }
     return policzonych;
+  }
+
+  /* „Koniec trasy ok. 15:40” / „Powrót do bazy ok. 15:40” — linijka dla kierowcy. */
+  function opisKonca(trasa) {
+    const k = trasa && trasa.koniec_teraz;
+    if (!k) return '';
+    const dzien = k.dni > 0 ? (k.dni === 1 ? ' (następnego dnia)' : ` (za ${k.dni} dni)`) : '';
+    return ikonka('zegar') + (k.powrot ? 'Powrót do bazy ok. ' : 'Koniec trasy ok. ')
+      + '<b>' + k.godzina + '</b>' + dzien;
+  }
+
+  /* Ekran z trasą odświeża godziny co minutę, bez przerysowania całości (otwarte
+     okna, przewinięcie i wpisany tekst zostają). Aktualizowane są tylko elementy
+     z data-eta-punkt / data-eta-koniec / data-eta-trwa tej trasy. */
+  let pilnowana = null, zegarEkranu = null;
+  function odswiezEkran() {
+    const t = pilnowana;
+    if (!t || typeof document === 'undefined') return;
+    const w = document.querySelectorAll('[data-eta-trasa="' + t.id + '"]');
+    if (!w.length) return;
+    policz(t);
+    w.forEach(el => {
+      if (el.dataset.etaPunkt) {
+        const p = (t.przystanki || []).find(x => String(x.id) === el.dataset.etaPunkt);
+        el.innerHTML = p && p.eta ? opis(p) : '';
+      } else if (el.dataset.etaPole === 'koniec') {
+        el.innerHTML = opisKonca(t);
+      } else if (el.dataset.etaPole === 'godzina') {
+        el.textContent = t.koniec_teraz ? t.koniec_teraz.godzina + dzienEta({ eta_dni: t.koniec_teraz.dni }) : '—';
+      } else if (el.dataset.etaPole === 'trwa' && t.koniec_teraz && t.koniec_teraz.trwa_min != null
+        && typeof godzinyMinuty === 'function') {
+        el.textContent = godzinyMinuty(t.koniec_teraz.trwa_min);
+      }
+    });
+  }
+  function pilnuj(trasa) {
+    pilnowana = trasa || null;
+    if (!zegarEkranu && typeof setInterval === 'function') zegarEkranu = setInterval(odswiezEkran, 60000);
   }
 
   /* Krótki opis pod punktem — to, co człowiek ma przeczytać. */
@@ -301,5 +412,5 @@ const ETA = (() => {
   }
 
   return { policz, opis, odlegloscKm, naGodzine, naMinuty, minutyOdPoczatkuDnia, modelCzasu,
-    liczba, dzienEta };
+    liczba, dzienEta, zegarTrasy, opisKonca, pilnuj, odswiezEkran };
 })();

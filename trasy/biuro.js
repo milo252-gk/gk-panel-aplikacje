@@ -1783,6 +1783,8 @@ EKRANY.trasa = {
     if (admin) stan.pojazdy = await API.get('/api/pojazdy').catch(() => stan.pojazdy);
     const busy = stan.pojazdy.filter(p => p.aktywny || p.id === t.pojazd);
     ETA.policz(t);
+    ETA.pilnuj(t);                   // godziny punktów i koniec trasy idą z zegarem (co minutę)
+    const zywo = czasTrasyNaZywo(t);
 
     pole.innerHTML = `
       <button class="tekstowy" id="tr-wroc">${ikonka('strzalka-lewo')}Wszystkie trasy</button>
@@ -1885,13 +1887,15 @@ EKRANY.trasa = {
       ${t.szacunek ? `<div class="karta scisla">
         <div class="karta-gora"><h2 style="margin:0">Przewidywany czas realizacji</h2>
           <span class="plakietka ${t.szacunek.doba_przekroczona
-            || t.szacunek.limit_jazdy_przekroczony || t.szacunek.po_koncu_zmiany ? 'p-nieudane' : 'p-dostarczone'}">
-            ${godzinyMinuty(t.szacunek.minuty)}</span></div>
+            || t.szacunek.limit_jazdy_przekroczony || (zywo ? zywo.poKoncuZmiany : t.szacunek.po_koncu_zmiany) ? 'p-nieudane' : 'p-dostarczone'}"
+            ${zywo && zywo.zegar ? `data-eta-trasa="${escHtml(t.id)}" data-eta-pole="trwa"` : ''}>
+            ${godzinyMinuty(zywo && zywo.trwa != null ? zywo.trwa : t.szacunek.minuty)}</span></div>
         <div class="kafelki">
           <div><span class="etykieta">${t.szacunek.start_w_bazie ? 'Wyjazd z bazy' : 'Start'}</span>
-            <b>${escHtml(t.szacunek.wyjazd)}</b></div>
-          <div><span class="etykieta">${t.szacunek.powrot_do_bazy
-            ? 'Powrót ok.' : 'Koniec ok.'}</span><b>${escHtml(t.szacunek.powrot || '—')}</b></div>
+            <b>${escHtml(zywo ? zywo.start : t.szacunek.wyjazd)}</b></div>
+          <div><span class="etykieta">${zywo && zywo.zakonczona ? 'Koniec' : t.szacunek.powrot_do_bazy
+            ? 'Powrót ok.' : 'Koniec ok.'}</span><b ${zywo && zywo.zegar ? `data-eta-trasa="${escHtml(t.id)}" data-eta-pole="godzina"` : ''}>${
+            escHtml(zywo ? zywo.koniec : (t.szacunek.powrot || '—'))}</b></div>
           <div><span class="etykieta">Trasa</span><b>${liczbaPl(t.szacunek.km)} km</b></div>
           <div><span class="etykieta">Punktów</span><b>${t.szacunek.punktow}</b></div>
         </div>
@@ -2115,6 +2119,23 @@ EKRANY.trasa = {
   },
 };
 
+/* Czas trasy z tego, co już się wydarzyło — zamiast porannego szacunku (kierowca 3.12.2026: „czynności trwały
+   dłużej lub krócej, a czas całej trasy się nie zmienia”). Zakończona: prawdziwy start i koniec. W toku albo
+   dzisiejsza: koniec z ETA.policz (zamknięte dostawy + zegar). Inaczej null — karta pokazuje plan z serwera. */
+function czasTrasyNaZywo(t) {
+  const s = t.szacunek || {};
+  if (t.status === 'zakonczona' && t.start_o && t.koniec_o) {
+    const od = ETA.minutyOdPoczatkuDnia(t.start_o, t.data), doK = ETA.minutyOdPoczatkuDnia(t.koniec_o, t.data);
+    return { start: samaGodzina(t.start_o), koniec: samaGodzina(t.koniec_o), zakonczona: true, zegar: false,
+      trwa: od != null && doK != null ? Math.max(0, doK - od) : null, poKoncuZmiany: !!s.po_koncu_zmiany };
+  }
+  const k = t.koniec_teraz;
+  if (!k || !k.zywy || t.status === 'odwolana') return null;
+  const granica = ETA.naMinuty(s.koniec_zmiany);
+  return { start: t.start_o ? samaGodzina(t.start_o) : (s.wyjazd || ''), koniec: k.godzina + ETA.dzienEta({ eta_dni: k.dni }),
+    trwa: k.trwa_min, zegar: true, zakonczona: false, poKoncuZmiany: granica != null && k.minuty > granica };
+}
+
 function wierszPrzystanku(p, indeks, ile, admin) {
   const status = p.status === 'dostarczone' ? ('<span class="plakietka p-dostarczone">' + ikonka('haczyk') + '</span>')
     : p.status === 'nieudane' ? `<span class="plakietka p-nieudane">${ikonka('zamknij')}${escHtml(p.powod)}</span>`
@@ -2154,7 +2175,7 @@ function wierszPrzystanku(p, indeks, ile, admin) {
         + wymaganeBezZal.map(w => WYMOGI_ETYKIETY[w]).join(', ') + '</span>'));
     } else if (p.status === 'dostarczone' && !p.ile_zalacznikow && !nasze) dopiski.push(('<span style="color:var(--zolty)">' + ikonka('ostrzezenie') + 'bez podpisu i zdjęcia</span>'));
   }
-  if (p.eta) dopiski.push(ETA.opis(p));
+  if (p.eta) dopiski.push(`<span data-eta-trasa="${escHtml(p.trasa)}" data-eta-punkt="${escHtml(p.id)}">${ETA.opis(p)}</span>`);
   if (p.mapa_lat == null) dopiski.push(('<span style="color:var(--zolty)">' + ikonka('ostrzezenie') + 'brak adresu na mapie</span>'));
 
   return `<div class="przystanek s-${p.status}" style="cursor:default">

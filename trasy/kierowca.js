@@ -184,7 +184,8 @@ function kartaPrzystanku(p, numer, klikalny, nastepny) {
   if (p.status === 'oczekuje' && p.zwrot_powod) dopiski.push(('<span style="color:var(--czerwony)">' + ikonka('cofnij') + 'biuro zwróciło: ') + escHtml(p.zwrot_powod) + '</span>');
   if (p.status === 'nieudane' && p.powod) dopiski.push(ikonka('ostrzezenie') + escHtml(p.powod));
   if (p.status !== 'oczekuje' && p.zamkniete_o) dopiski.push(ikonka('zegar') + samaGodzina(p.zamkniete_o));
-  if (p.eta && p.status === 'oczekuje') dopiski.push(ETA.opis(p));
+  // Godzina w spanie z numerem punktu: ETA.pilnuj() podmienia ją co minutę bez przerysowania ekranu.
+  if (p.eta && p.status === 'oczekuje') dopiski.push(`<span data-eta-trasa="${escHtml(p.trasa)}" data-eta-punkt="${escHtml(p.id)}">${ETA.opis(p)}</span>`);
   if (p.ile_zalacznikow) dopiski.push(ikonka('spinacz') + p.ile_zalacznikow);
   if (p.czeka_na_wyslanie) dopiski.push(('<span style="color:var(--zolty)">' + ikonka('klepsydra') + 'czeka na wysłanie</span>'));
   // Zamknięty punkt przechodzi trzy stany: czeka w telefonie → wysłane do biura → zatwierdzone przez biuro.
@@ -245,6 +246,7 @@ EKRANY.moja = {
 
     przeliczLicznik(mojaTrasa);
     ETA.policz(mojaTrasa);
+    ETA.pilnuj(mojaTrasa);           // godziny i koniec trasy idą z zegarem (co minutę)
     const nastepny = nastepnyPrzystanek(mojaTrasa);
     const l = mojaTrasa.licznik;
     const zrobione = l.dostarczone + l.nieudane;
@@ -275,6 +277,8 @@ EKRANY.moja = {
           ${l.nieudane ? `· <span style="color:var(--czerwony)">${l.nieudane}
             ${odmiana(l.nieudane, 'nieudana', 'nieudane', 'nieudanych')}</span>` : ''}
           <span id="znacznik-kolejki" class="slaby" style="float:right"></span></div>
+        ${mojaTrasa.koniec_teraz && mojaTrasa.status !== 'zakonczona' && mojaTrasa.status !== 'odwolana'
+        ? `<div class="male slaby" style="margin-top:2px" data-eta-trasa="${escHtml(mojaTrasa.id)}" data-eta-pole="koniec">${ETA.opisKonca(mojaTrasa)}</div>` : ''}
         <div class="postep">
           <i class="ok" style="width:${l.wszystkie ? l.dostarczone / l.wszystkie * 100 : 0}%"></i>
           <i class="nie" style="width:${l.wszystkie ? l.nieudane / l.wszystkie * 100 : 0}%"></i>
