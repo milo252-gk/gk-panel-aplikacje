@@ -28,6 +28,8 @@
   /* „Pokaż wszystkie” pamiętane do końca zmiany (id zmiany), żeby odświeżenie co kilka sekund nie zwijało listy. */
   let wszystkieProby = null;
 
+  /* Przegląd 2026-12-05 (P8b): „Próba” była tylko w Więcej — w Próbkowaniu (dolny pasek) „+ Próba” na górze planu, jak
+     „+ Nowy alert” i „+ Nowa reklamacja”. Pasek „Skanuj QR” dalej zaczyna próbę skanem stanowiska. */
   KJ.ekran('plan', {
     rysuj(el) {
       const zmiana = hala.zmianaTeraz();
@@ -46,7 +48,8 @@
       // UI etap 3: tylko ostatnie próby zmiany — reszta za „Pokaż wszystkie (N)” (do końca zmiany w tym telefonie).
       const widoczne = W.najnowsze(moje, wszystkieProby === (zmiana && zmiana.id));
       el.innerHTML = `
-        <div class="tytul-ekranu"><h1>Plan próbkowania</h1><span class="licznik-planu ${plan.zrobione >= plan.plan && plan.plan ? 'tekst-ok' : ''}">${plan.zrobione}/${plan.plan}</span></div>
+        <div class="tytul-ekranu"><h1>Plan próbkowania</h1><span class="licznik-planu ${plan.zrobione >= plan.plan && plan.plan ? 'tekst-ok' : ''}">${plan.zrobione}/${plan.plan}</span>
+          ${KJ.mozna('proba.zarejestrowana') ? '<a class="przycisk glowny" href="#proba">+ Próba</a>' : ''}</div>
         <div class="postep ${W.stanPaskaPlanu(plan, zmiana, hala.teraz())}"><span style="width:${proc}%"></span></div>
         ${plan.linie.map(g => `
           <section class="grupa">
@@ -60,7 +63,7 @@
         ${plan.pozaPlanem ? `<p class="slaby">Poza planem na tej zmianie: ${plan.pozaPlanem}</p>` : ''}
         ${partie.tej.length || partie.starsze.length ? `<section class="grupa"><h2>Partie brakowe — ta zmiana <span class="znacznik ${partie.tej.length ? 'alarm' : 'neutral'}">${partie.tej.length}</span></h2>
           ${partie.tej.map(kartaPartii).join('')}
-          ${partie.starsze.length ? `<a class="wstecz" href="#partie">Aktywne z wcześniejszych zmian: ${partie.starsze.length} ›</a>` : ''}</section>` : ''}
+          ${partie.starsze.length ? `<a class="wstecz dalej" href="#partie">Aktywne z wcześniejszych zmian: ${partie.starsze.length}${KJ.ik('szewron-prawo', 18)}</a>` : ''}</section>` : ''}
         ${liderow.length ? `<section class="grupa" id="proby-liderow"><h2>Próby liderów ponad progiem <span class="znacznik alarm">${liderow.length}</span></h2>
           <p class="slaby">Braki ≥ ${esc(W.procent(KJ.prog()))} % — sprawdź i zdecyduj o partii.</p>
           ${liderow.map(p => `${kartaProby(p)}<div class="akcje-proby">
@@ -467,7 +470,7 @@
       const p = hala.obiekt('partia', id);
       if (!p) { el.innerHTML = '<p class="pusto">Nie ma takiej partii. <a href="#plan">Wróć do próbkowania</a></p>'; return; }
       const d = p.dane;
-      el.innerHTML = `<a class="wstecz" href="#partie">‹ Partie brakowe</a>
+      el.innerHTML = `<a class="wstecz" href="#partie">${KJ.ik('szewron-lewo', 18)}Partie brakowe</a>
         <div class="wiersz"><span class="znacznik ${p.status === 'brakowa' ? 'alarm' : 'neutral'}">${esc(W.numer(p))}</span><span class="slaby">${esc(p.etykieta)}</span></div>
         <h1>${esc(W.nazwaLinii(hala.slowniki, p.linia))}</h1>
         <dl class="szczegoly">
@@ -509,7 +512,7 @@
       const proc = d.sprawdzone ? Math.round(d.braki * 1000 / d.sprawdzone) / 10 : null;
       // Miejsce: stanowisko, maszyna ze skanu albo cała linia (D51) — wcześniej bez stanowiska nagłówek był „—”.
       const miejsce = W.nazwaMiejsca(hala.slowniki, Object.assign({ linia: p.linia }, d)), linia = W.nazwaLinii(hala.slowniki, p.linia);
-      el.innerHTML = `<a class="wstecz" href="#plan">‹ Próbkowanie</a>
+      el.innerHTML = `<a class="wstecz" href="#plan">${KJ.ik('szewron-lewo', 18)}Próbkowanie</a>
         <div class="wiersz"><span class="znacznik ${d.zrodlo === 'kj' ? 'info' : 'neutral'}">${d.zrodlo === 'kj' ? 'Próba KJ' : 'Próba lidera'}</span>
           <span class="slaby">${esc(W.kiedy(d.czas_rozpoczecia || p.utworzono, hala.teraz()))} · ${esc(W.nazwaPracownika(hala.pracownicy, d.kontrolowal) || '')}</span>
           ${p._oczekuje ? '<span class="znacznik info">czeka na wysłanie</span>' : ''}</div>

@@ -19,11 +19,25 @@
 
   const esc = s => String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+  /* Daty urlopu po polsku (przegląd 2026-12-05, runda 2 — było „2026-12-21 – 2026-12-23”): „21–23 grudnia 2026”,
+     „21 grudnia – 3 stycznia 2027” przez rok z oboma latami, jeden dzień „21 grudnia 2026”. Nie data ISO — zostaje, jak jest. */
+  const MIESIACE = ['stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca', 'lipca', 'sierpnia', 'września', 'października', 'listopada', 'grudnia'];
+  function zakresDat(od, doDnia) {
+    const czesci = t => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(t || '')); return m ? [+m[1], +m[2], +m[3]] : null; };
+    const a = czesci(od), b = czesci(doDnia || od);
+    if (!a || !b) return [od, doDnia].filter(Boolean).join(' – ');
+    const dm = x => `${x[2]} ${MIESIACE[x[1] - 1]}`;
+    if (a.join() === b.join()) return `${dm(a)} ${a[0]}`;
+    if (a[0] === b[0] && a[1] === b[1]) return `${a[2]}–${b[2]} ${MIESIACE[a[1] - 1]} ${a[0]}`;
+    if (a[0] === b[0]) return `${dm(a)} – ${dm(b)} ${a[0]}`;
+    return `${dm(a)} ${a[0]} – ${dm(b)} ${b[0]}`;
+  }
+
   function wiersze(lista, klasa) {
     return lista.map(u => `<article class="${esc(klasa)} hala-urlop ${u.stan === 'minal' ? 'wyslane' : ''}" data-kod="${esc(u.kod)}">
           <div class="opis"><div class="tytul"><b>${esc(u.nazwa)}</b></div>
             <div class="szczegoly"><span class="znacznik ${u.stan === 'trwa' ? 'uwaga' : 'neutral'}">${esc(u.opis)}</span>
-              <span>${esc(u.od)} – ${esc(u.do)}</span>${u.uwagi ? `<span>· ${esc(u.uwagi)}</span>` : ''}</div></div>
+              <span>${esc(zakresDat(u.od, u.do))}</span>${u.uwagi ? `<span>· ${esc(u.uwagi)}</span>` : ''}</div></div>
           <div class="akcje"><button type="button" class="maly" data-akcja="usun">Usuń</button></div>
         </article>`).join('') || '<p class="pusto">Brak urlopów.</p>';
   }
@@ -80,5 +94,6 @@
     });
   }
 
-  global.HalaUrlopy = { rysuj };
+  global.HalaUrlopy = { rysuj, zakresDat };
+  if (typeof module !== 'undefined' && module.exports) module.exports = global.HalaUrlopy;
 })(typeof window !== 'undefined' ? window : globalThis);

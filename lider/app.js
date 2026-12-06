@@ -502,38 +502,68 @@
     pokazSesje();
   }
   $('menu-wyloguj').addEventListener('click', wyloguj);
-  $('wybor-linii').addEventListener('click', wyborLinii);
+  // Przegląd 2026-12-05 (P2a): całe pole „linia / zmiana” w nagłówku otwiera wybór linii, nie tylko napis linii
+  // (pole dotyku jak przycisk, min. 52 px). Kliknięcie przycisku bąbelkuje tutaj — jedno wywołanie, bez podwójnego okna.
+  document.querySelector('.naglowek-kontekst').addEventListener('click', () => {
+    const przycisk = $('wybor-linii');
+    if (!przycisk.hidden && !przycisk.classList.contains('jedna')) wyborLinii();
+  });
 
   // ------------------------------------------------------------ odrzucone i konflikty
 
   // Słowa Lidera, a dla pozostałych typów opis z kontraktu (W.nazwaTypu) — bez surowego kodu typu na ekranie.
   Lider.nazwaTypu = typ => W.nazwaTypu(typ, hala.kontrakt);
 
-  async function pokazOdrzucone() {
-    const lista = await hala.odrzucone();
-    const zdjecia = await hala.odrzuconePliki();
-    const konf = Lider.stan.konflikty;
-    Lider.okno({
-      tytul: 'Nie wysłane',          // D64: jedna nazwa we wszystkich aplikacjach hali
-      html: `<h3>Nie wysłane</h3>
-        ${lista.length ? `<p class="slaby">Serwer nie przyjął tych zapisów. „Spróbuj ponownie” wysyła je jeszcze raz; jeśli powód mówi o błędzie w treści — przepisz zapis poprawnie i usuń ten z listy.</p>` : '<p class="slaby">Brak.</p>'}
-        <ul class="lista-prosta">${lista.map(o => `<li><b>${esc(Lider.nazwaTypu(o.zd.typ))}</b> ${esc(W.dataKrotka(o.zd.czas))} ${esc(W.godzina(o.zd.czas))}
-          <div class="tekst-alarm">${esc(o.powod)}</div>
-          <details><summary>Treść</summary><pre>${esc(JSON.stringify(o.zd.dane, null, 1))}</pre></details>
-          ${HalaKolejkaUI.przyciskPonow(o.id)} <button type="button" class="maly" data-usun="${esc(o.id)}">Usuń z listy</button></li>`).join('')}</ul>
-        ${HalaKolejkaUI.zdjeciaHtml(zdjecia)}
-        <h3>Konflikty (od uruchomienia)</h3>
-        ${konf.length ? '<p class="slaby">Serwer zapisał zdarzenie, ale stan się nie zmienił — ktoś inny zdążył wcześniej.</p>' : '<p class="slaby">Brak.</p>'}
-        <ul class="lista-prosta">${konf.map(k => `<li><b>${esc(Lider.nazwaTypu(k.typ))}</b> ${esc(W.godzina(k.czas))}<div>${esc(k.uwaga)}</div></li>`).join('')}</ul>`,
-      poOtwarciu: el => {
-        el.querySelectorAll('[data-usun]').forEach(b => b.addEventListener('click', async () => {
-          await hala.usunOdrzucone(b.dataset.usun);
-          pokazOdrzucone();
-        }));
-        HalaKolejkaUI.podlacz(el, hala, { odswiez: pokazOdrzucone, komunikat: (t, r) => Lider.komunikat(t, r === 'ok' ? 'ok' : 'blad') });
-      },
-    });
+  /* Przegląd 2026-12-05 (P4a): „Nie wysłane” to ekran (w „Więcej”) jak w GK Utrzymanie Ruchu i GK Kontrola Jakości
+     (wspolne/rdzen.js → ekranOdrzucone): karta z powodem, „Co było w zapisie”, „Spróbuj ponownie”, „Usuń z listy” z pytaniem,
+     a gdy pusto — „Wszystko wysłane”. „Konflikty (od uruchomienia)” tylko, gdy są. Wcześniej okno z dwoma „Brak.”.
+     Lista czyta IndexedDB — rysuje się przy wejściu i po zmianie kolejki/konfliktu (wersja), nie przy każdym przerysowaniu
+     (Lider przerysowuje ekran na każde zdarzenie — lista migałaby). */
+  let wersjaOdrzuconych = 0;
+  function odswiezOdrzucone() {
+    wersjaOdrzuconych++;
+    if (Lider.stan.ekran === 'odrzucone') Lider.narysuj();
   }
+  function pokazOdrzucone() {
+    // Otwarte okno zamyka się tak jak dawniej, gdy „Nie wysłane” zastępowało jego treść (inaczej ekran zmieniłby się pod nim).
+    if (Lider.oknoOtwarte()) Lider.zamknijOkno();
+    wersjaOdrzuconych++;
+    if (Lider.stan.ekran === 'odrzucone') Lider.narysuj(); else Lider.pokazEkran('odrzucone');
+  }
+  Lider.ekrany.odrzucone = {
+    rysuj(el) {
+      const wersja = String(wersjaOdrzuconych);
+      if (el.dataset.wersja === wersja) return;
+      el.dataset.wersja = wersja;
+      (async () => {
+        const lista = await hala.odrzucone();
+        const zdjecia = await hala.odrzuconePliki();
+        if (el.dataset.wersja !== wersja) return;      // w międzyczasie zaczęło się nowsze rysowanie
+        const konf = Lider.stan.konflikty;
+        el.innerHTML = `<h1>Nie wysłane</h1>
+        <div class="lista">${(lista.map(o => `
+          <article class="karta">
+            <div><b>${esc(Lider.nazwaTypu(o.zd.typ))}</b> <span class="slaby">${esc(W.dataKrotka(o.zd.czas))} ${esc(W.godzina(o.zd.czas))}</span></div>
+            <p class="blad">${esc(o.powod)}</p>
+            <details><summary>Co było w zapisie</summary><pre>${esc(JSON.stringify(o.zd.dane, null, 1))}</pre></details>
+            ${HalaKolejkaUI.przyciskPonow(o.id)} <button type="button" data-usun-odrzucone="${esc(o.id)}">Usuń z listy</button>
+          </article>`).join('') + HalaKolejkaUI.zdjeciaHtml(zdjecia)) || '<p class="pusto ok">Wszystko wysłane</p>'}</div>
+        ${konf.length ? `<h2>Konflikty (od uruchomienia)</h2>
+          <p class="slaby">Serwer zapisał zdarzenie, ale stan się nie zmienił — ktoś inny zdążył wcześniej.</p>
+          <ul class="lista-prosta">${konf.map(k => `<li><b>${esc(Lider.nazwaTypu(k.typ))}</b> ${esc(W.godzina(k.czas))}<div>${esc(k.uwaga)}</div></li>`).join('')}</ul>` : ''}`;
+      })().catch(err => { console.error(err); el.innerHTML = `<p class="blad">Błąd ekranu: ${esc(err.message)}</p>`; });
+    },
+  };
+  // Po wyjściu z ekranu następne wejście (także Wstecz) czyta listę od nowa.
+  Lider.poRysowaniu.push(() => { if (Lider.stan.ekran !== 'odrzucone') delete $('ekran-odrzucone').dataset.wersja; });
+  HalaKolejkaUI.podlacz($('ekran-odrzucone'), hala, { odswiez: odswiezOdrzucone, komunikat: (t, r) => Lider.komunikat(t, r === 'ok' ? 'ok' : 'blad') });
+  $('ekran-odrzucone').addEventListener('click', async ev => {
+    const b = ev.target.closest && ev.target.closest('[data-usun-odrzucone]');
+    if (!b) return;
+    if (!(await Lider.potwierdz('Usunąć z listy?', 'Ten zapis nie trafił na serwer. Po usunięciu trzeba go wprowadzić jeszcze raz.', 'Usuń'))) return;
+    await hala.usunOdrzucone(b.dataset.usunOdrzucone);
+    odswiezOdrzucone();
+  });
 
   // ------------------------------------------------------------ pasek połączenia (KONTRAKT §9)
 
@@ -619,7 +649,7 @@
     if (nazwa !== Lider.stan.ekran && !(opcje && opcje.bezHistorii)) wHistorii(nazwa);
     Lider.stan.ekran = nazwa;
     // Ekrany schowane w „Więcej” (D74) podświetlają w menu „Więcej”.
-    const wMenu = nazwa === 'koniec' || nazwa === 'moje' || nazwa === 'wyniki' || nazwa === 'rcp' ? 'wiecej' : nazwa;
+    const wMenu = ['koniec', 'moje', 'wyniki', 'rcp', 'odrzucone'].includes(nazwa) ? 'wiecej' : nazwa;
     for (const b of document.querySelectorAll('.dolny [data-ekran]')) {
       if (b.dataset.ekran === wMenu) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     }
@@ -797,7 +827,7 @@
   let ostatnieOdrzucone = -1;
   hala.na('kolejka', k => {
     Lider.stan.kolejka = k; rysujPasek();
-    if (k.odrzucone !== ostatnieOdrzucone) { ostatnieOdrzucone = k.odrzucone; odswiezOdrzucenia(); }
+    if (k.odrzucone !== ostatnieOdrzucone) { ostatnieOdrzucone = k.odrzucone; odswiezOdrzucenia(); odswiezOdrzucone(); }
   });
   hala.na('odrzucone', ({ zdarzenie, plik, powod }) => {
     if (zdarzenie && zdarzenie.typ === 'zlecenie.przyjete' && zdarzenie.obiekt) { Lider.stan.przyjecie.odrzucone[zdarzenie.obiekt] = powod || 'odrzucone'; Lider.narysuj(); }
@@ -808,6 +838,7 @@
     if (zdarzenie.typ === 'zlecenie.przyjete' && zdarzenie.obiekt) { Lider.stan.przyjecie.odrzucone[zdarzenie.obiekt] = uwaga || 'konflikt'; Lider.narysuj(); }
     Lider.stan.konflikty.unshift({ typ: zdarzenie.typ, czas: zdarzenie.czas, uwaga });
     Lider.stan.konflikty.length = Math.min(Lider.stan.konflikty.length, 30);
+    odswiezOdrzucone();
     Lider.komunikat(`${Lider.nazwaTypu(zdarzenie.typ)}: ${uwaga}`, 'blad');
   });
 
@@ -826,6 +857,11 @@
     }
     try { history.replaceState({ lider: Lider.stan.ekran }, ''); } catch (e) { /* bez historii */ }      // wpis startowy — Wstecz do niego wraca na ekran główny
     pokazSesje();
+    // Pływający „Skanuj QR” (D56, HalaDzialania.przyciskSkanu) powstaje przed hala.start(), gdy sesji jeszcze nie ma, i chowa się;
+    // sesja przywrócona z pamięci nie wysyła zdarzenia „sesja”, więc po ponownym otwarciu aplikacji przycisk zostawał schowany
+    // do wylogowania i zalogowania (przegląd hali 2026-12-05). Pokazujemy go według stanu po starcie.
+    const fabSkanu = document.getElementById('hala-skan-fab');
+    if (fabSkanu) fabSkanu.hidden = !hala.zalogowany();
     // D64: pasek „Dźwięk powiadomień wyłączony — dotknij” jak w UR i KJ (HalaDzwieki.pasek).
     if (window.HalaDzwieki) window.HalaDzwieki.pasek(hala);
     HalaNaglowek.zamontuj(hala, { zrodla: () => [

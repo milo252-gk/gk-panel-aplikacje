@@ -74,6 +74,7 @@ body:has(.hala-logowanie:not([hidden])) { padding-bottom: 0; }
 .wezwania:empty { display: none; }
 .wezwanie { width: 100%; text-align: left; font-weight: 400; color: var(--na-barwie); background: var(--niebieski); border-color: var(--niebieski); }
 .wezwanie.ok { background: var(--zielony); border-color: var(--zielony); animation: puls 2s ease-in-out infinite; }
+.wezwanie .ik { margin: 0 0 0 4px; }   /* szewron-prawo za napisem zamiast znaku tekstowego (przegląd 2026-12-05) */
 @keyframes puls { 50% { filter: brightness(1.15); } }
 
 /* ---------------------------------------------------------------- ekrany */
@@ -132,13 +133,14 @@ h3.sekcja-listy { margin: 14px 2px 2px; font-size: 1em; }
 .pozycja .tresc { flex: 1; }
 .pozycja .pozycja-zwrot { display: block; color: var(--czerwony); font-size: .85em; font-weight: 600; }      /* D87: pozycja zwrócona przez kierownika */
 .pozycja .stan { font-size: 13px; font-weight: 600; text-align: right; }
-.pozycja.stan-wykonana { border-left-color: var(--zielony); opacity: .75; }
+/* Przygaszone kolorem tekstu, nie opacity: „QR” i „późno” (tekst słaby) przy opacity .75 spadały do ~3,2:1 (AA 4,5:1) — przegląd 2026-12-05. */
+.pozycja.stan-wykonana { border-left-color: var(--zielony); color: var(--tekst-slaby); }
 .pozycja.stan-wykonana .stan { color: var(--zielony); font-size: 1.2em; }
-.pozycja.stan-pominieta { border-left-color: var(--szary); opacity: .7; }
+.pozycja.stan-pominieta { border-left-color: var(--szary); color: var(--tekst-slaby); }
 .pozycja.stan-pominieta .tresc { text-decoration: line-through; }
 .pozycja.stan-opozniona { border-left-color: var(--czerwony); }
 .pozycja.stan-opozniona .stan, .pozycja.stan-opozniona .czas { color: var(--czerwony); }
-.pozycja.stan-przed { border-left-color: var(--szary); opacity: .6; }
+.pozycja.stan-przed { border-left-color: var(--szary); color: var(--tekst-slaby); }
 .pozycja.stan-bliska { border-left-color: var(--zolty); }
 .pozycja.stan-bliska .stan { color: var(--zolty); }
 
@@ -161,12 +163,17 @@ h3.sekcja-listy { margin: 14px 2px 2px; font-size: 1em; }
 .siatka-wyboru:not(.priorytety) button.wybrany { outline: 3px solid var(--akcent); background: var(--nasze-tlo); }
 .siatka-wyboru button.skan { align-items: center; border-style: dashed; }
 /* minmax(0, 1fr): długie „ograniczeniem” nie może rozepchnąć okna poza ekran telefonu.
-   Wybrany priorytet zachowuje swój kolor (czerwony = zatrzymanie) — dostaje tylko obwódkę. */
+   Przegląd 2026-12-05 (P1b): niewybrany priorytet = jasne tło stanu i kolorowy napis (jak plakietki .znacznik),
+   wybrany = pełny kolor stanu z napisem --na-barwie i obwódką. Bez opacity — kontrast napisu ≥ 4,5:1 w obu motywach
+   (żółty napis jak .znacznik.uwaga w hala.css: --zolty na --zolty-tlo ma tylko 4,47:1). */
 .priorytety { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.priorytety button { align-items: center; text-align: center; color: var(--na-barwie); padding: 6px; hyphens: auto; }
-.priorytety .prio-alarm { background: var(--czerwony); border-color: var(--czerwony); }
-.priorytety .prio-uwaga { background: var(--zolty); border-color: var(--zolty); }
-.priorytety .prio-neutral { background: var(--szary); border-color: var(--szary); }
+.priorytety button { align-items: center; text-align: center; padding: 6px; hyphens: auto; }
+.priorytety .prio-alarm { background: var(--czerwony-tlo); border-color: var(--czerwony); color: var(--czerwony); }
+.priorytety .prio-uwaga { background: var(--zolty-tlo); border-color: var(--zolty); color: color-mix(in srgb, var(--zolty) 88%, black); }
+.priorytety .prio-neutral { background: var(--tlo-neutralne); border-color: var(--szary); color: var(--szary); }
+.priorytety .prio-alarm.wybrany { background: var(--czerwony); color: var(--na-barwie); }
+.priorytety .prio-uwaga.wybrany { background: var(--zolty); color: var(--na-barwie); }
+.priorytety .prio-neutral.wybrany { background: var(--szary); color: var(--na-barwie); }
 .priorytety button.wybrany { outline: 4px solid var(--tekst); outline-offset: 2px; }
 /* UI etap 3: napis priorytetu łamie się tylko między słowami — „ogranicze-niem” w środku słowa czytało się źle
    (overflow-wrap: anywhere z .siatka-wyboru i hyphens: auto). Na wąskim telefonie najważniejszy (zatrzymanie) zajmuje
@@ -178,7 +185,6 @@ h3.sekcja-listy { margin: 14px 2px 2px; font-size: 1em; }
   .priorytety { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .priorytety button:first-child { grid-column: 1 / -1; }
 }
-.priorytety button:not(.wybrany) { opacity: .75; }
 
 /* ---------------------------------------------------------------- formularze */
 
@@ -270,7 +276,8 @@ details.wiecej[open] { display: grid; gap: 12px; }
   border-radius: 16px 16px 0 0; box-shadow: var(--cien-mocny); }
 .okno-karta header { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; border-bottom: 1px solid var(--ramka); }
 .okno-karta h2 { flex: 1; margin: 0; }
-.okno-karta .zamknij { min-width: 52px; padding: 0; font-size: 1.2em; }
+/* X jak w oknach UR, KJ i Panelu (E8, hala.css dialog .okno-x): bez ramki i tła; pole dotyku 52 px zostaje (rękawice). */
+.okno-karta .zamknij { min-width: 52px; padding: 0; font-size: 1.2em; border-color: transparent; background: transparent; box-shadow: none; }
 .okno-tresc { overflow-y: auto; overflow-x: hidden; padding: 12px 16px calc(24px + env(safe-area-inset-bottom)); -webkit-overflow-scrolling: touch; }
 /* Od 821 px na środku — ten sam próg komputera co menu i reszta aplikacji GK (było 760 px). */
 @media (min-width: 821px) { .okno { align-items: center; } .okno-karta { border-radius: 16px; } }
@@ -281,7 +288,10 @@ details.wiecej[open] { display: grid; gap: 12px; }
 .blokada-karta { max-width: 720px; margin: 0 auto; background: var(--tlo); border-radius: 14px; padding: 16px; border: 4px solid var(--czerwony);
   box-shadow: var(--cien-mocny); }
 .blokada-gora { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.blokada-gora .slaby { flex: 1; }
+/* Numer i godzina alertu w jednym kawałku: obok „Zgłoś awarię” na 375 px łamały się na „QA-2026- / 0003 · / 15:53”.
+   Gdy się nie mieszczą, przycisk schodzi do drugiego wiersza (przegląd 2026-12-05). */
+.blokada-gora .slaby { flex: 1 1 auto; white-space: nowrap; }
+.blokada-gora > button { margin-left: auto; }
 .blokada h2 { font-size: 1.4em; margin: 10px 0; }
 .instrukcja { background: var(--zolty-tlo); border-radius: var(--promien); padding: 10px 12px; margin: 10px 0; }
 .instrukcja p { margin: 4px 0 0; white-space: pre-wrap; }

@@ -9,6 +9,9 @@
    - wąski (telefon, tablet pionowo): jedna kolumna, zwykłe przewijanie.                          */
 
 .slaby { color: var(--tekst-slaby); }
+/* Podpowiedź „Kliknij” przy myszy, „Dotknij” na telefonie (przegląd 2026-12-05, jak w GK Trasy). */
+.tylko-dotyk { display: none; }
+@media (pointer: coarse) { .tylko-dotyk { display: inline; } .tylko-mysz { display: none; } }
 .tekst-alarm { color: var(--czerwony); font-weight: 700; }
 .tekst-ok { color: var(--zielony); }
 
@@ -139,6 +142,7 @@ section h2 .licznik { margin-left: auto; display: flex; gap: 6px; text-transform
 .rcp-odbicia { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 6px; }
 .rcp-odbicia li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .rcp-dzien .tytul .slaby { font-weight: 400; }
+.rcp-wlasny { max-width: 16em; font-size: 13px; }   /* napis zamiast przycisków przy własnym dniu (R5) — nie rozpycha kolumny akcji */
 .rcp-siatka-pudlo { overflow-x: auto; }
 .rcp-siatka { border-collapse: collapse; min-width: 720px; width: 100%; }
 .rcp-siatka th, .rcp-siatka td { padding: 4px 6px; border-bottom: 1px solid var(--ramka); text-align: center; font-size: 13px; }
@@ -349,15 +353,20 @@ dialog.okno .dwie:has(> :only-child) { grid-template-columns: 1fr; }   /* sam te
 .wiecej-opcji > summary, .serwis-czesc > summary {
   display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-height: var(--dotyk); cursor: pointer; list-style: none; }
 .wiecej-opcji > summary { font-weight: 700; color: var(--tekst-slaby); }
-:is(.wiecej-opcji, .serwis-czesc) > summary::-webkit-details-marker { display: none; }
-:is(.wiecej-opcji, .serwis-czesc) > summary::before { content: ''; display: inline-block; flex: none; width: 16px; height: 16px; background: currentColor;
+:is(.wiecej-opcji, .serwis-czesc, .zapisane-wiecej) > summary::-webkit-details-marker { display: none; }
+/* Przegląd 2026-12-05: „Więcej narzędzi” w Zapisanych miało display:flex bez szewronu — wyglądało jak nagłówek, nie jak coś do rozwinięcia. */
+:is(.wiecej-opcji, .serwis-czesc, .zapisane-wiecej) > summary::before { content: ''; display: inline-block; flex: none; width: 16px; height: 16px; background: currentColor;
   -webkit-mask: var(--szewron-prawo) center / contain no-repeat; mask: var(--szewron-prawo) center / contain no-repeat; transition: transform .15s; }
-:is(.wiecej-opcji, .serwis-czesc)[open] > summary::before { transform: rotate(90deg); }
+:is(.wiecej-opcji, .serwis-czesc, .zapisane-wiecej)[open] > summary::before { transform: rotate(90deg); }
 .wiecej-opcji-tresc { display: grid; gap: 12px; padding-top: 4px; }
 .serwis-czesc { border: 1px solid var(--ramka); border-radius: var(--promien); padding: 0 12px; margin-bottom: 12px; background: var(--karta); }
 .serwis-czesc > summary h3 { margin: 0; font-size: 1.05em; }
 .serwis-czesc[open] > summary { border-bottom: 1px solid var(--ramka); margin-bottom: 10px; }
 .serwis-czesc-tresc { padding-bottom: 6px; }
+/* Różnice zegarów (H1, 2026-12-05): krótkie listy „Kto” i „Ostatnie” bez kropek, z odstępem jak wiersze w Połączeniach GK. */
+.serwis-czesc-tresc h4 { margin: 12px 0 4px; font-size: 0.95em; }
+.lista-zwykla { list-style: none; margin: 0 0 8px; padding: 0; }
+.lista-zwykla li { padding: 3px 0; border-bottom: 1px solid var(--ramka); }
 .raport { border: 1px solid var(--ramka); border-radius: var(--promien); }
 .raport summary {
   display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; padding: 10px 12px;
@@ -470,6 +479,9 @@ dialog.okno.okno-szerokie { width: min(860px, calc(100vw - 24px)); }
 .plan-naglowek, .plan-zmiana { display: grid; grid-template-columns: minmax(0, 1fr) 84px 84px; gap: 6px; align-items: center; }
 .plan-naglowek { font-size: 13px; font-weight: 700; color: var(--tekst-slaby); }
 .plan-zmiana label { display: flex; gap: 8px; align-items: center; }
+/* Przegląd 2026-12-05: na komputerze ogólna reguła `input { width: 100% }` z hala.css rozciągała pole wyboru zmiany na ~400 px
+   i 44 px wysokości (ogromny niebieski kwadrat, „Zmiana I” w dwóch wierszach). Rozmiar jak label.zaznacz. */
+.plan-zmiana label > input[type="checkbox"] { width: 22px; height: 22px; min-height: 0; flex: 0 0 auto; margin: 0; padding: 0; }
 .plan-wyjatek-gora { display: grid; grid-template-columns: 160px minmax(0, 1fr) 52px; gap: 6px; }
 .plan-skutki { margin-top: 12px; }
 .plan-skutki ul { margin: 4px 0 8px; padding-left: 20px; }
@@ -739,35 +751,65 @@ button.tytul-historii:focus-visible { outline: 2px solid var(--akcent); outline-
 .sekcja-prob { margin-top: 22px; }
 
 /* ------------------------------------------------------------ D71: kalendarz zleceń i „dla kogo” (2026-10-15) */
-.kal-nawigacja { display: flex; align-items: center; gap: 8px; margin: 4px 0 10px; }
-.kal-nawigacja h3, .kal-nawigacja b { margin: 0; min-width: 11em; text-align: center; text-transform: capitalize; font-size: 1.05em; }
+/* Przegląd 2026-12-05 (właściciel: „nieczytelne oznaczenia, za ciasno, trudno przechodzić”): rząd nawigacji się zawija — na telefonie
+   „Miesiąc / Najbliższe dni” wypychały stronę na 528 px (poziome przewijanie, ucięte „Dziś” i dolne menu). Tytuł miesiąca:
+   wielka tylko pierwsza litera (capitalize dawało „Najbliższe 14 Dni”). */
+.kal-nawigacja { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 10px; }
+.kal-nawigacja h3, .kal-nawigacja b { margin: 0; min-width: 11em; text-align: center; font-size: 1.05em; }
+.kal-nawigacja h3::first-letter, .kal-nawigacja b::first-letter { text-transform: uppercase; }
 .kal-siatka { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .kal-naglowek { text-align: center; font-size: 12px; font-weight: 700; color: var(--tekst-slaby); text-transform: uppercase; padding: 2px 0; }
-.kal-komorka { display: flex; flex-direction: column; align-items: stretch; gap: 2px; min-height: 86px; padding: 6px; text-align: left;
+.kal-komorka { display: flex; flex-direction: column; align-items: stretch; gap: 3px; min-height: 92px; padding: 6px; text-align: left;
   border: 1px solid var(--ramka); border-radius: 10px; background: var(--karta); color: var(--tekst); font: inherit; cursor: pointer; overflow: hidden; }
 .kal-komorka.weekend { background: var(--tlo-neutralne); }
-.kal-komorka.poza { opacity: .45; }
-.kal-komorka.przeszly .kal-wpisy { opacity: .6; }
-.kal-komorka.swieto .kal-nr { color: var(--czerwony); }
+.kal-komorka.poza { opacity: .55; }
+/* Dni, które minęły: słabszy kolor tekstu zamiast przezroczystości (opacity .6 dawało ok. 3:1 — poniżej 4,5:1). */
+.kal-komorka.przeszly .kal-wpisy { color: var(--tekst-slaby); }
+.kal-komorka.swieto .kal-nr-liczba { color: var(--czerwony); }
 .kal-komorka.dzis { border-color: var(--akcent); box-shadow: inset 0 0 0 1px var(--akcent); }
 .kal-komorka.wybrany { border-color: var(--granat); box-shadow: inset 0 0 0 2px var(--granat); }
-.kal-nr { font-weight: 700; display: flex; justify-content: space-between; }
-.kal-licznik { align-self: flex-start; min-width: 22px; padding: 0 6px; border-radius: 999px; background: var(--granat); color: var(--na-marce);
-  font-size: 12px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
+.kal-nr { font-weight: 700; display: flex; align-items: center; gap: 6px; }
+.kal-nr-liczba { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; padding: 0 4px; border-radius: 999px; }
+/* Dziś: data w pomarańczowym kółku + napis „dziś” — widać zawsze, także gdy dzień jest wybrany (grafitowa ramka). */
+.kal-komorka.dzis .kal-nr-liczba, .kal-wzor-dzis { background: var(--pomarancz); color: var(--na-pomarancz); }
+.kal-komorka.dzis.swieto .kal-nr-liczba { color: var(--na-pomarancz); }
+.kal-dzis { font-size: 12px; font-weight: 700; color: var(--akcent); text-transform: uppercase; letter-spacing: .3px; }
+.kal-swieto { font-size: 12px; font-weight: 600; color: var(--czerwony); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kal-licznik { align-self: flex-start; min-width: 22px; padding: 1px 8px; border-radius: 999px; background: var(--granat); color: var(--na-marce);
+  font-size: 12px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .kal-wpisy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.kal-wpis { font-size: 12px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-left: 3px solid var(--akcent); padding-left: 4px; }
+.kal-wpis { font-size: 12px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-left: 3px solid var(--akcent); padding-left: 4px; }
 .kal-wpis.plan { border-left-color: var(--niebieski); }
+.kal-wpis.nie-zleca { border-left-color: var(--czerwony); text-decoration: line-through; color: var(--tekst-slaby); }   /* serwer nie zleci (autor bez roli) */
 .kal-wiecej { font-size: 12px; color: var(--tekst-slaby); }
+/* Legenda nad siatką: co znaczy liczba, kolor paska, kółko „dziś”, czerwona data. */
+.kal-legenda { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 0 0 10px; font-size: 13px; }
+.kal-legenda > span { display: inline-flex; align-items: center; gap: 6px; }
+.kal-legenda .kal-nr-liczba { font-weight: 700; min-width: 22px; height: 22px; font-size: 12px; }
+.kal-znak { display: inline-block; width: 4px; height: 16px; border-radius: 2px; background: var(--akcent); }
+.kal-znak.plan { background: var(--niebieski); }
+.kal-wzor-swieto { font-weight: 700; color: var(--czerwony); }
 .kal-pozycja { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 12px;
   border: 1px solid var(--ramka); border-left: 4px solid var(--akcent); border-radius: var(--promien); background: var(--karta); }
 .kal-pozycja.pominieta { border-left-color: var(--szary); opacity: .75; }
 .kal-pozycja .akcje { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+/* Okno dnia: poprzedni / następny dzień i „+ Zlecenie na ten dzień” w jednym rzędzie pod datą. */
+.dzien-nawigacja { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 4px; }
+.dzien-nawigacja .ik { margin: 0 2px; }
+.dzien-nawigacja #dzien-dodaj { margin-left: auto; }
 @media (max-width: 600px) {
-  .kal-komorka { min-height: 52px; padding: 4px; align-items: center; }
-  .kal-wpisy { display: none; }
+  .kal-nawigacja h3 { min-width: 0; flex: 1 1 0; }        /* długi tytuł tygodnia zawija się w dwa wiersze, strzałki i „Dziś” zostają w rzędzie */
+  .kal-nawigacja .kal-widok { flex: 1 1 100%; margin-left: 0; }
+  .kal-nawigacja .kal-widok .chip { flex: 1 1 0; }
+  .kal-komorka { min-height: 56px; padding: 4px 2px; align-items: center; }
+  .kal-wpisy, .kal-swieto, .kal-dzis, .kal-licznik-slowo { display: none; }
   .kal-nr { justify-content: center; }
+  .kal-licznik { align-self: center; }
+  .kal-legenda { gap: 6px 12px; font-size: 12px; }
   .kal-pozycja { grid-template-columns: minmax(0, 1fr); }
   .kal-pozycja .akcje { justify-content: flex-start; }
+  .dzien-nawigacja > button:not(#dzien-dodaj) { flex: 1 1 0; }
+  .dzien-nawigacja #dzien-dodaj { flex: 1 1 100%; margin-left: 0; }
 }
 /* Mini-kalendarz w oknie zlecenia stałego */
 .mini-kalendarz { margin-top: 10px; padding: 10px; border: 1px solid var(--ramka); border-radius: var(--promien); background: var(--tlo); }
@@ -838,6 +880,43 @@ dialog.okno .mies-tryb label.zaznacz input[type="radio"] { flex: 0 0 auto; }
 .kal-agenda { display: grid; gap: 12px; }
 .kal-agenda-dzien h3 { margin: 0 0 6px; font-size: 16px; }
 .kal-agenda-dzien.swieto h3 { color: var(--czerwony); }
+/* Tydzień (właściciel 2026-12-05, wariant A — jak „Tydzień w kolumnach” w GK Trasy): 7 kolumn z pełnymi tytułami (bez ucinania),
+   nagłówek dnia = przycisk do okna dnia, „+ Dodaj” na dole kolumny. Węższy ekran: dni jeden pod drugim. */
+.kal-tydzien { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; align-items: start; }
+.kal-tydzien[hidden] { display: none; }
+.kal-kolumna { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 6px; border: 1px solid var(--ramka); border-radius: 10px; background: var(--karta); }
+.kal-kolumna.weekend { background: var(--tlo-neutralne); }
+.kal-kolumna.dzis { border-color: var(--akcent); box-shadow: inset 0 0 0 1px var(--akcent); }
+.kal-kolumna-naglowek { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-height: var(--dotyk); padding: 4px 6px;
+  border: 0; border-radius: 8px; background: none; color: var(--tekst); font: inherit; text-align: left; cursor: pointer; }
+.kal-kolumna-naglowek:hover { background: var(--tlo-neutralne); }
+.kal-kolumna-dzien { font-size: 13px; font-weight: 700; color: var(--tekst-slaby); }
+.kal-kolumna-dzien::first-letter { text-transform: uppercase; }
+.kal-kolumna-data { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-weight: 700; }
+.kal-kolumna-miesiac { font-size: 13px; font-weight: 600; }
+.kal-kolumna.dzis .kal-nr-liczba { background: var(--pomarancz); color: var(--na-pomarancz); }
+.kal-kolumna.swieto:not(.dzis) .kal-nr-liczba, .kal-kolumna-swieto { color: var(--czerwony); }
+.kal-kolumna-dzis { font-size: 12px; font-weight: 700; color: var(--akcent); text-transform: uppercase; letter-spacing: .3px; }
+.kal-kolumna-swieto { font-size: 12px; font-weight: 600; line-height: 1.25; }
+.kal-kolumna-licznik { font-size: 12px; color: var(--tekst-slaby); }
+.kal-kolumna-wpisy { display: grid; gap: 6px; }
+.kal-blok { display: grid; gap: 2px; width: 100%; min-height: 0; padding: 6px 8px; text-align: left; font: inherit; font-size: 13px; line-height: 1.3;
+  color: var(--tekst); background: var(--karta); border: 1px solid var(--ramka); border-left: 4px solid var(--akcent); border-radius: 8px; cursor: pointer;
+  overflow-wrap: anywhere; }
+.kal-blok.plan { border-left-color: var(--niebieski); }
+.kal-blok.nie-zleca { border-left-color: var(--czerwony); }
+.kal-blok.nie-zleca .kal-blok-tytul { text-decoration: line-through; color: var(--tekst-slaby); }
+.kal-blok-godz { font-weight: 700; font-variant-numeric: tabular-nums; }
+.kal-blok-tytul { font-weight: 600; }
+.kal-blok-dla { font-size: 12px; color: var(--tekst-slaby); }
+.kal-blok .znacznik { justify-self: start; }
+.kal-kolumna.przeszly .kal-blok { color: var(--tekst-slaby); }
+.kal-dodaj { width: 100%; justify-content: center; }
+@media (max-width: 980px) {
+  .kal-tydzien { grid-template-columns: minmax(0, 1fr); }
+  .kal-kolumna-naglowek { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+  .kal-kolumna-licznik { margin-left: auto; }
+}
 @media (max-width: 600px) {
   #stale-pozycje > .pozycja-checklisty > textarea.opis { margin-left: 0; width: 100%; }
   #stale-pozycje .pozycja-szczegoly { padding-left: 0; }
@@ -949,7 +1028,7 @@ body.tryb-ekran .awarie #lista-awarii { max-height: 30vh; overflow-y: auto; }
                    background: var(--karta); border: 1px solid var(--ramka-mocna); border-radius: var(--promien); box-shadow: var(--cien-mocny); }
 .nowe-menu-lista button { justify-content: flex-start; text-align: left; }
 .zapisane-wiecej { margin-bottom: 10px; }
-.zapisane-wiecej summary { cursor: pointer; font-weight: 700; min-height: var(--dotyk); display: flex; align-items: center; }
+.zapisane-wiecej summary { cursor: pointer; font-weight: 700; min-height: var(--dotyk); display: flex; align-items: center; gap: 8px; list-style: none; }
 .zapisane-narzedzia { display: flex; flex-wrap: wrap; gap: 8px; }
 .stale-tryb { margin: 0; padding: 8px 12px; border-radius: var(--promien); background: var(--info-tlo); color: var(--tekst); font-weight: 600; }
 .stale-krok-naglowek { margin: 0; font-weight: 700; color: var(--tekst-slaby); }

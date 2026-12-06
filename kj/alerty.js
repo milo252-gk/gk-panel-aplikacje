@@ -50,7 +50,7 @@
       const wygasl = a.status === 'aktywny' && !Hala.alertAktywny(a, hala.teraz());
       const obowiazuje = a.status === 'aktywny' && !wygasl;
       el.innerHTML = `
-        <a class="wstecz" href="#alerty">‹ Alerty</a>
+        <a class="wstecz" href="#alerty">${KJ.ik('szewron-lewo', 18)}Alerty</a>
         <div class="wiersz"><span class="znacznik ${obowiazuje ? 'alarm' : 'neutral'}">${esc(W.numer(a))}</span>
           <span class="slaby">${esc(a.etykieta)} · ${esc(W.kiedy(d.czas_publikacji || a.utworzono, hala.teraz()))} · ${esc(W.nazwaPracownika(hala.pracownicy, d.opublikowal) || '')}</span></div>
         <h1>${esc(d.tytul)}</h1>
@@ -101,7 +101,7 @@
       f = Object.assign(pusty(), (await hala.brudnopis.odczytaj(BRUDNOPIS)) || {});
       const wyroby = Object.entries(hala.slowniki.wyroby || {}).sort(([a], [b]) => a.localeCompare(b, 'pl'));
       el.innerHTML = `
-        <a class="wstecz" href="#alerty">‹ Alerty</a>
+        <a class="wstecz" href="#alerty">${KJ.ik('szewron-lewo', 18)}Alerty</a>
         <h1>Nowy alert jakości</h1>
         <form id="f-alert" class="formularz" autocomplete="off" novalidate>
           <label>Tytuł<input name="tytul" maxlength="200" value="${esc(f.tytul)}" placeholder="np. Rysa na obudowie A"></label>

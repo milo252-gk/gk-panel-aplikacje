@@ -243,6 +243,18 @@
      zostały na wspólnym telefonie (ta osoba się nie loguje). „Wyślij” — tylko gdy zalogowana osoba może je przekazać
      (kierownik zakładu, administrator, kierownik działu tej osoby — hala.cudzeZapisy → mozna; decyduje hub). Czysta
      funkcja (testy: reduktor-testy.js). lista: [{autor, nazwa, ile, mozna}]. */
+  /* „Ostatnia synchronizacja” w Moje konto — jedna dla wszystkich aplikacji (przegląd 2026-12-05, runda 2; dawniej tylko GK Produkcja):
+     dziś „15:38”, inny dzień „4.12 15:38”, jeszcze nigdy — „—”. Czas zakładu (Hala.lokalny), jak reszta godzin w aplikacjach. */
+  function opisSynchronizacji(iso, teraz) {
+    const ms = typeof iso === 'number' ? iso : Date.parse(iso || '');
+    if (!isFinite(ms)) return '—';
+    const H = global.Hala;
+    const l = H && H.lokalny ? H.lokalny(ms) : null, t = H && H.lokalny ? H.lokalny(typeof teraz === 'number' ? teraz : Date.now()) : null;
+    if (!l) return '—';
+    const g = `${String(l.godz).padStart(2, '0')}:${String(l.min).padStart(2, '0')}`;
+    return t && l.rok === t.rok && l.miesiac === t.miesiac && l.dzien === t.dzien ? g : `${l.dzien}.${String(l.miesiac).padStart(2, '0')} ${g}`;
+  }
+
   function trescCudzych(lista, komputer) {
     const l = (lista || []).filter(c => c && c.ile > 0);
     if (!l.length) return '';
@@ -273,6 +285,7 @@
           <p class="hala-konto-drobne" data-kolejka>Czeka na wysłanie: ${Number(d.czeka) || 0}${d.cudze ? ` (+${d.cudze} od innych osób)` : ''}</p>
           ${trescCudzych(d.cudzeLista, d.komputer)}
           ${d.odrzucone && d.zOdrzuconymi ? `<button type="button" data-odrzucone>Nie wysłane: ${Number(d.odrzucone)}</button>` : ''}
+          ${d.synchronizacja ? `<p class="hala-konto-drobne" data-synchronizacja>Ostatnia synchronizacja: ${esc(d.synchronizacja)}</p>` : ''}
         </fieldset>
         <p class="hala-konto-drobne" data-wersja></p>
         <div class="hala-okno-przyciski"><button type="button" data-zamknij>Zamknij</button><button type="button" class="glowny" data-wyloguj>Wyloguj</button></div>
@@ -299,7 +312,8 @@
     d.innerHTML = trescKonta({ nazwa: p.nazwa, program: NAZWY_PROGRAMOW[o.aplikacja] || '', role: (p.role || []).map(r => String(nazwyRol[r] || r).split(' (')[0]),   /* H29 (27.11): bez nawiasu z kontraktu, jak menu */ wyglad: motyw ? motyw.odczytaj() : 'auto',
                                komputer: naKomputerze(), czeka: k.moje || 0, cudze: Math.max(0, (k.oczekuje || 0) - (k.moje || 0)), odrzucone,
                                zOdrzuconymi: typeof o.odrzucone === 'function', pin: !ekran, instrukcja: o.instrukcja,
-                               cudzeLista: hala.cudzeZapisy ? hala.cudzeZapisy() : [] });
+                               cudzeLista: hala.cudzeZapisy ? hala.cudzeZapisy() : [],
+                               synchronizacja: opisSynchronizacji((hala.polaczenie || {}).ostatniaSynchronizacja, hala.teraz ? hala.teraz() : Date.now()) });
     // D78: „Wyślij” zapisy innej osoby (w jej imieniu — hub zapisze, kto przekazał).
     for (const b of d.querySelectorAll('[data-wyslij-cudze]')) b.addEventListener('click', async () => {
       b.disabled = true;
@@ -314,6 +328,9 @@
     });
     if (!ekran) przycisk(d.querySelector('[data-pin]'), hala, { komunikat: o.komunikat });
     if (typeof o.dodatki === 'function') o.dodatki(d.querySelector('[data-dodatki]'));
+    // Aplikacja, która w dodatkach pisze jeszcze własną „Ostatnią synchronizację” (GK Produkcja sprzed 2026-12-05) — bez powtórzenia.
+    const dod = d.querySelector('[data-dodatki]'), syn = d.querySelector('[data-synchronizacja]');
+    if (syn && dod && /Ostatnia synchronizacja/.test(dod.textContent || '')) syn.remove();
     if (global.HalaAktualizacja) global.HalaAktualizacja.wpiszWersje(d.querySelector('[data-wersja]'), o.aplikacja);
     d.querySelector('.hala-wybor').addEventListener('click', ev => {
       const b = ev.target.closest('[data-wyglad]');
@@ -553,6 +570,6 @@
   }
 
   global.HalaKonto = { aplikacjeNaTelefon, wierszeAplikacji, arkuszKodow, bezKodu, drukujKodyAplikacji, drukujKody, drukujArkusz, wczytajZXing, svgQR, zmienHaslo, ustawKonto, zaloguj, poleLogowania, przycisk, bledyHasla, trescUstawienia,
-                       bezSieci, mojeKonto, trescKonta, trescCudzych, IKONA_KONTA, powiadomienia, trescPowiadomien, ETYKIETY };
+                       bezSieci, mojeKonto, trescKonta, opisSynchronizacji, trescCudzych, IKONA_KONTA, powiadomienia, trescPowiadomien, ETYKIETY };
   if (typeof module !== 'undefined' && module.exports) module.exports = global.HalaKonto;
 })(typeof window !== 'undefined' ? window : globalThis);

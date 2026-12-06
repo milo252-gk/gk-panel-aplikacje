@@ -14,6 +14,18 @@
   const KOLORY_KATEGORII = ['var(--niebieski)', 'var(--pomarancz-ciemny)', 'var(--grafit-jasny)', 'var(--szary)'];
   const KOLOR_INNE = 'var(--ramka-mocna, #c7c7cb)';
   const skrot = (s, n) => (String(s).length > n ? `${String(s).slice(0, n - 1)}…` : String(s));
+  /* Podpis pod kolumną w najwyżej dwóch wierszach (przegląd 2026-12-05: „Lider Produ…”, „Linia 1 — Wtr…” były ucięte już po
+     kilku literach). Łamie po słowach, każdy wiersz najwyżej n znaków; skrót „…” dopiero, gdy nie mieści się w dwóch. */
+  function wierszePodpisu(s, n) {
+    const slowa = String(s === null || s === undefined ? '' : s).trim().split(/\s+/).filter(Boolean);
+    if (!slowa.length) return [''];
+    let pierwszy = slowa.shift();
+    if (pierwszy.length > n) return [skrot(pierwszy, n)].concat(slowa.length ? [skrot(slowa.join(' '), n)] : []);
+    while (slowa.length && `${pierwszy} ${slowa[0]}`.length <= n) pierwszy += ` ${slowa.shift()}`;
+    return slowa.length ? [pierwszy, skrot(slowa.join(' '), n)] : [pierwszy];
+  }
+  const podpisKolumny = (nazwa, x, y, n) => `<text x="${x}" y="${y}" text-anchor="middle" class="wykres-os">${wierszePodpisu(nazwa, n)
+    .map((w, i) => `<tspan x="${x}" dy="${i ? 13 : 0}">${esc(w)}</tspan>`).join('')}<title>${esc(nazwa)}</title></text>`;
   const procent = (a, b) => (b ? Math.round(a * 1000 / b) / 10 : 0);
 
   /* Koło (pierścień): segmenty [{ nazwa, ile, kolor }], pomija zera. opcje: { tytul, srodek (napis w środku), podpis (pod środkiem) }.
@@ -64,7 +76,7 @@
       const opis = d.opis || `${d.nazwa}: ${d.etykieta || fmt(d.wartosc)}`;
       return `<g><rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${d.kolor || 'var(--niebieski)'}"><title>${esc(opis)}</title></rect>
         <text x="${(x + w / 2).toFixed(1)}" y="${(y - 4).toFixed(1)}" text-anchor="middle" class="wykres-wartosc">${esc(d.etykieta || fmt(d.wartosc))}</text>
-        <text x="${(x + w / 2).toFixed(1)}" y="${dol + 14}" text-anchor="middle" class="wykres-os">${esc(skrot(d.nazwa, szer > 70 ? 14 : 9))}<title>${esc(d.nazwa)}</title></text></g>`;
+        ${podpisKolumny(d.nazwa, (x + w / 2).toFixed(1), dol + 14, szer > 70 ? 14 : 9)}</g>`;
     }).join('');
     const opisCaly = lista.map(d => `${d.nazwa} ${d.etykieta || fmt(d.wartosc)}`).join(', ');
     return { html: `<figure class="wykres wykres-kolumny" aria-label="${esc(`${o.tytul || 'Wykres słupkowy'}: ${opisCaly}`)}">
@@ -92,7 +104,7 @@
         return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${sz.toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${c.kolor}"><title>${esc(`${w.nazwa} — ${c.nazwa}: ${c.ile}`)}</title></rect>`;
       }).join('');
       return `<g>${kawalki}<text x="${(x + sz / 2).toFixed(1)}" y="${(y - 4).toFixed(1)}" text-anchor="middle" class="wykres-wartosc">${suma}</text>
-        <text x="${(x + sz / 2).toFixed(1)}" y="${dol + 14}" text-anchor="middle" class="wykres-os">${esc(skrot(w.nazwa, 12))}<title>${esc(w.nazwa)}</title></text></g>`;
+        ${podpisKolumny(w.nazwa, (x + sz / 2).toFixed(1), dol + 14, 12)}</g>`;
     }).join('');
     const czesci = [];
     for (const w of lista) for (const c of w.czesci) if (!czesci.some(x => x.nazwa === c.nazwa)) czesci.push(c);
@@ -114,7 +126,7 @@
     return wynik;
   }
 
-  const PanelWykresy = { kolo, kolumny, kolumnyPietrowe, kategorie, KOLORY_KATEGORII };
+  const PanelWykresy = { kolo, kolumny, kolumnyPietrowe, kategorie, wierszePodpisu, KOLORY_KATEGORII };
   global.PanelWykresy = PanelWykresy;
   if (typeof module !== 'undefined' && module.exports) module.exports = PanelWykresy;
 })(typeof window !== 'undefined' ? window : typeof globalThis !== 'undefined' ? globalThis : this);

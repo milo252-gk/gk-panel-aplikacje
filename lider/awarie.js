@@ -344,7 +344,7 @@
 
   L.wezwania.push(() => wiersze(a => a.aktywny && a.status === 'oczekuje_potwierdzenia').filter(w => w.mozePotwierdzic).map(w => ({
     klasa: 'ok', akcja: () => potwierdz(w.id),
-    html: `<b>${esc(w.maszyna)} naprawiona</b> — potwierdź, że ${rusza()} ruszyła ›` })));
+    html: `<b>${esc(w.maszyna)} naprawiona</b> — potwierdź, że ${rusza()} ruszyła${L.ik('szewron-prawo', 16)}` })));
 
   // Plakietka na zakładce „Awaria”: ile aktywnych na linii.
   L.poRysowaniu.push(() => L.plakietka('awarie', wiersze(a => a.aktywny).length));

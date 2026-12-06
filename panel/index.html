@@ -219,10 +219,22 @@
           <button type="button" class="maly" data-kal="0">Dziś</button>
           <span class="kal-widok" role="group" aria-label="Widok kalendarza">
             <button type="button" class="chip maly" data-kal-widok="miesiac" aria-pressed="true">Miesiąc</button>
+            <button type="button" class="chip maly" data-kal-widok="tydzien" aria-pressed="false">Tydzień</button>
             <button type="button" class="chip maly" data-kal-widok="agenda" aria-pressed="false">Najbliższe dni</button></span>
         </div>
+        <!-- Legenda (przegląd 2026-12-05, właściciel: „nieczytelne oznaczenia”): co znaczy liczba, kolor paska, czerwona data. -->
+        <div class="kal-legenda" id="kal-podpowiedz">
+          <span><span class="kal-licznik">3</span> zlecenia tego dnia</span>
+          <span><span class="kal-znak"></span>zapisane — serwer zleca sam</span>
+          <span><span class="kal-znak plan"></span>zaplanowane raz</span>
+          <span><span class="kal-nr-liczba kal-wzor-dzis">5</span>dziś</span>
+          <span><span class="kal-wzor-swieto">24</span>święto</span>
+          <span class="slaby tylko-mysz">Kliknij dzień: szczegóły, pomiń, zmień, dodaj.</span>
+          <span class="slaby tylko-dotyk">Dotknij dnia: szczegóły, pomiń, zmień, dodaj.</span>
+        </div>
         <div class="kal-siatka" id="kal-siatka" role="grid" aria-label="Kalendarz zleceń"></div>
-        <p class="slaby" id="kal-podpowiedz">Dotknij dnia, żeby zobaczyć, co jest w nim zaplanowane i zlecone.</p>
+        <!-- Tydzień (właściciel 2026-12-05, wariant A): 7 kolumn z pełnymi tytułami, „+ Dodaj” przy każdym dniu; telefon — dni jeden pod drugim. -->
+        <div class="kal-tydzien" id="kal-tydzien" aria-label="Tydzień zleceń" hidden></div>
         <div class="kal-agenda" id="kal-agenda" aria-live="polite" hidden></div>
       </div>
     </section>
@@ -791,6 +803,13 @@
 <dialog id="okno-dnia" class="okno okno-szerokie" aria-labelledby="t-okno-dnia">
   <form method="dialog">
     <h2 id="t-okno-dnia"></h2>
+    <!-- Przegląd 2026-12-05 (właściciel: „trudno przechodzić między dniami i coś dodać”): poprzedni/następny dzień bez zamykania
+         okna (też strzałki ← →) i nowe zapisane zlecenie od razu na ten dzień (okno zapisanego, „w dni wybrane w kalendarzu”). -->
+    <div class="dzien-nawigacja">
+      <button type="button" data-dzien-krok="-1" aria-label="Poprzedni dzień"><span class="ik" data-ikona="szewron-lewo" data-rozmiar="18"></span>Poprzedni</button>
+      <button type="button" data-dzien-krok="1" aria-label="Następny dzień">Następny<span class="ik" data-ikona="szewron-prawo" data-rozmiar="18"></span></button>
+      <button type="button" id="dzien-dodaj" class="glowny" hidden>+ Zlecenie na ten dzień</button>
+    </div>
     <div id="dzien-tresc"></div>
     <div class="przyciski"><button type="button" data-zamknij>Zamknij</button></div>
   </form>

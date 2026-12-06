@@ -47,6 +47,7 @@ h2 { font-size: 1em; margin: 16px 0 8px; }
 .tytul-ekranu { display: flex; align-items: center; gap: 12px; justify-content: space-between; }
 .tytul-ekranu h1 { margin: 4px 0; }
 .wstecz { display: inline-flex; align-items: center; min-height: var(--dotyk); text-decoration: none; color: var(--tekst-slaby); font-weight: 600; }
+.wstecz .ik { margin-right: 2px; }   /* szewron-lewo z gk-ikony.js zamiast znaku tekstowego (przegląd 2026-12-05) */
 .lista { display: flex; flex-direction: column; gap: 8px; }
 .pusto { margin: 16px 0; text-align: center; color: var(--tekst-slaby); }
 .pusto.ok { color: var(--zielony); font-weight: 600; }
@@ -61,9 +62,14 @@ h2 { font-size: 1em; margin: 16px 0 8px; }
 a.karta:active { background: var(--tlo); }
 .karta .tytul { display: block; margin: 4px 0; font-size: 1.05em; }
 .karta.alert { border-left: 8px solid var(--czerwony); }
-.karta.wycofany, .karta.zamknieta { border-left-color: var(--neutral); opacity: .8; }
+.karta.wycofany, .karta.zamknieta { border-left-color: var(--neutral); color: var(--tekst-slaby); }   /* przygaszone kolorem, nie opacity — napis zostaje czytelny (AA; przegląd 2026-12-05) */
 .archiwum { margin-top: 16px; }
-.archiwum summary { min-height: var(--dotyk); display: flex; align-items: center; cursor: pointer; font-weight: 600; color: var(--tekst-slaby); }
+.archiwum > summary { list-style: none; min-height: var(--dotyk); display: flex; align-items: center; gap: 6px; cursor: pointer; font-weight: 600; color: var(--tekst-slaby); }
+/* Szewron: summary z display:flex traci trójkąt przeglądarki — „Później (31)” wyglądało jak zwykły napis (przegląd 2026-12-05). */
+.archiwum > summary::-webkit-details-marker { display: none; }
+.archiwum > summary::before { content: ''; width: 16px; height: 16px; flex: none; background: currentColor;
+  -webkit-mask: var(--szew-prawo) center / 16px no-repeat; mask: var(--szew-prawo) center / 16px no-repeat; }
+.archiwum[open] > summary::before { -webkit-mask-image: var(--szew-dol); mask-image: var(--szew-dol); }
 
 .grupa { background: var(--karta); border: 1px solid var(--ramka); border-radius: var(--promien); padding: 4px 12px 12px; margin: 10px 0;
          box-shadow: var(--obrys-gorny), var(--cien); }
@@ -74,7 +80,11 @@ details.grupa { padding: 0 12px; }
 :root { --szew-prawo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 18l6-6-6-6'/%3E%3C/svg%3E"); --szew-dol: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); --szew-gora: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 15l-6-6-6 6'/%3E%3C/svg%3E"); }
 button[aria-label] > .ik, .usun-zdjecie .ik, .miniatura .usun .ik { margin-right: 0; }
 button.glowny.wlasny-skan { background: var(--pomarancz); border-color: var(--pomarancz); color: var(--na-pomarancz); font-weight: 800; }   /* jedyna akcja główna ekranu — ten sam pomarańcz co pływający „Skanuj” (hala.css), który tu się chowa */   /* przycisk tylko z ikoną: bez odstępu na napis */
-details.grupa > summary { min-height: var(--dotyk); display: flex; align-items: center; gap: 6px; cursor: pointer; font-weight: 600; }
+details.grupa > summary { list-style: none; min-height: var(--dotyk); display: flex; align-items: center; gap: 6px; cursor: pointer; font-weight: 600; }
+details.grupa > summary::-webkit-details-marker { display: none; }
+details.grupa > summary::before { content: ''; width: 16px; height: 16px; flex: none; background: currentColor;
+  -webkit-mask: var(--szew-prawo) center / 16px no-repeat; mask: var(--szew-prawo) center / 16px no-repeat; }
+details.grupa[open] > summary::before { -webkit-mask-image: var(--szew-dol); mask-image: var(--szew-dol); }
 
 .postep { height: 10px; border-radius: 5px; background: var(--tlo-neutralne); overflow: hidden; margin: 6px 0; }
 .postep span { display: block; height: 100%; background: var(--czerwony); transition: width .4s; }
@@ -175,7 +185,7 @@ body.kpi-ur .tylko-kpi { display: flex !important; }
 .awaria .maszyna { font-size: 1.1em; }
 .awaria .opis-awarii { font-size: .95em; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .awaria .znaczniki { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: .9em; }
-.awaria.zamknieta, .awaria.anulowana { opacity: .8; border-left-color: var(--szary); }
+.awaria.zamknieta, .awaria.anulowana { color: var(--tekst-slaby); border-left-color: var(--szary); }
 /* UI etap 3 (≤ 420 px): licznik przestoju nad tytułem, w jednym wierszu — kolumna 5.8em po lewej zabierała
    na telefonie prawie jedną trzecią karty, a nazwa maszyny i znaczniki łamały się w wąskim pasku. */
 @media (max-width: 420px) {
@@ -245,7 +255,11 @@ body.kpi-ur .tylko-kpi { display: flex !important; }
 .punkt .wynik-pomiaru { font-weight: 700; }
 .punkt.niezgodne .wynik-pomiaru { color: var(--czerwony); }
 .punkt.zgodne .wynik-pomiaru { color: var(--zielony); }
-.punkt details summary { min-height: 40px; display: flex; align-items: center; color: var(--tekst-slaby); cursor: pointer; }
+.punkt details summary { list-style: none; min-height: 40px; display: flex; align-items: center; gap: 6px; color: var(--tekst-slaby); cursor: pointer; }
+.punkt details summary::-webkit-details-marker { display: none; }
+.punkt details summary::before { content: ''; width: 16px; height: 16px; flex: none; background: currentColor;
+  -webkit-mask: var(--szew-prawo) center / 16px no-repeat; mask: var(--szew-prawo) center / 16px no-repeat; }
+.punkt details[open] summary::before { -webkit-mask-image: var(--szew-dol); mask-image: var(--szew-dol); }
 
 /* ---------------------------------------------------------------- KPI */
 

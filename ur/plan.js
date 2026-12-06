@@ -184,14 +184,14 @@
     const sl = hala.slowniki;
     const nowa = !kod || kod === 'nowa';
     const istn = nowa ? null : (sl.karty_przegladow || {})[kod];
-    if (!nowa && !istn) { el.innerHTML = '<a class="wstecz" href="#plan">‹ Przeglądy: plan</a><p class="pusto">Nie ma takiej karty.</p>'; return; }
+    if (!nowa && !istn) { el.innerHTML = `<a class="wstecz" href="#plan">${UR.ik('szewron-lewo', 18)}Przeglądy: plan</a><p class="pusto">Nie ma takiej karty.</p>`; return; }
     const kodB = nowa ? 'nowa' : kod;
     const b = await hala.brudnopis.odczytaj(kluczBrudnopisu(kodB));
     stan = b || { kod: nowa ? null : kod, nowa, nazwa: istn ? istn.nazwa : '', tryb: istn && (istn.maszyny || []).length && !istn.typ_maszyny ? 'maszyny' : 'typ',
                   typ_maszyny: istn ? (istn.typ_maszyny || '') : '', maszyny: istn ? (istn.maszyny || []).slice() : [],
                   punkty: istn ? JSON.parse(JSON.stringify(istn.punkty || [])) : [{ nazwa: '', rodzaj: 'ok_nok' }] };
     const typy = typyMaszyn(sl);
-    el.innerHTML = `<a class="wstecz" href="#plan">‹ Przeglądy: plan</a>
+    el.innerHTML = `<a class="wstecz" href="#plan">${UR.ik('szewron-lewo', 18)}Przeglądy: plan</a>
       <form class="formularz" id="edytor-karty" autocomplete="off">
         <h1>${nowa ? 'Nowa karta' : 'Karta przeglądu'}</h1>
         ${b ? '<p class="tekst-uwaga">Przywrócono niezapisane dane.</p>' : ''}

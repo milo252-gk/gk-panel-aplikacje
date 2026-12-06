@@ -1095,7 +1095,7 @@
 
   /* Zakładka „📅 Kalendarz” (Zlecenia): miesiąc — co dnia zlecą zapisane stałe (i zaplanowane na później, D47).
      Dzień: [{kod?, id?, tytul, godziny, dla, pominiety?, zaplanowane?, checklista?}]. Przeszłe dni też (to, co miało być). */
-  function kalendarzZlecen({ slowniki, pracownicy, stale, zlecenia, rok, miesiac, teraz }) {
+  function kalendarzZlecen({ slowniki, pracownicy, stale, zlecenia, rok, miesiac, teraz, roleZlecajacych }) {
     const dzis = dzienZakladu(teraz);
     const zm = zmianySl(slowniki);
     const wpisy = Object.entries((slowniki && slowniki.zlecenia_stale) || {})
@@ -1109,7 +1109,10 @@
         const dla = dlaKogoPoLudzku(s, stale, pracownicy);
         const checklista = Array.isArray(s.pozycje) && s.pozycje.length > 0;
         if (lista.length) {
-          pozycje.push({ kod, tytul: s.tytul || kod, dla, checklista, godziny: [...new Set(lista.map(w => godzina(Date.parse(w.start))))],
+          // Przegląd 2026-12-05: zapisane, którego serwer NIE zleci (autor nieaktywny albo bez roli — ta sama reguła co lista Zapisanych),
+          // kalendarz pokazywał jak każde inne. Teraz z ostrzeżeniem i bez liczenia do „N zleceń tego dnia”.
+          const nieZleca = roleZlecajacych ? autorNieZleca(s, pracownicy, roleZlecajacych) : null;
+          pozycje.push({ kod, tytul: s.tytul || kod, dla, checklista, godziny: [...new Set(lista.map(w => godzina(Date.parse(w.start))))], nieZleca,
                          start: Date.parse(lista[0].start), szczegoly: szczegolyStalego(s, lista, zm, slowniki, stale, pracownicy) });
         } else {
           const powod = powodPominiecia(s.harmonogram, c.data);
@@ -1131,7 +1134,7 @@
       pozycje.sort((a, b) => a.start - b.start || a.tytul.localeCompare(b.tytul, 'pl'));
       return Object.assign(c, { pozycje, zlecone, dzis: c.data === dzis, przeszly: c.data < dzis,
                                 swieto: H().swietaPL(+c.data.slice(0, 4))[c.data] || null,
-                                liczba: pozycje.filter(p => !p.pominiety).length });
+                                liczba: pozycje.filter(p => !p.pominiety && !p.nieZleca).length });
     });
     return { tytul: `${MIESIACE[miesiac - 1]} ${rok}`, dni };
   }
@@ -1166,13 +1169,13 @@
   /* Lista najbliższych dni (właściciel 2026-10-27: „widok przyszłych zleceń zleconych na kolejne dni”): co dnia zlecą zapisane
      stałe i co jest zaplanowane na później — od dziś na `dni` dni naprzód, tylko dni, w których coś jest. Te same reguły
      co kalendarz (jedno źródło). */
-  function agendaZlecen({ slowniki, pracownicy, stale, zlecenia, teraz, dni }) {
+  function agendaZlecen({ slowniki, pracownicy, stale, zlecenia, teraz, dni, roleZlecajacych }) {
     const dzis = dzienZakladu(teraz);
     const [r, m, d] = dzis.split('-').map(Number);
     const koniec = new Date(Date.UTC(r, m - 1, d + (dni || 14))).toISOString().slice(0, 10);
     const dniMap = new Map();
     for (let i = 0, rok = r, mies = m; i < 8; i++) {
-      const k = kalendarzZlecen({ slowniki, pracownicy, stale, zlecenia, rok, miesiac: mies, teraz });
+      const k = kalendarzZlecen({ slowniki, pracownicy, stale, zlecenia, rok, miesiac: mies, teraz, roleZlecajacych });
       for (const c of k.dni) if (c.data >= dzis && c.data <= koniec && !dniMap.has(c.data)) dniMap.set(c.data, c);
       if (`${rok}-${String(mies).padStart(2, '0')}-28` > koniec) break;
       mies++; if (mies > 12) { mies = 1; rok++; }
@@ -1181,6 +1184,48 @@
       .map(c => ({ data: c.data, dzis: c.data === dzis, swieto: c.swieto, pozycje: c.pozycje.filter(p => !p.pominiety),
                    pominiete: c.pozycje.filter(p => p.pominiety) }))
       .filter(c => c.pozycje.length);
+  }
+
+  /* Kalendarz Zleceń czytelniej (przegląd 2026-12-05; właściciel: „nieczytelne oznaczenia, trudno przechodzić między dniami”):
+     licznik z odmienionym słowem („3 zlecenia”, nie „3 zleceń”), opis dnia dla czytnika ekranu i podpowiedzi oraz sąsiedni dzień
+     dla strzałek w oknie dnia (także przez granicę miesiąca i roku). */
+  const slowoZlecen = n => odmiana(n, 'zlecenie', 'zlecenia', 'zleceń');
+  function opisDniaKalendarza(c) {
+    const dt = (new Date(`${c.data}T12:00:00Z`).getUTCDay() + 6) % 7;
+    return `${DNI_NAZWY[dt]}, ${dataDluga(`${c.data}T12:00:00Z`)}${c.dzis ? ' (dziś)' : ''}${c.swieto ? `, ${c.swieto}` : ''}: `
+      + (c.liczba ? `${c.liczba} ${slowoZlecen(c.liczba)}` : 'nic zaplanowanego');
+  }
+  function sasiedniDzien(data, krok) {
+    const [r, m, d] = String(data).split('-').map(Number);
+    return new Date(Date.UTC(r, m - 1, d + krok)).toISOString().slice(0, 10);
+  }
+
+  /* Widok „Tydzień” kalendarza (właściciel 2026-12-05, wariant A): 7 dni od poniedziałku, każdy dzień z pełnymi tytułami — te same
+     komórki co miesiąc (kalendarzZlecen — jedno źródło reguł), tylko wycięte z siatki miesiąca, w którym leży poniedziałek
+     (siatka miesiąca zawsze obejmuje cały tydzień każdego swojego dnia). Tytuł „7–13 grudnia 2026” (zakresDniPoLudzku). */
+  const MIESIACE_DOPELNIACZ = ['stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca', 'lipca', 'sierpnia', 'września',
+                               'października', 'listopada', 'grudnia'];
+  function poczatekTygodnia(data) {
+    const [r, m, d] = String(data).split('-').map(Number);
+    const przes = (new Date(Date.UTC(r, m - 1, d)).getUTCDay() + 6) % 7;
+    return new Date(Date.UTC(r, m - 1, d - przes)).toISOString().slice(0, 10);
+  }
+  /* „21–23 grudnia 2026”, „30 listopada – 6 grudnia 2026”, „29 grudnia 2026 – 4 stycznia 2027”, jeden dzień: „21 grudnia 2026”. */
+  function zakresDniPoLudzku(od, doDnia) {
+    const a = String(od).split('-').map(Number), b = String(doDnia || od).split('-').map(Number);
+    const dm = x => `${x[2]} ${MIESIACE_DOPELNIACZ[x[1] - 1]}`;
+    if (a.join() === b.join()) return `${dm(a)} ${a[0]}`;
+    if (a[0] === b[0] && a[1] === b[1]) return `${a[2]}–${b[2]} ${MIESIACE_DOPELNIACZ[a[1] - 1]} ${a[0]}`;
+    if (a[0] === b[0]) return `${dm(a)} – ${dm(b)} ${a[0]}`;
+    return `${dm(a)} ${a[0]} – ${dm(b)} ${b[0]}`;
+  }
+  function tydzienZlecen(arg) {
+    const pon = poczatekTygodnia(arg.data);
+    const nd = sasiedniDzien(pon, 6);
+    const [r, m] = pon.split('-').map(Number);
+    const k = kalendarzZlecen(Object.assign({}, arg, { rok: r, miesiac: m }));
+    const dni = k.dni.filter(c => c.data >= pon && c.data <= nd).map(c => Object.assign(c, { wMiesiacu: true }));
+    return { tytul: zakresDniPoLudzku(pon, nd), od: pon, do: nd, dni };
   }
 
   /* „dziś”, „jutro” albo „pn 05.10” — dzień zakładu względem teraz. */
@@ -2629,6 +2674,51 @@
   /* Część do pokazania: wybrana, jeśli wolno, inaczej pierwsza dostępna (kierownik bez Pracowników — od razu Checklisty). */
   const czescAdministracji = (chciana, dostepne) => ((dostepne || []).includes(chciana) ? chciana : ((dostepne || [])[0] || 'pracownicy'));
 
+  /* H1 (przegląd 2026-12-05): „Różnice zegarów” w Administracji → Ustawienia — odczyt trybu próbnego huba (GET /api/v1/admin/cienie,
+     tylko Menedżer). Przy odbiorze i zwrocie zlecenia ZMIANOWEGO (okno D88) hub porównuje godzinę telefonu z godziną serwera i przy
+     zegarze cofniętym o ponad 3 h zostawia wpis „CZAS” — niczego nie blokuje. Zestawienie było tylko pod adresem API, więc nikt go
+     nie czytał. Ta funkcja mówi po ludzku, czy liczenie godziną serwera (HALA_CZAS_SERWERA=1) zmieniłoby komuś wynik i komu.
+     Zapisy z kolejki telefonu po przerwie łączności hub i tak liczy jak dziś — liczymy je osobno. */
+  function roznicaZegarow(z, pracownicy) {
+    z = z || {};
+    const nazwy = {};
+    for (const p of pracownicy || []) if (p && p.id) nazwy[p.id] = p.nazwa;
+    const kto = id => nazwy[id] || id || '—';
+    const dni = Number(z.dni) || 7;
+    const wlaczone = !!(z.przelaczniki || {}).HALA_CZAS_SERWERA;
+    const razem = Number((z.wg_rodzaju || {}).CZAS) || 0;
+    const zKolejki = Math.min(razem, Number(((z.offline || {}).CZAS || {}).offline) || 0);
+    const zSieci = razem - zKolejki;
+    const osoby = Object.entries(z.wg_osoby || {})
+      .map(([id, r]) => ({ id, nazwa: kto(id), ile: Number((r || {}).CZAS) || 0 }))
+      .filter(o => o.ile > 0)
+      .sort((a, b) => b.ile - a.ile || String(a.nazwa).localeCompare(String(b.nazwa), 'pl'));
+    const godziny = h => `${String(Math.round(Number(h) * 10) / 10).replace('.', ',')} h`;
+    const ostatnie = (z.ostatnie || []).filter(w => w && w.rodzaj === 'CZAS').slice(0, 10).map(w => {
+      const s = w.szczegoly || {};
+      return { kiedy: `${dataKrotka(w.czas)} ${godzina(w.czas)}`, osoba: kto(w.osoba),
+        roznica: Number.isFinite(Number(s.roznica_h)) && s.roznica_h !== null ? godziny(s.roznica_h) : '—', zKolejki: !!s.offline };
+    });
+    let stan, kolor, opis;
+    if (wlaczone) {
+      stan = 'Godzina serwera'; kolor = 'ok';
+      opis = 'Odbiór i zwrot zleceń zmianowych liczą się godziną serwera. Wyjątek: zapis z telefonu, który był bez sieci — liczy się jego godzina.';
+    } else if (!razem) {
+      stan = 'Bez różnic'; kolor = 'ok';
+      opis = `Przez ostatnie ${dni} dni żaden telefon nie miał przy odbiorze zleceń zmianowych zegara cofniętego o ponad 3 godziny. `
+        + 'Liczenie godziną serwera nikomu nie zmieniłoby wyniku.';
+    } else if (!zSieci) {
+      stan = `${razem} ${odmiana(razem, 'wpis', 'wpisy', 'wpisów')} z kolejki`; kolor = 'ok';
+      opis = 'Wszystkie różnice to zapisy z telefonów, które były bez sieci. Po włączeniu godziny serwera liczyłyby się tak jak dziś.';
+    } else {
+      stan = `${razem} ${odmiana(razem, 'różnica', 'różnice', 'różnic')}`; kolor = 'uwaga';
+      opis = `${zSieci} ${odmiana(zSieci, 'raz', 'razy', 'razy')} telefon z siecią miał zegar cofnięty o ponad 3 godziny. Po włączeniu godziny serwera `
+        + 'te odbiory liczyłyby się godziną serwera, więc mogłyby wypaść po terminie.'
+        + (zKolejki ? ` Zapisy z telefonów bez sieci (${zKolejki}) liczyłyby się jak dziś.` : '');
+    }
+    return { wlaczone, razem, zSieci, zKolejki, dni, stan, kolor, opis, osoby, ostatnie };
+  }
+
   /* Dopisek pod listą, która się nie mieści (UI etap 4): samo „▼ jeszcze 1” nie mówiło, czego jeszcze i co zrobić.
      rodzaj: 'awarie' | 'jakosc'; n = ile kart jest niżej. 0 → '' (dopisek znika). */
   function napisJeszcze(n, rodzaj) {
@@ -2706,6 +2796,25 @@
         liczba: 1, nawigacja: { filtr: chip([z]), dzial: dzialNav, zlecenie: z.id } });
     }
 
+    // Zapisane (przegląd 2026-12-05, runda 2): osobna grupa — tytuł, opis, dział, „dla kogo”. Te same zasady co lista Zapisanych
+    // (W.zapisaneDlaOsoby: Prezes tylko swoje); lider UR i kierownik KJ — zapisane swojego działu i swoje (jak zlecenia wyżej).
+    // Przejście: Zlecenia → Zapisane z zaznaczonym wpisem.
+    const zapisane = ((zapisaneDlaOsoby(slowniki, ja) || {}).zlecenia_stale) || {};
+    const nazwyDz = new Map(dz.map(x => [x.kod, x.nazwa]));
+    const zapisaneTrafione = [];
+    for (const [kod, s] of Object.entries(zapisane)) {
+      if (!s) continue;
+      const dzialy = Array.isArray(s.dzialy) && s.dzialy.length ? s.dzialy : [s.dzial];
+      if (wZakresie && !dzialy.some(x => wZakresie.includes(x)) && !(mojeId && s.autor === mojeId)) continue;
+      const dla = dlaKogoPoLudzku(s, stale, pracownicy);
+      if (!pasuje(s.tytul, s.opis, kod, dla, ...dzialy.map(x => nazwyDz.get(x) || x))) continue;
+      zapisaneTrafione.push({ rodzaj: 'zapisane', id: kod, tytul: s.tytul || kod, opis: [dla, harmonogramPoLudzku(s, slowniki)].filter(Boolean).join(' · '),
+        znacznik: s.aktywny === false ? 'Wstrzymane' : ((s.harmonogram || {}).rodzaj || 'reczny') === 'reczny' ? 'Ręczne' : 'Powtarza się',
+        liczba: 1, nawigacja: { tryb: 'stale', zapisane: kod } });
+    }
+    zapisaneTrafione.sort((a, b) => a.tytul.localeCompare(b.tytul, 'pl'));
+    wynik.push(...zapisaneTrafione.slice(0, 15));
+
     // Osoby: tylko te, po których da się filtrować Zlecenia (mają rolę jakiegoś działu) — w swoim zakresie dla lidera UR i kierownika KJ.
     const rolyZakresu = wZakresie ? dz.filter(x => wZakresie.includes(x.kod)).flatMap(x => x.role || []) : null;
     const rolyDzialow = new Set(dz.flatMap(x => x.role || []));
@@ -2742,7 +2851,7 @@
     }
     return wynik.slice(0, max);
   }
-  const NAZWY_WYNIKOW = { zlecenie: 'Zlecenia', osoba: 'Osoby', maszyna: 'Maszyny', linia: 'Linie', dzial: 'Działy' };
+  const NAZWY_WYNIKOW = { zlecenie: 'Zlecenia', zapisane: 'Zapisane', osoba: 'Osoby', maszyna: 'Maszyny', linia: 'Linie', dzial: 'Działy' };
 
   /* Zakres dat „od … do …” (pola type=date, 'RRRR-MM-DD', dni czasu zakładu, oba końce włącznie). Data wiersza to z.czas =
      kiedy zlecono (czas_zlecenia; zaplanowane — kiedy zaplanowano; inaczej ostatnia zmiana) — to ta data, którą kierownik
@@ -2776,7 +2885,8 @@
      telefon czy komputer nie miesza ustawień ludzi. Wszystko, co nie pasuje (stary zapis, ręczna edycja), wraca do wartości
      pustej, żeby jeden zły zapis nie ukrył listy. */
   const KLUCZ_FILTROW = 'hala.panel.filtry.';
-  const SORTOWANIA = [['', 'Domyślnie (spóźnione na górze, potem najnowsze)'], ['najnowsze', 'najnowsze → najstarsze'], ['najstarsze', 'najstarsze → najnowsze']];
+  // Przegląd 2026-12-05 (runda 2): wszystkie opcje wielką literą, jak „Domyślnie” (w opisie filtrów — małą, w środku zdania).
+  const SORTOWANIA = [['', 'Domyślnie (spóźnione na górze, potem najnowsze)'], ['najnowsze', 'Najnowsze → najstarsze'], ['najstarsze', 'Najstarsze → najnowsze']];
   const OKRESY_DNI = [2, 7, 30, 90];
   const kluczFiltrow = idOsoby => KLUCZ_FILTROW + String(idOsoby || '');
   function filtryZPamieci(tekst) {
@@ -2805,7 +2915,7 @@
     if (x.maszyna) wynik.push(`maszyna: ${nazwa('maszyna', x.maszyna)}`);
     if (x.od || x.doDnia) wynik.push(`daty: ${[x.od ? `od ${x.od}` : '', x.doDnia ? `do ${x.doDnia}` : ''].filter(Boolean).join(' ')}`);
     if (x.spoznione) wynik.push('tylko spóźnione');
-    if (x.sort) wynik.push(`kolejność: ${(SORTOWANIA.find(([k]) => k === x.sort) || [0, x.sort])[1]}`);
+    if (x.sort) wynik.push(`kolejność: ${String((SORTOWANIA.find(([k]) => k === x.sort) || [0, x.sort])[1]).replace(/^./, z => z.toLowerCase())}`);
     return wynik;
   }
   /* Czy filtry różnią się od stanu wyjściowego (u lidera UR i kierownika KJ wyjściowy dział to „mój dział i moje”). Okres to nie
@@ -3593,8 +3703,26 @@
       nadNocne: d.nad_nocne_min ? rcpCzas(d.nad_nocne_min) : '', nocne: d.godziny_nocne_min ? rcpCzas(d.godziny_nocne_min) : '',
       uwagi: (d.anomalie || []).map(rcpUwaga), status: rcpStatus(d), spoznienie: d.spoznienie_min > 0 ? d.spoznienie_min : 0,
       zmiana: d.zmiana_wynik || d.zmiana || '', zatwierdzil: d.zatwierdzono ? d.zatwierdzono.kto : '',
+      // R9 (właściciel 5.12): przy „Brak odbić w grafiku” serwer opisuje wejście po północy następnego dnia (zmiana III) — sam opis, daty bez zmian.
+      poPolnocy: (d.po_polnocy && d.po_polnocy.opis) || '',
       odbicia: (d.odbicia || []).slice().sort((a, b) => String(a.czas).localeCompare(String(b.czas))),
     })).sort((a, b) => b.dzien.localeCompare(a.dzien) || a.nazwa.localeCompare(b.nazwa, 'pl'));
+  }
+  /* Co pokazać przy wierszu dnia (przegląd 5.12, R5 — decyzja właściciela): nikt nie zatwierdza ani nie poprawia WŁASNEGO czasu pracy
+     (serwer i tak odmawia 403), więc przy własnym wierszu zalogowanej osoby nie ma Zatwierdź / Wycofaj / korekty / Anuluj odbicie,
+     tylko napis, kto to robi. Cudze wiersze jak dotąd; Prezes (podgląd) bez przycisków i bez napisu. `w` — wiersz z rcpWiersze. */
+  const RCP_WLASNY_CZAS = 'Twój czas zatwierdza Kierownik zakładu albo Menedżer.';
+  function rcpAkcjeDnia(w, opcje) {
+    const { ja, podglad } = opcje || {};
+    const nic = { wlasny: false, napis: '', zatwierdz: '', glowny: false, wycofaj: false, korekta: false, anuluj: false, zablokowany: false };
+    if (podglad) return nic;
+    if (ja && w.pracownik === ja) return Object.assign(nic, { wlasny: true, napis: RCP_WLASNY_CZAS });
+    const zat = w.status === 'zatwierdzony', wPracy = w.status === 'w_pracy';
+    const uwagi = (w.uwagi || []).length > 0;
+    return Object.assign(nic, {
+      wycofaj: zat, korekta: !zat, anuluj: !zat, zablokowany: zat,
+      zatwierdz: zat || wPracy || !(w.odbicia || []).length ? '' : (uwagi ? 'Zatwierdź mimo uwag' : 'Zatwierdź'), glowny: !uwagi,
+    });
   }
   /* Własne godziny pracy osoby (właściciel 2026-11-30): {od: '07:00', do: '15:00'} → „7:00–15:00”; brak → ''. */
   function rcpGodzinyOpis(g) {
@@ -3614,11 +3742,11 @@
     return { od: dzienZakladu(ms - 6 * 86400000), do: dzienZakladu(ms) };
   }
 
-  const PanelWidok = { ktoPracowal, rcpCzas, rcpUwaga, RCP_FILTRY, rcpWiersze, rcpLiczby, rcpOkres, rcpPrzedzialy, rcpGodzinyOpis, rcpGodzinyLista, CZYNNOSCI_POZYCJI, GOTOWE_CZYNNOSCI, podpowiedziCzynnosci, gotowaCzynnosc, checklistaDoFormularza, pozycjaZZapisanego, zmianyPowiazane, zastosujPowiazane, nazwaPorownawcza, checklistaTeraz, wieluAdresatow, zleceniaTeraz, RODZAJE_ZADAN, nazwaRodzaju, rodzajZlecenia, polaczZadania, listaProb, postepZlecenia, maszynyPostepZlecenia, maszynyPostepPozycji, szczegolyPozycji, zadaniaDoChecklisty, nazwaPracownika, filtrujZlecenia, zleceniaWedlugFiltrow, zakresDat, sortujWgDaty, kluczFiltrow, filtryZPamieci, filtryDoPamieci, opisFiltrow, filtryAktywne, SORTOWANIA, OKRESY_DNI, naZmiane, zleceniaNaZmiane, statystykiOsob, urlopyLista, urlopZFormularza, osobyDoUrlopow, zgloszeniaLista, zlecenieZeZgloszenia, bhpLista, zlecenieZBhp,
-                       pilneBezUkrytych, checklistaZFormularza, dzienZakladu, napisJeszcze, procent, czesciAdministracji, czescAdministracji, DRZWI_TELEFONU, osobyDoZlecenia, zapisaneDlaOsoby, moznaZmieniacZapisane, obchody, obchodyMistrza, obchodyDzialow, obchodyKarty, DZIALY_OBCHODOW, bezKopiiLiniiMistrza, przyjecieListy, pilneOdZespolu, stanKafelkaCzerwony, DZIALY_NOWEJ_CHECKLISTY, awarie, incydenty, raporty, zmianyBezRaportu, pasekPolaczenia, opisUrzadzen, autorNieZleca, staleAutora, ostrzezenieAutora,
+  const PanelWidok = { ktoPracowal, rcpCzas, rcpUwaga, RCP_FILTRY, rcpWiersze, rcpAkcjeDnia, RCP_WLASNY_CZAS,rcpLiczby, rcpOkres, rcpPrzedzialy, rcpGodzinyOpis, rcpGodzinyLista, CZYNNOSCI_POZYCJI, GOTOWE_CZYNNOSCI, podpowiedziCzynnosci, gotowaCzynnosc, checklistaDoFormularza, pozycjaZZapisanego, zmianyPowiazane, zastosujPowiazane, nazwaPorownawcza, checklistaTeraz, wieluAdresatow, zleceniaTeraz, RODZAJE_ZADAN, nazwaRodzaju, rodzajZlecenia, polaczZadania, listaProb, postepZlecenia, maszynyPostepZlecenia, maszynyPostepPozycji, szczegolyPozycji, zadaniaDoChecklisty, nazwaPracownika, filtrujZlecenia, zleceniaWedlugFiltrow, zakresDat, sortujWgDaty, kluczFiltrow, filtryZPamieci, filtryDoPamieci, opisFiltrow, filtryAktywne, SORTOWANIA, OKRESY_DNI, naZmiane, zleceniaNaZmiane, statystykiOsob, urlopyLista, urlopZFormularza, osobyDoUrlopow, zgloszeniaLista, zlecenieZeZgloszenia, bhpLista, zlecenieZBhp,
+                       pilneBezUkrytych, checklistaZFormularza, dzienZakladu, napisJeszcze, procent, czesciAdministracji, czescAdministracji, roznicaZegarow, DRZWI_TELEFONU, osobyDoZlecenia, zapisaneDlaOsoby, moznaZmieniacZapisane, obchody, obchodyMistrza, obchodyDzialow, obchodyKarty, DZIALY_OBCHODOW, bezKopiiLiniiMistrza, przyjecieListy, pilneOdZespolu, stanKafelkaCzerwony, DZIALY_NOWEJ_CHECKLISTY, awarie, incydenty, raporty, zmianyBezRaportu, pasekPolaczenia, opisUrzadzen, autorNieZleca, staleAutora, ostrzezenieAutora,
                        pokrycieDoby, uzyciaZmian, ZAKRESY_USTAWIEN, ustawieniaZFormularza, wynikZapisu, opisBiezacejZmiany, godzina, dataKrotka, opisZmiany, licznik, noweAlarmy,
                        dlaKogoPoLudzku, adresaciPoLudzku, kierownicyStalego, czasZPola, uprawnienia, agendaZlecen, automatDlaStalego, juzZleconeNaZmianie, zlecenieEdytowane, zdjeciaEdycji, pozycjeDlaInstancji, wzorzecZInstancji, instancjeWzorca, pozycjeZFormularza, siatkaMiesiaca, podgladKalendarza, przelaczDzien, najblizszeWystapienia,
-                       zmianyDniZMacierzy, obslugujeZmianyWgDni, obslugujeWymogRcp, pozycjeZTekstu, pominDzisiajAkcja, doDodaniaSoboty, duplikatStalego, kalendarzZlecen, powodPominiecia, ktoryDzienPoLudzku, MIESIACE, komunikatUciecia, logowania,
+                       zmianyDniZMacierzy, obslugujeZmianyWgDni, obslugujeWymogRcp, pozycjeZTekstu, pominDzisiajAkcja, doDodaniaSoboty, duplikatStalego, kalendarzZlecen, slowoZlecen, opisDniaKalendarza, sasiedniDzien, tydzienZlecen, poczatekTygodnia, zakresDniPoLudzku, powodPominiecia, ktoryDzienPoLudzku, MIESIACE, komunikatUciecia, logowania,
                        zlecenia, odbiorObchodu, pozycjeObchodu, pozycjaPasujeDoFiltru, FILTRY_POZYCJI, zmianaWKarencji, zmianaKarty, czyZamknacPoOdbiorze, kafelki, DNI_NAZWY, dniPoLudzku, harmonogramPoLudzku, nastepneWystapienie, zleceniaStale, stalyZFormularza, ZESTAW_STARTOWY, brakujaceZestawu, LINIA_KAZDA,
                        stalyDoFormularza, stalyZZlecenia, terminTeraz, wczytacPonownie, raz, przyWysylce, PONOW_PO_BLEDZIE_MS, zlecenieZeStalego, poleCzasu, loginZNazwy, pracownicyAdmin, nazwaRoliKrotka, pracownikZFormularza, stanHasla, bladHasla, pozycjaZFormularza, LINIA_HALI, wieleLinii, liniaDomyslna, grupyRol, biuroTransportu, polaczenieGK, programyNaPages, dostepZTelefonow, aktualizacjaSerwera, logowanieZInternetu, dostepZFormularza, kopieZFormularza, stanKopii, alarmyAdmina, chipyZlecen, wiecejOpcjiZlecenia,
                        planDoFormularza, planZeStanu, planZmianZapisy, skutkiPlanu, zmianyZFormularza, oknoWskaznikow, wskazniki, zakresZPamieci, planZFormularza, terminPoZFormularza, terminAktywacji, opisTerminuPlanu, dataDluga, startPierwszejZmiany, minutyZTekstu, godzinaPozycji,

@@ -71,20 +71,22 @@
   function wierszDnia(w) {
     const otwarty = S.otwarte.has(w.klucz);
     const zat = w.status === 'zatwierdzony', wPracy = w.status === 'w_pracy';
+    // Przegląd 5.12 (R5): własny wiersz zalogowanej osoby bez Zatwierdź/Wycofaj/korekty/Anuluj — tylko napis (W.rcpAkcjeDnia).
+    const a = W.rcpAkcjeDnia(w, { ja: hala.pracownik && hala.pracownik.id, podglad: podglad() });
     const nad = [w.ponadNorme && `ponad 8 h: ${w.ponadNorme}`, w.wDzienWolny && `${w.dzienWolny || 'dzień wolny'}: ${w.wDzienWolny}`, w.nocne && `nocne: ${w.nocne}`]
       .filter(Boolean).map(t => `<span>${esc(t)}</span>`).join('');
     const odbicia = w.odbicia.map(o => `<li>${esc(W.godzina(o.czas))} — ${esc(nazwaRodzaju(o.rodzaj))}
         <span class="slaby">${o.zrodlo === 'korekta' ? `· ręcznie: ${esc(o.powod || '')}` : '· terminal'}</span>
-        ${zat || !o.id || podglad() ? '' : `<button type="button" class="maly" data-akcja="anuluj" data-odbicie="${esc(o.id)}">Anuluj odbicie</button>`}</li>`).join('');
+        ${!a.anuluj || !o.id ? '' : `<button type="button" class="maly" data-akcja="anuluj" data-odbicie="${esc(o.id)}">Anuluj odbicie</button>`}</li>`).join('');
     return `<article class="zlecenie rcp-dzien" data-klucz="${esc(w.klucz)}" data-pracownik="${esc(w.pracownik)}" data-dzien="${esc(w.dzien)}">
       <div class="opis">
         <div class="tytul"><b>${esc(w.nazwa)}</b> <span class="slaby">${esc(w.dzienOpis)}</span></div>
         <div class="szczegoly"><span>${esc(w.godziny || '—')}</span><span><b>${esc(w.czas)}</b></span>${nad}
-          ${zat ? znacznik(`Zatwierdzone (${w.zatwierdzil})`, 'ok') : ''}${w.zmiana ? znacznik('Zmiana ' + w.zmiana) : ''}${w.spoznienie ? znacznik(`Spóźnienie ${w.spoznienie} min`, 'uwaga') : ''}${wPracy ? znacznik('W pracy', 'uwaga') : ''}${w.uwagi.map(u => znacznik(u, 'uwaga')).join('')}</div>
+          ${zat ? znacznik(`Zatwierdzone (${w.zatwierdzil})`, 'ok') : ''}${w.zmiana ? znacznik('Zmiana ' + w.zmiana) : ''}${w.spoznienie ? znacznik(`Spóźnienie ${w.spoznienie} min`, 'uwaga') : ''}${wPracy ? znacznik('W pracy', 'uwaga') : ''}${w.uwagi.map(u => znacznik(u, 'uwaga')).join('')}${w.poPolnocy ? `<span class="slaby">${esc(w.poPolnocy)}</span>` : ''}</div>
         ${sprawdzone(w)}
         ${otwarty ? `<div class="rcp-popraw">
           <ul class="rcp-odbicia">${odbicia}</ul>
-          ${podglad() ? '' : zat ? '<p class="slaby">Dzień jest zatwierdzony — najpierw wycofaj zatwierdzenie, żeby go poprawić.</p>' : `<form class="rcp-korekta" autocomplete="off">
+          ${a.zablokowany ? '<p class="slaby">Dzień jest zatwierdzony — najpierw wycofaj zatwierdzenie, żeby go poprawić.</p>' : !a.korekta ? '' : `<form class="rcp-korekta" autocomplete="off">
             <label>Brakujące odbicie<select name="rodzaj"><option value="wyjscie">Wyjście</option><option value="wejscie">Wejście</option></select></label>
             <label>Kiedy<input name="czas" type="datetime-local" required></label>
             <label>Powód<input name="powod" maxlength="300" required placeholder="np. zapomniał odbić"></label>
@@ -93,8 +95,9 @@
         </div>` : ''}
       </div>
       <div class="akcje">
-        ${podglad() ? '' : zat ? '<button type="button" class="maly" data-akcja="wycofaj">Wycofaj</button>'
-              : (wPracy || !w.odbicia.length) ? '' : `<button type="button" class="${w.uwagi.length ? 'maly' : 'glowny maly'}" data-akcja="zatwierdz">${w.uwagi.length ? 'Zatwierdź mimo uwag' : 'Zatwierdź'}</button>`}
+        ${a.napis ? `<span class="slaby rcp-wlasny">${esc(a.napis)}</span>` : ''}
+        ${a.wycofaj ? '<button type="button" class="maly" data-akcja="wycofaj">Wycofaj</button>' : ''}
+        ${a.zatwierdz ? `<button type="button" class="${a.glowny ? 'glowny maly' : 'maly'}" data-akcja="zatwierdz">${esc(a.zatwierdz)}</button>` : ''}
         <button type="button" class="maly" data-akcja="popraw" aria-expanded="${otwarty}">${otwarty ? 'Zwiń' : 'Odbicia'}</button>
       </div></article>`;
   }

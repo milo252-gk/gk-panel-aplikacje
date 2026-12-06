@@ -47,6 +47,8 @@ h2 { font-size: 1em; margin: 16px 0 8px; }
 .tytul-ekranu { display: flex; align-items: center; gap: 12px; justify-content: space-between; }
 .tytul-ekranu h1 { margin: 4px 0; }
 .wstecz { display: inline-flex; align-items: center; min-height: var(--dotyk); text-decoration: none; color: var(--tekst-slaby); font-weight: 600; }
+.wstecz .ik { margin-right: 2px; }   /* szewron-lewo z gk-ikony.js zamiast znaku tekstowego (przegląd 2026-12-05) */
+.wstecz.dalej .ik { margin: 0 0 0 4px; }   /* szewron-prawo za napisem „Aktywne z wcześniejszych zmian: N” */
 .lista { display: flex; flex-direction: column; gap: 8px; }
 .pusto { margin: 16px 0; text-align: center; color: var(--tekst-slaby); }
 .pusto.ok { color: var(--zielony); font-weight: 600; }
@@ -64,9 +66,14 @@ a.karta:active { background: var(--tlo); }
 .karta.alert { border-left: 8px solid var(--czerwony); }
 .karta.partia { border-left: 8px solid var(--czerwony); }
 .karta.reklamacja { border-left: 8px solid var(--zolty); }
-.karta.wycofany, .karta.zwolniona, .karta.zamknieta { border-left-color: var(--neutral); opacity: .8; }
+.karta.wycofany, .karta.zwolniona, .karta.zamknieta { border-left-color: var(--neutral); color: var(--tekst-slaby); }   /* przygaszone kolorem, nie opacity — napis zostaje czytelny (AA; przegląd 2026-12-05) */
 .archiwum { margin-top: 16px; }
-.archiwum summary { min-height: var(--dotyk); display: flex; align-items: center; cursor: pointer; font-weight: 600; color: var(--tekst-slaby); }
+.archiwum > summary { list-style: none; min-height: var(--dotyk); display: flex; align-items: center; gap: 6px; cursor: pointer; font-weight: 600; color: var(--tekst-slaby); }
+/* Szewron: summary z display:flex traci trójkąt przeglądarki — „Wycofane i wygasłe (N)” wyglądało jak zwykły napis (przegląd 2026-12-05). */
+.archiwum > summary::-webkit-details-marker { display: none; }
+.archiwum > summary::before { content: ''; width: 16px; height: 16px; flex: none; background: currentColor;
+  -webkit-mask: var(--szew-prawo) center / 16px no-repeat; mask: var(--szew-prawo) center / 16px no-repeat; }
+.archiwum[open] > summary::before { -webkit-mask-image: var(--szew-dol); mask-image: var(--szew-dol); }
 
 .grupa { background: var(--karta); border: 1px solid var(--ramka); border-radius: var(--promien); padding: 4px 12px 12px; margin: 10px 0;
          box-shadow: var(--obrys-gorny), var(--cien); }
@@ -198,6 +205,8 @@ pre { white-space: pre-wrap; font-size: .85em; background: var(--tlo); padding: 
 /* ---------------------------------------------------------------- plan */
 
 .licznik-planu { font-size: 1.5em; font-weight: 800; font-variant-numeric: tabular-nums; }
+/* P8b: licznik zostaje przy tytule, „+ Próba” po prawej. */
+.tytul-ekranu .licznik-planu:not(:last-child) { margin-right: auto; }
 .stanowisko { display: flex; align-items: center; gap: 10px; min-height: var(--dotyk); text-decoration: none; border-top: 1px solid var(--ramka); padding: 4px 0; }
 .stanowisko .nazwa { flex: 1; min-width: 0; }
 .stanowisko .stan { font-weight: 700; font-size: 13px; font-variant-numeric: tabular-nums; padding: 4px 9px; border-radius: 999px; color: var(--czerwony); background: var(--czerwony-tlo); }

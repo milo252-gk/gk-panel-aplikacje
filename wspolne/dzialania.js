@@ -792,7 +792,10 @@
       doc.body.appendChild(b);
     }
     const pokaz = () => { b.hidden = !hala.zalogowany(); };
-    hala.na('sesja', pokaz);
+    // Przegląd 2026-12-05 (W1): przycisk powstaje przed hala.start(), a sesja przywrócona z pamięci nie wysyła „sesja” — przycisk
+    // zostawał schowany do ponownego logowania. start() zawsze liczy kolejkę („kolejka”), potem łączy się z serwerem („polaczenie”),
+    // więc widoczność sprawdzamy też wtedy. Obejścia w aplikacjach (pokaż po start()) są teraz zbędne, ale nie szkodzą.
+    for (const zd of ['sesja', 'kolejka', 'polaczenie']) hala.na(zd, pokaz);
     pokaz();
     b.onclick = () => {
       if (!hala.zalogowany()) { pokaz(); return; }

@@ -43,6 +43,7 @@
     const punkty = new Map(window.PanelEtykiety.punktySkanu(d.slowniki).filter(p => p.zrodlo === 'zapisane').map(p => [p.kod, p]));
     $('kody-punktow').hidden = !punkty.size;
     $('kody-punktow').innerHTML = `${P.ik('drukuj')}Kody QR punktów (${window.PanelEtykiety.etykietyElementow([...punkty.values()]).length})`;
+    // Przegląd 2026-12-05: linia obok znacznika „dla kogo” tylko, gdy znacznik jej jeszcze nie mówi (było „… · każda linia osobno  każda linia osobno”).
     $('lista-stalych').innerHTML = lista.map(s => `
       <article class="staly ${s.aktywny ? '' : 'wstrzymany'}" data-kod="${esc(s.kod)}">
         <div class="opis">
@@ -52,7 +53,7 @@
             <span class="znacznik ${s.aktywny ? 'ok' : ''}">${!s.aktywny ? 'Wstrzymane' : s.reczny ? 'Ręczne' : 'Powtarza się'}</span>
             ${s.pilne ? '<span class="znacznik alarm">Pilne</span>' : ''}
             <span class="znacznik neutral">${esc(s.dla || s.dzialNazwa)}</span>
-            ${s.liniaNazwa ? `<span>${esc(s.liniaNazwa)}</span>` : ''}${s.maszyna ? `<span>· ${esc(s.maszyna)}</span>` : ''}
+            ${s.liniaNazwa && !String(s.dla || '').includes(s.liniaNazwa) ? `<span>${esc(s.liniaNazwa)}</span>` : ''}${s.maszyna ? `<span>· ${esc(s.maszyna)}</span>` : ''}
 
           </div>
           <div class="slaby">${esc(s.harmonogram)}</div>
@@ -93,6 +94,9 @@
   const f = $('formularz-stalego');
   let edytowanyKod = null;
   let poZapisie = null;                      // D55: zgłoszenie → zlecenie stałe (Panel.widoki.zgloszenia)
+  // Przegląd 2026-12-05: okno otwarte z Kalendarza zleceń („Zmień”, „+ Zlecenie na ten dzień”) wraca po zapisie do Kalendarza,
+  // nie do listy Zapisanych — kierownik widzi od razu dzień, który zmieniał.
+  let powrotTryb = null;
   // D71: stan kalendarza okna — dni wybrane („w dni wybrane w kalendarzu”), pominięte dni i oglądany miesiąc.
   const kal = { daty: [], pomin: [], rok: 0, miesiac: 0 };
   // Przełącznik „Różne zmiany w różne dni”: macierz { dzień: [zmiany] } zamiast jednej listy zmian dla wszystkich dni.
@@ -216,9 +220,13 @@
       + pk.dni.map(c => `<button type="button" class="kal-dzien-m${c.wMiesiacu ? '' : ' poza'}${c.jest ? ' jest' : ''}${c.pominiety ? ' pominiety' : ''}${c.swieto ? ' swieto' : ''}${c.dzis ? ' dzis' : ''}${c.przeszly ? ' przeszly' : ''}"
           data-data="${c.data}" aria-pressed="${c.jest}" title="${esc(c.pominiety ? `${c.data}: ${c.pominiety}` : c.swieto ? `${c.data}: ${c.swieto}` : c.data)}">${c.dzien}</button>`).join('');
     const r = f.rodzaj.value;
+    // Myszą się klika, palcem dotyka — ten sam podział co legenda kalendarza i GK Trasy (przegląd 2026-12-05).
+    const dotyk = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
     $('stale-kal-opis').textContent = r === 'reczny' ? 'Ręczne zlecasz sam — kalendarz nie dotyczy.'
-      : r === 'daty' ? 'Dotknij dni, w które ma być zlecenie (dotknij jeszcze raz, żeby zabrać).'
-        : 'Dotknij dnia, żeby go pominąć (np. przestój) — dotknij jeszcze raz, żeby przywrócić.';
+      : r === 'daty' ? (dotyk ? 'Dotknij dni, w które ma być zlecenie (dotknij jeszcze raz, żeby zabrać).'
+        : 'Kliknij dni, w które ma być zlecenie (kliknij jeszcze raz, żeby zabrać).')
+        : dotyk ? 'Dotknij dnia, żeby go pominąć (np. przestój) — dotknij jeszcze raz, żeby przywrócić.'
+          : 'Kliknij dzień, żeby go pominąć (np. przestój) — kliknij jeszcze raz, żeby przywrócić.';
     $('stale-kalendarz').classList.toggle('wylaczony', r === 'reczny');
   }
 
@@ -348,8 +356,9 @@
     kal.rok = +m[1]; kal.miesiac = +m[2];
   }
 
-  function otworz(wartosci, kod, tytulOkna, poZapisieFn, inst) {
+  function otworz(wartosci, kod, tytulOkna, poZapisieFn, inst, powrot) {
     P.podpowiedziCzynnosci();
+    powrotTryb = powrot || null;
     edytowanyKod = kod || null;
     instancja = inst || null;
     poZapisie = poZapisieFn || null;
@@ -639,7 +648,7 @@
         : 'Zapisano — serwer sam zleci je według harmonogramu') + (trwajace.ile ? ` · poprawione też trwające: ${trwajace.ile}` : '') + (wspolne.ile ? ` · ta sama pozycja poprawiona też w ${wspolne.ile} zapisanych` : '')
         + (wspolne.bledy.length ? `. Nie udało się poprawić powiązanych: ${wspolne.bledy.join('; ')}` : '')
         + (trwajace.bledy.length ? `. Nie udało się poprawić trwających: ${trwajace.bledy.join('; ')}` : ''), trwajace.bledy.length ? 'uwaga' : 'ok');
-      P.pokazZlecenia(null, 'stale');
+      P.pokazZlecenia(null, powrotTryb || 'stale');
     } catch (e) { blad.textContent = P.komunikatBledu(e); blad.hidden = false; }
   });
 
@@ -751,10 +760,10 @@
     aktywny: true, pozycje: [{ godzina: '0:30' }, {}] }, null, 'Nowa checklista'));
 
   /* D71: „Zmień” z kalendarza Zleceń — to samo okno co na liście (checklista — swoje). */
-  function otworzKod(kod) {
+  function otworzKod(kod, powrot) {
     const s = ((hala.slowniki || {}).zlecenia_stale || {})[kod];
     if (!s) return;
-    otworz(W.stalyDoFormularza(s), kod);
+    otworz(W.stalyDoFormularza(s), kod, undefined, undefined, undefined, powrot);
   }
 
   /* Trwające zlecenie albo checklista do poprawienia (Zlecenia → ✎ Zmień): to samo okno bez harmonogramu i adresatów;
@@ -836,5 +845,5 @@
 
 
   P.widoki.stale = { rysuj, zZlecenia, otworzKod, otworzInstancje, otworz: (wartosci, kod, tytul, fn) => otworz(wartosci, kod, tytul, fn),
-                     otworzZ: (wartosci, tytul, fn) => otworz(wartosci, null, tytul, fn) };
+                     otworzZ: (wartosci, tytul, fn, powrot) => otworz(wartosci, null, tytul, fn, undefined, powrot) };
 })();

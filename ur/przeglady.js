@@ -148,7 +148,7 @@
   function rysujKarte(el, id) {
     const p = hala.obiekt('przeglad', id);
     if (!p) {
-      el.innerHTML = `<a class="wstecz" href="#przeglady">‹ Przeglądy</a><p class="pusto">Nie ma takiego przeglądu na tym urządzeniu. Wróć do listy.</p>`;
+      el.innerHTML = `<a class="wstecz" href="#przeglady">${UR.ik('szewron-lewo', 18)}Przeglądy</a><p class="pusto">Nie ma takiego przeglądu na tym urządzeniu. Wróć do listy.</p>`;
       return;
     }
     const k = UR.kontekst();
@@ -165,7 +165,7 @@
     if ((p.status === 'zaplanowany' || p.status === 'w_trakcie') && UR.mozna('przeglad.anulowany') && W.dozwolonyZ(hala.kontrakt, 'przeglad.anulowany', p.status))
       akcje += '<button type="button" class="szeroki" id="anuluj" style="margin-top:10px">Usuń z planu</button>';
     el.innerHTML = `
-      <a class="wstecz" href="#przeglady">‹ Przeglądy</a>
+      <a class="wstecz" href="#przeglady">${UR.ik('szewron-lewo', 18)}Przeglądy</a>
       <section class="karta przeglad ${esc(w.stan.kod)}">
         <div class="wiersz"><span class="znacznik ${esc(w.stan.klasa)}">${esc(w.stan.nazwa)}</span><span class="slaby">${esc(w.numer)}</span></div>
         <h1>${esc(w.maszynaNazwa)} <span class="slaby">${esc(w.maszyna)}</span></h1>
@@ -384,7 +384,7 @@
       const k = UR.kontekst();
       const lista = W.listaLicznikow({ slowniki: hala.slowniki, liczniki: hala.obiekty('licznik_maszyny'), teraz: k.teraz });
       const moge = UR.mozna('maszyna.licznik');
-      el.innerHTML = `<a class="wstecz" href="#wiecej">‹ Więcej</a><h1>Liczniki maszyn</h1>
+      el.innerHTML = `<a class="wstecz" href="#wiecej">${UR.ik('szewron-lewo', 18)}Więcej</a><h1>Liczniki maszyn</h1>
         <p class="slaby">${moge ? 'Dotknij maszyny i wpisz odczyt z jej licznika (motogodziny, cykle).' : 'Odczyty z liczników maszyn (motogodziny, cykle).'} Z odczytów plan liczy przeglądy „co N motogodzin”.</p>
         <div class="lista">${lista.map(m => `<button type="button" class="karta" data-licznik="${esc(m.kod)}" ${moge ? "" : "disabled"}>
           <b>${esc(m.nazwa)}</b> <span class="slaby">${esc(m.kod)}${W.wieleLinii(hala.slowniki) ? ` · ${esc(m.liniaNazwa)}` : ''}</span><br>

@@ -29,6 +29,7 @@
     czytaj(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     zapisz(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* bez pamięci też działa */ } },
   };
+  Panel.pamiec = pamiec;            // kalendarz.js: wybrany widok (Miesiąc / Tydzień / Najbliższe dni) na osobę
 
   // ------------------------------------------------------------ komunikaty (toast jak w GK Trasy i pozostałych aplikacjach)
 
@@ -867,13 +868,13 @@
   function rysujWynikiSzukania(fraza, lista) {
     const { d, wiersze } = wierszeDoSzukania();
     szukajWyniki = W.szukaj({ fraza, zlecenia: wiersze, slowniki: d.slowniki, pracownicy: d.pracownicy, stale: d.stale, ja: hala.pracownik });
-    if (!fraza.trim()) { lista.innerHTML = '<p class="slaby">Wpisz numer zlecenia (ZL-…), tytuł, osobę, maszynę, linię albo dział.</p>'; return; }
+    if (!fraza.trim()) { lista.innerHTML = '<p class="slaby">Wpisz numer zlecenia (ZL-…), tytuł, zapisane, osobę, maszynę, linię albo dział.</p>'; return; }
     if (!szukajWyniki.length) { lista.innerHTML = `<p class="pusto">${zaKrotkaFraza(fraza) ? 'Wpisz co najmniej 2 znaki.' : 'Nic nie znaleziono. Sprawdź pisownię albo wpisz numer zlecenia.'}</p>`; return; }
     let rodzaj = '';
     lista.innerHTML = szukajWyniki.map((w, i) => {
       const naglowek = w.rodzaj !== rodzaj ? `<h3 class="szukaj-grupa">${esc(W.NAZWY_WYNIKOW[w.rodzaj])}</h3>` : '';
       rodzaj = w.rodzaj;
-      const znacznik = w.rodzaj !== 'zlecenie' ? `<span class="znacznik neutral">${w.liczba} ${w.liczba === 1 ? 'zlecenie' : 'zleceń'}</span>` : (w.znacznik ? `<span class="znacznik neutral">${esc(w.znacznik)}</span>` : '');
+      const znacznik = w.rodzaj !== 'zlecenie' && w.rodzaj !== 'zapisane' ? `<span class="znacznik neutral">${w.liczba} ${w.liczba === 1 ? 'zlecenie' : 'zleceń'}</span>` : (w.znacznik ? `<span class="znacznik neutral">${esc(w.znacznik)}</span>` : '');
       return `${naglowek}<button type="button" class="szukaj-wynik" data-n="${i}"><span class="szukaj-tekst"><b>${esc(w.tytul)}</b>${w.opis ? `<span class="slaby">${esc(w.opis)}</span>` : ''}</span>${znacznik}</button>`;
     }).join('');
   }
@@ -907,6 +908,8 @@
     const n = w.nawigacja || {};
     const o = document.getElementById('okno-szukaj');
     if (o && o.open) o.close();
+    // Zapisane (runda 2 przeglądu 2026-12-05): Zlecenia → Zapisane, wpis zaznaczony i przewinięty na ekran (filtry Zleceń bez zmian).
+    if (n.tryb === 'stale') { zaznaczZapisane = n.zapisane || null; Panel.pokazZlecenia(null, 'stale', '', true); return; }
     // Skrót: czyste filtry (osoba / maszyna / linia / dział z wyniku), bez zapisu do pamięci — patrz komentarz wyżej.
     Object.assign(filtry, { dzial: n.dzial || '', osoba: n.osoba || '', rodzaj: '', status: '', linia: n.linia || '', maszyna: n.maszyna || '',
                             od: '', doDnia: '', spoznione: false });
@@ -917,6 +920,16 @@
     if ((n.filtr === 'zamkniete' || n.filtr === 'przepadlo') && okresDni() > 2) { probaStarszych = okresDni(); wczytajStarsze(okresDni()); }
   }
   /* Po narysowaniu listy Zleceń: zlecenie wybrane w „Szukaj” dostaje ramkę i przewija się na ekran (raz). */
+  let zaznaczZapisane = null;
+  function zaznaczZnalezioneZapisane() {
+    if (!zaznaczZapisane) return;
+    const el = $('lista-stalych').querySelector(`[data-kod="${CSS.escape(zaznaczZapisane)}"]`);
+    if (!el) return;
+    zaznaczZapisane = null;
+    el.classList.add('znalezione');
+    el.scrollIntoView({ block: 'center' });
+    setTimeout(() => el.classList.remove('znalezione'), 6000);
+  }
   function zaznaczZnalezione() {
     if (!zaznaczZlecenie) return;
     const sel = `[data-id="${CSS.escape(zaznaczZlecenie)}"]`;
@@ -1235,6 +1248,7 @@
     if (trybZlecen === 'stale') {
       if (Panel.widoki.checklisty) Panel.widoki.checklisty.rysuj();
       if (Panel.widoki.stale) Panel.widoki.stale.rysuj(d);
+      zaznaczZnalezioneZapisane();
       return;
     }
     rysujFiltry(d);

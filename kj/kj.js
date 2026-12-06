@@ -452,6 +452,11 @@
       return;
     }
     pokazSesje();
+    // Pływający „Skanuj QR” (D56, HalaDzialania.przyciskSkanu) powstaje przed hala.start(), gdy sesji jeszcze nie ma, i chowa się;
+    // sesja przywrócona z pamięci nie wysyła zdarzenia „sesja”, więc po ponownym otwarciu aplikacji przycisk zostawał schowany
+    // do wylogowania i zalogowania (przegląd hali 2026-12-05). Pokazujemy go według stanu po starcie.
+    const fabSkanu = document.getElementById('hala-skan-fab');
+    if (fabSkanu) fabSkanu.hidden = !hala.zalogowany();
     // D64: pasek „Dźwięk powiadomień wyłączony — dotknij” jak w UR i Liderze (HalaDzwieki.pasek).
     if (global.HalaDzwieki) global.HalaDzwieki.pasek(hala);
     global.HalaNaglowek.zamontuj(hala, { zrodla: () => [

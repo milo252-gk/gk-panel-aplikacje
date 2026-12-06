@@ -707,9 +707,10 @@
 
   // ------------------------------------------------------------ RCP: sprawdzanie ludzi zmiany (D96)
 
-  /* Ekran „Ludzie ze zmiany” mają Lider, Mistrz, Lider Produkcji SP, Magazyn (zespół działu), kierownik i administrator (serwer: te same role,
-     inne dostają 403). To tylko potwierdzanie obecności — pełne RCP (godziny, zatwierdzanie, korekty) jest w Panelu: kierownik i administrator. */
-  const ROLE_RCP = ['lider', 'mistrz', 'brygadzista_sp', 'kierownik_mag', 'pracownik_mag', 'kierownik', 'admin'];
+  /* Ekran „Ludzie ze zmiany” mają Lider, Mistrz, Lider Produkcji SP, Kierownik Magazynu (zespół działu), kierownik i administrator (serwer: te same
+     role, inne dostają 403). Pracownik Magazynu nie (przegląd 5.12, decyzja właściciela: kolegów sprawdza Kierownik Magazynu). To tylko
+     potwierdzanie obecności — pełne RCP (godziny, zatwierdzanie, korekty) jest w Panelu: kierownik i administrator. */
+  const ROLE_RCP = ['lider', 'mistrz', 'brygadzista_sp', 'kierownik_mag', 'kierownik', 'admin'];
   const mozeRcp = pracownik => ((pracownik && pracownik.role) || []).some(r => ROLE_RCP.includes(r));
 
   /* Osoba ze zmiany → wiersz ekranu: znaczniki odbić (wszedł, spóźnienie, wyszedł, w pracy, braki) i czy trzeba dopisać uwagę. */

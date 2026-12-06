@@ -41,7 +41,7 @@
       const r = hala.obiekt('reklamacja', id);
       if (!r) { el.innerHTML = '<p class="pusto">Nie ma takiej reklamacji. <a href="#reklamacje">Wróć do listy</a></p>'; return; }
       const d = r.dane, odczyty = W.odczytyReklamacji(r, hala.pracownicy);
-      el.innerHTML = `<a class="wstecz" href="#reklamacje">‹ Reklamacje</a>
+      el.innerHTML = `<a class="wstecz" href="#reklamacje">${KJ.ik('szewron-lewo', 18)}Reklamacje</a>
         <div class="wiersz"><span class="znacznik ${r.status === 'otwarta' ? 'uwaga' : 'neutral'}">${esc(W.numer(r))}</span><span class="slaby">${esc(r.etykieta)}</span></div>
         <h1>${esc(d.kod_wyrobu)} <span class="slaby">${esc(W.nazwaWyrobu(hala.slowniki, d.kod_wyrobu) || '')}</span></h1>
         <dl class="szczegoly">
@@ -83,7 +83,7 @@
       if (!KJ.mozna('reklamacja.zarejestrowana')) { el.innerHTML = '<p class="pusto">Reklamacje rejestruje Pracownik albo Kierownik Kontroli Jakości.</p>'; return; }
       f = Object.assign(pusty(), (await hala.brudnopis.odczytaj(BRUDNOPIS)) || {});
       if (!f.linia && W.jedynaLinia(hala.slowniki)) f.linia = W.jedynaLinia(hala.slowniki);   // D51: jedna linia — bez wybierania
-      el.innerHTML = `<a class="wstecz" href="#reklamacje">‹ Reklamacje</a>
+      el.innerHTML = `<a class="wstecz" href="#reklamacje">${KJ.ik('szewron-lewo', 18)}Reklamacje</a>
         <h1>Nowa reklamacja</h1>
         <form id="f-reklamacja" class="formularz" autocomplete="off" novalidate>
           <label>Kod wyrobu<input name="kod_wyrobu" list="lista-wyrobow" value="${esc(f.kod_wyrobu)}" autocapitalize="characters" placeholder="np. W-200"></label>

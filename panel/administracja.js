@@ -751,8 +751,11 @@
            <p class="slaby">Zlecenia już utworzone zostają bez zmian.</p>`
         : '<p class="slaby">Plan jest taki sam jak zapisany.</p>');
     };
-    el.addEventListener('input', odswiez);
-    el.addEventListener('change', odswiez);
+    // Przegląd 2026-12-05: nasłuch na formularzu planu, nie na wspólnym #admin-tresc — tamten zostawał po przejściu do Urlopów,
+    // Pracowników itd. i każde wpisanie znaku tam szukało nieistniejącego #plan-skutki (baner „Ta czynność się nie udała”),
+    // a każde wejście w Plan zmian dokładało kolejny nasłuch.
+    $('formularz-planu').addEventListener('input', odswiez);
+    $('formularz-planu').addEventListener('change', odswiez);
     $('plan-dodaj-wyjatek').addEventListener('click', () => {
       $('plan-wyjatki').insertAdjacentHTML('beforeend', wyjatek({ data: '', zmiany: [], godziny: {} }));
       odswiez();
@@ -913,7 +916,7 @@
      było widać „czy wszystko gra” bez rozwijania. Czerwona karta „Sieć zakładu” stoi nad nimi, niezwinięta — to alarm.
      Rozwinięcie pamiętamy do wylogowania (przerysowanie co 20 s go nie zwija); Dostęp pierwszy raz rozwija się sam,
      gdy jest w nim coś do zrobienia (alarm sieci, konta zablokowane z internetu). */
-  let serwisOtwarte = { dostep: null, polaczenia: false };
+  let serwisOtwarte = { dostep: null, polaczenia: false, zegary: false };
 
   function rysujSerwis(el) {
     if (!el.querySelector('#serwis-dostep')) {
@@ -927,12 +930,52 @@
           <summary><h3>Połączenia GK</h3><span id="serwis-polaczenia-stan"></span></summary>
           <div class="serwis-czesc-tresc" id="serwis-polaczenia-tresc"></div>
         </details>
+        <details class="serwis-czesc" id="serwis-zegary" data-sekcja="zegary" ${serwisOtwarte.zegary ? 'open' : ''}>
+          <summary><h3>Różnice zegarów</h3><span id="serwis-zegary-stan"></span></summary>
+          <div class="serwis-czesc-tresc" id="serwis-zegary-tresc"></div>
+        </details>
         <div id="serwis-formularze">${FORMULARZE_KOPII_I_TUNELU}</div>
         <p class="slaby">Czyszczenie zleceń (usuwanie historii) jest w <b>Zlecenia → Czyszczenie</b> — tylko dla Menedżera.</p>`;
       podlaczKopieITunel();
     }
     rysujDostep($('serwis-dostep-tresc'));
     rysujPolaczenia($('serwis-polaczenia-tresc'));
+    rysujZegary($('serwis-zegary-tresc'));
+  }
+
+  // ------------------------------------------------------------ różnice zegarów (H1, przegląd 2026-12-05)
+
+  /* Tryb próbny „czas serwera” (D88): hub zapisuje, gdy telefon przy odbiorze zlecenia zmianowego miał zegar cofnięty o ponad 3 h.
+     Tylko odczyt — nic tu nie włącza ani nie kasuje. Co pokazać liczy W.roznicaZegarow (testowane). Wczytujemy raz na wejście
+     w Ustawienia (i przyciskiem „Odśwież”), nie co 20 s — dziennik zmienia się rzadko. */
+  let zegary = null, bladZegarow = '', bladZegarowCzas = 0, wczytujeZegary = null;
+
+  function wczytajZegary() {
+    if (wczytujeZegary) return wczytujeZegary;
+    wczytujeZegary = hala.admin('GET', '/api/v1/admin/cienie')
+      .then(r => { zegary = r; bladZegarow = ''; })
+      .catch(e => { bladZegarow = P.komunikatBledu(e); bladZegarowCzas = Date.now(); })
+      .finally(() => { wczytujeZegary = null; if (czesc === 'serwis') rysuj(); });
+    return wczytujeZegary;
+  }
+
+  function rysujZegary(el) {
+    if (!el) return;
+    if (zegary === null) {
+      wstaw(el, `<p class="pusto">${esc(bladZegarow || 'Wczytuję…')}</p>`);
+      if (W.wczytacPonownie(bladZegarow, bladZegarowCzas, Date.now())) wczytajZegary();
+      return;
+    }
+    const r = W.roznicaZegarow(zegary, hala.pracownicy || []);
+    wstaw($('serwis-zegary-stan'), `<span class="znacznik ${r.kolor}">${esc(r.stan)}</span>`);
+    wstaw(el, `
+      <p class="slaby opis-widoku">Przy odbiorze i zwrocie zleceń zmianowych liczy się dziś godzina z telefonu. Serwer sprawdza, czy
+        któryś telefon miał zegar cofnięty o ponad 3 godziny, i tylko to zapisuje — nikomu nic nie blokuje. Ostatnie ${r.dni} dni:</p>
+      <p><span class="znacznik ${r.kolor}">${esc(r.stan)}</span> ${esc(r.opis)}</p>
+      ${r.osoby.length ? `<h4>Kto</h4><ul class="lista-zwykla">${r.osoby.map(o => `<li>${esc(o.nazwa)}: ${o.ile}</li>`).join('')}</ul>` : ''}
+      ${r.ostatnie.length ? `<h4>Ostatnie</h4><ul class="lista-zwykla">${r.ostatnie.map(w => `<li>${esc(w.kiedy)} · ${esc(w.osoba)} · zegar cofnięty o ${esc(w.roznica)}${w.zKolejki ? ' · <span class="slaby">telefon był bez sieci</span>' : ''}</li>`).join('')}</ul>` : ''}
+      <p class="slaby">Włączenie liczenia godziną serwera przychodzi z aktualizacją serwera — decyzja Menedżera.</p>
+      <div class="admin-pasek"><button type="button" data-akcja="odswiez-zegary">Odśwież</button></div>`);
   }
 
   /* Wstawia HTML tylko, gdy się zmienił — nagłówki i karta alarmu są przerysowywane co 20 s (P.narysuj). */
@@ -1291,6 +1334,7 @@
         await wczytajPolaczenia();
       }
       if (akcja === 'odswiez-polaczenia') await wczytajPolaczenia();
+      if (akcja === 'odswiez-zegary') await wczytajZegary();
       if (akcja === 'odswiez-dostep') await wczytajDostep();
       if (akcja === 'wyslij-pages') await wyslijNaPages();
       if (akcja === 'aktualizuj-serwer') await aktualizujSerwer();
@@ -1316,7 +1360,8 @@
   // Po wylogowaniu lista pracowników nie może zostać w pamięci strony dla następnej osoby.
   hala.na('sesja', () => {
     lista = null; zakres = null; szukaj = ''; szukajMaszyn = ''; polaczenia = null; nowyKlucz = null; dostepStan = null; bladDostepu = ''; bladListy = ''; bladPolaczen = '';
-    kopieStan = null; alarmy = []; alarmyCzas = 0; serwisOtwarte = { dostep: null, polaczenia: false }; etykietyOtwarte = false;
+    kopieStan = null; alarmy = []; alarmyCzas = 0; serwisOtwarte = { dostep: null, polaczenia: false, zegary: false }; etykietyOtwarte = false;
+    zegary = null; bladZegarow = '';
     $('admin-tresc').innerHTML = ''; delete $('admin-tresc').dataset.odcisk;
     rysujAlarmy();
     $('admin-zespol').hidden = true; $('admin-zespol').textContent = '';

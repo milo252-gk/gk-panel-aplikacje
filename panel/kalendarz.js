@@ -4,25 +4,36 @@
    Miesiąc: co dnia zlecą zapisane stałe (te same reguły co hub — Hala.wystapieniaStale) i co jest zaplanowane na później
    (D47). Dotknięcie dnia → lista z „Pomiń ten dzień” / „Przywróć” (pole harmonogram.pomin — tylko to jedno wystąpienie,
    seria zostaje), „Zakończ po tym dniu” (harmonogram.do) i „Zmień” (okno zapisanego). Zleceń nie robi Panel — hub.
-   Logika: W.kalendarzZlecen (widok.js, testy w panel/testy/widok-testy.js). */
+   Logika: W.kalendarzZlecen (widok.js, testy w panel/testy/widok-testy.js).
+   Widoki: Miesiąc, Tydzień (2026-12-05, wariant A — W.tydzienZlecen) i Najbliższe dni; wybór pamiętany na osobę (hala.panel.kalendarz.<id>). */
 
 (() => {
   'use strict';
   const P = window.Panel;
   const { hala, W, $, esc } = P;
-  const stan = { rok: 0, miesiac: 0, dzien: null, widok: 'miesiac', dniAgendy: 14 };
+  const stan = { rok: 0, miesiac: 0, dzien: null, widok: 'miesiac', dniAgendy: 14, tydzien: null, widokDla: null };
+  const WIDOKI = ['miesiac', 'tydzien', 'agenda'];
+  // Wybrany widok pamiętany osobno dla każdej osoby w tej przeglądarce (jak filtry Zleceń). Literał „hala.panel.” — test t_dostep pilnuje przedrostka.
+  const kluczWidoku = ja => 'hala.panel.kalendarz.' + ja;
   let ostatnie = null;                          // ostatnie dane rysowania — dotknięcie dnia rysuje bez czekania na hub
+  // Role, którym serwer pozwala zlecać — zapisane z autorem bez nich serwer pomija (ta sama reguła co lista Zapisanych, stale.js).
+  const roleZlecajacych = () => ((((hala.kontrakt || {}).zdarzenia || {})['zlecenie.utworzone'] || {}).role) || [];
+  const kalendarz = () => W.kalendarzZlecen({ slowniki: ostatnie.d.slowniki, pracownicy: ostatnie.d.pracownicy, stale: ostatnie.d.stale,
+                                             zlecenia: ostatnie.lista, rok: stan.rok, miesiac: stan.miesiac, teraz: ostatnie.d.teraz, roleZlecajacych: roleZlecajacych() });
 
+  /* Przegląd 2026-12-05: „Dziś” tylko pokazuje bieżący miesiąc — nie zaznacza dnia. Wcześniej dzisiejsza komórka od razu była
+     „wybrana” i grafitowa ramka wyboru zakrywała pomarańczową ramkę dnia dzisiejszego — nie było widać, który dzień jest dziś. */
   function ustawDzis() {
     const m = /^(\d{4})-(\d{2})/.exec(W.dzienZakladu(hala.teraz()));
     stan.rok = +m[1]; stan.miesiac = +m[2];
-    stan.dzien = W.dzienZakladu(hala.teraz());
+    stan.dzien = null;
   }
 
   /* Najbliższe dni: lista zamiast siatki — co dnia zlecą zapisane stałe i co zaplanowano na później (W.agendaZlecen). */
   function rysujAgende() {
     const o = ostatnie;
-    const dni = W.agendaZlecen({ slowniki: o.d.slowniki, pracownicy: o.d.pracownicy, stale: o.d.stale, zlecenia: o.lista, teraz: o.d.teraz, dni: stan.dniAgendy });
+    const dni = W.agendaZlecen({ slowniki: o.d.slowniki, pracownicy: o.d.pracownicy, stale: o.d.stale, zlecenia: o.lista, teraz: o.d.teraz, dni: stan.dniAgendy,
+                                 roleZlecajacych: roleZlecajacych() });
     const nazwaDnia = c => {
       const dt = (new Date(`${c.data}T12:00:00Z`).getUTCDay() + 6) % 7;
       return `${c.dzis ? 'Dziś' : W.DNI_NAZWY[dt]}, ${W.dataDluga(`${c.data}T12:00:00Z`)}`;
@@ -32,36 +43,125 @@
       <section class="kal-agenda-dzien${c.swieto ? ' swieto' : ''}">
         <h3><button type="button" class="kal-dzien-link" data-dzien="${c.data}" title="Szczegóły dnia">${esc(nazwaDnia(c))}${P.ik('szewron-prawo', 14).replace('class="ik"', 'class="ik po"')}</button>${c.swieto ? ` <span class="znacznik alarm">${esc(c.swieto)}</span>` : ''}</h3>
         ${c.pozycje.map(p => `<article class="kal-pozycja">
-          <div class="opis"><div><b>${p.checklista ? P.ik('lista', 14) : ''}${esc(p.tytul)}</b> ${p.zaplanowane ? '<span class="znacznik neutral">Zaplanowane</span>' : ''}</div>
+          <div class="opis"><div><b>${p.checklista ? P.ik('lista', 14) : ''}${esc(p.tytul)}</b> ${p.zaplanowane ? '<span class="znacznik neutral">Zaplanowane</span>' : ''}${p.nieZleca ? ` <span class="znacznik alarm" title="${esc(p.nieZleca)}">Nie zleca</span>` : ''}</div>
             <div class="slaby">${p.godziny.length ? `${esc(p.godziny.join(', '))} · ` : ''}${esc(p.dla || '')}</div></div></article>`).join('')}
       </section>`).join('') || `<p class="pusto">Nic nie jest zaplanowane na najbliższe ${stan.dniAgendy} dni.</p>`)
       + (stan.dniAgendy < 90 ? '<div class="przyciski"><button type="button" class="maly" data-agenda-wiecej>Pokaż dalej (+14 dni)</button></div>' : '');
   }
 
-  function ustawWidok(widok) {
+  /* Tydzień: poniedziałek wybranego tygodnia; miesiąc (rok, miesiąc) idzie za czwartkiem tygodnia — po powrocie do „Miesiąc”
+     widać miesiąc, w którym leży większość tego tygodnia. */
+  function ustawTydzien(data) {
+    stan.tydzien = W.poczatekTygodnia(data);
+    const [r, m] = W.sasiedniDzien(stan.tydzien, 3).split('-');
+    stan.rok = +r; stan.miesiac = +m;
+  }
+  const dzisData = () => W.dzienZakladu(hala.teraz());
+
+  /* Przełącza widok bez rysowania (rysuj() robi resztę). Tydzień startuje od wybranego dnia, a bez niego — od dziś, gdy widać
+     bieżący miesiąc, albo od pierwszego dnia oglądanego miesiąca. */
+  function pokazWidok(widok) {
     stan.widok = widok;
+    if (widok === 'tydzien') {
+      const dzis = dzisData();
+      const ogladany = stan.rok ? `${stan.rok}-${String(stan.miesiac).padStart(2, '0')}` : dzis.slice(0, 7);
+      ustawTydzien(stan.dzien || (dzis.slice(0, 7) === ogladany ? dzis : `${ogladany}-01`));
+    }
     for (const b of document.querySelectorAll('[data-kal-widok]')) b.setAttribute('aria-pressed', String(b.dataset.kalWidok === widok));
     for (const b of document.querySelectorAll('#zlecenia-kalendarz [data-kal]')) b.hidden = widok === 'agenda';
-    $('kal-siatka').hidden = $('kal-podpowiedz').hidden = widok === 'agenda';
+    const tydz = widok === 'tydzien';
+    const nav = document.querySelectorAll('#zlecenia-kalendarz [data-kal]');
+    for (const b of nav) {
+      if (+b.dataset.kal === -1) b.setAttribute('aria-label', tydz ? 'Poprzedni tydzień' : 'Poprzedni miesiąc');
+      if (+b.dataset.kal === 1) b.setAttribute('aria-label', tydz ? 'Następny tydzień' : 'Następny miesiąc');
+    }
+    $('kal-siatka').hidden = widok !== 'miesiac';
+    $('kal-tydzien').hidden = !tydz;
+    $('kal-podpowiedz').hidden = widok === 'agenda';
     $('kal-agenda').hidden = widok !== 'agenda';
+  }
+  function ustawWidok(widok) {
+    if (!WIDOKI.includes(widok)) return;
+    pokazWidok(widok);
+    const ja = hala.pracownik && hala.pracownik.id;
+    if (ja && P.pamiec) P.pamiec.zapisz(kluczWidoku(ja), widok);
     rysuj();
+  }
+  /* Pierwsze rysowanie dla zalogowanej osoby: jej zapamiętany widok (inna osoba na tym komputerze — jej wybór). */
+  function wczytajWidok() {
+    const ja = hala.pracownik && hala.pracownik.id;
+    if (!ja || stan.widokDla === ja) return;
+    stan.widokDla = ja;
+    const zapis = P.pamiec ? P.pamiec.czytaj(kluczWidoku(ja)) : null;
+    pokazWidok(WIDOKI.includes(zapis) ? zapis : 'miesiac');
+  }
+
+  /* „+ Zlecenie na ten dzień” (okno dnia) i „+ Dodaj” (kolumna tygodnia): to samo okno co Zapisane → „+ Nowe → Zlecenie zapisane”,
+     tylko z „w dni wybrane w kalendarzu” i tym dniem zaznaczonym. Nic się nie zapisuje bez „Zapisz” w oknie. */
+  function dodajNaDzien(data) {
+    if (!data || !P.widoki.stale) return;
+    if ($('okno-dnia').open) $('okno-dnia').close();
+    P.widoki.stale.otworzZ({ rodzaj: 'daty', daty: [data], zmiany: [], termin_rodzaj: 'koniec_zmiany',
+                             wymagaj_zdjecia: true, wymagaj_notatki: true, aktywny: true }, undefined, undefined, 'kalendarz');
+  }
+
+  /* Tydzień (wariant A, właściciel 2026-12-05): kolumna na dzień — nagłówek (dzień, data, „dziś”, święto, „N zleceń”; dotknięcie =
+     okno dnia), pod nim każde zlecenie z godziną, pełnym tytułem i „dla kogo” (dotknięcie = okno dnia), na dole „+ Dodaj”.
+     Na telefonie (CSS) dni jeden pod drugim. Te same dane co miesiąc (W.tydzienZlecen → W.kalendarzZlecen). */
+  function rysujTydzien() {
+    const o = ostatnie;
+    const t = W.tydzienZlecen({ slowniki: o.d.slowniki, pracownicy: o.d.pracownicy, stale: o.d.stale, zlecenia: o.lista, data: stan.tydzien,
+                                teraz: o.d.teraz, roleZlecajacych: roleZlecajacych() });
+    const pisze = P.mozeZapisacStale();
+    $('kal-tytul').textContent = t.tytul;
+    $('kal-tydzien').innerHTML = t.dni.map((c, i) => {
+      const wpisy = c.pozycje.filter(p => !p.pominiety);
+      const opis = W.opisDniaKalendarza(c);
+      const bloki = wpisy.map(p => `<button type="button" class="kal-blok${p.zaplanowane ? ' plan' : ''}${p.nieZleca ? ' nie-zleca' : ''}" data-dzien="${c.data}"
+          title="${esc(`${p.tytul}${p.dla ? ` · ${p.dla}` : ''}${p.nieZleca ? ` · nie zleci — ${p.nieZleca}` : ''}`)}">
+          ${p.godziny.length ? `<span class="kal-blok-godz">${esc(p.godziny.join(', '))}</span>` : ''}
+          <span class="kal-blok-tytul">${p.checklista ? P.ik('lista', 14) : ''}${esc(p.tytul)}</span>
+          ${p.dla ? `<span class="kal-blok-dla">${esc(p.dla)}</span>` : ''}
+          ${p.zaplanowane ? '<span class="znacznik neutral">Zaplanowane</span>' : ''}${p.nieZleca ? '<span class="znacznik alarm">Nie zleca</span>' : ''}</button>`).join('');
+      return `<section class="kal-kolumna${c.dzis ? ' dzis' : ''}${c.przeszly ? ' przeszly' : ''}${c.swieto ? ' swieto' : ''}${c.weekend || i >= 5 ? ' weekend' : ''}" data-data="${c.data}"${c.dzis ? ' aria-current="date"' : ''}>
+        <button type="button" class="kal-kolumna-naglowek" data-dzien="${c.data}" aria-label="${esc(opis)}" title="${esc(opis)}">
+          <span class="kal-kolumna-dzien">${esc(W.DNI_NAZWY[i])}</span>
+          <span class="kal-kolumna-data"><span class="kal-nr-liczba">${c.dzien}</span><span class="kal-kolumna-miesiac">${esc(W.zakresDniPoLudzku(c.data).replace(/^\d+ /, '').replace(/ \d+$/, ''))}</span>${c.dzis ? '<span class="kal-kolumna-dzis">dziś</span>' : ''}</span>
+          ${c.swieto ? `<span class="kal-kolumna-swieto">${esc(c.swieto)}</span>` : ''}
+          <span class="kal-kolumna-licznik">${c.liczba ? `${c.liczba} ${W.slowoZlecen(c.liczba)}` : 'nic zaplanowanego'}</span></button>
+        <div class="kal-kolumna-wpisy">${bloki}</div>
+        ${pisze && !c.przeszly ? `<button type="button" class="maly kal-dodaj" data-dodaj="${c.data}" aria-label="${esc(`Dodaj zlecenie: ${opis.split(':')[0]}`)}">+ Dodaj</button>` : ''}
+      </section>`;
+    }).join('');
   }
 
   function rysuj(d, lista) {
     if (d) ostatnie = { d, lista };
     if (!ostatnie) return;
+    wczytajWidok();
     if (!stan.rok) ustawDzis();
     if (stan.widok === 'agenda') { rysujAgende(); return; }
-    const k = W.kalendarzZlecen({ slowniki: ostatnie.d.slowniki, pracownicy: ostatnie.d.pracownicy, stale: ostatnie.d.stale,
-                                  zlecenia: ostatnie.lista, rok: stan.rok, miesiac: stan.miesiac, teraz: ostatnie.d.teraz });
+    if (stan.widok === 'tydzien') {
+      if (!stan.tydzien) ustawTydzien(dzisData());
+      rysujTydzien();
+      if ($('okno-dnia').open) rysujDzien(kalendarz().dni.find(c => c.data === stan.dzien));
+      return;
+    }
+    const k = kalendarz();
     $('kal-tytul').textContent = k.tytul;
     $('kal-siatka').innerHTML = W.DNI_NAZWY.map(n => `<span class="kal-naglowek" aria-hidden="true">${esc(n.slice(0, 2))}</span>`).join('')
       + k.dni.map(c => {
-        const tytuly = c.pozycje.filter(p => !p.pominiety).slice(0, 2).map(p => `<span class="kal-wpis${p.zaplanowane ? ' plan' : ''}">${esc(p.tytul)}</span>`).join('');
-        const wiecej = c.liczba > 2 ? `<span class="kal-wiecej">+${c.liczba - 2}</span>` : '';
+        // Przegląd 2026-12-05 (właściciel: „nieczytelne oznaczenia”): licznik ze słowem („3 zlecenia”; na telefonie sama liczba,
+        // wyjaśniona w legendzie pod siatką), napis „dziś” przy dacie, nazwa święta w komórce, „+N więcej” i pełny tytuł w podpowiedzi.
+        const wpisy = c.pozycje.filter(p => !p.pominiety);
+        const tytuly = wpisy.slice(0, 2).map(p => `<span class="kal-wpis${p.zaplanowane ? ' plan' : ''}${p.nieZleca ? ' nie-zleca' : ''}" title="${esc(`${p.tytul}${p.godziny.length ? ` · ${p.godziny.join(', ')}` : ''}${p.dla ? ` · ${p.dla}` : ''}${p.nieZleca ? ` · nie zleci — ${p.nieZleca}` : ''}`)}">${esc(p.tytul)}</span>`).join('');
+        const wiecej = wpisy.length > 2 ? `<span class="kal-wiecej">+${wpisy.length - 2} więcej</span>` : '';
+        const opis = W.opisDniaKalendarza(c);
         return `<button type="button" class="kal-komorka${c.wMiesiacu ? '' : ' poza'}${c.dzis ? ' dzis' : ''}${c.przeszly ? ' przeszly' : ''}${c.swieto ? ' swieto' : ''}${c.weekend ? ' weekend' : ''}${stan.dzien === c.data ? ' wybrany' : ''}"
-            data-data="${c.data}" aria-pressed="${stan.dzien === c.data}" aria-label="${esc(`${c.data}${c.swieto ? `, ${c.swieto}` : ''}: ${c.liczba} ${c.liczba === 1 ? 'zlecenie' : 'zleceń'}`)}">
-          <span class="kal-nr">${c.dzien}</span>${c.liczba ? `<span class="kal-licznik">${c.liczba}</span>` : ''}
+            data-data="${c.data}" aria-pressed="${stan.dzien === c.data}" aria-label="${esc(opis)}" title="${esc(opis)}"${c.dzis ? ' aria-current="date"' : ''}>
+          <span class="kal-nr"><span class="kal-nr-liczba">${c.dzien}</span>${c.dzis ? '<span class="kal-dzis">dziś</span>' : ''}</span>
+          ${c.swieto ? `<span class="kal-swieto">${esc(c.swieto)}</span>` : ''}
+          ${c.liczba ? `<span class="kal-licznik">${c.liczba}<span class="kal-licznik-slowo"> ${W.slowoZlecen(c.liczba)}</span></span>` : ''}
           <span class="kal-wpisy">${tytuly}${wiecej}</span></button>`;
       }).join('');
     if ($('okno-dnia').open) rysujDzien(k.dni.find(c => c.data === stan.dzien));       // szczegóły dnia odświeżają się razem z listą
@@ -96,6 +196,7 @@
         <div class="opis">
           <div><b>${p.checklista ? P.ik('lista', 14) : ''}${esc(p.tytul)}</b> ${p.zaplanowane ? '<span class="znacznik neutral">Zaplanowane</span>' : ''}
             ${p.pominiety ? `<span class="znacznik">${esc(p.pominiety === 'pominięty' ? 'Pominięte' : `Pominięte — ${p.pominiety}`)}</span>` : ''}</div>
+          ${p.nieZleca ? `<div class="ostrzezenie-stalego">Nie zleca — ${esc(p.nieZleca)}, kliknij „Zmień”</div>` : ''}
           <div class="slaby">${p.godziny.length ? esc(p.godziny.join(', ')) + ' · ' : ''}${esc(p.dla || '')}</div>
           ${szczegolyHtml(p)}
         </div>
@@ -107,14 +208,14 @@
       </article>`).join('');
     const zlecone = (c.zlecone || []).map(z => `<li><span class="slaby">${esc(z.godz)}</span> <b>${esc(z.tytul)}</b> <span class="slaby">${esc(z.numer)} · ${esc(z.status)}${
       z.postep ? ` · ${P.ik('lista', 14)}${z.postep.gotowe}/${z.postep.wszystkie}` : ''}${z.stale ? ' · ' + P.ik('powtarzaj') : ''}</span></li>`).join('');
+    $('dzien-dodaj').hidden = !(pisze && !c.przeszly);
     el.innerHTML = `<h3>${c.przeszly ? 'Było zaplanowane' : 'Zaplanowane'}</h3>`
-      + (wiersze || `<p class="pusto">${c.przeszly ? 'Tego dnia nic nie było zaplanowane.' : 'Nic zaplanowanego.'}${pisze ? ' Dodasz je w Zapisane → „+ Nowe”.' : ''}</p>`)
+      + (wiersze || `<p class="pusto">${c.przeszly ? 'Tego dnia nic nie było zaplanowane.' : 'Nic zaplanowanego.'}${pisze && !c.przeszly ? ' Dodasz je przyciskiem „+ Zlecenie na ten dzień”.' : ''}</p>`)
       + (zlecone ? `<h3>Zlecone tego dnia (${c.zlecone.length})</h3><ul class="kal-zlecone">${zlecone}</ul>` : '');
   }
 
   function otworzDzien() {
-    const k = ostatnie && W.kalendarzZlecen({ slowniki: ostatnie.d.slowniki, pracownicy: ostatnie.d.pracownicy, stale: ostatnie.d.stale,
-                                              zlecenia: ostatnie.lista, rok: stan.rok, miesiac: stan.miesiac, teraz: ostatnie.d.teraz });
+    const k = ostatnie && kalendarz();
     rysujDzien(k && k.dni.find(c => c.data === stan.dzien));
     if (!$('okno-dnia').open) $('okno-dnia').showModal();
   }
@@ -132,6 +233,8 @@
     const widok = ev.target.closest('[data-kal-widok]');
     if (widok) { ustawWidok(widok.dataset.kalWidok); return; }
     if (ev.target.closest('[data-agenda-wiecej]')) { stan.dniAgendy += 14; rysuj(); return; }
+    const dodaj = ev.target.closest('[data-dodaj]');
+    if (dodaj) { dodajNaDzien(dodaj.dataset.dodaj); return; }
     const wDzien = ev.target.closest('[data-dzien]');
     if (wDzien) {
       const [r, m] = wDzien.dataset.dzien.split('-');
@@ -141,7 +244,8 @@
     }
     const nav = ev.target.closest('[data-kal]');
     if (nav) {
-      if (+nav.dataset.kal === 0) ustawDzis();
+      if (stan.widok === 'tydzien') ustawTydzien(+nav.dataset.kal === 0 ? dzisData() : W.sasiedniDzien(stan.tydzien, 7 * (+nav.dataset.kal)));
+      else if (+nav.dataset.kal === 0) ustawDzis();
       else {
         const d = new Date(Date.UTC(stan.rok, stan.miesiac - 1 + (+nav.dataset.kal), 1));
         stan.rok = d.getUTCFullYear(); stan.miesiac = d.getUTCMonth() + 1;
@@ -153,7 +257,27 @@
     if (dzien) { stan.dzien = dzien.dataset.data; rysuj(); otworzDzien(); return; }
   });
   $('okno-dnia').querySelector('[data-zamknij]').addEventListener('click', () => $('okno-dnia').close());
+
+  /* Poprzedni / następny dzień w otwartym oknie — siatka idzie za dniem (także do innego miesiąca), okno zostaje otwarte. */
+  function przejdzODzien(krok) {
+    if (!stan.dzien) return;
+    stan.dzien = W.sasiedniDzien(stan.dzien, krok);
+    if (stan.widok === 'tydzien') stan.tydzien = W.poczatekTygodnia(stan.dzien);       // kolumny idą za dniem
+    const [r, m] = stan.dzien.split('-');
+    stan.rok = +r; stan.miesiac = +m;
+    rysuj();
+    otworzDzien();
+  }
+  $('okno-dnia').addEventListener('keydown', ev => {
+    if (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight') return;
+    if (ev.target.closest('input, select, textarea, summary')) return;      // strzałki w polu i w „Szczegóły” zostają dla nich
+    ev.preventDefault();
+    przejdzODzien(ev.key === 'ArrowLeft' ? -1 : 1);
+  });
+  $('dzien-dodaj').addEventListener('click', () => dodajNaDzien(stan.dzien));
   $('okno-dnia').addEventListener('click', async ev => {
+    const krok = ev.target.closest('[data-dzien-krok]');
+    if (krok) { przejdzODzien(+krok.dataset.dzienKrok); return; }
     const b = ev.target.closest('[data-akcja]');
     if (!b) return;
     const kod = b.closest('[data-kod]').dataset.kod;
@@ -161,7 +285,7 @@
     const s = ((hala.slowniki || {}).zlecenia_stale || {})[kod];
     if (!s || !data) return;
     try {
-      if (b.dataset.akcja === 'zmien') { $('okno-dnia').close(); P.widoki.stale.otworzKod(kod); }
+      if (b.dataset.akcja === 'zmien') { $('okno-dnia').close(); P.widoki.stale.otworzKod(kod, 'kalendarz'); }
       if (b.dataset.akcja === 'pomin' || b.dataset.akcja === 'przywroc')
         await zapiszHarmonogram(kod, h => W.przelaczDzien(h, data),
                                 b.dataset.akcja === 'pomin' ? `Pominięte ${+data.slice(8)}.${data.slice(5, 7)} — pozostałe dni bez zmian` : 'Przywrócone');

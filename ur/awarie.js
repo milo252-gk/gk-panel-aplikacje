@@ -117,7 +117,7 @@
   function rysujKarte(el, id) {
     const a = hala.obiekt('awaria', id);
     if (!a) {
-      el.innerHTML = `<a class="wstecz" href="#awarie">‹ Awarie</a><p class="pusto">Nie ma takiej awarii na tym urządzeniu. Wróć do listy.</p>`;
+      el.innerHTML = `<a class="wstecz" href="#awarie">${UR.ik('szewron-lewo', 18)}Awarie</a><p class="pusto">Nie ma takiej awarii na tym urządzeniu. Wróć do listy.</p>`;
       return;
     }
     const k = UR.kontekst();
@@ -128,7 +128,7 @@
     const d = a.dane || {};
     const komentarze = d.komentarze || [];
     el.innerHTML = `
-      <a class="wstecz" href="#awarie">‹ Awarie</a>
+      <a class="wstecz" href="#awarie">${UR.ik('szewron-lewo', 18)}Awarie</a>
       <section class="karta naglowek-awarii ${klasaPriorytetu(w)}">
         <div class="maszyna"><b>${esc(w.maszynaNazwa)}</b> <span class="slaby">${esc(w.maszyna)}</span></div>
         <div class="licznik-duzy" aria-label="Przestój">${licznik(w)}</div>
