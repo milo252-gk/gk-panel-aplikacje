@@ -17,7 +17,7 @@
 
 :root{
   color-scheme:light;
-  --wersja-arkusza:'flotex-12ed827f7e83';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
+  --wersja-arkusza:'flotex-701be607f46d';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
 
   /* ---- A) BARWY MARKI -------------------------------------------------
      Wzięte wprost z firmowych znaków — próbkowane z plików logo, nie dobrane
@@ -1112,18 +1112,23 @@ a.chip{display:inline-flex; align-items:center; text-decoration:none}
 /* Lista przeglądów: braki zdjęć na wierzchu, żeby biuro oceniało bez otwierania karty (jak „Do odbioru” w Panelu). */
 .pozycja .dopisek.brak-kadrow{color:var(--czerwony); font-weight:600}
 
-/* Pasek „Dźwięk wyłączony — włącz” (wspólny wzór z hala.css → .hala-dzwonek): pełna szerokość, najwyżej 40 px, ikona glos-wyl,
-   tło ostrzeżenia, znika, gdy dźwięk działa (app.js → odswiezBanerDzwieku). Cały pasek jest przyciskiem. */
-.baner-dzwieku{position:sticky; top:calc(var(--gora-wys) + env(safe-area-inset-top)); z-index:1038; display:flex; align-items:center;
-  justify-content:center; gap:8px; width:100%; min-height:36px; max-height:40px; padding:4px 12px; border:0;
-  border-bottom:2px solid var(--zolty); border-radius:0; background:var(--zolty-tlo); color:var(--tekst);
-  font-size:14px; font-weight:700; line-height:1.2; text-align:center; cursor:pointer}
-/* Dzwonek 44 px (decyzja właściciela, jak w Trasach): pasek ma 36–40 px wysokości, a pole dotyku powiększa
-   niewidoczny ::after o 4 px w górę i w dół — wygląd bez zmian. Bez position:relative: pasek jest sticky, a to
-   już wyznacza miejsce dla ::after. Nagłówek (.gora, z-index 1040) leży wyżej, więc jego przyciski zostają klikalne. */
-.baner-dzwieku::after{content:''; position:absolute; inset:-4px 0}
-.baner-dzwieku .ik{margin-right:0}
-.baner-dzwieku .baner-dzwieku-wlacz{flex:none; padding:2px 12px; border:1px solid var(--zolty); border-radius:8px; font-size:13px}
+/* Pasek „Dźwięk wyłączony — włącz” (wspólny wzór, STYL-GK §6a/§8): znika, gdy dźwięk działa (app.js → odswiezBanerDzwieku).
+   Od 5.12 (właściciel) dokładnie wzór Panelu (.baner-dzwieku w hala.css) i GK Trasy: pas na całą szerokość, przyklejony pod
+   nagłówkiem, ciemny tekst na tle ostrzeżenia z żółtą kreską 2 px u dołu, najwyżej 40 px, żółty przycisk „Włącz”.
+   Dotknięcie w dowolnym miejscu pasa też włącza dźwięk. */
+.baner-dzwieku{position:sticky; top:calc(var(--gora-wys) + env(safe-area-inset-top)); z-index:1038; display:flex;
+  box-sizing:border-box; align-items:center; justify-content:center; gap:10px; width:100%; min-height:36px; max-height:40px;
+  padding:2px 12px; overflow:visible; background:var(--zolty-tlo); color:var(--tekst); border-bottom:2px solid var(--zolty);
+  text-align:center; font-size:14px; font-weight:700; line-height:1.2; cursor:pointer}
+.baner-dzwieku .ik{margin-right:0; flex:none; color:var(--zolty)}
+.baner-dzwieku .ik svg{width:20px; height:20px; display:block}
+.baner-dzwieku .baner-tekst{min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.baner-dzwieku button{flex:none; display:inline-flex; align-items:center; min-height:30px; padding:0 14px; border-radius:10px;
+  border:1px solid var(--zolty); background:var(--zolty); color:var(--na-barwie); font:inherit; font-size:13px; font-weight:800;
+  position:relative; cursor:pointer}
+/* Cel dotyku 44 px bez zmiany wysokości pasa (audyt dostępności 2026-11-24, jak Panel i Trasy: -8 px … +14 px).
+   Nagłówek (.gora, z-index 1040) leży wyżej, więc jego przyciski zostają klikalne. */
+.baner-dzwieku button::after{content:''; position:absolute; inset:-8px -6px -14px}
 .baner-dzwieku[hidden]{display:none}
 
 

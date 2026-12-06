@@ -6,7 +6,7 @@
    API, sprobuj). Pliki ekranow nic wlasnego w tych sprawach nie robia.
    Instrukcja "jak dodac ekran" stoi na samym koncu pliku.                   */
 
-const WERSJA_SKRYPTU = 'flotex-12ed827f7e83';   // stempluje zbuduj.py
+const WERSJA_SKRYPTU = 'flotex-701be607f46d';   // stempluje zbuduj.py
 
 /* localStorage tylko przez te trzy funkcje.
 
@@ -285,12 +285,18 @@ if (window.HalaReakcje) window.HalaReakcje.ustawPamiec({
 });
 
 /* Pasek „Dźwięk wyłączony — włącz” pod nagłówkiem: tylko przy wyłączonym dźwięku tego urządzenia i tylko po zalogowaniu.
-   Dotknięcie włącza dźwięk (ten sam klucz co przełącznik w Moim koncie) i pasek znika. */
+   „Włącz” albo dotknięcie w dowolnym miejscu pasa (jak w Panelu i GK Trasy — klik w przycisk też wpada tutaj) włącza dźwięk
+   (ten sam klucz co przełącznik w Moim koncie), odblokowuje go w przeglądarce i pasek znika. */
 function odswiezBanerDzwieku() {
   const el = document.getElementById('baner-dzwieku');
   if (!el) return;
   el.hidden = !stan.uz || Dzwiek.wlaczony();
-  if (!el.onclick) el.onclick = () => { Dzwiek.ustaw(true); odswiezBanerDzwieku(); Dzwiek.zagraj('info'); };
+  if (!el.onclick) el.onclick = () => {
+    Dzwiek.ustaw(true);
+    try { window.GKDzwieki && window.GKDzwieki.odblokuj(); } catch (e) { /* bez dźwięku w tej przeglądarce */ }
+    odswiezBanerDzwieku();
+    Dzwiek.zagraj('info');
+  };
 }
 
 /* LICZNIK, nie flaga. Wysyłka zdjęć i odświeżenie listy potrafią chodzić
