@@ -62,7 +62,7 @@ EKRANY.miesiac = {
         : `${klucz}: bez tras`;
       komorki.push(`<button type="button" class="${klasy.join(' ')}" data-dzien="${klucz}" aria-label="${escHtml(opis)}" title="${escHtml(opis)}"${klucz === dzis ? ' aria-current="date"' : ''}>
         <span class="nr">${dzien.getUTCDate()}</span>
-        ${d ? `<span class="liczby"><b>${d.tras}</b><i>tras</i></span><span class="liczby"><b>${d.punktow}</b><i>pkt</i></span>
+        ${d ? `<span class="liczby"><b>${d.tras}</b><i>${odmiana(d.tras, 'trasa', 'trasy', 'tras')}</i></span><span class="liczby"><b>${d.punktow}</b><i>pkt</i></span>
           ${d.nieudane ? `<span class="nieudane-kal" title="Nieudane dostawy">${d.nieudane}</span>` : ''}` : ''}
       </button>`);
     }
@@ -78,7 +78,15 @@ EKRANY.miesiac = {
       <div class="karta kalendarz-tras">
         <div class="karta-gora"><h2>${NAZWY_MIESIECY[mies - 1].charAt(0).toUpperCase() + NAZWY_MIESIECY[mies - 1].slice(1)} ${rok}</h2>
           <span class="slaby male">${razem.tras} ${odmiana(razem.tras, 'trasa', 'trasy', 'tras')} · ${razem.punktow} ${odmiana(razem.punktow, 'punkt', 'punkty', 'punktów')}${razem.nieudane ? ` · nieudane: ${razem.nieudane}` : ''}</span></div>
-        <p class="slaby male kal-legenda">W kratce: liczba tras i punktów dnia, czerwona liczba — nieudane dostawy. Dotknij dnia, żeby go otworzyć.</p>
+        <p class="slaby male kal-legenda">W kratce: liczba tras i punktów dnia, czerwona liczba — nieudane dostawy. ${
+          naDotyk() ? 'Dotknij dnia' : 'Kliknij dzień'}, żeby go otworzyć.</p>
+        <div class="kal-wzory male">
+          <span><i class="kal-wzor ma-trasy"></i>są trasy</span>
+          <span><i class="kal-wzor"></i>dzień pracy bez tras</span>
+          <span><i class="kal-wzor weekend"></i>nie pracujemy</span>
+          <span><i class="kal-wzor dzis"></i>dziś</span>
+          <span><i class="kal-wzor nieudane">1</i>nieudane dostawy</span>
+        </div>
         <div class="siatka-kal" role="grid" aria-label="Kalendarz tras: ${NAZWY_MIESIECY[mies - 1]} ${rok}">
           ${NAGLOWKI.map(n => `<div class="naglowek-kal" role="columnheader">${n}</div>`).join('')}
           ${komorki.join('')}

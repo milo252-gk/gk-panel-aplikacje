@@ -53,7 +53,16 @@ h3 .miara-i{margin-left:8px}
 .wskazniki-trasy .pusto.ok{color:var(--zielony)}
 
 /* ---------------------------------------------------------------- Kalendarz miesiąca */
-.kal-legenda{margin:0 0 10px}
+.kal-legenda{margin:0 0 6px}
+/* Legenda kolorów kratek (przegląd 5.12): te same tła i obwódki co dni w siatce. */
+.kal-wzory{display:flex; flex-wrap:wrap; gap:4px 14px; margin:0 0 10px; color:var(--tekst-slaby)}
+.kal-wzory span{display:inline-flex; align-items:center; gap:6px}
+.kal-wzor{display:inline-block; width:18px; height:14px; border-radius:4px; border:1px solid var(--ramka); background:var(--tlo); flex:none}
+.kal-wzor.ma-trasy{background:var(--karta); border-color:var(--ramka-mocna)}
+.kal-wzor.weekend{background:transparent}
+.kal-wzor.dzis{border:2px solid var(--granat)}
+.kal-wzor.nieudane{width:auto; min-width:18px; height:18px; padding:0 4px; border:0; border-radius:9px; background:var(--czerwony);
+  color:var(--na-barwie); font-style:normal; font-size:11px; font-weight:700; line-height:18px; text-align:center}
 .siatka-kal{display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:6px}
 /* Telefon: odstęp 3 px, żeby dzień miał co najmniej 44 px szerokości (cel dotyku). */
 @media (max-width:520px){ .siatka-kal{gap:3px} }

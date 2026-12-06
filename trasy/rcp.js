@@ -109,7 +109,7 @@ EKRANY.rcp = {
       }
       tresc.appendChild(el('div', 'pusto', 'Wczytuję…'));
       try {
-        if (S.czesc === 'dni') S.dni = (await api.dni()).dni;
+        if (S.czesc === 'dni') { const d = await api.dni(); S.dni = d.dni; S.ja = d.ja_pracownik || ''; }
         if (S.czesc === 'karty' || S.czesc === 'grafik') { const k = await api.karty(); S.karty = k.karty; S.osoby = k.osoby || []; }
         if (S.czesc === 'grafik') S.grafik = await api.grafik();
         S.blad = '';
@@ -164,7 +164,11 @@ EKRANY.rcp = {
       for (const a of w.anomalie || []) info.appendChild(plakietka(UWAGI[a] || a, 'p-w_toku'));
       opis.append(tytul, info);
       const akcje = el('div', 'rcp-akcje');
-      if (zat) akcje.appendChild(przycisk('Wycofaj', 'maly', 'wycofaj'));
+      // Przegląd 5.12 (właściciel, R5 huba): własnego czasu pracy nie zatwierdzasz ani nie poprawiasz — hub i tak odmówi (403).
+      // Przy WŁASNYM wierszu bez Zatwierdź / Wycofaj / Anuluj odbicie / korekty, tylko zdanie, kto to robi; odbicia widać dalej.
+      const wlasny = !!S.ja && String(w.pracownik) === String(S.ja);
+      if (wlasny) akcje.appendChild(el('span', 'slaby rcp-wlasny', 'Twój czas zatwierdza Kierownik zakładu albo Menedżer.'));
+      else if (zat) akcje.appendChild(przycisk('Wycofaj', 'maly', 'wycofaj'));
       else if (!wPracy && (w.odbicia || []).length) akcje.appendChild(przycisk((w.anomalie || []).length ? 'Zatwierdź mimo uwag' : 'Zatwierdź', (w.anomalie || []).length ? 'maly' : 'glowny maly', 'zatwierdz'));
       akcje.appendChild(przycisk(otwarty ? 'Zwiń' : 'Odbicia', 'maly', 'popraw'));
       gora.append(opis, akcje);
@@ -174,12 +178,13 @@ EKRANY.rcp = {
         for (const o of sortCzasu(w.odbicia)) {
           const li = el('li', '', godz(o.czas) + ' — ' + (o.rodzaj === 'wyjscie' ? 'wyjście' : 'wejście') + ' ');
           li.appendChild(el('span', 'slaby', o.zrodlo === 'korekta' ? '· ręcznie: ' + (o.powod || '') : '· terminal'));
-          if (!zat && o.id) li.appendChild(przycisk('Anuluj odbicie', 'maly', 'anuluj', { odbicie: o.id }));
+          if (!zat && !wlasny && o.id) li.appendChild(przycisk('Anuluj odbicie', 'maly', 'anuluj', { odbicie: o.id }));
           lista.appendChild(li);
         }
         const blok = el('div', 'rcp-popraw');
         blok.appendChild(lista);
-        if (zat) blok.appendChild(el('p', 'slaby', 'Dzień jest zatwierdzony — najpierw wycofaj zatwierdzenie, żeby go poprawić.'));
+        if (wlasny) { /* zdanie „Twój czas zatwierdza…” stoi już przy nazwisku — bez formularza korekty */ }
+        else if (zat) blok.appendChild(el('p', 'slaby', 'Dzień jest zatwierdzony — najpierw wycofaj zatwierdzenie, żeby go poprawić.'));
         else {
           const f = el('form', 'rcp-korekta', '', { autocomplete: 'off' });
           const rodzaj = el('select', '', '', { name: 'rodzaj' });

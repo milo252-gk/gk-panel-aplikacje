@@ -63,7 +63,7 @@ EKRANY.szablony = {
         : `<div class="karta"><div class="pusto"><span class="duza-ikona">${GKIkony.html('zapisane', 38)}</span>
              Nie ma jeszcze żadnej zapisanej trasy.
              <div class="male" style="margin-top:8px">Najprościej: otwórz gotową trasę
-               i użyj „Dodaj do zapisanych tras” (pod „Więcej”).</div></div></div>`}`;
+               i użyj „Dodaj do zapisanych tras” (w „Dane trasy”).</div></div></div>`}`;
 
     pole.querySelector('#sz-wroc').onclick = () => pokazEkran('trasy');
     podepnijPrzelacznikWidokuTras(pole, dzisiaj());
@@ -283,7 +283,7 @@ EKRANY.zaladunek = {
           </button>`;
         }).join('')}
         ${trasa.status === 'planowana' && !ileDoZaladunku(trasa) ? `
-          <button class="glowny duzy" id="z-start">${ikonka('odtworz')}Rozpocznij pracę</button>` : ''}`;
+          <button class="glowny duzy" id="z-start">${ikonka('odtworz')}${trasa.start_o ? 'Rozpocznij trasę' : 'Rozpocznij pracę'}</button>` : ''}`;
       pole.querySelectorAll('[data-poz]').forEach(b => b.onclick = () => {
         oknoZaladunku(pozycje.find(p => p.id === Number(b.dataset.poz)), trasa, rysuj);
       });

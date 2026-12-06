@@ -1,7 +1,7 @@
 /* Rdzen aplikacji: logowanie, przelaczanie ekranow, rozmowa z serwerem
    i wysylanie kolejki offline.                                              */
 
-const WERSJA_SKRYPTU = 'trasex-3c42cd2cd1f1';   // stempluje zbuduj.py
+const WERSJA_SKRYPTU = 'trasex-8598b338afa5';   // stempluje zbuduj.py
 
 /* Pamięć przeglądarki (localStorage) — wyłącznie przez Pamiec i ZAWSZE
    z przedrostkiem „gk-trasy.”.
@@ -343,6 +343,9 @@ function czasZIso(iso) {
   const d = new Date(iso || '');
   return isNaN(d.getTime()) ? '' : polskaData(dataLokalna(d)) + ' ' + d.toTimeString().slice(0, 5);
 }
+/* Ekran dotykowy (palec) czy myszka — wykrycie jak w CSS: (pointer: coarse) = palec. Napisy „Dotknij…” / „Kliknij…”
+   (decyzja P15 z 27.11, kalendarz od 5.12). */
+function naDotyk() { return typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches; }
 function godzinaTeraz() { return new Date().toTimeString().slice(0, 5); }
 function czasTeraz() {
   const d = new Date();
@@ -1082,7 +1085,17 @@ function planTrasy(dane) {
    już w kolejce) — cała odpowiedź jak dotąd, żeby stary wpis porównywał się tak samo, jak go zapamiętano. */
 const WZOR_TRASY = /^\/api\/trasy\/\d+$/;
 function rodzajOdcisku(sciezka) { return WZOR_TRASY.test(String(sciezka || '')) ? 'plan' : ''; }
-function odciskZrodla(rodzaj, dane) { return odcisk(rodzaj === 'plan' ? planTrasy(dane) : dane); }
+/* Rodzaj 'punkt:<id>' (recenzja 5.12, T7): „Zatwierdź” i „Zwróć” dotyczą JEDNEJ dostawy — liczy się to, co biuro
+   oglądało: stan, chwila zamknięcia i liczba dowodów tego punktu w /api/trasy/<id>. Kierowca w czasie aktualizacji serwera
+   zamknął punkt jeszcze raz (nowe zdjęcie) → konflikt i decyzja człowieka; zmiany innych punktów konfliktu nie robią. */
+function stanPunktu(p) {
+  return p ? { status: p.status || '', zamkniete_o: p.zamkniete_o || '', ile_zalacznikow: Number(p.ile_zalacznikow) || 0 } : null;
+}
+function punktZTrasy(rodzaj, dane) {
+  const id = Number(String(rodzaj).slice(6));
+  return stanPunktu(((dane && dane.przystanki) || []).find(p => p && Number(p.id) === id));
+}
+function odciskZrodla(rodzaj, dane) { return odcisk(String(rodzaj || '').startsWith('punkt:') ? punktZTrasy(rodzaj, dane) : rodzaj === 'plan' ? planTrasy(dane) : dane); }
 
 /* Kolejkowanie zapisów biura jest domyślnie włączone — dla biura i administratora. Kierowca nie używa zapisBiura
    (jego zapisy idą przez kolejkę telefonu). Wyłączenie: Moje konto → „Zapisy bez połączenia” (klucz tylko tego urządzenia). */
@@ -1157,6 +1170,14 @@ async function zapisBiura(metoda, sciezka, dane, opcje) {
   // Zapis, który tylko stanął w kolejce za wcześniejszym (np. konflikt czekający na decyzję), wstęgi nie włącza — program działa.
   if (!bezProgramu.od && programNieOdpowiedzial) pracaBezProgramu(bezProgramu.ostatniSukces || new Date().toISOString());
   for (const z of o.zrodla || []) {
+    // Źródło-punkt { sciezka, punkt }: odcisk z tego, co biuro WIDZIAŁO (wiersz „Do zatwierdzenia”, karta punktu), nie
+    // z pamięci podręcznej — tej trasy biuro mogło nigdy nie otwierać. Nowa wartość opcjonalnego pola `rodzaj` (T7).
+    if (z && typeof z === 'object') {
+      if (z.sciezka && z.punkt && z.punkt.id != null) {
+        op.zrodla.push({ sciezka: z.sciezka, odcisk: odcisk(stanPunktu(z.punkt)), rodzaj: 'punkt:' + Number(z.punkt.id) });
+      }
+      continue;
+    }
     const kopia = await odpowiedzZPamieci(z);
     const rodzaj = rodzajOdcisku(z);
     // `rodzaj` to nowe, opcjonalne pole wpisu kolejki — stary wpis bez niego porównuje się jak dotąd.
@@ -1208,7 +1229,9 @@ async function wyslijZapisyBiura() {
           if (bezProgramu.od) return;               // odpowiedź z pamięci — programu dalej nie ma
           // Po własnym zapisie z tej kolejki pamiętamy odpowiedź programu (oczekiwane), a odcisk liczymy tym samym
           // rodzajem co wpis — inaczej nasz własny poprzedni zapis wyglądałby na cudzą zmianę.
-          const po = zapisyBiura.oczekiwane[z.sciezka];
+          // Źródło-punkt porównuje zawsze z tym, co biuro oglądało: własny wcześniejszy zapis z kolejki (zatwierdzenie
+          // innego punktu tej trasy) nie zmienia stanu, chwili zamknięcia ani dowodów TEGO punktu.
+          const po = String(z.rodzaj || '').startsWith('punkt:') ? undefined : zapisyBiura.oczekiwane[z.sciezka];
           const oczekiwany = po !== undefined ? odciskZrodla(z.rodzaj || '', po) : z.odcisk;
           if (oczekiwany && odciskZrodla(z.rodzaj || '', teraz) !== oczekiwany) zmienione = true;
         }
@@ -1647,7 +1670,7 @@ const pamiecOdrzuconych = { ile: -1, uz: null, moje: 0 };
 async function odswiezStanSieci(lista) {
   stan.online = navigator.onLine;
   try {
-    const wszystkie = lista || await Kolejka.lista();
+    const wszystkie = Array.isArray(lista) ? lista : await Kolejka.lista();
     const moje = stan.uz ? zapisyOsoby(wszystkie, stan.uz.id) : wszystkie;
     stan.wKolejce = moje.length;
     stan.zdjecWKolejce = moje.reduce((suma, o) => suma + ((o && Array.isArray(o.zdjecia)) ? o.zdjecia.length : 0), 0);
@@ -2888,6 +2911,8 @@ function odswiezPasekDzwieku() {
     Dzwiek.zagraj('info');
     odswiezPasekDzwieku();
   };
+  // Jak w Panelu: dotknięcie w dowolnym miejscu pasa włącza dźwięk (przycisk „Włącz” zostaje głównym celem).
+  pasek.onclick = e => { if (!e.target.closest('button')) pasek.querySelector('#btn-wlacz-dzwiek').click(); };
 }
 
 let zegarPaskaDzwieku = 0;
@@ -3116,7 +3141,9 @@ async function uruchom() {
   } catch (e) { /* bez tego motyw po prostu nie zmieni się w locie */ }
 
   window.addEventListener('online', () => { odswiezStanSieci(); synchronizuj(); });
-  window.addEventListener('offline', odswiezStanSieci);
+  // Bez argumentu: zdarzenie „offline” jako `lista` wywracało odswiezStanSieci i kierowca przy KAŻDEJ utracie zasięgu
+  // dostawał czerwone „Pamięć telefonu nie odpowiada…” (przegląd 2026-12-05).
+  window.addEventListener('offline', () => { odswiezStanSieci(); });
   setInterval(() => { if (navigator.onLine) { synchronizuj(); sprawdzZdarzenia(); } }, 25000);
   // D78: jutrzejsza trasa zawczasu (funkcja sama pilnuje: najwyżej raz na 15 min, tylko kierowca z sesją).
   setInterval(() => { if (navigator.onLine && typeof pobierzTraseNaJutro === 'function') pobierzTraseNaJutro(); }, 60000);

@@ -296,7 +296,10 @@ EKRANY.moja = {
               `<b>${escHtml(x.nazwa || 'bez nazwy')}</b> (${x.ile || 0} pkt)`).join(', ')}
             — pokaże się po zamknięciu tej.</div>` : ''}
         <div class="przyciski" style="margin-top:12px">
-          ${mojaTrasa.status === 'planowana' ? ('<button class="glowny" id="btn-start">' + ikonka('odtworz') + 'Rozpocznij pracę</button>') : ''}
+          ${mojaTrasa.status === 'planowana' && mojaTrasa.start_o
+            ? `<span class="pracuje-od">${ikonka('zegar')}Pracuję od <b>${escHtml(samaGodzina(mojaTrasa.start_o))}</b></span>`
+              + '<button class="glowny" id="btn-start">' + ikonka('odtworz') + 'Rozpocznij trasę</button>'
+            : mojaTrasa.status === 'planowana' ? ('<button class="glowny" id="btn-start">' + ikonka('odtworz') + 'Rozpocznij pracę</button>') : ''}
           ${zrobione === l.wszystkie && (l.wszystkie || (mojaTrasa.przystanki || []).length) && !mojaTrasa.koniec_klik && mojaTrasa.status !== 'odwolana'
         ? ('<button class="zielony" id="btn-koniec">' + ikonka('haczyk') + 'Zakończ pracę</button>') : ''}
           ${mojaTrasa.status !== 'odwolana' && mojaTrasa.data <= dzisiaj()
@@ -388,7 +391,10 @@ EKRANY.moja = {
   },
 };
 
-/* „▶ Rozpocznij pracę” — jedna akcja dla dwóch miejsc: przycisku na Mojej
+/* Po „Rozpocznij pracę” (czas pracy już leci, trasa czeka na załadunek) przycisk dalej mówił „Rozpocznij pracę” —
+   od 5.12 (właściciel) Moja trasa pokazuje „Pracuję od GG:MM”, a przycisk (i ten pod Załadunkiem) „Rozpocznij trasę”.
+
+   „▶ Rozpocznij pracę” — jedna akcja dla dwóch miejsc: przycisku na Mojej
    trasie i dużego przycisku pod listą Załadunku, który pojawia się, gdy
    wszystko jest potwierdzone (kierowca kończy załadunek właśnie tam).
 

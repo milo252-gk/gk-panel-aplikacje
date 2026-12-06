@@ -10,8 +10,10 @@
 
    modelCzasu() jest DOSŁOWNYM tłumaczeniem funkcji model_czasu z trasex.py —
    te same nazwy pól, ta sama kolejność działań, wyłącznie liczby całkowite.
-   Testy porównują obie strony co do minuty (testy/t_zgodnosc.py), bo biuro
-   i kierowca nie mogą widzieć dwóch różnych godzin tej samej dostawy.        */
+   Testy porównują obie strony co do minuty (testy/t_zgodnosc.py) w modelu
+   BEZ zegara. Ekran trasy (biuro i kierowca) dokłada zegar (zegarTrasy) —
+   Pulpit „Na żywo” liczy na serwerze bez niego, celowo: tam alarm „minęło
+   N min bez potwierdzenia” ma pokazać spóźnienie, a nie je przesunąć.      */
 
 const ETA = (() => {
   const KRETOSC_DOMYSLNA = 1.35;
@@ -210,14 +212,19 @@ const ETA = (() => {
   /* „Teraz” w minutach od północy DNIA TRASY — albo null, gdy zegara nie stosujemy.
      Zegar dotyczy tylko trasy, która dzieje się teraz: dzisiejszej albo w toku (ta
      może przejść przez północ). Trasa jutrzejsza, zakończona czy odwołana zostaje
-     przy planie. `teraz` (Date) podają testy; ekran bierze bieżącą chwilę. */
+     przy planie. `teraz` (Date) podają testy; ekran bierze bieżącą chwilę.
+     Trasa „w toku” sprzed więcej niż doby (kierowca nie zamknął ostatniego punktu) też zostaje
+     przy planie — inaczej zegar dawał „ok. 10:15 (za 3 dni)” i 76 h trasy (recenzja 5.12). */
   function zegarTrasy(trasa, teraz) {
     if (!trasa || trasa.status === 'zakonczona' || trasa.status === 'odwolana') return null;
     const d = teraz instanceof Date ? teraz : new Date();
     const dw = (n) => String(n).padStart(2, '0');
     const dzis = d.getFullYear() + '-' + dw(d.getMonth() + 1) + '-' + dw(d.getDate());
     if (trasa.status !== 'w_toku' && String(trasa.data || '').slice(0, 10) !== dzis) return null;
-    return minutyOdPoczatkuDnia(dzis + ' ' + dw(d.getHours()) + ':' + dw(d.getMinutes()), trasa.data);
+    const minuty = minutyOdPoczatkuDnia(dzis + ' ' + dw(d.getHours()) + ':' + dw(d.getMinutes()), trasa.data);
+    // Dzisiejsza (0–1439) albo wczorajsza przez północ (1440–2879); jutrzejsza ruszona dziś ma minuty ujemne.
+    if (minuty != null && minuty >= 2 * 1440) return null;
+    return minuty;
   }
 
   /* Dokłada każdemu punktowi pola: eta (HH:MM), spoznienie (minuty po oknie)
@@ -331,6 +338,9 @@ const ETA = (() => {
         dni: Math.max(0, Math.floor(koniec / 1440)),
         minuty: koniec,
         trwa_min: poczatek != null ? Math.max(0, koniec - poczatek) : null,
+        // Chwila, od której liczy się dzień: start z telefonu albo — trasa nieruszona po godzinie wyjazdu — teraz.
+        // Karta biura pokazuje ją jako „Start”, żeby Start + czas = Koniec (przegląd 2026-12-05: było 07:00 + 1 h = 16:37).
+        start: poczatek != null ? naGodzine(poczatek) : null,
         powrot: powrotWBazie,
         // Liczony z tego, co już się wydarzyło (start, zamknięte dostawy, zegar) — ekran
         // pokazuje wtedy tę godzinę zamiast porannego szacunku.
@@ -341,6 +351,7 @@ const ETA = (() => {
       trasa.koniec_teraz = {
         godzina: naGodzine(koniec), dni: Math.max(0, Math.floor(koniec / 1440)), minuty: koniec,
         trwa_min: poczatek != null ? Math.max(0, koniec - poczatek) : null,
+        start: poczatek != null ? naGodzine(poczatek) : null,
         powrot: false, zywy: true,
       };
     }
@@ -372,11 +383,23 @@ const ETA = (() => {
         el.innerHTML = p && p.eta ? opis(p) : '';
       } else if (el.dataset.etaPole === 'koniec') {
         el.innerHTML = opisKonca(t);
+      } else if (el.dataset.etaPole === 'start') {
+        if (t.koniec_teraz && t.koniec_teraz.start) el.textContent = t.koniec_teraz.start;
       } else if (el.dataset.etaPole === 'godzina') {
         el.textContent = t.koniec_teraz ? t.koniec_teraz.godzina + dzienEta({ eta_dni: t.koniec_teraz.dni }) : '—';
       } else if (el.dataset.etaPole === 'trwa' && t.koniec_teraz && t.koniec_teraz.trwa_min != null
         && typeof godzinyMinuty === 'function') {
         el.textContent = godzinyMinuty(t.koniec_teraz.trwa_min);
+        // Plakietka czasu w biurze: czerwona, gdy przewidywany koniec przeszedł za koniec zmiany w trakcie
+        // oglądania (wcześniej rosła tylko liczba, kolor zostawał zielony do przerysowania ekranu).
+        if (el.classList.contains('plakietka')) {
+          const s = t.szacunek || {};
+          const granica = naMinuty(s.koniec_zmiany);
+          const zle = !!(s.doba_przekroczona || s.limit_jazdy_przekroczony
+            || (granica != null && t.koniec_teraz.minuty > granica));
+          el.classList.toggle('p-nieudane', zle);
+          el.classList.toggle('p-dostarczone', !zle);
+        }
       }
     });
   }

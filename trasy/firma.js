@@ -205,8 +205,7 @@ EKRANY.zalegle = {
         ${widoczne.length ? '' : pustoPoFiltrach('Żadna zaległa dostawa')}
         ${widoczne.map(z => `
           <label class="przystanek s-nieudane" style="cursor:pointer">
-            <input type="checkbox" data-zal="${z.id}" ${zaznaczone.has(z.id) ? 'checked' : ''}
-                   style="width:22px;height:22px;flex:none;margin-right:4px">
+            <input type="checkbox" class="zaznacz-gk" data-zal="${z.id}" ${zaznaczone.has(z.id) ? 'checked' : ''}>
             <span class="srodek">
               <span class="nazwa">${escHtml(z.klient_nazwa)}</span>
               <span class="adres">${escHtml(adresJednymCiagiem(z)) || 'brak adresu'}</span>

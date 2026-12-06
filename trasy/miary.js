@@ -44,7 +44,7 @@ const MiaryTras = (() => {
     'p-odrzucone': { nazwa: 'Odrzucone zapisy z telefonów',
       tekst: 'Zapisy kierowców, których serwer nie przyjął (np. dostawa zatwierdzona przez biuro przed ich wysłaniem). Biuro może je przyjąć albo pobrać.' },
     'p-pilne': { nazwa: 'Sprawy do decyzji',
-      tekst: 'Pilne ostrzeżenia z sekcji „Trasy w toku”: wstrzymany wyjazd (numer zamówienia się nie zgadza), kierowca, który miał być u klienta i nie potwierdził, albo dostawa, która nie zdąży przed zamknięciem u klienta.' },
+      tekst: 'Pilne ostrzeżenia z sekcji „Trasy dziś”: wstrzymany wyjazd (numer zamówienia się nie zgadza), kierowca, który miał być u klienta i nie potwierdził, albo dostawa, która nie zdąży przed zamknięciem u klienta.' },
     'p-do-zatwierdzenia': { nazwa: 'Do zatwierdzenia',
       tekst: 'Dostawy i nieudane próby zamknięte przez kierowców, których biuro jeszcze nie przyjęło — ze wszystkich dni.' },
     'p-bez-kierowcy': { nazwa: 'Trasy bez kierowcy',
