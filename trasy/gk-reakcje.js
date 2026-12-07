@@ -3,15 +3,16 @@
 
      HalaReakcje.sledz(hala)              // zwrot i niewykonane — przy otwarciu, odświeżeniu, co ok. 12 s (HalaZlecenia.sledz woła sam)
      HalaReakcje.poZrobieniu(hala, id)    // po „Zrobione” tej osoby: z zapasem czasu brawo, w terminie dobra, po terminie wkoncu
-     HalaReakcje.pokaz('brawo' | 'dobra' | 'dopracuj' | 'zla' | 'wkoncu')
+     HalaReakcje.pokaz('brawo' | 'dobra' | 'dopracuj' | 'zla' | 'wkoncu', { powod })   // 'dopracuj' i 'zla' = „Do poprawy” (R-1 cz. 2)
      HalaReakcje.ustawPamiec({ czytaj, zapisz })   // Trasy/Flota: pamięć „raz na zdarzenie” przez własną Pamiec (`gk-trasy.reakcje`)
 
-   Pięć buziek (właściciel 2026-11-18: półpłaskie, spokojne, bez kciuków): rysunki to SVG liniowe jak ikony GK (`gk-ikony.js`) — kolory
+   Trzy buźki i „Do poprawy” (właściciel 2026-11-18: półpłaskie, spokojne, bez kciuków; 2026-12-07: dwie negatywne → jedna „Do poprawy”): rysunki to SVG liniowe jak ikony GK (`gk-ikony.js`) — kolory
    TYLKO z tokenów `--reakcja-*` w hala.css (ani jednego hexa w SVG; jasny i ciemny motyw działa sam).
      brawo    — oddanie z zapasem czasu albo cała checklista/trasa na czas (rzadka nagroda — nie dostaje jej każde „Zrobione”),
      dobra    — zrobione w terminie albo bez terminu,
-     dopracuj — zwrot do poprawy,
-     zla      — tylko awaria albo zwrot pozycji (jawne pokaz('zla')); zlecenie po terminie bez „Zrobione” i przepadnięte — bez reakcji,
+     dopracuj — „Do poprawy”: zwrot do poprawy, z powodem słowami (R-1 cz. 2, 2026-12-07; ikona `edytuj` z gk-ikony.js),
+     zla      — stary kod „Niewykonane”: od R-1 cz. 2 pokazuje się tak samo jak „Do poprawy” (jedna negatywna reakcja);
+                zlecenie po terminie bez „Zrobione” i przepadnięte — bez reakcji,
      wkoncu   — „No, w końcu!”: zrobione po terminie.
    Nakładka nie blokuje pracy (pointer-events tylko na rysunku — dotknięcie albo Esc zamyka), znika sama. `aria-live` jest wstawiany
    PUSTY i wypełniany po chwili (czytnik ekranu ogłasza dopiero zmianę). Pokazuje się TYLKO w widocznej karcie — w karcie w tle
@@ -22,9 +23,26 @@
 (function (global) {
   'use strict';
 
-  const TEKSTY = { brawo: 'Brawo, na czas!', dobra: 'Dobra robota!', dopracuj: 'Dopracuj to!', zla: '', wkoncu: 'No, w końcu!' };
-  const ARIA = { brawo: 'Brawo, na czas!', dobra: 'Dobra robota!', dopracuj: 'Dopracuj to!', zla: 'Niewykonane', wkoncu: 'No, w końcu!' };
+  /* R-1 cz. 2 (wybór właściciela 2026-12-07): dwie negatywne buźki („Dopracuj to!” i „Niewykonane”) łączą się w JEDNĄ „Do poprawy”
+     z krótkim powodem słowami („Co poprawić?”). Reakcje nigdzie nie są zapisywane (liczą się w telefonie ze zdarzeń zlecenia), więc
+     nic w bazie się nie zmienia: oba stare kody ('dopracuj', 'zla') zostają jako wejście (Trasy, Flota, stare wywołania) i oba
+     pokazują się tak samo — jako „Do poprawy”. Powód to tekst, który już leży przy zwrocie (hub: `uwagi_zwrotu`, Trasy: `zwrot_powod`,
+     Flota: `powod` odrzuconego przeglądu) — bez nowego pola i bez nowego typu zdarzenia. */
+  const DO_POPRAWY = 'Do poprawy';
+  const NEGATYWNE = ['dopracuj', 'zla'];
+  const POWOD_MAKS = 200;             // na nakładce tylko krótki powód; pełny tekst jest na karcie zlecenia
+  const TEKSTY = { brawo: 'Brawo, na czas!', dobra: 'Dobra robota!', dopracuj: DO_POPRAWY, zla: DO_POPRAWY, wkoncu: 'No, w końcu!' };
+  const ARIA = { brawo: 'Brawo, na czas!', dobra: 'Dobra robota!', dopracuj: DO_POPRAWY, zla: DO_POPRAWY, wkoncu: 'No, w końcu!' };
   const POKAZ_MS = 1900;              // wejście 320 ms, chwila na przeczytanie, wyjście 240 ms od 1,45 s (hala.css)
+  const POKAZ_Z_POWODEM_MS = 4400;    // z powodem: czas na przeczytanie zdania (wyjście od 3,95 s — .hala-reakcja-z-powodem w hala.css)
+  /* Kod widoku: oba negatywne → 'dopracuj' (jeden rysunek, jeden kolor, jeden podpis). */
+  const widokRodzaju = r => (NEGATYWNE.includes(r) ? 'dopracuj' : r);
+  /* Krótki powód do nakładki: jedna linia, najwyżej POWOD_MAKS znaków (dłuższy — z wielokropkiem). */
+  function krotkiPowod(t) {
+    const s = String(t == null ? '' : t).replace(/\s+/g, ' ').trim();
+    return s.length > POWOD_MAKS ? s.slice(0, POWOD_MAKS - 1).trimEnd() + '…' : s;
+  }
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const TIK_MS = 12000;               // zła mina nie czeka na minutowy przegląd: sprawdzamy co ok. 12 s
   const MAKS_PAMIECI = 300;
   const DO_ZROBIENIA = ['nowe', 'przyjete'];
@@ -71,7 +89,7 @@
       const zwrot = ms(d.czas_zwrotu);
       if (DO_ZROBIENIA.includes(z.status) && zwrot !== null && zwrot >= od) {
         const klucz = `${z.id}|zwrot|${d.czas_zwrotu}`;
-        if (!juz.has(klucz)) wynik.push({ klucz, rodzaj: 'dopracuj', id: z.id, kiedy: zwrot });
+        if (!juz.has(klucz)) wynik.push({ klucz, rodzaj: 'dopracuj', id: z.id, kiedy: zwrot, powod: d.uwagi_zwrotu || '' });
       }
     }
     return wynik.sort((a, b) => b.kiedy - a.kiedy);
@@ -134,12 +152,6 @@
       <g class="r-oczy"><circle class="r-kropka" cx="35" cy="47" r="3.6"/><circle class="r-kropka" cx="61" cy="47" r="3.6"/></g>
       <path class="r-rys" d="M36 65q12-7 24 0"/>
       ${ZNACZEK('<path class="r-znaczek-ikona" d="M71 82l1-4.5 8-8 3.5 3.5-8 8z"/>')}`),
-    zla: svg(`${TARCZA}
-      <g class="r-rumieniec"><ellipse class="r-kropka" cx="26" cy="58" rx="7" ry="4.5"/><ellipse class="r-kropka" cx="70" cy="58" rx="7" ry="4.5"/></g>
-      <g class="r-brwi"><path class="r-rys" d="M27 34l15 8"/><path class="r-rys" d="M69 34l-15 8"/></g>
-      <g class="r-oczy"><circle class="r-kropka" cx="36" cy="51" r="3.6"/><circle class="r-kropka" cx="60" cy="51" r="3.6"/></g>
-      <path class="r-rys" d="M33 70q15-14 30 0"/>
-      ${ZNACZEK('<path class="r-znaczek-ikona" d="M76 70v7M76 82.5h.01"/>')}`),
     wkoncu: svg(`${TARCZA}
       <path class="r-rys" d="M25 30q8-5 16-1"/><path class="r-rys" d="M55 31q8-3 16 1"/>
       <ellipse class="r-oko-kontur" cx="34" cy="45" rx="8" ry="9"/><ellipse class="r-oko-kontur" cx="62" cy="45" rx="8" ry="9"/>
@@ -147,6 +159,21 @@
       <path class="r-rys" d="M34 66l28-4"/>
       ${ZNACZEK('<path class="r-znaczek-ikona" d="M72 69h8M72 83h8M73.5 69v3l5 4-5 4v3M78.5 69v3l-5 4 5 4v3"/>')}`)
   };
+  // R-1 cz. 2: „Niewykonane” nie ma już własnej (złej) miny — oba negatywne kody rysują „Do poprawy”.
+  RYSUNKI.zla = RYSUNKI.dopracuj;
+
+  /* Rysunek „Do poprawy”: tarcza w barwach „dopracuj” i ikona liniowa `edytuj` (ołówek) z gk-ikony.js — bez miny i bez emoji.
+     Ikona 24×24 powiększona 2× na środek siatki 96 (kreska 2 → 4,5 jak rysy buziek, `.r-ikona` w hala.css). Bez GKIkony
+     (testy w Node, stara strona bez gk-ikony.js) — dotychczasowy rysunek „dopracuj”. */
+  function rysunekDoPoprawy() {
+    try {
+      const ik = global.GKIkony && global.GKIkony.html('edytuj', 24);
+      const m = ik && /<svg[^>]*>([\s\S]*)<\/svg>/.exec(ik);
+      if (m) return svg(`${TARCZA}<g class="r-ikona" transform="translate(24 24) scale(2)">${m[1]}</g>`);
+    } catch (e) { /* zostaje rysunek zapasowy */ }
+    return RYSUNKI.dopracuj;
+  }
+  const rysunek = r => (r === 'dopracuj' ? rysunekDoPoprawy() : RYSUNKI[r]);
 
   // ---------------------------------------------------------------- pokazywanie
 
@@ -156,16 +183,22 @@
   const widoczna = () => widocznaFn();
 
   let zamknijBiezaca = null;
-  function pokaz(rodzaj) {
+  /* pokaz(rodzaj, { powod }) — `powod` (opcjonalny) tylko przy „Do poprawy”: krótkie „Co poprawić: …” pod podpisem. Stare wywołania
+     bez drugiego argumentu działają jak dotąd. 'zla' i 'dopracuj' dają ten sam widok „Do poprawy” (klasa hala-reakcja-dopracuj). */
+  function pokaz(rodzajWejscia, opcje) {
     const doc = global.document;
-    if (!doc || !RYSUNKI[rodzaj] || !widoczna()) return false;
+    if (!doc || !RYSUNKI[rodzajWejscia] || !widoczna()) return false;
+    const rodzaj = widokRodzaju(rodzajWejscia);
+    const powod = rodzaj === 'dopracuj' ? krotkiPowod(opcje && opcje.powod) : '';
     if (zamknijBiezaca) zamknijBiezaca();
     const el = doc.createElement('div');
-    el.className = `hala-reakcja hala-reakcja-${rodzaj}`;
+    el.className = `hala-reakcja hala-reakcja-${rodzaj}${rodzaj === 'dopracuj' ? ' hala-reakcja-do-poprawy' : ''}${powod ? ' hala-reakcja-z-powodem' : ''}`;
+    const ogloszenie = powod ? `${ARIA[rodzaj]}. Co poprawić: ${powod}` : ARIA[rodzaj];
     // Region „na żywo” wstawiamy PUSTY i wypełniamy po chwili — czytnik ekranu ogłasza zmianę, a nie od razu gotowy region.
     el.innerHTML = `<div class="hala-reakcja-live" role="status" aria-live="polite"></div>` +
-      `<button type="button" class="hala-reakcja-figura" aria-label="${ARIA[rodzaj]} — dotknij albo Esc, żeby zamknąć">${RYSUNKI[rodzaj]}${
-        TEKSTY[rodzaj] ? `<span class="hala-reakcja-tekst">${TEKSTY[rodzaj]}</span>` : ''}</button>`;
+      `<button type="button" class="hala-reakcja-figura" aria-label="${esc(ogloszenie)} — dotknij albo Esc, żeby zamknąć">${rysunek(rodzaj)}${
+        TEKSTY[rodzaj] ? `<span class="hala-reakcja-tekst">${TEKSTY[rodzaj]}</span>` : ''}${
+        powod ? `<span class="hala-reakcja-powod"><b>Co poprawić?</b> ${esc(powod)}</span>` : ''}</button>`;
     // Warstwa górna: nad otwartym oknem <dialog> (popover), inaczej zwykłe body — jak dymki aplikacji.
     (doc.body || doc.documentElement).appendChild(el);
     try { if (el.showPopover) { el.setAttribute('popover', 'manual'); el.showPopover(); } } catch (e) { /* stara przeglądarka */ }
@@ -178,8 +211,8 @@
     };
     el.querySelector('button').addEventListener('click', zamknij);
     doc.addEventListener('keydown', naEsc, true);
-    zegarLive = setTimeout(() => { const l = el.querySelector('.hala-reakcja-live'); if (l) l.textContent = ARIA[rodzaj]; }, 120);
-    zegar = setTimeout(zamknij, POKAZ_MS);
+    zegarLive = setTimeout(() => { const l = el.querySelector('.hala-reakcja-live'); if (l) l.textContent = ogloszenie; }, 120);
+    zegar = setTimeout(zamknij, powod ? POKAZ_Z_POWODEM_MS : POKAZ_MS);
     zamknijBiezaca = zamknij;
     try { if (global.GKDzwieki) global.GKDzwieki.zagraj('reakcja'); } catch (e) { /* bez dźwięku */ }
     return true;
@@ -208,8 +241,8 @@
     const nastepna = () => {
       if (!kolejka.length || !widoczna()) return;      // karta w tle: kolejka czeka, nic nie przepada
       const r = kolejka.shift();
-      pokaz(r);
-      if (kolejka.length) setTimeout(nastepna, POKAZ_MS + 400);
+      pokaz(r.rodzaj, { powod: r.powod });
+      if (kolejka.length) setTimeout(nastepna, (r.powod ? POKAZ_Z_POWODEM_MS : POKAZ_MS) + 400);
     };
     const przejrzyj = () => {
       if (!widoczna()) return;                         // nie oznaczaj jako widziane, gdy nikt nie patrzy
@@ -219,9 +252,9 @@
       const lista = doPokazania(hala.obiekty('zlecenie'), { ja, teraz, od: s.od, widziane: s.widziane });
       if (!lista.length) return;
       oznacz(hala, ja, lista.map(r => r.klucz));
-      const rodzaje = [...new Set(lista.map(r => r.rodzaj))];
+      // Jedna reakcja danego rodzaju naraz; przy „Do poprawy” powód najnowszego zwrotu (lista: najnowsze pierwsze).
       const pusto = !kolejka.length;
-      for (const r of rodzaje) if (!kolejka.includes(r)) kolejka.push(r);
+      for (const r of lista) if (!kolejka.some(k => k.rodzaj === r.rodzaj)) kolejka.push({ rodzaj: r.rodzaj, powod: r.powod || '' });
       if (pusto) nastepna();
     };
     const pozniej = () => { clearTimeout(zegar); zegar = setTimeout(przejrzyj, 800); };
@@ -233,6 +266,7 @@
   }
 
   const HalaReakcje = { sledz, poZrobieniu, pokaz, rodzajZrobienia, doPokazania, moje, TEKSTY, ARIA, RYSUNKI, ustawPamiec, stanOsoby, oznacz, widoczna,
+                        widokRodzaju, krotkiPowod, rysunekDoPoprawy, DO_POPRAWY, POWOD_MAKS,
                         ustawWidocznosc: f => { widocznaFn = typeof f === 'function' ? f : widocznaFn; } };
   global.HalaReakcje = HalaReakcje;
   if (typeof module !== 'undefined' && module.exports) module.exports = HalaReakcje;

@@ -58,8 +58,8 @@ EKRANY.miesiac = {
       if (klucz === dzis) klasy.push('dzis');
       if (d) klasy.push('ma-trasy');
       const opis = d
-        ? `${klucz}: ${d.tras} ${odmiana(d.tras, 'trasa', 'trasy', 'tras')}, ${d.punktow} ${odmiana(d.punktow, 'punkt', 'punkty', 'punktów')}${d.nieudane ? `, nieudane: ${d.nieudane}` : ''}`
-        : `${klucz}: bez tras`;
+        ? `${polskaData(klucz)}: ${d.tras} ${odmiana(d.tras, 'trasa', 'trasy', 'tras')}, ${d.punktow} ${odmiana(d.punktow, 'punkt', 'punkty', 'punktów')}${d.nieudane ? `, nieudane: ${d.nieudane}` : ''}`
+        : `${polskaData(klucz)}: bez tras`;
       komorki.push(`<button type="button" class="${klasy.join(' ')}" data-dzien="${klucz}" aria-label="${escHtml(opis)}" title="${escHtml(opis)}"${klucz === dzis ? ' aria-current="date"' : ''}>
         <span class="nr">${dzien.getUTCDate()}</span>
         ${d ? `<span class="liczby"><b>${d.tras}</b><i>${odmiana(d.tras, 'trasa', 'trasy', 'tras')}</i></span><span class="liczby"><b>${d.punktow}</b><i>pkt</i></span>
@@ -68,12 +68,11 @@ EKRANY.miesiac = {
     }
 
     pole.innerHTML = `
-      <div class="pasek-narzedzi">
+      <div class="pasek-narzedzi pasek-dnia">
         ${przelacznikWidokuTras('kalendarz')}
-        <button type="button" id="k-wstecz" aria-label="Poprzedni miesiąc">${ikonka('strzalka-lewo')}Poprzedni</button>
-        <button type="button" id="k-dzis"${miesiac === dzis.slice(0, 7) ? ' aria-current="date"' : ''}>Ten miesiąc</button>
-        <button type="button" id="k-dalej" aria-label="Następny miesiąc">Następny${ikonka('strzalka-prawo', 16, true)}</button>
-        <label>Miesiąc<input type="month" id="k-miesiac" value="${miesiac}"></label>
+        <label class="pole-dnia">Miesiąc<input type="month" id="k-miesiac" value="${miesiac}"></label>
+        ${nawigacjaOkresu({ wstecz: 'k-wstecz', srodek: 'k-dzis', dalej: 'k-dalej' }, 'miesiąc', 'Ten miesiąc', miesiac === dzis.slice(0, 7))}
+        <button type="button" class="glowny" id="t-nowa">+ Nowa trasa</button>
       </div>
       <div class="karta kalendarz-tras">
         <div class="karta-gora"><h2>${NAZWY_MIESIECY[mies - 1].charAt(0).toUpperCase() + NAZWY_MIESIECY[mies - 1].slice(1)} ${rok}</h2>
@@ -84,7 +83,7 @@ EKRANY.miesiac = {
           <span><i class="kal-wzor ma-trasy"></i>są trasy</span>
           <span><i class="kal-wzor"></i>dzień pracy bez tras</span>
           <span><i class="kal-wzor weekend"></i>nie pracujemy</span>
-          <span><i class="kal-wzor dzis"></i>dziś</span>
+          <span><i class="kal-wzor dzis">${Number(dzis.slice(8, 10))}</i>dziś</span>
           <span><i class="kal-wzor nieudane">1</i>nieudane dostawy</span>
         </div>
         <div class="siatka-kal" role="grid" aria-label="Kalendarz tras: ${NAZWY_MIESIECY[mies - 1]} ${rok}">
@@ -97,6 +96,10 @@ EKRANY.miesiac = {
     pole.querySelector('#k-wstecz').onclick = () => pokazEkran('miesiac', { miesiac: sasiedni(-1) });
     pole.querySelector('#k-dalej').onclick = () => pokazEkran('miesiac', { miesiac: sasiedni(1) });
     pole.querySelector('#k-dzis').onclick = () => pokazEkran('miesiac', { miesiac: dzis.slice(0, 7) });
+    // T-17 (wybór 7.12): „+ Nowa trasa” także w Kalendarzu — w bieżącym miesiącu na dziś, w innym na jego pierwszy dzień
+    // (dzień można zmienić w oknie nowej trasy).
+    pole.querySelector('#t-nowa').onclick = async () =>
+      oknoNowejTrasy(miesiac === dzis.slice(0, 7) ? dzis : miesiac + '-01', await listaKierowcow());
     pole.querySelector('#k-miesiac').onchange = e => { if (/^\d{4}-\d{2}$/.test(e.target.value)) pokazEkran('miesiac', { miesiac: e.target.value }); };
     pole.querySelectorAll('[data-dzien]').forEach(b => b.onclick = () => pokazEkran('trasy', { data: b.dataset.dzien, widok: 'dzien' }));
   },

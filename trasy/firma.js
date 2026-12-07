@@ -25,13 +25,13 @@ EKRANY.lokalizacje = {
       <div class="pasek-narzedzi">
         <div class="male slaby" style="flex:1">
           Miejsca, z których wyjeżdżamy. Jedno z nich jest domyślną bazą całej firmy,
-          a każdemu kierowcy można przypisać własne (${jestAdministratorem() ? 'Administracja → Konta' : 'Ustawienia → Konta kierowców'}).</div>
+          a każdemu kierowcy można przypisać własne (${jestAdministratorem() ? 'Administracja → Pracownicy' : 'Ustawienia → Konta kierowców'}).</div>
         <button class="glowny" id="l-nowa">+ Nowe miejsce wyjazdu</button>
       </div>
       ${lista.length ? lista.map(l => `
-        <button class="przystanek ${l.domyslna ? 's-dostarczone' : 's-oczekuje'}"
+        <button class="przystanek ${l.domyslna ? 's-dostarczone' : 's-oczekuje'} kartoteka"
                 data-lok="${l.id}" style="${l.aktywna ? '' : 'opacity:.55'}">
-          <span class="numer">${escHtml(l.nazwa[0] || '?')}</span>
+          <span class="numer" aria-hidden="true">${GKIkony.html('fabryka', 20)}</span>
           <span class="srodek">
             <span class="nazwa">${escHtml(l.nazwa)}${l.aktywna ? '' : ' <span class="male slaby">(ukryte)</span>'}</span>
             <span class="adres">${escHtml(adresJednymCiagiem(l)) || 'brak adresu'}</span>
@@ -39,7 +39,8 @@ EKRANY.lokalizacje = {
           </span>
           <span class="prawo">
             ${l.domyslna ? '<span class="plakietka p-dostarczone">domyślne</span>' : ''}
-            ${l.lat == null ? '<span class="plakietka p-nieudane">brak na mapie</span>' : ''}
+            ${l.lat == null ? '<span class="plakietka p-nieudane">brak na mapie</span>'
+              : '<span class="plakietka p-dostarczone">na mapie</span>'}
           </span>
         </button>`).join('')
         : `<div class="karta"><div class="pusto"><span class="duza-ikona">${ikonka('fabryka')}</span>
@@ -186,7 +187,7 @@ EKRANY.zalegle = {
       lista: 'zalegle', pola: ['sort', 'od', 'do', 'status', 'kierowca', 'auto'], statusy: FILTRY_STATUSY.zalegle,
       kierowcy: opcjeFiltra((stan.kierowcy || []).map(k => ({ id: k.id, nazwa: k.imie })), zalegle, z => z.kierowca, z => z.kierowca_imie),
       auta: opcjeFiltra((stan.pojazdy || []).filter(b => b.aktywny), zalegle, z => z.pojazd, z => z.pojazd_nazwa),
-      sortDomyslny: 'Domyślnie (najnowsze pierwsze)', etykietaOd: 'Dzień trasy od', etykietaDo: 'Dzień trasy do',
+      sortOpis: 'najnowsze pierwsze', etykietaOd: 'Od dnia', etykietaDo: 'Do dnia',
     };
     const f = czytajFiltry('zalegle');
 
@@ -195,7 +196,7 @@ EKRANY.zalegle = {
       const ukryteZaznaczone = zaznaczone.size - widoczne.filter(z => zaznaczone.has(z.id)).length;
       pole.innerHTML = `
         <div class="karta scisla">
-          <div class="karta-gora"><h2 style="margin:0">Do nadrobienia</h2>
+          <div class="karta-gora"><h2 style="margin:0">Zaległe dostawy</h2>
             <span class="plakietka p-nieudane">${widoczne.length}</span></div>
           <p class="male slaby" style="margin-top:8px">Punkty z ostatnich ${wynik.dni} dni,
             których nie udało się dowieźć. Zaznacz je i wskaż dzień — program przeniesie

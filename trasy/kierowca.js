@@ -28,6 +28,8 @@ async function wczytajMojaTrase(data, zPamieci) {
     // a kierowca potwierdzałby drugi raz.
     await nalozKolejke(pelna);
     await Kolejka.zapamietaj(klucz, pelna);
+    // Zdjęcia „Do zabrania dodatkowo” do pracy bez zasięgu (szablony.js) — w tle, błąd niczego nie psuje.
+    if (typeof pobierzZdjeciaDoZabrania === 'function') pobierzZdjeciaDoZabrania(pelna);
     // Reakcja „dopracuj” na zwrot od biura (reakcje-trasy.js); błąd reakcji nigdy nie psuje wczytania trasy.
     if (!jestBiuro() && window.ReakcjeTras) { try { ReakcjeTras.poOdczycie(pelna); } catch (e2) { /* bez reakcji */ } }
     return pelna;
@@ -66,6 +68,7 @@ async function pobierzTraseNaJutro(wymus) {
     const pelna = await API.get('/api/trasy/' + czynna.id);
     pelna.inne_trasy_dnia = trasy.filter(x => x.id !== czynna.id && (x.ile || 0) > 0).map(x => ({ id: x.id, nazwa: x.nazwa, status: x.status, ile: x.ile }));
     await Kolejka.zapamietaj(klucz, pelna);
+    if (typeof pobierzZdjeciaDoZabrania === 'function') pobierzZdjeciaDoZabrania(pelna);
     return pelna;
   } catch (e) {
     jutroPobrano = Date.now() - 13 * 60000;   // program nie odpowiada — znowu za 2 minuty
@@ -96,6 +99,17 @@ async function nalozKolejke(trasa) {
     const p = wgId[o.przystanek];
     if (!p) continue;
     if (o.typ === 'zaladunek') {
+      // Samo „Zabrane” (pozycja miała już numer) — nie rusza numeru ani zgodności, tylko zaznaczenie.
+      if (o.tylko_zabrane && p.zaladowano_o) {
+        if (o.zabrane && !p.zabrane_o) Object.assign(p, { zabrane_o: o.czas, czeka_na_wyslanie: true });
+        continue;
+      }
+      // Potwierdzenie płyt i „Zabrane” jadą w tym samym zapisie co numer (pola opcjonalne) — bez tego pozycja
+      // po odświeżeniu wracałaby na „do zrobienia”, a kierowca zaznaczałby drugi raz.
+      if (o.plyty_sprawdzone === 1 || o.plyty_sprawdzone === 0) {
+        Object.assign(p, { plyty_sprawdzone: o.plyty_sprawdzone, plyty_sprawdzone_o: o.czas });
+      }
+      if (o.zabrane && !p.zabrane_o) p.zabrane_o = o.czas;
       Object.assign(p, {
         zaladowano_o: o.czas,
         numer_kierowcy: o.numer || '',
@@ -119,6 +133,9 @@ async function nalozKolejke(trasa) {
       ile_zalacznikow: (o.podpis ? 1 : 0) + ((o.zdjecia || []).length),
       czeka_na_wyslanie: true,
     });
+    if (o.status === 'dostarczone' && [0, 1, 2].includes(o.plyty_sprawdzone)) {
+      Object.assign(p, { plyty_sprawdzone: o.plyty_sprawdzone, plyty_sprawdzone_o: o.czas });
+    }
   }
   przeliczLicznik(trasa);
   return trasa;
@@ -181,6 +198,13 @@ function kartaPrzystanku(p, numer, klikalny, nastepny) {
   if (p.towar) dopiski.push(ikonka('paczka') + escHtml(p.towar));
   if (p.dokument && !nasze) dopiski.push(ikonka('raporty') + escHtml(p.dokument));
   if (p.uwagi) dopiski.push(ikonka('notatka') + escHtml(p.uwagi));
+  // „Do zabrania dodatkowo” od biura (2026-12-07): widać na karcie także po wyjeździe; pogrubione, dopóki nie ma „Zabrane”.
+  if (!nasze && p.status !== 'odwolany' && typeof jestCoZabrac === 'function' && jestCoZabrac(p)) {
+    const opisZabrania = String(p.zabrac_opis || '').trim();
+    dopiski.push(`<span${p.zabrane_o ? '' : ' class="do-zabrania-czeka"'}>${ikonka('paczka')}do zabrania: ${
+      escHtml(opisZabrania ? (opisZabrania.length > 90 ? opisZabrania.slice(0, 90) + '…' : opisZabrania) : 'patrz zdjęcie')}${
+      p.zabrane_o ? ' — zabrane' : ''}</span>`);
+  }
   if (p.status === 'oczekuje' && p.zwrot_powod) dopiski.push(('<span style="color:var(--czerwony)">' + ikonka('cofnij') + 'biuro zwróciło: ') + escHtml(p.zwrot_powod) + '</span>');
   if (p.status === 'nieudane' && p.powod) dopiski.push(ikonka('ostrzezenie') + escHtml(p.powod));
   if (p.status !== 'oczekuje' && p.zamkniete_o) dopiski.push(ikonka('zegar') + samaGodzina(p.zamkniete_o));
@@ -204,11 +228,26 @@ function kartaPrzystanku(p, numer, klikalny, nastepny) {
       <span class="srodek">
         <span class="nazwa">${nasze ? ikonka('fabryka') : ''}${escHtml(p.klient_nazwa)}</span>
         <span class="adres">${adresHtml(p) || '<i>brak adresu</i>'}</span>
-        ${dopiski.length ? `<span class="dopisek">${dopiski.join(' &nbsp;·&nbsp; ')}</span>` : ''}
+        ${dopiski.length ? `<span class="dopisek dopiski">${dopiski.map(d => `<span class="dopis">${d}</span>`).join('')}</span>` : ''}
       </span>
       <span class="prawo">${nasze ? '<span class="plakietka p-nasze">NASZE</span>' : ''}${
         nasze && NAPISY_RODZAJU[p.rodzaj] ? `<span class="plakietka p-nasze">${NAPISY_RODZAJU[p.rodzaj]}</span>` : ''}${plakietka}${okno}</span>
     </button>`;
+}
+
+/* Wybór właściciela 7.12 (T-49): po zakończeniu trasy z karty znika „Uwaga w trasie” — nie ma już czego zgłaszać.
+   „Po zakończeniu” = trasa zakończona ORAZ kierowca kliknął „Zakończ pracę” (albo to miniony dzień). W drodze powrotnej
+   do bazy (ostatnia dostawa zamknięta, czas pracy jeszcze leci, na karcie stoi „Zakończ pracę”) przycisk zostaje.
+   Przycisku „Udostępniaj położenie” nie ma wcale od 7.12 (właściciel: „Mamy IKOL, więc nie potrzebujemy tej funkcji
+   wcale”) — patrz „udostepnianie polozenia” niżej. */
+function trasaPoPracy(trasa, dzis) {
+  return !!trasa && trasa.status === 'zakonczona' && (!!trasa.koniec_klik || String(trasa.data) < String(dzis));
+}
+function przyciskiKartyTrasy(trasa, dzis) {
+  const poPracy = trasaPoPracy(trasa, dzis);
+  return {
+    uwaga: trasa.status !== 'odwolana' && trasa.data <= dzis && !poPracy,
+  };
 }
 
 EKRANY.moja = {
@@ -218,11 +257,13 @@ EKRANY.moja = {
     const data = param.data || dzisiaj();
     mojaTrasa = await wczytajMojaTrase(data, param.zPamieci);
 
-    const wybor = `<div class="pasek-narzedzi">
-        <label>Dzień<input type="date" id="data-trasy" value="${data}"></label>
-        <button id="dzien-wczoraj">${ikonka('strzalka-lewo')}Poprzedni</button>
-        <button id="dzien-dzis"${data === dzisiaj() ? ' aria-current="date"' : ''}>Dziś</button>
-        <button id="dzien-jutro">Następny${ikonka('strzalka-prawo', 16, true)}</button>
+    const wybor = `<div class="pasek-narzedzi pasek-dnia">
+        <label class="pole-dnia">Dzień<input type="date" id="data-trasy" value="${data}"></label>
+        <span class="nawigacja-dnia">
+          <button id="dzien-wczoraj">${ikonka('strzalka-lewo')}Poprzedni</button>
+          <button id="dzien-dzis"${data === dzisiaj() ? ' aria-current="date"' : ''}>Dziś</button>
+          <button id="dzien-jutro">Następny${ikonka('strzalka-prawo', 16, true)}</button>
+        </span>
         <button id="btn-mapa"${mojaTrasa ? '' : ' title="Mapa pokaże się, gdy na ten dzień będziesz mieć trasę"'}>${ikonka('mapa')}Mapa</button>
         ${mojaTrasa ? '' : '<span class="male slaby" id="mapa-powod">Mapa pokaże się, gdy na ten dzień będziesz mieć trasę.</span>'}
       </div>`;
@@ -251,6 +292,7 @@ EKRANY.moja = {
     const l = mojaTrasa.licznik;
     const zrobione = l.dostarczone + l.nieudane;
     const wSieci = mojaTrasa.przystanki;
+    const widac = przyciskiKartyTrasy(mojaTrasa, dzisiaj());
 
     pole.innerHTML = wybor + `
       ${stan.odrzucone ? `<div class="wstega uwaga" id="w-odrzucone" style="cursor:pointer">
@@ -264,7 +306,7 @@ EKRANY.moja = {
             <div class="male slaby">
               ${escHtml(mojaTrasa.pojazd_nazwa || 'bez przypisanego auta')}
               ${mojaTrasa.rejestracja ? '· ' + escHtml(mojaTrasa.rejestracja) : ''}
-              ${mojaTrasa.start_o ? '· start ' + samaGodzina(mojaTrasa.start_o) : ''}
+              ${mojaTrasa.start_o && mojaTrasa.status !== 'planowana' ? '· start ' + samaGodzina(mojaTrasa.start_o) : ''}
             </div>
           </div>
           <span class="plakietka p-${mojaTrasa.status}">${escHtml(etykietaStatusuTrasy(mojaTrasa.status))}</span>
@@ -295,18 +337,15 @@ EKRANY.moja = {
             ${mojaTrasa.inne_trasy_dnia.map(x =>
               `<b>${escHtml(x.nazwa || 'bez nazwy')}</b> (${x.ile || 0} pkt)`).join(', ')}
             — pokaże się po zamknięciu tej.</div>` : ''}
-        <div class="przyciski" style="margin-top:12px">
+        <div class="przyciski przyciski-trasy" style="margin-top:12px">
           ${mojaTrasa.status === 'planowana' && mojaTrasa.start_o
             ? `<span class="pracuje-od">${ikonka('zegar')}Pracuję od <b>${escHtml(samaGodzina(mojaTrasa.start_o))}</b></span>`
               + '<button class="glowny" id="btn-start">' + ikonka('odtworz') + 'Rozpocznij trasę</button>'
             : mojaTrasa.status === 'planowana' ? ('<button class="glowny" id="btn-start">' + ikonka('odtworz') + 'Rozpocznij pracę</button>') : ''}
           ${zrobione === l.wszystkie && (l.wszystkie || (mojaTrasa.przystanki || []).length) && !mojaTrasa.koniec_klik && mojaTrasa.status !== 'odwolana'
         ? ('<button class="zielony" id="btn-koniec">' + ikonka('haczyk') + 'Zakończ pracę</button>') : ''}
-          ${mojaTrasa.status !== 'odwolana' && mojaTrasa.data <= dzisiaj()
-        ? ('<button id="btn-uwaga">' + ikonka('ostrzezenie') + 'Uwaga w trasie</button>') : ''}
-          <button id="btn-mapa-link">${ikonka('mapa')}Cała trasa w Google Maps</button>
-          <button id="btn-polozenie">${sledzenieWlaczone() ? (ikonka('znacznik-miejsca') + 'Wyłącz położenie') : (ikonka('znacznik-miejsca') + 'Udostępniaj położenie')}</button>
-        </div>
+          ${widac.uwaga ? ('<button id="btn-uwaga">' + ikonka('ostrzezenie') + 'Uwaga w trasie</button>') : ''}
+          <button id="btn-mapa-link">${ikonka('mapa')}Cała trasa w Google Maps</button>        </div>
       </div>
       <div class="mapa ukryty" id="mapa-kierowcy"></div>
       <div id="lista-przystankow">
@@ -347,13 +386,15 @@ EKRANY.moja = {
       if (!await potwierdz('Zakończyć pracę?', 'Czy jesteś w bazie? Czas pracy kończy się teraz.' + daleko)) return;
       await doKolejki({ typ: 'stan_trasy', trasa: mojaTrasa.id, stan: 'koniec', czas: czasTeraz() },
         'Praca zakończona');
+      // T-49 (właściciel 7.12): po zakończeniu pracy udostępnianie położenia wyłącza się samo — tak jak przycisk
+      // „Wyłącz położenie” (doKolejki rzuca przy nieudanym zapisie, więc tu „Zakończ pracę” już się zapisało).
+      if (wylaczSledzenie()) komunikat('Udostępnianie położenia wyłączone');
       mojaTrasa.status = 'zakonczona'; mojaTrasa.koniec_klik = 1; mojaTrasa.koniec_o = czasTeraz();
       await Kolejka.zapamietaj('moja-trasa-' + data, mojaTrasa);
       pokazEkran('moja', { data, zPamieci: true });
       komunikat('Nie zapomnij o raporcie pracy', 'ok');
       if (window.ReakcjeTras) { try { ReakcjeTras.poKoncuTrasy(mojaTrasa); } catch (e) { /* bez reakcji */ } }
     };
-    pole.querySelector('#btn-polozenie').onclick = przelaczSledzenie;
     const btnUwaga = pole.querySelector('#btn-uwaga');
     if (btnUwaga) btnUwaga.onclick = () => oknoUwagiTrasy(mojaTrasa, nastepny);
     const wstegaOdrzuconych = pole.querySelector('#w-odrzucone');
@@ -413,6 +454,9 @@ async function rozpocznijZlecenie(trasa, data) {
       await Kolejka.zapamietaj('moja-trasa-' + data, trasa);
       mojaTrasa = trasa;
       komunikat('Czas pracy liczy się. Wyjazd po potwierdzeniu załadunku.', 'ok');
+    } else if (brakiDoWyjazdu(trasa).zabrane || brakiDoWyjazdu(trasa).plyty) {
+      // Brakuje (także) „Zabrane” przy „Do zabrania dodatkowo” albo „Sprawdziłem płyty” — jedno zdanie ze wszystkimi liczbami.
+      komunikat('Czas pracy już liczy się. ' + tekstBrakowDoWyjazdu(brakiDoWyjazdu(trasa)), 'uwaga');
     } else {
       // Czas pracy już leci — to podpowiedź, co jeszcze zostało do wyjazdu, a nie błąd (bez czerwieni).
       komunikat('Czas pracy już liczy się. Do wyjazdu brakuje numeru zamówienia przy '
@@ -469,6 +513,9 @@ function oknoPrzystanku(id) {
   /* R12 (2026-11-09): dostawę, którą biuro już zatwierdziło („Zatwierdź”), kierowca z telefonu nie cofa — serwer
      odłożyłby taki zapis do „Odrzuconych”. Zamiast przycisku, który i tak nie zadziała, jest wyjaśnienie. */
   const przyjetaPrzezBiuro = zamkniety && !odwolany && !!p.przyjeto_o && !p.do_przyjecia && !p.czeka_na_wyslanie;
+  // „Do zabrania dodatkowo” (2026-12-07): przy dostawie do klienta; po wyjeździe nic nie blokuje, ale da się zaznaczyć.
+  const doZabrania = !p.nasze && !odwolany && typeof jestCoZabrac === 'function' && jestCoZabrac(p);
+  const czekaZabrane = doZabrania && !zamkniety && !p.zabrane_o;
 
   okno({
     tytul: p.klient_nazwa, ikona: p.nasze ? 'fabryka' : '',
@@ -476,7 +523,7 @@ function oknoPrzystanku(id) {
       <div class="karta scisla" style="margin:0 0 14px">
         <div><b>${escHtml(adresJednymCiagiem(p)) || 'brak adresu'}</b></div>
         ${p.osoba ? `<div class="male slaby">${ikonka('osoba')}${escHtml(p.osoba)}</div>` : ''}
-        ${p.telefon ? `<div class="male"><a href="tel:${escHtml(p.telefon.replace(/\s/g, ''))}">${ikonka('telefon-sluchawka')}${escHtml(p.telefon)}</a></div>` : ''}
+        ${p.telefon ? `<a class="przycisk-tel" href="tel:${escHtml(p.telefon.replace(/\s/g, ''))}">${ikonka('telefon-sluchawka')}Zadzwoń: ${escHtml(p.telefon)}</a>` : ''}
         ${p.godziny ? `<div class="male slaby">${ikonka('zegar')}${escHtml(p.godziny)}</div>` : ''}
         ${p.klient_uwagi ? `<div class="wstega uwaga" style="margin:10px 0 0">${escHtml(p.klient_uwagi)}</div>` : ''}
       </div>
@@ -488,6 +535,11 @@ function oknoPrzystanku(id) {
       ${p.towar ? `<p><b>Towar:</b> ${escHtml(p.towar)}</p>` : ''}
       ${p.dokument && !p.nasze ? `<p><b>Dokument:</b> ${escHtml(p.dokument)}</p>` : ''}
       ${p.uwagi ? `<p><b>Uwagi do dostawy:</b> ${escHtml(p.uwagi)}</p>` : ''}
+      ${doZabrania ? htmlDoZabrania(p, false)
+        + (czekaZabrane ? (p.numer_kierowcy
+          ? `<button type="button" class="zielony duzy" id="btn-zabrane" style="margin:8px 0 12px">${ikonka('haczyk')}Zabrane</button>`
+          : '<div class="male slaby" style="margin:6px 0 12px">„Zabrane” zaznaczysz na ekranie Załadunek, razem z numerem zamówienia.</div>')
+          : '<div style="height:12px"></div>') : ''}
       ${p.status === 'oczekuje' && p.zwrot_powod ? `<div class="wstega uwaga">${ikonka('cofnij')}Biuro zwróciło ten punkt do poprawy:
           <b>${escHtml(p.zwrot_powod)}</b> — popraw i zamknij jeszcze raz.</div>` : ''}
       ${zamkniety ? `<div class="wstega ${p.status === 'dostarczone' ? 'info' : 'uwaga'}">
@@ -513,9 +565,29 @@ function oknoPrzystanku(id) {
     przyciski: zamkniety ? [{ napis: 'Zamknij', klik: z => z() }] : [
       { napis: 'Nie udało się', ikona: 'zamknij', klasa: 'czerwony', klik: z => { z(); oknoNieudanej(p); } },
       { napis: p.nasze ? 'Załatwione' : 'Dostarczone', ikona: 'haczyk', klasa: 'zielony',
-        klik: z => { z(); oknoDostarczone(p); } },
+        klik: z => {
+          z();
+          // Trasa jeszcze nie ruszyła, a załadunek ma braki (numer zamówienia albo „Zabrane”): najpierw Załadunek.
+          // Dostawy do klienta przed wyjazdem program i tak nie przyjmie (kontrola numerów — bez zmian).
+          if (!p.nasze && mojaTrasa && mojaTrasa.status === 'planowana' && typeof brakiDoWyjazdu === 'function') {
+            const braki = brakiDoWyjazdu(mojaTrasa);
+            if (braki.numer || braki.zabrane || braki.plyty) {
+              komunikat(tekstBrakowDoWyjazdu(braki), 'uwaga');
+              pokazEkran('zaladunek', { data: mojaTrasa.data });
+              return;
+            }
+          }
+          oknoDostarczone(p);
+        } },
     ],
     poOtwarciu: pole => {
+      if (doZabrania) wstawZdjeciaDoZabrania(pole, p);
+      const btnZabrane = pole.querySelector('#btn-zabrane');
+      if (btnZabrane) btnZabrane.onclick = async () => {
+        zamknijOkno();
+        await zapiszZabrane(p, mojaTrasa);
+        pokazEkran('moja', { data: mojaTrasa.data, zPamieci: true });
+      };
       const btnUwaga = pole.querySelector('#btn-uwaga');
       if (btnUwaga) btnUwaga.onclick = () => { zamknijOkno(); oknoUwagiDojazdowej(p); };
       const cofnij = pole.querySelector('#btn-cofnij');
@@ -666,6 +738,18 @@ function brakiDowoduDostawy(wymogi, dane, nasze) {
    „kto odebrał albo podpis” (to zostaje miękkie, w brakiDowoduDostawy). Wyjście awaryjne: „Nie mogę zakończyć” z powodem
    w notatce — punkt zamyka się z notatką zaczynającą się od PREFIKS_BEZ_DOWODU, a biuro widzi czerwony znacznik. */
 const PREFIKS_BEZ_DOWODU = 'Bez dowodu: ';
+/* Sprawdzanie płyt przy postoju w NASZYM miejscu (decyzja właściciela 7.12): kierowca wybiera jedno z dwóch —
+   „Sprawdziłem płyty…” (1) albo „Nic stąd nie zabieram” (2). Gdy biuro ustawiło rodzaj „Dostawa” (kierowca tylko
+   zostawia towar), pytania nie ma. Czyste funkcje; brakiTwardeDostawy zostaje bez zmian. */
+const NAPIS_BRAKU_PLYT = 'potwierdzenie płyt (zaznacz jedno z dwóch)';
+function pytaOPlyty(p) {
+  return !!p && typeof p === 'object' && !!p.nasze && p.rodzaj !== 'dostawa';
+}
+function brakSprawdzeniaPlyt(p, dane) {
+  if (!pytaOPlyty(p)) return false;
+  const w = dane && typeof dane === 'object' ? dane.plyty_sprawdzone : undefined;
+  return w !== 1 && w !== 2;
+}
 function brakiTwardeDostawy(wymogi, dane) {
   const brakuje = [];
   if (wymogi.includes('odebral') && !dane.odebral) brakuje.push('kto odebrał');
@@ -699,6 +783,21 @@ function opisZaladowanegoWczesniej(pp, dataTrasy) {
   };
 }
 
+/* Przy postoju w naszym miejscu: lista „Do zabrania dodatkowo” z dostaw tej trasy, przy których nie ma jeszcze „Zabrane”
+   (przypomnienie — nie blokuje postoju). „Zabrane” da się tu zaznaczyć, gdy pozycja ma już numer zamówienia. */
+function htmlPrzypomnieniaDoZabrania(trasa) {
+  if (typeof brakiZaladunku !== 'function') return '';
+  const lista = ((trasa && Array.isArray(trasa.przystanki)) ? trasa.przystanki : [])
+    .filter(x => x && !x.nasze && x.status === 'oczekuje' && brakiZaladunku(x).includes('zabrane'));
+  if (!lista.length) return '';
+  return `<div class="do-zabrania" id="d-do-zabrania">
+      <div class="do-zabrania-tytul">${ikonka('paczka')}Do zabrania dodatkowo na tej trasie</div>
+      ${lista.map(x => `<div class="do-zabrania-poz"><span><b>${escHtml(x.klient_nazwa)}</b>: ${
+        escHtml(String(x.zabrac_opis || '').trim() || 'patrz zdjęcie przy dostawie')}</span>${x.numer_kierowcy
+          ? `<button type="button" class="maly" data-zabrane-poz="${escHtml(x.id)}">${ikonka('haczyk')}Zabrane</button>` : ''}</div>`).join('')}
+    </div>`;
+}
+
 function oknoDostarczone(p) {
   let podpisPole = null;
   const zdjecia = [];
@@ -707,6 +806,7 @@ function oknoDostarczone(p) {
   const nasze = !!p.nasze;
   // Wymogi ustawione przez biuro dla naszego punktu (np. odbiór z podpisem). Bez nich — jak dotąd.
   const wymogi = wymogiPunktu(p);
+  const plyty = pytaOPlyty(p);
   const zbierzDane = () => {
     const wart = id => (document.getElementById(id) || {}).value || '';
     const dane = {
@@ -717,6 +817,11 @@ function oknoDostarczone(p) {
       zdjecia: zdjecia.slice(),
     };
     if (nasze && wymogi.includes('dokument')) dane.dokument = wart('d-dokument').trim();
+    // Pole opcjonalne zapisu: jest w nim tylko wtedy, gdy okno pytało o płyty i kierowca coś wybrał.
+    if (plyty) {
+      const wybrane = document.querySelector('input[name="d-plyty"]:checked');
+      if (wybrane) dane.plyty_sprawdzone = Number(wybrane.value);
+    }
     return dane;
   };
   const pokazBrakiTwarde = twarde => {
@@ -728,12 +833,17 @@ function oknoDostarczone(p) {
     }
     const wyjscie = document.getElementById('d-nie-moge');
     if (wyjscie) wyjscie.style.display = '';
-    komunikat('Brakuje: ' + twarde.join(', '), 'blad');
+    const wyborPlyt = document.getElementById('d-plyty');
+    if (wyborPlyt) wyborPlyt.classList.toggle('brak', twarde.includes(NAPIS_BRAKU_PLYT));
+    // Dymek tylko wtedy, gdy wstęgi nie ma: powtarzał jej treść i zasłaniał „Nie mogę zakończyć”.
+    if (ramka) ramka.scrollIntoView({ block: 'nearest' });
+    else komunikat('Brakuje: ' + twarde.join(', '), 'blad');
   };
   // Wyjście awaryjne: powód obowiązkowy (notatka), punkt zamyka się z napisem PREFIKS_BEZ_DOWODU, biuro widzi czerwony znacznik.
   const nieMoge = async () => {
     const dane = zbierzDane();
     const twarde = brakiTwardeDostawy(wymogi, dane);
+    if (brakSprawdzeniaPlyt(p, dane)) twarde.push(NAPIS_BRAKU_PLYT);
     const powodTekst = dane.notatka.replace(/^Bez dowodu:\s*/i, '').trim();
     if (powodTekst.length < 5) {
       komunikat('Wpisz w notatce powód (np. aparat nie działa)', 'blad');
@@ -745,6 +855,7 @@ function oknoDostarczone(p) {
       'Biuro zobaczy czerwony znacznik braku dowodu i Twój powód: „' + powodTekst + '”. Brakuje: '
       + (twarde.length ? twarde.join(', ') : 'nic') + '.')) return;
     dane.notatka = PREFIKS_BEZ_DOWODU + powodTekst;
+    if (brakSprawdzeniaPlyt(p, dane)) dane.plyty_sprawdzone = 0;      // biuro widzi: płyty NIE potwierdzone
     zamknijOkno();
     if (oknoDostarczone.odepnij) oknoDostarczone.odepnij();
     await zapiszDostawe(p, dane);
@@ -758,8 +869,20 @@ function oknoDostarczone(p) {
     .some(x => x.status === 'dostarczone' || x.status === 'nieudane');
   const wczesniej = nasze && nicNieZamkniete
     ? opisZaladowanegoWczesniej(p.poprzedni_postoj, (mojaTrasa && mojaTrasa.data) || '') : null;
+  // Decyzja 7.12: „Załadowane wczoraj” przejmuje wczorajsze potwierdzenie płyt; gdy wczoraj go nie było (pierwsze dni,
+  // starsza wersja w telefonie), najpierw trzeba zaznaczyć pole niżej.
+  const plytyWczoraj = !!p.poprzedni_postoj && Number(p.poprzedni_postoj.plyty_sprawdzone) === 1;
   const zaladowaneWczesniej = async () => {
     const dane = zbierzDane();
+    if (brakSprawdzeniaPlyt(p, dane)) {
+      if (plytyWczoraj) dane.plyty_sprawdzone = 1;
+      else {
+        const pole = document.getElementById('d-plyty');
+        if (pole) { pole.classList.add('brak'); pole.scrollIntoView({ block: 'center' }); }
+        komunikat('Najpierw zaznacz niżej, że sprawdziłeś płyty — wczoraj nie było potwierdzenia', 'blad');
+        return;
+      }
+    }
     dane.zdjecia_z = p.poprzedni_postoj.id;      // serwer sprawdza go sam i przypina tamte zdjęcia
     zamknijOkno();
     if (oknoDostarczone.odepnij) oknoDostarczone.odepnij();
@@ -771,7 +894,8 @@ function oknoDostarczone(p) {
   okno({
     tytul: (nasze ? 'Postój: ' : 'Dostawa: ') + p.klient_nazwa,
     tresc: `
-      ${wczesniej ? `<div class="wstega info" style="margin-bottom:12px">${escHtml(wczesniej.tekst)}
+      ${wczesniej ? `<div class="wstega info" style="margin-bottom:12px">${escHtml(wczesniej.tekst)}${
+          plyty ? (plytyWczoraj ? ' Wczorajsze potwierdzenie płyt przechodzi na dziś.' : ' Najpierw zaznacz niżej, że sprawdziłeś płyty.') : ''}
         <button class="zielony duzy" id="d-zaladowane-wczesniej" type="button" style="margin-top:8px">${ikonka('haczyk')}${escHtml(wczesniej.przycisk)}</button>
       </div>` : ''}
       ${!nasze || wymogi.includes('odebral') ? `<label>Kto odebrał <span class="slaby">(imię i nazwisko lub „magazyn”)</span>
@@ -784,6 +908,11 @@ function oknoDostarczone(p) {
       ${nasze && wymogi.includes('dokument') ? `<label>Numer dokumentu <span class="slaby">(WZ, PZ, zamówienie)</span>
         <input id="d-dokument" maxlength="60" value="${escHtml(p.dokument || '')}">
       </label>` : ''}
+      ${plyty ? `<div class="wybor-plyt" id="d-plyty" role="radiogroup" aria-label="Płyty z tego miejsca">
+        <label class="plaska pole-plyt"><input type="radio" name="d-plyty" value="1"><span>${TEKST_PLYT}</span></label>
+        <label class="plaska pole-plyt"><input type="radio" name="d-plyty" value="2"><span>Nic stąd nie zabieram</span></label>
+      </div>` : ''}
+      ${plyty ? htmlPrzypomnieniaDoZabrania(mojaTrasa) : ''}
       <label style="margin-top:16px">Zdjęcia <span class="slaby">(${wymogi.includes('zdjecie') ? 'wymagane co najmniej jedno — ' : ''}towar, dokument, miejsce)</span></label>
       ${przyciskAparatu('d-zdjecia')}
       <div class="miniatury" id="d-miniatury"></div>
@@ -804,6 +933,8 @@ function oknoDostarczone(p) {
         // Twardy wymóg (2026-11-26): bez wymaganych dowodów punktu nie da się zakończyć — zostaje okno z listą braków
         // i wyjściem „Nie mogę zakończyć” (powód w notatce). Zapis w kolejce bez zasięgu nie przepada: blokada działa tylko tu.
         const twarde = brakiTwardeDostawy(wymogi, dane);
+        // Postój w naszym miejscu: bez wyboru „Sprawdziłem płyty…” / „Nic stąd nie zabieram” nie da się zapisać (7.12).
+        if (brakSprawdzeniaPlyt(p, dane)) twarde.push(NAPIS_BRAKU_PLYT);
         if (twarde.length) { pokazBrakiTwarde(twarde); return; }
         // Ostrzeżenie o braku dowodu ma sens tylko przy dostawie do odbiorcy.
         // Przy własnym magazynie pokazywałoby się ZAWSZE, a ostrzeżenie, które
@@ -832,6 +963,14 @@ function oknoDostarczone(p) {
       if (wyjscieAwaryjne) wyjscieAwaryjne.onclick = nieMoge;
       const przyciskWczesniej = pole.querySelector('#d-zaladowane-wczesniej');
       if (przyciskWczesniej) przyciskWczesniej.onclick = zaladowaneWczesniej;
+      // Wybór o płytach zdejmuje czerwoną ramkę; przypomnienie „Do zabrania” na tej trasie — „Zabrane” jednym dotknięciem.
+      const wyborPlyt = pole.querySelector('#d-plyty');
+      if (wyborPlyt) wyborPlyt.addEventListener('change', () => wyborPlyt.classList.remove('brak'));
+      pole.querySelectorAll('[data-zabrane-poz]').forEach(b => b.onclick = async () => {
+        const poz = ((mojaTrasa && mojaTrasa.przystanki) || []).find(x => String(x.id) === b.dataset.zabranePoz);
+        if (!poz || !await zapiszZabrane(poz, mojaTrasa)) return;
+        b.outerHTML = `<span class="do-zabrania-stan" style="margin:0">${ikonka('haczyk')}zabrane</span>`;
+      });
       const plotno = pole.querySelector('#d-podpis');
       if (plotno) {
         podpisPole = Podpis.zaloz(plotno);
@@ -921,7 +1060,7 @@ function oknoNieudanej(p) {
       <div class="miniatury" id="n-miniatury"></div>`,
     przyciski: [
       { napis: 'Anuluj', klik: z => z() },
-      { napis: 'Zapisz jako nieudaną', klasa: 'czerwony', klik: async z => {
+      { napis: 'Zapisz nieudaną', klasa: 'czerwony', klik: async z => {
         const inny = document.getElementById('n-inny').value.trim();
         const wybrany = inny || powod;
         if (!wybrany) { komunikat('Wybierz albo wpisz powód', 'blad'); return; }
@@ -1029,7 +1168,11 @@ function biezacePolozenie() {
 }
 
 /* ------------------------------------------------- udostepnianie polozenia
-   Wlacza sam kierowca i widzi, ze jest wlaczone. Zaden podglad w tle.       */
+   Od 7.12.2026 funkcji nie ma (właściciel: „Mamy IKOL, więc nie potrzebujemy tej funkcji wcale”): nie ma przycisku
+   „Udostępniaj położenie” i nic w telefonie nie zaczyna zbierać położenia. Zostaje tylko WYŁĄCZENIE — tą samą ścieżką
+   co dawne „Wyłącz położenie” (ten sam klucz 'sledzenie'), żeby telefon, który miał je włączone, przestał po wczytaniu
+   tej wersji (na dole pliku). Serwer dalej przyjmuje zapisy `pozycje` (stare telefony przed odświeżeniem), zapisany
+   ślad zostaje. Położenie przy zamknięciu dostawy i ostrzeżenie „km od bazy” (biezacePolozenie) to co innego — bez zmian. */
 
 let obserwator = null;
 let zegarPozycji = null;
@@ -1037,74 +1180,19 @@ let buforPozycji = [];
 
 function sledzenieWlaczone() { return Pamiec.czytaj('sledzenie') === '1'; }
 
-function przelaczSledzenie() {
-  if (sledzenieWlaczone()) {
-    Pamiec.usun('sledzenie');
-    zatrzymajSledzenie();
-    komunikat('Udostępnianie położenia wyłączone');
-    pokazEkran('moja', { data: mojaTrasa ? mojaTrasa.data : dzisiaj() });
-    return;
-  }
-  okno({
-    tytul: 'Udostępnianie położenia',
-    tresc: `<p>Telefon będzie zapisywał Twoją trasę <b>tylko w czasie pracy</b> i tylko
-       dopóki ta aplikacja jest włączona. Biuro widzi dzięki temu, gdzie jest auto.</p>
-       <p class="male slaby">Możesz to wyłączyć w każdej chwili tym samym przyciskiem.
-       Zapisane punkty kasują się automatycznie po
-       ${escHtml(stan.ustawienia.retencja_pozycji_dni || '90')} dniach.</p>`,
-    przyciski: [
-      { napis: 'Nie teraz', klik: z => z() },
-      { napis: 'Włącz', klasa: 'glowny', klik: z => {
-        z();
-        Pamiec.zapisz('sledzenie', '1');
-        zacznijSledzenie();
-        komunikat('Położenie jest udostępniane', 'ok');
-        pokazEkran('moja', { data: mojaTrasa ? mojaTrasa.data : dzisiaj() });
-      } },
-    ],
-  });
-}
-
-/* Przeglądarka potrafi zgłaszać położenie co sekundę. Osiem godzin jazdy to
-   prawie 29 tysięcy punktów na kierowcę — po kilku miesiącach baza rośnie do
-   setek megabajtów, a folder kopii do kilku gigabajtów. Do rysowania trasy
-   busa wystarczy punkt co ~100 m albo co ~20 s: dzień schodzi do ok. 1500
-   punktów, a na mapie nie widać różnicy. */
-const MIN_ODLEGLOSC_M = 100;
-const MIN_ODSTEP_S = 20;
-let ostatniZapisanyPunkt = null;
-
-function wartoZapisac(pozycja) {
-  if (!ostatniZapisanyPunkt) return true;
-  const sekund = (pozycja.timestamp - ostatniZapisanyPunkt.timestamp) / 1000;
-  if (sekund >= 120) return true;              // co dwie minuty zawsze, nawet na postoju
-  const metrow = ETA.odlegloscKm(ostatniZapisanyPunkt.coords.latitude,
-    ostatniZapisanyPunkt.coords.longitude,
-    pozycja.coords.latitude, pozycja.coords.longitude) * 1000;
-  return metrow >= MIN_ODLEGLOSC_M || sekund >= MIN_ODSTEP_S && metrow >= 25;
-}
-
-function zacznijSledzenie() {
-  if (obserwator !== null || !navigator.geolocation) return;
-  obserwator = navigator.geolocation.watchPosition(pozycja => {
-    if (!wartoZapisac(pozycja)) return;
-    ostatniZapisanyPunkt = pozycja;
-    buforPozycji.push({
-      lat: pozycja.coords.latitude, lon: pozycja.coords.longitude,
-      predkosc: pozycja.coords.speed, dokladnosc: pozycja.coords.accuracy,
-      czas: czasTeraz(),
-    });
-    if (buforPozycji.length >= 20) oproznijBuforPozycji();
-  }, () => {
-    komunikat('Telefon nie chce podać położenia — sprawdź uprawnienia', 'blad');
-  }, { enableHighAccuracy: true, maximumAge: 20000, timeout: 30000 });
-  if (zegarPozycji === null) zegarPozycji = setInterval(oproznijBuforPozycji, 120000);
+/* Wyłączenie udostępniania: start aplikacji (telefon z włączonym udostępnianiem sprzed 7.12) i „Zakończ pracę” (T-49).
+   Ten sam klucz 'sledzenie' w pamięci telefonu; ewentualna resztka punktów idzie do kolejki jak dotąd. Zwraca, czy było
+   włączone. */
+function wylaczSledzenie() {
+  const bylo = sledzenieWlaczone();
+  Pamiec.usun('sledzenie');
+  zatrzymajSledzenie();
+  return bylo;
 }
 
 function zatrzymajSledzenie() {
   if (obserwator !== null) { navigator.geolocation.clearWatch(obserwator); obserwator = null; }
   if (zegarPozycji !== null) { clearInterval(zegarPozycji); zegarPozycji = null; }
-  ostatniZapisanyPunkt = null;
   oproznijBuforPozycji();
 }
 
@@ -1189,6 +1277,7 @@ function oknoInnejPracy(data, poZapisie) {
 
 EKRANY.raporty = {
   tytul: 'Raport pracy',
+  tytulDla: () => (jestBiuro() ? 'Raporty' : 'Raport pracy'),
   async rysuj(pole, param) {
     if (jestBiuro()) return rysujRaportyBiura(pole, param);
 
@@ -1378,4 +1467,6 @@ EKRANY.raporty = {
   },
 };
 
-if (sledzenieWlaczone()) setTimeout(zacznijSledzenie, 2500);
+/* Udostępnianie położenia z telefonu wyłączone na stałe (7.12.2026, jest IKOL): telefon, który miał je włączone,
+   wyłącza je przy wczytaniu aplikacji — dawniej w tym miejscu startowało zbieranie położenia. */
+if (sledzenieWlaczone()) wylaczSledzenie();

@@ -251,8 +251,8 @@ EKRANY.rcp = {
       const maja = new Set((S.karty || []).map(k => k.pracownik));
       const osoby = S.osoby.filter(p => maja.has(p.id) || dni.some(d => plan.has(p.id + '|' + d)));
       const pasek = el('div', 'rcp-pasek');
-      const wstecz = przycisk('Poprzedni', 'maly', 'tydzien-wstecz'); wstecz.insertAdjacentHTML('afterbegin', ikonka('strzalka-lewo', 14));
-      const dalej = przycisk('Następny', 'maly', 'tydzien-dalej'); dalej.insertAdjacentHTML('beforeend', ikonka('strzalka-prawo', 14));
+      const wstecz = przycisk('Poprzedni', 'maly', 'tydzien-wstecz'); wstecz.insertAdjacentHTML('afterbegin', ikonka('strzalka-lewo', 16));
+      const dalej = przycisk('Następny', 'maly', 'tydzien-dalej'); dalej.insertAdjacentHTML('beforeend', ikonka('strzalka-prawo', 16));
       pasek.append(wstecz, el('b', '', poPolsku(S.tydzien) + ' – ' + poPolsku(dni[6])), dalej, przycisk('Kopiuj ten tydzień na następny', 'maly', 'kopiuj-tydzien'));
       // Własne godziny pracy osoby (np. 7:00–15:00) — przy nazwisku widać, od czego liczy się spóźnienie; ustawia je formularz niżej (rysujGodziny).
       const godziny = g.godziny || {};

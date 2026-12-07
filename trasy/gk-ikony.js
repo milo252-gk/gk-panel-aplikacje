@@ -76,6 +76,9 @@
     narzedzia: '<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2M2 13h20M10 12v3h4v-3"/>',
     // 2026-11-10 (poprawki po audycie): dzwonek wyciszony, głośnik (dźwięk włączony / wyłączony), telefon, komputer, lista z haczykiem (checklista).
     'dzwonek-wyl': '<path d="M8.7 3A6 6 0 0 1 18 8c0 2.7.5 4.8 1 6"/><path d="M17 17H3s3-2 3-9c0-.8.1-1.5.4-2.2"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/><path d="M2 2l20 20"/>',
+    // R-5 (2026-12-07): dzwonek, który dzwoni — ten sam dzwonek co `alerty` i dwie fale dźwięku po bokach (jak Lucide „bell-ring”).
+    // Stan dźwięku w nagłówku: dzwoni = dźwięk działa; zwykły `alerty` = wyłączony albo przeglądarka czeka na pierwsze dotknięcie.
+    'dzwonek-dzwoni': '<path d="M18 9a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/><path d="M4 2C2.8 3.7 2 5.7 2 8"/><path d="M22 8c0-2.3-.8-4.3-2-6"/>',
     // głośnik przesunięty o 1,5 w prawo — wcześniej fala dotykała prawego brzegu, a lewy bok był pusty (optyczne wyrównanie).
     glos: '<g transform="translate(1.5 0)"><path d="M11 5L6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></g>',
     'glos-wyl': '<g transform="translate(-.5 0)"><path d="M11 5L6 9H2v6h4l5 4z"/><path d="M22 9l-6 6M16 9l6 6"/></g>',

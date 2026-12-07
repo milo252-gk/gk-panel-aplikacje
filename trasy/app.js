@@ -1,7 +1,7 @@
 /* Rdzen aplikacji: logowanie, przelaczanie ekranow, rozmowa z serwerem
    i wysylanie kolejki offline.                                              */
 
-const WERSJA_SKRYPTU = 'trasex-8598b338afa5';   // stempluje zbuduj.py
+const WERSJA_SKRYPTU = 'trasex-65dfd608b853';   // stempluje zbuduj.py
 
 /* Pamięć przeglądarki (localStorage) — wyłącznie przez Pamiec i ZAWSZE
    z przedrostkiem „gk-trasy.”.
@@ -357,6 +357,12 @@ function polskaData(iso) {
   return `${d}.${m}.${r}`;
 }
 function samaGodzina(czas) { return czas ? String(czas).slice(11, 16) : ''; }
+/* „06.12.2026 07:50” z zapisu bazy „2026-12-06 07:50:00” — na ekranie polska kolejność i bez sekund. */
+function dataZGodzina(czas) {
+  if (!czas) return '';
+  const godzina = samaGodzina(czas);
+  return polskaData(String(czas)) + (godzina ? ' ' + godzina : '');
+}
 /* Liczba na ekranie z przecinkiem dziesiętnym („316,5 km”, nie „316.5 km”). */
 function liczbaPl(x) { return String(x).replace('.', ','); }
 /* Status trasy na ekranie. W bazie klucze są bez polskich liter (zakonczona), więc samo
@@ -1068,7 +1074,9 @@ const POLA_POSTEPU_TRASY = ['status', 'start_o', 'koniec_o', 'koniec_klik', 'zmi
 const POLA_POSTEPU_PUNKTU = ['status', 'powod', 'notatka', 'odebral', 'zamkniete_o', 'lat', 'lon', 'mapa_lat', 'mapa_lon',
   'ile_zalacznikow', 'zalaczniki', 'przyjete_auto', 'zamkniete_auto_o', 'zamkniete_auto', 'otwarto_o', 'numer_kierowcy',
   'zaladowano_o', 'zaladunek_zgodny', 'zaladunek_prob', 'zamknal', 'do_przyjecia', 'przyjal', 'przyjeto_o', 'zwrot_powod',
-  'zwrocono_o', 'eta', 'spoznienie', 'za_wczesnie', 'przerwa_przed', 'eta_dni'];
+  'zwrocono_o', 'eta', 'spoznienie', 'za_wczesnie', 'przerwa_przed', 'eta_dni',
+  // sprawdzanie płyt i „Zabrane” (2026-12-07): zaznaczenie w telefonie to postęp kierowcy, nie zmiana planu
+  'plyty_sprawdzone', 'plyty_sprawdzone_o', 'plyty_sprawdzil', 'zabrane_o', 'zabral', 'plyty_sprawdzil_imie', 'zabral_imie'];
 function planTrasy(dane) {
   if (!dane || typeof dane !== 'object' || Array.isArray(dane)) return dane;
   const bez = (obiekt, pola) => {
@@ -2259,6 +2267,12 @@ function menuDlaRoli() {
   pasek.querySelector('[data-wiecej]').onclick = otworzMenu;
 }
 
+/* Tytuł ekranu = napis z menu dla zalogowanej roli: kierowca ma w menu „Historia tras”, biuro „Trasy”; biuro „Raporty”,
+   kierowca „Raport pracy”. Ekran podaje to w tytulDla(); bez niej zostaje zwykły tytul. */
+function tytulEkranu(ekran) {
+  return (ekran && typeof ekran.tytulDla === 'function' && ekran.tytulDla()) || (ekran && ekran.tytul) || '';
+}
+
 /* Ekrany, które przeniesiono do innego (stare hasze i zakładki): nazwa → [ekran, parametry]. */
 const STARE_EKRANY = { planowanie: ['raporty', { sekcja: 'planowanie' }] };
 
@@ -2292,7 +2306,7 @@ async function pokazEkran(nazwa, parametry) {
   if (ekran.tylkoAdministrator && !jestAdministratorem()) return;
   stan.ekran = nazwa;
   stan.parametryEkranu = parametry || {};
-  document.getElementById('tytul-ekranu').textContent = ekran.tytul;
+  document.getElementById('tytul-ekranu').textContent = tytulEkranu(ekran);
   document.querySelectorAll('.menu button[data-ekran], .pasek-dolny button[data-ekran]')
     .forEach(b => b.classList.toggle('wybrany', b.dataset.ekran === pozycjaMenuEkranu(nazwa)));
   zamknijMenu();
@@ -2737,7 +2751,10 @@ function odswiezPasekPolaczenia() {
     odrzucone: stan.odrzucone, komputer: naKomputerze(), serwer: !stan.bezSerwera, bezPolaczenia: !!stan.trybOffline,
     zdjecia: stan.zdjecWKolejce });
   el.className = 'pasek-polaczenia ' + p.klasa;
-  el.textContent = p.tekst;
+  // Wybór właściciela 7.12 (T-54): „Brak sieci” i „Tryb bez połączenia” (klasa offline) mają przed tekstem znak ostrzeżenia,
+  // a w style.css tło ostrzeżenia — wcześniej pasek zlewał się z nagłówkiem. Tekst i pozostałe stany paska bez zmian.
+  if (p.klasa === 'offline' && p.tekst) el.innerHTML = ikonka('ostrzezenie', 20) + escHtml(p.tekst);
+  else el.textContent = p.tekst;
   el.hidden = !p.tekst;
 }
 
@@ -2859,11 +2876,21 @@ function napisZapisuBezPolaczenia() {
    i „Sprawdź dźwięki” — info → pilne → awaria, żeby człowiek usłyszał, czym
    różni się zwykła wiadomość od pilnej, zanim zadzwoni naprawdę. */
 function poleDzwieku() {
+  // Wybór właściciela 7.12 (T-56): okno pisało „Dźwięk powiadomień: włączony”, a pasek u góry prosił „Dotknij, aby włączyć
+  // dźwięk” — oba prawdziwe, ale wyglądały na sprzeczne. Dopóki przeglądarka czeka na pierwszy gest (ten sam stan co pasek),
+  // pod przełącznikiem stoi jedno zdanie wyjaśnienia; znika razem z paskiem (odswiezDopisekDzwieku).
+  const dotyk = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
   return `<p class="konto-drobne">Przy otwartej aplikacji nowa sprawa daje dźwięk — w tym urządzeniu.</p>
     <div class="przyciski-konta">
       <button type="button" id="btn-dzwiek" aria-pressed="${Dzwiek.wlaczony()}">${napisDzwieku()}</button>
+      <p class="konto-uwaga" id="dzwiek-czeka"${stan.uz && stanPaskaDzwieku() === 'czeka' ? '' : ' hidden'}>${
+        dotyk ? 'Dźwięk ruszy po pierwszym dotknięciu ekranu.' : 'Dźwięk ruszy po pierwszym kliknięciu.'}</p>
       <button type="button" id="btn-sprawdz-dzwieki">${ikonka('glos')}Sprawdź dźwięki</button>
     </div>`;
+}
+function odswiezDopisekDzwieku() {
+  const dopisek = document.getElementById('dzwiek-czeka');
+  if (dopisek) dopisek.hidden = !(stan.uz && stanPaskaDzwieku() === 'czeka');
 }
 function napisDzwieku() {
   return Dzwiek.wlaczony() ? (ikonka('alerty') + 'Dźwięk powiadomień: włączony') : (ikonka('dzwonek-wyl') + 'Dźwięk powiadomień: wyłączony');
@@ -2878,45 +2905,53 @@ function stanPaskaDzwieku() {
   return '';
 }
 
+/* R-5 (decyzja właściciela 2026-12-07): paska „Dźwięk wyłączony” / „Dotknij, aby włączyć dźwięk” już nie ma — stan mówi dzwonek
+   w nagłówku (#btn-dzwonek, biuro i kierowca): dzwoniący (`dzwonek-dzwoni`) = dźwięk działa; zwykły (`alerty`) = wyłączony w Moim
+   koncie albo przeglądarka czeka na pierwsze dotknięcie (wtedy sam zmienia się na dzwoniący). Nazwy funkcji zostały (wołają je inne
+   miejsca); ten sam klucz Pamiec 'dzwiek' co przełącznik w Moim koncie. */
 function odswiezPasekDzwieku() {
-  const tresc = document.getElementById('tresc');
-  let pasek = document.getElementById('pasek-dzwieku');
-  const stanu = stan.uz ? stanPaskaDzwieku() : '';
-  if (!stanu) { if (pasek) pasek.remove(); return; }
-  if (!pasek) {
-    if (!tresc || !tresc.parentNode) return;
-    pasek = document.createElement('div');
-    pasek.id = 'pasek-dzwieku';
-    pasek.className = 'baner-dzwieku';
-    pasek.setAttribute('role', 'status');
-    tresc.parentNode.insertBefore(pasek, tresc);
-  }
-  if (pasek.dataset.stan === stanu) return;
-  pasek.dataset.stan = stanu;
-  // Wspólny wzór paska (STYL-GK §6b): jedna linia, ikona, tekst, przycisk „Włącz”. Gdy dźwięk jest włączony w Moim koncie,
-  // a przeglądarka czeka na dotknięcie, pasek nie może twierdzić, że jest wyłączony.
-  // Decyzja właściciela 2026-11-27 (P15): przy przeglądarce czekającej na gest — „Dotknij…” na ekranie dotykowym, „Kliknij…”
-  // przy myszce (komputer). Wykrycie jak w CSS: (pointer: coarse) = palec.
+  odswiezDopisekDzwieku();
+  const b = document.getElementById('btn-dzwonek');
+  if (!b) return;
+  const powod = stanPaskaDzwieku();
+  const stanD = powod ? 'cicho' : 'dzwoni';
+  if (b.dataset.powod === powod && b.dataset.stan === stanD) return;
+  if (b.dataset.stan !== stanD) b.innerHTML = ikonka(stanD === 'dzwoni' ? 'dzwonek-dzwoni' : 'alerty', 22);
+  b.dataset.stan = stanD;
+  b.dataset.powod = powod;
   const dotyk = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
-  pasek.title = stanu === 'wylaczony'
-    ? 'Dźwięk powiadomień jest wyłączony — nie usłyszysz nieudanej dostawy.'
-    : `Przeglądarka jeszcze nie wpuściła dźwięku — ${dotyk ? 'dotknij' : 'kliknij'}, żeby go włączyć.`;
-  pasek.innerHTML = ikonka('glos-wyl')
-    + '<span class="baner-tekst">' + (stanu === 'wylaczony' ? 'Dźwięk wyłączony — włącz'
-      : (dotyk ? 'Dotknij, aby włączyć dźwięk' : 'Kliknij, aby włączyć dźwięk')) + '</span>'
-    + '<button type="button" class="maly" id="btn-wlacz-dzwiek">Włącz</button>';
-  pasek.querySelector('#btn-wlacz-dzwiek').onclick = () => {
-    Dzwiek.ustaw(true);
-    try { window.GKDzwieki && window.GKDzwieki.odblokuj(); } catch (e) { /* bez dźwięku w tej przeglądarce */ }
-    Dzwiek.zagraj('info');
-    odswiezPasekDzwieku();
-  };
-  // Jak w Panelu: dotknięcie w dowolnym miejscu pasa włącza dźwięk (przycisk „Włącz” zostaje głównym celem).
-  pasek.onclick = e => { if (!e.target.closest('button')) pasek.querySelector('#btn-wlacz-dzwiek').click(); };
+  b.title = stanD === 'dzwoni' ? `Dźwięk włączony — ${dotyk ? 'dotknij' : 'kliknij'}, aby wyłączyć`
+    : (powod === 'czeka' ? `Dźwięk jeszcze nie działa — ${dotyk ? 'dotknij' : 'kliknij'}, aby włączyć`
+      : `Dźwięk wyłączony — ${dotyk ? 'dotknij' : 'kliknij'}, aby włączyć`);
+  b.setAttribute('aria-label', b.title);
+  b.setAttribute('aria-pressed', String(stanD === 'dzwoni'));
 }
 
 let zegarPaskaDzwieku = 0;
 function startPaskaDzwieku() {
+  const b = document.getElementById('btn-dzwonek');
+  if (b && !b.onclick) {
+    // Kliknięcie przełącza to, co WIDAĆ (stan z chwili dotknięcia: to samo dotknięcie odblokowuje dźwięk w całej stronie i dzwonek
+    // zdążyłby zmienić się na dzwoniący przed „click”). Zwykły → włącz, odblokuj, zagraj; dzwoniący → wyłącz.
+    let przyDotknieciu = null;
+    b.onpointerdown = () => { przyDotknieciu = b.dataset.stan; };
+    b.onclick = () => {
+      const widac = przyDotknieciu || b.dataset.stan;
+      przyDotknieciu = null;
+      if (widac === 'dzwoni') Dzwiek.ustaw(false);
+      else {
+        Dzwiek.ustaw(true);
+        try { window.GKDzwieki && window.GKDzwieki.odblokuj(); } catch (e) { /* bez dźwięku w tej przeglądarce */ }
+        Dzwiek.zagraj('info');
+      }
+      const przelacz = document.getElementById('btn-dzwiek');
+      if (przelacz) { przelacz.innerHTML = napisDzwieku(); przelacz.setAttribute('aria-pressed', String(Dzwiek.wlaczony())); }
+      odswiezPasekDzwieku();
+      setTimeout(odswiezPasekDzwieku, 200);
+    };
+    // Pierwsze dotknięcie gdziekolwiek odblokowuje dźwięk (gk-dzwieki.js) — dzwonek zmienia się od razu, nie po 2 s.
+    for (const zd of ['pointerup', 'keyup']) document.addEventListener(zd, () => setTimeout(odswiezPasekDzwieku, 200), { passive: true });
+  }
   odswiezPasekDzwieku();
   if (!zegarPaskaDzwieku) zegarPaskaDzwieku = setInterval(odswiezPasekDzwieku, 2000);
 }
@@ -2930,6 +2965,7 @@ function podepnijDzwiek(pole) {
     przelacz.innerHTML = napisDzwieku();
     przelacz.setAttribute('aria-pressed', String(Dzwiek.wlaczony()));
     if (Dzwiek.wlaczony()) Dzwiek.zagraj('info');
+    odswiezPasekDzwieku();                 // R-5: dzwonek w nagłówku (i zdanie pod przełącznikiem) od razu
   };
   if (sprawdz) sprawdz.onclick = () => {
     if (!Dzwiek.wlaczony()) { komunikat('Dźwięk powiadomień jest wyłączony — włącz go obok', 'uwaga'); return; }

@@ -23,7 +23,7 @@ EKRANY.szablony = {
       lista: 'szablony', pola: ['sort', 'od', 'do', 'kierowca', 'auto'].concat(miejsca.length ? ['miejsce'] : []),
       kierowcy: opcjeFiltra(kierowcy.map(k => ({ id: k.id, nazwa: k.imie })), szablony, s => s.kierowca, s => s.kierowca_imie),
       auta: opcjeFiltra(busy, szablony, s => s.pojazd, s => s.pojazd_nazwa), miejsca,
-      sortDomyslny: 'Domyślnie (nazwa A–Z)', etykietaOd: 'Zapisana od dnia', etykietaDo: 'Zapisana do dnia',
+      sortOpis: 'nazwa A–Z', etykietaOd: 'Zapisana od dnia', etykietaDo: 'Zapisana do dnia',
     };
     const f = czytajFiltry('szablony');
     const rysujEkran = () => {
@@ -34,7 +34,6 @@ EKRANY.szablony = {
       <div class="pasek-narzedzi">
         ${przelacznikWidokuTras('zapisane')}
         <button class="glowny" id="sz-nowy">+ Nowa zapisana trasa</button>
-        <button id="sz-wroc">${ikonka('strzalka-lewo')}Trasy</button>
       </div>
       <p class="male slaby">Zapisana trasa zapamiętuje zestaw klientów i ich kolejność.
         Z jednej zapisanej trasy robisz dzień jednym kliknięciem — bez przeklikiwania
@@ -51,9 +50,9 @@ EKRANY.szablony = {
                 ${s.pojazd_nazwa ? '· ' + escHtml(s.pojazd_nazwa) : ''}</div>
             </div>
             <div class="przyciski">
-              <button class="maly glowny" data-uzyj="${s.id}">Zrób z tego trasę</button>
+              <button class="maly" data-usun="${s.id}">${ikonka('kosz')}Usuń</button>
               <button class="maly" data-edytuj="${s.id}">${ikonka('edytuj')}Zmień</button>
-              <button class="maly" data-usun="${s.id}">Usuń</button>
+              <button class="maly glowny" data-uzyj="${s.id}">Zrób z tego trasę</button>
             </div>
           </div>
           <div class="male">${s.punkty.map((p, i) =>
@@ -65,7 +64,6 @@ EKRANY.szablony = {
              <div class="male" style="margin-top:8px">Najprościej: otwórz gotową trasę
                i użyj „Dodaj do zapisanych tras” (w „Dane trasy”).</div></div></div>`}`;
 
-    pole.querySelector('#sz-wroc').onclick = () => pokazEkran('trasy');
     podepnijPrzelacznikWidokuTras(pole, dzisiaj());
     pole.querySelector('#sz-nowy').onclick = () => oknoSzablonu(null, kierowcy, busy);
     pole.querySelectorAll('[data-edytuj]').forEach(b => b.onclick = () =>
@@ -239,27 +237,41 @@ EKRANY.zaladunek = {
     // ma dokumentu z numerem przy palecie ani palety do sfotografowania.
     const pozycje = trasa.przystanki.filter(p => p.status !== 'odwolany' && !p.nasze);
     trasa.zdjecia_ladunku = Number(await Kolejka.przypomnij('zdjecia-ladunku-' + trasa.id)) || 0;
+    // Wybór właściciela 7.12 (T-55): karta pokazywała naraz niebieską wstęgę o czasie pracy, czerwone ostrzeżenie i stały
+    // akapit instrukcji — ostrzeżenie o złym numerze ginęło między nimi. Teraz: jedna krótka linia (od kiedy liczy się
+    // czas pracy i ile pozycji jest jeszcze bez numeru — tak krótka, żeby na telefonie 360 px stała w jednym wierszu),
+    // czerwone ostrzeżenie bez zmian, a instrukcja pod znakiem „i” przy tytule (dotknięcie pokazuje i chowa). Otwarta
+    // instrukcja zostaje otwarta po potwierdzeniu pozycji (przerysowanie), a po ponownym wejściu na ekran jest schowana.
+    let instrukcjaOtwarta = false;
 
     const rysuj = () => {
-      const gotowe = pozycje.filter(p => p.zaladowano_o).length;
+      // Sprawdzanie płyt i „Do zabrania dodatkowo” (2026-12-07): pozycja jest gotowa, gdy ma numer zamówienia i — jeśli
+      // biuro dopisało coś do zabrania — zaznaczone „Zabrane” (brakiZaladunku). Pozycja potwierdzona starszą wersją
+      // (bez potwierdzenia płyt) zostaje gotowa — chyba że program pilnuje płyt (twarda blokada 7.12, pole trasy
+      // `plyty_wymagane`): wtedy czeka na „Sprawdziłem płyty” (okno pozycji: numer i zaznaczenie jeszcze raz).
+      const wymPlyt = !!trasa.plyty_wymagane;
+      const gotowe = pozycje.filter(p => !brakiZaladunku(p, wymPlyt).length).length;
+      const bezNumeru = pozycje.filter(p => !p.zaladowano_o).length;
+      const bezZabrane = pozycje.filter(p => brakiZaladunku(p).includes('zabrane')).length;
+      const bezPlyt = pozycje.filter(p => brakiZaladunku(p, wymPlyt).includes('płyty')).length;
       const niezgodne = pozycje.filter(p => p.zaladowano_o && p.zaladunek_zgodny === 0
                                             && p.dokument_podany).length;
       pole.innerHTML = `
         <div class="karta scisla">
-          <div class="karta-gora"><h2 style="margin:0">Do załadowania</h2>
+          <div class="karta-gora"><h2 style="margin:0">Do załadowania<button type="button" class="miara-i" id="z-info"
+              aria-label="Jak potwierdzać załadunek" aria-expanded="${instrukcjaOtwarta}" aria-controls="z-instrukcja">i</button></h2>
             <span class="plakietka ${gotowe === pozycje.length ? 'p-dostarczone' : 'p-w_toku'}">
               ${gotowe} z ${pozycje.length}</span></div>
           <div class="postep"><i class="ok" style="width:${
             pozycje.length ? gotowe / pozycje.length * 100 : 0}%"></i></div>
           ${trasa.status === 'planowana' && trasa.start_o && gotowe < pozycje.length ? `
-            <div class="wstega info" style="margin-top:10px">Czas pracy już liczy się (od
-              ${escHtml(samaGodzina(trasa.start_o))}). Do wyjazdu brakuje numeru zamówienia
-              przy ${pozycje.length - gotowe} ${odmiana(pozycje.length - gotowe, 'pozycji', 'pozycjach', 'pozycjach')}.</div>` : ''}
+            <div class="male zaladunek-stan${bezNumeru && bezZabrane ? ' dwa-braki' : ''}" id="z-stan"><span>${ikonka('zegar')}Pracuję od <b>${escHtml(samaGodzina(trasa.start_o))}</b></span>
+              ${htmlBrakowZaladunku(bezNumeru, bezZabrane, bezPlyt)}</div>` : ''}
           ${niezgodne ? `<div class="wstega blad" style="margin-top:10px">
               ${niezgodne === 1 ? 'Jedna pozycja ma'
                 : `${niezgodne} ${odmiana(niezgodne, 'pozycja ma', 'pozycje mają', 'pozycji ma')}`}
               numer niezgodny z zamówieniem. Sprawdź, czy w aucie stoi właściwy towar.</div>` : ''}
-          <p class="male slaby" style="margin-top:10px">Przy każdej pozycji przepisz numer
+          <p class="male slaby" id="z-instrukcja" style="margin-top:10px"${instrukcjaOtwarta ? '' : ' hidden'}>Przy każdej pozycji przepisz numer
             zamówienia <b>z dokumentu przy towarze</b>. Zdjęcie nie jest obowiązkowe — wystarczy
             jedno całego ładunku. Działa bez zasięgu.</p>
           <button type="button" class="duzy" id="z-ladunek">${ikonka('aparat')}Zdjęcie ładunku${
@@ -268,16 +280,23 @@ EKRANY.zaladunek = {
         ${pozycje.map((p, i) => {
           const zrobione = !!p.zaladowano_o;
           const zle = zrobione && p.zaladunek_zgodny === 0 && p.dokument_podany;
+          // „Do zabrania dodatkowo” bez „Zabrane” — pozycja nie jest jeszcze zielona, choć numer już ma.
+          const czekaZabrane = brakiZaladunku(p).includes('zabrane');
+          const czekaPlyty = brakiZaladunku(p, wymPlyt).includes('płyty');
+          const gotowa = zrobione && !czekaZabrane && !czekaPlyty;
           return `
-          <button class="przystanek ${zle ? 's-nieudane' : zrobione ? 's-dostarczone' : 's-oczekuje'}"
+          <button class="przystanek ${zle ? 's-nieudane' : gotowa ? 's-dostarczone' : 's-oczekuje'}"
                   data-poz="${p.id}">
-            <span class="numer">${zle ? '!' : zrobione ? ikonka('haczyk') : i + 1}</span>
+            <span class="numer">${zle ? '!' : gotowa ? ikonka('haczyk') : i + 1}</span>
             <span class="srodek">
               <span class="nazwa">${escHtml(p.klient_nazwa)}</span>
               <span class="adres">${escHtml(p.towar || 'towar nieokreślony')}</span>
               ${zrobione ? `<span class="dopisek">${zle
                   ? (ikonka('ostrzezenie') + 'numer nie zgadza się z zamówieniem')
                   : (ikonka('raporty') + 'numer ') + escHtml(p.numer_kierowcy || '') + ' — zgodny'}</span>` : ''}
+              ${czekaPlyty ? `<span class="dopisek do-zabrania-czeka">${ikonka('ostrzezenie')}zaznacz „Sprawdziłem płyty”</span>` : ''}
+              ${jestCoZabrac(p) ? `<span class="dopisek${czekaZabrane ? ' do-zabrania-czeka' : ''}">${ikonka('paczka')}do zabrania dodatkowo${
+                  czekaZabrane ? ' — zaznacz „Zabrane”' : p.zabrane_o ? ' — zabrane' : ''}</span>` : ''}
               ${p.z_dnia ? `<span class="dopisek">${ikonka('zegar')}zaległe z ${escHtml(polskaData(p.z_dnia))}</span>` : ''}
             </span>
           </button>`;
@@ -288,6 +307,11 @@ EKRANY.zaladunek = {
         oknoZaladunku(pozycje.find(p => p.id === Number(b.dataset.poz)), trasa, rysuj);
       });
       pole.querySelector('#z-ladunek').onclick = () => oknoZdjeciaLadunku(trasa, rysuj);
+      pole.querySelector('#z-info').onclick = () => {
+        instrukcjaOtwarta = !instrukcjaOtwarta;
+        pole.querySelector('#z-instrukcja').hidden = !instrukcjaOtwarta;
+        pole.querySelector('#z-info').setAttribute('aria-expanded', String(instrukcjaOtwarta));
+      };
       // Wszystko potwierdzone — kierowca stoi pod rampą na tym ekranie, więc
       // rusza stąd, bez szukania przycisku na Mojej trasie (ta sama akcja).
       const start = pole.querySelector('#z-start');
@@ -297,7 +321,13 @@ EKRANY.zaladunek = {
   },
 };
 
-function oknoZaladunku(p, trasa, odswiez) {
+function oknoZaladunku(p, trasa, odswiez, pelne) {
+  // Pozycja już potwierdzona, do której biuro dopisało „Do zabrania dodatkowo”: samo „Zabrane”, bez przepisywania numeru.
+  // Brak samego „Sprawdziłem płyty” (twarda blokada) — pełne okno: numer i zaznaczenie płyt jeszcze raz.
+  if (!pelne && p.zaladowano_o && p.numer_kierowcy && brakiZaladunku(p).includes('zabrane')
+      && !brakiZaladunku(p, !!(trasa && trasa.plyty_wymagane)).includes('płyty')) {
+    return oknoSamegoZabrane(p, trasa, odswiez);
+  }
   const zdjecia = [];
   okno({
     tytul: p.klient_nazwa,              // tytuł idzie przez textContent — bez escHtml (inaczej „&amp;” w nazwie)
@@ -312,20 +342,29 @@ function oknoZaladunku(p, trasa, odswiez) {
                inputmode="text" placeholder="np. WZ 12/34"></label>
       ${p.dokument_podany === false ? `<div class="male slaby">
           Biuro nie podało numeru dla tej pozycji — zapiszemy to, co wpiszesz.</div>` : ''}
+      <label class="plaska pole-plyt"><input type="checkbox" id="z-plyty"><span>${TEKST_PLYT}</span></label>
+      ${jestCoZabrac(p) ? htmlDoZabrania(p, true) : ''}
       <label style="margin-top:12px">Zdjęcie <span class="slaby">(nieobowiązkowe — np. gdy coś
         jest nie tak z paletą)</span></label>
       ${przyciskAparatu('z-zdjecie')}
       <div class="miniatury" id="z-miniatury"></div>`,
-    poOtwarciu: () => {
+    poOtwarciu: pole => {
       const wejscie = document.getElementById('z-zdjecie');
       const miniatury = document.getElementById('z-miniatury');
       wejscie.onchange = () => dodajZdjecia(wejscie.files, zdjecia, miniatury, wejscie);
+      wstawZdjeciaDoZabrania(pole, p);
     },
     przyciski: [
       { napis: 'Anuluj', klik: z => z() },
       { napis: 'Potwierdź załadunek', ikona: 'haczyk', klasa: 'zielony', klik: async z => {
         const numer = document.getElementById('z-numer').value.trim();
         if (!numer) return komunikat('Wpisz numer zamówienia z dokumentu', 'blad');
+        // Decyzja właściciela 7.12: bez „Sprawdziłem płyty…” pozycji nie da się potwierdzić; to samo „Zabrane”, gdy biuro
+        // dopisało coś do zabrania. Pola nie ma w oknie (np. starszy szablon) = nic nie sprawdzamy.
+        const polePlyt = document.getElementById('z-plyty');
+        if (polePlyt && !polePlyt.checked) return brakZaznaczenia(polePlyt, 'Zaznacz, że sprawdziłeś płyty');
+        const poleZabrane = document.getElementById('z-zabrane');
+        if (poleZabrane && !poleZabrane.checked) return brakZaznaczenia(poleZabrane, 'Zaznacz „Zabrane”');
         // Bez zdjęcia też wolno (UI etap 2) — kontrolą jest numer z dokumentu.
 
         // Porównanie na telefonie — działa bez zasięgu. Serwer i tak policzy
@@ -342,7 +381,8 @@ function oknoZaladunku(p, trasa, odswiez) {
         // Wysyłamy WSZYSTKIE zdjęcia. Wcześniej szło tylko pierwsze, mimo że
         // ekran pokazywał wszystkie miniatury — kierowca robił drugie, lepsze
         // zdjęcie, widział je i zapisywał to rozmazane.
-        await zapiszZaladunek(p, trasa, { numer, zdjecia: zdjecia.slice(), zgodny: pasuje });
+        await zapiszZaladunek(p, trasa, { numer, zdjecia: zdjecia.slice(), zgodny: pasuje,
+          plyty: polePlyt ? 1 : undefined, zabrane: !!(poleZabrane && poleZabrane.checked) });
         odswiez();
       } },
     ],
@@ -351,10 +391,15 @@ function oknoZaladunku(p, trasa, odswiez) {
 
 async function zapiszZaladunek(p, trasa, dane) {
   const zdjecia = dane.zdjecia || (dane.zdjecie ? [dane.zdjecie] : []);
-  await doKolejki({
+  // Pola płyt i „Zabrane” są w zapisie OPCJONALNE: dokładamy je tylko wtedy, gdy okno je miało. Format zapisu w kolejce
+  // (typ, przystanek, numer, zdjecia, czas, uuid) jest ten sam co dotąd — program sprzed tej zmiany pola pominie.
+  const dodatki = {};
+  if (dane.plyty === 1 || dane.plyty === 0) dodatki.plyty_sprawdzone = dane.plyty;
+  if (dane.zabrane) dodatki.zabrane = true;
+  await doKolejki(Object.assign({
     typ: 'zaladunek', przystanek: p.id, numer: dane.numer,
     zdjecia: zdjecia, czas: czasTeraz(),
-  }, dane.zgodny ? 'Załadunek potwierdzony' : 'Zapisano niezgodność numeru');
+  }, dodatki), dane.zgodny ? 'Załadunek potwierdzony' : 'Zapisano niezgodność numeru');
   Object.assign(p, {
     zaladowano_o: czasTeraz(),
     numer_kierowcy: dane.numer,
@@ -362,6 +407,8 @@ async function zapiszZaladunek(p, trasa, dane) {
     zaladunek_zwolniony: 0,
     ile_zalacznikow: (p.ile_zalacznikow || 0) + zdjecia.length,
   });
+  if ('plyty_sprawdzone' in dodatki) Object.assign(p, { plyty_sprawdzone: dodatki.plyty_sprawdzone, plyty_sprawdzone_o: czasTeraz() });
+  if (dodatki.zabrane && !p.zabrane_o) p.zabrane_o = czasTeraz();
   if (trasa) await Kolejka.zapamietaj('moja-trasa-' + trasa.data, trasa);
 }
 
@@ -413,7 +460,231 @@ async function nieodhaczone(trasa) {
 }
 /* To samo bez czekania — do rysowania ekranu Załadunku. */
 function ileDoZaladunku(trasa) {
-  if (!trasa) return 0;
-  return trasa.przystanki.filter(
-    p => p.status === 'oczekuje' && !p.zaladowano_o && !p.nasze).length;
+  if (!trasa || !Array.isArray(trasa.przystanki)) return 0;
+  return trasa.przystanki.filter(p => brakiPozycji(p, !!trasa.plyty_wymagane).length > 0).length;
+}
+
+/* ====================== sprawdzanie płyt i „Do zabrania dodatkowo” (2026-12-07) ======================
+
+   Szef Sprzedaży: „zdarzyło się wziąć złą płytę”. Decyzje właściciela (7.12): przy każdej pozycji Załadunku i przy postoju
+   w naszym magazynie kierowca zaznacza „Sprawdziłem płyty: dekor, grubość i ilość zgodne z dokumentem”; biuro może
+   dopisać do dostawy „Do zabrania dodatkowo” (opis, zdjęcie albo zrzut ekranu), a kierowca zaznacza „Zabrane”.
+
+   Blokada jest w TELEFONIE (okno pozycji, licznik, przycisk startu), a od wydania 7.12 także w programie (twarda
+   blokada, domyślnie włączona; TRASY_WYMAGAJ_SPRAWDZENIA_PLYT=0 wyłącza ją na awarię). Program mówi o niej polem trasy
+   `plyty_wymagane`: wtedy pozycja z numerem potwierdzonym starszą wersją (bez potwierdzenia płyt) czeka na „Sprawdziłem
+   płyty”, żeby telefon nie ruszył w odmowę z serwera. Bez tego pola — jak dotąd: taka pozycja jest gotowa. Brak pól
+   „Do zabrania” w danych znaczy „nic do zabrania”. */
+const TEKST_PLYT = 'Sprawdziłem płyty: dekor, grubość i ilość zgodne z dokumentem';
+
+/* Czy biuro dopisało do dostawy coś „Do zabrania dodatkowo” (opis albo zdjęcie). Czysta funkcja. */
+function jestCoZabrac(p) {
+  if (!p || typeof p !== 'object') return false;
+  return !!String(p.zabrac_opis == null ? '' : p.zabrac_opis).trim()
+    || (Array.isArray(p.zabrac_zdjecia) && p.zabrac_zdjecia.length > 0);
+}
+
+/* Czego brakuje pozycji ZAŁADUNKU: 'numer zamówienia' (brak zaladowano_o), 'zabrane' (jest co zabrać, nie zaznaczono,
+   a dostawa jeszcze nie jest zamknięta) i — gdy program pilnuje płyt (`plytyWymagane`, pole trasy `plyty_wymagane`) —
+   'płyty': numer jest, ale potwierdzenia płyt brak (pozycja potwierdzona starszą wersją). Bez numeru 'płyty' nie
+   dochodzi: okno pozycji i tak nie zapisze numeru bez zaznaczenia. Nie patrzy, czy to w ogóle pozycja załadunku — to
+   robi brakiPozycji. Czysta. */
+function brakiZaladunku(p, plytyWymagane) {
+  const braki = [];
+  if (!p || typeof p !== 'object') return braki;
+  if (!p.zaladowano_o) braki.push('numer zamówienia');
+  if (jestCoZabrac(p) && !p.zabrane_o && p.status !== 'dostarczone' && p.status !== 'nieudane') braki.push('zabrane');
+  if (plytyWymagane && p.zaladowano_o && Number(p.plyty_sprawdzone) !== 1
+      && p.status !== 'dostarczone' && p.status !== 'nieudane') braki.push('płyty');
+  return braki;
+}
+
+/* Czego brakuje punktowi trasy, żeby auto mogło wyjechać. Pusta lista = nic nie trzyma. Nasze miejsce, dostawa zdjęta
+   z trasy albo już zamknięta i każdy niejasny przypadek (pusty obiekt, brak stanu) — pusta lista. Czysta funkcja:
+   z niej liczy się „X z Y”, przycisk „Rozpocznij trasę” i podpowiedź „do wyjazdu brakuje…”. */
+function brakiPozycji(p, plytyWymagane) {
+  if (!p || typeof p !== 'object' || p.nasze || p.status !== 'oczekuje') return [];
+  return brakiZaladunku(p, plytyWymagane);
+}
+
+/* Ile pozycji trasy czeka na numer, ile na „Zabrane”, a ile (przy twardej blokadzie) na samo „Sprawdziłem płyty”. */
+function brakiDoWyjazdu(trasa) {
+  const w = { numer: 0, zabrane: 0, plyty: 0 };
+  const wymagane = !!(trasa && trasa.plyty_wymagane);
+  ((trasa && Array.isArray(trasa.przystanki)) ? trasa.przystanki : []).forEach(p => {
+    const b = brakiPozycji(p, wymagane);
+    if (b.includes('numer zamówienia')) w.numer++;
+    if (b.includes('zabrane')) w.zabrane++;
+    if (b.includes('płyty')) w.plyty++;
+  });
+  return w;
+}
+
+/* „Do wyjazdu brakuje: numeru zamówienia przy 2 pozycjach, „Zabrane” przy 1.” — jedno zdanie do podpowiedzi. */
+function tekstBrakowDoWyjazdu(b) {
+  const przy = n => n + ' ' + odmiana(n, 'pozycji', 'pozycjach', 'pozycjach');
+  const czesci = [];
+  if (b.numer) czesci.push('numeru zamówienia przy ' + przy(b.numer));
+  if (b.zabrane) czesci.push('„Zabrane” przy ' + (b.numer ? b.zabrane : przy(b.zabrane)));
+  if (b.plyty) czesci.push('„Sprawdziłem płyty” przy ' + (b.numer || b.zabrane ? b.plyty : przy(b.plyty)));
+  return czesci.length ? 'Do wyjazdu brakuje: ' + czesci.join(', ') + '.' : '';
+}
+
+/* Druga część linii stanu na Załadunku (obok „Pracuję od GG:MM”) — tak krótka, żeby na telefonie 360 px linia stała
+   w jednym wierszu. Gdy brakuje i numerów, i „Zabrane”, linia ma klasę „dwa-braki” (bez znaku zegara — pomiar 7.12:
+   z zegarem zdanie o dwóch brakach nie mieściło się na 360 px). Same liczby, bez danych z bazy. */
+function htmlBrakowZaladunku(bezNumeru, bezZabrane, bezPlyt) {
+  // Same pozycje potwierdzone starszą wersją (numer jest, „Sprawdziłem płyty” brak) — twarda blokada płyt, 7.12.
+  if (!bezNumeru && !bezZabrane && bezPlyt) return `<span id="z-braki">płyty niesprawdzone: <b>${Number(bezPlyt)}</b></span>`;
+  if (bezNumeru && bezZabrane) {
+    return `<span id="z-braki">brak: numeru <b>${Number(bezNumeru)}</b>, „Zabrane” <b>${Number(bezZabrane)}</b></span>`;
+  }
+  if (bezZabrane) return `<span id="z-braki">bez „Zabrane”: <b>${Number(bezZabrane)}</b></span>`;
+  return `<span id="z-braki">bez numeru: <b>${Number(bezNumeru)}</b> ${odmiana(bezNumeru, 'pozycja', 'pozycje', 'pozycji')}</span>`;
+}
+
+/* Niezaznaczone pole: czerwona ramka, przewinięcie do pola i komunikat. Okno zostaje otwarte. */
+function brakZaznaczenia(pole, tekst) {
+  const ramka = pole.closest ? pole.closest('.pole-plyt') : null;
+  if (ramka) {
+    ramka.classList.add('brak');
+    if (ramka.scrollIntoView) ramka.scrollIntoView({ block: 'center' });
+    pole.addEventListener('change', () => ramka.classList.remove('brak'), { once: true });
+  }
+  komunikat(tekst, 'blad');
+}
+
+/* Część „Do zabrania dodatkowo”: opis biura, miniatury (wstawZdjeciaDoZabrania) i — gdy `zPolem` — pole „Zabrane”.
+   Zaznaczone wcześniej „Zabrane” zostaje z godziną (nie zaznacza się drugi raz). */
+function htmlDoZabrania(p, zPolem) {
+  const zdjecia = Array.isArray(p.zabrac_zdjecia) ? p.zabrac_zdjecia.filter(z => z && z.plik) : [];
+  const opis = String(p.zabrac_opis == null ? '' : p.zabrac_opis).trim();
+  const godzina = samaGodzina(p.zabrane_o);
+  return `<div class="do-zabrania" id="z-do-zabrania">
+      <div class="do-zabrania-tytul">${ikonka('paczka')}Do zabrania dodatkowo</div>
+      ${opis ? `<div class="do-zabrania-opis">${escHtml(opis)}</div>` : ''}
+      ${zdjecia.length ? `<div class="miniatury">${zdjecia.map((z, i) =>
+        `<div class="miniatura" data-zabrac-plik="${escHtml(z.plik)}"><img alt="Do zabrania — zdjęcie ${i + 1}" hidden></div>`).join('')}</div>
+        <div class="male slaby" data-zabrac-bez-zdjec hidden>Zdjęcie pokaże się, gdy wróci zasięg.</div>` : ''}
+      ${p.zabrane_o ? `<div class="do-zabrania-stan">${ikonka('haczyk')}Zabrane${godzina ? ' o ' + escHtml(godzina) : ''}</div>`
+        : zPolem ? '<label class="plaska pole-plyt"><input type="checkbox" id="z-zabrane"><span>Zabrane</span></label>' : ''}
+    </div>`;
+}
+
+/* Miniatury „Do zabrania”: najpierw kopia z pamięci telefonu (działa bez zasięgu), potem adres w programie.
+   Gdy nie ma ani kopii, ani sieci — napis zamiast pustej ramki. Dotknięcie powiększa (to samo okno co dowody). */
+async function wstawZdjeciaDoZabrania(pole, p) {
+  const ramki = pole && pole.querySelectorAll ? Array.from(pole.querySelectorAll('[data-zabrac-plik]')) : [];
+  if (!ramki.length) return;
+  let brak = false;
+  const bezZdjecia = ramka => {
+    ramka.hidden = true;
+    const napis = ramka.parentElement && ramka.parentElement.parentElement
+      && ramka.parentElement.parentElement.querySelector('[data-zabrac-bez-zdjec]');
+    if (napis) napis.hidden = false;
+  };
+  for (const ramka of ramki) {
+    const plik = ramka.dataset.zabracPlik;
+    const img = ramka.querySelector('img');
+    let adres = null;
+    try {
+      const kopia = await Kolejka.przypomnij(KLUCZ_ZDJECIA_DO_ZABRANIA + plik);
+      adres = kopia && kopia.obraz ? kopia.obraz : null;
+    } catch (e) { adres = null; }
+    if (!adres && navigator.onLine && !stan.trybOffline && typeof tokenDoPlikow === 'function') {
+      try { adres = adresPliku(plik, await tokenDoPlikow()); } catch (e) { adres = null; }
+    }
+    if (!adres || !img) { brak = true; bezZdjecia(ramka); continue; }
+    img.onerror = () => bezZdjecia(ramka);
+    img.src = adres;
+    img.hidden = false;
+    ramka.onclick = () => { if (typeof oknoPowiekszenia === 'function') oknoPowiekszenia(img.src, 'Do zabrania dodatkowo'); };
+  }
+  return !brak;
+}
+
+/* Kopie zdjęć „Do zabrania” w pamięci telefonu (magazyn `pamiec`, nowe klucze — istniejących nie ruszamy), żeby pod
+   rampą bez zasięgu było widać, co zabrać. Wołane po wczytaniu trasy z siecią (dziś i jutro); błąd niczego nie psuje.
+   Kopie starsze niż wczoraj sprząta raz na uruchomienie aplikacji. */
+const KLUCZ_ZDJECIA_DO_ZABRANIA = 'do-zabrania-zdjecie:';
+let zdjeciaDoZabraniaPosprzatane = false;
+async function pobierzZdjeciaDoZabrania(trasa) {
+  try {
+    if (!trasa || !Array.isArray(trasa.przystanki) || !navigator.onLine || stan.trybOffline) return 0;
+    const pliki = [];
+    trasa.przystanki.forEach(p => (Array.isArray(p.zabrac_zdjecia) ? p.zabrac_zdjecia : []).forEach(z => {
+      if (z && z.plik && !pliki.includes(z.plik)) pliki.push(z.plik);
+    }));
+    if (!zdjeciaDoZabraniaPosprzatane && typeof Kolejka.klucze === 'function') {
+      zdjeciaDoZabraniaPosprzatane = true;
+      const granica = przesunDate(dzisiaj(), -1);
+      for (const k of await Kolejka.klucze()) {
+        if (!String(k).startsWith(KLUCZ_ZDJECIA_DO_ZABRANIA)) continue;
+        const w = await Kolejka.przypomnij(k);
+        if (!w || !w.dzien || String(w.dzien) < granica) await Kolejka.zapomnij(k);
+      }
+    }
+    if (!pliki.length || typeof tokenDoPlikow !== 'function') return 0;
+    let pobrane = 0;
+    let token = null;
+    for (const plik of pliki.slice(0, 30)) {
+      const klucz = KLUCZ_ZDJECIA_DO_ZABRANIA + plik;
+      if (await Kolejka.przypomnij(klucz)) continue;
+      token = token || await tokenDoPlikow();
+      const odp = await fetch(adresPliku(plik, token));
+      if (!odp.ok) continue;
+      const blob = await odp.blob();
+      if (blob.size > 4 * 1024 * 1024) continue;
+      const obraz = await new Promise((gotowe, blad) => {
+        const czytnik = new FileReader();
+        czytnik.onload = () => gotowe(czytnik.result);
+        czytnik.onerror = () => blad(czytnik.error);
+        czytnik.readAsDataURL(blob);
+      });
+      await Kolejka.zapamietaj(klucz, { obraz, dzien: trasa.data });
+      pobrane++;
+    }
+    return pobrane;
+  } catch (e) {
+    return 0;       // zdjęcie pokaże się, gdy wróci zasięg — brak kopii nie może zatrzymać wczytania trasy
+  }
+}
+
+/* Samo „Zabrane” przy pozycji, która ma już numer (biuro dopisało rzecz po potwierdzeniu albo po wyjeździe).
+   Idzie tym samym zapisem `zaladunek` z polem `tylko_zabrane` i numerem wpisanym wcześniej przez kierowcę — program
+   sprzed tej zmiany przyjmie go jak zwykłe ponowne potwierdzenie tym samym numerem, nowy nie liczy tego jako próby. */
+async function zapiszZabrane(p, trasa) {
+  if (!p || !p.numer_kierowcy) return false;
+  await doKolejki({
+    typ: 'zaladunek', przystanek: p.id, numer: p.numer_kierowcy, tylko_zabrane: true, zabrane: true,
+    zdjecia: [], czas: czasTeraz(),
+  }, 'Zapisano „Zabrane”');
+  p.zabrane_o = czasTeraz();
+  if (trasa) await Kolejka.zapamietaj('moja-trasa-' + trasa.data, trasa);
+  return true;
+}
+
+function oknoSamegoZabrane(p, trasa, odswiez) {
+  okno({
+    tytul: p.klient_nazwa,
+    tresc: `
+      <p class="male slaby">${escHtml(p.towar || 'towar nieokreślony')}</p>
+      <div class="wstega ${p.zaladunek_zgodny ? 'ok' : 'blad'}">Ta pozycja jest już potwierdzona${
+        p.zaladunek_zgodny ? '' : ', ale numer się nie zgadzał'}. Biuro dopisało rzecz do zabrania — zaznacz, gdy będzie w aucie.</div>
+      ${htmlDoZabrania(p, false)}
+      <button type="button" class="tekstowy" id="z-jeszcze-raz">Potwierdź numer zamówienia jeszcze raz</button>`,
+    poOtwarciu: pole => {
+      wstawZdjeciaDoZabrania(pole, p);
+      const jeszczeRaz = pole.querySelector('#z-jeszcze-raz');
+      if (jeszczeRaz) jeszczeRaz.onclick = () => { zamknijOkno(); oknoZaladunku(p, trasa, odswiez, true); };
+    },
+    przyciski: [
+      { napis: 'Anuluj', klik: z => z() },
+      { napis: 'Zabrane', ikona: 'haczyk', klasa: 'zielony', klik: async z => {
+        z();
+        await zapiszZabrane(p, trasa);
+        odswiez();
+      } },
+    ],
+  });
 }

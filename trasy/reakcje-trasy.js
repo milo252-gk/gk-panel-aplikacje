@@ -55,7 +55,8 @@
     return dostarczone.every(p => !poOknie(p, trasa.data, p.zamkniete_o));
   }
 
-  /* Zwroty od biura, które kierowca ma jeszcze poprawić i których jeszcze nie widział: [{klucz, id, kiedy}] (najnowsze pierwsze).
+  /* Zwroty od biura, które kierowca ma jeszcze poprawić i których jeszcze nie widział: [{klucz, id, kiedy, powod}] (najnowsze pierwsze).
+     `powod` = `zwrot_powod` (już zapisany przez biuro) — R-1 cz. 2: pokazuje się na nakładce „Do poprawy” jako „Co poprawić?”.
      Tylko zwroty od chwili `od` (pierwsze uruchomienie reakcji na tym urządzeniu). */
   function zwroty(trasa, { od, widziane }) {
     const juz = widziane instanceof Set ? widziane : new Set(widziane || []);
@@ -65,7 +66,7 @@
       const kiedy = czasMs(p.zwrocono_o);
       if (kiedy === null || kiedy < od) continue;
       const klucz = `${p.id}|zwrot|${p.zwrocono_o}`;
-      if (!juz.has(klucz)) wynik.push({ klucz, id: p.id, kiedy });
+      if (!juz.has(klucz)) wynik.push({ klucz, id: p.id, kiedy, powod: p.zwrot_powod });
     }
     return wynik.sort((a, b) => b.kiedy - a.kiedy);
   }
@@ -99,8 +100,8 @@
   }
 
   /* Pokazuje reakcję i dopiero wtedy zapamiętuje klucze (w karcie w tle nic się nie „zjada”). */
-  function pokazIZapamietaj(osoba, rodzaj, klucze) {
-    if (!global.HalaReakcje.pokaz(rodzaj)) return false;
+  function pokazIZapamietaj(osoba, rodzaj, klucze, opcje) {
+    if (!global.HalaReakcje.pokaz(rodzaj, opcje)) return false;
     global.HalaReakcje.oznacz(null, osoba, klucze);
     return true;
   }
@@ -129,7 +130,8 @@
     return pokazIZapamietaj(osoba, 'brawo', [klucz]) ? 'brawo' : null;
   }
 
-  /* Świeży odczyt trasy kierowcy z serwera (porównanie z tym, co już widział): zwrot od biura → „dopracuj”, raz na zwrot.
+  /* Świeży odczyt trasy kierowcy z serwera (porównanie z tym, co już widział): zwrot od biura → „Do poprawy” (kod 'dopracuj')
+     z powodem najnowszego zwrotu, raz na zwrot.
      Zatwierdzenie (ręczne i automatyczne: status/do_przyjecia/przyjete_auto) celowo NIE daje reakcji. */
   function poOdczycie(trasa) {
     const osoba = ja();
@@ -137,7 +139,7 @@
     const stanOs = global.HalaReakcje.stanOsoby(null, osoba, Date.now());
     const lista = zwroty(trasa, { od: stanOs.od, widziane: stanOs.widziane });
     if (!lista.length) return null;
-    return pokazIZapamietaj(osoba, 'dopracuj', lista.map(z => z.klucz)) ? 'dopracuj' : null;
+    return pokazIZapamietaj(osoba, 'dopracuj', lista.map(z => z.klucz), { powod: lista[0].powod }) ? 'dopracuj' : null;
   }
 
   /* Biuro: ręczne „Zatwierdź” oznacza chwilę; gdy zaraz potem lista „Do zatwierdzenia” jest pusta — jedna `dobra` dziennie. */

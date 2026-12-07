@@ -39,11 +39,9 @@ EKRANY.pulpit = {
     };
 
     pole.innerHTML = `
-      <div class="pasek-narzedzi">
-        <label>Dzień<input type="date" id="p-data" value="${data}"></label>
-        <button id="p-wczoraj">${ikonka('strzalka-lewo')}Poprzedni</button>
-        <button id="p-dzis"${data === dzisiaj() ? ' aria-current="date"' : ''}>Dziś</button>
-        <button id="p-jutro">Następny${ikonka('strzalka-prawo', 16, true)}</button>
+      <div class="pasek-narzedzi pasek-dnia">
+        <label class="pole-dnia">Dzień<input type="date" id="p-data" value="${data}"></label>
+        ${nawigacjaOkresu({ wstecz: 'p-wczoraj', srodek: 'p-dzis', dalej: 'p-jutro' }, 'dzień', 'Dziś', data === dzisiaj())}
         <button class="glowny" id="p-planuj">+ Nowa trasa</button>
       </div>
 
@@ -77,13 +75,13 @@ EKRANY.pulpit = {
       <div class="gdzie-auta-gora">
         <h2 style="margin:0">Gdzie są auta
           <span class="male slaby" style="font-weight:400">
-            ${p.ostatnie_pozycje.length ? '' : (p.ikol ? '— brak dziś pozycji z lokalizatorów' : '— żaden kierowca nie udostępnia teraz położenia')}</span>
+            ${p.ostatnie_pozycje.length || !p.ikol ? '' : '— brak dziś pozycji z lokalizatorów'}</span>
         </h2>
         ${chipyAutHtml(p.auta_ikol)}
       </div>
       ${p.ostatnie_pozycje.length ? '' : `<div class="male slaby mapa-podpowiedz">${p.ikol
         ? 'Auta pojawią się na mapie, gdy lokalizator w aucie przekaże pozycję (Ustawienia → Zaawansowane → Lokalizatory w autach: przypisz lokalizator do kierowcy). Do tego czasu mapa jest zmniejszona.'
-        : 'Auta pojawią się na mapie, gdy kierowca włączy udostępnianie położenia w „Mojej trasie”. Do tego czasu mapa jest zmniejszona.'}
+        : 'Auta pojawią się na mapie, gdy lokalizatory w autach (IKOL) przekażą pozycje. Do tego czasu mapa jest zmniejszona.'}
         <button type="button" class="maly" id="p-mapa-rozmiar" aria-expanded="false">Powiększ mapę</button></div>`}
       <div class="mapa${p.ostatnie_pozycje.length ? '' : ' zwinieta'}" id="p-mapa"></div>`;
 
@@ -294,7 +292,7 @@ function brakiDoSprawdzenia(lista) {
 /* ------------------------------------------------ filtry Pulpitu (2026-11-18)
 
    Jeden zwarty pasek nad sekcjami Pulpitu („Do zatwierdzenia”, „Nieudane — do decyzji”, „Ostatnio zatwierdzone”):
-   kierowca, auto, klient (tekst), rodzaj zatwierdzenia (tylko dla zatwierdzonych), sortowanie i „Wyczyść”. Filtruje to,
+   kierowca, auto, klient (tekst), rodzaj zatwierdzenia (tylko dla zatwierdzonych), sortowanie i „Wyczyść filtry”. Filtruje to,
    co już pobrano (żadnych nowych endpointów); kafelki z liczbami nadal liczą wszystko. Pamięć OSOBNO DLA KAŻDEJ OSOBY:
    NOWY klucz „filtry-pulpit-<id osoby>” (Pamiec, przedrostek gk-trasy.) — istniejących kluczy nie ruszamy. */
 const FILTRY_PULPITU_POLA = ['kierowca', 'auto', 'klient', 'rodzaj', 'sort'];
@@ -327,8 +325,10 @@ function filtrujPulpit(lista, f, a) {
     (!f.kierowca || a.kierowca(x) === f.kierowca) && (!f.auto || a.auto(x) === f.auto)
     && (!klient || String(a.klient(x) || '').toLowerCase().includes(klient))
     && (!f.rodzaj || !a.rodzaj || a.rodzaj(x) === f.rodzaj));
-  // Właściciel 2026-11-19: „Domyślnie” (pusta wartość) = od najnowszych (zamknięcie dostawy, zatwierdzenie, start trasy).
-  const sort = f.sort || 'nowe';
+  // Właściciel 2026-11-19: „Domyślnie” (pusta wartość) = od najnowszych (zamknięcie dostawy, zatwierdzenie).
+  // Wybór 7.12 (T-13): sekcja „Trasy dziś” ma własne „Domyślnie” — według godziny wyjazdu, od najwcześniejszej
+  // (a.sortDomyslny = 'stare'); trasa, która wyjechała rano, nie ląduje już pod trasami zaplanowanymi na wieczór.
+  const sort = f.sort || a.sortDomyslny || 'nowe';
   {
     const czas = x => String(a.czas(x) || '');
     w = w.map((x, i) => [x, i]).sort((p, q) => {
@@ -356,10 +356,10 @@ function htmlFiltrowPulpitu(f) {
       <div class="filtry-gora">
         <span class="filtry-podsumowanie" style="font-weight:700">Filtry dostaw i tras niżej</span>
         ${ile ? `<span class="filtry-plakietka" title="Włączone filtry">${ile} ${odmiana(ile, 'filtr', 'filtry', 'filtrów')}</span>` : ''}
-        <button type="button" class="maly filtry-wyczysc" data-pf-wyczysc${ile ? '' : ' disabled'}>Wyczyść</button>
+        <button type="button" class="maly filtry-wyczysc" data-pf-wyczysc${ile ? '' : ' disabled'}>Wyczyść filtry</button>
       </div>
       <div class="filtry-pasek">
-        <label${akt('sort')}>Sortowanie<select data-pf="sort"><option value="">Domyślnie</option>
+        <label${akt('sort')}>Sortowanie<select data-pf="sort" title="Domyślnie: dostawy od najnowszych, „Trasy dziś” od najwcześniejszego wyjazdu"><option value="">Domyślnie</option>
           ${Object.keys(FILTRY_PULPITU_SORT).map(k => `<option value="${k}"${f.sort === k ? ' selected' : ''}>${FILTRY_PULPITU_SORT[k]}</option>`).join('')}</select></label>
         <label${akt('kierowca')}>Kierowca<select data-pf="kierowca">${opcje(kierowcy, f.kierowca, 'Wszyscy')}</select></label>
         <label${akt('auto')}>Auto<select data-pf="auto">${opcje(auta, f.auto, 'Wszystkie auta')}</select></label>
@@ -389,7 +389,9 @@ const AKCESORIA_PULPITU = {
   zatwierdzone: { kierowca: x => x.kierowca_imie, auto: x => x.pojazd_nazwa, klient: x => x.klient_nazwa, czas: x => x.przyjeto_o,
                   rodzaj: x => (x.przyjete_auto ? 'auto' : 'reczne') },
   // „Trasy dziś” (dawniej „Trasy w toku”): element to wiersz z /api/tablica; klient — nazwy punktów, jeśli już je znamy (patrz klienciTrasZywo).
-  zywo: { kierowca: t => t.kierowca, auto: t => t.pojazd, klient: t => klienciTrasZywo(t), czas: t => t.start_o || t.wyjazd || '' },
+  // czas = godzina wyjazdu „GG:MM”: prawdziwy start, a przed wyjazdem — planowana godzina (ta sama, którą pokazuje karta).
+  zywo: { kierowca: t => t.kierowca, auto: t => t.pojazd, klient: t => klienciTrasZywo(t), czas: t => t.start_o || t.wyjazd || '',
+          sortDomyslny: 'stare' },
   nieudane: trasy => {
     const po = new Map((trasy || []).map(t => [t.id, t]));
     return { kierowca: n => (po.get(n.trasa) || {}).kierowca_imie, auto: n => (po.get(n.trasa) || {}).pojazd_nazwa,
@@ -500,7 +502,7 @@ function pokazTrasyBezKierowcy(dzien) {
 function kafelek(napis, wartosc, kolor) {
   return `<div class="karta" style="text-align:center">
       <div class="male slaby">${escHtml(napis)}</div>
-      <div class="liczba-kafelka" style="font-size:30px;font-weight:800;color:${kolor || 'var(--tekst)'}">${wartosc}</div>
+      <div class="liczba-kafelka" style="font-size:var(--pismo-28);font-weight:800;color:${kolor || 'var(--tekst)'}">${wartosc}</div>
     </div>`;
 }
 
@@ -514,6 +516,7 @@ function przesunDate(iso, oIle) {
 
 EKRANY.trasy = {
   tytul: 'Trasy',
+  tytulDla: () => (jestBiuro() ? 'Trasy' : 'Historia tras'),
   async rysuj(pole, param) {
     const admin = jestBiuro();
     const data = param.data || dzisiaj();
@@ -559,14 +562,14 @@ EKRANY.trasy = {
     const widoczne = odwolaneNaKoniec(zastosujFiltry(trasy, f, def.pola, AKCESORIA_TRAS));
     const bezFiltrow = !aktywneFiltry(f, def.pola).length;
     pole.innerHTML = `
-      <div class="pasek-narzedzi">
+      <div class="pasek-narzedzi pasek-dnia">
         ${przelacznikWidokuTras('dzien')}
-        <label>Dzień<input type="date" id="t-data" value="${data}"></label>
-        <button id="t-wczoraj">${ikonka('strzalka-lewo')}Poprzedni</button><button id="t-dzis"${data === dzisiaj() ? ' aria-current="date"' : ''}>Dziś</button><button id="t-jutro">Następny${ikonka('strzalka-prawo', 16, true)}</button>
-        <button class="glowny" id="t-nowa">+ Nowa trasa</button>
-        <button id="t-import">${ikonka('raporty')}Wczytaj z Excela</button>
-        ${kontoBiura() ? `<button id="t-powtorz" title="Kopiuje trasy ostatniego dnia, w którym były, na ${polskaData(data)}">${ikonka('powtarzaj')}Powtórz wczoraj</button>` : ''}
-        ${przyciskCzyszczeniaTras()}
+        <label class="pole-dnia">Dzień<input type="date" id="t-data" value="${data}"></label>
+        ${nawigacjaOkresu({ wstecz: 't-wczoraj', srodek: 't-dzis', dalej: 't-jutro' }, 'dzień', 'Dziś', data === dzisiaj())}
+        <button type="button" class="glowny" id="t-nowa">+ Nowa trasa</button>
+        ${menuWiecejTras([`<button type="button" id="t-import">${ikonka('raporty')}Wczytaj z Excela</button>`,
+          kontoBiura() ? `<button type="button" id="t-powtorz" title="Kopiuje trasy ostatniego dnia, w którym były, na ${polskaData(data)}">${ikonka('powtarzaj')}Powtórz wczoraj</button>` : '',
+          przyciskCzyszczeniaTras()])}
       </div>
       ${htmlFiltrow(f, def, widoczne.length, trasy.length)}
       ${kierowcy.length ? '' : `<div class="wstega uwaga">
@@ -576,7 +579,7 @@ EKRANY.trasy = {
              ${!bezFiltrow && trasy.length ? `Na ${polskaData(data)} żadna trasa nie pasuje do wybranych filtrów.
                <div style="margin-top:8px"><button type="button" class="maly" data-filtr-wyczysc>Wyczyść filtry</button></div>`
                : `Na ${polskaData(data)} nie ma jeszcze trasy.`}
-             <div class="male${jestPodgladem() ? ' ukryty' : ''}" style="margin-top:8px">Kliknij „+ Nowa trasa” albo „Wczytaj z Excela”.
+             <div class="male${jestPodgladem() ? ' ukryty' : ''}" style="margin-top:8px">Kliknij „+ Nowa trasa” albo „Więcej” → „Wczytaj z Excela”.
                Powtarzalny kurs zrobisz jednym kliknięciem z zapisanej trasy (przełącznik „Zapisane trasy” nad listą).</div></div></div>`}`;
 
     podepnijPrzelacznikWidokuTras(pole, data);
@@ -586,7 +589,7 @@ EKRANY.trasy = {
     pole.querySelector('#t-jutro').onclick = () => pokazEkran('trasy', { data: przesunDate(data, 1) });
     pole.querySelector('#t-dzis').onclick = () => pokazEkran('trasy', { data: dzisiaj() });
     pole.querySelector('#t-nowa').onclick = () => oknoNowejTrasy(data, kierowcy);
-    pole.querySelector('#t-import').onclick = () => pokazEkran('import');
+    podepnijImportTras(pole);
     podepnijCzyszczenieTras(pole);
     const powtorz = pole.querySelector('#t-powtorz');
     if (powtorz) powtorz.onclick = async () => {
@@ -654,6 +657,55 @@ function przelacznikWidokuTras(aktywny) {
     </span>`;
 }
 
+/* Wybory właściciela 7.12 (T-16, T-17): JEDEN układ paska we wszystkich widokach z datą (Pulpit, Dzień, Tydzień, Kalendarz):
+   pole daty → Poprzedni → Dziś (Ten tydzień / Ten miesiąc) → Następny → „+ Nowa trasa” → „Więcej”. Na komputerze „Poprzedni”
+   i „Następny” to krótkie strzałki (nazwa w podpowiedzi i dla czytnika ekranu), więc cały pasek mieści się w jednym rzędzie;
+   na telefonie zostają trzy równe przyciski ze słowami. Identyfikatory przycisków bez zmian. */
+function nawigacjaOkresu(id, okres, srodek, biezacy) {
+  return `<span class="nawigacja-dnia nawigacja-krotka">`
+    + `<button type="button" class="strzalka" id="${id.wstecz}" aria-label="Poprzedni ${okres}" title="Poprzedni ${okres}">${ikonka('strzalka-lewo')}<span class="napis">Poprzedni</span></button>`
+    + `<button type="button" id="${id.srodek}"${biezacy ? ' aria-current="date"' : ''}>${srodek}</button>`
+    + `<button type="button" class="strzalka" id="${id.dalej}" aria-label="Następny ${okres}" title="Następny ${okres}"><span class="napis">Następny</span>${ikonka('strzalka-prawo', 16, true)}</button></span>`;
+}
+
+/* „Więcej”: rzadziej używane przyciski paska („Wczytaj z Excela”, „Powtórz wczoraj”, „Czyszczenie”) pod jednym przyciskiem —
+   te same przyciski z tymi samymi identyfikatorami i uprawnieniami, jedno kliknięcie dalej. Konto „podgląd” nie ma żadnego
+   z nich, więc nie dostaje też pustego „Więcej”. */
+function menuWiecejTras(przyciski) {
+  const lista = (przyciski || []).filter(Boolean);
+  if (!lista.length || jestPodgladem()) return '';
+  return `<span class="menu-wiecej"><button type="button" id="t-wiecej" aria-haspopup="true" aria-expanded="false" aria-controls="t-wiecej-lista">Więcej${ikonka('szewron-dol', 16, true)}</button>
+      <span class="menu-wiecej-lista" id="t-wiecej-lista" hidden>${lista.join('')}</span></span>`;
+}
+function zamknijMenuWiecej(procz) {
+  document.querySelectorAll('.menu-wiecej > button[aria-expanded="true"]').forEach(b => {
+    if (b === procz) return;
+    b.setAttribute('aria-expanded', 'false');
+    const lista = b.parentElement.querySelector('.menu-wiecej-lista');
+    if (lista) lista.hidden = true;
+  });
+}
+/* Słuchacz „Więcej” — jeden na całą stronę (paski rysują się od nowa): kliknięcie „Więcej” otwiera albo zamyka listę, każde inne
+   kliknięcie (także wybór pozycji — jej własna obsługa działa wcześniej) i klawisz Esc ją zamyka. */
+document.addEventListener('click', e => {
+  const przycisk = e.target.closest && e.target.closest('.menu-wiecej > button[aria-haspopup]');
+  zamknijMenuWiecej(przycisk);
+  if (!przycisk) return;
+  const lista = przycisk.parentElement.querySelector('.menu-wiecej-lista');
+  const otworz = lista.hidden;
+  lista.hidden = !otworz;
+  przycisk.setAttribute('aria-expanded', String(otworz));
+});
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  const otwarty = document.querySelector('.menu-wiecej > button[aria-expanded="true"]');
+  if (otwarty) { zamknijMenuWiecej(null); otwarty.focus(); }
+});
+function podepnijImportTras(pole) {
+  const b = pole.querySelector('#t-import');
+  if (b) b.onclick = () => pokazEkran('import');
+}
+
 function podepnijPrzelacznikWidokuTras(pole, data) {
   pole.querySelector('#t-widok-dzien').onclick = () => { Pamiec.zapisz('widok_tras', 'dzien'); pokazEkran('trasy', { data, widok: 'dzien' }); };
   pole.querySelector('#t-widok-tydzien').onclick = () => { Pamiec.zapisz('widok_tras', 'tydzien'); pokazEkran('trasy', { data, widok: 'tydzien' }); };
@@ -708,6 +760,24 @@ function kluczFiltrow(lista) {
   return 'filtry-' + lista + '-' + (stan.uz && stan.uz.id != null ? stan.uz.id : 'x');
 }
 
+/* Wybór właściciela 7.12 (T-02): zakresu dat widoku Lista NIE pamiętamy między wejściami do programu. Daty „Od dnia / Do dnia”
+   ustawione wczoraj zostawały w pamięci przeglądarki, „Wyczyść filtry” w widoku Dzień ich nie zerowało (tam tych pól nie ma)
+   i następnego dnia Lista pokazywała tylko stare trasy. Teraz zakres żyje tylko w pamięci tej karty przeglądarki: zostaje
+   przy przechodzeniu między ekranami, znika po odświeżeniu strony, wylogowaniu i o północy. Klucz „filtry-trasy-<id>” i jego
+   format bez zmian — po prostu nie wpisujemy do niego „od” / „do”, a stary zapis z datami jest przy odczycie pomijany
+   (status, kierowca, auto, miejsce i sortowanie są pamiętane jak dotąd). Zaległe dostawy i Zapisane trasy — bez zmian. */
+let zakresDatListy = null;   // { osoba, dzien, od, do }
+function zakresDatTejWizyty() {
+  const z = zakresDatListy;
+  const osoba = stan.uz && stan.uz.id != null ? stan.uz.id : 'x';
+  if (!z || z.osoba !== osoba || z.dzien !== dzisiaj()) return { od: '', do: '' };
+  return { od: z.od, do: z.do };
+}
+function zapamietajZakresDat(f) {
+  zakresDatListy = (f.od || f.do)
+    ? { osoba: stan.uz && stan.uz.id != null ? stan.uz.id : 'x', dzien: dzisiaj(), od: f.od || '', do: f.do || '' } : null;
+}
+
 /* Zapisany stan filtrów tej osoby; uszkodzony albo obcy zapis = pusty (nic się nie psuje). */
 function czytajFiltry(lista) {
   const f = { sort: '', od: '', do: '', status: '', kierowca: '', auto: '', miejsce: '', otwarte: '' };
@@ -718,6 +788,7 @@ function czytajFiltry(lista) {
       Object.keys(f).forEach(k => { if (typeof z[k] === 'string') f[k] = z[k]; });
     }
   } catch (e) { /* uszkodzony zapis — jak pusty */ }
+  if (lista === 'trasy') Object.assign(f, zakresDatTejWizyty());      // T-02: daty z zapisu pomijamy, liczy się tylko ta wizyta
   ['od', 'do'].forEach(k => { if (!/^\d{4}-\d{2}-\d{2}$/.test(f[k])) f[k] = ''; });
   if (f.sort !== 'nowe' && f.sort !== 'stare') f.sort = '';
   if (f.otwarte !== '1' && f.otwarte !== '0') f.otwarte = '';
@@ -728,7 +799,9 @@ function czytajFiltry(lista) {
 
 function zapiszFiltry(lista, f) {
   const z = { v: 1 };
-  FILTRY_POLA.concat(['otwarte']).forEach(k => { if (f[k]) z[k] = f[k]; });
+  const bezDat = lista === 'trasy';                 // T-02: zakres dat tras tylko w pamięci tej wizyty
+  if (bezDat) zapamietajZakresDat(f);
+  FILTRY_POLA.concat(['otwarte']).forEach(k => { if (f[k] && !(bezDat && (k === 'od' || k === 'do'))) z[k] = f[k]; });
   Pamiec.zapisz(kluczFiltrow(lista), JSON.stringify(z));   // zawsze zapis (nawet pusty), bo brak klucza = „nowa osoba”
 }
 
@@ -784,7 +857,7 @@ function opcjeFiltra(wykaz, elementy, idDe, nazwaDe) {
    schowane w rozwijanym bloku). Górny wiersz: licznik „N z M”, plakietka liczby włączonych filtrów, krótkie podsumowanie
    i „Wyczyść filtry”; pod nim pola. Na komputerze pola układają się zwarcie w wierszach, na telefonie — w jednym,
    poziomo przewijanym rzędzie tuż nad listą. Logika, domyślne wartości i pamięć filtrów bez zmian.
-   def: { lista, pola, statusy, kierowcy, auta, miejsca, sortDomyslny (opis „Domyślnie”) }. */
+   def: { lista, pola, statusy, kierowcy, auta, miejsca, sortOpis (co znaczy „Domyślnie” — idzie do podpowiedzi pola) }. */
 function htmlFiltrow(f, def, ile, razem) {
   const aktywne = aktywneFiltry(f, def.pola);
   const nazwaOpcji = (opcje, id) => { const o = (opcje || []).find(p => String(p[0]) === String(id)); return o ? o[1] : String(id); };
@@ -813,8 +886,8 @@ function htmlFiltrow(f, def, ile, razem) {
         <button type="button" class="maly filtry-wyczysc" data-filtr-wyczysc${aktywne.length ? '' : ' disabled'}>Wyczyść filtry</button>
       </div>
       <div class="filtry-pasek">
-        <label${f.sort ? ' class="filtr-aktywny"' : ''}>${FILTRY_ETYKIETY.sort}<select data-filtr="sort">
-          <option value="">${escHtml(def.sortDomyslny || 'Domyślnie')}</option>
+        <label${f.sort ? ' class="filtr-aktywny"' : ''}>${FILTRY_ETYKIETY.sort}<select data-filtr="sort"${def.sortOpis ? ` title="Domyślnie: ${escHtml(def.sortOpis)}"` : ''}>
+          <option value="">Domyślnie</option>
           <option value="nowe"${f.sort === 'nowe' ? ' selected' : ''}>${FILTRY_SORTOWANIA.nowe}</option>
           <option value="stare"${f.sort === 'stare' ? ' selected' : ''}>${FILTRY_SORTOWANIA.stare}</option>
         </select></label>
@@ -883,9 +956,15 @@ function defFiltrowTras(widok, trasy, kierowcy, filtrAuta) {
     lista: 'trasy', pola, statusy: FILTRY_STATUSY.trasy,
     kierowcy: opcjeFiltra((kierowcy || []).map(k => ({ id: k.id, nazwa: k.imie })), trasy, t => t.kierowca, t => t.kierowca_imie),
     auta: filtrAuta.opcje, miejsca,
-    etykietaOd: 'Od dnia', etykietaDo: 'Do dnia',
-    uwaga: widok === 'lista' ? 'Bez dat: 30 dni wstecz i 14 dni do przodu (najwyżej 366 dni).' : '',
+    etykietaOd: 'Od dnia', etykietaDo: 'Do dnia', sortOpis: 'najnowsze pierwsze',
   };
+}
+
+/* Jedno zdanie o zakresie dat widoku Lista (T-23): dawniej to samo mówiły dwa miejsca — uwaga w pasku filtrów i wiersz pod nim. */
+function opisZakresuListy(od, doDnia, wybraneDaty, przyciete) {
+  return `Trasy od ${polskaData(od)} do ${polskaData(doDnia)}`
+    + (wybraneDaty ? '' : ' — bez wybranych dat: 30 dni wstecz i 14 dni do przodu')
+    + (przyciete ? ' (najwyżej 366 dni)' : '');
 }
 
 /* Widok „Lista”: trasy z zakresu dat jedna pod drugą, z dniami jako nagłówkami (domyślnie najnowszy dzień na górze). */
@@ -911,12 +990,11 @@ async function rysujListeTras(pole, data, kierowcy) {
   pole.innerHTML = `
     <div class="pasek-narzedzi">
       ${przelacznikWidokuTras('lista')}
-      <button class="glowny" id="t-nowa">+ Nowa trasa</button>
-      <button id="t-import">${ikonka('raporty')}Wczytaj z Excela</button>
-      ${przyciskCzyszczeniaTras()}
+      <button type="button" class="glowny" id="t-nowa">+ Nowa trasa</button>
+      ${menuWiecejTras([`<button type="button" id="t-import">${ikonka('raporty')}Wczytaj z Excela</button>`, przyciskCzyszczeniaTras()])}
     </div>
     ${htmlFiltrow(f, def, widoczne.length, trasy.length)}
-    <div class="male slaby" style="margin-bottom:10px">Trasy od ${polskaData(od)} do ${polskaData(doDnia)}</div>
+    <div class="male slaby" id="t-zakres-listy" style="margin-bottom:10px">${escHtml(opisZakresuListy(od, doDnia, !!(f.od || f.do), dni > MAKS_DNI))}</div>
     ${dniZTrasami.length ? dniZTrasami.map(dz => {
       const lista = odwolaneNaKoniec(wg[dz]);
       const nr = (new Date(dz + 'T12:00:00').getDay() + 6) % 7;
@@ -934,7 +1012,7 @@ async function rysujListeTras(pole, data, kierowcy) {
   podepnijPrzelacznikWidokuTras(pole, data);
   podepnijFiltry(pole, 'trasy', f, def, () => pokazEkran('trasy', { data, widok: 'lista' }));
   pole.querySelector('#t-nowa').onclick = () => oknoNowejTrasy(data, kierowcy);
-  pole.querySelector('#t-import').onclick = () => pokazEkran('import');
+  podepnijImportTras(pole);
   podepnijCzyszczenieTras(pole);
   pole.querySelectorAll('[data-trasa]').forEach(b =>
     b.onclick = () => pokazEkran('trasa', { id: Number(b.dataset.trasa) }));
@@ -1002,8 +1080,8 @@ function kartaTrasyTydzien(t, dzis) {
   const ruszyla = wszyscy.some(k => k.status !== 'oczekuje');
   const klienci = stanK === 'zakonczona' ? [] : ruszyla ? wszyscy.filter(k => k.status !== 'dostarczone') : wszyscy;
   // role="img" + aria-label: czytnik ekranu też powie, który klient nieudany (sam kolor ikony by tego nie przekazał).
-  const znak = s => s === 'nieudane' ? `<span class="kt-znak kt-nie" role="img" aria-label="nieudane" title="nieudane">${GKIkony.html('zamknij', 14)}</span>`
-    : s === 'dostarczone' ? `<span class="kt-znak kt-ok" role="img" aria-label="dostarczone" title="dostarczone">${GKIkony.html('haczyk', 14)}</span>`
+  const znak = s => s === 'nieudane' ? `<span class="kt-znak kt-nie" role="img" aria-label="nieudane" title="nieudane">${GKIkony.html('zamknij', 16)}</span>`
+    : s === 'dostarczone' ? `<span class="kt-znak kt-ok" role="img" aria-label="dostarczone" title="dostarczone">${GKIkony.html('haczyk', 16)}</span>`
       : '<span class="kt-znak kt-czeka" aria-hidden="true"></span>';
   const wiersz = k => `<span class="kt-klient" title="${escHtml(k.nazwa)}">${znak(k.status)}<span class="kt-nazwa">${escHtml(k.nazwa)}</span></span>`;
   // Długa trasa („+ jeszcze N”, właściciel 2.12): 1. klik rozwija WSZYSTKICH klientów w kolejności jazdy ze stanem
@@ -1022,8 +1100,8 @@ function kartaTrasyTydzien(t, dzis) {
       <span class="kt-stopka"><span>${escHtml(slowo.charAt(0).toUpperCase() + slowo.slice(1))} · ${(t.ile_ok || 0) + (t.ile_nie || 0)
         ? `${t.ile_ok || 0} z ${t.ile || 0}` : `${t.ile || 0} ${odmiana(t.ile || 0, 'punkt', 'punkty', 'punktów')}`}${
         t.ile_nie ? `, <b class="kt-nie-tekst">${t.ile_nie} ${odmiana(t.ile_nie, 'nieudana', 'nieudane', 'nieudanych')}</b>` : ''}</span>${
-        t.ile_do_przyjecia ? `<b class="kt-uwaga">${ikonka('klepsydra', 14)}${t.ile_do_przyjecia} do zatwierdzenia</b>` : ''}${
-        t.ile_uwag ? `<b class="kt-uwaga">${ikonka('ostrzezenie', 14)}uwagi: ${t.ile_uwag}</b>` : ''}</span>
+        t.ile_do_przyjecia ? `<b class="kt-uwaga">${ikonka('klepsydra', 16)}${t.ile_do_przyjecia} do zatwierdzenia</b>` : ''}${
+        t.ile_uwag ? `<b class="kt-uwaga">${ikonka('ostrzezenie', 16)}uwagi: ${t.ile_uwag}</b>` : ''}</span>
     </button>`;
   if (!dluga) return karta;
   return `<div class="kt-opak">${karta}
@@ -1037,6 +1115,11 @@ function kartaTrasyTydzien(t, dzis) {
 function kartaWKolumnieDnia(t, dzis) {
   const karta = kartaTrasyTydzien(t, dzis);
   return (!t.kierowca || !t.pojazd) ? kartaTrasyZPrzydzialem(t, karta) : karta;
+}
+
+/* Pusta kolumna dnia (T-05): „Brak tras” tylko wtedy, gdy tras naprawdę nie ma; gdy ukryły je filtry — mówimy to wprost. */
+function napisPustegoDnia(saTrasyPrzedFiltrami) {
+  return saTrasyPrzedFiltrami ? 'Filtry ukrywają trasy tego dnia' : 'Brak tras';
 }
 
 async function rysujTydzienTras(pole, data, kierowcy) {
@@ -1057,18 +1140,17 @@ async function rysujTydzienTras(pole, data, kierowcy) {
   const dni = dniKolumnTygodnia(pon, trasy.map(t => t.data), [data, dzis]);
   const nrDnia = dz => (new Date(dz + 'T12:00:00').getDay() + 6) % 7;
   const nazwaDnia = dz => DNI_TYGODNIA[nrDnia(dz)].charAt(0).toUpperCase() + DNI_TYGODNIA[nrDnia(dz)].slice(1);
+  const dniZTrasami = new Set(trasy.map(t => t.data));          // przed filtrami — żeby odróżnić „nie ma tras” od „filtry ukryły”
   pole.innerHTML = `
-    <div class="pasek-narzedzi">
+    <div class="pasek-narzedzi pasek-dnia">
       ${przelacznikWidokuTras('tydzien')}
-      <label>Dzień w tygodniu<input type="date" id="t-data" value="${data}"></label>
-      <button id="t-import">${ikonka('raporty')}Wczytaj z Excela</button>
-      ${przyciskCzyszczeniaTras()}
+      <label class="pole-dnia">Dzień w tygodniu<input type="date" id="t-data" value="${data}"></label>
+      ${nawigacjaOkresu({ wstecz: 't-wczoraj', srodek: 't-ten-tydzien', dalej: 't-jutro' }, 'tydzień', 'Ten tydzień', dni.includes(dzis))}
+      <button type="button" class="glowny" id="t-nowa">+ Nowa trasa</button>
+      ${menuWiecejTras([`<button type="button" id="t-import">${ikonka('raporty')}Wczytaj z Excela</button>`, przyciskCzyszczeniaTras()])}
     </div>
     ${htmlFiltrow(f, def, widoczne.length, trasy.length)}
     <div class="tydzien-nawigacja">
-      <button type="button" id="t-wczoraj" class="maly" aria-label="Poprzedni tydzień" title="Poprzedni tydzień">${GKIkony.html('szewron-lewo', 18)}</button>
-      <button type="button" id="t-ten-tydzien" class="maly" title="Ten tydzień">Dziś</button>
-      <button type="button" id="t-jutro" class="maly" aria-label="Następny tydzień" title="Następny tydzień">${GKIkony.html('szewron-prawo', 18)}</button>
       <h2 class="tydzien-zakres">${zakresTygodniaSlownie(dni[0], dni[dni.length - 1])}</h2>
     </div>
     <div class="tydzien-kolumny" style="--dni:${dni.length}">
@@ -1082,7 +1164,7 @@ async function rysujTydzienTras(pole, data, kierowcy) {
           </div>
           <div class="kolumna-dnia-karty">
             ${lista.length ? lista.map(t => kartaWKolumnieDnia(t, dzis)).join('')
-              : '<div class="kolumna-dnia-pusto">Brak tras</div>'}
+              : `<div class="kolumna-dnia-pusto">${escHtml(napisPustegoDnia(dniZTrasami.has(dz)))}</div>`}
             <button type="button" class="maly kolumna-dnia-nowa" data-nowa-na="${dz}">+ Nowa trasa</button>
           </div>
         </section>`;
@@ -1094,7 +1176,8 @@ async function rysujTydzienTras(pole, data, kierowcy) {
   pole.querySelector('#t-wczoraj').onclick = () => pokazEkran('trasy', { data: przesunDate(pon, -7), widok: 'tydzien' });
   pole.querySelector('#t-jutro').onclick = () => pokazEkran('trasy', { data: przesunDate(pon, 7), widok: 'tydzien' });
   pole.querySelector('#t-ten-tydzien').onclick = () => pokazEkran('trasy', { data: dzis, widok: 'tydzien' });
-  pole.querySelector('#t-import').onclick = () => pokazEkran('import');
+  pole.querySelector('#t-nowa').onclick = () => oknoNowejTrasy(data, kierowcy);
+  podepnijImportTras(pole);
   podepnijCzyszczenieTras(pole);
   pole.querySelectorAll('[data-nowa-na]').forEach(b => b.onclick = () => oknoNowejTrasy(b.dataset.nowaNa, kierowcy));
   pole.querySelectorAll('[data-trasa]').forEach(b =>
@@ -1325,6 +1408,90 @@ function miniaturyDowodow(zal, typ, etykieta, token, podpis) {
       <img src="${escHtml(adresPliku(z.plik, token))}" alt="" loading="lazy" decoding="async"></button>`).join('')}</div></div>`;
 }
 
+/* ============ sprawdzanie płyt i „Do zabrania dodatkowo” — co widzi biuro (decyzje właściciela 7.12.2026) ============
+   Kierowca potwierdza płyty przy każdej pozycji Załadunku (dostawa) albo przy postoju w naszym magazynie („Sprawdziłem
+   płyty…” albo „Nic stąd nie zabieram”); biuro dopisuje do dostawy „Do zabrania dodatkowo”, kierowca zaznacza „Zabrane”.
+   Tu są czyste funkcje stanu (z nich rysują się wiersz trasy, „Do zatwierdzenia” i karta punktu). Brak pól w danych
+   (starszy program albo puste) = nic nie rysujemy, więc wiersze bez tej funkcji wyglądają jak dotąd. */
+const MAKS_ZDJEC_DO_ZABRANIA = 3;
+
+/* „Jan, 05:40” — kto i o której (puste części pomijamy). */
+function ktoOKtorej(imie, czas) {
+  return [imie || '', czas ? samaGodzina(czas) : ''].filter(Boolean).join(', ');
+}
+
+/* Czy przy dostawie jest coś „Do zabrania dodatkowo”: opis biura albo zdjęcie (z trasy albo z listy załączników). */
+function jestDoZabrania(p) {
+  if (!p || typeof p !== 'object' || p.nasze) return false;
+  return !!String(p.zabrac_opis == null ? '' : p.zabrac_opis).trim()
+    || (Array.isArray(p.zabrac_zdjecia) && p.zabrac_zdjecia.length > 0)
+    // zdjęcie z listy załączników liczy się tylko przy danych, które niosą też „Zabrane” (inaczej fałszywe „nie zaznaczone”)
+    || (Array.isArray(p.zalaczniki) && 'zabrane_o' in p && p.zalaczniki.some(z => z && z.typ === 'do_zabrania'));
+}
+
+/* Potwierdzenie płyt punktu albo null (nie dotyczy / nic nie wiadomo, a `zNiewiadomym` fałszywe).
+   { kolor: 'ok'|'uwaga'|'blad', krotko, pelny, kto }. Dostawa: tylko po potwierdzeniu numeru (zaladowano_o). Nasze miejsce:
+   tylko zamknięty postój, przy którym telefon pyta (rodzaj inny niż „Dostawa”). Wartość pusta = potwierdzone starszą wersją
+   aplikacji albo przed 7.12 — pokazujemy ją tylko tam, gdzie jest miejsce na szczegóły (`zNiewiadomym`). */
+function stanPlytBiura(p, zNiewiadomym) {
+  if (!p || typeof p !== 'object' || p.status === 'odwolany') return null;
+  const w = p.plyty_sprawdzone == null || p.plyty_sprawdzone === '' ? null : Number(p.plyty_sprawdzone);
+  const kto = ktoOKtorej(p.plyty_sprawdzil_imie, p.plyty_sprawdzone_o);
+  if (p.nasze) {
+    if (p.status !== 'dostarczone' || p.rodzaj === 'dostawa') return null;
+  } else if (!p.zaladowano_o && w == null) return null;
+  if (w === 2) return { kolor: 'ok', krotko: 'nic stąd nie zabierał', pelny: '„Nic stąd nie zabieram”', kto };
+  if (w === 1) return { kolor: 'ok', krotko: 'płyty sprawdzone', pelny: 'Płyty sprawdzone', kto };
+  if (w === 0) return { kolor: 'blad', krotko: 'płyty NIE potwierdzone', pelny: 'Płyty NIE potwierdzone', kto };
+  return zNiewiadomym ? { kolor: 'uwaga', krotko: 'płyty: bez potwierdzenia',
+    pelny: 'Płyty: bez potwierdzenia (starsza wersja aplikacji w telefonie)', kto: '' } : null;
+}
+
+/* „Do zabrania dodatkowo” przy dostawie albo null. Bez „Zabrane” na czerwono, gdy trasa już ruszyła albo dostawa jest
+   zamknięta (także gdy biuro dopisało rzecz po wyjeździe — decyzja 7.12); przed wyjazdem żółte „czeka na »Zabrane«”
+   (kierowca bez tego nie wyjedzie). `statusTrasy` nieznany = patrzymy tylko na stan dostawy. */
+function stanZabraniaBiura(p, statusTrasy) {
+  if (!jestDoZabrania(p) || p.status === 'odwolany') return null;
+  const opis = String(p.zabrac_opis == null ? '' : p.zabrac_opis).trim();
+  if (p.zabrane_o) return { kolor: 'ok', krotko: 'zabrane', opis, kto: ktoOKtorej(p.zabral_imie, p.zabrane_o) };
+  const czerwone = p.status === 'dostarczone' || p.status === 'nieudane'
+    || (!!statusTrasy && statusTrasy !== 'planowana');
+  return { kolor: czerwone ? 'blad' : 'uwaga', krotko: czerwone ? '„Zabrane” nie zaznaczone' : 'czeka na „Zabrane”', opis, kto: '' };
+}
+
+/* Kolor napisu w dopiskach wiersza (te same kolory co „załadunek OK” / „WYJAZD WSTRZYMANY”). */
+function kolorStanu(s, tresc) {
+  if (s.kolor === 'blad') return `<span style="color:var(--czerwony)">${ikonka('ostrzezenie')}${tresc}</span>`;
+  if (s.kolor === 'uwaga') return `<span style="color:var(--zolty)">${ikonka('klepsydra')}${tresc}</span>`;
+  return ikonka('haczyk') + tresc;
+}
+
+/* Skrót opisu „Do zabrania” do jednej linii wiersza. */
+function skrotZabrania(opis, ile) {
+  const t = String(opis || '').trim();
+  if (!t) return 'patrz zdjęcie';
+  return t.length > ile ? t.slice(0, ile) + '…' : t;
+}
+
+/* Wiersze „Płyty” i „Do zabrania” z kto i kiedy — do karty punktu, „Więcej” w „Do zatwierdzenia” i zatwierdzonych. */
+function htmlPlytIZabrania(x, token, zNiewiadomym) {
+  const plyty = stanPlytBiura(x, zNiewiadomym);
+  const zabr = stanZabraniaBiura(x, x && x.status_trasy);
+  const zdjecia = miniaturyDowodow((x && x.zalaczniki) || [], 'do_zabrania', 'Do zabrania (od biura)', token,
+    (x && x.klient_nazwa ? x.klient_nazwa + ' · ' : '') + 'do zabrania dodatkowo');
+  let html = '';
+  if (plyty) {
+    html += `<div class="dp-pole${plyty.kolor === 'blad' ? ' dp-brak' : ''}"><span class="slaby">Płyty:</span> ${escHtml(
+      plyty.pelny.replace(/^Płyty:? ?/, '') || plyty.pelny)}${plyty.kto ? ' — ' + escHtml(plyty.kto) : ''}</div>`;
+  }
+  if (zabr) {
+    html += `<div class="dp-pole"><span class="slaby">Do zabrania:</span> ${escHtml(zabr.opis || 'zdjęcie od biura')}</div>`
+      + `<div class="dp-pole${zabr.kolor === 'blad' ? ' dp-brak' : ''}"><span class="slaby">Zabrane:</span> ${
+        zabr.kolor === 'ok' ? escHtml(zabr.kto || 'tak') : escHtml(zabr.kolor === 'blad' ? 'NIE zaznaczone' : 'jeszcze nie')}</div>`;
+  }
+  return html + (zdjecia ? `<div class="dp-media">${zdjecia}</div>` : '');
+}
+
 /* Powiększenie zdjęcia to osobna nakładka, a nie okno(): okno() jest jedno i nadpisałoby otwartą kartę punktu
    (biuro straciłoby wpisaną notatkę). Zamyka się kliknięciem, Esc albo przyciskiem. */
 function oknoPowiekszenia(adres, podpis) {
@@ -1349,7 +1516,7 @@ function oknoPowiekszenia(adres, podpis) {
 
 /* Wspólny blok „co kierowca zebrał”: pola, braki i miniatury. Ten sam na pulpicie („Do zatwierdzenia”)
    i na karcie punktu — dane na wierzchu, bez klikania w 📎. */
-function htmlDowodow(x, token, bezOdebralNotatki) {
+function htmlDowodow(x, token, bezOdebralNotatki, zNiewiadomym) {
   const zal = x.zalaczniki || [];
   const pole = (nazwa, wartosc) => wartosc ? `<div class="dp-pole"><span class="slaby">${nazwa}</span> ${escHtml(wartosc)}</div>` : '';
   const braki = brakiDowodow(x);
@@ -1361,7 +1528,7 @@ function htmlDowodow(x, token, bezOdebralNotatki) {
   return `${bezOdebralNotatki ? '' : pole('Odebrał:', x.odebral)}${pole('Dokument:', x.dokument)}${pole('Towar:', x.towar)}${bezOdebralNotatki ? '' : pole('Notatka:', x.notatka)}
     ${bezDowoduPowod(x) ? `<div class="dp-pole dp-brak">${ikonka('ostrzezenie')}Zakończone bez pełnego dowodu — powód kierowcy: ${escHtml(bezDowoduPowod(x))}</div>` : ''}
     ${braki.length ? `<div class="dp-pole dp-brak">Brakuje: ${escHtml(braki.join(', '))}</div>` : ''}
-    ${miniatury ? `<div class="dp-media">${miniatury}</div>` : ''}`;
+    ${miniatury ? `<div class="dp-media">${miniatury}</div>` : ''}${htmlPlytIZabrania(x, token, zNiewiadomym)}`;
 }
 
 /* „Przenieś na jutro” przy nieudanej dostawie: ta sama droga co „Zaległe dostawy → Przenieś zaznaczone” (zapisBiura, pyta
@@ -1480,6 +1647,62 @@ function podepnijZatwierdzone(blok) {
   });
 }
 
+/* Wiersz dostawy w „Do zatwierdzenia” (decyzja właściciela 7.12.2026, T-12): jeden niski wiersz — z lewej klient,
+   kierowca, godzina i przyciski, z prawej małe miniatury dowodów (kliknięcie powiększa jak dotąd; na telefonie jeden
+   poziomo przewijany rząd pod tekstem). Dokument, towar i notatka są pod „Więcej”. Czerwone „Brakuje…” i „bez pełnego
+   dowodu” zostają na wierzchu — to one decydują o zatwierdzeniu. Rozwinięte „Więcej” pamiętamy do przeładowania strony,
+   bo Pulpit rysuje listę od nowa po każdym zatwierdzeniu i odświeżeniu. */
+const dpRozwiniete = new Set();
+function wierszDoPrzyjecia(x, token) {
+  const pole = (nazwa, wartosc) => wartosc ? `<div class="dp-pole"><span class="slaby">${nazwa}</span> ${escHtml(wartosc)}</div>` : '';
+  const zal = x.zalaczniki || [];
+  const braki = brakiDowodow(x);
+  const miniatury = miniaturyDowodow(zal, 'podpis', 'Podpis', token, [x.klient_nazwa, x.odebral].filter(Boolean).join(' · '))
+    + miniaturyDowodow(zal, 'zdjecie', 'Zdjęcia', token, x.klient_nazwa)
+    + miniaturyDowodow(zal, 'zaladunek', 'Załadunek', token, x.klient_nazwa + ' · załadunek');
+  // Płyty i „Do zabrania” (7.12): na wierzchu krótka plakietka albo czerwony brak; kto i kiedy — pod „Więcej”.
+  const plyty = stanPlytBiura(x, false);
+  const zabr = stanZabraniaBiura(x, '');
+  const wiecej = pole('Dokument:', x.dokument) + pole('Towar:', x.towar) + pole('Notatka:', x.notatka)
+    + htmlPlytIZabrania(x, token, true);
+  const otwarte = dpRozwiniete.has(x.id);
+  return `<div class="dp-wiersz${miniatury ? '' : ' dp-bez-zdjec'}">
+        <div class="dp-tekst">
+          <b>${escHtml(x.klient_nazwa)}</b>
+          ${x.status === 'dostarczone' ? ('<span class="plakietka p-dostarczone" style="margin-left:6px">' + ikonka('haczyk') + 'dostarczone</span>')
+            : `<span class="plakietka p-nieudane" style="margin-left:6px">${ikonka('zamknij')}${escHtml(x.powod)}</span>`}${
+            plyty && plyty.kolor === 'ok' ? `<span class="plakietka p-dostarczone dp-plyty" style="margin-left:6px" title="${escHtml(plyty.pelny + (plyty.kto ? ' — ' + plyty.kto : ''))}">${ikonka('haczyk')}${escHtml(plyty.krotko)}</span>` : ''}${
+            zabr && zabr.kolor === 'ok' ? `<span class="plakietka p-dostarczone dp-zabrane" style="margin-left:6px" title="${escHtml('Zabrane — ' + zabr.kto)}">${ikonka('paczka')}zabrane</span>` : ''}
+          <div class="male slaby">${escHtml(x.kierowca_imie || '')}${x.pojazd_nazwa ? ' · ' + escHtml(x.pojazd_nazwa) + (x.rejestracja ? ' (' + escHtml(x.rejestracja) + ')' : '') : ''} · ${polskaData(x.data)} ${samaGodzina(x.zamkniete_o)}${
+            x.odebral ? ' · odebrał: ' + escHtml(x.odebral) : ''}${!token && x.ile_zalacznikow ? (' · ' + ikonka('spinacz')) + x.ile_zalacznikow : ''}</div>
+          ${bezDowoduPowod(x) ? `<div class="dp-pole dp-brak">${ikonka('ostrzezenie')}Zakończone bez pełnego dowodu — powód kierowcy: ${escHtml(bezDowoduPowod(x))}</div>` : ''}
+          ${braki.length ? `<div class="dp-pole dp-brak">Brakuje: ${escHtml(braki.join(', '))}</div>` : ''}
+          ${plyty && plyty.kolor === 'blad' ? `<div class="dp-pole dp-brak">${ikonka('ostrzezenie')}Płyty NIE potwierdzone${plyty.kto ? ' — ' + escHtml(plyty.kto) : ''}</div>` : ''}
+          ${zabr && zabr.kolor !== 'ok' ? `<div class="dp-pole dp-brak">${ikonka('paczka')}„Do zabrania dodatkowo”: „Zabrane” NIE zaznaczone</div>` : ''}
+        </div>
+        ${miniatury ? `<div class="dp-media dp-bok">${miniatury}</div>` : ''}
+        <div class="przyciski dp-akcje">
+          <button class="maly glowny" data-przyjmij="${x.id}">${ikonka('haczyk')}Zatwierdź</button>
+          <button class="maly" data-zwroc="${x.id}">${ikonka('cofnij')}Zwróć kierowcy</button>
+          <button class="maly" data-do-trasy="${x.trasa}">Trasa</button>
+          ${wiecej ? `<button type="button" class="maly" data-dp-wiecej="${x.id}" aria-expanded="${otwarte ? 'true' : 'false'}" aria-controls="dp-wiecej-${x.id}">${otwarte ? 'Mniej' : 'Więcej'}</button>` : ''}
+        </div>
+        ${wiecej ? `<div class="dp-wiecej" id="dp-wiecej-${x.id}"${otwarte ? '' : ' hidden'}>${wiecej}</div>` : ''}
+      </div>`;
+}
+
+/* „Więcej” przy dostawie: odsłania (i chowa) dokument, towar i notatkę; nic nie zapisuje. */
+function przelaczWiecejDostawy(przycisk) {
+  const id = Number(przycisk.dataset.dpWiecej);
+  const pola = document.getElementById(przycisk.getAttribute('aria-controls'));
+  if (!pola) return;
+  const pokaz = pola.hidden;
+  pola.hidden = !pokaz;
+  przycisk.setAttribute('aria-expanded', pokaz ? 'true' : 'false');
+  przycisk.textContent = pokaz ? 'Mniej' : 'Więcej';
+  if (pokaz) dpRozwiniete.add(id); else dpRozwiniete.delete(id);
+}
+
 async function rysujDoPrzyjecia(el, poZmianie) {
   if (!el || jestPodgladem()) return 0;    // zatwierdzanie dostaw jest tylko dla biura
   let lista = [];
@@ -1496,7 +1719,7 @@ async function rysujDoPrzyjecia(el, poZmianie) {
   if (!widoczna.length) {
     el.innerHTML = `<h2 style="margin-top:20px">Do zatwierdzenia
       <span class="plakietka p-oczekuje" style="margin-left:6px">0 z ${wszystkie.length}</span></h2>
-      <p class="male slaby">Filtry ukrywają wszystkie dostawy czekające na zatwierdzenie (${wszystkie.length}) — kliknij „Wyczyść”.</p>`;
+      <p class="male slaby">Filtry ukrywają wszystkie dostawy czekające na zatwierdzenie (${wszystkie.length}) — kliknij „Wyczyść filtry”.</p>`;
     return wszystkie.length;
   }
   lista = widoczna;
@@ -1514,19 +1737,8 @@ async function rysujDoPrzyjecia(el, poZmianie) {
           g.dostarczone.length > 1 && g.pozycje.length > g.dostarczone.length
             ? ` (${g.pozycje.length - g.dostarczone.length} ${odmiana(g.pozycje.length - g.dostarczone.length, 'nieudana', 'nieudane', 'nieudanych')} — zatwierdź osobno)` : ''}</span></b>
         ${g.dostarczone.length > 1 ? `<button class="maly glowny" data-przyjmij-trase="${g.trasa}">${ikonka('haczyk')}Zatwierdź dostarczone (${g.dostarczone.length})</button>` : ''}
-      </div>` : ''}${g.pozycje.map(x => {
-      return `<div style="padding:9px 0;border-bottom:1px solid var(--ramka)">
-        <b>${escHtml(x.klient_nazwa)}</b>
-        ${x.status === 'dostarczone' ? ('<span class="plakietka p-dostarczone" style="margin-left:6px">' + ikonka('haczyk') + 'dostarczone</span>')
-          : `<span class="plakietka p-nieudane" style="margin-left:6px">${ikonka('zamknij')}${escHtml(x.powod)}</span>`}
-        <div class="male slaby">${escHtml(x.kierowca_imie || '')}${x.pojazd_nazwa ? ' · ' + escHtml(x.pojazd_nazwa) + (x.rejestracja ? ' (' + escHtml(x.rejestracja) + ')' : '') : ''} · ${polskaData(x.data)} ${samaGodzina(x.zamkniete_o)}${
-          !token && x.ile_zalacznikow ? (' · ' + ikonka('spinacz')) + x.ile_zalacznikow : ''}</div>
-        ${htmlDowodow(x, token)}
-        <div class="przyciski" style="margin-top:6px">
-          <button class="maly glowny" data-przyjmij="${x.id}">${ikonka('haczyk')}Zatwierdź</button>
-          <button class="maly" data-zwroc="${x.id}">${ikonka('cofnij')}Zwróć kierowcy</button>
-          <button class="maly" data-do-trasy="${x.trasa}">Trasa</button></div>
-      </div>`; }).join('')}`).join('')}</div>`;
+      </div>` : ''}${g.pozycje.map(x => wierszDoPrzyjecia(x, token)).join('')}`).join('')}</div>`;
+  el.querySelectorAll('[data-dp-wiecej]').forEach(bt => bt.onclick = () => przelaczWiecejDostawy(bt));
   el.querySelectorAll('[data-przyjmij]').forEach(bt => bt.onclick = () => {
     const x = lista.find(y => y.id === Number(bt.dataset.przyjmij));
     przyjmijDostawe(Number(bt.dataset.przyjmij), poZmianie, x && x.trasa, x);
@@ -1582,8 +1794,15 @@ function kartaTrasyZPrzydzialem(t, karta = kartaTrasy(t)) {
   const auta = (stan.pojazdy || []).filter(b => b.aktywny || b.id === t.pojazd);
   const kierowcy = (stan.kierowcy || []).slice();
   if (t.kierowca && !kierowcy.some(k => k.id === t.kierowca)) kierowcy.push({ id: t.kierowca, imie: t.kierowca_imie || ('Konto nr ' + t.kierowca) });
-  return `<div class="trasa-z-przydzialem">${karta}
-      <div class="przydzial" data-przydzial="${t.id}" data-w-toku="${t.status === 'w_toku' ? '1' : ''}" data-zamkniete="${(t.ile_ok || 0) + (t.ile_nie || 0)}">
+  // Wybór właściciela 7.12 (T-21): pola „Kierowca” i „Auto” stoją pod kartą tylko, gdy czegoś brakuje. Trasa z kierowcą i autem
+  // ma mały przycisk „Zmień przydział”, który odsłania TE SAME pola (ten sam zapis) — lista dnia jest o połowę krótsza.
+  // Ostrzeżenie o trasie liczonej bez klucza dla ciężarówki zostaje widoczne także przy zwiniętych polach.
+  const zwiniety = !!(t.kierowca && t.pojazd);
+  const ostrzezenie = ostrzezenieCiezarowki(t.pojazd);
+  return `<div class="trasa-z-przydzialem${zwiniety ? ' zwiniety' : ''}">${zwiniety
+      ? `<div class="karta-z-przyciskiem">${karta}<button type="button" class="maly przydzial-pokaz" data-przydzial-pokaz="${t.id}"
+          aria-expanded="false" aria-controls="przydzial-${t.id}">Zmień przydział</button></div>` : karta}
+      <div class="przydzial" id="przydzial-${t.id}" data-przydzial="${t.id}" data-w-toku="${t.status === 'w_toku' ? '1' : ''}" data-zamkniete="${(t.ile_ok || 0) + (t.ile_nie || 0)}"${zwiniety ? ' hidden' : ''}>
         <label>Kierowca<select data-przydziel="kierowca">
           <option value="">— nie przydzielono —</option>
           ${kierowcy.map(k => `<option value="${k.id}"${t.kierowca === k.id ? ' selected' : ''}>${escHtml(k.imie)}</option>`).join('')}
@@ -1592,8 +1811,9 @@ function kartaTrasyZPrzydzialem(t, karta = kartaTrasy(t)) {
           <option value="">— nie wybrano —</option>
           ${auta.map(b => opcjaBusa(b, t.pojazd === b.id)).join('')}
         </select></label>
-        ${ostrzezenieCiezarowki(t.pojazd)}
+        ${zwiniety ? '' : ostrzezenie}
       </div>
+      ${zwiniety && ostrzezenie ? `<div class="przydzial przydzial-uwaga">${ostrzezenie}</div>` : ''}
     </div>`;
 }
 
@@ -1602,6 +1822,18 @@ document.addEventListener('change', e => {
   const wybor = e.target.closest && e.target.closest('[data-przydziel]');
   if (wybor) zmienPrzydzial(wybor);
 });
+/* T-21: „Zmień przydział” odsłania (i chowa) pola pod kartą trasy; samo kliknięcie nic nie zapisuje. */
+document.addEventListener('click', e => {
+  const przycisk = e.target.closest && e.target.closest('[data-przydzial-pokaz]');
+  if (przycisk) przelaczPolaPrzydzialu(przycisk);
+});
+function przelaczPolaPrzydzialu(przycisk) {
+  const pola = przycisk.closest('.trasa-z-przydzialem').querySelector('[data-przydzial]');
+  const odslon = pola.hidden;
+  pola.hidden = !odslon;
+  przycisk.setAttribute('aria-expanded', String(odslon));
+  if (odslon) { const pierwsze = pola.querySelector('select'); if (pierwsze) pierwsze.focus(); }
+}
 
 async function zmienPrzydzial(wybor) {
   const wiersz = wybor.closest('[data-przydzial]');
@@ -1794,6 +2026,58 @@ function oknoNowejTrasy(data, kierowcy) {
 
 /* ------------------------------------------------- jedna trasa: edytor */
 
+/* T-34 (wybór właściciela 7.12.2026): na wierzchu ekranu trasy stoi krótki pasek — dzień, kierowca, auto, stan
+   i postęp — a punkty trasy są zaraz pod nim. Pola do zmiany (te same co dotąd, z tymi samymi id) odsłania przycisk
+   „Zmień dane trasy”; zostają w DOM-ie, więc „Zapisz zmiany” i szkic formularza działają bez zmian. */
+function skrotDanychTrasy(t) {
+  const punkty = t.przystanki.filter(p => p.status !== 'odwolany');
+  const ok = punkty.filter(p => p.status === 'dostarczone').length;
+  const nie = punkty.filter(p => p.status === 'nieudane').length;
+  const brak = napis => `<b class="trasa-skrot-brak">${napis}</b>`;
+  const auto = [t.pojazd_nazwa, t.rejestracja].filter(Boolean).map(escHtml).join(' · ');
+  const drugi = [];
+  const wyjazd = t.wyjazd_o || t.wyjazd || '';
+  if (wyjazd) drugi.push('wyjazd ' + escHtml(wyjazd));
+  if (t.baza_nazwa) drugi.push(escHtml(t.baza_nazwa));
+  drugi.push(punkty.length ? `${ok} z ${punkty.length} ${odmiana(punkty.length, 'punktu', 'punktów', 'punktów')} ${
+    odmiana(ok, 'dostarczony', 'dostarczone', 'dostarczonych')}${nie ? ', ' + nie + ' ' + odmiana(nie, 'nieudany', 'nieudane', 'nieudanych') : ''}`
+    : 'bez punktów');
+  return `<div class="trasa-skrot">
+          <div class="trasa-skrot-opis">
+            <div class="trasa-skrot-glowne"><b>${escHtml(polskaData(t.data))}</b> · ${t.kierowca_imie ? escHtml(t.kierowca_imie) : brak('bez kierowcy')}
+              · ${auto || brak('bez auta')}
+              <span class="plakietka p-${escHtml(t.status)}">${escHtml(etykietaStatusuTrasy(t.status))}</span></div>
+            <div class="male slaby">${drugi.join(' · ')}</div>
+            ${t.uwagi ? `<div class="male trasa-skrot-uwagi" title="Uwagi dla kierowcy">${ikonka('pinezka')}${escHtml(t.uwagi)}</div>` : ''}
+          </div>
+          <div class="przyciski">
+            <button type="button" class="maly" id="tr-zmien" aria-expanded="false" aria-controls="tr-formularz">${ikonka('edytuj')}Zmień dane trasy</button>
+            <button type="button" class="maly" id="tr-mapa-link">${ikonka('mapa')}Wyślij do Google Maps</button>
+            <button type="button" class="maly" id="tr-os-akcji">Przebieg trasy — kto i co</button>
+          </div>
+        </div>`;
+}
+
+/* Pola zmian trasy są schowane pod „Zmień dane trasy” (T-34). Same się odsłaniają, gdy trasie brakuje kierowcy albo
+   auta (jest co uzupełnić) i gdy wrócił niezapisany szkic — żeby wpisane dane nie leżały niewidoczne. Szkic obejmuje
+   te same pola co dotąd (dzień, kierowca, auto, nazwa, uwagi, wyjazd, miejsce wyjazdu, układ). */
+function podepnijFormularzTrasy(pole, t) {
+  const filtr = /^tr-(data|kierowca|pojazd|nazwa|uwagi|wyjazd|baza|uklad)$/;
+  const formularz = pole.querySelector('#tr-formularz'), przycisk = pole.querySelector('#tr-zmien');
+  const pokaz = (tak, fokus) => {
+    formularz.hidden = !tak;
+    przycisk.setAttribute('aria-expanded', tak ? 'true' : 'false');
+    przycisk.lastChild.textContent = tak ? 'Schowaj dane trasy' : 'Zmień dane trasy';
+    if (tak && fokus) pole.querySelector('#tr-data').focus();
+  };
+  przycisk.onclick = () => pokaz(formularz.hidden, true);
+  if ((!t.kierowca || !t.pojazd) && t.status !== 'zakonczona' && t.status !== 'odwolana') pokaz(true);
+  const przedSzkicem = JSON.stringify(Szkice.zbierz(pole, filtr));
+  return Szkice.przypnij(pole, 'trasa-' + t.id, { filtr }).then(() => {
+    if (JSON.stringify(Szkice.zbierz(pole, filtr)) !== przedSzkicem) pokaz(true);
+  });
+}
+
 EKRANY.trasa = {
   tytul: 'Trasa',
   async rysuj(pole, param) {
@@ -1816,15 +2100,17 @@ EKRANY.trasa = {
     const zywo = czasTrasyNaZywo(t);
 
     pole.innerHTML = `
-      <button class="tekstowy" id="tr-wroc">${ikonka('strzalka-lewo')}Wszystkie trasy</button>
+      <div class="pasek-narzedzi pasek-wstecz"><button type="button" id="tr-wroc">${ikonka('strzalka-lewo')}Wszystkie trasy</button></div>
       ${t.status === 'odwolana' ? `<div class="wstega uwaga">Trasa odwołana — nie ma jej
         w planie ani w telefonie kierowcy. Zostaje w historii razem z dowodami.</div>` : ''}
 
-      ${admin ? `<div class="karta">
+      ${admin ? `<div class="karta trasa-dane">
         ${t.flotex && !t.flotex.sprawny ? `<div class="wstega blad">${ikonka('ostrzezenie')}GK Flota: auto
           ${escHtml(t.rejestracja || t.pojazd_nazwa || '')} jest niesprawne —
           ${escHtml((t.flotex.powody || []).join('; ') || 'bez podanego powodu')}.</div>` : ''}
         ${ostrzezenieCiezarowki(t.pojazd)}
+        ${skrotDanychTrasy(t)}
+        <div class="trasa-formularz" id="tr-formularz" hidden>
         <!-- UI etap 3: na wierzchu tylko to, co biuro zmienia co dzień (dzień,
              kierowca, auto) — punkty trasy mają być widać bez przewijania.
              Reszta (nazwa, godzina, baza, układ, uwagi, rzadkie przyciski) leży
@@ -1847,8 +2133,6 @@ EKRANY.trasa = {
         </div>
         <div class="przyciski">
           <button class="glowny" id="tr-zapisz">Zapisz zmiany</button>
-          <button class="maly" id="tr-mapa-link">${ikonka('mapa')}Wyślij do Google Maps</button>
-          <button class="maly" id="tr-os-akcji">Przebieg trasy — kto i co</button>
         </div>
         <details class="zaawansowane wiecej-trasy" id="tr-wiecej" open>
           <summary><span class="znak-zwiniecia">${ikonka('szewron-prawo')}</span> Dane trasy
@@ -1877,10 +2161,11 @@ EKRANY.trasa = {
           <div class="przyciski">
             <button class="maly" id="tr-szablon">Dodaj do zapisanych tras</button>
             <button class="maly" id="tr-kopiuj">Kopiuj na inny dzień</button>
-            ${t.status === 'odwolana' ? '' : '<button class="maly" id="tr-odwolaj">Odwołaj trasę</button>'}
-            ${jestAdministratorem() ? '<button class="maly" id="tr-usun">Usuń trasę</button>' : ''}
+            ${t.status === 'odwolana' ? '' : '<button class="maly niszczacy" id="tr-odwolaj">Odwołaj trasę</button>'}
+            ${jestAdministratorem() ? '<button class="maly niszczacy" id="tr-usun">Usuń trasę</button>' : ''}
           </div>
         </details>
+        </div>
       </div>` : `<div class="karta scisla">
         <b>${escHtml(t.kierowca_imie || '')}</b> · ${escHtml(t.pojazd_nazwa || 'bez auta')}
         ${t.uwagi ? `<div class="wstega info" style="margin:10px 0 0">${ikonka('pinezka')}${escHtml(t.uwagi)}</div>` : ''}
@@ -1908,12 +2193,12 @@ EKRANY.trasa = {
           </div>` : ''}
         </div>
         <div id="tr-lista">
-          ${t.przystanki.length ? t.przystanki.map((p, i) => wierszPrzystanku(p, i, t.przystanki.length, admin)).join('')
+          ${t.przystanki.length ? t.przystanki.map((p, i) => wierszPrzystanku(p, i, t.przystanki.length, admin, t.status)).join('')
             : '<div class="pusto">Brak punktów. Dodaj klientów albo nasze miejsca, żeby ułożyć trasę.</div>'}
         </div>
       </div>
 
-      ${t.szacunek ? `<div class="karta scisla">
+      ${t.szacunek ? `<div class="karta" id="tr-czas-realizacji">
         <div class="karta-gora"><h2 style="margin:0">Przewidywany czas realizacji</h2>
           <span class="plakietka ${t.szacunek.doba_przekroczona
             || t.szacunek.limit_jazdy_przekroczony || (zywo ? zywo.poKoncuZmiany : t.szacunek.po_koncu_zmiany) ? 'p-nieudane' : 'p-dostarczone'}"
@@ -1983,7 +2268,7 @@ EKRANY.trasa = {
 
     if (admin) {
       // Szkic formularza trasy (dzień, kierowca, auto, nazwa, uwagi…) — wraca po odświeżeniu strony / powrocie programu.
-      Szkice.przypnij(pole, 'trasa-' + t.id, { filtr: /^tr-(data|kierowca|pojazd|nazwa|uwagi|wyjazd|baza|uklad)$/ });
+      podepnijFormularzTrasy(pole, t);
       pole.querySelector('#tr-zapisz').onclick = async () => {
         // Pytamy tylko przy ZMIANIE auta — o tym już przypisanym mówi wstęga
         // na górze, a pytanie przy każdej poprawce uwag nauczyłoby klikać „tak".
@@ -2026,7 +2311,8 @@ EKRANY.trasa = {
       if (przyciskOdwolaj) przyciskOdwolaj.onclick = async () => {
         if (!await potwierdz('Odwołać całą trasę?',
           'Trasa zniknie z planu i z telefonu kierowcy (dostanie powiadomienie), ale zostanie na liście '
-          + 'tego dnia razem ze zdjęciami i historią. Tego nie cofniesz tym przyciskiem.')) return;
+          + 'tego dnia razem ze zdjęciami i historią. Tego nie cofniesz tym przyciskiem.',
+          { tak: 'Odwołaj trasę', nie: 'Anuluj', groznie: true })) return;
         const w = await sprobuj(() => API.del('/api/trasy/' + t.id + '?odwolaj=1'));
         if (!w) return;
         komunikat('Trasa odwołana', 'ok');
@@ -2036,7 +2322,8 @@ EKRANY.trasa = {
       if (przyciskUsun) przyciskUsun.onclick = async () => {
         if (!await potwierdz('Usunąć całą trasę?',
           'Trasa z załadunkiem, zdjęciami albo czekającymi zapisami telefonu '
-          + 'zostanie tylko odwołane — dowody zostają w historii.')) return;
+          + 'zostanie tylko odwołana — dowody zostają w historii.',
+          { tak: 'Usuń trasę', nie: 'Anuluj', groznie: true })) return;
         const w = await sprobuj(() => API.del('/api/trasy/' + t.id));
         if (!w) return;
         komunikat(w.odwolana ? `Trasa odwołana, nie skasowana — ${w.dlaczego}`
@@ -2191,8 +2478,8 @@ function czasTrasyNaZywo(t) {
     trwa: k.trwa_min, zegar: true, zakonczona: false, poKoncuZmiany: granica != null && k.minuty > granica };
 }
 
-function wierszPrzystanku(p, indeks, ile, admin) {
-  const status = p.status === 'dostarczone' ? ('<span class="plakietka p-dostarczone">' + ikonka('haczyk') + '</span>')
+function wierszPrzystanku(p, indeks, ile, admin, statusTrasy) {
+  const status = p.status === 'dostarczone' ? ('<span class="plakietka p-dostarczone">' + ikonka('haczyk') + (p.nasze ? 'Odwiedzone' : 'Dostarczone') + '</span>')
     : p.status === 'nieudane' ? `<span class="plakietka p-nieudane">${ikonka('zamknij')}${escHtml(p.powod)}</span>`
     : p.status === 'odwolany' ? '<span class="plakietka p-odwolany">Zdjęte z trasy</span>' : '';
   const dopiski = [];
@@ -2212,6 +2499,15 @@ function wierszPrzystanku(p, indeks, ile, admin) {
         ? ('<span style="color:var(--zolty)">' + ikonka('ostrzezenie') + 'numer niezgodny — zwolnione przez biuro</span>')
         : ('<span style="color:var(--czerwony)">' + ikonka('stop') + 'WYJAZD WSTRZYMANY: kierowca wpisał ')
           + escHtml(p.numer_kierowcy || '—') + ', a zamówienie ma inny numer</span>');
+  }
+  // Płyty i „Do zabrania” (7.12): w wierszu tylko to, co wiadomo (sprawdzone / nic nie zabierał / NIE potwierdzone);
+  // „bez potwierdzenia” (starsza wersja telefonu) jest w karcie punktu. Kto i kiedy — w podpowiedzi i w karcie.
+  const plyty = stanPlytBiura(p, false);
+  if (plyty) dopiski.push(`<span class="dopis-plyt" title="${escHtml(plyty.pelny + (plyty.kto ? ' — ' + plyty.kto : ''))}">${kolorStanu(plyty, escHtml(plyty.krotko))}</span>`);
+  const zabr = stanZabraniaBiura(p, statusTrasy);
+  if (zabr) {
+    dopiski.push(`<span class="dopis-zabrania">${ikonka('paczka')}do zabrania: ${escHtml(skrotZabrania(zabr.opis, 60))} — ${
+      kolorStanu(zabr, escHtml(zabr.krotko + (zabr.kto ? ' ' + zabr.kto : '')))}</span>`);
   }
   if (p.towar) dopiski.push(ikonka('paczka') + escHtml(p.towar));
   if (p.dokument) dopiski.push(ikonka('raporty') + escHtml(p.dokument));
@@ -2238,7 +2534,7 @@ function wierszPrzystanku(p, indeks, ile, admin) {
       <span class="srodek">
         <span class="nazwa">${nasze ? ikonka('fabryka') : ''}${escHtml(p.klient_nazwa)}</span>
         <span class="adres">${adresHtml(p)}</span>
-        ${dopiski.length ? `<span class="dopisek">${dopiski.join(' &nbsp;·&nbsp; ')}</span>` : ''}
+        ${dopiski.length ? `<span class="dopisek dopiski">${dopiski.map(d => `<span class="dopis">${d}</span>`).join('')}</span>` : ''}
       </span>
       <span class="prawo">
         ${nasze && p.rodzaj ? `<span class="plakietka p-nasze">${escHtml(napisRodzaju(p.rodzaj))}</span>` : ''}
@@ -2720,6 +3016,96 @@ function panelPostepu(t, p, d) {
   </div>`;
 }
 
+/* Część „Do zabrania dodatkowo” w oknie dostawy (decyzje właściciela 7.12). Edycja (biuro, dostawa do klienta, która czeka):
+   opis do 500 znaków — zapisuje się razem z punktem przyciskiem „Zapisz”, także bez połączenia (kolejka biura); zdjęcie
+   albo zrzut ekranu (najwyżej 3) — od razu, osobnym adresem i tylko z połączeniem (megabajty w kolejce komputera to
+   ryzyko bez korzyści). Bez edycji: sam opis, zdjęcia i stan „Zabrane”. Dostawa bez niczego do zabrania i bez edycji — nic. */
+function htmlCzesciDoZabrania(p, edycja, statusTrasy) {
+  const opis = String(p.zabrac_opis == null ? '' : p.zabrac_opis);
+  const zabr = stanZabraniaBiura(p, statusTrasy);
+  if (!edycja && !zabr) return '';
+  const stan = !zabr ? '' : zabr.kolor === 'ok'
+    ? `${ikonka('haczyk')}Kierowca zaznaczył „Zabrane”${zabr.kto ? ' — ' + escHtml(zabr.kto) : ''}`
+    : kolorStanu(zabr, zabr.kolor === 'blad' ? 'Kierowca NIE zaznaczył „Zabrane”' : 'Kierowca zaznaczy „Zabrane” przy załadunku');
+  return `<div class="sp-zabrac" id="sp-zabrac-blok">
+      ${edycja ? `<label>Do zabrania dodatkowo <span class="slaby">(nieobowiązkowe — np. okleina, klej; kierowca zaznaczy „Zabrane”)</span>
+          <textarea id="sp-zabrac" maxlength="500" rows="2" placeholder="np. okleina dąb 22×0,8 — 2 rolki, regał przy rampie 3">${escHtml(opis)}</textarea>
+        </label>`
+        : `<div><b>${ikonka('paczka')}Do zabrania dodatkowo:</b> ${escHtml(opis.trim() || 'patrz zdjęcie')}</div>`}
+      <div class="miniatury" id="sp-zabrac-zdjecia"></div>
+      ${edycja ? `<div class="sp-zabrac-dodaj">
+          <label class="przycisk-aparatu">${ikonka('aparat')}Dodaj zdjęcie lub zrzut
+            <input type="file" class="ukryty" id="sp-zabrac-plik" accept="image/*" multiple></label>
+          <span class="male slaby">albo wklej zrzut ekranu (Ctrl+V) w tym oknie · najwyżej ${MAKS_ZDJEC_DO_ZABRANIA}</span>
+        </div>` : ''}
+      ${stan ? `<div class="male sp-zabrac-stan" id="sp-zabrac-stan">${stan}</div>` : ''}
+    </div>`;
+}
+
+/* Miniatury zdjęć „Do zabrania” w oknie dostawy (+ „Usuń”, dopóki kierowca nie zaznaczył „Zabrane”) oraz dodawanie
+   z pliku i ze schowka. `p.zabrac_zdjecia` aktualizujemy na miejscu, więc okno nie musi się zamykać (wpisany opis zostaje). */
+function podepnijCzescDoZabrania(pole, t, p, edycja) {
+  const cel = pole.querySelector('#sp-zabrac-zdjecia');
+  if (!cel) return;
+  let token = '';
+  const rysuj = async () => {
+    const lista = Array.isArray(p.zabrac_zdjecia) ? p.zabrac_zdjecia : [];
+    if (lista.length && !token) { try { token = await tokenDoPlikow(); } catch (e) { token = ''; } }
+    const moznaUsunac = edycja && !p.zabrane_o;
+    cel.innerHTML = lista.map((z, i) => `<div class="miniatura" data-zabrac-id="${escHtml(z.id)}">${token
+        ? `<img src="${escHtml(adresPliku(z.plik, token))}" alt="Do zabrania — zdjęcie ${i + 1}" data-powieksz="${escHtml(adresPliku(z.plik, token))}">`
+        : `<span class="male slaby">zdjęcie ${i + 1}</span>`}${moznaUsunac
+        ? `<button type="button" data-zabrac-usun="${escHtml(z.id)}" title="Usuń zdjęcie" aria-label="Usuń zdjęcie">${ikonka('zamknij')}</button>` : ''}</div>`).join('');
+    cel.querySelectorAll('[data-powieksz]').forEach(img => img.onclick = () => oknoPowiekszenia(img.dataset.powieksz, 'Do zabrania dodatkowo — ' + (p.klient_nazwa || '')));
+    cel.querySelectorAll('[data-zabrac-usun]').forEach(b => b.onclick = async () => {
+      if (!await potwierdz('Usunąć zdjęcie?', 'Kierowca nie zobaczy go przy załadunku. Opis zostaje.')) return;
+      const w = await sprobuj(() => API.del(`/api/przystanki/${p.id}/do-zabrania/${b.dataset.zabracUsun}`), 'Usunięto zdjęcie');
+      if (w && Array.isArray(w.zabrac_zdjecia)) { p.zabrac_zdjecia = w.zabrac_zdjecia; rysuj(); }
+    });
+  };
+  rysuj();
+  if (!edycja) return;
+  const dodaj = async pliki => {
+    const obrazy = Array.from(pliki || []).filter(f => f && /^image\//.test(f.type || ''));
+    if (!obrazy.length) return;
+    const miejsce = MAKS_ZDJEC_DO_ZABRANIA - (p.zabrac_zdjecia || []).length;
+    if (miejsce <= 0) { komunikat(`Przy dostawie mogą być najwyżej ${MAKS_ZDJEC_DO_ZABRANIA} zdjęcia — usuń jedno, żeby dodać nowe`, 'blad'); return; }
+    for (const plik of obrazy.slice(0, miejsce)) {
+      let zdjecie;
+      // Zrzut ekranu ma zostać czytelny (napisy) — większy bok i lepsza jakość niż zdjęcia kierowcy; zawsze JPEG.
+      try { zdjecie = await zmniejszZdjecie(plik, 1600, 0.8); } catch (e) { komunikat(poLudzku(e), 'blad'); return; }
+      let w;
+      try {
+        zajety(true);
+        w = await API.post(`/api/przystanki/${p.id}/do-zabrania/zdjecie`, { zdjecie });
+      } catch (e) {
+        // Bez programu zdjęcia nie dodaje się (jak innych nowych rzeczy) — opis zapisze się przyciskiem „Zapisz” także teraz.
+        komunikat(bezPolaczeniaZProgramem(e) ? 'Program nie odpowiada — zdjęcie dodasz, gdy wróci połączenie. Opis zapisze się przyciskiem „Zapisz”.'
+          : e && e.kod === 404 ? 'Program w biurze jest starszy — zdjęcia „Do zabrania” dodasz po aktualizacji serwera.' : poLudzku(e), 'blad');
+        return;
+      } finally { zajety(false); }
+      if (w && Array.isArray(w.zabrac_zdjecia)) p.zabrac_zdjecia = w.zabrac_zdjecia;
+    }
+    if (obrazy.length > miejsce) komunikat(`Dodano ${miejsce} z ${obrazy.length} — przy dostawie mogą być najwyżej ${MAKS_ZDJEC_DO_ZABRANIA} zdjęcia.`, 'blad');
+    else komunikat('Dodano zdjęcie do „Do zabrania dodatkowo”', 'ok');
+    rysuj();
+  };
+  const wejscie = pole.querySelector('#sp-zabrac-plik');
+  if (wejscie) wejscie.onchange = async () => { await dodaj(wejscie.files); wejscie.value = ''; };
+  // Zrzut ekranu ze schowka (Ctrl+V w oknie) — tylko obraz; zwykły tekst wkleja się do pól jak dotąd. #okno-tresc jest
+  // wspólny dla wszystkich okien: słuchacz poprzedniego okna schodzi, a słuchacz okna już zamkniętego nic nie robi.
+  if (podepnijCzescDoZabrania.wklej) pole.removeEventListener('paste', podepnijCzescDoZabrania.wklej);
+  podepnijCzescDoZabrania.wklej = e => {
+    if (!document.body.contains(cel)) return;
+    const pliki = Array.from((e.clipboardData && e.clipboardData.items) || [])
+      .filter(x => x.kind === 'file' && /^image\//.test(x.type)).map(x => x.getAsFile()).filter(Boolean);
+    if (!pliki.length) return;
+    e.preventDefault();
+    dodaj(pliki);
+  };
+  pole.addEventListener('paste', podepnijCzescDoZabrania.wklej);
+}
+
 function oknoSzczegolowPunktu(t, id) {
   const p = t.przystanki.find(x => x.id === id);
   if (!p) return;
@@ -2737,7 +3123,7 @@ function oknoSzczegolowPunktu(t, id) {
       </div>
       ${zamkniety ? `<div class="wstega ${p.status === 'dostarczone' ? 'info' : 'uwaga'}">
           ${p.status === 'dostarczone' ? (ikonka('haczyk') + 'Dostarczone') : (ikonka('zamknij') + 'Nieudane — ') + escHtml(p.powod)}
-          ${p.zamkniete_o ? ' · ' + escHtml(p.zamkniete_o) : ''}
+          ${p.zamkniete_o ? ' · ' + escHtml(dataZGodzina(p.zamkniete_o)) : ''}
           ${p.odebral ? '<br>Odebrał: <b>' + escHtml(p.odebral) + '</b>' : ''}
           ${p.notatka ? '<br>' + escHtml(p.notatka) : ''}
           ${p.ile_zalacznikow ? `<br><span class="male" id="sp-licznik">${ikonka('spinacz')}${p.ile_zalacznikow}
@@ -2748,6 +3134,8 @@ function oknoSzczegolowPunktu(t, id) {
       ${admin && zamkniety && !p.do_przyjecia && p.przyjeto_o && p.przyjete_auto ? ('<div class="wstega info">' + ikonka('haczyk') + 'Zatwierdzone automatycznie (po 15 minutach od ostatniego dowodu) — możesz jeszcze zwrócić dostawę kierowcy.</div>') : ''}
       ${p.zwrot_powod && !zamkniety ? `<div class="wstega uwaga">${ikonka('cofnij')}Zwrócone kierowcy do poprawy: ${escHtml(p.zwrot_powod)}
           ${p.zwrocono_o ? ' · ' + escHtml(p.zwrocono_o) : ''}</div>` : ''}
+      ${!zamkniety && stanPlytBiura(p, true) ? `<div class="male" id="sp-plyty" style="margin:0 0 10px">${(pl => kolorStanu(pl,
+          escHtml(pl.pelny + (pl.kto ? ' — ' + pl.kto : ''))))(stanPlytBiura(p, true))}</div>` : ''}
       <div id="sp-os">${osCzasuPunktu(t, p, null)}</div>
       <div id="sp-postep"></div>
       <div class="przyciski" style="margin:0 0 14px">
@@ -2786,11 +3174,13 @@ function oknoSzczegolowPunktu(t, id) {
         </div>
         <label>Uwagi dla kierowcy
           <textarea id="sp-uwagi" placeholder="np. wjazd od podwórza, zadzwonić 15 min wcześniej">${escHtml(p.uwagi || '')}</textarea>
-        </label>` : `
+        </label>
+        ${p.nasze ? '' : htmlCzesciDoZabrania(p, true, t.status)}` : `
         ${p.towar ? `<p><b>Towar:</b> ${escHtml(p.towar)}</p>` : ''}
         ${p.nasze && p.rodzaj ? `<p><b>Rodzaj:</b> ${escHtml(napisRodzaju(p.rodzaj))}</p>` : ''}
         ${p.wymogi ? `<p><b>Kierowca podaje:</b> ${escHtml(napisWymogow(p.wymogi))}</p>` : ''}
-        ${p.uwagi ? `<p><b>Uwagi:</b> ${escHtml(p.uwagi)}</p>` : ''}`}`,
+        ${p.uwagi ? `<p><b>Uwagi:</b> ${escHtml(p.uwagi)}</p>` : ''}
+        ${zamkniety || p.nasze ? '' : htmlCzesciDoZabrania(p, false, t.status)}`}`,
     przyciski: (admin && !zamkniety) ? [
       { napis: 'Zamknij', klik: z => z() },
       { napis: 'Zapisz', klasa: 'glowny', klik: async z => {
@@ -2804,6 +3194,9 @@ function oknoSzczegolowPunktu(t, id) {
         // Rodzaj i wymogi tylko dla naszych punktów — u klienta pól nie ma, więc nie wysyłamy nic nowego.
         if (p.nasze) zmiany.rodzaj = document.getElementById('sp-rodzaj').value;
         zmiany.wymogi = wymogiZPola(document, 'sp');       // od 2026-11-25 także u klienta
+        // „Do zabrania dodatkowo” (7.12): pole opcjonalne zapisu — tylko gdy biuro je zmieniło (stary program je pomija).
+        const poleZabrac = document.getElementById('sp-zabrac');
+        if (poleZabrac && poleZabrac.value.trim() !== String(p.zabrac_opis || '').trim()) zmiany.zabrac_opis = poleZabrac.value.trim().slice(0, 500);
         const w = await sprobuj(() => zapisBiura('POST', '/api/przystanki/' + p.id, zmiany, {
           opis: 'punkt ' + (p.klient_nazwa || ''),
           zrodla: ['/api/trasy/' + t.id],
@@ -2812,10 +3205,17 @@ function oknoSzczegolowPunktu(t, id) {
             wPamieci(d.przystanki, p.id, x => Object.assign(x, zmiany));
           },
         }), 'Zapisano');
+        // Program sprzed tej zmiany przyjmuje zapis, ale opis „Do zabrania” po cichu pomija — mówimy to wprost.
+        const poZapisie = w && !w.wKolejce && Array.isArray(w.przystanki) ? w.przystanki.find(x => x.id === p.id) : null;
+        if (zmiany.zabrac_opis && poZapisie && !('zabrac_opis' in poZapisie)) {
+          komunikat('Program w biurze jest starszy — „Do zabrania dodatkowo” nie zapisało się. Zapisz je po aktualizacji serwera.', 'blad');
+        }
         if (w) { z(); pokazEkran('trasa', { id: t.id }); }
       } },
     ] : [{ napis: 'Zamknij', klik: z => z() }],
     poOtwarciu: pole => {
+      // „Do zabrania dodatkowo”: miniatury, dodawanie zdjęć i zrzutów (edycja — biuro przy czekającej dostawie).
+      if (!p.nasze && !zamkniety && kontoBiura()) podepnijCzescDoZabrania(pole, t, p, admin);
       const podepnij = (id, akcja) => {
         const przycisk = pole.querySelector(id);
         if (przycisk) przycisk.onclick = akcja;
@@ -2847,7 +3247,7 @@ function oknoSzczegolowPunktu(t, id) {
         Promise.all([API.get('/api/przystanki/' + p.id + '/zalaczniki'), tokenDoPlikow()]).then(([zal, token]) => {
           const cel = pole.querySelector('#sp-dowody');
           if (!cel) return;
-          cel.innerHTML = htmlDowodow({ ...p, zalaczniki: zal }, token, true);
+          cel.innerHTML = htmlDowodow({ ...p, zalaczniki: zal, status_trasy: t.status }, token, true, true);
           cel.querySelectorAll('[data-powieksz]').forEach(bt => bt.onclick = () => oknoPowiekszenia(bt.dataset.powieksz, bt.dataset.podpis));
           const licznik = pole.querySelector('#sp-licznik');
           if (licznik) licznik.hidden = true;
@@ -2924,7 +3324,7 @@ function kartaNaZywo(t) {
       b.dokument ? (' · ' + ikonka('raporty')) + escHtml(b.dokument) : ''}${
       b.towar ? (' · ' + ikonka('paczka')) + escHtml(b.towar) : ''}</div>
     <div style="margin-top:6px">${b.eta
-      ? `<b style="font-size:17px;${b.minelo ? 'color:var(--czerwony)' : ''}">${ikonka('zegar')}${
+      ? `<b style="font-size:var(--pismo-16);${b.minelo ? 'color:var(--czerwony)' : ''}">${ikonka('zegar')}${
           escHtml(b.eta)}</b><span class="male slaby"> wg planu</span>` + (b.minelo
             ? `<span style="color:var(--czerwony)"> — minęło ${godzinyMinuty(b.minelo)}
                bez potwierdzenia</span>` : '') + (
@@ -2964,7 +3364,7 @@ function kartaNaZywo(t) {
   return `<div class="karta scisla">
     <div class="karta-gora">
       <div>
-        <h2 style="margin:0">${escHtml(t.kierowca || 'bez kierowcy')}</h2>
+        <h2 style="margin:0">${escHtml(t.kierowca || 'Bez kierowcy')}</h2>
         <div class="male slaby">${escHtml(t.pojazd || 'bez auta')}${
           t.rejestracja ? ' · ' + escHtml(t.rejestracja) : ''}${
           t.start_o ? ' · start ' + escHtml(t.start_o) : ' · wyjazd ' + escHtml(t.wyjazd || '')}${
@@ -3014,7 +3414,7 @@ async function rysujZywo(cel, data) {
       <span class="male slaby" style="font-weight:400">— stan na ${escHtml(dane.teraz)},
         odświeża się co 30&nbsp;s</span></h2>
     ${dane.trasy.length ? dane.trasy.map(kartaNaZywo).join('')
-      : wszystkieTrasy.length ? `<p class="male slaby">Filtry ukrywają wszystkie trasy (${wszystkieTrasy.length}) — kliknij „Wyczyść”.</p>`
+      : wszystkieTrasy.length ? `<p class="male slaby">Filtry ukrywają wszystkie trasy (${wszystkieTrasy.length}) — kliknij „Wyczyść filtry”.</p>`
       : `<div class="karta"><div class="pusto"><span class="duza-ikona">${GKIkony.html('kalendarz', 38)}</span>
            Na ten dzień nie ma jeszcze żadnej trasy.
            <div style="margin-top:12px"><button class="glowny" id="p-planuj-2">+ Nowa trasa</button></div>
@@ -3161,6 +3561,38 @@ function odswiezajZywo(data) {
 
 /* =============================================================== KLIENCI */
 
+/* Licznik nad listą klientów (T-06): bez szukania „13 klientów w kartotece”, przy szukaniu „2 z 13 klientów” — jak „N z M”
+   w filtrach tras. Liczymy czynnych (schowani i przeniesieni nie należą do kartoteki, choć bywają na liście). */
+function licznikKlientow(wszyscy, znalezieni) {
+  const razem = (wszyscy || []).filter(k => k.aktywny).length;
+  if (!znalezieni) return `${razem} ${odmiana(razem, 'klient', 'klientów', 'klientów')} w kartotece`;
+  return `${znalezieni.filter(k => k.aktywny).length} z ${razem} ${odmiana(razem, 'klienta', 'klientów', 'klientów')}`;
+}
+
+/* Pusty wynik szukania klientów (T-06): karta z ikoną i przyciskiem, jak puste listy tras po filtrach. */
+function pustoKlientow(fraza) {
+  return `<div class="karta"><div class="pusto"><span class="duza-ikona">${GKIkony.html('firma', 38)}</span>
+      Żaden klient nie pasuje do „${escHtml(fraza)}”.
+      <div style="margin-top:8px"><button type="button" class="maly" id="k-wyczysc-szukanie">Wyczyść szukanie</button></div></div></div>`;
+}
+
+/* Wybór właściciela 7.12 (T-07): przyciski nad listą „Brak na mapie” i „Bez adresu” z liczbą klientów — braków nie trzeba
+   już wypatrywać w całej kartotece. Warunki te same, które widać na karcie klienta: plakietka „brak na mapie” (bez punktu
+   na mapie) i napis „brak adresu” (bez ulicy, kodu i miasta). Łączą się z polem Szukaj. */
+const BRAKI_KLIENTOW = { mapa: k => k.lat == null, adres: k => !adresJednymCiagiem(k) };
+function klienciZBrakiem(lista, brak) {
+  const warunek = BRAKI_KLIENTOW[brak];
+  return warunek ? (lista || []).filter(warunek) : (lista || []);
+}
+function przyciskiBrakowKlientow(lista, wybrany) {
+  const przycisk = (brak, napis) => {
+    const ile = klienciZBrakiem(lista, brak).length, jest = (wybrany || '') === brak;
+    return `<button type="button" class="chip${jest ? ' wybrany' : ''}" aria-pressed="${jest}" data-k-brak="${brak}"
+      ${brak && !ile ? 'disabled' : ''}>${napis} (${ile})</button>`;
+  };
+  return przycisk('', 'Wszyscy') + przycisk('mapa', 'Brak na mapie') + przycisk('adres', 'Bez adresu');
+}
+
 EKRANY.klienci = {
   tytul: 'Klienci',
   async rysuj(pole, param) {
@@ -3176,15 +3608,20 @@ EKRANY.klienci = {
       } catch (e) { /* zostaje kopia */ }
     }
     const szukaj = (param.szukaj || '').toLowerCase();
+    // T-07: wybrany przycisk braków; gdy takich klientów już nie ma (np. po poprawieniu adresu) — wraca „Wszyscy”.
+    let brak = BRAKI_KLIENTOW[param.brak] && klienciZBrakiem(stan.klienci, param.brak).length ? param.brak : '';
 
-    const rysujListe = (fraza) => {
-      const wynik = stan.klienci.filter(k =>
+    const pasujacy = (fraza) => klienciZBrakiem(stan.klienci, brak).filter(k =>
         !fraza || (k.nazwa + ' ' + k.miasto + ' ' + k.ulica + ' ' + (k.telefon || ''))
           .toLowerCase().includes(fraza));
-      if (!wynik.length) return '<div class="pusto">Nic nie znalazłem.</div>';
-      return wynik.map(k => `<button class="przystanek s-oczekuje" data-klient="${k.id}"
+    const rysujListe = (fraza) => {
+      const wynik = pasujacy(fraza);
+      if (!wynik.length) return pustoKlientow(fraza);
+      // T-27 (wybór 7.12): w kartotece znak firmy zamiast pierwszej litery i szary pasek — ciemny kwadrat z liczbą
+      // zostaje tylko tam, gdzie liczba coś znaczy (dostawy trasy, kolejność punktów).
+      return wynik.map(k => `<button class="przystanek s-oczekuje kartoteka" data-klient="${k.id}"
           style="${k.aktywny ? '' : 'opacity:.55'}">
-          <span class="numer">${escHtml(k.nazwa[0] || '?')}</span>
+          <span class="numer" aria-hidden="true">${GKIkony.html('firma', 20)}</span>
           <span class="srodek">
             <span class="nazwa">${escHtml(k.nazwa)}${k.aktywny ? ''
               : (k.przeniesiony_do
@@ -3206,8 +3643,9 @@ EKRANY.klienci = {
         ${admin ? `<button class="glowny" id="k-nowy">+ Nowy klient</button>
                    <button id="k-plik">${ikonka('raporty')}Wczytaj z pliku</button>` : ''}
       </div>
+      <div class="chipy" id="k-braki" role="group" aria-label="Pokaż klientów">${przyciskiBrakowKlientow(stan.klienci, brak)}</div>
       <div class="male slaby" style="margin-bottom:10px">
-        ${stan.klienci.filter(k => k.aktywny).length} klientów w kartotece
+        <span id="k-licznik">${escHtml(licznikKlientow(stan.klienci, szukaj || brak ? pasujacy(szukaj) : null))}</span>
         ${(stan.ukryciKlienci && stan.ukryciKlienci.ukryci) ? `·
           <a href="#" id="k-przelacz-ukrytych">${zUkrytymi ? 'ukryj schowane'
             : `pokaż schowane (${stan.ukryciKlienci.ukryci})`}</a>
@@ -3224,12 +3662,24 @@ EKRANY.klienci = {
     const przelacz = pole.querySelector('#k-przelacz-ukrytych');
     if (przelacz) przelacz.onclick = e => {
       e.preventDefault();
-      pokazEkran('klienci', { szukaj: param.szukaj, ukryci: !zUkrytymi });
+      pokazEkran('klienci', { szukaj: param.szukaj, brak, ukryci: !zUkrytymi });
     };
-    pole.querySelector('#k-szukaj').oninput = e => {
-      pole.querySelector('#k-lista').innerHTML = rysujListe(e.target.value.trim().toLowerCase());
+    const poSzukaniu = () => {
+      const fraza = pole.querySelector('#k-szukaj').value.trim().toLowerCase();
+      pole.querySelector('#k-lista').innerHTML = rysujListe(fraza);
+      pole.querySelector('#k-licznik').textContent = licznikKlientow(stan.klienci, fraza || brak ? pasujacy(fraza) : null);
       przypnij();
+      const wyczysc = pole.querySelector('#k-wyczysc-szukanie');
+      if (wyczysc) wyczysc.onclick = () => { const p = pole.querySelector('#k-szukaj'); p.value = ''; poSzukaniu(); p.focus(); };
     };
+    pole.querySelector('#k-szukaj').oninput = poSzukaniu;
+    const przypnijBraki = () => pole.querySelectorAll('[data-k-brak]').forEach(b => b.onclick = () => {
+      brak = b.dataset.kBrak;
+      pole.querySelector('#k-braki').innerHTML = przyciskiBrakowKlientow(stan.klienci, brak);
+      przypnijBraki(); poSzukaniu();
+    });
+    przypnijBraki();
+    if (szukaj) poSzukaniu();
     if (admin) {
       pole.querySelector('#k-nowy').onclick = () => oknoKlienta(null);
       pole.querySelector('#k-plik').onclick = oknoImportuPliku;
@@ -3399,43 +3849,18 @@ function oknoKlienta(k) {
       ${nowy ? '' : `<label class="plaska"><input type="checkbox" id="kl-aktywny" ${k.aktywny ? 'checked' : ''}>
         Klient aktywny (odznacz, żeby schować z listy)</label>
         <div class="male slaby">Punkt na mapie: ${k.lat == null ? '<b>nie znaleziony</b>' : `${k.lat.toFixed(5)}, ${k.lon.toFixed(5)}`}</div>
-        <button class="maly" id="kl-geo" style="margin-top:6px">${ikonka('szukaj')}Znajdź adres na mapie</button>`}`,
+        <button class="maly" id="kl-geo" style="margin-top:6px">${ikonka('szukaj')}Znajdź adres na mapie</button>
+        <div class="okno-inne" id="kl-inne">
+          <div class="okno-inne-tytul">Inne</div>
+          <div class="przyciski">
+            <button type="button" class="maly" id="kl-historia">${ikonka('zegar')}Historia</button>
+            <button type="button" class="maly" id="kl-przenies">${ikonka('fabryka')}Przenieś do miejsc wyjazdu</button>
+            ${jestAdministratorem() ? '<button type="button" class="maly niszczacy" id="kl-usun">Usuń</button>' : ''}
+          </div>
+        </div>`}`,
     przyciski: [
-      ...(nowy ? [] : [{ napis: 'Historia', klik: () => oknoHistoriiKlienta(k.id, k.nazwa) }]),
-      ...(nowy ? [] : [{ napis: 'Przenieś do miejsc wyjazdu', ikona: 'fabryka', klik: async z => {
-        if (!await potwierdz('Przenieść do miejsc wyjazdu?',
-          'Ten wpis przestanie być odbiorcą, a stanie się naszym miejscem, z którego '
-          + 'wyjeżdżamy. Adres, telefon i uwagi idą razem z nim. Jeśli był już na jakiejś '
-          + 'trasie, zostanie w historii jako ukryty klient.')) return;
-        const w = await sprobuj(() => API.post(`/api/klienci/${k.id}/na-lokalizacje`));
-        if (!w) return;
-        z();
-        komunikat(w.schowany
-          ? 'Przeniesione. Stary wpis został schowany, bo trzyma go historia dostaw — '
-            + 'nie ma go już na liście klientów.'
-          : 'Przeniesione do miejsc wyjazdu', 'ok');
-        stan.klienci = []; await odswiezLokalizacje();
-        pokazEkran('lokalizacje');
-      } }]),
-      // R11: kasowanie klientów tylko administrator (biuro chowa klienta odznaczeniem „Klient aktywny”).
-      ...(nowy || !jestAdministratorem() ? [] : [{ napis: 'Usuń', klasa: 'niszczacy', klik: async z => {
-        if (!await potwierdz('Usunąć klienta?',
-          'Jeśli był na jakiejś trasie, zostanie tylko ukryty — historia dostaw musi się zgadzać.')) return;
-        const w = await sprobuj(() => API.del('/api/klienci/' + k.id));
-        if (!w) return;
-        z();
-        // Wcześniej program mówił po prostu „Gotowe", a wpis zostawał na liście —
-        // wyglądało to, jakby przycisk nie działał. Teraz tłumaczy dlaczego.
-        if (w.schowany) {
-          komunikat(`Wpis został schowany, nie skasowany — trzyma go `
-            + `${w.dostaw} ${odmiana(w.dostaw, 'dostawa', 'dostawy', 'dostaw')} w historii.`
-            + (w.przeniesiony ? ' Samo miejsce jest w „Miejsca wyjazdu”.' : ''), 'ok');
-        } else {
-          komunikat('Klient usunięty', 'ok');
-        }
-        stan.klienci = [];
-        pokazEkran('klienci');
-      } }]),
+      // Wybór właściciela 7.12 (T-36): w stopce tylko „Anuluj” i „Zapisz”. „Historia”, „Przenieś do miejsc wyjazdu”
+      // i „Usuń” (rzadkie) są w sekcji „Inne” na końcu okna — te same czynności, pytania i uprawnienia co dotąd.
       { napis: 'Anuluj', klik: z => z() },
       { napis: 'Zapisz', klasa: 'glowny', klik: async z => {
         const dane = {
@@ -3469,6 +3894,44 @@ function oknoKlienta(k) {
         const w = await sprobuj(() => API.post(`/api/klienci/${k.id}/geokoduj`), 'Znaleziono na mapie');
         if (w) { zamknijOkno(); pokazEkran('klienci'); }
       };
+      if (nowy) return;
+      const z = zamknijOkno;
+      pole.querySelector('#kl-historia').onclick = () => oknoHistoriiKlienta(k.id, k.nazwa);
+      pole.querySelector('#kl-przenies').onclick = async () => {
+        if (!await potwierdz('Przenieść do miejsc wyjazdu?',
+          'Ten wpis przestanie być odbiorcą, a stanie się naszym miejscem, z którego '
+          + 'wyjeżdżamy. Adres, telefon i uwagi idą razem z nim. Jeśli był już na jakiejś '
+          + 'trasie, zostanie w historii jako ukryty klient.')) return;
+        const w = await sprobuj(() => API.post(`/api/klienci/${k.id}/na-lokalizacje`));
+        if (!w) return;
+        z();
+        komunikat(w.schowany
+          ? 'Przeniesione. Stary wpis został schowany, bo trzyma go historia dostaw — '
+            + 'nie ma go już na liście klientów.'
+          : 'Przeniesione do miejsc wyjazdu', 'ok');
+        stan.klienci = []; await odswiezLokalizacje();
+        pokazEkran('lokalizacje');
+      };
+      // R11: kasowanie klientów tylko administrator (biuro chowa klienta odznaczeniem „Klient aktywny”).
+      const usun = pole.querySelector('#kl-usun');
+      if (usun) usun.onclick = async () => {
+        if (!await potwierdz('Usunąć klienta?',
+          'Jeśli był na jakiejś trasie, zostanie tylko ukryty — historia dostaw musi się zgadzać.')) return;
+        const w = await sprobuj(() => API.del('/api/klienci/' + k.id));
+        if (!w) return;
+        z();
+        // Wcześniej program mówił po prostu „Gotowe", a wpis zostawał na liście —
+        // wyglądało to, jakby przycisk nie działał. Teraz tłumaczy dlaczego.
+        if (w.schowany) {
+          komunikat(`Wpis został schowany, nie skasowany — trzyma go `
+            + `${w.dostaw} ${odmiana(w.dostaw, 'dostawa', 'dostawy', 'dostaw')} w historii.`
+            + (w.przeniesiony ? ' Samo miejsce jest w „Miejsca wyjazdu”.' : ''), 'ok');
+        } else {
+          komunikat('Klient usunięty', 'ok');
+        }
+        stan.klienci = [];
+        pokazEkran('klienci');
+      };
     },
   });
 }
@@ -3479,12 +3942,82 @@ function val(id) { return (document.getElementById(id).value || '').trim(); }
 
 /* Raport pracy (2026-11-16): dzień po dniu ze ZLECEŃ (każdy dzień, w którym kierowca miał trasę) + ręczny raport
    kierowcy, jeśli jest. Dawny widok pokazywał tylko ręczne raporty, więc dzień bez wpisu kierowcy po prostu znikał. */
+/* Kafelek liczby w raporcie pracy — wygląd jak kafelki Pulpitu (.kafelki-liczb; wybór właściciela 7.12, T-39):
+   podpis kolumny, liczba, pod nią drobne rozbicie. */
 function kafelekZPodpisem(napis, wartosc, podpis) {
-  return `<div class="karta" style="text-align:center">
-      <div class="male slaby">${escHtml(napis)}</div>
-      <div class="liczba-kafelka" style="font-size:26px;font-weight:800">${wartosc}</div>
-      <div class="male slaby">${podpis}</div>
-    </div>`;
+  return `<div><span class="etykieta">${escHtml(napis)}</span><b>${wartosc}</b><span class="kafel-opis">${podpis}</span></div>`;
+}
+
+/* Wiersz raportu pracy (T-39): każda komórka ma najwyżej dwie linie — dzień, kierowca i auto bez łamania w pół,
+   „Raport kierowcy” to godziny i stan. Objaśnienia (skąd godziny wg tras, podział dnia na trasy i inną pracę) odsłania
+   „więcej”: stają pod wierszem na całą szerokość tabeli. Usterki i uwagi (teksty dowolnej długości) stoją w osobnej
+   linii pod wierszem — zawsze widoczne; w wąskiej ostatniej kolumnie łamały się po słowie. Liczby i kolumny te same. */
+function wierszRaportuPracy(d, nr) {
+  const godz = h => (h == null ? '—' : godzinyMinuty(h * 60));
+  const r = d.raport;
+  const roznica = d.roznica_godzin;
+  const podzial = d.podzial && !d.podzial.brak && d.podzial.razem_min != null ? d.podzial : null;
+  const stanDnia = d.bez_startu ? '<span class="slaby rb-nw">trasa bez startu</span>'
+    : d.w_toku ? '<span class="plakietka p-w_toku">w toku</span>'
+    : '<span class="male slaby rb-nw">bez raportu</span>';
+  const skadGodziny = d.start_zlecen ? `${escHtml(d.zrodlo_godzin || '')}${
+    d.najdluzsza_przerwa_min != null ? ` · najdłuższa przerwa między zamknięciami ${godzinyMinuty(d.najdluzsza_przerwa_min)}` : ''}` : '';
+  const szczegoly = [
+    skadGodziny ? `<span class="slaby">Godziny wg tras:</span> ${skadGodziny}` : '',
+    podzial ? `<span class="slaby">Cały dzień ${escHtml(podzial.start)}–${escHtml(podzial.koniec)}:</span> <b>${godzinyMinuty(podzial.razem_min)}</b>
+      — trasy ${godzinyMinuty(podzial.trasy_min)} · inna praca ${godzinyMinuty(podzial.inna_min)} · pozostały ${godzinyMinuty(podzial.pozostale_min)}` : '',
+    r ? '' : (d.bez_startu || d.w_toku ? '' : 'Bez raportu kierowcy — dane z tras.'),
+  ].filter(Boolean);
+  const przycisk = szczegoly.length
+    ? ` <button type="button" class="rb-pokaz" data-rb-wiecej aria-expanded="false" aria-controls="rb-szczegoly-${nr}">więcej</button>` : '';
+  const uwagi = [
+    r && r.usterki ? `<b style="color:var(--czerwony)">${ikonka('ostrzezenie')}Usterki: ${escHtml(r.usterki)}</b>` : '',
+    r && r.uwagi ? `<span class="slaby">Uwagi kierowcy:</span> ${escHtml(r.uwagi)}` : '',
+    ...(d.uwagi_trasy || []).map(u => `<span style="color:var(--zolty)">${ikonka('ostrzezenie')}${escHtml(u.godzina)} ${
+      escHtml(u.powod_nazwa)}${u.klient_nazwa ? ' · ' + escHtml(u.klient_nazwa) : ''}${u.notatka ? ': ' + escHtml(u.notatka) : ''}</span>`),
+    ...(d.podzial && d.podzial.wpisy || []).map(x => `<span class="slaby">${escHtml(x.nazwa)} ${escHtml(x.od)}–${escHtml(x.do)}${
+      x.notatka ? ' · ' + escHtml(x.notatka) : ''}</span>`),
+  ].filter(Boolean);
+  const znakUwag = r && r.usterki ? `<b class="rb-nw" style="color:var(--czerwony)">${ikonka('ostrzezenie')}usterki</b>`
+    : (d.uwagi_trasy || []).length ? `<span class="rb-nw" style="color:var(--zolty)">${ikonka('ostrzezenie')}uwagi</span>`
+    : uwagi.length ? '<span class="rb-nw slaby">uwagi</span>' : '';
+  return `<tr>
+      <td class="rb-nw">${polskaData(d.data)}</td>
+      <td class="rb-nw"><b>${escHtml(d.kierowca_imie)}</b></td>
+      <td>${d.auta.length ? d.auta.map(a => `<span class="rb-nw">${escHtml(a)}</span>`).join(', ')
+        : `<span class="rb-nw">${escHtml((r && r.pojazd_nazwa) || '')}</span>`}</td>
+      <td>${d.tras ? `<span class="rb-nw">${d.tras} ${odmiana(d.tras, 'trasa', 'trasy', 'tras')} · ${d.punkty} ${
+        odmiana(d.punkty, 'punkt', 'punkty', 'punktów')}</span><br>
+        <span class="male rb-nw">${ikonka('haczyk')}${d.dostarczone}${d.nieudane ? ` · ${ikonka('zamknij')}${d.nieudane}` : ''}${
+          d.otwarte ? ` · otwarte ${d.otwarte}` : ''}</span>`
+        : '<span class="slaby rb-nw">brak tras</span>'}</td>
+      <td>${d.start_zlecen ? `<span class="rb-nw">${escHtml(d.start_zlecen)}–${escHtml(d.koniec_zlecen || '?')}</span><br>
+        <b class="rb-nw">${godz(d.godziny_zlecen)}</b>` : '—'}</td>
+      <td>${r ? `<span class="rb-nw">${escHtml(r.start_o || '—')}–${escHtml(r.koniec_o || '—')} · <span class="male">przerwa ${r.przerwa_min || 0} min</span></span><br>
+        <b class="rb-nw">${godz(r.godziny)}</b>` : (podzial ? `<span class="rb-nw">${escHtml(podzial.start)}–${escHtml(podzial.koniec)} · <b>${
+          godzinyMinuty(podzial.razem_min)}</b></span><br>` : '') + stanDnia}${przycisk}</td>
+      <td class="rb-nw">${roznica == null ? '—' : `<span style="${Math.abs(roznica) >= 1 ? 'color:var(--czerwony);font-weight:700' : ''}">${
+        roznica > 0 ? '+' : ''}${liczbaPl(roznica.toFixed(1))} h</span>`}</td>
+      <td class="rb-nw">${d.km_auto != null ? `<b>${liczbaPl(d.km_auto)} km</b><br><span class="male slaby">${escHtml(d.zrodlo_km_auto || '')}</span>`
+        : (r && r.km != null ? liczbaPl(r.km) + ' km' : '—')}${
+        r && r.km != null && d.zrodlo_km_auto !== 'raport kierowcy' ? `<br><span class="male slaby">raport: ${liczbaPl(r.km)} km</span>` : ''}${
+        d.km_gps != null && d.zrodlo_km_auto !== 'ślad GPS' ? `<br><span class="male slaby">GPS ok. ${liczbaPl(d.km_gps)} km</span>` : ''}</td>
+      <td class="rb-nw">${r && r.paliwo_l != null ? r.paliwo_l + ' l' : ''}
+          ${r && r.paliwo_pln != null ? '<br>' + liczbaPl(r.paliwo_pln.toFixed(2)) + ' zł' : ''}</td>
+      <td class="male rb-nw">${znakUwag}${znakUwag && d.trasy && d.trasy.length ? '<br>' : ''}${
+        d.trasy && d.trasy.length ? `<a href="#" data-trasa-raport="${d.trasy[0]}">trasa</a>` : ''}</td>
+    </tr>${uwagi.length ? `<tr class="rb-pod rb-uwagi"><td colspan="10" class="male"><div class="rb-pod-tresc">${uwagi.join('<br>')}</div></td></tr>` : ''}${
+    szczegoly.length ? `<tr class="rb-pod rb-szczegoly" id="rb-szczegoly-${nr}" hidden><td colspan="10" class="male"><div class="rb-pod-tresc">${szczegoly.join('<br>')}</div></td></tr>` : ''}`;
+}
+
+/* „więcej” w wierszu raportu pracy: odsłania (i chowa) objaśnienia tego wiersza. */
+function przelaczWiecejRaportu(przycisk) {
+  const szczegoly = document.getElementById(przycisk.getAttribute('aria-controls'));
+  if (!szczegoly) return;
+  const pokaz = szczegoly.hidden;
+  szczegoly.hidden = !pokaz;
+  przycisk.setAttribute('aria-expanded', pokaz ? 'true' : 'false');
+  przycisk.textContent = pokaz ? 'mniej' : 'więcej';
 }
 
 /* Raport pracy biura (decyzje właściciela 2026-11-23). Szef Sprzedaży i Menedżer: godziny, kilometry i paliwo wszystkich
@@ -3559,49 +4092,6 @@ async function rysujPraceKierowcow(pole, param) {
   const dlugosc = Math.round((new Date(doDnia + 'T12:00:00') - new Date(od + 'T12:00:00')) / 86400000) + 1;
   const godz = h => (h == null ? '—' : godzinyMinuty(h * 60));
 
-  const wiersz = d => {
-    const r = d.raport;
-    const roznica = d.roznica_godzin;
-    return `<tr>
-      <td>${polskaData(d.data)}</td>
-      <td><b>${escHtml(d.kierowca_imie)}</b></td>
-      <td>${escHtml(d.auta.join(', ') || (r && r.pojazd_nazwa) || '')}</td>
-      <td>${d.tras ? `${d.tras} ${odmiana(d.tras, 'trasa', 'trasy', 'tras')} · ${d.punkty} ${
-        odmiana(d.punkty, 'punkt', 'punkty', 'punktów')}<br>
-        <span class="male">${ikonka('haczyk')}${d.dostarczone}${d.nieudane ? ` · ${ikonka('zamknij')}${d.nieudane}` : ''}${
-          d.otwarte ? ` · otwarte ${d.otwarte}` : ''}</span>`
-        : '<span class="slaby">brak tras</span>'}</td>
-      <td>${d.start_zlecen ? `${escHtml(d.start_zlecen)}–${escHtml(d.koniec_zlecen || '?')}<br>
-        <b>${godz(d.godziny_zlecen)}</b>
-        <span class="male slaby" style="display:block">${escHtml(d.zrodlo_godzin || '')}${
-          d.najdluzsza_przerwa_min != null ? ` · najdłuższa przerwa między zamknięciami ${
-            godzinyMinuty(d.najdluzsza_przerwa_min)}` : ''}</span>` : '—'}</td>
-      <td>${d.podzial && !d.podzial.brak && d.podzial.razem_min != null ? `<span class="male">dzień ${escHtml(d.podzial.start)}–${
-        escHtml(d.podzial.koniec)}: <b>${godzinyMinuty(d.podzial.razem_min)}</b></span><br><span class="male slaby">trasy ${
-        godzinyMinuty(d.podzial.trasy_min)} · inna praca ${godzinyMinuty(d.podzial.inna_min)} · pozostały ${
-        godzinyMinuty(d.podzial.pozostale_min)}</span><br>` : ''}${r ? `${escHtml(r.start_o || '—')}–${escHtml(r.koniec_o || '—')}<br>
-        <span class="male">przerwa ${r.przerwa_min || 0} min</span><br><b>${godz(r.godziny)}</b>`
-        : d.bez_startu ? '<span class="slaby">trasa bez startu</span>'
-        : d.w_toku ? '<span class="plakietka p-w_toku">w toku</span>'
-        : '<span class="male slaby">bez raportu kierowcy — dane z tras</span>'}</td>
-      <td>${roznica == null ? '—' : `<span style="${Math.abs(roznica) >= 1 ? 'color:var(--czerwony);font-weight:700' : ''}">${
-        roznica > 0 ? '+' : ''}${liczbaPl(roznica.toFixed(1))} h</span>`}</td>
-      <td>${d.km_auto != null ? `<b>${liczbaPl(d.km_auto)} km</b><br><span class="male slaby">${escHtml(d.zrodlo_km_auto || '')}</span>`
-        : (r && r.km != null ? liczbaPl(r.km) + ' km' : '—')}${
-        r && r.km != null && d.zrodlo_km_auto !== 'raport kierowcy' ? `<br><span class="male slaby">raport: ${liczbaPl(r.km)} km</span>` : ''}${
-        d.km_gps != null && d.zrodlo_km_auto !== 'ślad GPS' ? `<br><span class="male slaby">GPS ok. ${liczbaPl(d.km_gps)} km</span>` : ''}</td>
-      <td>${r && r.paliwo_l != null ? r.paliwo_l + ' l' : ''}
-          ${r && r.paliwo_pln != null ? '<br>' + liczbaPl(r.paliwo_pln.toFixed(2)) + ' zł' : ''}</td>
-      <td class="male">${r && r.usterki ? ('<b style="color:var(--czerwony)">' + ikonka('ostrzezenie')) + escHtml(r.usterki) + '</b><br>' : ''}
-          ${r ? escHtml(r.uwagi || '') : ''}
-          ${(d.uwagi_trasy || []).map(u => `<br><span style="color:var(--zolty)">${ikonka('ostrzezenie')}${escHtml(u.godzina)} ${
-            escHtml(u.powod_nazwa)}${u.klient_nazwa ? ' · ' + escHtml(u.klient_nazwa) : ''}${u.notatka ? ': ' + escHtml(u.notatka) : ''}</span>`).join('')}
-          ${(d.podzial && d.podzial.wpisy || []).map(x => `<br><span class="slaby">${escHtml(x.nazwa)} ${escHtml(x.od)}–${escHtml(x.do)}${
-            x.notatka ? ' · ' + escHtml(x.notatka) : ''}</span>`).join('')}
-          ${d.trasy && d.trasy.length ? `<br><a href="#" data-trasa-raport="${d.trasy[0]}">trasa</a>` : ''}</td>
-    </tr>`;
-  };
-
   pole.innerHTML = `
     <div class="pasek-narzedzi">
       <label>Od<input type="date" id="rb-od" value="${od}"></label>
@@ -3617,11 +4107,13 @@ async function rysujPraceKierowcow(pole, param) {
       <button data-eksport="dostawy">${ikonka('pobierz')}Dostawy do Excela</button>
     </div>
 
-    <div class="wstega info" style="margin-bottom:12px">Zakres: <b>${polskaData(od)} – ${polskaData(doDnia)}</b>
-      (${dlugosc} ${odmiana(dlugosc, 'dzień', 'dni', 'dni')}) · dni z pracą: ${sumy.dni || 0}.
-      Dni liczone z tras, więc widać też te, w których kierowca nie wypełnił raportu.</div>
+    <!-- T-39 (7.12): JEDNA informacja o tym, skąd jest raport (dotąd to samo mówiły trzy miejsca: wstęga zakresu,
+         wstęga „N dni nie ma raportu” i dopisek pod tabelą). Liczba dni bez raportu kierowcy stoi na kafelku. -->
+    <div class="wstega info" id="rb-info" style="margin-bottom:12px">Zakres: <b>${polskaData(od)} – ${polskaData(doDnia)}</b>
+      (${dlugosc} ${odmiana(dlugosc, 'dzień', 'dni', 'dni')}). Raport pracy tworzy się sam z każdego dnia (trasy, zamknięcia
+      punktów, ślad GPS) — także gdy kierowca nie wypełnił raportu; własny raport kierowcy ma pierwszeństwo.</div>
 
-    <div class="trzy" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
+    <div class="kafelki-liczb raport-kafelki" aria-label="Podsumowanie zakresu">
       ${kafelekZPodpisem('Dni pracy', sumy.dni || 0, `${sumy.dni_bez_raportu || 0} bez raportu kierowcy`)}
       ${kafelekZPodpisem('Godziny pracy', godz(sumy.godziny != null ? sumy.godziny : (sumy.godziny_raportow || sumy.godziny_zlecen || 0)),
         `raporty kierowców: ${godz(sumy.godziny_raportow || 0)} · reszta z tras`)}
@@ -3630,36 +4122,34 @@ async function rysujPraceKierowcow(pole, param) {
       ${kafelekZPodpisem('Dostawy', sumy.dostarczone || 0, `${sumy.nieudane || 0} nieudanych`)}
     </div>
 
-    ${sumy.dni_bez_raportu ? `<div class="wstega info" style="margin-top:12px">
-      ${sumy.dni_bez_raportu} ${odmiana(sumy.dni_bez_raportu, 'dzień nie ma', 'dni nie mają', 'dni nie ma')}
-      raportu kierowcy — raport powstaje sam: godziny z tras i zamknięć punktów, kilometry z GPS albo z szacunku tras.
-      ${odrzucone.length ? `<br>W „Odrzuconych” leży ${odrzucone.length} ${
+    ${sumy.dni_bez_raportu && odrzucone.length ? `<div class="wstega info" id="rb-odrzucone-info" style="margin:0 0 12px">
+      W „Odrzuconych” leży ${odrzucone.length} ${
         odmiana(odrzucone.length, 'raport', 'raporty', 'raportów')} z tego zakresu (telefon go wysłał, ale
         program go nie przyjął): ${odrzucone.slice(0, 5).map(o => escHtml(`${polskaData(o.data)} ${o.kierowca}${
           o.powod ? ' — ' + o.powod : ''}`)).join('; ')}.
-        <button class="maly" id="rb-odrzucone">Otwórz „Odrzucone”</button>` : ''}</div>` : ''}
+        <button class="maly" id="rb-odrzucone">Otwórz „Odrzucone”</button></div>` : ''}
 
     <div id="rb-braki"></div>
 
     <div class="karta" style="margin-top:16px">
       <div class="tabela-przewijana">
-        <table>
+        <table class="raport-pracy">
           <thead><tr>
             <th>Dzień</th><th>Kierowca</th><th>Auto</th><th>Trasy</th><th>Godziny wg tras</th>
             <th>Raport kierowcy</th><th>Różnica</th><th>km</th><th>Paliwo</th><th>Usterki / uwagi</th>
           </tr></thead>
-          <tbody>${dni.length ? dni.map(wiersz).join('')
+          <tbody>${dni.length ? dni.map(wierszRaportuPracy).join('')
     : '<tr><td colspan="10"><div class="pusto">W tym okresie nie ma ani tras, ani raportów.</div></td></tr>'}
           </tbody>
         </table>
       </div>
     </div>
 
-    <div class="male slaby">Raport pracy tworzy się sam z każdego dnia (trasy, zamknięcia punktów, ślad GPS); jeśli kierowca
-      wypełni własny raport, jego godziny i kilometry mają pierwszeństwo. Różnica to rozpiętość dnia z raportu
+    <div class="male slaby" id="rb-legenda">Różnica to rozpiętość dnia z raportu
       (od startu do końca, bez odejmowania przerwy) minus rozpiętość z tras (start trasy do końca trasy albo
       ostatniego zamknięcia punktu). Kilometry z GPS są liczone ze śladu w linii prostej, więc wychodzą nieco niższe
       niż z licznika; ślad starszy niż ${wynik.retencja_gps_dni || 30} dni program kasuje.</div>`;
+  pole.querySelectorAll('[data-rb-wiecej]').forEach(b => b.onclick = () => przelaczWiecejRaportu(b));
 
   pole.querySelectorAll('[data-eksport]').forEach(przycisk =>
     przycisk.onclick = () => pobierzCsv(przycisk.dataset.eksport, od, doDnia, kierowcaId));
@@ -3895,7 +4385,7 @@ function kartaKontKierowcow(ustawienia, konta) {
           ${x.aktywny && x.haslo_do_zmiany
             ? '<br><span class="male slaby">hasło startowe — ustawi przy pierwszym logowaniu</span>' : ''}</td>
         <td>${escHtml(x.login)}</td><td>${escHtml(x.telefon || '')}</td>
-        <td>${x.mozna_zmienic && mozna ? `<button class="maly" data-kierowca-konto="${x.id}">${ikonka('edytuj')}Zmień</button>` : ''}</td>
+        <td class="kol-akcji">${x.mozna_zmienic && mozna ? `<button class="maly" data-kierowca-konto="${x.id}">${ikonka('edytuj')}Zmień</button>` : ''}</td>
       </tr>`).join('') || '<tr><td colspan="4" class="slaby">Nie ma jeszcze kierowców.</td></tr>'}</tbody>
     </table></div></div>`;
 }
@@ -4079,7 +4569,7 @@ async function rysujUstawieniaAdmina(pole, param, zakladka) {
             ? znacznikFlotexu(b.flotex) + powodyFlotexu(b.flotex)
             : '<span class="male slaby">nie ma w GK Flota</span>'}</td>` : ''}
           <td class="male">${escHtml(b.uwagi || '')}</td>
-          <td><button class="maly" data-bus="${b.id}">${ikonka('edytuj')}Zmień</button></td>
+          <td class="kol-akcji"><button class="maly" data-bus="${b.id}">${ikonka('edytuj')}Zmień</button></td>
         </tr>`).join('') : '<tr><td colspan="5"><div class="pusto">Nie ma jeszcze aut.</div></td></tr>'}</tbody>
       </table></div>
     </div>
@@ -4091,8 +4581,7 @@ async function rysujUstawieniaAdmina(pole, param, zakladka) {
         tu zaglądać — program sam pokaże wstęgę, gdy coś stąd wymaga uwagi.</p>
 
     ${zwin('Ślad GPS i przechowywanie danych', '', `
-      <p class="male slaby">Położenie kierowcy to dana osobowa. Program kasuje stare punkty sam,
-         a kierowca sam włącza i wyłącza udostępnianie w swoim telefonie.</p>
+      <p class="male slaby">Położenie kierowcy to dana osobowa. Program kasuje stare punkty sam.</p>
       <div class="dwie">
         <label>Trzymaj ślad GPS przez (dni)
           <input type="number" id="u-retencja" min="1" max="730"
@@ -4447,7 +4936,7 @@ function kartaKontAdmina(ustawienia, u) {
             <td data-etykieta="Rola">${escHtml(nazwaRoliKonta(x))}${x.baza_nazwa
                   ? `<br><span class="male slaby">${ikonka('fabryka')}${escHtml(x.baza_nazwa)}</span>` : ''}</td>
             <td data-etykieta="Telefon">${escHtml(x.telefon || '')}</td>
-            <td><div class="przyciski"><button class="maly" data-konto="${x.id}">${ikonka('edytuj')}Zmień</button>
+            <td class="kol-akcji"><div class="przyciski"><button class="maly" data-konto="${x.id}">${ikonka('edytuj')}Zmień</button>
               ${(x.z_internetu || {}).blokada
                 ? `<button class="maly glowny" data-odblokuj="${x.id}">Odblokuj</button>` : ''}</div></td>
           </tr>`).join('')}</tbody>
@@ -4918,7 +5407,7 @@ function kartaKopii(u) {
    dawna zakładka Administracja → „Dane i czyszczenie” zniknęła. Serwer bez zmian: /api/czyszczenie-tras z progiem „admin”. */
 function przyciskCzyszczeniaTras() {
   return jestAdministratorem()
-    ? `<button id="t-czyszczenie" title="Usuń wybrane trasy na stałe (tylko Szef Sprzedaży i Menedżer)">${ikonka('czyszczenie')}Czyszczenie</button>`
+    ? `<button type="button" id="t-czyszczenie" title="Usuń wybrane trasy na stałe (tylko Szef Sprzedaży i Menedżer)">${ikonka('czyszczenie')}Czyszczenie</button>`
     : '';
 }
 
@@ -5030,7 +5519,7 @@ function kartaTunelu(u) {
       bez stałego IP i bez otwierania portów w routerze.</p>
 
     ${tunel.adres ? `<div class="wstega info">
-        Adres dla kierowców:<br><b style="font-size:15px;word-break:break-all">${escHtml(tunel.adres)}</b>
+        Adres dla kierowców:<br><b style="font-size:var(--pismo-16);word-break:break-all">${escHtml(tunel.adres)}</b>
         <button class="maly" id="u-kopiuj-adres" style="margin-top:8px">Kopiuj adres</button>
       </div>` : ''}
     ${tunel.blad ? `<div class="wstega uwaga">${escHtml(tunel.blad)}</div>` : ''}
@@ -5114,7 +5603,7 @@ function kartaPages(u) {
 
     ${p.adres ? `<div class="wstega info">Adres dla telefonów publikuje Panel Zarządczy GK:<br>
         <a href="${escHtml(p.adres)}" target="_blank" rel="noopener"
-           style="font-size:15px;word-break:break-all"><b>${escHtml(p.adres)}</b></a></div>` : ''}
+           style="font-size:var(--pismo-16);word-break:break-all"><b>${escHtml(p.adres)}</b></a></div>` : ''}
 
     ${!p.lokalne ? `<div class="wstega uwaga">Ta kopia programu nie zgłasza adresu Panelowi Zarządczemu GK (kopia
         testowa albo druga kopia na innym porcie).</div>` : ''}
@@ -5172,8 +5661,6 @@ function kartaIkol(u) {
       co przy złym haśle. Dlatego łatwo wziąć to za pomyłkę w loginie.
       <b>Nie musicie wykupywać jej dla wszystkich aut</b> — wystarczy dla tych,
       które faktycznie wożą dostawy.</p>
-    <p class="male slaby">Póki tego nie ma, położenie aut i tak działa —
-      bezpłatnie, z telefonu kierowcy (ekran „Moja trasa” → „Udostępniaj położenie”).</p>
 
     <label class="plaska"><input type="checkbox" id="u-ikol-wlaczony" ${wlaczony ? 'checked' : ''}>
       <b>Pobieraj pozycje z IKOL-a</b></label>
@@ -5208,7 +5695,7 @@ function kartaIkol(u) {
           <td>${escHtml(l.pojazd_nazwa || '—')}</td>
           <td>${escHtml(l.kierowca_imie || (l.pojazd_nazwa ? 'wg trasy na dziś' : '—'))}</td>
           <td class="male">${escHtml(l.ostatnio_o || 'jeszcze nic')}</td>
-          <td><button class="maly" data-lokalizator="${escHtml(l.klucz)}">Przypisz</button></td>
+          <td class="kol-akcji"><button class="maly" data-lokalizator="${escHtml(l.klucz)}">Przypisz</button></td>
         </tr>`).join('')}</tbody>
       </table></div>` : ''}
 
@@ -5709,7 +6196,7 @@ async function oknoLinkuDoMap(trasaId, tylkoOtwarte) {
           <div class="przyciski" style="margin-top:8px">
             <a class="maly glowny" href="${escHtml(c.adres)}" target="_blank" rel="noopener"
                style="padding:6px 12px;border-radius:8px;background:var(--granat);color:var(--na-marce);
-                      text-decoration:none;font-weight:600;font-size:13px;display:inline-block">
+                      text-decoration:none;font-weight:600;font-size:var(--pismo-13);display:inline-block">
                Otwórz w Google Maps</a>
             <button class="maly" data-kopiuj="${i}">Kopiuj odnośnik</button>
           </div>

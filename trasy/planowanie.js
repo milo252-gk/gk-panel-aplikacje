@@ -50,8 +50,8 @@ async function rysujTerminowoscPlanowania(pole) {
       <div class="filtry-listy">
         <div class="filtry-pasek" role="group" aria-label="Filtry i sortowanie">
           <label>Sortowanie osób
-            <select id="pl-sort">
-              <option value="domyslnie">Domyślnie (najwięcej tras)</option>
+            <select id="pl-sort" title="Domyślnie: najwięcej tras">
+              <option value="domyslnie">Domyślnie</option>
               <option value="najslabszy">Najniższy % w terminie</option>
               <option value="pozno">Najwięcej późnych</option>
               <option value="imie">Imię A–Z</option>

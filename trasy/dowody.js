@@ -48,6 +48,8 @@ async function oknoZalacznikow(przystanekId, tytul) {
   // Zdjęcia z rampy to osobny dowód — na co bus był ładowany, a nie co
   // klient odebrał. Przy sporze „przywieźliście nie to" liczy się właśnie ono.
   const zaladunek = zalaczniki.filter(z => z.typ === 'zaladunek');
+  // „Do zabrania dodatkowo” (7.12) to zdjęcie od BIURA, nie dowód kierowcy — osobna sekcja na końcu, z podpisem skąd jest.
+  const doZabrania = zalaczniki.filter(z => z.typ === 'do_zabrania');
 
   okno({
     tytul: 'Dowód dostawy — ' + (tytul || ''),
@@ -67,6 +69,11 @@ async function oknoZalacznikow(przystanekId, tytul) {
         <div class="galeria">${zdjecia.map(z => `
           <a class="dowod" href="${adresPliku(z.plik, token)}" target="_blank" rel="noopener">
             <img src="${adresPliku(z.plik, token)}" alt="zdjęcie" loading="lazy">
+          </a>`).join('')}</div>` : ''}
+      ${doZabrania.length ? `<h3 style="margin-top:16px">Do zabrania dodatkowo — od biura (${doZabrania.length})</h3>
+        <div class="galeria">${doZabrania.map(z => `
+          <a class="dowod" href="${escHtml(adresPliku(z.plik, token))}" target="_blank" rel="noopener">
+            <img src="${escHtml(adresPliku(z.plik, token))}" alt="do zabrania" loading="lazy">
           </a>`).join('')}</div>` : ''}
       <p class="male slaby" style="margin-top:14px">Dotknij, żeby powiększyć.
         Pliki leżą też w folderze <code>pliki/</code> obok programu.</p>`,
@@ -264,12 +271,35 @@ function statusDostawySzukaj(status) {
   return w ? (w[0] ? ikonka(w[0]) : '') + w[1] : escHtml(status);
 }
 
+/* Wybór właściciela 7.12 (T-08): dlaczego dostawa jest w wynikach, gdy frazy nie widać w wierszu. Serwer szuka także po tym,
+   kto odebrał, po towarze, nazwie trasy i notatce kierowcy — wiersz pokazuje tylko klienta, dokument i kierowcę, więc
+   dostawa innego klienta wyglądała na pomyłkę. Liczone w przeglądarce z pól, które odpowiedź już ma (notatki w niej nie ma,
+   stąd ogólne „pasuje w notatce”, gdy żadne inne pole nie zawiera frazy). Zwraca [podpis, wartość] albo null. */
+function powodTrafienia(h, fraza) {
+  const f = String(fraza || '').trim().toLowerCase();
+  if (f.length < 2) return null;
+  const ma = x => String(x || '').toLowerCase().includes(f);
+  const czysty = x => String(x || '').toUpperCase().replace(/[^0-9A-ZĄĆĘŁŃÓŚŹŻ]/g, '');
+  if (ma(h.klient_nazwa) || ma(h.dokument) || ma(h.kierowca_imie)) return null;      // to widać w wierszu
+  if (czysty(fraza).length >= 4 && czysty(h.dokument).includes(czysty(fraza))) return null;   // numer zapisany inaczej
+  if (ma(h.odebral)) return ['odebrał', h.odebral];
+  if (ma(h.towar)) return ['towar', h.towar];
+  if (ma(h.trasa_nazwa)) return ['trasa', h.trasa_nazwa];
+  return ['pasuje w notatce', ''];
+}
+
 function htmlWynikowSzukania(d) {
   const trasy = d.trasy || [], dostawy = d.dostawy || [], klienci = d.klienci || [];
   if (!trasy.length && !dostawy.length && !klienci.length) return '<div class="pusto">Nic nie znalazłem.</div>';
-  const wiersz = (atrybut, glowny, reszta) =>
+  const trafienie = h => {
+    const p = powodTrafienia(h, d.q);
+    if (!p) return '';
+    const wartosc = String(p[1] || ''), krotka = wartosc.length > 70 ? wartosc.slice(0, 69) + '…' : wartosc;
+    return `<span class="male trafienie">${escHtml(p[0])}${krotka ? ': <b>' + escHtml(krotka) + '</b>' : ''}</span>`;
+  };
+  const wiersz = (atrybut, glowny, reszta, dopisek) =>
     `<button type="button" class="wynik-szukania" ${atrybut}><b>${escHtml(glowny)}</b>`
-    + `<span class="male slaby">${reszta}</span></button>`;
+    + `<span class="male slaby">${reszta}</span>${dopisek || ''}</button>`;
   const czesci = [];
   if (trasy.length) czesci.push('<div class="wyniki-grupa">Trasy</div>' + trasy.map(t => wiersz(
     `data-wynik-trasa="${t.id}"`, t.nazwa || ('Trasa ' + polskaData(t.data)),
@@ -279,7 +309,8 @@ function htmlWynikowSzukania(d) {
     `data-wynik-trasa="${h.trasa}"`, h.klient_nazwa,
     [h.dokument ? escHtml(h.dokument) : '', polskaData(h.data), statusDostawySzukaj(h.status),
       h.kierowca_imie ? escHtml(h.kierowca_imie) : '',
-      h.status === 'oczekuje' && h.kolejnosc ? h.kolejnosc + '. z ' + (h.punktow_trasy || '?') : ''].filter(Boolean).join(' · '))).join(''));
+      h.status === 'oczekuje' && h.kolejnosc ? h.kolejnosc + '. z ' + (h.punktow_trasy || '?') : ''].filter(Boolean).join(' · '),
+    trafienie(h))).join(''));
   if (klienci.length) czesci.push('<div class="wyniki-grupa">Klienci</div>' + klienci.map(c => wiersz(
     `data-wynik-klient="${escHtml(c.nazwa)}"`, c.nazwa, escHtml(c.miasto || ''))).join(''));
   return czesci.join('');
