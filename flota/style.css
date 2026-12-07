@@ -17,7 +17,7 @@
 
 :root{
   color-scheme:light;
-  --wersja-arkusza:'flotex-701be607f46d';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
+  --wersja-arkusza:'flotex-b5698ab4d706';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
 
   /* ---- A) BARWY MARKI -------------------------------------------------
      Wzięte wprost z firmowych znaków — próbkowane z plików logo, nie dobrane
@@ -73,6 +73,7 @@
   --granat-tekst:var(--grafit);
   --granat-jasny:var(--grafit-jasny);
   --akcent:var(--pomarancz-ciemny);
+  --akcent-tekst:#9A5B0E;     /* ATRAMENT akcentu (jak GK Trasy i hala.css): linki i przyciski tekstowe — sam --akcent ma 3,3:1 */
 
   /* ---- B) STANY ------------------------------------------------------- */
   --zielony:#1d7a45; --zielony-tlo:#e4f4ea;
@@ -148,6 +149,7 @@
   --granat-tekst:#DAD8D5;     /* ATRAMENT: 11,57:1 na stronie, 9,00:1 w oknie */
   --granat-jasny:#C2C9D2;
   --akcent:#E0922E;           /* pomarańcz GK wprost — na ciemnym nie trzeba go przygaszać */
+  --akcent-tekst:#E0922E;     /* = --akcent: na ciemnych kartach sam akcent ma ponad 6:1 */
 
   --zielony:#4CC47D; --zielony-tlo:#1E3A26;
   --czerwony:#F0757C; --czerwony-tlo:#43242A;
@@ -173,7 +175,7 @@ body{
 .ukryty{display:none !important}
 h1,h2,h3{margin:0 0 10px; line-height:1.25}
 h2{font-size:19px} h3{font-size:16px}
-a{color:var(--akcent)}
+a{color:var(--akcent-tekst)}
 
 /* ------------------------------------------------------------ formanty */
 input,select,textarea{
@@ -218,7 +220,7 @@ button.zielony{background:var(--zielony); border-color:var(--zielony); color:var
 button.czerwony{background:var(--czerwony); border-color:var(--czerwony); color:var(--na-barwie)}
 button.duzy{width:100%; min-height:54px; font-size:16px; margin-top:6px}
 button.maly{min-height:var(--dotyk-maly); padding:5px 10px; font-size:13px; border-radius:8px}
-button.tekstowy{border:0; background:none; color:var(--akcent); padding:6px 4px; min-height:36px}
+button.tekstowy{border:0; background:none; color:var(--akcent-tekst); padding:6px 4px; min-height:36px}
 button.ikona-btn{border:0; background:none; font-size:19px; padding:0 10px; line-height:1;
                  min-height:44px; min-width:44px; display:inline-flex; align-items:center;
                  justify-content:center}
@@ -332,7 +334,7 @@ button.ikona-btn{border:0; background:none; font-size:19px; padding:0 10px; line
 .szukaj-wynik:hover,.szukaj-wynik:focus-visible{background:var(--tlo-neutralne)}
 .szukaj-wynik b{display:block}
 .szukaj-wynik span{display:block; font-size:13px; color:var(--tekst-slaby)}
-.szukaj-wiecej{display:block; width:100%; text-align:left; border:0; background:none; color:var(--akcent);
+.szukaj-wiecej{display:block; width:100%; text-align:left; border:0; background:none; color:var(--akcent-tekst);
                font:inherit; font-size:13px; font-weight:600; padding:6px 8px; border-radius:8px; cursor:pointer;
                min-height:var(--dotyk, 44px)}
 .szukaj-wiecej:hover,.szukaj-wiecej:focus-visible{background:var(--tlo-neutralne)}
@@ -447,6 +449,14 @@ main{padding:16px; max-width:1180px; margin:0 auto;
 .pasek-polaczenia.offline{background:var(--grafit)}
 .pasek-polaczenia.odrzucone,.pasek-polaczenia.brak-serwera{background:var(--strefa)}
 .pasek-polaczenia[hidden]{display:none}
+/* T-54 (właściciel 2026-12-07, jak GK Trasy): pasek „Brak sieci” / „Tryb bez połączenia” — tło ostrzeżenia z ciemnym tekstem, kreską
+   i znakiem ostrzeżenia; wcześniej grafit jak nagłówek i pasek wyglądał na jego część. Reguły 1:1 z Logistyka/GK Trasy/_zrodlo/web/style.css.
+   Stany „Wysyłanie”, „Brak połączenia z serwerem” i „Nie wysłane” bez zmian. */
+.pasek-polaczenia.offline{min-height:36px; padding:2px 12px; background:var(--zolty-tlo); color:var(--tekst);
+  border-bottom:2px solid var(--zolty); font-size:14px; font-weight:700; line-height:1.2}
+.pasek-polaczenia.offline:not([hidden]){display:flex; align-items:center; justify-content:center; gap:8px}
+.pasek-polaczenia.offline .ik{flex:none; margin-right:0}
+.pasek-polaczenia.offline .ik svg{width:20px; height:20px}
 /* D65: „📱 Kody QR aplikacji” w Moim koncie i okno z kodami (hala: .hala-aplikacja). */
 .konto-aplikacje{width:100%; font-weight:700}
 .kody-aplikacji{display:grid; gap:12px}
@@ -1112,29 +1122,14 @@ a.chip{display:inline-flex; align-items:center; text-decoration:none}
 /* Lista przeglądów: braki zdjęć na wierzchu, żeby biuro oceniało bez otwierania karty (jak „Do odbioru” w Panelu). */
 .pozycja .dopisek.brak-kadrow{color:var(--czerwony); font-weight:600}
 
-/* Pasek „Dźwięk wyłączony — włącz” (wspólny wzór, STYL-GK §6a/§8): znika, gdy dźwięk działa (app.js → odswiezBanerDzwieku).
-   Od 5.12 (właściciel) dokładnie wzór Panelu (.baner-dzwieku w hala.css) i GK Trasy: pas na całą szerokość, przyklejony pod
-   nagłówkiem, ciemny tekst na tle ostrzeżenia z żółtą kreską 2 px u dołu, najwyżej 40 px, żółty przycisk „Włącz”.
-   Dotknięcie w dowolnym miejscu pasa też włącza dźwięk. */
-.baner-dzwieku{position:sticky; top:calc(var(--gora-wys) + env(safe-area-inset-top)); z-index:1038; display:flex;
-  box-sizing:border-box; align-items:center; justify-content:center; gap:10px; width:100%; min-height:36px; max-height:40px;
-  padding:2px 12px; overflow:visible; background:var(--zolty-tlo); color:var(--tekst); border-bottom:2px solid var(--zolty);
-  text-align:center; font-size:14px; font-weight:700; line-height:1.2; cursor:pointer}
-.baner-dzwieku .ik{margin-right:0; flex:none; color:var(--zolty)}
-.baner-dzwieku .ik svg{width:20px; height:20px; display:block}
-.baner-dzwieku .baner-tekst{min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
-.baner-dzwieku button{flex:none; display:inline-flex; align-items:center; min-height:30px; padding:0 14px; border-radius:10px;
-  border:1px solid var(--zolty); background:var(--zolty); color:var(--na-barwie); font:inherit; font-size:13px; font-weight:800;
-  position:relative; cursor:pointer}
-/* Cel dotyku 44 px bez zmiany wysokości pasa (audyt dostępności 2026-11-24, jak Panel i Trasy: -8 px … +14 px).
-   Nagłówek (.gora, z-index 1040) leży wyżej, więc jego przyciski zostają klikalne. */
-.baner-dzwieku button::after{content:''; position:absolute; inset:-8px -6px -14px}
-.baner-dzwieku[hidden]{display:none}
+/* R-5 (właściciel 2026-12-07): paska „Dźwięk wyłączony” (.baner-dzwieku) już nie ma — stan dźwięku mówi dzwonek #btn-dzwonek
+   w nagłówku (app.js → odswiezBanerDzwieku). Ikona jak pozostałe w nagłówku (22 px, bez odstępu). */
+#btn-dzwonek .ik{margin:0}
 
 
 /* GK-REAKCJE-START — reakcje (wspolne/klient/reakcje.js, STYL-GK §6b; D77, nowy wygląd 2026-11-19). Ten blok jest kopiowany 1:1 do
    style.css GK Trasy i GK Flota (pilnuje .github/spojnosc.py) — zmieniaj go tylko tutaj.
-   Pięć półpłaskich buziek rysowanych linią jak ikony GK; kolory WYŁĄCZNIE z tokenów (--reakcja-*, pochodne tokenów znaczenia —
+   Półpłaskie buźki rysowane linią jak ikony GK i jedna „Do poprawy” z ikoną (R-1 cz. 2); kolory WYŁĄCZNIE z tokenów (--reakcja-*, pochodne tokenów znaczenia —
    ciemny motyw przełącza się sam). Nakładka na środku ekranu NIE blokuje pracy (pointer-events tylko na rysunku — dotknięcie
    albo Esc zamyka). Ruch: wejście 320 ms cubic-bezier(.2,.9,.3,1.25), wyjście 240 ms, drżenie ±3 px ×3 przy złych; prefers-reduced-motion —
    sam zanik 150 ms bez ruchu i migania. */
@@ -1174,6 +1169,14 @@ a.chip{display:inline-flex; align-items:center; text-decoration:none}
 .hala-reakcja-zla svg { animation: hala-reakcja-drzyj .09s linear .4s 3; }
 .hala-reakcja-zla .r-rumieniec { opacity: 0; animation: hala-reakcja-rumieniec .4s ease-in .3s forwards; }
 .hala-reakcja-wkoncu .r-zrenice { animation: hala-reakcja-oczy .9s ease-in-out .3s both; }
+/* R-1 cz. 2 (2026-12-07): jedna negatywna reakcja „Do poprawy” — ikona liniowa `edytuj` (gk-ikony.js, siatka 24 ×2 → kreska 2,25×2 = 4,5
+   jak rysy buziek) i krótki powód „Co poprawić?” pod podpisem; z powodem nakładka zostaje dłużej (wyjście od 3,95 s, reakcje.js 4,4 s). */
+.hala-reakcja .r-ikona { fill: none; stroke: var(--reakcja-linia); stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; }
+.hala-reakcja-powod { max-width: min(320px, calc(100vw - 32px)); box-sizing: border-box; font-size: 14px; font-weight: 400; line-height: 1.35;
+  color: var(--tekst); background: var(--karta); padding: 8px 12px; border-radius: 12px; border: 1px solid var(--ramka); box-shadow: var(--cien);
+  text-align: center; overflow-wrap: anywhere; animation: hala-reakcja-tekst-wejscie .32s ease-out .12s both; }
+.hala-reakcja-powod b { font-weight: 700; }
+.hala-reakcja-z-powodem .hala-reakcja-figura { animation-delay: 0s, 3.95s; }
 @keyframes hala-reakcja-wejscie { from { opacity: 0; transform: translateY(16px) scale(.6); } to { opacity: 1; transform: none; } }
 @keyframes hala-reakcja-wyjscie { to { opacity: 0; transform: scale(.92); } }
 @keyframes hala-reakcja-tekst-wejscie { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
@@ -1186,7 +1189,8 @@ a.chip{display:inline-flex; align-items:center; text-decoration:none}
 @keyframes hala-reakcja-zanik-wyjscie { from { opacity: 1; } to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
   .hala-reakcja-figura { animation: hala-reakcja-zanik-wejscie .15s ease-out both, hala-reakcja-zanik-wyjscie .15s ease-in 1.7s forwards; }
-  .hala-reakcja svg, .hala-reakcja svg *, .hala-reakcja-tekst { animation: none !important; }
+  .hala-reakcja svg, .hala-reakcja svg *, .hala-reakcja-tekst, .hala-reakcja-powod { animation: none !important; }
+  .hala-reakcja-z-powodem .hala-reakcja-figura { animation-delay: 0s, 4.2s; }
   .hala-reakcja-zla .r-rumieniec { opacity: .55; }
 }
 /* GK-REAKCJE-KONIEC */
@@ -1239,3 +1243,6 @@ a.chip{display:inline-flex; align-items:center; text-decoration:none}
 .role-tabela .role-grupa th{background:var(--tlo); text-align:left; font-size:12px}
 .role-tabela .rola-uwaga{display:block; font-size:12px; font-weight:400; color:var(--tekst-slaby); line-height:1.2}
 .role-opisy dt.moja-rola{color:var(--granat-tekst)}
+/* FL-akcent (7.12): karta logowania zostaje biała w obu motywach (blok wspólny z GK Trasy — bez zmian w nim),
+   więc atrament akcentu też musi tam zostać ciemny. Ta sama reguła co w GK Trasy. */
+.karta-logowania{--akcent-tekst:#9A5B0E}

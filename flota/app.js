@@ -6,7 +6,7 @@
    API, sprobuj). Pliki ekranow nic wlasnego w tych sprawach nie robia.
    Instrukcja "jak dodac ekran" stoi na samym koncu pliku.                   */
 
-const WERSJA_SKRYPTU = 'flotex-701be607f46d';   // stempluje zbuduj.py
+const WERSJA_SKRYPTU = 'flotex-b5698ab4d706';   // stempluje zbuduj.py
 
 /* localStorage tylko przez te trzy funkcje.
 
@@ -284,19 +284,49 @@ if (window.HalaReakcje) window.HalaReakcje.ustawPamiec({
   zapisz(o) { pamietaj('reakcje', JSON.stringify(o)); },
 });
 
-/* Pasek „Dźwięk wyłączony — włącz” pod nagłówkiem: tylko przy wyłączonym dźwięku tego urządzenia i tylko po zalogowaniu.
-   „Włącz” albo dotknięcie w dowolnym miejscu pasa (jak w Panelu i GK Trasy — klik w przycisk też wpada tutaj) włącza dźwięk
-   (ten sam klucz co przełącznik w Moim koncie), odblokowuje go w przeglądarce i pasek znika. */
+/* R-5 (decyzja właściciela 2026-12-07): paska „Dźwięk wyłączony — Włącz” już nie ma — stan dźwięku mówi dzwonek #btn-dzwonek
+   w nagłówku (jak GK Trasy, Panel i aplikacje hali): dzwoniący (`dzwonek-dzwoni`) = dźwięk włączony i przeglądarka go wpuszcza;
+   zwykły (`alerty`) = wyłączony w Moim koncie albo przeglądarka czeka na pierwsze dotknięcie (wtedy sam zmienia się na dzwoniący).
+   Klik przełącza to, co widać — ten sam klucz 'dzwiek' co przełącznik w Moim koncie. Nazwa funkcji została (wołają ją inne miejsca). */
+let zegarDzwonka = 0;
 function odswiezBanerDzwieku() {
-  const el = document.getElementById('baner-dzwieku');
-  if (!el) return;
-  el.hidden = !stan.uz || Dzwiek.wlaczony();
-  if (!el.onclick) el.onclick = () => {
-    Dzwiek.ustaw(true);
-    try { window.GKDzwieki && window.GKDzwieki.odblokuj(); } catch (e) { /* bez dźwięku w tej przeglądarce */ }
-    odswiezBanerDzwieku();
-    Dzwiek.zagraj('info');
-  };
+  const b = document.getElementById('btn-dzwonek');
+  if (!b) return;
+  if (!b.onclick) {
+    let przyDotknieciu = null;
+    // Stan z chwili dotknięcia: to samo dotknięcie odblokowuje dźwięk w całej stronie (gk-dzwieki.js) i dzwonek zdążyłby zmienić się
+    // na dzwoniący przed „click”, a klik od razu by go wyłączył.
+    b.onpointerdown = () => { przyDotknieciu = b.dataset.stan; };
+    b.onclick = () => {
+      const widac = przyDotknieciu || b.dataset.stan;
+      przyDotknieciu = null;
+      if (widac === 'dzwoni') Dzwiek.ustaw(false);
+      else {
+        Dzwiek.ustaw(true);
+        try { window.GKDzwieki && window.GKDzwieki.odblokuj(); } catch (e) { /* bez dźwięku w tej przeglądarce */ }
+        Dzwiek.zagraj('info');
+      }
+      const przelacz = document.getElementById('btn-dzwiek');
+      if (przelacz) { przelacz.innerHTML = napisDzwieku(); przelacz.setAttribute('aria-pressed', String(Dzwiek.wlaczony())); }
+      odswiezBanerDzwieku();
+      setTimeout(odswiezBanerDzwieku, 200);
+    };
+    for (const zd of ['pointerup', 'keyup']) document.addEventListener(zd, () => setTimeout(odswiezBanerDzwieku, 200), { passive: true });
+    if (!zegarDzwonka) zegarDzwonka = setInterval(odswiezBanerDzwieku, 2000);
+  }
+  const g = window.GKDzwieki;
+  const powod = !Dzwiek.wlaczony() ? 'wylaczony' : (g && typeof g.gotowy === 'function' && !g.gotowy() ? 'czeka' : '');
+  const stanD = powod ? 'cicho' : 'dzwoni';
+  if (b.dataset.powod === powod && b.dataset.stan === stanD) return;
+  if (b.dataset.stan !== stanD) b.innerHTML = ikonka(stanD === 'dzwoni' ? 'dzwonek-dzwoni' : 'alerty', 22);
+  b.dataset.stan = stanD;
+  b.dataset.powod = powod;
+  const dotyk = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+  const gest = dotyk ? 'dotknij' : 'kliknij';
+  b.title = stanD === 'dzwoni' ? `Dźwięk włączony — ${gest}, aby wyłączyć`
+    : (powod === 'czeka' ? `Dźwięk jeszcze nie działa — ${gest}, aby włączyć` : `Dźwięk wyłączony — ${gest}, aby włączyć`);
+  b.setAttribute('aria-label', b.title);
+  b.setAttribute('aria-pressed', String(stanD === 'dzwoni'));
 }
 
 /* LICZNIK, nie flaga. Wysyłka zdjęć i odświeżenie listy potrafią chodzić
@@ -2706,7 +2736,10 @@ function odswiezPasekPolaczenia() {
     odrzucone: stan.odrzucone, komputer: naKomputerze(), serwer: !stan.bezSerwera, bezPolaczenia: !!stan.trybOffline,
     zdjecia: stan.zdjecWKolejce });
   el.className = 'pasek-polaczenia ' + p.klasa;
-  el.textContent = p.tekst;
+  // T-54 (właściciel 2026-12-07, jak GK Trasy): „Brak sieci” i „Tryb bez połączenia” (klasa offline) mają przed tekstem znak
+  // ostrzeżenia, a w style.css tło ostrzeżenia. Tekst i pozostałe stany paska bez zmian.
+  if (p.klasa === 'offline' && p.tekst) el.innerHTML = ikonka('ostrzezenie', 20) + escHtml(p.tekst);
+  else el.textContent = p.tekst;
   el.hidden = !p.tekst;
   odswiezBanerDzwieku();
 }

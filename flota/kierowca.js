@@ -54,7 +54,7 @@ EKRANY.moj = {
 /* Reakcje kierowcy na przegląd miesięczny (STYL-GK §6b, gk-reakcje.js). Tylko konto kierowcy (biuro bez nakładek),
    tylko NOWE zdarzenia: pierwsze otwarcie tej osoby w tym urządzeniu zapisuje stan zastany bez pokazywania (nikt nie dostaje
    „Brawo” za przegląd sprzed aktualizacji). Raz na zdarzenie — pamięć gk-flota.reakcje (app.js).
-     odrzucony                                  → dopracuj
+     odrzucony                                  → dopracuj („Do poprawy” z powodem odrzucenia — R-1 cz. 2)
      oddany po miesiącu, którego dotyczy        → wkoncu (zaległy przegląd wreszcie wypełniony; raz)
      zatwierdzony, bez otwartych usterek        → brawo   (na czas i bez uwag)
      zatwierdzony z otwartymi usterkami         → dobra
@@ -64,7 +64,7 @@ function reakcjaPrzegladu(auto) {
   if (!pr.id || !pr.status) return null;
   const wyk = String(pr.wykonano_o || '').slice(0, 7);          // „RRRR-MM” miesiąca oddania
   const spozniony = !!wyk && !!pr.okres && wyk > pr.okres && (pr.status === 'wykonany' || pr.status === 'zatwierdzony');
-  if (pr.status === 'odrzucony') return { klucz: `${pr.id}|odrzucony|${pr.wykonano_o || ''}`, rodzaj: 'dopracuj' };
+  if (pr.status === 'odrzucony') return { klucz: `${pr.id}|odrzucony|${pr.wykonano_o || ''}`, rodzaj: 'dopracuj', powod: pr.powod || '' };
   if (spozniony) return { klucz: `${pr.id}|spozniony`, rodzaj: 'wkoncu' };
   if (pr.status === 'zatwierdzony') {
     return { klucz: `${pr.id}|zatwierdzony`, rodzaj: (auto.usterki || []).length ? 'dobra' : 'brawo' };
@@ -86,7 +86,7 @@ function reakcjeKierowcy(auta) {
     if (pierwszy) { R.oznacz(hala, ja, nowe.map(z => z.klucz)); return; }
     const wybrane = nowe.reduce((a, b) => (WAGA_REAKCJI[b.rodzaj] > WAGA_REAKCJI[a.rodzaj] ? b : a));
     // „Raz” liczy się dopiero, gdy buzia naprawdę się pokazała (karta w tle — zdarzenie zostaje na później).
-    if (R.pokaz(wybrane.rodzaj)) R.oznacz(hala, ja, nowe.map(z => z.klucz));
+    if (R.pokaz(wybrane.rodzaj, { powod: wybrane.powod })) R.oznacz(hala, ja, nowe.map(z => z.klucz));
   } catch (e) { /* reakcja to ozdoba — nigdy nie psuje ekranu */ }
 }
 
