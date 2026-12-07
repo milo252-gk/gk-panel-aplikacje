@@ -27,17 +27,18 @@
     return `<span ${biegnie ? `data-od="${esc(Date.parse(w.czasZgloszenia))}"` : ''}>${esc(Hala.formatLicznika(w.przestojMs))}</span>`;
   }
 
+  /* Przegląd graficzny 2026-12-06: nazwa linii („Linia 1 — Wtrysk”) przenosi się cała (.nazwa-linii), a osoba („Ty” / nazwisko)
+     stoi zawsze razem z numerem i godziną (.numer-wiersz) — wcześniej raz za znacznikami, raz wiersz niżej. */
   function kartaListy(w) {
     return `<a class="karta awaria ${klasaPriorytetu(w)} ${w.moja ? 'moja' : ''} ${esc(w.status)}" href="#awaria/${encodeURIComponent(w.id)}"
       aria-label="Awaria ${esc(w.numer)}: ${esc(w.maszynaNazwa)}, ${esc(w.etykieta)}${w.aktywny ? '' : ' (zamknięta)'}">
       <div class="przestoj">${licznik(w)}<small>${w.aktywny ? 'przestój' : esc(w.etykieta)}</small></div>
-      <div class="maszyna"><b>${esc(w.maszynaNazwa)}</b> <span class="slaby">${esc(w.maszyna)}${W.wieleLinii(hala.slowniki) ? ` · ${esc(w.liniaNazwa)}` : ''}</span></div>
+      <div class="maszyna"><b>${esc(w.maszynaNazwa)}</b> <span class="slaby">${esc(w.maszyna)}${W.wieleLinii(hala.slowniki) ? ` · <span class="nazwa-linii">${esc(w.liniaNazwa)}</span>` : ''}</span></div>
       <div class="znaczniki">
         <span class="znacznik ${KLASA_STATUSU[w.status] || 'neutral'}">${esc(w.etykieta)}${w.powodWstrzymania ? ': ' + esc(w.powodWstrzymania) : ''}</span>
         ${stoi(w) ? `<span class="znacznik alarm">${esc(w.stoiNapis)}</span>` : `<span class="slaby">${esc(w.priorytetNazwa)}</span>`}
-        ${w.mechanikNazwa ? `<span>${w.moja ? '<b>Ty</b>' : esc(w.mechanikNazwa)}</span>` : ''}
         ${w.czekaMs !== null ? `<span class="slaby">${w.czekaMs >= 60000 ? `lider nie potwierdził od ${esc(Hala.formatCzasu(w.czekaMs))}` : 'czeka na lidera — przed chwilą'}</span>` : ''}
-        <span class="slaby">${esc(w.numer)} · ${esc(W.godzina(w.czasZgloszenia))}</span>
+        <span class="numer-wiersz">${w.mechanikNazwa ? `${w.moja ? '<b>Ty</b>' : esc(w.mechanikNazwa)} ` : ''}<span class="slaby">${w.mechanikNazwa ? '· ' : ''}${esc(w.numer)} · ${esc(W.godzina(w.czasZgloszenia))}</span></span>
       </div>
       ${w.opis || w.zdjec ? `<div class="opis-awarii">${w.zdjec ? `<span title="Zdjęcie ze zgłoszenia — w karcie awarii">${window.GKIkony ? `<span class="ik">${window.GKIkony.html('aparat', 16)}</span>` : ''}${w.zdjec > 1 ? ' ' + w.zdjec : ''}</span> ` : ''}${esc(w.opis)}</div>` : ''}
     </a>`;
@@ -54,13 +55,15 @@
       const aktywne = W.listaAwarii(Object.assign({ awarie: wszystkie }, k));
       const ileStoi = aktywne.filter(w => w.zatrzymuje).length;
       const zamkniete = W.ostatnioZamkniete(Object.assign({ awarie: wszystkie, dni: 2 }, k));
+      // K-H4 (2026-12-07): liczba na każdym filtrze = tyle kart pokaże lista pod tym filtrem (ta sama funkcja co lista).
+      const ile = kod => (kod === f ? lista : W.listaAwarii(Object.assign({ awarie: wszystkie, filtr: kod }, k))).length;
       el.innerHTML = `
         <div class="tytul-ekranu"><h1>Awarie</h1>
           <div class="wiersz">${ileStoi ? `<span class="znacznik alarm">Stoi: ${ileStoi}</span>` : ''}<span class="znacznik info">Aktywne: ${aktywne.length}</span></div></div>
-        <div class="wybor filtr" id="filtr-awarii">${[['wszystkie', 'Wszystkie'], ['wolne', 'Nieprzyjęte'], ['moje', 'Moje']].map(([kod, n]) =>
-          `<button type="button" data-filtr="${kod}" aria-pressed="${f === kod}">${n}</button>`).join('')}</div>
+        <div class="wybor filtr z-liczbami" id="filtr-awarii">${[['wszystkie', 'Wszystkie'], ['wolne', 'Nieprzyjęte'], ['moje', 'Moje']].map(([kod, n]) =>
+          `<button type="button" data-filtr="${kod}" aria-pressed="${f === kod}">${n} <span class="hala-filtr-ile">${ile(kod)}</span></button>`).join('')}</div>
         <div class="lista">${lista.map(kartaListy).join('') ||
-          `<p class="pusto ok">${f === 'moje' ? 'Nie masz przypisanych awarii' : f === 'wolne' ? 'Wszystkie awarie są przyjęte' : 'Brak aktywnych awarii. Nowe zgłoszenie z hali pojawi się tu samo.'}</p>`}</div>
+          `<p class="${f === 'wolne' ? 'pusto ok' : 'pusto'}">${f === 'moje' ? 'Nie masz przypisanych awarii' : f === 'wolne' ? 'Wszystkie awarie są przyjęte' : 'Brak aktywnych awarii. Nowe zgłoszenie z hali pojawi się tu samo.'}</p>`}</div>
         ${zamkniete.length ? `<details class="archiwum"><summary>Zamknięte w ostatnich 2 dniach (${zamkniete.length})</summary>
           <div class="lista">${zamkniete.map(kartaListy).join('')}</div></details>` : ''}`;
       // Zaległe zlecenia od kierownika na samej górze (wspólna karta z ../wspolne/zlecenia.js) — przed listą awarii,
@@ -124,7 +127,8 @@
     const w = W.wierszAwarii(a, k);
     // UI etap 2: jeden duży przycisk następnego kroku na wierzchu, rzadkie rzeczy pod „Więcej” (W.ukladAkcji).
     const uklad = W.ukladAkcji(W.akcjeAwarii(a, k));
-    const przycisk = x => `<button type="button" data-krok="${esc(x.typ)}" class="${x.glowny ? 'glowny' : ''} ${x.alarm ? 'alarm' : ''}${x.typ === 'awaria.naprawa_rozpoczeta' ? ' wlasny-skan' : ''}">${esc(x.tekst)}</button>`;
+    // Krok ze skanem maszyny ma ikonę skanu, jak „Skanuj maszynę i zacznij” w przeglądzie (przegląd graficzny 2026-12-06).
+    const przycisk = x => `<button type="button" data-krok="${esc(x.typ)}" class="${x.glowny ? 'glowny' : ''} ${x.alarm ? 'alarm' : ''}${x.typ === 'awaria.naprawa_rozpoczeta' ? ' wlasny-skan' : ''}">${x.typ === 'awaria.naprawa_rozpoczeta' ? UR.ik('skan', 20) : ''}${esc(x.tekst)}</button>`;
     const d = a.dane || {};
     const komentarze = d.komentarze || [];
     el.innerHTML = `

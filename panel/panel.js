@@ -637,7 +637,7 @@
           <dt>Checklista</dt><dd>${r.checklista.wszystkie !== null ? `${esc(r.checklista.zrobione)}/${esc(r.checklista.wszystkie)}, opóźnione: ${esc(r.checklista.opoznione)}, pominięte: ${esc(r.checklista.pominiete)}` : '—'}</dd>
           <dt>Awarie</dt><dd>${r.awarieLista.map(a => `${esc(a.numer)} ${esc(a.maszyna)} (${esc(Hala.formatCzasu(a.przestojMin * 60000))})`).join(', ') || 'brak'}</dd>
           <dt>Próby</dt><dd>${r.proby.liczba ? `${esc(r.proby.liczba)}, sprawdzone ${esc(r.proby.sprawdzone)}, braki ${esc(r.proby.braki)}${r.proby.proc !== null ? ` (${esc(W.procent(r.proby.proc))} %)` : ''}` : 'brak'}</dd>
-          ${r.bhp ? `<dt>BHP</dt><dd>${esc(r.bhp)} ${r.bhp === 1 ? 'zgłoszenie' : r.bhp < 5 ? 'zgłoszenia' : 'zgłoszeń'} <button type="button" class="maly" data-bhp-raport>${ik('ratunek')}Zobacz zgłoszenia BHP</button></dd>` : ''}
+          ${r.bhp ? `<dt>BHP</dt><dd>${esc(r.bhp)} ${r.bhp === 1 ? 'zgłoszenie' : r.bhp < 5 ? 'zgłoszenia' : 'zgłoszeń'} <button type="button" class="maly" data-bhp-raport>Zobacz zgłoszenia BHP</button></dd>` : ''}
           ${r.uwagi ? `<dt>Uwagi lidera</dt><dd>${esc(r.uwagi)}</dd>` : ''}
           <dt>Zamknięta</dt><dd>${esc(W.dataKrotka(r.czas))} ${esc(W.godzina(r.czas))}</dd>
         </dl>
@@ -875,7 +875,7 @@
       const naglowek = w.rodzaj !== rodzaj ? `<h3 class="szukaj-grupa">${esc(W.NAZWY_WYNIKOW[w.rodzaj])}</h3>` : '';
       rodzaj = w.rodzaj;
       const znacznik = w.rodzaj !== 'zlecenie' && w.rodzaj !== 'zapisane' ? `<span class="znacznik neutral">${w.liczba} ${w.liczba === 1 ? 'zlecenie' : 'zleceń'}</span>` : (w.znacznik ? `<span class="znacznik neutral">${esc(w.znacznik)}</span>` : '');
-      return `${naglowek}<button type="button" class="szukaj-wynik" data-n="${i}"><span class="szukaj-tekst"><b>${esc(w.tytul)}</b>${w.opis ? `<span class="slaby">${esc(w.opis)}</span>` : ''}</span>${znacznik}</button>`;
+      return `${naglowek}<button type="button" class="szukaj-wynik" data-n="${i}"><span class="szukaj-tekst"><b title="${esc(w.tytul)}">${esc(w.tytul)}</b>${w.opis ? `<span class="slaby">${esc(w.opis)}</span>` : ''}</span>${znacznik}</button>`;
     }).join('');
   }
   function otworzSzukanie() {
@@ -1130,7 +1130,7 @@
   function rysujFiltryDodatkowe(d, zlecenia) {
     const f = $('filtry-zlecen');
     const sl = d.slowniki || {};
-    const nazwyStatusow = (((hala.kontrakt || {}).obiekty || {}).zlecenie || {}).statusy || {};
+    const nazwyStatusow = W.nazwyStatusowFiltra((((hala.kontrakt || {}).obiekty || {}).zlecenie || {}).statusy);   // „Do odbioru”, „Odebrane” — jak plakietka w wierszu
     const kody = [...new Set(zlecenia.map(z => z.status).concat(filtry.status ? [filtry.status] : []))];
     const nS = '<option value="">wszystkie</option>' + kody.map(k => `<option value="${esc(k)}">${esc(nazwyStatusow[k] || k)}</option>`).join('');
     if (f.status.dataset.html !== nS) { f.status.innerHTML = nS; f.status.dataset.html = nS; }
@@ -1151,6 +1151,7 @@
     const nK = W.SORTOWANIA.map(([k, n]) => `<option value="${esc(k)}">${esc(n)}</option>`).join('');
     if (f.sort.dataset.html !== nK) { f.sort.innerHTML = nK; f.sort.dataset.html = nK; }
     f.sort.value = filtry.sort;
+    f.sort.title = W.OPIS_KOLEJNOSCI_DOMYSLNEJ;
     if (f.od.value !== filtry.od) f.od.value = filtry.od;
     if (f.doDnia.value !== filtry.doDnia) f.doDnia.value = filtry.doDnia;
     return { dzial: Object.fromEntries(((d.stale && d.stale.dzialy) || []).map(x => [x.kod, x.nazwa])),
@@ -1162,8 +1163,9 @@
   /* „N z M”, co jest aktywne i „Wyczyść filtry” — N po filtrach, M wszystkich w tej zakładce (przed filtrami wybieranymi przez osobę). */
   function rysujStanFiltrow(nazwy, n, m) {
     const aktywne = W.filtryAktywne(filtry, dzialDomyslny());
-    $('filtry-licznik').textContent = `${n} z ${m}`;
+    $('filtry-licznik').textContent = W.licznikListy(n, m, { zOkresem: wZamknietych(), okres: filtry.okres, daty: !!(filtry.od || filtry.doDnia) });
     const opis = W.opisFiltrow(filtry, nazwy);
+    stanListy = { opis, wszystkich: m };
     $('filtry-opis').textContent = opis.length ? `Aktywne: ${opis.join(' · ')}` : '';
     // Plakietka na wierzchu (też na telefonie, gdzie rząd pól się przewija): ile filtrów zawęża listę.
     $('filtry-aktywne').hidden = !aktywne || !opis.length;
@@ -1205,9 +1207,10 @@
   $('zlecenia-czysc').addEventListener('click', () => { if (Panel.widoki.czyszczenie) Panel.widoki.czyszczenie.otworz(); });
 
   /* Pusta lista „W toku” mówi też, co dalej (audyt 2026-11-09): kto może zlecać, dostaje wskazówkę o przycisku u góry. */
+  let stanListy = { opis: [], wszystkich: null };   // z rysujStanFiltrow: włączone filtry po ludzku i ile jest w zakładce przed filtrami
   function pustaListaZlecenTekst(chipy) {
     const filtryAktywne = !!(filtry.dzial || filtry.osoba || filtry.rodzaj || filtry.spoznione || filtry.status || filtry.linia || filtry.maszyna || filtry.od || filtry.doDnia);
-    const tekst = W.pustaListaZlecen(filtrZlecen, chipy, filtryAktywne);
+    const tekst = W.pustaListaZlecen(filtrZlecen, chipy, filtryAktywne, stanListy.opis, stanListy.wszystkich);
     return filtrZlecen === 'otwarte' && !filtryAktywne && mozeWyslac('zlecenie.utworzone')
       ? `${tekst}. Dodasz je przyciskiem „Nowe zlecenie”.` : tekst;
   }
@@ -1330,20 +1333,37 @@
      Wykonaj / Przekaż), obok niej najwyżej jedna najczęstsza, reszta pod „Więcej”. Uprawnienia bez zmian — każdy przycisk
      pojawia się pod tym samym warunkiem co dotąd (serwer i tak je egzekwuje). */
   const wiecejOtwarte = new Set();
+  const krokiZlecenia = status => (window.HalaZlecenia && window.HalaZlecenia.krokiStatusu ? window.HalaZlecenia.krokiStatusu(status) : '');
+  /* Okno Historia (wspólne, dzialania.js) + pasek kroków Zlecone → Przyjęte → Zrobione → Odebrane pod numerem zlecenia (R-4: paska nie ma
+     już na liście, więc jest tu). Okno otwiera się od razu (wpisy dochodzą po chwili), dlatego pasek można wstawić zaraz po wywołaniu. */
+  function pokazHistorie(id) {
+    if (!window.HalaDzialania) return;
+    const z = hala.obiekt('zlecenie', id);
+    window.HalaDzialania.historia(hala, 'zlecenie', id);
+    const okno = document.getElementById('hala-dzialania-okno');
+    const pod = okno && okno.open && okno.querySelector('.hala-okno-opis');
+    const kroki = z ? krokiZlecenia(z.status) : '';
+    if (pod && kroki && !okno.querySelector('.hala-kroki')) pod.insertAdjacentHTML('afterend', kroki);
+  }
+  /* K-P5 (wybór właściciela 2026-12-07): przyciski z napisem nie mają ikon (dotąd ikonę miały tylko „Wykonaj”, „Zmień” i „Do zapisanych”,
+     a „Odbierz”, „Zwróć”, „Historia” nie). Ikony zostają w menu, na przyciskach bez napisu i przy „Czeka na Ciebie”; szewron przy „Więcej”
+     to znak rozwijania, nie ikona czynności. */
   function akcjeZlecenia(z, { zrob, kier, stale }) {
     const p = (akcja, napis, klasa, title) => `<button type="button" class="maly${klasa ? ` ${klasa}` : ''}" data-akcja="${akcja}"${title ? ` title="${esc(title)}"` : ''}>${napis}</button>`;
     const glowne = [], obok = [], reszta = [];
-    if (zrob) glowne.push(p('wykonaj', `${ik('odtworz', 14)}Wykonaj`, 'glowny'));
+    if (zrob) glowne.push(p('wykonaj', 'Wykonaj', 'glowny'));
     const przekaz = z.dzialania.przekaz ? p('przekaz', 'Przekaż', z.doKierownika ? 'glowny' : '') : '';
     const rozdziel = z.dzialania.rozdziel ? p('rozdziel', 'Rozdziel') : '';
     if (z.doKierownika && przekaz) { glowne.push(przekaz); if (rozdziel) obok.push(rozdziel); } else reszta.push(przekaz, rozdziel);
     const edytuj = kier && z.moznaEdytowac && mozeWyslac('zlecenie.edytowane')
-      ? p('edytuj', `${ik('edytuj', 14)}Zmień`, '', 'Popraw treść, opis, pozycje, godziny — także w zapisanym zleceniu') : '';
+      ? p('edytuj', 'Zmień', '', 'Popraw treść, opis, pozycje, godziny — także w zapisanym zleceniu') : '';
     if (z.moznaZmienic) { glowne.push(p('zlec-teraz', 'Zleć teraz', 'glowny', 'Zleć od razu — dział dostanie powiadomienie')); reszta.push(p('zmien-plan', 'Zmień')); }
     if (kier && z.doZamkniecia && z.moznaOdebrac) {
       // D87: checklista oddana pozycja po pozycji — „Odbierz całą” (albo resztę, gdy część już odebrana) i „Zwróć całą”.
       const lista = z.status === 'wykonane' && z.mozeOdbieracPozycje;
-      glowne.push(p('zamknij', z.status !== 'wykonane' ? 'Zamknij' : lista ? (z.odbior && z.odbior.odebrane > 0 ? 'Odbierz resztę' : 'Odbierz całą') : 'Odbierz', 'glowny'));
+      // K-P8 (wybór właściciela 2026-12-07): przy zleceniu odrzuconym „Nie mogę” przycisk nazywa się „Zakończ zlecenie” — samo „Zamknij”
+      // brzmiało jak zamknięcie okna, a kończy zlecenie (zdarzenie to samo: zlecenie.zamkniete).
+      glowne.push(p('zamknij', z.status !== 'wykonane' ? 'Zakończ zlecenie' : lista ? (z.odbior && z.odbior.odebrane > 0 ? 'Odbierz resztę' : 'Odbierz całą') : 'Odbierz', 'glowny'));
       if (z.zwrotDozwolony !== false) obok.push(p('zwroc', lista ? 'Zwróć całą' : 'Zwróć'));
     }
     // Audyt ról 2026-11-09 (D80): „Odwołaj” tylko tam, gdzie kontrakt pozwala roli (zlecenie.anulowane — kierownik zakładu
@@ -1351,7 +1371,7 @@
     const anuluj = z.moznaAnulowac && mozeWyslac('zlecenie.anulowane') ? p('anuluj', 'Odwołaj') : '';
     // 1.44.0: Prezes zapisuje tylko zlecenia dla Kierownika zakładu (hub odrzuca inne działy).
     const zapisz = stale && !z.stale && !z.zaplanowane && (!Hala.jestPrezesem(roleJa()) || z.dzial === 'kierownik')
-      ? p('jako-stale', `${ik('zapisane')}Do zapisanych`, '', 'Zapisz, żeby zlecać je znowu (pojedynczo albo według harmonogramu)') : '';
+      ? p('jako-stale', 'Do zapisanych', '', 'Zapisz, żeby zlecać je znowu (pojedynczo albo według harmonogramu)') : '';
     // Bez czynności głównej (zlecenie czeka na dział) najczęstsze jest poprawienie treści — „Zmień” zostaje na wierzchu.
     const widoczne = glowne.concat(obok);
     // „Historia” (właściciel 2026-11-18, wzór: „Przebieg” w GK Trasy): oś zdarzeń zlecenia — kto i kiedy zlecił, przyjął, zrobił, odebrał,
@@ -1385,6 +1405,29 @@
         sz.notatka ? `<div class="poz-notatka">${ik('notatka', 14)} ${esc(sz.notatka)}</div>` : ''}${
         sz.zdjecia.length ? zdjecia(sz.zdjecia, '', [p.nazwa, z.tytul, sz.kto].filter(Boolean).join(' · ')) : ''}</div>`;
     }
+  /* P-27 (b), (c) — wydanie 2026-12-07: linia, maszyna i osoba to JEDEN element wiersza, a kropka „·” jest przyklejona twardą spacją
+     do słowa PRZED nią — przy zawijaniu zostaje na końcu linii („Linia 1 · WT-01 ·” / „Tomasz Wójcik”), nigdy na początku następnej.
+     Ikony „wymagane zdjęcie / notatka / skan” stoją w jednej grupie bez łamania i są przyklejone do ostatniego słowa — na telefonie
+     nie spadają same do osobnej linii. Sam tekst i ikony te same co dotąd (oddzielały je odstępy elementów, teraz spacje). */
+  function miejsceIWymagania(z) {
+    const czesci = [z.liniaNazwa, z.maszyna, z.kto || (z.wykonawca ? `dla: ${z.wykonawca}` : '')].filter(Boolean).map(esc);
+    const ikony = [
+      z.wymagajZdjecia ? `<span title="${z.zdjecia.length ? 'Dział dodał zdjęcie' : 'Dział musi dodać zdjęcie'}">${ik('aparat')}${z.zdjecia.length ? ik('haczyk', 14) : ''}</span>` : '',
+      z.wymagajNotatki ? `<span title="${z.notatka ? 'Dział napisał notatkę' : 'Dział musi napisać notatkę'}">${ik('notatka')}${z.notatka ? ik('haczyk', 14) : ''}</span>` : '',
+      z.wymagajSkanu ? `<span title="${z.zeskanowano ? 'Dział zeskanował kod QR maszyny' : 'Dział musi zeskanować kod QR maszyny'}">${ik('skan')}${z.zeskanowano ? ik('haczyk', 14) : ''}</span>` : ''
+    ].join('');
+    if (!czesci.length && !ikony) return '';
+    const grupa = ikony ? `<span class="wymagania-zlecenia">${ikony}</span>` : '';
+    let tekst = czesci.join('\u00a0· ');
+    if (grupa && tekst) {
+      // Przeglądarka łamie przed ikoną mimo twardej spacji — ostatnia część (zwykle osoba) i ikony w jednym kawałku bez łamania;
+      // bardzo długa ostatnia część (np. nazwa maszyny bez osoby) — tylko jej ostatnie słowo, żeby nie wypchnąć wiersza na telefonie.
+      const ostatnia = czesci[czesci.length - 1];
+      const i = ostatnia.length <= 40 ? tekst.length - ostatnia.length - 1 : tekst.lastIndexOf(' ');
+      tekst = `${tekst.slice(0, i + 1)}<span class="bez-lamania">${tekst.slice(i + 1)}\u00a0${grupa}</span>`;
+    } else tekst += grupa;
+    return `<span class="miejsce-zlecenia">${tekst}</span>`;
+  }
   function wierszZlecenia(z) {
     const kier = mozeWyslac('zlecenie.zamkniete');
     const stale = mozeZapisacStale();
@@ -1418,7 +1461,9 @@
       <article class="zlecenie ${z.pilne ? 'pilne' : ''} ${z.poTerminie ? 'po-terminie' : ''}" data-rodzaj="zlecenie" data-id="${esc(z.id)}">
         <div class="opis">
           <div class="tytul"><button type="button" class="tytul-historii" data-akcja="historia" title="Historia: kto, kiedy, notatki i zdjęcia">${esc(z.tytul)}</button> <span class="slaby">${esc(z.numer)}</span>${z.naZmiane ? ` <span class="znacznik neutral">${esc(z.naZmiane)}</span>` : ''}</div>
-          ${window.HalaZlecenia ? window.HalaZlecenia.krokiStatusu(z.status) : ''}
+          ${/* R-4 (wybór właściciela 2026-12-07): na liście stan mówi sama plakietka (słowo i kolor) — pasek kroków powtarzał to samo
+               w każdym wierszu. Pasek pokazuje się po „Więcej” (tu) i w oknie Historia (pokazHistorie). */
+            wiecejOtwarte.has(z.id) ? krokiZlecenia(z.status) : ''}
           ${z.postep && z.otwarte ? `<div class="postep-zlecenia">${ik('odtworz', 14)}W toku: ${esc(z.postep.opis)} <span class="slaby">(ostatnio ${esc(z.postep.ostatni)})</span></div>` : ''}
           ${z.czynnosc && z.otwarte ? `<div class="slaby">${z.czynnosc === 'proba' ? ik('proba') + 'zaliczy się samo po próbie jakościowej' : ik('przeglady') + 'zaliczy się samo po przeglądzie UR'}</div>` : ''}
           <div class="szczegoly">
@@ -1429,12 +1474,10 @@
             ${z.spoznienie ? `<span class="znacznik alarm">${ik('zegar', 14)}${esc(z.spoznienie)}</span>` : ''}
             ${z.niewykonane ? `<span class="znacznik alarm" title="Zmiana zamknięta z niewykonanymi pozycjami — nie przeszły na następną zmianę">Niewykonane: ${z.niewykonane}${z.checklista ? ` z ${z.checklista.wszystkie}` : ''}</span>` : ''}
             <span class="znacznik neutral">${esc(z.dzialNazwa)}</span>
-            ${z.liniaNazwa ? `<span>${esc(z.liniaNazwa)}</span>` : ''}${z.maszyna ? `<span>· ${esc(z.maszyna)}</span>` : ''}
-            ${z.kto ? `<span>· ${esc(z.kto)}</span>` : z.wykonawca ? `<span>· dla: ${esc(z.wykonawca)}</span>` : ''}
+            ${miejsceIWymagania(z)}
             ${z.doKierownika ? '<span class="znacznik uwaga" title="Kierownik działu je przekaże albo rozdzieli">Do rozdzielenia</span>' : ''}
             ${z.zatwierdzoneAuto ? '<span class="znacznik neutral" title="Zmiana się skończyła — serwer zatwierdził zlecenie sam, bez odbioru kierownika">Zatwierdzone automatycznie</span>' : ''}
             ${z.odbiorZakonczony ? `<span class="znacznik neutral" title="Odbiór zleceń zmianowych jest do końca zmiany + ${Hala.karencjaOdbioru(hala.kontrakt && hala.kontrakt.stale)} min">Tylko do wglądu</span>` : ''}
-            ${z.wymagajZdjecia ? `<span title="${z.zdjecia.length ? 'Dział dodał zdjęcie' : 'Dział musi dodać zdjęcie'}">${ik('aparat')}${z.zdjecia.length ? ik('haczyk', 14) : ''}</span>` : ''}${z.wymagajNotatki ? `<span title="${z.notatka ? 'Dział napisał notatkę' : 'Dział musi napisać notatkę'}">${ik('notatka')}${z.notatka ? ik('haczyk', 14) : ''}</span>` : ''}${z.wymagajSkanu ? `<span title="${z.zeskanowano ? 'Dział zeskanował kod QR maszyny' : 'Dział musi zeskanować kod QR maszyny'}">${ik('skan')}${z.zeskanowano ? ik('haczyk', 14) : ''}</span>` : ''}
           </div>
           ${z.opis ? `<div class="slaby tekst-opisu">${esc(z.opis)}</div>` : ''}
           ${pozycje}
@@ -1631,7 +1674,7 @@
       if (b.dataset.akcja === 'wiecej') { if (wiecejOtwarte.has(id)) wiecejOtwarte.delete(id); else wiecejOtwarte.add(id); narysuj(); return; }
       wiecejOtwarte.delete(id);
       if (b.dataset.akcja === 'wykonaj') { Panel.widoki.zgloszenia.wykonaj(id); return; }
-      if (b.dataset.akcja === 'historia') { if (window.HalaDzialania) window.HalaDzialania.historia(hala, 'zlecenie', id); return; }
+      if (b.dataset.akcja === 'historia') { pokazHistorie(id); return; }
       if ((b.dataset.akcja === 'przekaz' || b.dataset.akcja === 'rozdziel') && window.HalaDzialania) {
         window.HalaDzialania[b.dataset.akcja](hala, id, { gotowe: t => komunikat(t, 'ok') });
         return;
@@ -1659,7 +1702,7 @@
       }
       if (b.dataset.akcja === 'zwroc') {
         const cala = /całą/.test(b.textContent);
-        const uwagi = await Panel.zapytajTekst({ tytul: cala ? 'Zwrócić całą listę do działu?' : 'Zwrócić do działu?', etykieta: 'Co jeszcze trzeba zrobić?', wymagany: true, przycisk: cala ? 'Zwróć całą' : 'Zwróć' });
+        const uwagi = await Panel.zapytajTekst({ tytul: cala ? 'Zwrócić całą listę do działu?' : 'Zwrócić do działu?', etykieta: 'Co poprawić?', wymagany: true, przycisk: cala ? 'Zwróć całą' : 'Zwróć' });
         if (!uwagi) return;
         await hala.zapisz('zlecenie.zwrocone', id, { uwagi });
         komunikat('Zwrócone do działu', 'ok');
@@ -2015,10 +2058,11 @@
     if (dotyk) {
       const etykieta = input.closest('label.hala-zdjecie-przycisk');
       aparat = document.createElement('input');
-      aparat.type = 'file'; aparat.accept = 'image/*'; aparat.setAttribute('capture', 'environment'); aparat.setAttribute('aria-label', 'Zrób zdjęcie aparatem');
+      aparat.type = 'file'; aparat.accept = 'image/*'; aparat.setAttribute('capture', 'environment'); aparat.setAttribute('aria-label', 'Dodaj zdjęcie z aparatu');
       const przycisk = document.createElement('label');
       przycisk.className = 'hala-zdjecie-przycisk';
-      const tekst = document.createElement('span'); tekst.innerHTML = ik('aparat') + 'Zrób zdjęcie';
+      // K-H1-bis (właściciel 2026-12-07): jak w aplikacjach hali — przycisk aparatu nazywa się „Dodaj zdjęcie” (wcześniej inny napis).
+      const tekst = document.createElement('span'); tekst.innerHTML = ik('aparat') + 'Dodaj zdjęcie';
       przycisk.append(aparat, tekst);
       etykieta.before(przycisk);
       napis.innerHTML = ik('galeria') + 'Z galerii';
@@ -2166,44 +2210,41 @@
   }
   for (const zd of ['pointerdown', 'keydown']) document.addEventListener(zd, odblokujDzwiek, { passive: true });
 
+  /* R-5 (decyzja właściciela 2026-12-07): paska „Dźwięk wyłączony” już nie ma — stan pokazuje sam dzwonek w nagłówku. Dzwoniący
+     (`dzwonek-dzwoni`) = dźwięk włączony i przeglądarka go wpuszcza; zwykły (`alerty`) = wyłączony albo przeglądarka czeka na pierwsze
+     kliknięcie (wtedy wygląda jak wyłączony i sam zmienia się na dzwoniący po pierwszym kliknięciu w stronę). */
   let ostatniaTrescDzwieku = null;
   function rysujDzwiek() {
     const b = $('dzwiek');
     const wl = dzwiekWlaczony();
-    const czeka = wl && !dzwiekGotowy();
-    // Napis „Włącz dźwięk” w nagłówku został tylko na koncie ekranu (monitor nie ma baneru); reszta ma jeden sposób włączenia — baner.
+    const a = GD() && GD().kontekst ? GD().kontekst() : null;
+    const stan = window.HalaNaglowek ? HalaNaglowek.stanDzwonka(wl, a ? a.state : '') : (wl && dzwiekGotowy() ? 'dzwoni' : 'cicho');
+    const czeka = wl && stan !== 'dzwoni';
+    // Konto ekranu (monitor w biurze, nikt nie klika) zachowuje napis „Włącz dźwięk” przy dzwonku, gdy przeglądarka trzyma dźwięk.
     const ekranKonto = !!(hala.pracownik && (hala.pracownik.role || []).includes('ekran'));
     // Audyt kodu 2026-11-30 (P7): rysujDzwiek woła się przy KAŻDYM dotknięciu strony (odblokujDzwiek) — treść przycisku podmieniamy tylko przy
     // zmianie stanu; inaczej ikona pod palcem znikała między pointerdown a click i przełącznik bywał „głuchy”.
-    const tresc = wl ? (czeka && ekranKonto ? ik('alerty', 18) + '<span class="dz-napis">Włącz dźwięk</span>' : ik('alerty', 18)) : ik('dzwonek-wyl', 18);
+    const tresc = stan === 'dzwoni' ? ik('dzwonek-dzwoni', 18) : ik('alerty', 18) + (czeka && ekranKonto ? '<span class="dz-napis">Włącz dźwięk</span>' : '');
     if (tresc !== ostatniaTrescDzwieku) { b.innerHTML = tresc; ostatniaTrescDzwieku = tresc; }
+    b.dataset.stan = stan;
     const co = W.wieleLinii(hala.slowniki) ? 'zatrzymaniu linii' : 'zatrzymaniu maszyny';
-    b.title = wl ? (czeka ? 'Włącz dźwięk — kliknij, żeby przeglądarka wpuściła dźwięk' : `Dźwięk przy awarii (${co} — mocniej), pilnym zleceniu i alercie jakości włączony`) : 'Dźwięk wyłączony';
+    b.title = stan === 'dzwoni' ? `Dźwięk włączony (awaria, ${co} — mocniej, pilne zlecenie, alert jakości) — kliknij, aby wyłączyć`
+      : (czeka ? 'Dźwięk jeszcze nie działa — kliknij, aby włączyć' : 'Dźwięk wyłączony — kliknij, aby włączyć');
     b.setAttribute('aria-label', b.title);
-    b.setAttribute('aria-pressed', String(wl));
-    b.classList.toggle('czeka', czeka);
-    // Wyraźny pasek u góry, gdy dźwięk nie zadziała (wyłączony albo zablokowany przez przeglądarkę). Znika sam, gdy dźwięk działa;
-    // konto ekranu (monitor w biurze, nikt nie klika) go nie dostaje — ma „Włącz dźwięk” w nagłówku i flagę Chrome.
-    const ekran = !!(hala.pracownik && (hala.pracownik.role || []).includes('ekran'));
-    const pasek = $('pasek-dzwieku');
-    const pokaz = !ekran && !!hala.pracownik && (!wl || czeka);
-    pasek.hidden = !pokaz;
-    if (pokaz) pasek.title = wl ? 'Przeglądarka blokuje dźwięk — nie usłyszysz awarii ani pilnych zleceń' : 'Dźwięk wyłączony — nie usłyszysz awarii ani pilnych zleceń';
+    b.setAttribute('aria-pressed', String(stan === 'dzwoni'));
   }
 
+  /* Kliknięcie przełącza to, co człowiek WIDZI: dzwoniący → wyłącz; zwykły → włącz (ten sam klucz hala.panel.dzwiek co dotąd), odblokuj
+     i zagraj próbkę. Stan zapamiętany przy pointerdown na dzwonku — to samo dotknięcie odblokowuje dźwięk w całej stronie (odblokujDzwiek
+     na dokumencie) i bez tego dzwonek zdążyłby zmienić się na dzwoniący przed „click”, a klik by go od razu wyłączył. */
+  let stanPrzyDotknieciu = null;
+  $('dzwiek').addEventListener('pointerdown', () => { stanPrzyDotknieciu = $('dzwiek').dataset.stan; });
   $('dzwiek').addEventListener('click', () => {
-    // Kliknięcie w „Kliknij” tylko odblokowuje dźwięk; kolejne przełącza.
-    if (dzwiekWlaczony() && dzwiekGotowy()) pamiec.zapisz(KLUCZ_DZWIEKU, '0');
-    else pamiec.zapisz(KLUCZ_DZWIEKU, '1');
+    const widac = stanPrzyDotknieciu || $('dzwiek').dataset.stan;
+    stanPrzyDotknieciu = null;
+    pamiec.zapisz(KLUCZ_DZWIEKU, widac === 'dzwoni' ? '0' : '1');
     odblokujDzwiek();
     if (dzwiekWlaczony()) setTimeout(() => { if (GD()) GD().zagraj('pilne'); rysujDzwiek(); }, 150);
-  });
-
-  // Przycisk na pasku: jeden klik włącza i odblokowuje (to samo co „Włącz dźwięk” w nagłówku, ale bez przełączania z powrotem na wyłączony).
-  $('pasek-dzwieku-wlacz').addEventListener('click', () => {
-    pamiec.zapisz(KLUCZ_DZWIEKU, '1');
-    odblokujDzwiek();
-    setTimeout(() => { if (GD()) GD().zagraj('pilne'); rysujDzwiek(); }, 150);
   });
 
   // D55: awarie (każda, zatrzymanie — mocniej) i pilne zadania kierownika — dwa różne dźwięki ze wspólnego dzialania.js.
@@ -2230,16 +2271,60 @@
   /* Na monitorze listy przewijają się w swoich sekcjach, a monitor nie ma myszy. Dopisek „jeszcze N”
      mówi, że coś jest niżej, a na koncie ekranu listy same przewijają się stronami co 12 s. */
   const LISTY_JESZCZE = [['lista-awarii', 'jeszcze-awarie', 'awarie']];
+  /* K-P2 (wybór właściciela 2026-12-07): na monitorze lista awarii bierze całą resztę ekranu pod kartami zmiany (panel.css), a wiersz
+     ucięty w połowie jest gorszy niż brak wiersza — lista kończy się więc równo pod ostatnim wierszem, który mieści się w całości.
+     Tylko tam, gdzie lista nie ma własnego paska przewijania (monitor ≥ 1100 px); gdzie indziej nic nie zmienia. */
+  const listaMonitora = el => document.body.classList.contains('tryb-ekran') && getComputedStyle(el).overflowY === 'hidden';
+  const poczatekWiersza = (el, c) => c.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop;   // offsetTop liczyłby od sekcji
+  // Ile pikseli ma lista do dołu swojej sekcji (bez dopisku, jeśli jest pokazany). Liczone z sekcji, nie z listy — listy nie trzeba wtedy
+  // „rozpinać” przed pomiarem, a rozpięta na ostatniej stronie cofnęłaby przewinięcie i ucięła górny wiersz.
+  function miejsceListy(el, znak) {
+    const sekcja = el.parentElement, s = getComputedStyle(sekcja);
+    let dol = sekcja.getBoundingClientRect().bottom - parseFloat(s.paddingBottom) - parseFloat(s.borderBottomWidth);
+    if (znak && !znak.hidden) { const z = getComputedStyle(znak); dol -= znak.offsetHeight + parseFloat(z.marginTop) + parseFloat(z.marginBottom); }
+    return Math.floor(dol - el.getBoundingClientRect().top);
+  }
+  // Przycina listę do wierszy, które mieszczą się w całości od bieżącego przewinięcia; zwraca, ile wierszy zostało niżej.
+  function przytnijDoCalychWierszy(el, znak) {
+    const wiersze = [...el.children].map(c => { const od = poczatekWiersza(el, c); return { od, po: od + c.offsetHeight }; });
+    // Przewinięcie zawsze stoi na początku wiersza (po zniknięciu awarii przeglądarka mogła je cofnąć w środek).
+    const pierwszy = wiersze.filter(w => w.od <= el.scrollTop + 2).pop() || wiersze[0];
+    if (!pierwszy) { el.style.maxHeight = ''; return 0; }
+    const gora = pierwszy.od, miejsce = miejsceListy(el, znak);
+    let dol = 0, nizej = 0;
+    for (const w of wiersze) {
+      if (w.od < gora - 1) continue;
+      if (!nizej && w.po - gora <= miejsce + 1) dol = w.po - gora; else nizej++;
+    }
+    el.style.maxHeight = `${Math.max(0, Math.ceil(dol))}px`;
+    if (Math.abs(el.scrollTop - gora) > 1) el.scrollTop = gora;
+    return nizej;
+  }
   function pokazJeszcze() {
     for (const [lista, znacznik, rodzaj] of LISTY_JESZCZE) {
-      const el = $(lista), dol = el.scrollTop + el.clientHeight;
+      const el = $(lista), znak = $(znacznik);
+      if (listaMonitora(el)) {
+        // Najpierw bez dopisku (może wszystko się mieści); gdy coś zostaje niżej, dopisek zabiera swoją linię i liczymy drugi raz.
+        znak.hidden = true;
+        let n = przytnijDoCalychWierszy(el, znak);
+        if (n) {
+          znak.textContent = W.napisJeszcze(n, rodzaj, true);
+          znak.hidden = false;
+          n = przytnijDoCalychWierszy(el, znak);
+          znak.textContent = W.napisJeszcze(n, rodzaj, true);   // „i jeszcze 4 awarie” — bez szewronu, monitora nikt nie przewija
+        }
+        continue;
+      }
+      el.style.maxHeight = '';
+      const dol = el.scrollTop + el.clientHeight;
       let n = 0;
-      for (const c of el.children) if (c.offsetTop + c.offsetHeight > dol + 4) n++;
-      $(znacznik).hidden = !n;
+      for (const c of el.children) if (poczatekWiersza(el, c) + c.offsetHeight > dol + 4) n++;
+      znak.hidden = !n;
       const napis = W.napisJeszcze(n, rodzaj);
-      $(znacznik).innerHTML = napis ? ik('szewron-dol', 14) + esc(napis) : '';   // „▼ Przewiń — jeszcze 2 awarie”
+      znak.innerHTML = napis ? ik('szewron-dol', 14) + esc(napis) : '';   // „▼ Przewiń — jeszcze 2 awarie”
     }
   }
+  window.addEventListener('resize', pokazJeszcze);
   // UI etap 4: dopisek da się kliknąć — przewija listę o stronę (na komputerze nie każdy szuka kółkiem w karcie).
   for (const [lista, znacznik] of LISTY_JESZCZE)
     $(znacznik).addEventListener('click', () => { const el = $(lista); el.scrollTo({ top: el.scrollTop + el.clientHeight - 40, behavior: 'smooth' }); });
@@ -2250,6 +2335,17 @@
     for (const el of [$('lista-awarii')]) {
       if (el.scrollHeight - el.clientHeight < 8) { el.scrollTop = 0; continue; }
       const koniec = el.scrollTop + el.clientHeight >= el.scrollHeight - 8;
+      if (listaMonitora(el)) {
+        // K-P2: strona = całe wiersze — następna zaczyna się od pierwszego wiersza, który się nie zmieścił (bez płynnego przesuwu).
+        // Ostatnia strona bywa krótsza od miejsca: lista jest najpierw skracana do reszty wierszy, inaczej przeglądarka nie przewinie tak daleko.
+        const dol = el.scrollTop + el.clientHeight;
+        const nastepny = [...el.children].find(c => poczatekWiersza(el, c) + c.offsetHeight > dol + 4);
+        const cel = koniec || !nastepny ? 0 : poczatekWiersza(el, nastepny);
+        if (cel) el.style.maxHeight = `${Math.min(el.clientHeight, Math.ceil(el.scrollHeight - cel))}px`;
+        el.scrollTop = cel;
+        pokazJeszcze();
+        continue;
+      }
       el.scrollTo({ top: koniec ? 0 : el.scrollTop + el.clientHeight - 40, behavior: 'smooth' });
     }
   }, 12000);
@@ -2328,6 +2424,46 @@
   hala.na('odrzucone', ({ zdarzenie, powod }) => komunikat(`${zdarzenie ? nazwaTypu(zdarzenie.typ) : 'Zdjęcie'} — serwer nie przyjął: ${powod}`, 'blad'));
   hala.na('ucieto', ({ typ, pokazano, razem }) => komunikat(`Pokazano ${pokazano} z ${razem} (${typ}) — zawęź filtry, bo liczby mogą być niepełne.`, 'uwaga'));
   hala.na('konflikt', ({ zdarzenie, uwaga }) => komunikat(`${zdarzenie ? nazwaTypu(zdarzenie.typ) : 'Zapis'}: ${uwaga} — sprawdź, co jest teraz.`, 'uwaga'));
+
+  /* K-P15 (wybór właściciela 2026-12-07): puste wymagane pole dostaje własny czerwony komunikat pod polem (jak błąd logowania) zamiast
+     dymka przeglądarki „Wypełnij to pole.”, który wygląda inaczej w każdej przeglądarce. Zdarzenie „invalid” wysyła sama przeglądarka dla
+     pól z atrybutem required — które pola są wymagane i czy formularz się wyśle, zostaje bez zmian; zmienia się tylko miejsce i wygląd komunikatu. */
+  const tekstBleduPola = el => (!el.validity.valueMissing ? (el.validationMessage || 'Popraw to pole.')
+    : el.tagName === 'SELECT' ? 'Wybierz z listy.' : el.type === 'file' ? 'Dodaj plik.' : 'Wypełnij to pole.');
+  const zdejmijBladPola = el => {
+    const b = (el.closest('label') || el.parentElement || document).querySelector('.blad-wymagane');
+    if (b) b.remove();
+    el.removeAttribute('aria-invalid');
+  };
+  let pierwszeZlePole = null;
+  document.addEventListener('invalid', ev => {
+    const el = ev.target;
+    if (!el || !el.validity || !el.closest('#aplikacja, dialog')) return;      // logowanie ma własny komunikat pod formularzem
+    ev.preventDefault();                                                        // bez dymka przeglądarki
+    const miejsce = el.closest('label') || el.parentElement;
+    let b = miejsce.querySelector('.blad-wymagane');
+    if (!b) { b = document.createElement('span'); b.className = 'blad-pola blad-wymagane'; b.setAttribute('role', 'alert'); miejsce.append(b); }
+    b.textContent = tekstBleduPola(el);
+    el.setAttribute('aria-invalid', 'true');
+    // Przeglądarka sama ustawiała kursor w pierwszym złym polu — robimy to samo (pole w zwiniętym „Więcej opcji” najpierw odsłaniamy).
+    if (!pierwszeZlePole) {
+      pierwszeZlePole = el;
+      queueMicrotask(() => {
+        const p = pierwszeZlePole; pierwszeZlePole = null;
+        for (let d = p.closest('details:not([open])'); d; d = d.parentElement && d.parentElement.closest('details:not([open])')) d.open = true;
+        try { p.focus({ preventScroll: true }); p.scrollIntoView({ block: 'nearest' }); } catch (e) { /* pole ukryte */ }
+      });
+    }
+  }, true);
+  for (const typ of ['input', 'change']) document.addEventListener(typ, ev => {
+    const el = ev.target;
+    if (el && el.validity && el.getAttribute('aria-invalid') === 'true' && el.validity.valid) zdejmijBladPola(el);
+  }, true);
+  // Okno otwierane od nowa (formularz.reset()) nie pokazuje komunikatów z poprzedniego razu.
+  document.addEventListener('reset', ev => {
+    for (const b of ev.target.querySelectorAll('.blad-wymagane')) b.remove();
+    for (const el of ev.target.querySelectorAll('[aria-invalid]')) el.removeAttribute('aria-invalid');
+  }, true);
 
   await hala.start();
   pokazSesje();

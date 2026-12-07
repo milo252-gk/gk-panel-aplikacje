@@ -53,11 +53,22 @@
   --granat: var(--grafit);          /* PLAMA: przycisk główny, wybrany chip */
   --granat-tekst: var(--grafit);    /* ten sam kolor jako ATRAMENT */
   --granat-jasny: var(--grafit-jasny);
+  /* Przycisk główny (K-H7, wybór właściciela 2026-12-07): w jasnym motywie grafitowa plama z białym napisem; w ciemnym JASNA plama
+     z ciemnym napisem (15,4:1) — szary #757575 na ciemnym tle wyglądał jak przycisk wyłączony. Wybrany chip zostaje na --granat. */
+  --glowny-tlo: var(--granat); --glowny-tekst: var(--na-marce);
   --akcent: var(--pomarancz-ciemny);
+  /* Przegląd graficzny 2026-12-06 (P-11): --akcent-tekst = ATRAMENT akcentu — tekst linków i przycisków tekstowych. Pomarańcz --akcent
+     na białym ma 3,3:1; ten brąz marki ma 5,4:1 na karcie i ≥ 4,6:1 na każdym jasnym tle. Podkreślenia, ikony i kółko „dziś” zostają
+     na --akcent. W ciemnym motywie = --akcent (5,7:1 na karcie, 6,5:1 na tle strony). Dawny alias o tej nazwie (= --na-pomarancz) nie był
+     nigdzie używany. Ta sama nazwa i wartości w GK Trasy. */
+  --akcent-tekst: #9A5B0E;
 
   /* ---- B) STANY — jedno znaczenie w całym systemie ------------------------- */
   --zielony: #1d7a45; --zielony-tlo: #e4f4ea;     /* na czas, zgodne, zamknięte */
   --czerwony: #BA212D; --czerwony-tlo: #fbeaec;   /* opóźnienie, zatrzymanie, brak */
+  /* Czerwony NAPIS na szarym tle (--tlo-neutralne: święto w sobotę albo niedzielę w kalendarzu Panelu) — w ciemnym motywie sam --czerwony
+     ma tam 3,78:1; domieszka koloru tekstu daje ≥ 4,5:1 w obu motywach. Liczy się sam z tokenów motywu, nie trzeba go powtarzać w blokach ciemnych. */
+  --czerwony-na-szarym: color-mix(in srgb, var(--czerwony) 70%, var(--tekst));
   --zolty: #9a6512; --zolty-tlo: #fdf2e3;         /* zbliża się termin, praca z ograniczeniem */
   /* „W toku” — GK Flota ma tylko niebieskie tło (--info-tlo); Hala potrzebuje też plamy,
      bo na Panelu „naprawa w toku” musi się różnić od „wstrzymana” (szara). */
@@ -78,12 +89,17 @@
   --dotyk-maly: 34px;
   --odstep: 12px;
   --gora-wys: 56px; --dol-wys: 60px;
+  /* R-3 (wybór właściciela 2026-12-07): JEDNA skala pisma, odstępów i zaokrągleń dla Panelu, hali i GK Trasy (STYL-GK.md, sekcja
+     „Skala pisma, odstępów i zaokrągleń”). Arkusze używają tylko tych stopni — wprost w px albo przez tokeny; nowy kod pisze tokenami.
+     Poza skalą zostają: --dotyk, wysokości pasków, ikony, pola na telefonie (16 px — iOS), wydruki QR i monitor (duże liczby). */
+  --pismo-12: 12px; --pismo-13: 13px; --pismo-14: 14px; --pismo-16: 16px; --pismo-18: 18px; --pismo-22: 22px; --pismo-28: 28px;
+  --odstep-4: 4px; --odstep-8: 8px; --odstep-12: 12px; --odstep-16: 16px; --odstep-24: 24px;
+  --promien-6: 6px; --promien-8: 8px; --promien-12: 12px; --promien-pelny: 999px;
   --czcionka: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 
   /* ---- ALIASY Hali 1.0 (nie dodawaj nowych — pisz nazwami GK Flota) ---------- */
   --gk-grafit: var(--grafit); --gk-pomarancz: var(--pomarancz);
   --tlo-karta: var(--karta);
-  --akcent-tekst: var(--na-pomarancz);
   --ok: var(--zielony); --uwaga: var(--zolty); --alarm: var(--czerwony);
   --info: var(--niebieski); --neutral: var(--szary);
 }
@@ -104,7 +120,8 @@
     --tekst: #ECEBE9; --tekst-slaby: #ADABA8;
     --na-marce: #ffffff; --na-barwie: #1A1918; --na-pomarancz: #1A1918;
     --granat: #757575; --granat-tekst: #DAD8D5; --granat-jasny: #C2C9D2;
-    --akcent: #E0922E;
+    --glowny-tlo: #ECEBE9; --glowny-tekst: #1A1918;
+    --akcent: #E0922E; --akcent-tekst: var(--akcent);
     --zielony: #4CC47D; --zielony-tlo: #1E3A26;
     --czerwony: #F0757C; --czerwony-tlo: #43242A;
     --zolty: #EBB55A; --zolty-tlo: #43371C;
@@ -126,7 +143,8 @@
     --tekst: #ECEBE9; --tekst-slaby: #ADABA8;
     --na-marce: #ffffff; --na-barwie: #1A1918; --na-pomarancz: #1A1918;
     --granat: #757575; --granat-tekst: #DAD8D5; --granat-jasny: #C2C9D2;
-    --akcent: #E0922E;
+    --glowny-tlo: #ECEBE9; --glowny-tekst: #1A1918;
+    --akcent: #E0922E; --akcent-tekst: var(--akcent);
     --zielony: #4CC47D; --zielony-tlo: #1E3A26;
     --czerwony: #F0757C; --czerwony-tlo: #43242A;
     --zolty: #EBB55A; --zolty-tlo: #43371C;
@@ -145,14 +163,16 @@
 html { -webkit-text-size-adjust: 100%; }
 /* Krój i rozmiary jak w GK Trasy i GK Flota (decyzja właściciela 2026-10-01: „nie odbiegaj od stylu UI”).
    Wcześniej było tu 17 px „na halę” — programy GK wyglądały przez to różnie. */
-body { margin: 0; background: var(--tlo); color: var(--tekst); font-family: var(--czcionka); font-size: 15px; line-height: 1.5;
+body { margin: 0; background: var(--tlo); color: var(--tekst); font-family: var(--czcionka); font-size: 14px; line-height: 1.5;
        -webkit-tap-highlight-color: transparent; }
-h1, h2, h3 { margin: 0 0 10px; line-height: 1.25; }
-h1 { font-size: 22px; } h2 { font-size: 19px; } h3 { font-size: 16px; }
-a { color: var(--akcent); }
+/* R-3 (2026-12-07): zwykły tekst 14 px na komputerze, 16 px na telefonie — jak GK Trasy (było 15 px wszędzie). */
+@media (max-width: 820px) { body { font-size: 16px; } }
+h1, h2, h3 { margin: 0 0 8px; line-height: 1.25; }
+h1 { font-size: 22px; } h2 { font-size: 18px; } h3 { font-size: 16px; }
+a { color: var(--akcent-tekst); }
 
 button, .przycisk {
-  min-height: var(--dotyk); padding: 0 15px; border-radius: 10px; border: 1px solid var(--ramka-mocna);
+  min-height: var(--dotyk); padding: 0 16px; border-radius: 8px; border: 1px solid var(--ramka-mocna);
   background: var(--pole-tlo); color: var(--tekst); font: inherit; font-weight: 600; cursor: pointer;
   transition: filter .12s, background .12s;
 }
@@ -161,25 +181,27 @@ button:active, .przycisk:active { transform: translateY(1px); }
 button:disabled { opacity: .5; cursor: not-allowed; }
 /* Przycisk główny jest GRAFITOWY (jak w GK Flota). Pomarańcz to akcent: linki, fokus,
    znacznik wybranej zakładki — nie plama pod każdym „Zapisz”. */
-button.glowny, .przycisk.glowny { background: var(--granat); border-color: var(--granat); color: var(--na-marce); }
+button.glowny, .przycisk.glowny { background: var(--glowny-tlo); border-color: var(--glowny-tlo); color: var(--glowny-tekst); }
 /* Mały przycisk (np. „Zmień” w wierszu listy) — button.maly z GK Trasy. */
-button.maly, .przycisk.maly { min-height: var(--dotyk-maly); padding: 5px 10px; font-size: 13px; border-radius: 8px; }
+button.maly, .przycisk.maly { min-height: var(--dotyk-maly); padding: 4px 8px; font-size: 13px; border-radius: 8px; }
 /* Pole wyboru (checkbox, radio) ma kilkanaście pikseli — w rękawicy trafia się w PODPIS. Na telefonie podpis z polem
    wyboru ma więc 52 px wysokości, jak każdy przycisk (D29; recenzja 2026-10-05: było 22 px). Arkusze aplikacji, które
    zmieniają ten podpis, biorą wysokość z --dotyk (t_wyglad.py pilnuje). */
 @media (max-width: 820px) {
   label:has(> input:is([type="checkbox"], [type="radio"])) { min-height: var(--dotyk); box-sizing: border-box; }
   /* Podpis w linii z polem (inaczej min-height nie działa na zwykłym <label>); :where — arkusz aplikacji ustawia swoje. */
-  :where(label:has(> input:is([type="checkbox"], [type="radio"]))) { display: flex; align-items: center; gap: 10px; }
+  :where(label:has(> input:is([type="checkbox"], [type="radio"]))) { display: flex; align-items: center; gap: 8px; }
   :where(label) > input:is([type="checkbox"], [type="radio"]) { width: 24px; height: 24px; min-height: 0; flex: 0 0 auto; margin: 0; }
 }
 button.zielony, .przycisk.zielony { background: var(--zielony); border-color: var(--zielony); color: var(--na-barwie); }
 button.czerwony, .przycisk.czerwony, button.alarm, .przycisk.alarm { background: var(--czerwony); border-color: var(--czerwony); color: var(--na-barwie); }
 
 input, select, textarea {
-  min-height: var(--dotyk); box-sizing: border-box; width: 100%; padding: 11px 12px; font: inherit;
-  border: 1px solid var(--ramka-mocna); border-radius: 10px; background: var(--pole-tlo); color: var(--tekst);
+  min-height: var(--dotyk); box-sizing: border-box; width: 100%; padding: 12px 12px; font: inherit;
+  border: 1px solid var(--ramka-mocna); border-radius: 8px; background: var(--pole-tlo); color: var(--tekst);
 }
+/* Przegląd graficzny 2026-12-06 (P-14): pola wyboru w kolorze marki — systemowy niebieski nie występuje nigdzie indziej w palecie GK. */
+input[type="checkbox"], input[type="radio"] { accent-color: var(--granat); }
 input:focus, select:focus, textarea:focus { outline: 2px solid var(--akcent); outline-offset: -1px; border-color: var(--akcent); }
 /* iPhone powiększa całą stronę, gdy pole z pismem mniejszym niż 16 px dostaje fokus — i nie oddaje
    powiększenia po wyjściu z pola. Na telefonie pola mają więc co najmniej 16 px (krój strony 15 px). */
@@ -192,7 +214,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--akcent); ou
 
 /* Znaczniki statusów: class="znacznik ok|uwaga|alarm|info|neutral" — jak .plakietka p-* w GK Trasy:
    jasne tło stanu i napis w kolorze stanu (nie pełna plama). */
-.znacznik { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 999px; font-size: 13px; font-weight: 700;
+.znacznik { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 999px; font-size: 13px; font-weight: 700;
             line-height: 1.3; color: var(--tekst-slaby); background: var(--tlo-neutralne); }
 .znacznik.ok { background: var(--zielony-tlo); color: var(--zielony); }
 .znacznik.uwaga { background: var(--zolty-tlo); color: color-mix(in srgb, var(--zolty) 88%, black); }   /* 2026-11-19: kontrast 4,47 → 5,5:1 bez zmiany tokenu (parytet z GK Flota) */
@@ -207,8 +229,11 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--akcent); ou
 .kolor-szary { --kolor: var(--szary); }
 
 /* Pasek stanu połączenia — każda aplikacja pokazuje go w tym samym miejscu (góra ekranu) */
-.hala-polaczenie { font-size: .8em; padding: 2px 10px; text-align: center; color: var(--na-marce); background: var(--grafit-jasny); }
+.hala-polaczenie { font-size: .8em; padding: 2px 8px; text-align: center; color: var(--na-marce); background: var(--grafit-jasny); }
 .hala-polaczenie.ok { display: none; }
+/* Przegląd graficzny 2026-12-06 (P-03): pasek to <button>, bez akcji wyłączony — także na komputerze nie może brać przygaszenia
+   (button:disabled { opacity: .5 }: biały napis miał 3,4:1) ani ramki i zaokrąglenia zwykłego przycisku. */
+body .hala-polaczenie:not(.ok) { opacity: 1; border: 0; border-radius: 0; }
 .hala-polaczenie.offline { background: var(--grafit); }
 .hala-polaczenie.kolejka { background: var(--grafit-jasny); }
 .hala-polaczenie.brak-huba, .hala-polaczenie.odrzucone { background: var(--strefa); }
@@ -216,8 +241,10 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--akcent); ou
    (godziny zmiany). Teraz dolny, tuż nad dolnym paskiem ekranów — nagłówek zostaje czytelny; pływający „Skanuj” przesuwa się wyżej. */
 @media (max-width: 820px) {
   body .hala-polaczenie:not(.ok) { position: fixed; top: auto; left: 0; right: 0; width: auto; z-index: 46;
-    bottom: calc(var(--dol-wys) + env(safe-area-inset-bottom, 0px)); padding: 3px 10px; line-height: 1.35; }
-  body:has(.hala-polaczenie:not(.ok)) .hala-skan-fab { bottom: calc(var(--dol-wys) + 28px + env(safe-area-inset-bottom, 0px)); }
+    bottom: calc(var(--dol-wys) + env(safe-area-inset-bottom, 0px)); padding: 4px 8px; line-height: 16px; min-height: 24px; box-sizing: border-box; }   /* R-3: 4 + 16 + 4 = --wstega-wys 24 px */
+  /* Przegląd graficzny 2026-12-06 (W1, W2, W23): wysokość wstęgi jako zmienna — pasek „Skanuj QR” i dymki stają dokładnie nad nią
+     (wcześniej 4 px szczeliny nad wstęgą, a „Cofnij” nachodziło na pasek skanu o 16 px). */
+  body:has(.hala-polaczenie:not(.ok)) { --wstega-wys: 24px; }
   /* Zrzut z telefonu 2026-11-24: półprzezroczysty pasek nachodził na treść karty tuż nad dolnym menu. Tło pełne, a strona dostaje miejsce
      na pasek (do dwóch linijek), więc koniec listy da się przewinąć nad niego. */
   body .hala-polaczenie:not(.ok) { opacity: 1; }   /* przycisk bez akcji ma button:disabled { opacity: .5 } — pasek prześwitywał na treść */
@@ -239,12 +266,12 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--akcent); ou
   color-scheme: light;
   --tekst: #2b2b2d; --tekst-slaby: #6d6d72; --czerwony: #BA212D;
   --pole-tlo: #ffffff; --ramka: #e2e2e4; --ramka-mocna: #c7c7cb;
-  --granat: var(--grafit); --granat-tekst: var(--grafit); --akcent: var(--pomarancz-ciemny);
-  --na-marce: #ffffff; --hover-jasnosc: .97;
+  --granat: var(--grafit); --granat-tekst: var(--grafit); --akcent: var(--pomarancz-ciemny); --akcent-tekst: #9A5B0E;
+  --na-marce: #ffffff; --hover-jasnosc: .97; --glowny-tlo: var(--grafit); --glowny-tekst: #ffffff;
   color: var(--tekst); width: 100%; max-width: 360px; box-sizing: border-box; background: var(--logowanie-karta);
   border-radius: 18px; padding: 28px 24px 24px; box-shadow: var(--cien-mocny); text-align: center;
 }
-.hala-logo { width: min(230px, 62vw); height: auto; display: block; margin: 0 auto 6px; }
+.hala-logo { width: min(230px, 62vw); height: auto; display: block; margin: 0 auto 4px; }
 .hala-karta-logowania h1 { font-size: 22px; margin: 8px 0 4px; color: var(--grafit); }
 .hala-karta-logowania .pod { margin: 0 0 20px; color: var(--tekst-slaby); font-size: 13px; }
 .hala-karta-logowania form { display: block; }
@@ -272,7 +299,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--akcent); ou
      (aria-current / aria-selected / .wybrany) jaśniejsza z pomarańczową kreską z lewej, jak w GK Trasy. */
 :root { --menu-szer: 224px; }
 /* Plakietka z liczbą na pozycji menu (nowe awarie, zlecenia…). Aplikacje mogą ją przesunąć na telefonie nad ikonę. */
-.plakietka { display: inline-block; min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 10px;
+.plakietka { display: inline-block; min-width: 20px; height: 20px; padding: 0 8px; box-sizing: border-box; border-radius: 8px;
              background: var(--czerwony); color: var(--na-barwie); font-size: 12px; font-weight: 800; line-height: 20px; text-align: center; }
 /* Przegląd 2026-12-05 (W3): cyfra plakietki 12 px we wszystkich aplikacjach, także tam, gdzie aplikacja daje względny rozmiar
    (GK Produkcja .85em = 11 px, UR .95em) — mocniejszy selektor niż `.plakietka` w plikach aplikacji, więc wystarczy ten jeden plik. */
@@ -285,14 +312,14 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--akcent); ou
   position: sticky; top: 0; z-index: 25; display: flex; align-items: center; gap: 8px; flex-wrap: nowrap;
   min-height: calc(var(--gora-wys) + env(safe-area-inset-top, 0px)); margin: 0;
   padding: env(safe-area-inset-top, 0px) 12px 0; box-sizing: border-box;
-  background: var(--marka-tlo); color: var(--na-marce); border-bottom: 1px solid var(--ramka); font-size: 15px;
+  background: var(--marka-tlo); color: var(--na-marce); border-bottom: 1px solid var(--ramka); font-size: 14px;
 }
 .hala-uklad > .naglowek .logo { display: none; }   /* znak GK stoi w menu (komputer) — w GK Trasy pasek nie ma logo */
-.hala-uklad > .naglowek .zmiana { font-size: 17px; font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hala-uklad > .naglowek .zmiana :is(span, .slaby) { font-size: 15px; font-weight: 400; opacity: .75; color: inherit; }
+.hala-uklad > .naglowek .zmiana { font-size: 16px; font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hala-uklad > .naglowek .zmiana :is(span, .slaby) { font-size: 14px; font-weight: 400; opacity: .75; color: inherit; }
 .hala-uklad > .naglowek button {
-  min-height: var(--dotyk); padding: 0 10px;   /* D64: 52 px na telefonie (CLAUDE.md, D29), 44 px na komputerze */ border: 0; border-radius: 10px; background: none; color: var(--na-marce); font-weight: 600; box-shadow: none;
-  font-size: 15px; display: inline-flex; align-items: center; justify-content: center;   /* .maly w pasku nie zmniejsza pisma */
+  min-height: var(--dotyk); padding: 0 8px;   /* D64: 52 px na telefonie (CLAUDE.md, D29), 44 px na komputerze */ border: 0; border-radius: 8px; background: none; color: var(--na-marce); font-weight: 600; box-shadow: none;
+  font-size: 14px; display: inline-flex; align-items: center; justify-content: center;   /* .maly w pasku nie zmniejsza pisma */
   gap: .3em;   /* inline-flex zjada spacje między <b> a <span> — „L1 Wtrysk” zlepiało się w „L1Wtrysk” */
 }
 .hala-uklad > .naglowek button:hover { background: var(--menu-hover); filter: none; }
@@ -308,9 +335,9 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--akcent); ou
   }
   .hala-uklad > .hala-menu > :is(a, button) {
     flex: 0 0 auto; position: relative; display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 12px;
-    width: 100%; min-height: 52px; margin: 0; padding: 14px 18px; box-sizing: border-box;
+    width: 100%; min-height: 52px; margin: 0; padding: 12px 16px; box-sizing: border-box;
     border: 0; border-radius: 0; background: none; color: var(--na-marce); box-shadow: none; transform: none; filter: none;
-    font-size: 15px; font-weight: 600; line-height: 1.5; text-align: left; text-decoration: none; opacity: 1;
+    font-size: 14px; font-weight: 600; line-height: 1.5; text-align: left; text-decoration: none; opacity: 1;
   }
   .hala-uklad > .hala-menu > :is(a, button):hover { background: var(--menu-hover); }
   .hala-uklad > .hala-menu > :is([aria-current="page"], [aria-current="true"], [aria-selected="true"], .wybrany, .aktywny) {
@@ -324,18 +351,18 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--akcent); ou
   /* Plakietka z liczbą (nowe awarie, zlecenia) — do prawej krawędzi menu, nie nad ikoną jak na telefonie. */
   .hala-uklad > .hala-menu .plakietka { position: static; margin-left: auto; transform: none; }
   /* Nagłówek menu jak w GK Trasy: znak GK w bieli na 150 px, pod nim osoba, jej rola i stała nazwa programu (2026-11-23). */
-  .hala-menu-naglowek { display: block; padding: 20px 18px 14px; margin: 0; border-bottom: 1px solid var(--menu-kreska); }
-  .hala-menu-logo { display: block; width: 150px; height: auto; margin-bottom: 14px; filter: brightness(0) invert(1); opacity: .92; }
+  .hala-menu-naglowek { display: block; padding: 16px 16px 12px; margin: 0; border-bottom: 1px solid var(--menu-kreska); }
+  .hala-menu-logo { display: block; width: 150px; height: auto; margin-bottom: 12px; filter: brightness(0) invert(1); opacity: .92; }
   .hala-menu-nazwa { font-weight: 700; font-size: 16px; }
-  .hala-menu-rola { font-size: 13px; opacity: .85; margin: 1px 0 3px; }
+  .hala-menu-rola { font-size: 13px; opacity: .85; margin: 1px 0 4px; }
   .hala-menu-kto { font-size: 12px; opacity: .65; text-transform: uppercase; letter-spacing: .6px; }
   /* „Wyloguj” na dole menu (STYL-GK §3, runda 2): zwykły wiersz menu z ikoną, w kolorze tekstu menu — nie goły
      pomarańczowy napis. Kreska nad nim oddziela go od ekranów aplikacji. */
   .hala-menu-stopka { display: block; margin-top: auto; padding: 0 0 env(safe-area-inset-bottom, 0px); border-top: 1px solid var(--menu-kreska); }
   .hala-uklad > .hala-menu .hala-menu-stopka button {
     display: flex; align-items: center; justify-content: flex-start; gap: 12px; width: 100%; min-height: 52px; margin: 0;
-    padding: 14px 18px; box-sizing: border-box; border: 0; border-radius: 0; background: none; color: var(--na-marce);
-    font-size: 15px; font-weight: 600; line-height: 1.5; text-align: left; box-shadow: none; filter: none;
+    padding: 12px 16px; box-sizing: border-box; border: 0; border-radius: 0; background: none; color: var(--na-marce);
+    font-size: 14px; font-weight: 600; line-height: 1.5; text-align: left; box-shadow: none; filter: none;
   }
   .hala-uklad > .hala-menu .hala-menu-stopka button:hover { background: var(--menu-hover); }
   .hala-menu-stopka .ikona { display: inline-flex; justify-content: center; }
@@ -351,7 +378,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--akcent); ou
   }
   .hala-uklad > .hala-menu > :is(a, button) {
     flex: 1 1 0; min-width: 0; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-    min-height: 0; margin: 0; padding: 6px 0; border: 0; border-radius: 0; background: none; box-shadow: none; filter: none;
+    min-height: 0; margin: 0; padding: 8px 0; border: 0; border-radius: 0; background: none; box-shadow: none; filter: none;
     /* 13 px (szlif UI 2026-10-12): 11 px było za drobne do czytania na hali. Bez bocznego odstępu i z odrobinę ciaśniejszymi
        literami „Przeglądy” (UR) i „Zlecenia” mieszczą się w 5 pozycjach (4 ekrany + Więcej, STYL-GK §8) na 390 px. Dłuższy
        podpis przycinamy w swojej pozycji, zamiast pozwolić mu wjechać na sąsiada. Ekrany ponad 4 mają klasę `.w-wiecej`
@@ -370,7 +397,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--akcent); ou
   /* Otwarty ekran schowany w „Więcej” — podświetlone „Więcej” (kolor i pomarańczowa kreska jak przy wybranej pozycji). */
   .hala-uklad > .hala-menu:has(> .w-wiecej[aria-current="page"]) > [data-ekran="wiecej"] { color: var(--granat-tekst); }
   .hala-uklad > .hala-menu:has(> .w-wiecej[aria-current="page"]) > [data-ekran="wiecej"]::before {
-    content: ""; position: absolute; top: 0; left: 28%; right: 28%; height: 3px; border-radius: 0 0 3px 3px; background: var(--pomarancz);
+    content: ""; position: absolute; top: 0; left: 28%; right: 28%; height: 3px; border-radius: 0 0 6px 6px; background: var(--pomarancz);
   }
   .hala-uklad > .hala-menu > :is([aria-current="page"], [aria-current="true"], [aria-selected="true"], .wybrany, .aktywny) {
     color: var(--granat-tekst); box-shadow: none;
@@ -381,9 +408,10 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--akcent); ou
   }
   /* STYL-GK §1: zaznaczony ekran ma pomarańczową kreskę 3 px u góry dolnego paska (jak w GK Szkolenia i GK Wycena). */
   .hala-uklad > .hala-menu > :is([aria-current="page"], [aria-current="true"], [aria-selected="true"], .wybrany, .aktywny)::before {
-    content: ""; position: absolute; top: 0; left: 28%; right: 28%; height: 3px; border-radius: 0 0 3px 3px; background: var(--pomarancz);
+    content: ""; position: absolute; top: 0; left: 28%; right: 28%; height: 3px; border-radius: 0 0 6px 6px; background: var(--pomarancz);
   }
-  .hala-uklad > .hala-menu .plakietka { position: absolute; top: 4px; left: calc(50% + 6px); margin: 0; }
+  /* P-28 (2026-12-06): plakietka zaczyna się przy prawej krawędzi ikony 24 px (50% + 12 px), nie w jej połowie — liczba nie zasłania ikony. */
+  .hala-uklad > .hala-menu .plakietka { position: absolute; top: 2px; left: calc(50% + 12px); margin: 0; }
 }
 /* Recenzja 25.11: na 360 px (KJ) „Próbkowanie” w pasku 5 pozycji (72 px) dotykało krawędzi ekranu — na najwęższych telefonach napis 12 px
    (STYL-GK: najmniej 12 px) i ciaśniejsze litery; od 371 px bez zmian. */
@@ -393,10 +421,10 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--akcent); ou
 
 /* Kafelki liczb jak pulpit GK Flota: jedna biała karta, w niej szare pola z liczbą.
    <div class="hala-kafelki"><div class="pilne"><span class="etykieta">Stoi</span><b>2</b></div>…</div> */
-.hala-kafelki { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+.hala-kafelki { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
                 background: var(--karta); border: 1px solid var(--ramka); border-radius: var(--promien);
                 box-shadow: var(--obrys-gorny), var(--cien); padding: 12px; box-sizing: border-box; }
-.hala-kafelki > * { background: var(--tlo); border: 0; border-radius: 10px; padding: 10px 8px; text-align: center;
+.hala-kafelki > * { background: var(--tlo); border: 0; border-radius: 8px; padding: 8px 8px; text-align: center;
                     box-shadow: none; color: inherit; font: inherit; min-height: 0; }
 .hala-kafelki .etykieta { display: block; font-size: 13px; text-transform: uppercase; letter-spacing: .4px; color: var(--tekst-slaby); margin-bottom: 3px; }
 .hala-kafelki b { display: block; font-size: 30px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; white-space: nowrap; }   /* rozmiar dopasowuje gk-ikony.js (dopasujLiczby): liczba nie wystaje z kafelka */
@@ -404,23 +432,36 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--akcent); ou
 .hala-kafelki .uwaga b { color: var(--zolty); }
 .hala-kafelki .dobrze b { color: var(--zielony); }
 .hala-kafelki .zero b { color: var(--tekst-slaby); }
+/* Przegląd graficzny 2026-12-06 (K1, W20): na telefonie etykieta w dwóch wierszach („Aktywne alerty jakości”) spychała liczbę o 19 px
+   względem sąsiada. Kafelek jest siatką: etykieta bierze wolne miejsce, liczba stoi w swoim wierszu — liczby w rzędzie są na jednej linii.
+   W Moich wynikach trzeci wiersz (podpis pod liczbą) ma stałe miejsce, także gdy podpisu nie ma. Komputer bez zmian. */
+@media (max-width: 820px) {
+  .hala-kafelki > * { display: grid; grid-template-rows: 1fr auto; }
+  .wyniki .hala-kafelki > * { grid-template-rows: 1fr auto 18px; }
+  .wyniki .hala-kafelki small { line-height: 16px; }
+}
 
 /* Ekran „Zlecenia od kierownika” (zlecenia.js) — ten sam w Liderze, UR i KJ. */
-.hala-zlecenia h2 { margin: 4px 0 12px; font-size: 19px; }
-.hala-zlecenia h3 { margin: 18px 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .4px; color: var(--tekst-slaby); }   /* jak nagłówki tabel GK Trasy */
+.hala-zlecenia h2 { margin: 4px 0 12px; font-size: 18px; }
+.hala-zlecenia h3 { margin: 16px 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .4px; color: var(--tekst-slaby); }   /* jak nagłówki tabel GK Trasy */
 /* Karta zlecenia jak .przystanek w GK Trasy: pasek stanu 5 px z lewej, cień karty. */
 .hala-zlecenie { background: var(--karta); border: 1px solid var(--ramka); border-left: 5px solid var(--niebieski); border-radius: var(--promien);
-                 padding: 13px; margin-bottom: 10px; box-shadow: var(--obrys-gorny), var(--cien); }
+                 padding: 12px; margin-bottom: 8px; box-shadow: var(--obrys-gorny), var(--cien); }
 .hala-zlecenie.pilne { border-left-color: var(--czerwony); }
 .hala-zlecenie.po-terminie { background: var(--czerwony-tlo); }
-.hala-zlecenie.wyslane { opacity: .75; border-left-color: var(--szary); }
+/* Przegląd graficzny 2026-12-06 (W5): karta wysłana do kierownika przygaszona TŁEM, nie przezroczystością — opacity .75 dawało teksty 3,0–3,3:1.
+   (W6) Tekst pomocniczy na karcie czerwonej (po terminie, zaległe) i szarej: domieszka koloru tekstu — z 4,43:1 robi się ≥ 4,5:1 w obu motywach,
+   bez zmiany tokenu --tekst-slaby dla reszty aplikacji. */
+.hala-zlecenie.wyslane { background: var(--tlo-neutralne); border-left-color: var(--szary); box-shadow: none; }
+:root { --tekst-slaby-mocny: color-mix(in srgb, var(--tekst-slaby) 72%, var(--tekst)); }
+.hala-zlecenie.wyslane, .hala-zlecenie.po-terminie, .hala-zlecenie.zalegle, .hala-zalegle { --tekst-slaby: var(--tekst-slaby-mocny); }
 .hala-zlecenie-gora { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
-.hala-zlecenie-szczegoly { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-top: 6px; font-size: .9em; }
+.hala-zlecenie-szczegoly { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; margin-top: 4px; font-size: .9em; }
 .hala-zlecenie-opis { margin: 8px 0 0; }
 .hala-zlecenie-zwrot { margin: 8px 0 0; font-weight: 700; color: var(--zolty); }
-.hala-zlecenie-kiedy { margin-top: 6px; font-size: .85em; color: var(--tekst-slaby); }
+.hala-zlecenie-kiedy { margin-top: 4px; font-size: .85em; color: var(--tekst-slaby); }
 .hala-zlecenie-kiedy .po-terminie-tekst { color: var(--czerwony); font-weight: 700; }
-.hala-zlecenie-akcje { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.hala-zlecenie-akcje { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
 .hala-zlecenie-akcje button { flex: 1 1 auto; }
 /* „Więcej” na karcie zlecenia: jedna wtórna czynność zamiast siedmiu równorzędnych przycisków (audyt 2026-11-09). */
 .hala-zlecenie-akcje .hala-wiecej { flex: 1 1 100%; min-height: var(--dotyk); border-color: transparent; background: transparent; color: var(--tekst-slaby); font-size: 14px; }
@@ -430,22 +471,36 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--akcent); ou
 .hala-krok-wymogu .hala-ikona, .hala-pozycja-znak .hala-ikona, .hala-checklista-naglowek .hala-ikona { margin-right: 4px; }
 .hala-pozycja-znak .hala-ikona { margin-right: 0; }
 .hala-zlecenie-wiecej-menu > * { min-height: var(--dotyk); width: 100%; box-sizing: border-box; }
+/* R-4 (2026-12-07): pasek kroków po „Więcej” — pierwszy wiersz menu na całą szerokość (na liście stan mówi sama plakietka). */
+.hala-zlecenie-wiecej-menu > .hala-kroki { grid-column: 1 / -1; min-height: 0; margin: 2px 0 4px; }
+dialog.hala-okno .hala-kroki { margin: 0; }
 .hala-zlecenia-pusto { text-align: center; color: var(--tekst-slaby); margin: 24px 0; }
-.hala-zlecenia-naglowek { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.hala-zlecenia-naglowek { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
 .hala-zlecenia-naglowek h2 { margin: 4px 0; }
-.hala-zlecenia-filtr { display: flex; gap: 6px; }
-.hala-zlecenia-filtr button { min-height: var(--dotyk); border-radius: 999px; padding: 0 14px; font-size: 14px; }   /* jak .chip w GK Trasy */
+.hala-zlecenia-filtr { display: flex; gap: 4px; }
+.hala-zlecenia-filtr button { min-height: var(--dotyk); border-radius: 999px; padding: 0 12px; font-size: 14px; }   /* jak .chip w GK Trasy */
 .hala-zlecenia-filtr button[aria-pressed="true"] { background: var(--granat); border-color: var(--granat); color: var(--na-marce); }
-.hala-zlecenie-zdjecia { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+/* K-H4 (wybór właściciela 2026-12-07): liczba na filtrze — tyle pozycji pokaże lista („Wszystkie 6”, „Nieprzyjęte 0”, „Moje 4”); ta sama
+   pastylka w Zleceniach (zlecenia.js) i w filtrach aplikacji (UR: Awarie, Przeglądy). Na wybranym filtrze jasna na ciemnej plamie. */
+.hala-filtr-ile { display: inline-block; min-width: 24px; margin-left: 4px; padding: 0 8px; box-sizing: border-box; border-radius: 999px;
+  background: var(--tlo-neutralne); color: var(--tekst); font-size: 13px; font-weight: 700; line-height: 22px; text-align: center;
+  font-variant-numeric: tabular-nums; vertical-align: 1px; }
+button[aria-pressed="true"] > .hala-filtr-ile { background: var(--karta); color: var(--tekst); }
+/* Rząd filtrów aplikacji z liczbami (.filtr.z-liczbami — UR: „Wszystkie / Nieprzyjęte / Moje”) jest szerszy: boki przycisku 8 px, żeby
+   trzy filtry zmieściły się na telefonie 360 px, a gdy się nie mieszczą (węższy telefon, liczby dwucyfrowe) — rząd przewija się w poziomie
+   jak .wyniki-chipy, zamiast łamać trzeci filtr do drugiego wiersza. */
+.filtr.z-liczbami { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.filtr.z-liczbami button { flex: none; padding-inline: 8px; white-space: nowrap; }
+.hala-zlecenie-zdjecia { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 8px; }
 /* D76: szczegóły części rozdzielonego zlecenia (upoważnieni: kierownik działu, kto zlecił, kto rozdzielił). */
 .hala-zlecenie-czesci { margin-top: 8px; }
 .hala-zlecenie-czesci summary { min-height: var(--dotyk); line-height: var(--dotyk); font-weight: 700; cursor: pointer; }   /* znacznik ▸ zostaje — widać, że się rozwija */
 .hala-zlecenie-czesci ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .hala-zlecenie-czesci p { margin: 4px 0 0; }
 .hala-zlecenie-foto { width: 88px; height: 88px; object-fit: cover; border-radius: 8px; border: 1px solid var(--ramka); background: var(--tlo); }
-.hala-zlecenie-formularz { display: grid; gap: 8px; margin-top: 10px; }
+.hala-zlecenie-formularz { display: grid; gap: 8px; margin-top: 8px; }
 .hala-zlecenie-zdjecie { display: flex; align-items: center; justify-content: center; min-height: var(--dotyk); border: 1px dashed var(--ramka-mocna);
-                         border-radius: 10px; font-weight: 600; cursor: pointer; }
+                         border-radius: 8px; font-weight: 600; cursor: pointer; }
 .hala-zlecenie-blad { margin: 0; color: var(--czerwony); font-weight: 700; }
 /* Zdjęcie do formularza (szlif UI 2026-10-12) — wspólne dla aplikacji hali: przycisk „📷 Dodaj zdjęcie” zamiast surowego
    „Wybierz plik / Nie wybrano pliku” przeglądarki; po wyborze obok miniatura i nazwa pliku. Pole pliku leży niewidoczne NA
@@ -453,52 +508,68 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--akcent); ou
    <div class="hala-zdjecie"><label class="hala-zdjecie-przycisk"><input type="file" accept="image/*"><span data-zdjecie-napis>📷 Dodaj zdjęcie</span></label>
      <img class="hala-zdjecie-miniatura" alt="" hidden><span class="hala-zdjecie-nazwa">(opcjonalnie)</span></div>
    Selektor z rodzicem (.hala-zdjecie > label) — mocniejszy niż „dialog.okno label” aplikacji, więc przycisk wygląda wszędzie tak samo. */
-.hala-zdjecie { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.hala-zdjecie > label.hala-zdjecie-przycisk { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  min-height: var(--dotyk); padding: 0 16px; box-sizing: border-box; border: 1px dashed var(--ramka-mocna); border-radius: 10px;
-  background: var(--pole-tlo); color: var(--tekst); font-size: 15px; font-weight: 600; cursor: pointer; }
+.hala-zdjecie { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.hala-zdjecie > label.hala-zdjecie-przycisk { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  min-height: var(--dotyk); padding: 0 16px; box-sizing: border-box; border: 1px dashed var(--ramka-mocna); border-radius: 8px;
+  background: var(--pole-tlo); color: var(--tekst); font-size: 14px; font-weight: 600; cursor: pointer; }
 .hala-zdjecie > label.hala-zdjecie-przycisk:hover { filter: brightness(var(--hover-jasnosc)); }
 .hala-zdjecie > label.hala-zdjecie-przycisk:focus-within { outline: 2px solid var(--akcent); outline-offset: 1px; }
 .hala-zdjecie > label.hala-zdjecie-przycisk > input[type="file"] { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0;
   margin: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; }
+/* K-H1 (wybór właściciela 2026-12-07): JEDEN przycisk „Dodaj zdjęcie” w aplikacjach hali — aparat 20 px obok napisu, ramka przerywana,
+   wysokość zwykłego przycisku. Ten sam wygląd co .hala-zdjecie-przycisk wyżej, ale jako samodzielna klasa dla pól zdjęć aplikacji
+   (GK Produkcja: Lider.poleZdjec; UR: UR.poleZdjec; KJ: próba i reklamacja). Wyjątek: dwa pola „Wzór” / „Wada” w alercie KJ.
+   <button type="button" class="hala-dodaj-zdjecie"><span class="hala-ikona" aria-hidden="true">[aparat 20]</span>Dodaj zdjęcie</button>
+   albo <label class="hala-dodaj-zdjecie">…<input type="file" hidden></label>.
+   :not([hidden]) podnosi wagę selektora ponad „.formularz label” (siatka) z arkusza GK Produkcja — przycisk wygląda wszędzie tak samo. */
+:is(button, label).hala-dodaj-zdjecie:not([hidden]) { display: inline-flex; align-items: center; justify-content: center; gap: 4px; align-self: center;
+  width: auto; height: auto; min-height: var(--dotyk); padding: 0 16px; box-sizing: border-box; border: 1px dashed var(--ramka-mocna); border-radius: 8px;
+  background: var(--pole-tlo); color: var(--tekst); font-size: 14px; font-weight: 600; line-height: 1.2; cursor: pointer; }
+.hala-dodaj-zdjecie:hover { filter: brightness(var(--hover-jasnosc)); }
+label.hala-dodaj-zdjecie:focus-within { outline: 2px solid var(--akcent); outline-offset: 1px; }
+.hala-dodaj-zdjecie .hala-ikona { margin: 0; }
+.hala-dodaj-zdjecie .hala-ikona svg { width: 20px; height: 20px; display: block; }
 .hala-zdjecie-miniatura { width: 52px; height: 52px; object-fit: cover; border-radius: 8px; border: 1px solid var(--ramka); }
 .hala-zdjecie-nazwa { flex: 1 1 120px; min-width: 0; font-size: 13px; color: var(--tekst-slaby); overflow-wrap: anywhere; }
 /* D31: termin po ludzku, zdjęcia i notatka jako dowód wykonania (jak dowód dostawy w GK Trasy). */
-.hala-zlecenie-termin { margin-top: 6px; font-weight: 700; }
+.hala-zlecenie-termin { margin-top: 4px; font-weight: 700; }
 .hala-zlecenie-termin.po-terminie-tekst { color: var(--czerwony); }
 .hala-zlecenie-pole { display: grid; gap: 4px; }
 .hala-zlecenie-etykieta { font-size: 13px; font-weight: 700; color: var(--tekst-slaby); }
-.hala-zlecenie-miniatury { display: flex; gap: 9px; flex-wrap: wrap; }
+.hala-zlecenie-miniatury { display: flex; gap: 8px; flex-wrap: wrap; }
 .hala-zlecenie-miniatury .hala-zlecenie-zdjecie { flex: 1 1 140px; min-height: 92px; }
 .hala-zlecenie-zdjecie.brak { border-color: var(--czerwony); color: var(--czerwony); }
 /* Skan QR maszyny jako dowód (2026-10-13): ten sam przycisk co zdjęcie; po skanie zielone potwierdzenie i „Jeszcze raz”. */
 button.hala-zlecenie-zdjecie { width: 100%; background: transparent; font: inherit; font-weight: 600; }
-.hala-zlecenie-skan { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0; color: var(--ok); font-weight: 700; }
-.hala-zlecenie-miniatura { position: relative; width: 92px; height: 92px; border-radius: 10px; overflow: hidden; border: 1px solid var(--ramka); }
+.hala-zlecenie-skan { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0; color: var(--ok); font-weight: 700; }
+.hala-zlecenie-miniatura { position: relative; width: 92px; height: 92px; border-radius: 8px; overflow: hidden; border: 1px solid var(--ramka); }
 .hala-zlecenie-miniatura img { width: 100%; height: 100%; object-fit: cover; display: block; }
 /* Recenzja 25.11 (W4): „Usuń zdjęcie N” 44×44 — najmniejszy cel dotyku (był 36×36); miniatura ma 92 px, zdjęcie dalej widać. */
 .hala-zlecenie-miniatura button { position: absolute; top: 0; right: 0; width: 44px; height: 44px; min-height: 44px; padding: 0;
-                                  border-radius: 0 10px 0 10px; background: var(--grafit-ciemny); color: var(--na-barwie); border: 0; font-size: 16px; }
+                                  border-radius: 0 8px 0 8px; background: var(--grafit-ciemny); color: var(--na-barwie); border: 0; font-size: 16px; }
 .hala-zlecenie-brakuje { margin: 0; color: var(--czerwony); font-weight: 700; }
 /* „Pilne — powiadom kierownika” (2026-11-25): pole wyboru z opisem; ramka w kolorze ostrzeżenia, cel dotyku jak przyciski. */
-.hala-zlecenie-pilne { display: flex; align-items: flex-start; gap: 10px; min-height: var(--dotyk); padding: 10px 12px; border: 1px solid var(--zolty);
-  border-radius: 10px; background: var(--zolty-tlo); cursor: pointer; }
+.hala-zlecenie-pilne { display: flex; align-items: flex-start; gap: 8px; min-height: var(--dotyk); padding: 8px 12px; border: 1px solid var(--zolty);
+  border-radius: 8px; background: var(--zolty-tlo); cursor: pointer; }
 .hala-zlecenie-pilne input { width: 22px; height: 22px; margin: 1px 0 0; flex: none; accent-color: var(--zolty); }
 .hala-zlecenie-pilne > span { display: grid; gap: 2px; min-width: 0; }
 .hala-zlecenie-pilne .slaby { font-weight: 400; font-size: 13px; }
+/* Przegląd graficzny 2026-12-06 (W28): ikona i napis obok siebie — drugi wiersz napisu nie wchodzi pod ikonę. */
+.hala-zlecenie-pilne b { display: flex; align-items: flex-start; gap: 4px; }
+.hala-zlecenie-pilne b > .hala-ikona { flex: none; margin-top: 2px; }
 /* To samo pole w oknie „Zgłoś nieprawidłowość” (2026-11-26): okna HalaDzialania układają etykiety w siatkę — tu pole wyboru zostaje obok opisu. */
-dialog.hala-okno label.hala-zlecenie-pilne { display: flex; gap: 10px; color: var(--tekst); }
+dialog.hala-okno label.hala-zlecenie-pilne { display: flex; gap: 8px; color: var(--tekst); }
 dialog.hala-okno label.hala-zlecenie-pilne > input { min-height: 0; }
 /* Zaległe zlecenia (2026-10-02, jak „Zaległe dostawy” w GK Trasy): osobna sekcja z numerami 1, 2, 3… i czerwona karta
    na ekranie głównym działu (HalaZlecenia.rysujZalegle). Numer mówi, co zrobić najpierw — sam kolor tego nie mówi. */
 .hala-zlecenie.zalegle { border-left-color: var(--czerwony); background: var(--czerwony-tlo); }
 .hala-zlecenie-gora b { flex: 1 1 auto; }
 .hala-zlecenie-gora .slaby { flex: none; white-space: nowrap; }   /* numer „ZL-2026-0002” nie łamie się w pół */
-.hala-zlecenie-nr { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; padding: 0 6px;
+.hala-zlecenie-nr { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; padding: 0 8px;
                     border-radius: 999px; background: var(--czerwony); color: var(--na-barwie); font-weight: 800; font-size: 14px; align-self: center; }
 .hala-zlecenia h3.hala-zlecenia-zalegle { color: var(--czerwony); display: flex; align-items: center; gap: 8px; }
 .hala-zlecenia-ile { background: var(--czerwony); color: var(--na-barwie); border-radius: 999px; padding: 1px 8px; font-size: 12px; letter-spacing: 0; }
-.hala-zalegle { display: grid; gap: 4px; width: 100%; margin: 0 0 12px; padding: 12px 14px; text-align: left; cursor: pointer; font: inherit;
+.hala-zalegle { display: grid; gap: 4px; width: 100%; margin: 0 0 12px; padding: 12px 12px; text-align: left; cursor: pointer; font: inherit;
                 color: var(--tekst); background: var(--czerwony-tlo); border: 1px solid var(--czerwony); border-left: 5px solid var(--czerwony);
                 border-radius: var(--promien); box-shadow: var(--obrys-gorny), var(--cien); min-height: var(--dotyk); }
 .hala-zalegle:hover { filter: brightness(.98); }
@@ -506,6 +577,10 @@ dialog.hala-okno label.hala-zlecenie-pilne > input { min-height: 0; }
 .hala-zalegle-pozycja { display: flex; align-items: center; gap: 8px; font-size: 16px; }
 .hala-zalegle-opis { color: var(--czerwony); font-weight: 700; font-size: 14px; }
 .hala-zalegle-wiecej { justify-self: end; font-size: 13px; font-weight: 700; color: var(--tekst-slaby); }
+/* Przegląd graficzny 2026-12-06 (W33): tytuł z długim wyrazem bez spacji (numer seryjny, nazwa pliku) rozpychał kartę — strona telefonu
+   miała 664 px zamiast 375 i dolny pasek wypadał poza ekran. Kolumna siatki nie rośnie ponad kartę, a tytuł łamie się w dowolnym miejscu. */
+.hala-zalegle { grid-template-columns: minmax(0, 1fr); }
+.hala-zalegle-pozycja > b { min-width: 0; overflow-wrap: anywhere; }
 
 /* ------------------------------------------------ komunikat (toast) — jak .komunikat w GK Trasy */
 /* Jeden wygląd i jedno miejsce we wszystkich aplikacjach: ciemny dymek przy dole, na telefonie NAD dolnym
@@ -524,7 +599,7 @@ dialog.hala-okno label.hala-zlecenie-pilne > input { min-height: 0; }
   width: auto; height: auto; margin: 0; padding: 0; border: 0; background: none; color: inherit; overflow: visible;
   display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none;
 }
-.komunikat { background: var(--toast-tlo); color: var(--toast-tekst); padding: 12px 17px; border-radius: 10px; font-size: 14px;
+.komunikat { background: var(--toast-tlo); color: var(--toast-tekst); padding: 12px 16px; border-radius: 8px; font-size: 14px;
              box-shadow: var(--cien-mocny); max-width: 480px; box-sizing: border-box; animation: hala-wjazd .18s; transition: opacity .25s; }
 .komunikat.ok { background: var(--zielony); color: var(--na-barwie); }
 .komunikat.blad, .komunikat.alarm { background: var(--czerwony); color: var(--na-barwie); }
@@ -534,18 +609,21 @@ dialog.hala-okno label.hala-zlecenie-pilne > input { min-height: 0; }
 @media (min-width: 821px) { .komunikaty { bottom: 18px; } }
 /* Etap 3 (2026-11-09): globalny pasek błędów (hala.js → pilnujBledow) — u góry strony, nad paskiem połączenia i oknami; dotknięcie go zamyka.
    „NIE ZAPISANO” (alarm) jest czerwony, inne nieoczekiwane błędy żółte. */
-.hala-blad-globalny { position: fixed; z-index: 1130; top: env(safe-area-inset-top, 0px); left: 0; right: 0; padding: 12px 16px; font-size: 15px;
+.hala-blad-globalny { position: fixed; z-index: 1130; top: env(safe-area-inset-top, 0px); left: 0; right: 0; padding: 12px 16px; font-size: 14px;
                       font-weight: 600; text-align: center; background: var(--zolty); color: var(--na-barwie); box-shadow: var(--cien-mocny); cursor: pointer; }
 .hala-blad-globalny.alarm { background: var(--czerwony); }
 .hala-blad-globalny[hidden] { display: none; }
 /* D64: przy pływającym „▣ Skanuj” (body.hala-ma-skan) komunikat stoi nad nim, a koniec listy da się przewinąć spod
    przycisku — ostatnie „Zrobione / Nie mogę” nie leżą już pod nim. */
-body.hala-ma-skan .komunikaty { bottom: calc(var(--dol-wys) + 56px + env(safe-area-inset-bottom, 0px)); }
-body.hala-ma-skan :is(.ekran, .ekrany) { padding-bottom: calc(var(--dol-wys) + 64px + env(safe-area-inset-bottom, 0px)); }
+body.hala-ma-skan .komunikaty { bottom: calc(var(--dol-wys) + var(--wstega-wys, 0px) + 52px + env(safe-area-inset-bottom, 0px)); }   /* pasek skanu 44 px + 8 px */
+body.hala-ma-skan :is(.ekran, .ekrany) { padding-bottom: calc(var(--dol-wys) + 60px + env(safe-area-inset-bottom, 0px)); }   /* pasek skanu 44 px + 16 px zapasu (K6) */
 @media (min-width: 821px) {
   body.hala-ma-skan .komunikaty { bottom: 90px; }
   body.hala-ma-skan :is(.ekran, .ekrany) { padding-bottom: 96px; }
 }
+/* Przegląd graficzny 2026-12-06 (W13): w GK Produkcja ekran (.ekran) leży w pojemniku .ekrany — zapas liczy się raz, na pojemniku
+   (wcześniej oba dostawały po 124 px i na końcu każdego ekranu zostawało 248 px pustego pola). */
+body.hala-ma-skan .ekrany .ekran { padding-bottom: 0; }
 @media (prefers-reduced-motion: reduce) { .komunikat { animation: none; } }
 
 /* Etap 6c (2026-11-10): pasek „Zrobione. Cofnij” (dzialania.js → zaproponujCofniecie) — jak dymek .komunikat, ale z przyciskiem;
@@ -555,11 +633,13 @@ body.hala-ma-skan :is(.ekran, .ekrany) { padding-bottom: calc(var(--dol-wys) + 6
   width: auto; height: auto; margin: 0; padding: 0; border: 0; background: none; color: inherit; overflow: visible;
   display: flex; justify-content: center; pointer-events: none;
 }
-.hala-cofnij-karta { pointer-events: auto; display: flex; align-items: center; gap: 14px; background: var(--toast-tlo); color: var(--toast-tekst);
-                     padding: 6px 8px 6px 17px; border-radius: 10px; font-size: 14px; box-shadow: var(--cien-mocny); max-width: 480px; box-sizing: border-box; animation: hala-wjazd .18s; }
-.hala-cofnij-karta button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: var(--pomarancz); color: var(--na-pomarancz); font: inherit; font-weight: 700; cursor: pointer; }
+.hala-cofnij-karta { pointer-events: auto; display: flex; align-items: center; gap: 12px; background: var(--toast-tlo); color: var(--toast-tekst);
+                     padding: 8px 8px 8px 16px; border-radius: 8px; font-size: 14px; box-shadow: var(--cien-mocny); max-width: 480px; box-sizing: border-box; animation: hala-wjazd .18s; }
+/* R-1 (wybór właściciela 2026-12-07): „Cofnij” spokojnym napisem — pomarańcz to akcent (podkreślenie), nie plama; pole dotyku 44 px zostaje. */
+.hala-cofnij-karta button { min-height: 44px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; color: var(--toast-tekst); font: inherit; font-weight: 700; cursor: pointer;
+  text-decoration: underline; text-decoration-color: var(--pomarancz); text-decoration-thickness: 2px; text-underline-offset: 4px; }
 @media (min-width: 821px) { .hala-cofnij { bottom: 18px; } }
-body.hala-ma-skan .hala-cofnij { bottom: calc(var(--dol-wys) + 56px + env(safe-area-inset-bottom, 0px)); }
+body.hala-ma-skan .hala-cofnij { bottom: calc(var(--dol-wys) + var(--wstega-wys, 0px) + 52px + env(safe-area-inset-bottom, 0px)); }
 @media (min-width: 821px) { body.hala-ma-skan .hala-cofnij { bottom: 90px; } }
 /* Przegląd 2026-12-05 (W2): na telefonie przy otwartym formularzu zlecenia albo pozycji („Wyślij”, „Anuluj” na dole ekranu) dymek
    i „Cofnij” stają pod górnym paskiem — u dołu leżałyby dokładnie na przyciskach formularza (formularz w zamkniętym oknie się nie liczy). */
@@ -570,53 +650,69 @@ body.hala-ma-skan .hala-cofnij { bottom: calc(var(--dol-wys) + 56px + env(safe-a
 @media (prefers-reduced-motion: reduce) { .hala-cofnij-karta { animation: none; } }
 
 /* Etap 6b (2026-11-10): podpowiedź „Maszyna X ma już otwartą awarię… Dodać do niej?” w oknie zgłoszenia awarii (dzialania.js). */
-.hala-duplikat { background: var(--zolty-tlo); border: 1px solid var(--zolty); border-radius: 10px; padding: 10px 12px; display: grid; gap: 8px; }
+.hala-duplikat { background: var(--zolty-tlo); border: 1px solid var(--zolty); border-radius: 8px; padding: 8px 12px; display: grid; gap: 8px; }
 .hala-duplikat p { margin: 0; font-size: 14px; }
 
 /* Etap 6a (2026-11-10): „Moje zgłoszenia” (dzialania.js → mojeZgloszenia) — lista kart w Liderze, UR i KJ. */
-.hala-moje { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.hala-moje-wiersz { background: var(--karta); border: 1px solid var(--ramka); border-radius: var(--promien, 12px); padding: 12px 14px; display: grid; gap: 4px; }
-.hala-moje-wiersz .gora { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.hala-moje { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.hala-moje-wiersz { background: var(--karta); border: 1px solid var(--ramka); border-radius: var(--promien, 12px); padding: 12px 12px; display: grid; gap: 4px; }
+/* K-H12 (2026-12-07): plakietka awarii ma nazwę stanu z kontraktu, bywa długa („Czeka na potwierdzenie lidera”) — gdy nie mieści się
+   obok tytułu, schodzi pod niego (do lewej), zamiast ściskać tytuł do trzech wierszy. Krótka zostaje po prawej jak dotąd. */
+.hala-moje-wiersz .gora { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 4px 8px; }
+.hala-moje-wiersz .gora > .znacznik { flex: none; }
 .hala-moje-wiersz .opis { overflow-wrap: anywhere; }
 
 /* ------------------------------------------------ wspólne okno (konto.js: „Zmień hasło”) i pasek „Pobierz CSV” (eksport.js) — D32 */
 /* Jedno okno we wszystkich czterech aplikacjach — ich własne okna mają różne klasy (.okno w Liderze to nie <dialog>),
    więc wspólne ma swoją: .hala-okno. <dialog> leży w warstwie górnej — nad menu Lidera i nad oknami UR, KJ, Panelu. */
-dialog.hala-okno { width: min(440px, calc(100vw - 24px)); box-sizing: border-box; border: 0; border-radius: 16px; padding: 0;
+dialog.hala-okno { width: min(440px, calc(100vw - 24px)); box-sizing: border-box; border: 0; border-radius: 12px; padding: 0;
                    background: var(--karta); color: var(--tekst); box-shadow: var(--cien-mocny); }
 dialog.hala-okno::backdrop { background: rgba(0, 0, 0, .45); }   /* STYL-GK §3: czarne przyciemnienie, nie granatowe */
-dialog.hala-okno form { display: grid; gap: 12px; padding: 18px 20px 20px; }
-dialog.hala-okno h2 { margin: 0; font-size: 20px; font-weight: 700; }
+dialog.hala-okno form { display: grid; gap: 12px; padding: 16px 16px 16px; }
+dialog.hala-okno h2 { margin: 0; font-size: 18px; font-weight: 700; }
 dialog.hala-okno label { display: grid; gap: 4px; font-size: 13px; font-weight: 700; color: var(--tekst-slaby); }
 dialog.hala-okno label > input { font-size: 16px; font-weight: 400; color: var(--tekst); }
 .hala-okno-opis { margin: 0; font-size: 13px; color: var(--tekst-slaby); }
 .hala-okno-blad { margin: 0; color: var(--czerwony); font-weight: 600; }
-.hala-okno-przyciski { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+.hala-okno-przyciski { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+/* K-H8 (wybór właściciela 2026-12-07): pod formularzem wszędzie tak samo — przycisk poboczny (wąski) z lewej, główny (szeroki) z prawej,
+   jak w oknach wspólnych (wyżej) i w formularzach GK Kontrola Jakości. Rząd pod formularzem na ekranie: 1/3 + 2/3 szerokości; gdy pobocznego
+   nie ma albo jest schowany (np. „Wyczyść” przy pustym formularzu), główny zajmuje całą szerokość. W kodzie poboczny stoi PIERWSZY,
+   główny OSTATNI. Flex zamiast siatki z :has() — w przeglądarce bez :has() sam przycisk główny też dostaje całą szerokość. */
+.hala-przyciski-formularza { display: flex; gap: 8px; align-items: stretch; }
+.hala-przyciski-formularza > button { flex: 1 1 0; min-width: 0; margin: 0; }
+.hala-przyciski-formularza > button:first-child:not(:last-child) { flex: 0 0 calc((100% - 10px) / 3); }
 /* „Moje konto” (konto.js → mojeKonto, STYL-GK §3): ten sam układ co okno konta Panelu i „Moje konto” GK Trasy. */
 dialog.hala-moje-konto { max-height: calc(100dvh - 24px); overflow: auto; }
+/* P-55 (2026-12-06): niski ekran komputera (1366×768) — ciaśniejsze odstępy, żeby „wersja” i „Wyloguj” były widać bez przewijania okna. */
+@media (min-width: 821px) and (max-height: 820px) {
+  dialog.hala-okno.hala-moje-konto form { gap: 8px; padding: 12px 16px 12px; }
+  dialog.hala-okno.hala-moje-konto [data-dodatki] { gap: 8px; }
+  dialog.hala-okno.hala-moje-konto fieldset { padding: 8px 12px 8px; gap: 4px; }
+}
 /* Części aplikacji (dodatki: linia, powiadomienia…) w tym samym rytmie co reszta okna; pusta część nie robi przerwy. */
 .hala-moje-konto [data-dodatki] { display: grid; gap: 12px; }
 .hala-moje-konto :is([data-dodatki], [data-pin]):empty { display: none; }
 /* D43: przycisk „Zmień hasło” (kontener [data-pin] — nazwa z czasów PIN-u; od 2026-11-26 sam przycisk hasła). */
 .hala-moje-konto [data-pin] { display: flex; flex-wrap: wrap; gap: 8px; }
 .hala-moje-konto [data-pin] > button { flex: 1 1 140px; }
-dialog.hala-okno fieldset { border: 1px solid var(--ramka); border-radius: 10px; padding: 8px 12px 10px; margin: 0; display: grid; gap: 8px; }
+dialog.hala-okno fieldset { border: 1px solid var(--ramka); border-radius: 8px; padding: 8px 12px 8px; margin: 0; display: grid; gap: 8px; }
 dialog.hala-okno legend { padding: 0 4px; font-size: 13px; font-weight: 700; color: var(--tekst-slaby); }
 .hala-konto-kto { margin: 0; display: grid; gap: 2px; }
 .hala-konto-kto b { font-size: 16px; font-weight: 600; }
 .hala-konto-kto span { font-size: 14px; color: var(--tekst-slaby); }
-.hala-konto-kto .hala-konto-program { font-size: 12px; text-transform: uppercase; letter-spacing: .6px; opacity: .8; }
+.hala-konto-kto .hala-konto-program { font-size: 12px; text-transform: uppercase; letter-spacing: .6px; }   /* P-13: bez opacity .8 (dawało 3,4:1) */
 .hala-konto-drobne { margin: 0; font-size: 12px; color: var(--tekst-slaby); }
 /* D78: zapisy innych osób na wspólnym telefonie — imię, liczba i „Wyślij” w jednej linii. */
-.hala-konto-cudze { display: grid; gap: 6px; margin-top: 6px; }
+.hala-konto-cudze { display: grid; gap: 4px; margin-top: 4px; }
 .hala-konto-cudze p { margin: 0; }
 .hala-konto-cudzy { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .hala-wybor { display: flex; flex-wrap: wrap; gap: 8px; }
-.hala-wybor button { min-height: var(--dotyk); padding: 0 14px; font-weight: 600; font-size: 14px; border-radius: 999px; }
+.hala-wybor button { min-height: var(--dotyk); padding: 0 12px; font-weight: 600; font-size: 14px; border-radius: 999px; }
 .hala-wybor button[aria-pressed="true"] { background: var(--granat); border-color: var(--granat); color: var(--na-marce); }
 /* Przegląd 2026-11-27: na telefonie (okno Moje konto ~300 px) trzy pigułki Wyglądu łamały się na dwa rzędy — węższy odstęp
    i dopełnienie, pigułki dzielą rząd; przy bardzo wąskim ekranie dalej mogą się złamać (flex-wrap zostaje). */
-@media (max-width: 480px) { .hala-wybor { gap: 6px; } .hala-wybor button { flex: 1 1 auto; padding: 0 8px; } }
+@media (max-width: 480px) { .hala-wybor { gap: 4px; } .hala-wybor button { flex: 1 1 auto; padding: 0 8px; } }
 /* Powiadomienia (konto.js → powiadomienia): jeden przycisk albo stan; „Zablokowane…” zwykłym tekstem w kolorze ostrzeżenia. */
 .hala-konto-push [data-push-stan] { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .hala-konto-push [data-push-stan] > p { flex: 1 1 100%; margin: 0; }
@@ -633,25 +729,25 @@ dialog.hala-okno legend { padding: 0 4px; font-size: 13px; font-weight: 700; col
 /* „Mój zespół” (zespol.js, D49): lista osób zespołu i okno osoby — ten sam rytm co „Moje konto”. */
 dialog.hala-zespol, dialog.hala-zespol-osoba-okno { max-height: calc(100dvh - 24px); overflow: auto; }
 .hala-zespol-lista { display: grid; gap: 8px; }
-.hala-zespol-osoba { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--ramka);
-                     border-radius: 10px; }
+.hala-zespol-osoba { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--ramka);
+                     border-radius: 8px; }
 .hala-zespol-osoba.wylaczona { opacity: .6; }
 .hala-zespol-kto { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; }
-.hala-zespol-kto b { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.hala-zespol-kto b { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
 .hala-zespol-kto span { font-size: 13px; color: var(--tekst-slaby); }
 .hala-zespol-kto .hala-zespol-stan { font-size: 12px; font-weight: 600; }
 .hala-zespol-kto .hala-zespol-stan.alarm { color: var(--czerwony); }
-.hala-zespol-akcje { flex: 0 0 auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
-.hala-zespol-akcje button { min-height: var(--dotyk-maly); padding: 5px 12px; font-size: 13px; }
+.hala-zespol-akcje { flex: 0 0 auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+.hala-zespol-akcje button { min-height: var(--dotyk-maly); padding: 4px 12px; font-size: 13px; }
 .hala-zespol-wybor { display: flex; flex-wrap: wrap; gap: 8px; }
 .hala-zespol-wybor > button { flex: 1 1 140px; }
-dialog.hala-okno label.hala-zespol-zaznacz { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 400;
+dialog.hala-okno label.hala-zespol-zaznacz { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 400;
                                              color: var(--tekst); }
 dialog.hala-okno label.hala-zespol-zaznacz > input { width: 20px; height: 20px; min-height: 0; margin: 0; flex: 0 0 auto; }
 .hala-zespol-info { margin: 0; font-size: 14px; font-weight: 600; color: var(--zielony); }
-.hala-eksport { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; margin: 0 0 12px;
+.hala-eksport { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 12px; margin: 0 0 12px;
                 border: 1px solid var(--ramka); border-radius: var(--promien); background: var(--karta); }
-.hala-eksport label { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+.hala-eksport label { display: flex; align-items: center; gap: 4px; font-weight: 600; }
 .hala-eksport input, .hala-eksport select { width: auto; }
 .hala-eksport-uwaga { font-size: 12px; color: var(--tekst-slaby); }
 @media (max-width: 820px) { .hala-eksport > * { flex: 1 1 100%; } .hala-eksport input { flex: 1; } }
@@ -659,29 +755,29 @@ dialog.hala-okno label.hala-zespol-zaznacz > input { width: 20px; height: 20px; 
 /* ------------------------------------------------ jak liczymy wskaźnik (miary.js, D47): „i” przy kafelku i nagłówku */
 /* Mała okrągła litera „i” obok podpisu; obszar dotyku większy niż kółko (::after), więc w rękawicach też trafia. */
 button.hala-info { position: relative; display: inline-flex; align-items: center; justify-content: center; vertical-align: middle;
-  min-height: 0; width: 26px; height: 26px; padding: 0; margin: 0 0 0 6px; border-radius: 50%; border: 1px solid var(--ramka-mocna);
+  min-height: 0; width: 26px; height: 26px; padding: 0; margin: 0 0 0 4px; border-radius: 50%; border: 1px solid var(--ramka-mocna);
   background: var(--karta); color: var(--tekst-slaby); font: italic 700 14px/1 Georgia, 'Times New Roman', serif; cursor: help;
   text-transform: none; letter-spacing: 0; flex: 0 0 auto; }
 button.hala-info::after { content: ''; position: absolute; inset: -10px; }
 button.hala-info[aria-expanded="true"] { background: var(--granat); border-color: var(--granat); color: var(--na-marce); }
-@media (max-width: 820px) { button.hala-info { width: 28px; height: 28px; font-size: 15px; } button.hala-info::after { inset: -12px; } }
-.hala-info-dymek { position: fixed; inset: auto; margin: 0; box-sizing: border-box; gap: 4px; padding: 10px 12px;
-  border: 1px solid var(--ramka-mocna); border-radius: 10px; background: var(--karta); color: var(--tekst);
+@media (max-width: 820px) { button.hala-info { width: 28px; height: 28px; font-size: 14px; } button.hala-info::after { inset: -12px; } }
+.hala-info-dymek { position: fixed; inset: auto; margin: 0; box-sizing: border-box; gap: 4px; padding: 8px 12px;
+  border: 1px solid var(--ramka-mocna); border-radius: 8px; background: var(--karta); color: var(--tekst);
   box-shadow: var(--cien-mocny); font-size: 14px; line-height: 1.4; z-index: 1100; }
 .hala-info-dymek:popover-open, .hala-info-dymek:not([popover]):not([hidden]) { display: grid; }
 .hala-info-dymek b { font-size: 14px; }
 .hala-info-dymek span { color: var(--tekst-slaby); }
 /* Zakres dat (Panel → Wskaźniki, UR → KPI): od · do · Pokaż w jednym rzędzie, na telefonie daty obok siebie, Pokaż pod nimi. */
 .hala-zakres { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; }
-.hala-zakres label { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+.hala-zakres label { display: flex; align-items: center; gap: 4px; font-weight: 600; }
 .hala-zakres input { width: auto; }
 .hala-zakres .blad { flex: 1 1 100%; margin: 0; color: var(--czerwony); font-weight: 600; }
 @media (max-width: 820px) { .hala-zakres > label { flex: 1 1 calc(50% - 6px); } .hala-zakres input { flex: 1; min-width: 0; }
                             .hala-zakres > button { flex: 1 1 100%; } }
 
 .hala-start main { max-width: 480px; margin: 40px auto; padding: 0 16px; }
-.hala-start li { margin: 10px 0; font-size: 1.2em; }
-.hala-start a { color: var(--akcent); }
+.hala-start li { margin: 8px 0; font-size: 1.2em; }
+.hala-start a { color: var(--akcent-tekst); }
 
 /* D55 (2026-10-13): wyraźne statusy zleceń — kolor lewej krawędzi i pasek kroków Zlecone → Przyjęte → Zrobione → Odebrane. */
 .hala-zlecenie.status-przyjete { border-left-color: var(--zolty); }
@@ -689,8 +785,8 @@ button.hala-info[aria-expanded="true"] { background: var(--granat); border-color
 .hala-zlecenie.status-odrzucone, .hala-zlecenie.status-przepadlo { border-left-color: var(--czerwony); }
 /* Pasek stanu to wskaźnik postępu, a nie cztery przyciski (audyt 2026-11-09: szare prostokąty wyglądały jak klikalne) —
    cienka linia nad napisem, bez tła i obramowania; aktualny krok ciemniejszy i grubszy, zrobione zielone, „Nie mogę” czerwone. */
-.hala-kroki { display: flex; gap: 6px; list-style: none; margin: 8px 0 6px; padding: 0; counter-reset: krok; }
-.hala-kroki li { flex: 1 1 0; min-width: 0; padding: 5px 0 0; border-top: 4px solid var(--ramka-mocna); border-radius: 2px; background: none; color: var(--tekst-slaby);
+.hala-kroki { display: flex; gap: 4px; list-style: none; margin: 8px 0 4px; padding: 0; counter-reset: krok; }
+.hala-kroki li { flex: 1 1 0; min-width: 0; padding: 4px 0 0; border-top: 4px solid var(--ramka-mocna); border-radius: 6px; background: none; color: var(--tekst-slaby);
   font-size: 12px; font-weight: 600; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hala-kroki li.zrobiony { border-top-color: var(--zielony); color: var(--zielony); }
 .hala-kroki li.teraz { border-top-color: var(--akcent); color: var(--tekst); font-weight: 800; }
@@ -698,85 +794,65 @@ button.hala-info[aria-expanded="true"] { background: var(--granat); border-color
 /* Tytuł zlecenia = przycisk „Historia” (kto, kiedy, notatki, zdjęcia) — wygląda jak tytuł, podkreślenie mówi, że się klika. */
 button.hala-zlecenie-tytul { all: unset; cursor: pointer; font-weight: 700; color: var(--tekst); text-decoration: underline dotted;
   text-underline-offset: 3px; overflow-wrap: anywhere; }
-button.hala-zlecenie-tytul:focus-visible { outline: 2px solid var(--akcent); outline-offset: 2px; border-radius: 4px; }
-.hala-zlecenia-dzialania { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+button.hala-zlecenie-tytul:focus-visible { outline: 2px solid var(--akcent); outline-offset: 2px; border-radius: 6px; }
+.hala-zlecenia-dzialania { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
 .hala-zlecenia-dzialania button { flex: 1 1 150px; min-height: var(--dotyk); }
-.hala-zlecenia-info { margin: 0 0 10px; padding: 8px 12px; border-radius: 10px; background: var(--zielony-tlo); color: var(--zielony); font-weight: 700; }
-.hala-zgloszenie { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; margin-bottom: 8px; background: var(--karta);
+/* Przegląd graficzny 2026-12-06 (L15): na wąskim telefonie hali dwa przyciski obok siebie miały po 171 px i „Zgłoś nieprawidłowość”
+   łamało się na dwa wiersze — stoją jeden pod drugim (tylko aplikacje hali, Panel bez zmian). */
+@media (max-width: 420px) { body.hala-ma-skan .hala-zlecenia-dzialania button { flex-basis: 100%; } }
+.hala-zlecenia-info { margin: 0 0 8px; padding: 8px 12px; border-radius: 8px; background: var(--zielony-tlo); color: var(--zielony); font-weight: 700; }
+.hala-zgloszenie { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; margin-bottom: 8px; background: var(--karta);
   border: 1px solid var(--ramka); border-left: 5px solid var(--niebieski); border-radius: var(--promien); }
 .hala-zgloszenie.ok { border-left-color: var(--zielony); }
 .hala-zgloszenie.alarm { border-left-color: var(--czerwony); }
 .hala-zgloszenie .hala-zlecenie-opis { flex-basis: 100%; margin: 0; }
 dialog.hala-dzialania { max-height: calc(100dvh - 24px); overflow: auto; }
 dialog.hala-okno textarea, dialog.hala-okno select { font: inherit; font-size: 16px; font-weight: 400; color: var(--tekst); }
-.hala-historia { display: grid; gap: 10px; }
-.hala-historia-wiersz { border-left: 3px solid var(--ramka-mocna); padding: 2px 0 2px 10px; display: grid; gap: 2px; }
+.hala-historia { display: grid; gap: 8px; }
+.hala-historia-wiersz { border-left: 3px solid var(--ramka-mocna); padding: 2px 0 2px 8px; display: grid; gap: 2px; }
 .hala-historia-gora { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .hala-historia-gora span { color: var(--tekst-slaby); font-size: 13px; font-variant-numeric: tabular-nums; }
 .hala-historia-tekst { margin: 2px 0 0; overflow-wrap: anywhere; }
 .hala-historia-spoznione { color: var(--czerwony); font-weight: 700; }
 .hala-menu-maszyny { display: grid; gap: 8px; }
-.hala-menu-maszyny button { min-height: 52px; font-size: 16px; text-align: left; padding: 8px 14px; }
+.hala-menu-maszyny button { min-height: 52px; font-size: 16px; text-align: left; padding: 8px 12px; }
 /* Gdy pierwsza jest inna czynność, „Zgłoś awarię” zostaje czerwone, ale bez pełnego tła — jeden przycisk główny na menu. */
 .hala-menu-maszyny button.czerwony-kontur { background: transparent; color: var(--czerwony); border-color: var(--czerwony); }
-.hala-menu-maszyny [data-zadania] { display: grid; gap: 6px; padding-left: 10px; }
+.hala-menu-maszyny [data-zadania] { display: grid; gap: 4px; padding-left: 8px; }
 /* D57: „📱 Aplikacje na telefon” w Moje konto — kod QR każdej aplikacji osoby. */
 .hala-konto-aplikacje { width: 100%; min-height: var(--dotyk); font-weight: 700; }
 a.hala-konto-aplikacje { display: flex; align-items: center; justify-content: center; box-sizing: border-box; margin-top: 8px; text-decoration: none; }
 .hala-aplikacje-lista { display: grid; gap: 12px; }
-.hala-aplikacja { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 12px; align-items: center; margin: 0; padding: 10px;
+.hala-aplikacja { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 12px; align-items: center; margin: 0; padding: 8px;
   border: 1px solid var(--ramka); border-radius: var(--promien); background: var(--karta); }
 .hala-aplikacja-qr { width: 120px; height: 120px; background: #fff; border-radius: 8px; overflow: hidden; }
 .hala-aplikacja-qr svg { width: 100%; height: 100%; display: block; }
 .hala-aplikacja-qr.brak { display: flex; align-items: center; justify-content: center; font-size: 36px; background: var(--tlo-neutralne); }
 .hala-aplikacja figcaption { display: grid; gap: 4px; min-width: 0; }
 .hala-aplikacja figcaption a { overflow-wrap: anywhere; font-size: 13px; }
-/* Jeden baner „Dźwięk wyłączony — włącz” w całej rodzinie (STYL-GK §8, 2026-11-19): pasek na pełną szerokość u góry, najwyżej 40 px,
-   ikona glos-wyl, tekst i przycisk „Włącz”, tło ostrzeżenia; znika, gdy dźwięk działa. Zawsze pierwszy w .hala-uklad, nad nagłówkiem
-   (Panel, Lider, UR, KJ — HalaDzwieki.pasek i panel.js); gdy stoi, nagłówek przykleja się pod nim, a nie pod krawędzią okna. */
-:root { --baner-wys: calc(36px + env(safe-area-inset-top, 0px)); --pasek-wys: 0px; }
-.baner-dzwieku { position: sticky; top: var(--pasek-wys); z-index: 30; display: flex; box-sizing: border-box; height: var(--baner-wys);
-  align-items: center; justify-content: center; gap: 10px; padding: calc(2px + env(safe-area-inset-top, 0px)) 12px 2px; overflow: visible;
-  background: var(--zolty-tlo); color: var(--tekst); border-bottom: 2px solid var(--zolty); text-align: center; font-weight: 700;
-  font-size: 14px; line-height: 1.2; cursor: pointer; }
+/* R-5 (decyzja właściciela 2026-12-07): baneru „Dźwięk wyłączony” (.baner-dzwieku) już nie ma w żadnej aplikacji — stan dźwięku mówi
+   dzwonek w nagłówku: zwykły dzwonek (`alerty`) = dźwięk wyłączony albo przeglądarka jeszcze czeka na pierwsze dotknięcie,
+   dzwoniący (`dzwonek-dzwoni`) = dźwięk działa (naglowek.js, panel.js). */
+:root { --pasek-wys: 0px; }
 .hala-uklad > .naglowek { top: var(--pasek-wys); }
-/* Baner już wypełnia pas pod notchem (padding wyżej), więc przyklejony pod nim nagłówek nie dolicza go drugi raz. */
-.hala-uklad:has(> .baner-dzwieku:not([hidden])) > .naglowek { top: calc(var(--pasek-wys) + var(--baner-wys)); min-height: var(--gora-wys); padding-top: 0; }
-/* „Dzwonek 44 px” (właściciel, 30.11): baner wygląda jak dotąd (36 px, STYL-GK §8: najwyżej 40 px), ale CEL DOTYKU ma co najmniej 44 px.
-   Lider, UR, KJ: cały baner jest przyciskiem (HalaDzwieki.pasek, role="button") — niewidoczne ::after dokłada 8 px pod nim; Panel: przycisk
-   „Włącz” ma pole od -8 px do +14 px (górna krawędź baneru to i tak brzeg ekranu). Dlatego baner ma overflow: visible (hidden obcinało
-   też pole dotyku). Te 8 px leży na górze nagłówka i zabiera górny pas jego przycisków (mają 44–52 px, reszta klika się jak dotąd) —
-   świadomie: każde dotknięcie i tak odblokowuje dźwięk, a nagłówek nie przepuszcza dotyku do listy pod spodem. */
-.baner-dzwieku[role="button"]::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: calc(var(--baner-wys) + 8px); }
-.baner-dzwieku button { position: relative; }
-.baner-dzwieku button::after { content: ''; position: absolute; inset: -8px -6px -14px; }
-/* Komputer: pasek „Brak połączenia” jest przyklejony u góry (z-index 50) — ma stałe 30 px, a baner i nagłówek przyklejają się pod nim. */
+/* Komputer: pasek „Brak połączenia” jest przyklejony u góry (z-index 50) — ma stałe 30 px, a nagłówek przykleja się pod nim. */
 @media (min-width: 821px) {
   .hala-polaczenie:not(.ok) { box-sizing: border-box; height: 30px; min-height: 0; padding-top: 0; padding-bottom: 0; display: flex; align-items: center; justify-content: center;
     overflow: hidden; white-space: nowrap; }
   body:has(.hala-polaczenie:not(.ok)) { --pasek-wys: 30px; }
 }
-.baner-dzwieku .ikona { display: inline-flex; color: var(--zolty); }
-.baner-dzwieku .ikona svg, .baner-dzwieku .ik svg { width: 20px; height: 20px; display: block; }
-.baner-dzwieku .ik { margin-right: 0; }
-.baner-przycisk, .baner-dzwieku button { display: inline-flex; align-items: center; min-height: 30px; padding: 0 14px; border-radius: 10px;
-  border: 1px solid var(--zolty); background: var(--zolty); color: var(--na-barwie); font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
-.baner-dzwieku[hidden] { display: none; }
-@media (prefers-reduced-motion: no-preference) { .baner-dzwieku { animation: baner-wjazd .18s ease-out; } }
-@keyframes baner-wjazd { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 
 /* D61: druk jednego kodu aplikacji — mały przycisk pod opisem (wszystkie naraz: „🖨 Drukuj wszystkie” na dole okna). */
 .hala-aplikacja-drukuj { justify-self: start; min-height: var(--dotyk-maly); padding: 4px 12px; font-size: 14px; }
 /* D56: „▣ Skanuj” na wierzchu każdego ekranu (Lider, UR, KJ) — nad dolnym paskiem na telefonie, w rogu na komputerze. */
 .hala-skan-fab { position: fixed; right: 16px; bottom: calc(var(--dol-wys) + 14px + env(safe-area-inset-bottom, 0px)); z-index: 45;
-  display: inline-flex; align-items: center; gap: 8px; min-height: 56px; padding: 0 22px; border: 0; border-radius: 999px;
-  background: var(--pomarancz); color: var(--na-pomarancz); font-size: 17px; font-weight: 800; box-shadow: var(--cien-mocny); cursor: pointer; }
+  display: inline-flex; align-items: center; gap: 8px; min-height: 56px; padding: 0 24px; border: 0; border-radius: 999px;
+  background: var(--pomarancz); color: var(--na-pomarancz); font-size: 16px; font-weight: 800; box-shadow: var(--cien-mocny); cursor: pointer; }
 .hala-skan-fab .ik { margin: 0; }
 .hala-skan-fab .ik svg { width: 24px; height: 24px; }
 /* Ikona liniowa (gk-ikony.js) przed napisem na przycisku, chipie albo w nagłówku: <span class="ik" data-ikona="drukuj" data-rozmiar="16">. */
-/* Dzwonek w nagłówku, gdy przeglądarka czeka na dotknięcie (dźwięk zablokowany) — pomarańczowa ramka, jeden wygląd w Panelu,
-   GK Produkcja, UR i KJ (właściciel 2026-11-27, P6; wcześniej tylko panel.css, a reszta pokazywała przekreślony dzwonek). */
-.naglowek button.maly.czeka { box-shadow: inset 0 0 0 2px var(--pomarancz); }
+/* R-5 (właściciel 2026-12-07): dzwonek w nagłówku ma dwa wyglądy i żadnej ramki — przed pierwszym dotknięciem ekranu wygląda jak
+   wyłączony (zwykły dzwonek), po dotknięciu sam zmienia się na dzwoniący (dawna pomarańczowa ramka `czeka` z 2026-11-27 zniknęła). */
 .ik { display: inline-flex; vertical-align: -3px; margin-right: 5px; }
 .ik.po { margin: 0 0 0 4px; }                       /* ikona za napisem (szewron „Więcej”) */
 .ik.bez-odstepu, button[aria-label] > .ik:only-child { margin: 0; }   /* sama ikona w przycisku — wyśrodkowana */
@@ -795,12 +871,14 @@ body:has(.ekran:not([hidden]) .wlasny-skan) .hala-skan-fab { display: none; }
    Teraz stoi jako pasek na całą szerokość tuż nad dolnym paskiem ekranów — nie leży na treści, a koniec listy przewija się nad nim
    (zapas w body.hala-ma-skan). Na komputerze zostaje przyciskiem w rogu. */
 @media (max-width: 820px) {
-  .hala-skan-fab { left: 0; right: 0; justify-content: center; min-height: 44px; padding: 0 16px; border-radius: 0; font-size: 15px; gap: 8px;
-    box-shadow: 0 -1px 0 var(--ramka); }
+  .hala-skan-fab { left: 0; right: 0; justify-content: center; min-height: 44px; padding: 0 16px; border-radius: 0; font-size: 14px; gap: 8px;
+    box-shadow: 0 -1px 0 var(--ramka);
+    /* Przegląd graficzny 2026-12-06 (W1): bez 14 px szczeliny nad dolnym paskiem (prześwitywała w niej treść listy); przy wstędze braku sieci — nad nią. */
+    bottom: calc(var(--dol-wys) + var(--wstega-wys, 0px) + env(safe-area-inset-bottom, 0px)); }
 }
 /* D56: wymagania zlecenia odhaczane na żywo i kroki postępu. */
-.hala-zlecenie-wymogi { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.hala-krok-wymogu { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 700;
+.hala-zlecenie-wymogi { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.hala-krok-wymogu { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 999px; font-size: 13px; font-weight: 700;
   background: var(--tlo-neutralne); color: var(--tekst-slaby); }
 .hala-krok-wymogu.ok { background: var(--zielony-tlo); color: var(--zielony); }
 /* D67: checklista w karcie zlecenia — pozycje do odhaczenia (✓ zrobione, – pominięte, ○ do zrobienia, po godzinie na
@@ -808,9 +886,9 @@ body:has(.ekran:not([hidden]) .wlasny-skan) .hala-skan-fab { display: none; }
 .hala-checklista { display: grid; gap: 4px; margin: 8px 0; }
 .hala-checklista-naglowek { font-size: 14px; color: var(--tekst-slaby); }
 .hala-checklista-naglowek b { color: var(--tekst); }
-.hala-checklista-przelacz { justify-self: start; min-height: 0; padding: 6px 10px; background: transparent; border: 1px solid var(--ramka); font-weight: 600; }
-.hala-pozycja { display: flex; align-items: center; gap: 10px; width: 100%; min-height: var(--dotyk); padding: 6px 10px;
-  border: 1px solid var(--ramka); border-radius: 10px; background: var(--karta); color: var(--tekst); font: inherit; text-align: left; cursor: pointer; }
+.hala-checklista-przelacz { justify-self: start; min-height: 0; padding: 8px 8px; background: transparent; border: 1px solid var(--ramka); font-weight: 600; }
+.hala-pozycja { display: flex; align-items: center; gap: 8px; width: 100%; min-height: var(--dotyk); padding: 8px 8px;
+  border: 1px solid var(--ramka); border-radius: 8px; background: var(--karta); color: var(--tekst); font: inherit; text-align: left; cursor: pointer; }
 .hala-pozycja[aria-expanded="true"] { border-color: var(--ramka-mocna); border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 .hala-pozycja-znak { flex: none; width: 22px; text-align: center; font-weight: 700; font-size: 18px; }
 .hala-pozycja-godz { flex: none; font-variant-numeric: tabular-nums; color: var(--tekst-slaby); font-size: 14px; }
@@ -827,30 +905,36 @@ body:has(.ekran:not([hidden]) .wlasny-skan) .hala-skan-fab { display: none; }
 .hala-pozycja.stan-niewykonana .hala-pozycja-znak { color: var(--czerwony); }
 .hala-pozycja.stan-niewykonana .hala-pozycja-nazwa { color: var(--czerwony); }
 dialog.hala-zamkniecie .hala-zamkniecie-tytul { margin: 0; font-size: 16px; }
-.hala-zamkniecie-lista { margin: 0; padding-left: 20px; font-size: 14px; display: grid; gap: 2px; }
+.hala-zamkniecie-lista { margin: 0; padding-left: 16px; font-size: 14px; display: grid; gap: 2px; }
 .hala-pozycja.stan-przed { opacity: .6; }
 .hala-pozycja.stan-przed .hala-pozycja-znak { color: var(--tekst-slaby); }
 .hala-pozycja.stan-po-terminie { border-color: var(--czerwony); }
 .hala-pozycja.stan-po-terminie .hala-pozycja-znak, .hala-pozycja.stan-po-terminie .hala-pozycja-godz { color: var(--czerwony); }
-.hala-pozycja-panel { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--ramka-mocna); border-top: 0;
-  border-radius: 0 0 10px 10px; margin-top: -4px; background: var(--tlo-podniesione); }
+.hala-pozycja-panel { display: grid; gap: 8px; padding: 8px; border: 1px solid var(--ramka-mocna); border-top: 0;
+  border-radius: 0 0 8px 8px; margin-top: -4px; background: var(--tlo-podniesione); }
 .hala-pozycja-panel .szeroki { width: 100%; }
 .hala-zlecenie-czynnosc { margin: 8px 0 0; font-weight: 700; color: var(--niebieski); }
-.hala-zlecenie-postep { margin: 6px 0 0; font-size: 13px; overflow-wrap: anywhere; }
+.hala-zlecenie-postep { margin: 4px 0 0; font-size: 13px; overflow-wrap: anywhere; }
 .hala-przycisk-pliku { display: inline-flex; align-items: center; justify-content: center; min-height: var(--dotyk); padding: 0 12px; box-sizing: border-box;
-  border: 1px solid var(--ramka-mocna); border-radius: 10px; background: var(--pole-tlo); color: var(--tekst); font-weight: 600; cursor: pointer; }
+  border: 1px solid var(--ramka-mocna); border-radius: 8px; background: var(--pole-tlo); color: var(--tekst); font-weight: 600; cursor: pointer; }
 
 /* ---------------------------------------------------------------- okna na telefonie (2026-10-16, spójność aplikacji GK)
    Zwykłe okna (<dialog class="okno"> w Panelu, UR i KJ) wysuwają się na telefonie od dołu, przy kciuku — jak w GK Trasy,
-   GK Flota i Liderze. „Moje konto” i pytania (.hala-okno) zostają na środku ekranu, wszędzie tak samo. */
+   GK Flota i Liderze. K-H5 (wybór właściciela 2026-12-07): okna wspólne (.hala-okno — Moje konto, Historia, Zgłoś nieprawidłowość,
+   Szukaj, Mój zespół, pytania) też wysuwają się z dołu — wcześniej stały na środku i wyglądały jak okna innej aplikacji.
+   Szukaj zajmuje całą wysokość: pole stoi u góry ekranu (nad klawiaturą), wyniki przewijają się pod nim. */
 @media (max-width: 820px) {
-  dialog.okno { margin: auto 0 0; width: 100%; max-width: 100%; max-height: 94dvh; border-radius: 16px 16px 0 0;
+  dialog.okno, dialog.hala-okno { margin: auto 0 0; width: 100%; max-width: 100%; max-height: 94dvh; border-radius: 12px 12px 0 0;
     padding-bottom: env(safe-area-inset-bottom, 0px); }
+  dialog.hala-okno { overflow: auto; }
+  dialog.hala-okno.okno-szukaj { height: 94dvh; }
+  dialog.hala-okno.okno-szukaj form { height: 100%; box-sizing: border-box; grid-template-rows: auto auto minmax(0, 1fr) auto; }
+  dialog.hala-okno.okno-szukaj .szukaj-wyniki { max-height: none; min-height: 0; margin-top: 0; }
 }
 
 /* GK-REAKCJE-START — reakcje (wspolne/klient/reakcje.js, STYL-GK §6b; D77, nowy wygląd 2026-11-19). Ten blok jest kopiowany 1:1 do
    style.css GK Trasy i GK Flota (pilnuje .github/spojnosc.py) — zmieniaj go tylko tutaj.
-   Pięć półpłaskich buziek rysowanych linią jak ikony GK; kolory WYŁĄCZNIE z tokenów (--reakcja-*, pochodne tokenów znaczenia —
+   Półpłaskie buźki rysowane linią jak ikony GK i jedna „Do poprawy” z ikoną (R-1 cz. 2); kolory WYŁĄCZNIE z tokenów (--reakcja-*, pochodne tokenów znaczenia —
    ciemny motyw przełącza się sam). Nakładka na środku ekranu NIE blokuje pracy (pointer-events tylko na rysunku — dotknięcie
    albo Esc zamyka). Ruch: wejście 320 ms cubic-bezier(.2,.9,.3,1.25), wyjście 240 ms, drżenie ±3 px ×3 przy złych; prefers-reduced-motion —
    sam zanik 150 ms bez ruchu i migania. */
@@ -890,6 +974,14 @@ dialog.hala-zamkniecie .hala-zamkniecie-tytul { margin: 0; font-size: 16px; }
 .hala-reakcja-zla svg { animation: hala-reakcja-drzyj .09s linear .4s 3; }
 .hala-reakcja-zla .r-rumieniec { opacity: 0; animation: hala-reakcja-rumieniec .4s ease-in .3s forwards; }
 .hala-reakcja-wkoncu .r-zrenice { animation: hala-reakcja-oczy .9s ease-in-out .3s both; }
+/* R-1 cz. 2 (2026-12-07): jedna negatywna reakcja „Do poprawy” — ikona liniowa `edytuj` (gk-ikony.js, siatka 24 ×2 → kreska 2,25×2 = 4,5
+   jak rysy buziek) i krótki powód „Co poprawić?” pod podpisem; z powodem nakładka zostaje dłużej (wyjście od 3,95 s, reakcje.js 4,4 s). */
+.hala-reakcja .r-ikona { fill: none; stroke: var(--reakcja-linia); stroke-width: 2.25; stroke-linecap: round; stroke-linejoin: round; }
+.hala-reakcja-powod { max-width: min(320px, calc(100vw - 32px)); box-sizing: border-box; font-size: 14px; font-weight: 400; line-height: 1.35;
+  color: var(--tekst); background: var(--karta); padding: 8px 12px; border-radius: 12px; border: 1px solid var(--ramka); box-shadow: var(--cien);
+  text-align: center; overflow-wrap: anywhere; animation: hala-reakcja-tekst-wejscie .32s ease-out .12s both; }
+.hala-reakcja-powod b { font-weight: 700; }
+.hala-reakcja-z-powodem .hala-reakcja-figura { animation-delay: 0s, 3.95s; }
 @keyframes hala-reakcja-wejscie { from { opacity: 0; transform: translateY(16px) scale(.6); } to { opacity: 1; transform: none; } }
 @keyframes hala-reakcja-wyjscie { to { opacity: 0; transform: scale(.92); } }
 @keyframes hala-reakcja-tekst-wejscie { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
@@ -902,7 +994,8 @@ dialog.hala-zamkniecie .hala-zamkniecie-tytul { margin: 0; font-size: 16px; }
 @keyframes hala-reakcja-zanik-wyjscie { from { opacity: 1; } to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
   .hala-reakcja-figura { animation: hala-reakcja-zanik-wejscie .15s ease-out both, hala-reakcja-zanik-wyjscie .15s ease-in 1.7s forwards; }
-  .hala-reakcja svg, .hala-reakcja svg *, .hala-reakcja-tekst { animation: none !important; }
+  .hala-reakcja svg, .hala-reakcja svg *, .hala-reakcja-tekst, .hala-reakcja-powod { animation: none !important; }
+  .hala-reakcja-z-powodem .hala-reakcja-figura { animation-delay: 0s, 4.2s; }
   .hala-reakcja-zla .r-rumieniec { opacity: .55; }
 }
 /* GK-REAKCJE-KONIEC */
@@ -912,10 +1005,9 @@ dialog.hala-zamkniecie .hala-zamkniecie-tytul { margin: 0; font-size: 16px; }
 #skanuj-karte .ik, .hala-pozycja-wymogi .hala-ikona { margin-right: 0; }
 .hala-pozycja-wymogi { display: inline-flex; align-items: center; gap: 4px; }
 
-/* Poprawki po audycie 10.11: pływający „▣ Skanuj” nie zasłania przycisków akcji u dołu otwartego formularza zlecenia ani pozycji
-   checklisty (np. „Wyślij: zrobione”) — pod formularzem zostaje wolne miejsce na wysokość przycisku, więc koniec formularza
-   da się przewinąć nad niego. Skan zostaje pod ręką (zlecenie ze skanem maszyny go potrzebuje). */
-body.hala-ma-skan :is(.hala-zlecenie-formularz, .hala-pozycja-panel) { padding-bottom: 76px; }
+/* Przegląd graficzny 2026-12-06 (W12): formularz zlecenia i pozycji checklisty miał pod przyciskami 76 px pustego pola — pozostałość
+   po pływającym przycisku skanu. Pasek „Skanuj QR” stoi dziś na dolnym pasku, a ekran ma własny zapas (dolny pasek + pasek skanu + 16 px),
+   więc koniec formularza i tak przewija się nad niego. */
 /* Przy pisaniu (klawiatura telefonu zmniejsza ekran i „Skanuj” wisiałby tuż nad polem i przyciskiem „Wyślij”) pływający przycisk znika. */
 @media (max-width: 820px) { body:has(textarea:focus, input:not([type="checkbox"], [type="radio"], [type="file"]):focus) .hala-skan-fab { display: none; } }
 
@@ -935,14 +1027,14 @@ body.hala-ma-skan :is(.hala-zlecenie-formularz, .hala-pozycja-panel) { padding-b
   .szukaj-stale > input::placeholder { color: rgba(255, 255, 255, .78); opacity: 1; }
   .szukaj-stale > input:focus-visible { outline: 2px solid var(--na-marce); outline-offset: 2px; background: rgba(255, 255, 255, .16); }
   .szukaj-stale > input::-webkit-search-cancel-button { display: none; }
-  .szukaj-klawisz { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); min-width: 18px; padding: 1px 5px; box-sizing: border-box; text-align: center;
-    font-size: 12px; font-weight: 600; line-height: 1.4; color: rgba(255, 255, 255, .78); border: 1px solid rgba(255, 255, 255, .32); border-radius: 5px; pointer-events: none; }
+  .szukaj-klawisz { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); min-width: 18px; padding: 1px 4px; box-sizing: border-box; text-align: center;
+    font-size: 12px; font-weight: 600; line-height: 1.4; color: rgba(255, 255, 255, .78); border: 1px solid rgba(255, 255, 255, .32); border-radius: 6px; pointer-events: none; }
   .szukaj-stale:focus-within .szukaj-klawisz { display: none; }
   .hala-uklad > .naglowek:has(.szukaj-panel:not([hidden])) { z-index: 35; }
-  .szukaj-stale > .szukaj-panel { position: absolute; top: calc(100% + 8px); right: 0; width: min(520px, 90vw); margin: 0; padding: 10px; box-sizing: border-box; z-index: 40;
+  .szukaj-stale > .szukaj-panel { position: absolute; top: calc(100% + 8px); right: 0; width: min(520px, 90vw); margin: 0; padding: 8px; box-sizing: border-box; z-index: 40;
     max-height: min(70vh, 560px); background: var(--karta); color: var(--tekst); border: 1px solid var(--ramka-mocna); border-radius: 12px; box-shadow: 0 10px 30px rgba(0, 0, 0, .28); text-align: left; white-space: normal; }
   .szukaj-panel[hidden] { display: none; }
-  .hala-uklad > .naglowek .szukaj-panel .szukaj-wynik { display: flex; justify-content: space-between; min-height: 52px; padding: 8px 12px; font-size: 15px; font-weight: 400;
+  .hala-uklad > .naglowek .szukaj-panel .szukaj-wynik { display: flex; justify-content: space-between; min-height: 52px; padding: 8px 12px; font-size: 14px; font-weight: 400;
     text-align: left; background: var(--karta); color: var(--tekst); border: 1px solid var(--ramka); border-radius: var(--promien, 10px); }
   .hala-uklad > .naglowek .szukaj-panel .szukaj-wynik:is(:hover, :focus-visible) { background: var(--tlo); }
   .hala-uklad > .naglowek .szukaj-panel .szukaj-wynik:focus-visible { outline: 2px solid var(--granat); outline-offset: 1px; }
@@ -952,31 +1044,40 @@ body.hala-ma-skan :is(.hala-zlecenie-formularz, .hala-pozycja-panel) { padding-b
 .okno-szukaj { width: min(560px, 94vw); }
 .okno-szukaj input[type="search"] { width: 100%; box-sizing: border-box; min-height: 48px; font-size: 17px; }
 /* Flex zamiast siatki: w siatce z max-height wiersze się ściskały i wyniki nachodziły na siebie (audyt 2026-11-18, telefon). */
-.szukaj-wyniki { margin-top: 10px; max-height: 55vh; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+.szukaj-wyniki { margin-top: 8px; max-height: 55vh; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
 .szukaj-wyniki > * { flex: none; }
 .szukaj-grupa { margin: 8px 0 0; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--tekst-slaby); }
-.szukaj-wynik { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 52px; padding: 8px 12px;
+.szukaj-wynik { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 52px; padding: 8px 12px;
   text-align: left; background: var(--karta); color: var(--tekst); border: 1px solid var(--ramka); border-radius: var(--promien, 10px); font-weight: 400; }
 .szukaj-tekst { display: grid; gap: 2px; min-width: 0; }
-.szukaj-tekst b { overflow-wrap: anywhere; }
+/* P-56 (2026-12-06): tytuł wyniku najwyżej w dwóch liniach (pełny w podpowiedzi — title); długi tytuł robił z jednego wyniku blok 186 px. */
+.szukaj-tekst b { overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .szukaj-wynik .znacznik { flex: none; }
+/* Przegląd graficzny 2026-12-06 (W19): numer w wyniku jest jednym kawałkiem; w aplikacjach hali na wąskim telefonie znacznik stanu stoi
+   pod tytułem (obok ściskał kolumnę tytułu), a pole szukania ma wysokość zwykłego pola (52 px). Panel bez zmian. */
+.szukaj-numer { white-space: nowrap; }
+@media (max-width: 820px) { body.hala-ma-skan .okno-szukaj input[type="search"] { min-height: var(--dotyk); } }
+@media (max-width: 420px) {
+  body.hala-ma-skan .okno-szukaj .szukaj-wynik { flex-wrap: wrap; row-gap: 4px; }
+  body.hala-ma-skan .okno-szukaj .szukaj-tekst { flex: 1 1 100%; }
+}
 .znalezione { outline: 3px solid var(--pomarancz); outline-offset: 2px; }
 
 /* Wyniki pracy (wyniki.js): Panel → Wyniki i „Moje wyniki” w Liderze, UR i KJ — ten sam układ na telefonie i komputerze. */
-.wyniki-chipy { display: flex; gap: 8px; margin: 0 0 10px; overflow-x: auto; scrollbar-width: none; }
+.wyniki-chipy { display: flex; gap: 8px; margin: 0 0 8px; overflow-x: auto; scrollbar-width: none; }
 .wyniki-chipy button { flex: none; min-height: var(--dotyk); border-radius: 999px; padding: 0 16px; }
 .wyniki-chipy button[aria-pressed="true"] { background: var(--granat); border-color: var(--granat); color: var(--na-marce); }
-.wyniki-filtry { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0 0 10px; }
-.wyniki-filtry label { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+.wyniki-filtry { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0 0 8px; }
+.wyniki-filtry label { display: flex; align-items: center; gap: 4px; font-weight: 600; }
 .wyniki-filtry select { width: auto; min-height: var(--dotyk); }
 .wyniki-opis { margin: 0 0 8px; }
 .wyniki-tytul { margin: 16px 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .4px; color: var(--tekst-slaby); }
-.wyniki-uwaga { margin: 0 0 8px; padding: 8px 12px; border-radius: 10px; background: var(--czerwony-tlo); color: var(--czerwony); font-weight: 600; }
+.wyniki-uwaga { margin: 0 0 8px; padding: 8px 12px; border-radius: 8px; background: var(--czerwony-tlo); color: var(--czerwony); font-weight: 600; }
 .wyniki .hala-kafelki small { display: block; font-size: 12px; color: var(--tekst-slaby); margin-top: 2px; }
 /* Telefon: kafelki Moich wyników po dwa w rzędzie (jeden na wiersz marnował ekran i wydłużał stronę ponad miarę). */
 @media (max-width: 600px) { .wyniki .hala-kafelki { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* Dostępność (audyt 2026-11-24): na telefonie cel dotyku co najmniej 44 px — ikony w nagłówku, tytuły zleceń (zwykłe button.maly mają już 52 px wyżej);
-   pole dotyku baneru dźwięku — przy .baner-dzwieku wyżej (na każdej szerokości). */
+   (baneru dźwięku od R-5, 2026-12-07, już nie ma). */
 /* Przyciski nagłówka (Szukaj, dzwonek, konto) — cel dotyku na każdej szerokości, niezależnie od kolejności arkuszy aplikacji. */
 .naglowek .kto > button { min-width: var(--dotyk); min-height: var(--dotyk); }
 @media (max-width: 600px) {
@@ -986,37 +1087,46 @@ body.hala-ma-skan :is(.hala-zlecenie-formularz, .hala-pozycja-panel) { padding-b
   /* Recenzja 25.11 (W4): mały przycisk z samą ikoną (np. Panel → Pracownicy „Drukuj identyfikator”) miał 42 px szerokości. */
   button.maly { min-width: 44px; }
 }
-.wyniki-karty { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
-.wyniki-karta { background: var(--karta); border: 1px solid var(--ramka); border-radius: var(--promien, 12px); padding: 12px 14px; display: grid; gap: 8px; }
+/* Przegląd graficzny 2026-12-06 (W3): Szukaj / dzwonek / konto 44 → 48 px na telefonach od 360 px szerokości. Pomiar: na 375 px mieszczą się
+   w Panelu i w trzech aplikacjach hali bez ucinania kontekstu; na 320 px nagłówek GK Utrzymanie Ruchu rozpychał stronę do 340 px — tam zostaje 44 px.
+   Drugi selektor: w Panelu przycisk dźwięku ma własne „#dzwiek { min-width: 44px }” (panel.css) — bez niego zostałby węższy od sąsiadów. */
+@media (min-width: 360px) and (max-width: 600px) { .naglowek .kto > button, .naglowek .kto > #dzwiek { min-width: 48px; min-height: 48px; } }
+.wyniki-karty { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+.wyniki-karta { background: var(--karta); border: 1px solid var(--ramka); border-radius: var(--promien, 12px); padding: 12px 12px; display: grid; gap: 8px; }
 .wyniki-karta header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
-.wyniki-proc { margin-left: auto; font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--tekst-slaby); }
+.wyniki-proc { margin-left: auto; font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--tekst-slaby); }
 .wyniki-proc.dobrze { color: var(--zielony); }
 .wyniki-proc.zle { color: var(--czerwony); }
-.wyniki-pasek { display: block; height: 10px; border-radius: 5px; background: var(--ramka); overflow: hidden; }
+.wyniki-pasek { display: block; height: 10px; border-radius: 6px; background: var(--ramka); overflow: hidden; }
 .wyniki-pasek i { display: block; height: 100%; background: var(--czerwony); }
 .wyniki-pasek i.dobrze { background: var(--zielony); }
 .wyniki-karta dl { margin: 0; display: grid; gap: 2px 12px; grid-template-columns: 1fr 1fr; font-size: 13px; }
 .wyniki-karta dl div { display: flex; flex-direction: column; }
 .wyniki-karta dt { color: var(--tekst-slaby); }
 .wyniki-karta dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
-.wyniki-eksport { margin: 14px 0 0; }
+.wyniki-eksport { margin: 12px 0 0; }
 .wyniki-eksport button { min-height: var(--dotyk); }
 
 /* Unifikacja E8 (2026-11-23): przycisk X w nagłówku okien <dialog> — dopisuje go okna-x.js przy showModal(). Okno modalne jest position:fixed,
    więc X kotwiczy się w jego prawym górnym rogu; tytuł dostaje odstęp, żeby nie wchodził pod X. */
 dialog .okno-x { position: absolute; top: 6px; right: 6px; z-index: 3; width: 44px; height: 44px; min-height: 0; padding: 0; margin: 0;
-  display: inline-grid; place-items: center; border: 0; border-radius: 10px; background: transparent; color: var(--tekst); box-shadow: none; cursor: pointer; }
+  display: inline-grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: var(--tekst); box-shadow: none; cursor: pointer; }
 dialog .okno-x:hover { background: var(--ramka); filter: none; }
 dialog .okno-x:focus-visible { outline: 2px solid var(--akcent); outline-offset: 1px; }
 dialog.ma-x :is(h2, h3):first-of-type { padding-right: 44px; }
+/* Przegląd graficzny 2026-12-06 (W3): na telefonie „×” okna ma 52 px (jak zwykły przycisk); tytuł dostaje szerszy odstęp. Komputer bez zmian. */
+@media (max-width: 820px) {
+  dialog .okno-x { width: 52px; height: 52px; top: 4px; right: 4px; }
+  dialog.ma-x :is(h2, h3):first-of-type { padding-right: 52px; }
+}
 @media print { dialog .okno-x { display: none; } }
 
 /* Urlopy zespołu (urlopy.js, 2026-11-26): ten sam ekran w Panelu (Administracja → Urlopy) i w UR/KJ („Więcej” → Urlopy zespołu).
    Formularz w jednym zawijanym rzędzie (na telefonie pola jedno pod drugim), wiersz urlopu: opis po lewej, „Usuń” po prawej. */
-.urlop-formularz { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: end; margin-bottom: 14px; }
-.urlop-formularz label { display: grid; gap: 3px; font-size: 13px; font-weight: 700; color: var(--tekst-slaby); }
+.urlop-formularz { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; margin-bottom: 12px; }
+.urlop-formularz label { display: grid; gap: 4px; font-size: 13px; font-weight: 700; color: var(--tekst-slaby); }
 .urlop-formularz .blad { flex-basis: 100%; }
-.hala-urlopy .karta.hala-urlop { display: flex; align-items: center; gap: 10px; }
+.hala-urlopy .karta.hala-urlop { display: flex; align-items: center; gap: 8px; }
 .hala-urlopy .karta.hala-urlop .opis { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .hala-urlopy .karta.hala-urlop .szczegoly { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 4px; }
 .hala-urlopy .karta.hala-urlop.wyslane { opacity: .75; }

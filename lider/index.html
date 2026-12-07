@@ -45,7 +45,7 @@
       <button class="glowny" type="submit" id="zaloguj-haslem">Zaloguj</button>
     </form>
     <p id="blad-logowania" class="blad" role="alert" hidden></p>
-    <p class="hala-konto-skad">Konto zakłada Menedżer w Panelu Zarządczym GK → Administracja albo Kierownik zakładu (GK Produkcja → Moje konto → Mój zespół).</p>
+    <p class="hala-konto-skad">Konto zakłada Menedżer w Panelu Zarządczym GK&nbsp;→ Administracja albo Kierownik zakładu (GK&nbsp;Produkcja&nbsp;→ Moje konto&nbsp;→ Mój zespół).</p>
     <p id="czeka-na" class="pod czeka-na" hidden></p>
   </div>
 </main>
@@ -53,9 +53,11 @@
 <!-- ====================================================== APLIKACJA -->
 <div id="aplikacja" class="aplikacja hala-uklad" hidden>
   <header class="naglowek">
-    <!-- H26/H27 (właściciel 2026-11-27): kontekst po lewej — linia (wybór), pod nią zmiana i godziny w JEDNYM wierszu; Magazyn bez linii: sama zmiana, jak w UR i KJ. -->
+    <!-- H26/H27 (właściciel 2026-11-27): kontekst po lewej; Magazyn bez linii: sama zmiana, jak w UR i KJ.
+         K-H9 (wybór właściciela 2026-12-07): linia i zmiana w JEDNYM większym wierszu („L1 · Zmiana III 22–06”), pełna nazwa linii jest w oknie wyboru linii. -->
     <div class="naglowek-kontekst">
       <button id="wybor-linii" class="linia" type="button" aria-label="Zmień linię"></button>
+      <span class="kontekst-kropka" aria-hidden="true">·</span>
       <div id="opis-zmiany" class="opis-zmiany"></div>
     </div>
     <div class="kto"><button id="menu" class="hala-konto-przycisk" type="button" aria-label="Moje konto" title="Moje konto"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="currentColor"/><path d="M4 20c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5" fill="currentColor"/></svg></button></div>
@@ -84,7 +86,9 @@
       <div class="hala-menu-rola" id="menu-rola"></div>
       <div class="hala-menu-kto">GK Produkcja</div>
     </div>
-    <button type="button" data-ekran="zmiana" aria-current="page"><span class="ikona" data-ikona="zmiana" aria-hidden="true"></span>Moja zmiana</button>
+    <!-- K-H13 (wybór właściciela 2026-12-07): w dolnym pasku telefonu krótkie „Zmiana” („Moja zmiana” miała 74 px w polu 75 px i dotykała
+         sąsiada); w menu bocznym na komputerze zostaje pełna nazwa (.tylko-telefon / .tylko-komputer z hala.css). -->
+    <button type="button" data-ekran="zmiana" aria-current="page"><span class="ikona" data-ikona="zmiana" aria-hidden="true"></span><span class="tylko-komputer">Moja zmiana</span><span class="tylko-telefon">Zmiana</span></button>
     <button type="button" data-ekran="jakosc"><span class="ikona" data-ikona="proba" aria-hidden="true"></span>Jakość<span class="plakietka" data-plakietka="jakosc" hidden></span></button>
     <!-- Ikona awaria = awarie (zgłoszenie i lista) w GK Produkcja i GK Utrzymanie Ruchu; ikona przeglady to w UR przeglądy — jedna ikona, jedna rzecz.
          UI etap 2: jedna czerwona zakładka zamiast przycisku AWARIA i zakładki „Awarie” — zgłoszenie na górze, pod nim lista. -->

@@ -186,6 +186,8 @@
   const liczba = v => (v === null || v === undefined ? '—' : String(v).replace('.', ','));
 
   /* Kafelki jednego zestawu miar (kolejność i nazwy te same w Panelu i w „Moje wyniki”). */
+  /* Przegląd graficzny 2026-12-06 (W20): „1 dzień ze zleceniami”, nie „1 dni…”. */
+  const dniSlownie = (n, zPlanu) => `${n} ${n === 1 ? 'dzień' : 'dni'} ${zPlanu ? 'rob.' : 'ze zleceniami'}`;
   function kafelki(m, miesiacNazwa) {
     const kafel = (klucz, wartosc, podpis, klasa) => `<div class="${klasa || ''}" title="${esc(M().title(klucz))}"><span class="etykieta">${esc(M().DEFINICJE[klucz].nazwa)}${M().przycisk(klucz)}</span><b>${esc(wartosc)}</b>${podpis ? `<small>${esc(podpis)}</small>` : ''}</div>`;
     return `<div class="hala-kafelki">
@@ -194,7 +196,7 @@
       ${kafel('wyniki_po_terminie', m.poTerminie, '', m.poTerminie ? 'uwaga' : 'zero')}
       ${kafel('wyniki_niewykonane', m.niewykonane, '', m.niewykonane ? 'pilne' : 'zero')}
       ${kafel('wyniki_w_toku', m.wToku, '', m.wToku ? '' : 'zero')}
-      ${kafel('wyniki_srednio', liczba(m.srednio), m.dni ? `${m.dni} ${m.dniZPlanu ? 'dni rob.' : 'dni ze zleceniami'}` : '', m.srednio === null ? 'zero' : '')}
+      ${kafel('wyniki_srednio', liczba(m.srednio), m.dni ? dniSlownie(m.dni, m.dniZPlanu) : '', m.srednio === null ? 'zero' : '')}
       ${kafel('wyniki_miesiac', m.wMiesiacu, miesiacNazwa, m.wMiesiacu ? '' : 'zero')}
       ${kafel('wyniki_wziete', m.wziete, '', m.wziete ? 'dobrze' : 'zero')}
       ${kafel('wyniki_odrzucone', m.zwrocone, m.zwroconePozycje ? `+ ${m.zwroconePozycje} zwróconych pozycji` : '', m.zwrocone ? 'uwaga' : 'zero')}
@@ -355,6 +357,6 @@
     });
   }
 
-  global.HalaWyniki = { licz, okno, dostep, wiersze, csv, rysuj, kafelki, NAGLOWKI, dniRobocze, mozeEksport };
+  global.HalaWyniki = { licz, okno, dostep, wiersze, csv, rysuj, kafelki, dniSlownie, NAGLOWKI, dniRobocze, mozeEksport };
   if (typeof module !== 'undefined' && module.exports) module.exports = global.HalaWyniki;
 })(typeof window !== 'undefined' ? window : globalThis);

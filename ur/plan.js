@@ -48,7 +48,7 @@
       // (audyt 2026-10-12). Lista z szybkim „+ Dodaj” zaraz pod harmonogramem.
       const bezPlanu = karty.length ? W.maszynyBezHarmonogramu(sl) : [];
       const dlaKogo = k => (k.typ_maszyny ? `typ: ${k.typ_maszyny}` : (k.maszyny || []).map(m => W.nazwaMaszyny(sl, m)).join(', ')) || '—';
-      el.innerHTML = `<h1>Plan przeglądów</h1>
+      el.innerHTML = `<a class="wstecz z-wiecej" href="#wiecej">${UR.ik('szewron-lewo', 18)}Więcej</a><h1>Plan przeglądów</h1>
         ${!karty.length ? `<div class="grupa"><p>Nie ma jeszcze kart przeglądów. Wstaw przykładowy plan (karta dla każdego typu maszyny,
             przegląd co miesiąc albo co tydzień, pierwsze terminy rozłożone na kolejne dni robocze) i popraw go pod swoje
             maszyny — albo dodaj karty od zera.</p>

@@ -16,14 +16,14 @@
 .szeroki { width: 100%; }
 .duzy { min-height: 54px; font-size: 16px; }   /* jak button.duzy w GK Trasy */
 a.karta, a.stanowisko, .nawigacja a, .wstecz { color: inherit; }
-h1 { font-size: 1.35em; margin: 4px 0 12px; }
+h1 { font-size: 22px; margin: 4px 0 12px; }   /* R-3: stopień skali (było 1.35em = 20,25 px) */
 h2 { font-size: 1em; margin: 16px 0 8px; }
 
 /* ---------------------------------------------------------------- pasek, logowanie */
 
 /* Pasek połączenia to przycisk — „Odrzucone: N” prowadzi do listy z powodami. */
 .hala-polaczenie { position: sticky; top: 0; z-index: 50; width: 100%; min-height: 0; border: 0; border-radius: 0;
-  font-size: .9em; padding: 6px 10px; font-weight: 600; }
+  font-size: .9em; padding: 8px 8px; font-weight: 600; }
 .hala-polaczenie.odrzucone { cursor: pointer; }
 .hala-polaczenie:disabled { opacity: 1; cursor: default; filter: none; transform: none; }
 
@@ -36,42 +36,57 @@ h2 { font-size: 1em; margin: 16px 0 8px; }
 
 .ekran { flex: 1; width: 100%; max-width: 720px; margin: 0 auto; box-sizing: border-box; padding: 12px 12px 96px; outline: none; }
 
+/* K-H13 (wybór właściciela 2026-12-07): „Awarie” w dolnym pasku są czerwone tylko wtedy, gdy zakładka ma plakietkę (awarie czekają na
+   przyjęcie) — tak samo jak w GK Produkcja (lider.css); wybrana zakładka zostaje kremowa (hala.css), z czerwonym napisem. */
+@media (max-width: 820px) {
+  .hala-uklad > .hala-menu > [data-ekran="awarie"]:has(> .plakietka:not([hidden])) { color: var(--czerwony); font-weight: 800; }
+  /* Ciemny motyw: czerwony napis na kremowym tle WYBRANEJ zakładki miał 3,53:1 — rozjaśniony w stronę koloru tekstu do ponad 4,5:1
+     (plakietka zostaje czerwona). Dwie reguły, bo ciemny motyw włącza się atrybutem albo sam za telefonem (jak tokeny w hala.css). */
+  :root[data-motyw="ciemny"] .hala-uklad > .hala-menu > [data-ekran="awarie"][aria-current="page"]:has(> .plakietka:not([hidden])) { color: color-mix(in srgb, var(--czerwony) 55%, var(--tekst)); }
+}
+@media (max-width: 820px) and (prefers-color-scheme: dark) {
+  :root:not([data-motyw="jasny"]) .hala-uklad > .hala-menu > [data-ekran="awarie"][aria-current="page"]:has(> .plakietka:not([hidden])) { color: color-mix(in srgb, var(--czerwony) 55%, var(--tekst)); }
+}
 /* Komputer i tablet poziomo: menu po lewej (hala.css → .hala-menu), więc bez zapasu na dolny pasek,
    a treść szersza niż na telefonie. Logo stoi w menu, nie w nagłówku. */
 @media (min-width: 821px) {
-  .ekran { max-width: none; padding: 22px 26px 40px; }   /* jak main w GK Trasy na komputerze */
+  .ekran { max-width: none; padding: 24px 24px 40px; }   /* jak main w GK Trasy na komputerze */
+  .wstecz.z-wiecej { display: none; }   /* KPI i Plan mają na komputerze własną pozycję w menu — powrót do „Więcej” tylko na telefonie */
 }
 
 /* ---------------------------------------------------------------- klocki */
 
 .tytul-ekranu { display: flex; align-items: center; gap: 12px; justify-content: space-between; }
 .tytul-ekranu h1 { margin: 4px 0; }
+.ekran-tresc { display: contents; }   /* środek podekranu „Więcej” rysowany kodem wspólnym (U7) — w układzie go nie ma */
 .wstecz { display: inline-flex; align-items: center; min-height: var(--dotyk); text-decoration: none; color: var(--tekst-slaby); font-weight: 600; }
 .wstecz .ik { margin-right: 2px; }   /* szewron-lewo z gk-ikony.js zamiast znaku tekstowego (przegląd 2026-12-05) */
+/* Nazwa linii („Linia 1 — Wtrysk”) przechodzi do nowego wiersza cała — nie zostawia myślnika na końcu (przegląd graficzny 2026-12-06). */
+.nazwa-linii { display: inline-block; max-width: 100%; }
 .lista { display: flex; flex-direction: column; gap: 8px; }
 .pusto { margin: 16px 0; text-align: center; color: var(--tekst-slaby); }
 .pusto.ok { color: var(--zielony); font-weight: 600; }
-.wiersz { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.wiersz { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
 .tekst { white-space: pre-wrap; }
 .stopka { margin-top: 24px; font-size: .85em; }
 
 .karta {
   display: block; text-decoration: none; background: var(--karta); border: 1px solid var(--ramka);
-  border-radius: var(--promien); padding: 10px 12px; box-shadow: var(--obrys-gorny), var(--cien);
+  border-radius: var(--promien); padding: 8px 12px; box-shadow: var(--obrys-gorny), var(--cien);
 }
 a.karta:active { background: var(--tlo); }
 .karta .tytul { display: block; margin: 4px 0; font-size: 1.05em; }
 .karta.alert { border-left: 8px solid var(--czerwony); }
 .karta.wycofany, .karta.zamknieta { border-left-color: var(--neutral); color: var(--tekst-slaby); }   /* przygaszone kolorem, nie opacity — napis zostaje czytelny (AA; przegląd 2026-12-05) */
 .archiwum { margin-top: 16px; }
-.archiwum > summary { list-style: none; min-height: var(--dotyk); display: flex; align-items: center; gap: 6px; cursor: pointer; font-weight: 600; color: var(--tekst-slaby); }
+.archiwum > summary { list-style: none; min-height: var(--dotyk); display: flex; align-items: center; gap: 4px; cursor: pointer; font-weight: 600; color: var(--tekst-slaby); }
 /* Szewron: summary z display:flex traci trójkąt przeglądarki — „Później (31)” wyglądało jak zwykły napis (przegląd 2026-12-05). */
 .archiwum > summary::-webkit-details-marker { display: none; }
 .archiwum > summary::before { content: ''; width: 16px; height: 16px; flex: none; background: currentColor;
   -webkit-mask: var(--szew-prawo) center / 16px no-repeat; mask: var(--szew-prawo) center / 16px no-repeat; }
 .archiwum[open] > summary::before { -webkit-mask-image: var(--szew-dol); mask-image: var(--szew-dol); }
 
-.grupa { background: var(--karta); border: 1px solid var(--ramka); border-radius: var(--promien); padding: 4px 12px 12px; margin: 10px 0;
+.grupa { background: var(--karta); border: 1px solid var(--ramka); border-radius: var(--promien); padding: 4px 12px 12px; margin: 8px 0;
          box-shadow: var(--obrys-gorny), var(--cien); }
 .grupa h2 { display: flex; gap: 8px; align-items: center; }
 details.grupa { padding: 0 12px; }
@@ -80,13 +95,13 @@ details.grupa { padding: 0 12px; }
 :root { --szew-prawo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 18l6-6-6-6'/%3E%3C/svg%3E"); --szew-dol: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); --szew-gora: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 15l-6-6-6 6'/%3E%3C/svg%3E"); }
 button[aria-label] > .ik, .usun-zdjecie .ik, .miniatura .usun .ik { margin-right: 0; }
 button.glowny.wlasny-skan { background: var(--pomarancz); border-color: var(--pomarancz); color: var(--na-pomarancz); font-weight: 800; }   /* jedyna akcja główna ekranu — ten sam pomarańcz co pływający „Skanuj” (hala.css), który tu się chowa */   /* przycisk tylko z ikoną: bez odstępu na napis */
-details.grupa > summary { list-style: none; min-height: var(--dotyk); display: flex; align-items: center; gap: 6px; cursor: pointer; font-weight: 600; }
+details.grupa > summary { list-style: none; min-height: var(--dotyk); display: flex; align-items: center; gap: 4px; cursor: pointer; font-weight: 600; }
 details.grupa > summary::-webkit-details-marker { display: none; }
 details.grupa > summary::before { content: ''; width: 16px; height: 16px; flex: none; background: currentColor;
   -webkit-mask: var(--szew-prawo) center / 16px no-repeat; mask: var(--szew-prawo) center / 16px no-repeat; }
 details.grupa[open] > summary::before { -webkit-mask-image: var(--szew-dol); mask-image: var(--szew-dol); }
 
-.postep { height: 10px; border-radius: 5px; background: var(--tlo-neutralne); overflow: hidden; margin: 6px 0; }
+.postep { height: 10px; border-radius: 6px; background: var(--tlo-neutralne); overflow: hidden; margin: 4px 0; }
 .postep span { display: block; height: 100%; background: var(--czerwony); transition: width .4s; }
 .postep.komplet span { background: var(--zielony); }
 .potwierdzenia { font-size: .9em; color: var(--czerwony); font-weight: 600; }
@@ -94,13 +109,16 @@ details.grupa[open] > summary::before { -webkit-mask-image: var(--szew-dol); mas
 
 /* Wybór z kilku (linie, okres, źródło): przyciski-przełączniki. */
 .wybor { display: flex; flex-wrap: wrap; gap: 8px; }
-.wybor button { min-height: var(--dotyk); padding: 0 14px; font-weight: 600; font-size: 14px; }   /* jak .chip w GK Trasy */
+.wybor button { min-height: var(--dotyk); padding: 0 12px; font-weight: 600; font-size: 14px; }   /* jak .chip w GK Trasy */
 /* Wybrany = grafit, jak .chip.wybrany w GK Flota. */
 .wybor button { border-radius: 999px; }
 .wybor button[aria-pressed="true"] { background: var(--granat); border-color: var(--granat); color: var(--na-marce); }
 
-.menu { display: grid; gap: 10px; }
-.menu .przycisk { min-height: 60px; font-size: 1.05em; justify-content: flex-start; padding: 0 16px; }
+.menu { display: grid; gap: 8px; }
+.menu .przycisk { min-height: 60px; font-size: 16px; justify-content: flex-start; padding: 0 16px; }
+/* K-H10 (wybór właściciela 2026-12-07): mała ikona z lewej każdej pozycji „Więcej” (20 px, spokojny szary), napisy w jednej linii pionowej. */
+.menu .przycisk .ik { flex: none; margin-right: 12px; color: var(--tekst-slaby); }
+.menu .przycisk .ik svg { width: 20px; height: 20px; }   /* hala.css rysuje ikony w tekście po 16 px */
 
 /* ---------------------------------------------------------------- formularze */
 
@@ -109,8 +127,8 @@ details.grupa[open] > summary::before { -webkit-mask-image: var(--szew-dol); mas
 .formularz label, .okno label { display: block; font-weight: 600; }
 .formularz label > :is(input, select, textarea), .okno label > :is(input, select, textarea) { display: block; margin-top: 4px; }
 fieldset { border: 0; padding: 0; margin: 0; }
-legend { font-weight: 600; margin-bottom: 6px; padding: 0; }
-.przyciski-formularza { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; margin-top: 8px; }
+legend { font-weight: 600; margin-bottom: 4px; padding: 0; }
+.przyciski-formularza { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; margin-top: 8px; }
 .przyciski-formularza:has(> :only-child) { grid-template-columns: 1fr; }
 
 /* Licznik ±: duże przyciski po bokach, liczba na środku (rękawice). */
@@ -130,26 +148,26 @@ legend { font-weight: 600; margin-bottom: 6px; padding: 0; }
 
 /* ---------------------------------------------------------------- szczegóły */
 
-.szczegoly { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 10px 0; }
+.szczegoly { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 8px 0; }
 .szczegoly dt { color: var(--tekst-slaby); }
 .szczegoly dd { margin: 0; overflow-wrap: anywhere; }
 .instrukcja { font-weight: 600; }
-.kafle-liczb { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px; margin: 10px 0; }
-.kafle-liczb > div { background: var(--karta); border: 1px solid var(--ramka); border-radius: var(--promien); padding: 8px 10px; display: flex; flex-direction: column; }
+.kafle-liczb { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px; margin: 8px 0; }
+.kafle-liczb > div { background: var(--karta); border: 1px solid var(--ramka); border-radius: var(--promien); padding: 8px 8px; display: flex; flex-direction: column; }
 .kafle-liczb span { font-size: .85em; color: var(--tekst-slaby); }
 .kafle-liczb b { font-size: 1.6em; font-variant-numeric: tabular-nums; }
 pre { white-space: pre-wrap; font-size: .85em; background: var(--tlo); padding: 8px; border-radius: 6px; }
 
 /* ---------------------------------------------------------------- okno i komunikat */
 
-.okno { border: 1px solid var(--ramka); border-radius: 16px; padding: 0; width: min(560px, calc(100vw - 24px)); max-height: calc(100vh - 24px);
+.okno { border: 1px solid var(--ramka); border-radius: 12px; padding: 0; width: min(560px, calc(100vw - 24px)); max-height: calc(100vh - 24px);
   background: var(--tlo-podniesione); color: var(--tekst); box-shadow: var(--cien-mocny); }
 .okno::backdrop { background: var(--zaslona); }
-.okno-tresc { display: flex; flex-direction: column; gap: 10px; padding: 16px; }
+.okno-tresc { display: flex; flex-direction: column; gap: 8px; padding: 16px; }
 .okno-tresc h2 { margin: 0; font-size: 1.15em; }
-.okno-cialo { display: flex; flex-direction: column; gap: 10px; }
-.okno-cialo h3 { margin: 6px 0 0; font-size: .95em; }
-.okno-przyciski { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
+.okno-cialo { display: flex; flex-direction: column; gap: 8px; }
+.okno-cialo h3 { margin: 4px 0 0; font-size: .95em; }
+.okno-przyciski { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
 .okno-przyciski button { flex: 1; }
 
 /* Komunikat (toast): wygląd i miejsce wspólne w hala.css (#komunikaty .komunikat), jak w GK Trasy. */
@@ -164,19 +182,21 @@ body.kpi-ur .tylko-kpi { display: flex !important; }
 
 /* Plakietka na zakładce: nowe (nieprzyjęte) awarie / opóźnione przeglądy. */
 .nawigacja a { position: relative; }
-.plakietka { position: absolute; top: 6px; left: calc(50% + 8px); min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box;
-  border-radius: 10px; background: var(--czerwony); color: var(--na-barwie); font-size: .95em; line-height: 20px; text-align: center; }
+.plakietka { position: absolute; top: 6px; left: calc(50% + 8px); min-width: 20px; height: 20px; padding: 0 4px; box-sizing: border-box;
+  border-radius: 8px; background: var(--czerwony); color: var(--na-barwie); font-size: .95em; line-height: 20px; text-align: center; }
 
 /* UI etap 4: nazwa zmiany z godzinami nie może się uciąć („Zmiana II 14…”) — na 390 px mieści się w całości. */
 .naglowek .zmiana { flex: 0 0 auto; }
 
 /* ---------------------------------------------------------------- awarie */
 
-.filtr { margin: 0 0 10px; }
+.filtr { margin: 0 0 8px; }
 .awaria { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; align-items: start; border-left: 8px solid var(--szary); }
 .awaria.zatrzymanie { border-left-color: var(--czerwony); }
 .awaria.ograniczenie { border-left-color: var(--zolty); }
 .awaria.moja { background: var(--nasze-tlo); }
+/* Znacznik „w drodze” (żółte tło) miał kolor karty „moja” i znikał — na tej karcie stoi na tle karty z cienkim obrysem. */
+.awaria.moja .znacznik.uwaga { background: var(--karta); box-shadow: inset 0 0 0 1px currentColor; }
 /* Stała szerokość licznika: Hala.formatLicznika pisze „40 s”, „4 min 07 s”, „12 h 30 min” — z min-width kolumna rosła
    co minutę i lista awarii „pływała”; 5.8em mieści najdłuższy zapis w jednym wierszu. */
 .awaria .przestoj { grid-row: span 3; width: 5.8em; font-size: 1.35em; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.15; }
@@ -184,7 +204,8 @@ body.kpi-ur .tylko-kpi { display: flex !important; }
 .awaria .przestoj small { display: block; font-size: 13px; font-weight: 600; color: var(--tekst-slaby); }
 .awaria .maszyna { font-size: 1.1em; }
 .awaria .opis-awarii { font-size: .95em; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.awaria .znaczniki { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: .9em; }
+.awaria .znaczniki { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: .9em; }
+.awaria .numer-wiersz { min-width: 0; }   /* „Ty · AW-2026-0003 · 21:22” — osoba zawsze razem z numerem */
 .awaria.zamknieta, .awaria.anulowana { color: var(--tekst-slaby); border-left-color: var(--szary); }
 /* UI etap 3 (≤ 420 px): licznik przestoju nad tytułem, w jednym wierszu — kolumna 5.8em po lewej zabierała
    na telefonie prawie jedną trzecią karty, a nazwa maszyny i znaczniki łamały się w wąskim pasku. */
@@ -200,25 +221,25 @@ body.kpi-ur .tylko-kpi { display: flex !important; }
 .naglowek-awarii.zatrzymanie .licznik-duzy { color: var(--czerwony); }
 .naglowek-awarii.ograniczenie { border-left-color: var(--zolty); }
 .naglowek-awarii .maszyna { font-size: 1.25em; }
-.czeka-na-lidera { margin: 10px 0; padding: 12px; border-radius: var(--promien); background: var(--zielony-tlo); font-weight: 600; }
+.czeka-na-lidera { margin: 8px 0; padding: 12px; border-radius: var(--promien); background: var(--zielony-tlo); font-weight: 600; }
 
-.akcje { display: grid; gap: 10px; margin: 12px 0; grid-template-columns: 1fr 1fr; }
+.akcje { display: grid; gap: 8px; margin: 12px 0; grid-template-columns: 1fr 1fr; }
 .akcje .glowny, .akcje .zielony { grid-column: 1 / -1; min-height: 72px; font-size: 1.2em; }
 .akcje button { min-height: 56px; }
 /* Karta awarii (UI etap 2): rzadkie kroki (przekaż, notatka, priorytet, fałszywy alarm) pod „Więcej” —
    na wierzchu zostaje jeden duży przycisk następnego kroku. */
 .akcje-karty { margin: 12px 0; }
-.akcje-karty > .akcje { margin: 0 0 10px; }
+.akcje-karty > .akcje { margin: 0 0 8px; }
 .wiecej-akcji > summary { list-style: none; min-height: 56px; display: flex; align-items: center; justify-content: center; cursor: pointer;
-  font-weight: 600; border: 1px solid var(--ramka-mocna); border-radius: 10px; background: var(--karta); }
+  font-weight: 600; border: 1px solid var(--ramka-mocna); border-radius: 8px; background: var(--karta); }
 .wiecej-akcji > summary::-webkit-details-marker { display: none; }
-.wiecej-akcji > summary::after { content: ''; width: 16px; height: 16px; margin-left: 6px; background: currentColor;
+.wiecej-akcji > summary::after { content: ''; width: 16px; height: 16px; margin-left: 4px; background: currentColor;
   -webkit-mask: var(--szew-dol) center / 16px no-repeat; mask: var(--szew-dol) center / 16px no-repeat; }
 .wiecej-akcji[open] > summary::after { -webkit-mask-image: var(--szew-gora); mask-image: var(--szew-gora); }
-.wiecej-akcji > .akcje { margin: 10px 0 0; }
+.wiecej-akcji > .akcje { margin: 8px 0 0; }
 
 .historia { list-style: none; margin: 0; padding: 0; }
-.historia li { display: grid; grid-template-columns: 5.2em 1fr; gap: 2px 10px; padding: 8px 0; border-top: 1px solid var(--ramka); font-size: .92em; }
+.historia li { display: grid; grid-template-columns: 5.2em 1fr; gap: 2px 8px; padding: 8px 0; border-top: 1px solid var(--ramka); font-size: .92em; }
 .historia li .kto { color: var(--tekst-slaby); grid-column: 2; font-size: .9em; }
 .historia li .uwaga { grid-column: 2; color: var(--zolty); font-size: .85em; }
 
@@ -234,13 +255,14 @@ body.kpi-ur .tylko-kpi { display: flex !important; }
 .przeglad.w_trakcie { border-left-color: var(--niebieski); }
 .przeglad.w_terminie { border-left-color: var(--zielony); }
 .przeglad.po_terminie { border-left-color: var(--zolty); }
-.przeglad.moj .tytul::after { content: " · moje"; color: var(--akcent); font-weight: 700; font-size: .85em; }
-.pasek-postepu { height: 8px; border-radius: 4px; background: var(--tlo-neutralne); overflow: hidden; margin: 6px 0 0; }
+/* „Moje” to znacznik obok stanu (wcześniej pomarańczowy dopisek „· moje” za tytułem) — kolory karty „moja” z Awarii. */
+.znacznik.moje { background: var(--nasze-tlo); color: var(--tekst); box-shadow: inset 0 0 0 1px var(--akcent); }
+.pasek-postepu { height: 8px; border-radius: 6px; background: var(--tlo-neutralne); overflow: hidden; margin: 4px 0 0; }
 .pasek-postepu span { display: block; height: 100%; background: var(--niebieski); }
 .pasek-postepu.komplet span { background: var(--zielony); }
 
 .punkt { background: var(--karta); border: 1px solid var(--ramka); border-left: 8px solid var(--ramka-mocna); border-radius: var(--promien);
-  padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; box-shadow: var(--obrys-gorny), var(--cien); }
+  padding: 8px 12px; display: flex; flex-direction: column; gap: 8px; box-shadow: var(--obrys-gorny), var(--cien); }
 .punkt.zgodne { border-left-color: var(--zielony); }
 .punkt.niezgodne { border-left-color: var(--czerwony); background: var(--czerwony-tlo); }
 .punkt .nazwa-punktu { font-weight: 700; }
@@ -255,7 +277,7 @@ body.kpi-ur .tylko-kpi { display: flex !important; }
 .punkt .wynik-pomiaru { font-weight: 700; }
 .punkt.niezgodne .wynik-pomiaru { color: var(--czerwony); }
 .punkt.zgodne .wynik-pomiaru { color: var(--zielony); }
-.punkt details summary { list-style: none; min-height: 40px; display: flex; align-items: center; gap: 6px; color: var(--tekst-slaby); cursor: pointer; }
+.punkt details summary { list-style: none; min-height: 40px; display: flex; align-items: center; gap: 4px; color: var(--tekst-slaby); cursor: pointer; }
 .punkt details summary::-webkit-details-marker { display: none; }
 .punkt details summary::before { content: ''; width: 16px; height: 16px; flex: none; background: currentColor;
   -webkit-mask: var(--szew-prawo) center / 16px no-repeat; mask: var(--szew-prawo) center / 16px no-repeat; }
@@ -267,25 +289,25 @@ body.kpi-ur .tylko-kpi { display: flex !important; }
 .kafle-liczb .alarm b { color: var(--czerwony); }
 .kafle-liczb small { font-size: .85em; color: var(--tekst-slaby); }
 .tabela { width: 100%; border-collapse: collapse; font-size: .92em; }
-.tabela th { text-align: left; font-size: .85em; color: var(--tekst-slaby); font-weight: 600; padding: 6px 4px; }
+.tabela th { text-align: left; font-size: .85em; color: var(--tekst-slaby); font-weight: 600; padding: 8px 4px; }
 .tabela td { padding: 8px 4px; border-top: 1px solid var(--ramka); font-variant-numeric: tabular-nums; }
 .tabela td.liczba, .tabela th.liczba { text-align: right; white-space: nowrap; }
-.slupek-poziomy { height: 10px; border-radius: 0 4px 4px 0; background: var(--akcent); min-width: 2px; }
+.slupek-poziomy { height: 10px; border-radius: 0 6px 6px 0; background: var(--akcent); min-width: 2px; }
 
 /* ---------------------------------------------------------------- plan */
 
-.punkt-edycja { display: grid; grid-template-columns: 1fr auto; gap: 8px; padding: 10px 0; border-top: 1px solid var(--ramka); }
+.punkt-edycja { display: grid; grid-template-columns: 1fr auto; gap: 8px; padding: 8px 0; border-top: 1px solid var(--ramka); }
 .punkt-edycja .pola { display: grid; gap: 8px; }
 .punkt-edycja .granice { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.punkt-edycja .przesun { display: flex; flex-direction: column; gap: 6px; }
+.punkt-edycja .przesun { display: flex; flex-direction: column; gap: 4px; }
 .punkt-edycja .przesun button { min-height: 44px; width: 48px; padding: 0; }
 .wybor-maszyn { display: flex; flex-wrap: wrap; gap: 8px; }
-.wybor-maszyn label { display: flex !important; align-items: center; gap: 6px; min-height: var(--dotyk); padding: 0 12px; border: 1px solid var(--ramka-mocna);
+.wybor-maszyn label { display: flex !important; align-items: center; gap: 4px; min-height: var(--dotyk); padding: 0 12px; border: 1px solid var(--ramka-mocna);
   border-radius: 999px; font-weight: 600; }
 .wybor-maszyn input { width: auto; min-height: 0; margin: 0; }
 .zepsuty { color: var(--czerwony); font-weight: 600; }
 /* Karta-przycisk (harmonogram, liczniki): wygląda jak karta, a nie jak przycisk formularza. */
-button.karta { width: 100%; text-align: left; font-weight: 400; min-height: var(--dotyk); padding: 10px 12px; }
+button.karta { width: 100%; text-align: left; font-weight: 400; min-height: var(--dotyk); padding: 8px 12px; }
 .filtry { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
 .filtry-listy { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
 .podglad-zdjecia { max-width: 100%; max-height: 70vh; display: block; margin: 0 auto; }
@@ -294,4 +316,38 @@ button.karta { width: 100%; text-align: left; font-weight: 400; min-height: var(
 .ekran-pulpit .pulpit-kafelki { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 .ekran-pulpit .pulpit-kafelki > a { display: block; min-height: 88px; box-sizing: border-box; text-decoration: none; color: inherit; cursor: pointer; }
 .ekran-pulpit .pulpit-kafelki > a:focus-visible { outline: 3px solid var(--tekst); outline-offset: 2px; }
+/* Przegląd graficzny 2026-12-06 (K1): na telefonie kafelek jest siatką (wiersze z hala.css) — liczby w rzędzie stoją na jednej linii,
+   także gdy etykieta sąsiada ma dwa wiersze. */
+@media (max-width: 820px) { .ekran-pulpit .pulpit-kafelki > a { display: grid; } }
 .ekran-pulpit .spokoj { margin: 16px 0; font-weight: 700; }
+/* K-H15 (wybór właściciela 2026-12-07): na telefonie trzy kafelki stoją w jednym rzędzie (wcześniej 2 + 1 osierocony), pięć jako 3 + 2
+   na całą szerokość, cztery jako dwa na dwa (bez zmian). Siatka 6 kolumn: kafelek zajmuje 2, w ostatnim rzędzie pięciu — 3. Węższy odstęp
+   i dopełnienie, żeby „PRZEGLĄDY” i „WYKONANIA” mieściły się w kafelku 1/3 szerokości także na 320 px (tam bez rozstrzelenia liter i z węższymi odstępami; podpis zostaje 13 px). */
+@media (max-width: 820px) {
+  .ekran-pulpit .pulpit-kafelki:is([data-ile="3"], [data-ile="5"]) { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+  .ekran-pulpit .pulpit-kafelki:is([data-ile="3"], [data-ile="5"]) > a { grid-column: span 2; padding-left: 4px; padding-right: 4px; }
+  .ekran-pulpit .pulpit-kafelki[data-ile="5"] > a:nth-child(n+4) { grid-column: span 3; }
+  .ekran-pulpit .pulpit-kafelki[data-ile="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 359px) {
+  .ekran-pulpit .pulpit-kafelki:is([data-ile="3"], [data-ile="5"]) { gap: 4px; }
+  .ekran-pulpit .pulpit-kafelki:is([data-ile="3"], [data-ile="5"]) > a { padding-left: 2px; padding-right: 2px; }
+  .ekran-pulpit .pulpit-kafelki:is([data-ile="3"], [data-ile="5"]) .etykieta { letter-spacing: 0; }
+}
+/* „Czeka na Ciebie” pod kafelkami — sekcja jak na Pulpicie Panelu (panel.css → .czeka-na-ciebie): krawędź 6 px czerwona, a bez pilnych
+   żółta; nagłówek z licznikiem; wiersze to karty-linki: ikona rodzaju, nazwa, pod nią znacznik stanu i szczegół, szewron z prawej. */
+.czeka-na-ciebie { margin-top: 16px; border-left: 6px solid var(--czerwony); padding-left: 12px; }
+.czeka-na-ciebie.bez-pilnych { border-left-color: var(--zolty); }
+.czeka-na-ciebie h2 { display: flex; align-items: center; gap: 4px; margin: 0 0 8px; font-size: 1.05em; }
+.czeka-na-ciebie h2 .znacznik { margin-left: 2px; }
+.czeka-na-ciebie .lista { display: grid; gap: 8px; }
+.czeka-wiersz { display: grid; grid-template-columns: 24px minmax(0, 1fr) 16px; align-items: center; gap: 8px; min-height: 60px; box-sizing: border-box; }
+.czeka-wiersz .czeka-ikona { display: flex; justify-content: center; color: var(--tekst-slaby); }
+.czeka-wiersz .czeka-ikona .ik svg { width: 20px; height: 20px; }
+.czeka-wiersz .czeka-tresc { display: grid; gap: 4px; min-width: 0; }
+.czeka-wiersz .czeka-tresc b { overflow-wrap: anywhere; }
+.czeka-wiersz .czeka-opis { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 13px; }
+.czeka-wiersz .czeka-dalej { color: var(--tekst-slaby); display: flex; }
+.czeka-wiersz .ik, .czeka-reszta .ik { margin: 0; }
+.czeka-reszta { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: var(--dotyk); padding: 0 12px; color: var(--tekst-slaby);
+  font-weight: 600; text-decoration: none; }

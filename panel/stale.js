@@ -11,17 +11,20 @@
   const P = window.Panel;
   const { hala, W, $, esc } = P;
 
-  /* Akcje wiersza zapisanego zlecenia (audyt 2026-11-09): do pięciu równorzędnych przycisków. Teraz „Zleć teraz” (główne),
-     „Zmień” i „Więcej” — Kopiuj, Wstrzymaj/Wznów, Usuń i 🖨 QR pod nim. Uprawnienia i warunki bez zmian. */
+  /* Akcje wiersza zapisanego zlecenia (audyt 2026-11-09): do pięciu równorzędnych przycisków. K-P9 (wybór właściciela 2026-12-07): wiersz
+     jak w Zleceniach — na wierzchu „Zleć teraz” (główne) i „Więcej”, a pod nim „Zmień”, „Pomiń dzisiaj”, Drukuj QR, Duplikuj, Wstrzymaj/Wznów
+     i Usuń. Kto nie zleca (nie ma „Zleć teraz”), ma na wierzchu „Zmień” — jak wiersz zlecenia bez czynności głównej. Uprawnienia bez zmian. */
   const wiecejStale = new Set();
   let ostatnieD = null;
   // Zmiany różne w różne dni (harmonogram.zmiany_wg_dni) obsługuje serwer od kontraktu 1.34.0 — wcześniej okno ich nie oferuje.
   const wgDniDostepne = () => W.obslugujeZmianyWgDni(hala.kontrakt);
   function akcjeStalego(s, { zlecaj, pisze, qr, pomin }) {
     const p = (akcja, napis, klasa, title) => `<button type="button" class="maly${klasa ? ` ${klasa}` : ''}" data-akcja="${akcja}"${title ? ` title="${esc(title)}"` : ''}>${napis}</button>`;
-    const widoczne = [zlecaj ? p('zlec', 'Zleć teraz', 'glowny') : '', pisze ? p('zmien', 'Zmień') : '',
-      pisze && pomin ? p('pomin-dzis', pomin === 'pomin' ? 'Pomiń dzisiaj' : 'Przywróć dzisiaj', '', pomin === 'pomin' ? 'Dziś serwer jej już nie zleci (zlecone dziś zostają), kolejne dni bez zmian' : 'Dziś znowu się zleci') : ''].filter(Boolean);
-    const ukryte = [qr ? p('kody-qr', `${P.ik('drukuj')}QR`, '', `Drukuj kody QR punktów: ${qr.etykiety.map(e => e.kod).join(', ')}`) : '',
+    const zmien = pisze ? p('zmien', 'Zmień') : '';
+    const widoczne = [zlecaj ? p('zlec', 'Zleć teraz', 'glowny') : zmien].filter(Boolean);
+    const ukryte = [zlecaj ? zmien : '',
+      pisze && pomin ? p('pomin-dzis', pomin === 'pomin' ? 'Pomiń dzisiaj' : 'Przywróć dzisiaj', '', pomin === 'pomin' ? 'Dziś serwer jej już nie zleci (zlecone dziś zostają), kolejne dni bez zmian' : 'Dziś znowu się zleci') : '',
+      qr ? p('kody-qr', 'Drukuj QR', '', `Drukuj kody QR punktów: ${qr.etykiety.map(e => e.kod).join(', ')}`) : '',
       pisze ? p('duplikuj', 'Duplikuj…', '', 'Kopia na inną zmianę lub dział') : '', pisze ? p('wstrzymaj', s.aktywny ? 'Wstrzymaj' : 'Wznów') : '', pisze ? p('usun', 'Usuń') : ''].filter(Boolean);
     if (!ukryte.length) return widoczne.join('');
     if (ukryte.length === 1 && widoczne.length < 2) return widoczne.concat(ukryte).join('');
@@ -42,7 +45,7 @@
     // „🖨 Kody QR punktów” = naklejki wszystkich (bez powtórzeń). Te same etykiety co Maszyny i Administracja → 🖨 Kody QR.
     const punkty = new Map(window.PanelEtykiety.punktySkanu(d.slowniki).filter(p => p.zrodlo === 'zapisane').map(p => [p.kod, p]));
     $('kody-punktow').hidden = !punkty.size;
-    $('kody-punktow').innerHTML = `${P.ik('drukuj')}Kody QR punktów (${window.PanelEtykiety.etykietyElementow([...punkty.values()]).length})`;
+    $('kody-punktow').textContent = `Kody QR punktów (${window.PanelEtykiety.etykietyElementow([...punkty.values()]).length})`;
     // Przegląd 2026-12-05: linia obok znacznika „dla kogo” tylko, gdy znacznik jej jeszcze nie mówi (było „… · każda linia osobno  każda linia osobno”).
     $('lista-stalych').innerHTML = lista.map(s => `
       <article class="staly ${s.aktywny ? '' : 'wstrzymany'}" data-kod="${esc(s.kod)}">
@@ -57,7 +60,8 @@
 
           </div>
           <div class="slaby">${esc(s.harmonogram)}</div>
-          ${s.nieZleca ? `<div class="ostrzezenie-stalego">Nie zleca — ${esc(s.nieZleca)}, kliknij „Zmień”</div>` : ''}
+          ${/* K-P9: „Zmień” jest teraz pod „Więcej” (gdy na wierzchu stoi „Zleć teraz”) — podpowiedź prowadzi tam, gdzie przycisk naprawdę jest. */
+            s.nieZleca ? `<div class="ostrzezenie-stalego">Nie zleca — ${esc(s.nieZleca)}, kliknij ${zlecaj ? '„Więcej” → „Zmień”' : '„Zmień”'}</div>` : ''}
           ${s.nieAutomat ? `<div class="ostrzezenie-stalego">${P.ik('ostrzezenie', 16)}Nie zleca się sama — zlecasz ją przyciskiem „Zleć teraz”.${pisze ? ' <button type="button" class="maly glowny" data-akcja="automat">Włącz automat</button>' : ''}</div>` : ''}
           ${s.aktywny && !s.reczny ? `<div class="nastepne">${s.nastepne ? `Następne: ${esc(s.nastepne)}` : 'Brak wystąpień w najbliższych dwóch miesiącach'}</div>` : ''}
         </div>

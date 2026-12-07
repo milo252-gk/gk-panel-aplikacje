@@ -9,6 +9,7 @@
    (KONTRAKT §10): maszyny, linie, stanowiska, punkty skanu w zadaniach i obchodach UR, identyfikatory osób (HALA:P —
    logowanie skanem w Liderze, UR i KJ). Druk zawsze tym samym arkuszem (`dokument`) w ukrytej ramce
    (`HalaKonto.drukujArkusz`) — jak kody aplikacji; dawny druk całej strony Panelu z CSS druku znikł.
+   Od 2026-12-07 na naklejce jest tylko kod QR i nazwa, a kody hali drukują się po 1 / 2 / 4 na kartce A4 (okno przed drukiem).
    Czyste funkcje (testy: panel/testy/widok-testy.js — kod zakodowany i odczytany z powrotem przez ZXing). */
 
 (function (global) {
@@ -136,7 +137,8 @@
   /* Identyfikatory osób (KONTRAKT §10: HALA:P:<identyfikator>). Lider, UR i KJ mają na ekranie logowania „Zeskanuj
      identyfikator” — skan wpisuje identyfikator, a PIN dalej trzeba podać. W kodzie jest login techniczny (id osoby): hub
      przyjmuje go jako identyfikator, a karta jest w bazie tylko jako skrót, więc jej numeru wydrukować się nie da.
-     Tylko aktywne osoby z rolą jednej z tych trzech aplikacji (bez ekranu, transportu i Marketingu — tam nikt nie skanuje). */
+     Tylko aktywne osoby z rolą jednej z tych trzech aplikacji (bez ekranu, transportu i Marketingu — tam nikt nie skanuje).
+     Pole `podpis` opisuje kod; od 2026-12-07 nie jest drukowane (na identyfikatorze tylko kod i imię z nazwiskiem). */
   const APLIKACJE_ZE_SKANEM = ['lider', 'ur', 'kj'];
   function identyfikatory(pracownicy, kontrakt) {
     const apl = (kontrakt && kontrakt.aplikacje) || {};
@@ -187,49 +189,226 @@
     return (elementy || []).flatMap(e => e.etykiety || []).filter(p => !byly.has(p.qr) && byly.add(p.qr));
   }
 
-  /* Siatka naklejek. svg = funkcja tekst → SVG albo obiekt ZXing (zgodność ze starszym wywołaniem). */
-  function arkusz(lista, svg) {
+  /* ------------------------------------------------------------------ wydruk (właściciel 2026-12-07)
+     „Drukowanie QR wygląda brzydko. Chcę, żeby drukował się jedynie QR i pełna nazwa maszyny pod nim. Nic więcej. Docelowo
+     będę chciał to rozwiesić — jeden, dwa lub 4 kody na kartce A4 przy maszynie.” Dawna naklejka (kod 26 mm, obok kod
+     maszyny, nazwa, „Maszyna · Hala” i tekst HALA:M:… w wąskiej kolumnie) łamała napisy po literze.
+     Kody hali (maszyny, punkty skanu, linie, stanowiska): sam kod QR i pod nim nazwa, 1 / 2 / 4 na kartce A4 — wybór w oknie
+     przed drukiem. Identyfikatory osób (logowanie skanem) zostają małe, 3 w rzędzie: kod i imię z nazwiskiem.
+     Wymiary w milimetrach; kartka A4 pionowo z marginesem 10 mm = pole 190 × 277 mm. Strona ma 276 mm, żeby zaokrąglenia
+     przeglądarki nie wypchnęły jej na drugą kartkę (pusta strona na końcu wydruku). */
+  const NA_KARTCE = [1, 2, 4], DOMYSLNIE_NA_KARTCE = 4;
+  const STRONA = { szer: 190, wys: 276 };
+  const MM_NA_PT = 25.4 / 72, INTERLINIA = 1.15, NAJWYZEJ_WIERSZY = 3;
+  // qr — bok kodu razem z marginesem ciszy (4 moduły bieli dookoła, więc odstęp do nazwy może być mały); odstep — między kodem
+  // a nazwą; margines — od linii cięcia; maks/min — pismo nazwy (pt).
+  const UKLADY = {
+    1: { kolumny: 1, wiersze: 1, qr: 150, odstep: 3, margines: 6, maks: 54, min: 14 },
+    2: { kolumny: 1, wiersze: 2, qr: 105, odstep: 0, margines: 5, maks: 34, min: 10 },
+    4: { kolumny: 2, wiersze: 2, qr: 80, odstep: 1, margines: 6, maks: 24, min: 9 },
+  };
+  const OSOBA = { kolumny: 3, wierszy: 5, wiersz: 52, przerwa: 3, qr: 32, odstep: 1, margines: 3, gora: 4, maks: 13, min: 7 };
+  const OSOB_NA_KARTCE = OSOBA.kolumny * OSOBA.wierszy;
+
+  const czyOsoba = p => !!p && p.rodzaj === 'pracownicy';
+  const naKartceZ = n => (NA_KARTCE.includes(Number(n)) ? Number(n) : DOMYSLNIE_NA_KARTCE);
+
+  /* Wymiary naklejki kodu hali. Jeden kod na kartce stoi na jej środku razem z nazwą. Przy 2 i 4 kod zaczyna się zawsze na tej
+     samej wysokości komórki (`gora` — tak, żeby nazwa w dwóch wierszach wypadała na środku), bo kody obok siebie raz wyżej,
+     raz niżej — zależnie od długości nazwy — wyglądały krzywo. */
+  function uklad(naKartce) {
+    const n = naKartceZ(naKartce), u = UKLADY[n];
+    const szer = STRONA.szer / u.kolumny, wys = STRONA.wys / u.wiersze;
+    const srodek = n === 1;
+    const gora = srodek ? u.margines : Math.max(u.margines, (wys - u.qr - u.odstep - 2 * u.maks * MM_NA_PT * INTERLINIA) / 2);
+    return Object.assign({ naKartce: n, szer, wys, srodek, gora: Math.round(gora * 10) / 10 }, u);
+  }
+
+  /* Pole na nazwę pod kodem (mm) — z niego liczy się pismo. */
+  function poleNazwy(naKartce) {
+    const u = uklad(naKartce);
+    return { szer: u.szer - 2 * u.margines - 1, wys: u.wys - u.gora - u.margines - u.qr - u.odstep, maks: u.maks, min: u.min };
+  }
+  const POLE_OSOBY = { szer: (STRONA.szer - (OSOBA.kolumny - 1) * OSOBA.przerwa) / OSOBA.kolumny - 2 * OSOBA.margines - 1,
+                       wys: OSOBA.wiersz - OSOBA.gora - OSOBA.margines - 1 - OSOBA.qr - OSOBA.odstep, maks: OSOBA.maks, min: OSOBA.min };
+
+  /* Szerokość napisu pogrubionym Segoe UI / Arial w „em” — szacunek z zapasem (ramka wydruku nie ma skryptów, więc pisma
+     nie da się zmierzyć na miejscu). Zawyżony szacunek = w druku najwyżej mniej wierszy, nigdy więcej. */
+  function szerokoscZnaku(z) {
+    if (z === ' ') return 0.3;
+    if ('iljI.,:;\'|!'.includes(z)) return 0.34;
+    if ('frt-()/"'.includes(z)) return 0.45;
+    if ('mwMW@%&—'.includes(z)) return 1;
+    if (z >= '0' && z <= '9') return 0.6;
+    return z !== z.toLowerCase() ? 0.76 : 0.61;
+  }
+  const szerokoscNapisu = t => [...String(t)].reduce((s, z) => s + szerokoscZnaku(z), 0);
+
+  /* Ile wierszy zajmie nazwa pismem `pt` w polu o szerokości `szer` mm, łamana tylko między słowami.
+     lamane = jakieś słowo samo nie mieści się w wierszu (wtedy przeglądarka złamie je awaryjnie w środku). */
+  function wierszeNazwy(nazwa, pt, szer) {
+    const em = pt * MM_NA_PT;
+    let wiersze = 0, zajete = 0, lamane = false;
+    for (const slowo of String(nazwa || '').trim().split(/\s+/).filter(Boolean)) {
+      const s = szerokoscNapisu(slowo) * em;
+      if (s > szer) lamane = true;
+      if (wiersze && zajete + szerokoscZnaku(' ') * em + s <= szer) { zajete += szerokoscZnaku(' ') * em + s; continue; }
+      wiersze += Math.max(1, Math.ceil(s / szer));
+      zajete = s > szer ? szer : s;
+    }
+    return { wiersze: Math.max(1, wiersze), lamane };
+  }
+
+  /* Największe pismo (pt), przy którym nazwa mieści się w polu w najwyżej trzech wierszach bez łamania słów.
+     Dłuższa nazwa dostaje mniejsze pismo — nazwy nie ucinamy. Poniżej `min` nie schodzimy (zostaje awaryjne łamanie). */
+  function pismoNazwy(nazwa, pole) {
+    for (let pt = pole.maks; pt > pole.min; pt--) {
+      const w = wierszeNazwy(nazwa, pt, pole.szer);
+      if (!w.lamane && w.wiersze <= NAJWYZEJ_WIERSZY && w.wiersze * pt * MM_NA_PT * INTERLINIA <= pole.wys) return pt;
+    }
+    return pole.min;
+  }
+
+  /* Podział na kartki: kody hali po `naKartce`, identyfikatory osób po 15 (3 × 5) — osobno, bo to inne naklejki.
+     Bez pustych kartek: ostatnia może być niepełna, pusta grupa nie daje strony. */
+  function strony(lista, naKartce) {
+    const n = naKartceZ(naKartce);
+    const paczki = (pozycje, ile) => { const w = []; for (let i = 0; i < pozycje.length; i += ile) w.push(pozycje.slice(i, i + ile)); return w; };
+    const wszystkie = (lista || []).filter(Boolean);
+    return { naKartce: n, hala: paczki(wszystkie.filter(p => !czyOsoba(p)), n), osoby: paczki(wszystkie.filter(czyOsoba), OSOB_NA_KARTCE) };
+  }
+  function ileKartek(lista, naKartce) {
+    const s = strony(lista, naKartce);
+    return s.hala.length + s.osoby.length;
+  }
+  const odmiana = (n, jeden, kilka, wiele) => (n === 1 ? jeden : (n % 10 >= 2 && n % 10 <= 4 && !(n % 100 >= 12 && n % 100 <= 14) ? kilka : wiele));
+  /* „5 kodów · 2 kartki” — pod wyborem w oknie druku. */
+  function opisDruku(lista, naKartce) {
+    const n = (lista || []).filter(Boolean).length, k = ileKartek(lista, naKartce);
+    return `${n} ${odmiana(n, 'kod', 'kody', 'kodów')} · ${k} ${odmiana(k, 'kartka', 'kartki', 'kartek')}`;
+  }
+
+  /* Kartki z naklejkami. svg = funkcja tekst → SVG albo obiekt ZXing (zgodność ze starszym wywołaniem).
+     Naklejka to tylko kod i nazwa (gdy pusta — kod maszyny); tekst HALA:… zostaje wyłącznie w aria-label obrazka. */
+  function arkusz(lista, svg, opcje) {
     const rysuj = typeof svg === 'function' ? svg : t => svgQR(t, svg);
-    return (lista || []).map(p => `
-      <div class="etykieta etykieta-${esc(p.rodzaj)}">
-        <div class="etykieta-qr">${rysuj(p.qr)}</div>
-        <div class="etykieta-opis">
-          <div class="etykieta-kod">${esc(p.kod)}</div>
-          <div class="etykieta-nazwa">${esc(p.nazwa)}</div>
-          <div class="etykieta-linia">${esc(p.podpis || (p.rodzaj === 'linie' ? 'Linia' : [p.rodzajNazwa, p.liniaNazwa].filter(Boolean).join(' · ')))}</div>
-          <div class="etykieta-tekst">${esc(p.qr)}</div>
-        </div>
-      </div>`).join('');
+    const s = strony(lista, opcje && opcje.naKartce);
+    const pole = poleNazwy(s.naKartce);
+    const naklejka = (p, klasa, polePisma) => {
+      const nazwa = String(p.nazwa || p.kod || '').trim();
+      return `<div class="${klasa}"><div class="${klasa}-qr">${rysuj(p.qr)}</div>`
+        + `<div class="${klasa}-nazwa" style="font-size:${pismoNazwy(nazwa, polePisma)}pt">${esc(nazwa)}</div></div>`;
+    };
+    return s.hala.map(str => `<section class="strona na${s.naKartce}">${str.map(p => naklejka(p, 'naklejka', pole)).join('')}</section>`)
+      .concat(s.osoby.map(str => `<section class="strona osoby">${str.map(p => naklejka(p, 'identyfikator', POLE_OSOBY)).join('')}</section>`))
+      .join('');
   }
 
-  /* Cały arkusz do ukrytej ramki (HalaKonto.drukujArkusz): A4, 3 kolumny, kod 26 mm. Barwy stałe — naklejka ma być
-     czarno-biała na białym także przy ciemnym motywie Panelu; własny CSS, bo ramka nie widzi arkuszy aplikacji. */
-  function dokument(lista, svg, tytul) {
-    return `<!doctype html><html lang="pl"><head><meta charset="utf-8"><title>${esc(tytul || 'Etykiety QR')}</title><style>
-      @page { size: A4; margin: 10mm; }
-      body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; color: #111; background: #fff; }
-      .etykiety { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3mm; }
-      .etykieta { display: flex; gap: 3mm; align-items: center; padding: 3mm; border: .3mm dashed #888; background: #fff;
-                  break-inside: avoid; page-break-inside: avoid; }
-      .etykieta-qr svg { display: block; width: 26mm; height: 26mm; }
-      .etykieta-opis { min-width: 0; font-size: 8pt; line-height: 1.25; overflow-wrap: anywhere; }
-      .etykieta-kod { font-size: 14pt; font-weight: 800; }
-      .etykieta-nazwa { font-weight: 700; }
-      .etykieta-tekst { font-family: Consolas, monospace; font-size: 7pt; color: #444; }
-    </style></head><body><div class="etykiety">${arkusz(lista, svg)}</div></body></html>`;
+  /* Cały arkusz do ukrytej ramki (HalaKonto.drukujArkusz). opcje.naKartce: 1 / 2 / 4 kody hali na kartce A4 (domyślnie 4).
+     Barwy stałe — wydruk czarno-biały na białym także przy ciemnym motywie Panelu; własny CSS, bo ramka nie widzi arkuszy
+     aplikacji. Linie cięcia (szare kreski) tylko między naklejkami, nie na zewnętrznej krawędzi kartki. */
+  function dokument(lista, svg, tytul, opcje) {
+    const u = uklad(opcje && opcje.naKartce), n = u.naKartce;
+    return `<!doctype html><html lang="pl"><head><meta charset="utf-8"><title>${esc(tytul || 'Kody QR')}</title><style>
+      @page { size: A4 portrait; margin: 10mm; }
+      html, body { margin: 0; padding: 0; background: #fff; color: #000; }
+      body { font-family: "Segoe UI", Arial, sans-serif; }
+      .strona { box-sizing: border-box; width: ${STRONA.szer}mm; height: ${STRONA.wys}mm; overflow: hidden; display: grid;
+                break-inside: avoid; page-break-inside: avoid; }
+      .strona + .strona { break-before: page; page-break-before: always; }
+      .strona.na${n} { grid-template-columns: repeat(${u.kolumny}, ${u.szer}mm); grid-template-rows: repeat(${u.wiersze}, ${u.wys}mm); }
+      .naklejka { box-sizing: border-box; min-width: 0; min-height: 0; overflow: hidden; padding: ${u.gora}mm ${u.margines}mm ${u.margines}mm;
+                  display: flex; flex-direction: column; align-items: center; justify-content: ${u.srodek ? 'center' : 'flex-start'}; }
+      ${u.kolumny > 1 ? '.naklejka:nth-child(odd) { border-right: .25mm dashed #999; }' : ''}
+      ${u.wiersze > 1 ? `.naklejka:nth-child(-n+${u.kolumny}) { border-bottom: .25mm dashed #999; }` : ''}
+      .naklejka-qr svg { display: block; width: ${u.qr}mm; height: ${u.qr}mm; }
+      .naklejka-nazwa { margin-top: ${u.odstep}mm; }
+      .naklejka-nazwa, .identyfikator-nazwa { max-width: 100%; text-align: center; font-weight: 700; line-height: ${INTERLINIA};
+                  overflow-wrap: break-word; word-break: normal; hyphens: manual; text-wrap: balance; }
+      .strona.osoby { grid-template-columns: repeat(${OSOBA.kolumny}, 1fr); grid-auto-rows: ${OSOBA.wiersz}mm; gap: ${OSOBA.przerwa}mm; align-content: start; }
+      .identyfikator { box-sizing: border-box; min-width: 0; min-height: 0; overflow: hidden; padding: ${OSOBA.gora}mm ${OSOBA.margines}mm ${OSOBA.margines}mm;
+                  border: .3mm dashed #888; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; }
+      .identyfikator-qr svg { display: block; width: ${OSOBA.qr}mm; height: ${OSOBA.qr}mm; }
+      .identyfikator-nazwa { margin-top: ${OSOBA.odstep}mm; }
+    </style></head><body>${arkusz(lista, svg, { naKartce: n })}</body></html>`;
   }
 
-  /* Druk etykiet: koder wczytany na żądanie (360 kB) i arkusz w ukrytej ramce — ten sam mechanizm co kody aplikacji. */
+  /* ------------------------------------------------------------------ okno „Drukuj kody QR” (przed każdym drukiem kodów hali)
+     Wybór „Na kartce A4: 1 / 2 / 4” pamiętany na osobę (jak widok kalendarza — Panel.pamiec), na początek 4.
+     Budowane tu, z klas okien Panelu (dialog.okno, .przyciski, chipy z pól wyboru) — każde miejsce wołające `drukuj`
+     dostaje je bez zmian u siebie. */
+  const kluczNaKartce = ja => 'hala.panel.kodyNaKartce.' + ja;
+  const ktoDrukuje = () => { const P = global.Panel; return (P && P.hala && P.hala.pracownik && P.hala.pracownik.id) || ''; };
+  function zapamietaneNaKartce() {
+    const P = global.Panel, ja = ktoDrukuje();
+    return naKartceZ(ja && P && P.pamiec ? P.pamiec.czytaj(kluczNaKartce(ja)) : null);
+  }
+  function zapamietajNaKartce(n) {
+    const P = global.Panel, ja = ktoDrukuje();
+    if (ja && P && P.pamiec) P.pamiec.zapisz(kluczNaKartce(ja), String(naKartceZ(n)));
+  }
+
+  function oknoDruku() {
+    const doc = global.document;
+    let o = doc.getElementById('okno-druku-kodow');
+    if (o) return o;
+    o = doc.createElement('dialog');
+    o.id = 'okno-druku-kodow';
+    o.className = 'okno';
+    o.setAttribute('aria-labelledby', 't-okno-druku-kodow');
+    o.innerHTML = `<form method="dialog">
+      <h2 id="t-okno-druku-kodow">Drukuj kody QR</h2>
+      <div class="druk-kodow-wybor"><span id="druk-kodow-etykieta">Na kartce A4:</span>
+        <div class="stale-chipy" role="radiogroup" aria-labelledby="druk-kodow-etykieta">${NA_KARTCE.map(n =>
+          `<label class="zaznacz"><input type="radio" name="naKartce" value="${n}"> ${n}</label>`).join('')}</div></div>
+      <p id="druk-kodow-ile" class="slaby" aria-live="polite"></p>
+      <div class="przyciski"><button type="button" data-zamknij>Anuluj</button><button type="submit" id="druk-kodow-tak" class="glowny">Drukuj</button></div>
+    </form>`;
+    doc.body.appendChild(o);
+    o.querySelector('[data-zamknij]').addEventListener('click', () => o.close());
+    // Po wylogowaniu okno nie zostaje dla następnej osoby (zamknięcie = „Anuluj”, nic się nie drukuje).
+    const P = global.Panel;
+    if (P && P.hala && P.hala.na) P.hala.na('sesja', () => { if (o.open) o.close(); });
+    return o;
+  }
+
+  /* Pyta, ile kodów na kartce. Wynik: 1 / 2 / 4 albo null (Anuluj, Esc). Enter = Drukuj — także z pola wyboru. */
+  const zapytajNaKartce = lista => new Promise(gotowe => {
+    const o = oknoDruku(), f = o.querySelector('form'), ile = o.querySelector('#druk-kodow-ile');
+    let wynik = null;
+    const wybrane = () => naKartceZ((f.querySelector('input[name=naKartce]:checked') || {}).value);
+    const opisz = () => { ile.textContent = opisDruku(lista, wybrane()); };
+    const start = zapamietaneNaKartce();
+    for (const pole of f.querySelectorAll('input[name=naKartce]')) pole.checked = Number(pole.value) === start;
+    opisz();
+    f.onchange = opisz;
+    f.onkeydown = ev => { if (ev.key === 'Enter' && ev.target.matches('input')) { ev.preventDefault(); f.requestSubmit(); } };
+    f.onsubmit = ev => { ev.preventDefault(); wynik = wybrane(); o.close(); };
+    o.addEventListener('close', () => { if (wynik) zapamietajNaKartce(wynik); gotowe(wynik); }, { once: true });
+    o.showModal();
+    o.querySelector('#druk-kodow-tak').focus();
+  });
+
+  /* Druk: koder wczytany na żądanie (360 kB) i arkusz w ukrytej ramce — ten sam mechanizm co kody aplikacji.
+     Kody hali — najpierw okno z wyborem 1 / 2 / 4 na kartce (także przy jednej naklejce); same identyfikatory osób — od razu.
+     Zwraca liczbę wydrukowanych naklejek; 0 = nic do druku albo „Anuluj” (wołający nie pokazują wtedy nic). */
   async function drukuj(lista, tytul) {
-    if (!(lista || []).length) return 0;
+    lista = (lista || []).filter(Boolean);
+    if (!lista.length) return 0;
     const K = global.HalaKonto;
+    let naKartce = DOMYSLNIE_NA_KARTCE;
+    if (lista.some(p => !czyOsoba(p))) {
+      naKartce = await zapytajNaKartce(lista);
+      if (!naKartce) return 0;
+    }
     const ZX = await K.wczytajZXing();
-    K.drukujArkusz(dokument(lista, t => svgQR(t, ZX), tytul));
+    K.drukujArkusz(dokument(lista, t => svgQR(t, ZX), tytul, { naKartce }));
     return lista.length;
   }
 
   const PanelEtykiety = { macierz, svgQR, pozycje, arkusz, dokument, drukuj, rodzajeDoWyboru, opcjeDoWyboru, etykietyKodow,
-                          punktySkanu, identyfikatory, kategorie, etykietyElementow };
+                          punktySkanu, identyfikatory, kategorie, etykietyElementow,
+                          NA_KARTCE, DOMYSLNIE_NA_KARTCE, OSOB_NA_KARTCE, naKartceZ, strony, ileKartek, opisDruku, pismoNazwy, poleNazwy, wierszeNazwy };
   global.PanelEtykiety = PanelEtykiety;
   if (typeof module !== 'undefined' && module.exports) module.exports = PanelEtykiety;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -60,7 +60,7 @@
     wyniki_miesiac: { nazwa: 'W tym miesiącu',
       tekst: 'Wszystkie zlecenia z terminem w bieżącym miesiącu kalendarzowym — niezależnie od wybranego okresu.' },
     wyniki_wziete: { nazwa: 'Wzięte bez przypisania',
-      tekst: 'Zlecenia dla działu bez wskazanej osoby, które ta osoba wzięła na siebie („Biorę”) albo od razu zrobiła.' },
+      tekst: 'Zlecenia dla działu bez wskazanej osoby, które ta osoba wzięła na siebie („Przyjmuję”) albo od razu zrobiła.' },
     wyniki_odrzucone: { nazwa: 'Odrzucone przez kierownika',
       tekst: 'Stan na dziś: zlecenia ze śladem zwrotu („Zwróć” kierownika albo Menedżera). Zlecenie zwrócone kilka razy liczy się raz, a po zwrocie należy do osoby, która pracuje nad nim teraz. Pod spodem pozycje checklist zwrócone osobno.' },
     plan_przegladow: { nazwa: 'Plan przeglądów',

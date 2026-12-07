@@ -52,7 +52,7 @@
   });
 
   function rysuj(el) {
-      el.innerHTML = `<h1>Katalog</h1>
+      el.innerHTML = `<a class="wstecz" href="#wiecej">${KJ.ik('szewron-lewo', 18)}Więcej</a><h1>${esc(W.tytulKatalogu(KJ.kierownikKJ()))}</h1>
         <div class="wybor zakladki-katalogu" role="tablist">
           ${[['wady', 'Wady'], ['wyroby', 'Wyroby'], ['plan', 'Plan próbkowania']].map(([k, n]) =>
             `<button type="button" role="tab" data-zakladka="${k}" aria-selected="${zakladka === k}" aria-pressed="${zakladka === k}">${n}</button>`).join('')}

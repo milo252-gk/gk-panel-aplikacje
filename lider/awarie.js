@@ -65,8 +65,10 @@
         <textarea name="opis" rows="3" maxlength="2000" placeholder="Co się dzieje? (np. dźwięk, błąd na panelu)" aria-label="Notatka — co się dzieje"></textarea>
         <div class="pole-zdjec"></div>
         <ul class="bledy" hidden></ul>
-        <button type="submit" class="alarm szeroki duzy">Wyślij zgłoszenie</button>
-        ${wOknie ? '' : '<button type="button" class="maly wyczysc" data-wyczysc hidden>Wyczyść</button>'}
+        <div class="hala-przyciski-formularza">
+          ${wOknie ? '' : '<button type="button" class="duzy wyczysc" data-wyczysc hidden>Wyczyść</button>'}
+          <button type="submit" class="alarm szeroki duzy">${window.GKIkony ? `<span class="hala-ikona" aria-hidden="true">${window.GKIkony.html('haczyk', 16)}</span>` : ''}Wyślij zgłoszenie</button>
+        </div>
       </form>`;
     const form = kontener.querySelector('form');
     f.powiaz(form);
@@ -324,7 +326,7 @@
     const zakonczone = wiersze(a => W.zakonczonaNaZmianie(a, od));
     el.innerHTML = `
       <h2>Aktywne awarie <span class="slaby">${aktywne.length || ''}</span></h2>
-      ${aktywne.map(karta).join('') || `<p class="pusto ok">Brak aktywnych awarii${W.wieleLinii(hala.slowniki) ? ' na linii' : ''}. Gdy coś stanie, zgłoś awarię na górze ekranu.</p>`}
+      ${aktywne.map(karta).join('') || `<p class="pusto">${esc(W.pustyStanAwarii(W.wieleLinii(hala.slowniki), L.magazyn()))}</p>`}
       ${zakonczone.length ? `<h2>Zakończone na tej zmianie</h2>${zakonczone.map(karta).join('')}` : ''}`;
     // Zdjęcia ze zgłoszenia (D47) — lokalne (jeszcze w kolejce) albo z huba; dotknięcie otwiera całe zdjęcie.
     for (const g of el.querySelectorAll('.galeria-awarii')) L.galeria(g, g.dataset.zdjecia.split(',').filter(Boolean));

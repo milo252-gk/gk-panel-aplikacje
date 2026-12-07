@@ -630,6 +630,35 @@
     return { kafelki, spokoj: !kafelki.length };
   }
 
+  /* K-H15 (wybór właściciela 2026-12-07): lista „Czeka na Ciebie” pod kafelkami Pulpitu — to, co czeka na ZALOGOWANĄ osobę, z danych, które
+     aplikacja już ma w telefonie (bez nowych zapytań): moje awarie w toku (przyjęte przeze mnie; czekająca na potwierdzenie lidera nie
+     czeka już na mnie), przeglądy po terminie / w trakcie / na dziś — moje albo bez przypisanej osoby, i zlecenia do zrobienia (wiersze
+     HalaZlecenia z flagą doZrobienia — te same, które liczy kafelek). Najwyżej CZEKA_MAKS wierszy jednego rodzaju, reszta jako „jeszcze N”
+     z linkiem do listy. Czysta funkcja: { wiersze, ile, pilne, reszta }. */
+  const KLASA_AWARII_CZEKA = { przyjeta: 'uwaga', w_trakcie: 'info', wstrzymana: 'neutral' };   // jak znaczniki na liście awarii (awarie.js)
+  const CZEKA_MAKS = 4;
+  const bezKreski = n => (n && n !== '—' ? n : '');      // zapis jeszcze bez numeru z serwera — bez „—” w opisie
+  function czekaNaCiebie({ przeglady, awarie, zlecenia, slowniki, pracownicy, stale, teraz, ja }) {
+    const a = listaAwarii({ awarie, slowniki, pracownicy, stale, teraz, ja, filtr: 'moje' }).filter(w => KLASA_AWARII_CZEKA[w.status]).map(w => ({
+      rodzaj: 'awaria', id: w.id, tytul: w.maszynaNazwa, znacznik: w.etykieta + (w.powodWstrzymania ? ': ' + w.powodWstrzymania : ''), klasa: KLASA_AWARII_CZEKA[w.status],
+      opis: [bezKreski(w.numer), w.stoi ? w.stoiNapis : w.priorytetNazwa].filter(Boolean).join(' · '), adres: '#awaria/' + encodeURIComponent(w.id), pilne: !!w.stoi }));
+    const g = listaPrzegladow({ przeglady, slowniki, pracownicy, teraz, ja, filtr: 'wszystkie' });
+    const moj = w => w.moj || (!w.mechanik && w.status !== 'w_trakcie');       // przegląd zaczęty przez kogoś innego nie czeka na mnie
+    const p = [[g.opoznione, 'alarm'], [g.wTrakcie, 'info'], [g.dzis, 'uwaga']].flatMap(([lista, klasa]) => lista.filter(moj).map(w => ({
+      rodzaj: 'przeglad', id: w.id, tytul: w.maszynaNazwa, znacznik: w.etykieta, klasa, opis: [w.kartaNazwa, bezKreski(w.numer)].filter(Boolean).join(' · '),
+      adres: '#przeglad/' + encodeURIComponent(w.id), pilne: klasa === 'alarm' })));
+    const z = (zlecenia || []).map(w => ({ rodzaj: 'zlecenie', id: w.id, tytul: w.tytul || 'Zlecenie', znacznik: w.pilne ? 'Pilne' : w.zalegle ? 'Po terminie' : '',
+      klasa: 'alarm', opis: w.terminOpis || '', adres: '#zlecenia', pilne: !!(w.pilne || w.zalegle) }));
+    z.sort((x, y) => Number(y.pilne) - Number(x.pilne));       // sortowanie stabilne: w grupie zostaje kolejność ekranu Zleceń
+    const wiersze = [], reszta = [];
+    for (const [lista, nazwa, adres] of [[a, 'awarie', '#awarie'], [p, 'przeglądy', '#przeglady'], [z, 'zlecenia', '#zlecenia']]) {
+      wiersze.push(...lista.slice(0, CZEKA_MAKS));
+      if (lista.length > CZEKA_MAKS) reszta.push({ nazwa, ile: lista.length - CZEKA_MAKS, adres });
+    }
+    const wszystkie = a.concat(p, z);
+    return { wiersze, ile: wszystkie.length, pilne: wszystkie.some(w => w.pilne), reszta };
+  }
+
   /* Punkt pomiarowy: poza [min, max] → niezgodne (i świeci). Bez granic — zgodne. */
   function wynikPomiaru(punkt, wartosc) {
     const v = liczba(wartosc);
@@ -999,7 +1028,7 @@
   // ------------------------------------------------------------ UI etap 3 (2026-10-12, ocena właściciela)
 
   global.URWidok = {
-    wieleLinii, dzienRoboczy, maszynyBezHarmonogramu, opcjeKart, kolizjaPlanowania, filtryKpi, oknoPlanuKpi, bladZapytania, czekaNaWyslanie,
+    czekaNaCiebie, wieleLinii, dzienRoboczy, maszynyBezHarmonogramu, opcjeKart, kolizjaPlanowania, filtryKpi, oknoPlanuKpi, bladZapytania, czekaNaWyslanie,
     raz, odmiana, liczba, linie, maszyny, nazwaLinii, nazwaMaszyny, nazwaKarty, nazwaPracownika, godzina, data, dataPelna, kiedy, numer,
     dzienZakladu, koniecDnia, dodajDni, mozna, dozwolonyZ, kodZNazwy, priorytetInfo, nazwaPriorytetu, napisStoi, nazwaZeStalej, zatrzymuje,
     wierszAwarii, listaAwarii, ostatnioZamkniete, akcjeAwarii, GOTOWE_OPISY, POWODY_ANULOWANIA, MAKS_POWODU, powodAnulowania, MAKS_ZDJEC,

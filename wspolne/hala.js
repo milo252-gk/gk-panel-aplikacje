@@ -1011,7 +1011,10 @@
   }
 
   /* Etap 6a (2026-11-10): „Moje zgłoszenia” w Liderze, UR i KJ — awarie i zgłoszenia nieprawidłowości zgłoszone przez zalogowaną
-     osobę, w słowach ze słownika GK (Zgłoszone / Przyjęte / W naprawie / Zrobione / Odwołane). Czysta funkcja: dostaje obiekty
+     osobę. Zgłoszenie nieprawidłowości w słowach ze słownika GK (Zgłoszone / Przyjęte / Odrzucone); awaria od 2026-12-07 (K-H12, wybór
+     właściciela) nazywa się tu tak samo jak na ekranie Awarie — etykietą statusu z kontraktu („Pracownik UR w drodze”, „Naprawa w toku”,
+     „Wstrzymana”…), bo dwa różne słowa na ten sam stan („W naprawie” z dopiskiem „Wstrzymana”) myliły. Słowa awarii w STATUSY_ZGLOSZEN
+     zostają tylko na wypadek obiektu bez etykiety (stary zapis w pamięci telefonu); kolor plakietki bierze się stąd zawsze. Czysta funkcja: dostaje obiekty
      (z widoku aplikacji i/lub z GET /api/v1/ja/zgloszenia — ten sam kształt) i zwraca wiersze, najnowsze zgłoszenie pierwsze.
      Obiekt innej osoby (dane.zglosil) odpada tu, a serwer i tak oddaje tylko własne. Zapis z kolejki telefonu (_oczekuje) ma
      oczekuje: true — człowiek widzi, że jeszcze nie dotarł. */
@@ -1040,16 +1043,14 @@
       const mapa = STATUSY_ZGLOSZEN[rodzaj];
       const d = x.dane || {};
       if (!mapa || !op.ja || d.zglosil !== op.ja) continue;
-      const [slowo, klasa] = mapa[x.status] || [x.etykieta || x.status, 'neutral'];
+      const [slowoGK, klasa] = mapa[x.status] || [x.etykieta || x.status, 'neutral'];
+      const slowo = rodzaj === 'awaria' && x.etykieta ? x.etykieta : slowoGK;
       const m = d.maszyna ? ((maszyny[d.maszyna] || {}).nazwa || d.maszyna) : '';
       const czasMs = Date.parse(d.czas_zgloszenia || x.utworzono);
       const czesci = [];
       if (rodzaj === 'awaria') {
-        // „Mechanik w drodze: Piotr Z.”, „Wstrzymana” — słowo statusu (Przyjęte, W naprawie) jest ogólne, etykieta mówi, co się dzieje.
-        if (['przyjeta', 'w_trakcie', 'wstrzymana', 'oczekuje_potwierdzenia'].includes(x.status) && x.etykieta) {
-          const mech = d.mechanik && x.status !== 'oczekuje_potwierdzenia' ? skrotOsoby(osoba(d.mechanik)) : '';
-          czesci.push(mech ? `${x.etykieta}: ${mech}` : x.etykieta);
-        }
+        // Nazwa stanu stoi już na plakietce (K-H12), więc tu zostaje sam człowiek: „Pracownik UR: Piotr Z.” (samo nazwisko nie mówi, kto to).
+        if (['przyjeta', 'w_trakcie', 'wstrzymana'].includes(x.status) && d.mechanik) czesci.push('Pracownik UR: ' + skrotOsoby(osoba(d.mechanik)));
         if (x.status === 'anulowana' && d.powod_anulowania) czesci.push(d.powod_anulowania);
       } else {
         if (x.status === 'odrzucone' && d.powod_odrzucenia) czesci.push(d.powod_odrzucenia);
@@ -1495,6 +1496,15 @@
      → { klasa: ok|kolejka|brak-huba|offline|odrzucone, tekst }. */
   const czekaNaWyslanie = n => `${liczebnik(n, 'zapis czeka', 'zapisy czekają', 'zapisów czeka')} na wysłanie`;
   const nieWyslane = n => `Nie wysłane: ${n} — dotknij`;
+  /* Przegląd graficzny 2026-12-06 (W22): pusty ekran „Nie wysłane” pisał zielono „Wszystko wysłane”, gdy wstęga na dole mówiła
+     „Brak sieci — 1 zapis czeka na wysłanie” (ekran pokazuje tylko zapisy ODRZUCONE). Gdy coś czeka w kolejce, mówi o tym zwykłym
+     szarym napisem; zielone „Wszystko wysłane” tylko przy pustej kolejce. Czysta funkcja: kolejka = { moje, pliki } → { klasa, tekst }. */
+  const pusteNieWyslane = kolejka => {
+    const k = kolejka || {}, n = k.moje || 0, z = k.pliki || 0;
+    if (!n && !z) return { klasa: 'pusto ok', tekst: 'Wszystko wysłane' };
+    const co = [n ? czekaNaWyslanie(n) : '', z ? `${liczebnik(z, 'zdjęcie czeka', 'zdjęcia czekają', 'zdjęć czeka')}${n ? '' : ' na wysłanie'}` : ''].filter(Boolean).join(', ');
+    return { klasa: 'pusto', tekst: `${co} — ${n + z === 1 ? (n ? 'wyśle się sam' : 'wyśle się samo') : 'wyślą się same'}, gdy wróci sieć` };
+  };
   // Etap 3: zdjęcia w kolejce są widoczne („2 zdjęcia czekają”) — wcześniej pasek pokazywał „0 czeka”, a awaria szła bez zdjęcia.
   const zdjeciaCzekaja = n => liczebnik(n, 'zdjęcie czeka', 'zdjęcia czekają', 'zdjęć czeka');
   const zdjeciaNieWyslane = n => `Zdjęcia nie wysłane: ${n} — dotknij`;
@@ -1514,8 +1524,9 @@
       klasa = 'offline';
       czesci.push(`Brak sieci — ${n ? czekaNaWyslanie(n) : `zapisy zostają na tym urządzeniu`}`);
     } else if (dociaga) {
-      klasa = 'kolejka';
-      czesci.push('Odświeżanie co kilka sekund' + (n ? ` · Wysyłanie: ${n}` : ''));
+      // R-5 (decyzja właściciela 2026-12-07): bez paska „Odświeżanie co kilka sekund” — odpytywanie działa po cichu; widać tylko
+      // zapisy w drodze („Wysyłanie: N”), tak jak przy działającym strumieniu.
+      if (n) { klasa = 'kolejka'; czesci.push(`Wysyłanie: ${n}`); }
     } else if (!p.strumien && !laska) {
       klasa = 'brak-huba';
       // Etap 3: urządzenie ma sieć, a serwer milczy — mówimy od kiedy i do kogo zadzwonić (zamiast ogólnego „brak połączenia”).
@@ -3094,7 +3105,7 @@
   const Hala = {
     WERSJA: WERSJA_KLIENTA, utworz, uuid, zastosuj, brakWymagan, zmianaDla, zmianyDzialu, zmianaDzialu, dzialZmianOsoby, planBezGodzin, DZIALY_Z_WLASNYMI_ZMIANAMI, przesuniecieZakladu, lokalny, zLokalnego,
     szablonDla, pozycjeZSzablonu, kolorChecklisty, checklistaZmiany, pozycjeWystapienia, maszynyPozycji, skanyPozycji, postepPozycji, odbiorPozycji, mozeOdbieracPozycje, STATUSY_ODBIORU_POZYCJI, koniecOdbioru, koniecZwrotu, karencjaOdbioru, minutyPytaniaZamkniecia, pozycjeBezWykonania, oknoZamknieciaZmiany, przestojMs, czasNaprawyMs, czasReakcjiMs, formatCzasu, formatLicznika,
-    odczytajKod, kodZeSkanu, zmniejszZdjecie, pasekPolaczenia, czekaNaWyslanie, nieWyslane, zdjeciaCzekaja, zdjeciaNieWyslane, wystapieniaStale, zmianyPlanowe, zmianyDnia, planDnia, dzienHarmonogramu, swietaPL, celeStalego, opisTerminu, jestKonflikt, UWAGA_CZASU, UWAGA_PO_PRZERWIE,
+    odczytajKod, kodZeSkanu, zmniejszZdjecie, pasekPolaczenia, czekaNaWyslanie, nieWyslane, pusteNieWyslane, zdjeciaCzekaja, zdjeciaNieWyslane, wystapieniaStale, zmianyPlanowe, zmianyDnia, planDnia, dzienHarmonogramu, swietaPL, celeStalego, opisTerminu, jestKonflikt, UWAGA_CZASU, UWAGA_PO_PRZERWIE,
     kpiAwarii, OPIS_MTBF, przestojWOknieMs, alertAktywny, loginZNazwy, moznaAnulowacZlecenie, moznaAnulowacAwarie, skrotyDoPanelu, wierszeMoichZgloszen, mozeCofnac, skrotOsoby, otwartaAwariaMaszyny, podpowiedzODuplikacie, mozeDopisacDoAwarii, dzialyOsoby, nazwaRoliMenu, NAJWYZSZA_ROLA, mozeOdebracZlecenie, jestPrezesem, zlecilPrezes, mozeUrlopOsoby, naUrlopie, wskaznikiOkresu, terminowoscZlecenia, ktoPracowal, dzienZakladu, mozeUrlopyZespolu, urlopyLista, osobyDoUrlopow, urlopZFormularza,
     dzialyKierownika, czesciRozdzialu, postepRozdzialu, mozeRozdzielic, doKierownika, widziRozdzial, szczegolyRozdzialu,
     mozePrzekazac, liczWeryfikator, poprosOTrwalaPamiec, limitZapytania, pilnujBledow, opisBledu, NIE_ZAPISANO,

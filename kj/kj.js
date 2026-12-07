@@ -164,7 +164,7 @@
   // Zlecenia od kierownika (Panel → dział „kj”): stała zakładka Zlecenia (D64, jak Lider i UR); do zrobienia stoją też
   // na górze Planu (UI etap 2, proba.js). Adres „#zlecenia” (push z huba) otwiera zakładkę.
   /* Przyjęcie checklisty działu „kj” (zgłoszenie właściciela 2026-11-26: jak w Magazynie, także jako kierownik) — przycisk „Przyjmuję zlecenia” na
-     karcie checklisty w Zleceniach (to samo zdarzenie zlecenie.przyjete co „Biorę”); tylko nieprzyjęta checklista tego działu bez cudzego wykonawcy. */
+     karcie checklisty w Zleceniach (to samo zdarzenie zlecenie.przyjete co „Przyjmuję” zwykłego zlecenia); tylko nieprzyjęta checklista tego działu bez cudzego wykonawcy. */
   const przyjmijChecklisty = z => {
     const o = hala.obiekt('zlecenie', z.id), d = (o && o.dane) || {}, role = (hala.pracownik && hala.pracownik.role) || [];
     return !!o && d.dzial === 'kj' && !d.przyjal && role.some(r => ['kontroler', 'kierownik_kj'].includes(r))
@@ -371,21 +371,29 @@
 
   /* „Nie wysłane” = zapisy odrzucone przez serwer: nic nie znika samo — człowiek czyta powód i decyduje (KONTRAKT §5.2).
      Ekran, „Spróbuj ponownie” (kolejka-ui.js) i „Usuń z listy” (pyta zwykłym „Usuń”) — rdzen.js (HalaRdzen.ekranOdrzucone). */
-  KJ.ekran('odrzucone', Rdzen.ekranOdrzucone({ hala, kiedy: (c, t) => W.kiedy(c, t), potwierdz: (t, tr, tak) => KJ.potwierdz(t, tr, tak),
-                                               pokazEkran: () => pokazEkran(), komunikat: (t, r) => KJ.komunikat(t, r) }));
+  /* Przegląd graficzny 2026-12-06 (U7): podekrany „Więcej” rysowane kodem wspólnym (Moje zgłoszenia, Moje wyniki, Urlopy zespołu,
+     Nie wysłane) dostają ten sam link powrotu co własne podekrany. Kod wspólny rysuje do środka (.ekran-tresc, display: contents)
+     i nie wie o linku — link i środek zakłada się raz i zostają przy kolejnych rysowaniach. */
+  const zPowrotem = def => ({ ...def, rysuj(el, parametr) {
+    let tresc = el.querySelector(':scope > .ekran-tresc');
+    if (!tresc) { el.innerHTML = `<a class="wstecz z-wiecej" href="#wiecej">${KJ.ik('szewron-lewo', 18)}Więcej</a><div class="ekran-tresc"></div>`; tresc = el.lastElementChild; }
+    return def.rysuj(tresc, parametr);
+  } });
+  KJ.ekran('odrzucone', zPowrotem(Rdzen.ekranOdrzucone({ hala, kiedy: (c, t) => W.kiedy(c, t), potwierdz: (t, tr, tak) => KJ.potwierdz(t, tr, tak), kolejka: () => pasekPolaczenia.kolejka(),
+                                               pokazEkran: () => pokazEkran(), komunikat: (t, r) => KJ.komunikat(t, r) })));
 
 
   // ------------------------------------------------------------ „Więcej”
 
   // Etap 6a: awarie i nieprawidłowości zgłoszone przez tę osobę, ze statusem (wspolne/dzialania.js); w menu podświetla „Więcej”.
-  KJ.ekran('zgloszenia', { zakladka: 'wiecej', rysuj: el => global.HalaDzialania.mojeZgloszenia(el, hala) });
+  KJ.ekran('zgloszenia', zPowrotem({ zakladka: 'wiecej', rysuj: el => global.HalaDzialania.mojeZgloszenia(el, hala) }));
 
   // D98: terminowość i liczba zleceń tej osoby (wspolne/wyniki.js — ten sam ekran w Liderze i UR; w Panelu pełny raport).
-  KJ.ekran('wyniki', { zakladka: 'wiecej', rysuj: el => global.HalaWyniki.rysuj(el, hala, { tryb: 'moje', klucz: 'kj-wyniki', tytul: 'Moje wyniki' }) });
+  KJ.ekran('wyniki', zPowrotem({ zakladka: 'wiecej', rysuj: el => global.HalaWyniki.rysuj(el, hala, { tryb: 'moje', klucz: 'kj-wyniki', tytul: 'Moje wyniki' }) }));
 
   /* Urlopy zespołu (właściciel 2026-11-26): kierownik KJ i Menedżer wpisują urlopy tutaj — ten sam ekran co Panel → Administracja → Urlopy
      (wspolne/klient/urlopy.js). Komu wolno wpisać, pilnuje hub (R5); bez uprawnień ekran tylko to mówi. */
-  KJ.ekran('urlopy', {
+  KJ.ekran('urlopy', zPowrotem({
     zakladka: 'wiecej',
     rysuj(el) {
       if (!global.Hala.mozeUrlopyZespolu(hala.pracownik)) { el.innerHTML = '<h1>Urlopy zespołu</h1><p class="pusto">Urlopy zespołu wpisuje Kierownik Kontroli Jakości, Kierownik zakładu albo Menedżer.</p>'; return; }
@@ -394,10 +402,15 @@
       global.HalaUrlopy.rysuj(el, hala, { tytul: 'Urlopy zespołu', komunikat: (t, r) => KJ.komunikat(t, r === 'ok' ? 'ok' : 'alarm'),
                                          potwierdz: (t, tr, tak) => KJ.potwierdz(t, tr, tak), komunikatBledu, odswiez: () => pokazEkran() });
     },
-  });
+  }));
 
   // STYL-GK §8: dolny pasek telefonu ma najwyżej 4 ekrany + Więcej, więc Reklamacje (menu `.w-wiecej`) są na telefonie tutaj;
   // adres #reklamacje i powiadomienia nic nie zmieniają — ekran ten sam, tylko podświetla „Więcej” (hala.css → :has).
+  /* K-H10 (wybór właściciela 2026-12-07): każda pozycja „Więcej” ma małą ikonę z lewej — te same ikony dla tych samych pozycji co w
+     GK Produkcja i GK Utrzymanie Ruchu (Moje zgłoszenia, Moje wyniki, Nie wysłane, Urlopy, Administracja), a Próba i Reklamacje te same
+     co w menu. Ikonę dokładamy po narysowaniu wg adresu pozycji (część po #), więc sama lista zostaje listą zwykłych linków. */
+  const IKONY_WIECEJ = { proba: 'proba', reklamacje: 'reklamacje', pareto: 'kpi', partie: 'paczka', katalog: 'dane', urlopy: 'urlop', administracja: 'administracja',
+                         zgloszenia: 'awaria', wyniki: 'trend', odrzucone: 'poczta' };
   KJ.ekran('wiecej', {
     rysuj(el) {
       const kolejka = pasekPolaczenia.kolejka();
@@ -407,7 +420,7 @@
           <a class="przycisk" href="#reklamacje">Reklamacje</a>
           <a class="przycisk" href="#pareto">Pareto wad</a>
           <a class="przycisk" href="#partie">Partie brakowe</a>
-          <a class="przycisk" href="#katalog">${KJ.kierownikKJ() ? 'Katalog, wyroby, plan' : 'Katalog wad'}</a>
+          <a class="przycisk" href="#katalog">${esc(W.tytulKatalogu(KJ.kierownikKJ()))}</a>
           ${global.Hala.mozeUrlopyZespolu(hala.pracownik) ? '<a class="przycisk" href="#urlopy">Urlopy zespołu</a>' : ''}
           ${global.Hala.skrotyDoPanelu(hala.pracownik).map(s => `<a class="przycisk" href="${esc(s.adres)}">${esc(s.tekst)}</a>`).join('')}
           <a class="przycisk" href="#zgloszenia">Moje zgłoszenia</a>
@@ -415,6 +428,7 @@
           <a class="przycisk" href="#odrzucone">Nie wysłane${kolejka.odrzucone ? ` (${kolejka.odrzucone})` : ''}</a>
         </nav>
         <p class="slaby">Powiadomienia, dźwięki, wersja i wylogowanie — w Moim koncie (ikona osoby u góry).</p>`;
+      for (const a of el.querySelectorAll('.menu .przycisk')) a.insertAdjacentHTML('afterbegin', KJ.ik(IKONY_WIECEJ[(a.getAttribute('href') || '').split('#')[1]] || 'wiecej', 20));
     },
   });
 
@@ -457,8 +471,7 @@
     // do wylogowania i zalogowania (przegląd hali 2026-12-05). Pokazujemy go według stanu po starcie.
     const fabSkanu = document.getElementById('hala-skan-fab');
     if (fabSkanu) fabSkanu.hidden = !hala.zalogowany();
-    // D64: pasek „Dźwięk powiadomień wyłączony — dotknij” jak w UR i Liderze (HalaDzwieki.pasek).
-    if (global.HalaDzwieki) global.HalaDzwieki.pasek(hala);
+    // R-5 (2026-12-07): bez paska dźwięku — stan dźwięku mówi dzwonek w nagłówku (HalaNaglowek).
     global.HalaNaglowek.zamontuj(hala, { zrodla: () => [
       ...global.HalaZlecenia.wierszeDla(hala, { dzial: 'kj' }).map(z => ({ grupa: 'Zlecenia', tytul: `${z.numer} · ${z.tytul}`,
         opis: [z.maszyna, z.dlaKogo, z.zlecil].filter(Boolean).join(' · '), znacznik: z.etykieta, szukaj: z.opis,

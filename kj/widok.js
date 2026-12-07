@@ -724,8 +724,12 @@
     return { kafelki, spokoj: !kafelki.length };
   }
 
+  /* Nazwa ekranu katalogu — ta sama w „Więcej” i w tytule ekranu (przegląd graficzny 2026-12-06): kontroler tylko ogląda wady,
+     Kierownik Kontroli Jakości prowadzi tu też wyroby i plan próbkowania. */
+  const tytulKatalogu = kierownik => (kierownik ? 'Katalog, wyroby, plan' : 'Katalog wad');
+
   global.KJWidok = {
-    pulpit, raz, odmiana, liczba, linie, nazwaLinii, nazwaStanowiska, nazwaWyrobu, nazwaWady, nazwaPracownika, godzina, data, dataPelna, kiedy, numer,
+    tytulKatalogu, pulpit, raz, odmiana, liczba, linie, nazwaLinii, nazwaStanowiska, nazwaWyrobu, nazwaWady, nazwaPracownika, godzina, data, dataPelna, kiedy, numer,
     koniecDnia, mozna, sumaWad, MAKS_ZDJEC, skanZInnejZmiany, bledyProby, daneProby, podpowiedzPartii, powodPartii, korektaProby,
     liczbaZPola, korektaZFormularza, dzisZakladu, probyLiderowPonadProgiem, komunikatReklamacji,
     planZmiany, stanPaskaPlanu, probyZmiany, pareto, okres, stopkaPareto, linieAlertu, postepAlertu, bledyAlertu, daneAlertu, listaAlertow,

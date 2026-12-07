@@ -25,13 +25,16 @@
   // ------------------------------------------------------------ wiersze jednej listy
 
   function htmlZgloszenia(g, kier) {
-    return `<article class="zlecenie ${g.nowe ? 'pilne' : ''}" data-rodzaj="zgloszenie" data-id="${esc(g.id)}">
+    // K-P1 (wybór właściciela 2026-12-07): wygląd alarmu (kremowa karta, czerwona krawędź i plakietka) tylko dla zgłoszeń oznaczonych „Pilne”;
+    // zwykłe nowe zgłoszenie to biała karta z szarą plakietką „Czeka na kierownika” (dotąd każde nowe wyglądało jak alarm).
+    const pilne = g.pilne && g.nowe;
+    return `<article class="zlecenie ${pilne ? 'pilne' : g.nowe ? 'do-decyzji' : ''}" data-rodzaj="zgloszenie" data-id="${esc(g.id)}">
         <div class="opis">
           <div class="tytul"><button type="button" class="tytul-historii" data-akcja="historia">${esc(g.tytul)}</button> <span class="slaby">${esc(g.numer)}</span></div>
           <div class="szczegoly">
             ${znacznikRodzaju('zgloszenie')}
-            ${g.pilne && g.nowe ? '<span class="znacznik alarm">Pilne</span>' : ''}
-            <span class="znacznik ${g.nowe ? 'alarm' : g.status === 'przyjete' ? 'ok' : 'neutral'}">${esc(g.etykieta)}</span>
+            ${pilne ? '<span class="znacznik alarm">Pilne</span>' : ''}
+            <span class="znacznik ${pilne ? 'alarm' : g.status === 'przyjete' ? 'ok' : 'neutral'}">${esc(g.etykieta)}</span>
             ${g.dzialNazwa ? `<span class="znacznik neutral">${esc(g.dzialNazwa)}</span>` : ''}
             ${g.maszynaNazwa ? `<span>${esc(g.maszynaNazwa)}</span>` : ''}${g.kto ? `<span>· ${esc(g.kto)}</span>` : ''}
           </div>
@@ -40,11 +43,14 @@
           ${miniatury(g.zdjecia, g.tytul)}
         </div>
         <div class="numer slaby">${esc(g.kiedyOpis)}</div>
-        <div class="akcje">${g.nowe && kier ? `
-          <button type="button" class="maly glowny" data-akcja="zlecenie">Utwórz zlecenie</button>
-          ${P.mozeZapisacStale() ? '<button type="button" class="maly" data-akcja="stale">Utwórz zapisane</button>' : ''}
+        ${/* K-P6 (wybór właściciela 2026-12-07, wariant 2): cztery przyciski w dwóch rzędach po dwa, równej szerokości — w pierwszym
+             „Przyjmij” i „Odrzuć”, w drugim „Utwórz zlecenie” i „Utwórz zapisane” (było: cztery w kolumnie). Bez „Utwórz zapisane”
+             (osoba nie zapisuje zleceń) „Utwórz zlecenie” zajmuje cały drugi rząd. */ ''}
+        <div class="akcje${g.nowe && kier ? ' akcje-siatka' : ''}">${g.nowe && kier ? `
           <button type="button" class="maly" data-akcja="przyjmij">Przyjmij</button>
-          <button type="button" class="maly" data-akcja="odrzuc">Odrzuć</button>` : ''}
+          <button type="button" class="maly" data-akcja="odrzuc">Odrzuć</button>
+          <button type="button" class="maly glowny" data-akcja="zlecenie">Utwórz zlecenie</button>
+          ${P.mozeZapisacStale() ? '<button type="button" class="maly" data-akcja="stale">Utwórz zapisane</button>' : ''}` : ''}
         </div>
       </article>`;
   }
@@ -52,10 +58,10 @@
   function htmlNarzedzi(n, d, kier) {
     const x = n.dane || {};
     const czeka = n.status === 'do_odbioru';
-    return `<article class="zlecenie ${czeka ? 'pilne' : ''}" data-rodzaj="narzedzia" data-id="${esc(n.id)}">
+    return `<article class="zlecenie ${czeka ? 'do-decyzji' : ''}" data-rodzaj="narzedzia" data-id="${esc(n.id)}">
         <div class="opis">
           <div class="tytul"><button type="button" class="tytul-historii" data-akcja="historia">${P.ik('narzedzia')}${esc(x.co || '')}</button> <span class="slaby">${esc(n.numer || '')}</span></div>
-          <div class="szczegoly">${znacznikRodzaju('narzedzia')}<span class="znacznik ${czeka ? 'alarm' : 'ok'}">${esc(n.etykieta || n.status)}</span>
+          <div class="szczegoly">${znacznikRodzaju('narzedzia')}<span class="znacznik ${czeka ? 'neutral' : 'ok'}">${esc(n.etykieta || n.status)}</span>
             ${x.miejsce ? `<span>${esc(x.miejsce)}</span>` : ''}<span>· ${esc(W.nazwaPracownika(d.pracownicy, x.odlozyl) || '')}</span></div>
           ${x.uwagi ? `<div class="slaby tekst-opisu">${esc(x.uwagi)}</div>` : ''}
           ${miniatury([].concat(x.zdjecia || []), `Odłożone: ${x.co || ''}`)}

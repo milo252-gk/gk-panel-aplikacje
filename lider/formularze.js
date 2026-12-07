@@ -72,14 +72,21 @@
           <button type="button" data-skan="stanowisko" aria-label="Skanuj stanowisko albo maszynę">${L.ik('skan', 20)}</button></div></label>`
           : `<button type="button" data-skan="stanowisko">${L.ik('skan', 18)}Skanuj QR maszyny</button>`}
         ${wyroby.length ? `<label>Wyrób<select name="wyrob"><option value="">—</option>${wyroby.map(w => `<option value="${esc(w.kod)}">${esc(w.kod)} ${esc(w.nazwa)}</option>`).join('')}</select></label>` : ''}
-        <div class="liczby-proby">
-          <label>Sprawdzone<input name="sprawdzone" type="number" inputmode="numeric" min="1" step="1"></label>
-          <div class="liczba-wyliczona"><span>Braki</span><output class="braki">0</output></div>
-          <div class="liczba-wyliczona"><span>Zgodne</span><output class="zgodne">—</output></div>
+        <!-- K-H14 (wybór właściciela 2026-12-07): ten sam układ co próba w GK Kontrola Jakości (kj/web/proba.js) — „Sprawdzone” z − / +,
+             „Braki (suma wad)” pod spodem, „Zgodne: N” jednym wierszem, wady w kafelkach w dwóch kolumnach (dotknięcie nazwy = +1,
+             pod nazwą − liczba +). Zapis się nie zmienił: te same pola brudnopisu i to samo zdarzenie proba.zarejestrowana. -->
+        <div class="liczniki-proby">
+          <div class="licznik"><span class="licznik-opis">Sprawdzone</span>
+            <button type="button" data-krok="-1" aria-label="Mniej sprawdzonych">−</button>
+            <input name="sprawdzone" type="number" inputmode="numeric" min="1" step="1" aria-label="Sprawdzone">
+            <button type="button" data-krok="1" aria-label="Więcej sprawdzonych">+</button></div>
+          <div class="licznik-wyliczony"><span class="licznik-opis">Braki <span class="slaby">(suma wad)</span></span><output class="braki">0</output></div>
         </div>
-        <fieldset><legend>Wady <span class="slaby">(braki = suma)</span></legend>
-          <div class="wady">${wady.map(w => `<div class="wada" data-kod="${esc(w.kod)}"><span>${esc(w.nazwa)}</span>
-            <button type="button" data-d="-1" aria-label="Mniej">−</button><b class="ile">0</b><button type="button" data-d="1" aria-label="Więcej">+</button></div>`).join('')
+        <div class="zgodne-proby">Zgodne: <output class="zgodne">—</output></div>
+        <fieldset class="grupa-wad"><legend>Wady</legend>
+          <div class="wady">${wady.map(w => `<div class="wada" data-kod="${esc(w.kod)}">
+            <button type="button" class="wada-nazwa" data-d="1">${esc(w.nazwa)}</button>
+            <div class="wada-licznik"><button type="button" data-d="-1" aria-label="Mniej: ${esc(w.nazwa)}">−</button><b class="ile">0</b><button type="button" data-d="1" aria-label="Więcej: ${esc(w.nazwa)}">+</button></div></div>`).join('')
             }</div>
         </fieldset>
         <div class="pole-zdjec"></div>
@@ -103,11 +110,18 @@
         L.poleZdjec(form.querySelector('.pole-zdjec'), d.zdjecia, () => f.zmieniono(), { etykieta: 'Zdjęcie wadliwego detalu' });
         // Braki i zgodne tylko się pokazują (W.liczbyProby) — liczą się z kafelków wad i „Sprawdzone”.
         form.sprawdzone.addEventListener('input', () => rysujWady());
+        // − / + przy „Sprawdzone” (jak licznik w KJ): zmienia pole i zgłasza „input” — brudnopis i wyliczenia idą tą samą drogą co pisanie.
+        form.querySelector('.licznik').addEventListener('click', ev => {
+          const b = ev.target.closest('[data-krok]');
+          if (!b) return;
+          form.sprawdzone.value = Math.max(0, (parseInt(form.sprawdzone.value, 10) || 0) + Number(b.dataset.krok));
+          form.sprawdzone.dispatchEvent(new Event('input', { bubbles: true }));
+        });
         function rysujWady() {
           for (const w of form.querySelectorAll('.wada')) {
             const n = d.wady[w.dataset.kod] || 0;
             w.querySelector('.ile').textContent = n;
-            w.classList.toggle('jest', n > 0);
+            w.classList.toggle('wybrana', n > 0);
           }
           const l = W.liczbyProby(d.sprawdzone, d.wady);
           form.querySelector('output.braki').textContent = l.braki;
@@ -368,7 +382,7 @@
     L.okno({
       tytul: 'Zgłoszenie BHP', klucz: 'bhp', parametry: o,
       html: `<form class="formularz" novalidate>
-        <div class="siatka-wyboru" data-grupa="rodzaj">${rodzaje.map(r => `<button type="button" data-wartosc="${esc(r.kod)}">${esc(r.nazwa)}</button>`).join('')}</div>
+        <div class="siatka-wyboru kolumna" data-grupa="rodzaj">${rodzaje.map(r => `<button type="button" data-wartosc="${esc(r.kod)}">${esc(r.nazwa)}</button>`).join('')}</div>
         ${W.stanowiskaLinii(hala.slowniki, linia).length ? `<label>Stanowisko<select name="stanowisko">${opcjeStanowisk(linia, d.stanowisko)}</select></label>` : ''}
         <label>Opis<textarea name="opis" rows="3" maxlength="4000" placeholder="Co się stało albo co grozi?"></textarea></label>
         <div class="pole-zdjec"></div>
@@ -431,7 +445,7 @@
         <label>Braki materiałowe<textarea name="braki_materialowe" rows="2" maxlength="4000"></textarea></label>
         <label>Do dokończenia<textarea name="do_dokonczenia" rows="2" maxlength="4000"></textarea></label>
         <label>Inne<textarea name="inne" rows="2" maxlength="4000"></textarea></label>
-        <button type="submit" class="glowny szeroki duzy">Wyślij przekazanie</button>
+        <button type="submit" class="glowny szeroki duzy">${window.GKIkony ? `<span class="hala-ikona" aria-hidden="true">${window.GKIkony.html('haczyk', 16)}</span>` : ''}Wyślij przekazanie</button>
       </form>`,
       poOtwarciu: el => {
         const form = el.querySelector('form');
@@ -505,7 +519,7 @@
         ${opisRaportu(r, k)}
         <form class="formularz">
           <label>Uwagi dla kierownika<textarea name="uwagi" rows="3" maxlength="2000"></textarea></label>
-          <button type="submit" class="glowny szeroki duzy">${wyslany ? 'Wyślij poprawiony raport' : 'Wyślij raport i zamknij zmianę'}</button>
+          <button type="submit" class="glowny szeroki duzy">${window.GKIkony ? `<span class="hala-ikona" aria-hidden="true">${window.GKIkony.html('haczyk', 16)}</span>` : ''}${wyslany ? 'Wyślij poprawiony raport' : 'Wyślij raport i zamknij zmianę'}</button>
         </form>`,
       poOtwarciu: el => {
         const form = el.querySelector('form');
@@ -561,7 +575,7 @@
       // Zmiany tej linii bez raportu z ostatnich 24 h — każdy lider tej linii albo mistrz może je zamknąć (W.zalegleRaporty).
       const zalegle = W.zalegleRaporty(hala.obiekty('zmiana_linii'), { linia: k.linia, teraz: hala.teraz(), zmiany: hala.slowniki.zmiany, plan: hala.slowniki.plan_zmian,
                                                                         pracownik: hala.pracownik, kontrakt: hala.kontrakt });
-      el.innerHTML = zalegle.map(x => kartaKonca(L.kontekst(x.zmiana, k.linia), 'Zmiana bez raportu')).join('')
+      el.innerHTML = L.powrotDoWiecej() + zalegle.map(x => kartaKonca(L.kontekst(x.zmiana, k.linia), 'Zmiana bez raportu')).join('')
         + (k.zmiana ? kartaKonca(k, 'Ta zmiana') : '<p class="pusto">Poza godzinami zmian.</p>');
     },
   };

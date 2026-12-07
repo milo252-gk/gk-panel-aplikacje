@@ -228,16 +228,19 @@
 
   // ------------------------------------------------------------ zdjęcia
 
-  /* Pole zdjęć: miniatury + „Zdjęcie”. lista = tablica id (hala.dodajPlik), zmieniana w miejscu. */
+  /* Pole zdjęć: miniatury + „Dodaj zdjęcie”. lista = tablica id (hala.dodajPlik), zmieniana w miejscu.
+     K-H1 (wybór właściciela 2026-12-07): ten sam przycisk co w UR, KJ i oknach wspólnych (.hala-dodaj-zdjecie z hala.css — aparat obok
+     napisu „Dodaj zdjęcie”); pole z własną etykietą („Zdjęcie przewodnika”) dostaje „Dodaj zdjęcie przewodnika”. */
   Lider.poleZdjec = (kontener, lista, naZmiane, opcje) => {
     const o = Object.assign({ maks: 6, etykieta: 'Zdjęcie' }, opcje || {});
+    const napis = 'Dodaj ' + String(o.etykieta || 'Zdjęcie').replace(/^Zdjęcie/, 'zdjęcie');
     async function rysuj() {
       // Błąd odczytu jednego podglądu nie może zostawić pola bez przycisku „Zdjęcie” (wcześniej odrzucona obietnica przerywała rysowanie).
       const miniatury = await Promise.all(lista.map(async id => `<figure class="miniatura">
         <img src="${esc(await hala.adresPliku(id).catch(() => ''))}" alt="Zdjęcie">
         <button type="button" class="usun" data-usun="${esc(id)}" aria-label="Usuń zdjęcie">${Lider.ik('zamknij', 18)}</button></figure>`));
       kontener.innerHTML = `<div class="zdjecia">${miniatury.join('')}
-        ${lista.length < o.maks ? `<label class="przycisk dodaj-zdjecie">${window.GKIkony ? `<span class="ik">${window.GKIkony.html('aparat', 18)}</span>` : ''}${esc(o.etykieta)}
+        ${lista.length < o.maks ? `<label class="hala-dodaj-zdjecie">${window.GKIkony ? `<span class="hala-ikona" aria-hidden="true">${window.GKIkony.html('aparat', 20)}</span>` : ''}${esc(napis)}
           <input type="file" accept="image/*" capture="environment" hidden></label>` : ''}</div>`;
       const input = kontener.querySelector('input[type=file]');
       if (input) input.addEventListener('change', async () => {
@@ -458,14 +461,13 @@
   // ------------------------------------------------------------ menu
 
   /* „Moje konto” (ikona osoby w nagłówku, STYL-GK §3): wspólne okno z ../wspolne/konto.js — imię i nazwisko, Wygląd, Zmień hasło,
-     dane w tym urządzeniu, wersja, Wyloguj — jak w UR, KJ, Panelu i GK Trasy. Rzeczy Lidera (linia, powiadomienia,
-     ostatnia synchronizacja) dorysowują się w środku (dodatki). Okno to <dialog> w warstwie górnej — przed oknem Lidera
+     dane w tym urządzeniu (z „Ostatnią synchronizacją”), wersja, Wyloguj — jak w UR, KJ, Panelu i GK Trasy. Rzeczy Lidera (linia, zespół,
+     powiadomienia) dorysowują się w środku (dodatki). Okno to <dialog> w warstwie górnej — przed oknem Lidera
      (Zmień linię, Odrzucone) zamykamy je, inaczej przykryłoby tamto. */
   $('menu').addEventListener('click', () => {
     HalaKonto.mojeKonto(hala, {
       aplikacja: 'lider', komunikat: Lider.komunikat, wyloguj, odrzucone: pokazOdrzucone, instrukcja: 'instrukcja.html',
       dodatki: el => {
-        const ost = hala.polaczenie.ostatniaSynchronizacja;
         // D49: kierownik zakładu prowadzi tu konta swoich ludzi (wspolne/zespol.js). D76: mistrz nie jest przełożonym lidera —
         // nie ma zespołu (stale.zespoly), więc „Mój zespół” go nie dotyczy (HalaZespol.rolaZespolu).
         const zespol = HalaZespol.rolaZespolu((hala.pracownik || {}).role, (hala.kontrakt || {}).stale);
@@ -477,8 +479,7 @@
           ${zespol ? `<fieldset><legend>Mój zespół</legend>
             <p class="hala-konto-drobne">${wiele ? 'Dodaj lidera, przypisz linie albo zresetuj hasło.' : 'Dodaj lidera albo zresetuj hasło.'}</p>
             <button type="button" data-a="zespol">Mój zespół</button></fieldset>` : ''}
-          <div data-powiadomienia></div>
-          <p class="hala-konto-drobne">Ostatnia synchronizacja: ${esc(ost ? W.godzina(ost) : '—')}</p>`;
+          <div data-powiadomienia></div>`;
         const zmienLinie = el.querySelector('[data-a=linia]');
         if (zmienLinie) zmienLinie.addEventListener('click', () => { el.closest('dialog').close(); wyborLinii(); });
         if (zespol) el.querySelector('[data-a=zespol]').addEventListener('click', () => {
@@ -540,14 +541,14 @@
         const zdjecia = await hala.odrzuconePliki();
         if (el.dataset.wersja !== wersja) return;      // w międzyczasie zaczęło się nowsze rysowanie
         const konf = Lider.stan.konflikty;
-        el.innerHTML = `<h1>Nie wysłane</h1>
+        el.innerHTML = `${Lider.powrotDoWiecej()}<h1>Nie wysłane</h1>
         <div class="lista">${(lista.map(o => `
           <article class="karta">
             <div><b>${esc(Lider.nazwaTypu(o.zd.typ))}</b> <span class="slaby">${esc(W.dataKrotka(o.zd.czas))} ${esc(W.godzina(o.zd.czas))}</span></div>
             <p class="blad">${esc(o.powod)}</p>
             <details><summary>Co było w zapisie</summary><pre>${esc(JSON.stringify(o.zd.dane, null, 1))}</pre></details>
             ${HalaKolejkaUI.przyciskPonow(o.id)} <button type="button" data-usun-odrzucone="${esc(o.id)}">Usuń z listy</button>
-          </article>`).join('') + HalaKolejkaUI.zdjeciaHtml(zdjecia)) || '<p class="pusto ok">Wszystko wysłane</p>'}</div>
+          </article>`).join('') + HalaKolejkaUI.zdjeciaHtml(zdjecia)) || (p => `<p class="${p.klasa}">${esc(p.tekst)}</p>`)(Hala.pusteNieWyslane(Lider.stan.kolejka))}</div>
         ${konf.length ? `<h2>Konflikty (od uruchomienia)</h2>
           <p class="slaby">Serwer zapisał zdarzenie, ale stan się nie zmienił — ktoś inny zdążył wcześniej.</p>
           <ul class="lista-prosta">${konf.map(k => `<li><b>${esc(Lider.nazwaTypu(k.typ))}</b> ${esc(W.godzina(k.czas))}<div>${esc(k.uwaga)}</div></li>`).join('')}</ul>` : ''}`;
@@ -592,13 +593,17 @@
     $('wybor-linii').hidden = Lider.magazyn();         // D92: Magazyn pracuje bez linii
     $('wybor-linii').classList.toggle('jedna', !wiele);
     $('wybor-linii').tabIndex = wiele ? 0 : -1;
-    $('wybor-linii').setAttribute('aria-label', wiele ? 'Zmień linię' : 'Linia: ' + W.nazwaLinii(hala.slowniki, linia));
+    // K-H9 (wybór właściciela 2026-12-07): w nagłówku sam kod linii („L1”) — pełną nazwę mówi czytnik ekranu, dymek i okno wyboru linii.
+    $('wybor-linii').setAttribute('aria-label', wiele ? 'Zmień linię — teraz ' + W.nazwaLinii(hala.slowniki, linia) : 'Linia: ' + W.nazwaLinii(hala.slowniki, linia));
+    $('wybor-linii').title = wiele ? W.nazwaLinii(hala.slowniki, linia) : '';
     $('wybor-linii').innerHTML = wiele
-      ? `<b>${esc(linia || '—')}</b> <span>${esc(W.nazwaLinii(hala.slowniki, linia).replace(/^.*?—\s*/, ''))}</span>${Lider.ik('szewron-dol', 14)}`
+      ? `<b>${esc(linia || '—')}</b>${Lider.ik('szewron-dol', 14)}`
       : `<span>${esc(W.nazwaLinii(hala.slowniki, linia))}</span>`;
     const z = hala.zmianaTeraz();
+    // Z linią obok — godziny krótko („22–06”), żeby całość zmieściła się w jednym wierszu; Magazyn (bez linii) ma pełne, jak UR i KJ.
+    const godziny = z ? (Lider.magazyn() ? `${W.godzina(z.od)}–${W.godzina(z.do)}` : W.godzinyKrotko(z.od, z.do)) : '';
     $('opis-zmiany').innerHTML = z
-      ? `<b>${esc(z.nazwa)}</b> <span>${esc(W.godzina(z.od))}–${esc(W.godzina(z.do))}</span>` : '<span>Poza zmianą</span>';
+      ? `<b>${esc(z.nazwa)}</b> <span>${esc(godziny)}</span>` : '<span>Poza zmianą</span>';
     const p = hala.pracownik;
     // Przycisk „Moje konto” to sama ikona osoby (index.html, STYL-GK §3 runda 2) — bez „Anna N.” obok, jak w UR, KJ i Panelu.
     $('menu-kto').textContent = p ? p.nazwa : '';   // nagłówek menu na komputerze, jak w GK Trasy
@@ -657,6 +662,13 @@
     Lider.narysuj();
   };
   for (const b of document.querySelectorAll('.dolny [data-ekran]')) b.addEventListener('click', () => Lider.pokazEkran(b.dataset.ekran));
+  /* Link powrotu „Więcej” (z szewronem) nad tytułem własnych podekranów „Więcej” (Raport zmiany, RCP) — jak a.wstecz w UR i KJ (przegląd graficzny 2026-12-06, U7).
+     Lider nie chodzi po adresach (#ekran), więc dotknięcie obsługujemy tutaj, raz dla wszystkich ekranów. */
+  Lider.powrotDoWiecej = () => `<a class="wstecz" href="#wiecej">${Lider.ik('szewron-lewo', 18)}Więcej</a>`;
+  document.querySelector('.ekrany').addEventListener('click', ev => {
+    const a = ev.target.closest('a.wstecz[href="#wiecej"]');
+    if (a) { ev.preventDefault(); Lider.pokazEkran('wiecej'); }
+  });
   const EKRAN_STARTOWY = Lider.stan.ekran;
   window.addEventListener('popstate', ev => {
     // Otwarte okno (formularz, pytanie) zamyka się Wstecz-em i zostajemy na tym samym ekranie.
@@ -676,7 +688,7 @@
     wykonaj: (z, q) => Lider.wykonajPozycje(`${z.id}|${q.id}`),
   };
   /* „Przyjmuję zlecenia” (ekran Zmiana) to jedyna droga przejęcia checklisty: pozycji checklisty bieżącej zmiany nie otwieramy w karcie
-     zlecenia, dopóki nie zostanie przyjęta (tylko interfejs). Karta checklisty nie ma „Biorę” — przyciski zależą od pozycji (zlecenia.js). */
+     zlecenia, dopóki nie zostanie przyjęta (tylko interfejs). Karta checklisty nie ma „Przyjmuję” — przyciski zależą od pozycji (zlecenia.js). */
   /* Opcje przyjęcia dla bieżącej zmiany (W.przyjecieChecklisty): powody odrzuceń z huba, zdjęta blokada, dotknięcia. */
   Lider.opcjePrzyjecia = klucz => {
     const p = Lider.stan.przyjecie;
@@ -706,7 +718,7 @@
     const lista = Lider.kontekst().lista;
     return z && lista.zlecenia.some(x => x.id === z.id) ? Lider.blokadaPrzyjecia() : null;
   };
-  /* Magazyn: „Przyjmuję zlecenia” jest na ekranie Zmiana (jak u lidera) i dodatkowo na karcie checklisty w Zleceniach (jak „Biorę”; to samo
+  /* Magazyn: „Przyjmuję zlecenia” jest na ekranie Zmiana (jak u lidera) i dodatkowo na karcie checklisty w Zleceniach (jak „Przyjmuję” zwykłego zlecenia; to samo
      zdarzenie zlecenie.przyjete). Tylko dla nieprzyjętej checklisty działu magazyn bez cudzego wykonawcy; nie blokuje odhaczania (Magazyn pracuje jak dotąd). */
   Lider.przyjmijChecklisteMagazynu = z => {
     if (!Lider.magazyn()) return false;
@@ -716,6 +728,10 @@
   Lider.opcjeZlecen = () => Object.assign({ komunikat: t => Lider.komunikat(t, 'ok'), czynnosc: Lider.czynnoscPozycji, najpierwPrzyjmij: Lider.najpierwPrzyjmij, przyjmijChecklisty: Lider.przyjmijChecklisteMagazynu }, Lider.dzialZlecen());
   Lider.ekrany.zlecenia = { rysuj: el => HalaZlecenia.rysuj(el, hala, Lider.opcjeZlecen()) };
   /* D74 „Więcej” — jak w UR i KJ: rzadziej używane rzeczy Lidera; ustawienia, linia i zespół są w Moim koncie. */
+  /* K-H10 (wybór właściciela 2026-12-07): wszystkie pozycje z jednakową ramką („Raport zmiany” nie jest już wypełniony jak przycisk
+     główny) i małą ikoną z lewej — te same ikony dla tych samych pozycji co w GK Utrzymanie Ruchu i GK Kontrola Jakości
+     (Moje zgłoszenia, Moje wyniki, Nie wysłane, Administracja). Ikona wg pozycji (data-a), link do Panelu = Administracja. */
+  const IKONY_WIECEJ = { koniec: 'raporty', rcp: 'konta', moje: 'awaria', wyniki: 'trend', niewyslane: 'poczta' };
   Lider.ekrany.wiecej = {
     rysuj(el) {
       const k = Lider.stan.kolejka || {};
@@ -726,7 +742,7 @@
       const opisKonta = wMoimKoncie.slice(0, -1).join(', ') + ' i ' + wMoimKoncie[wMoimKoncie.length - 1];
       el.innerHTML = `<h1>Więcej</h1>
         <nav class="menu-wiecej">
-          ${mag ? '' : '<button type="button" class="glowny" data-a="koniec">Raport zmiany</button>'}
+          ${mag ? '' : '<button type="button" data-a="koniec">Raport zmiany</button>'}
           ${W.mozeRcp(hala.pracownik) ? '<button type="button" data-a="rcp">Ludzie ze zmiany (RCP)</button>' : ''}
           ${Hala.skrotyDoPanelu(hala.pracownik).map(x => `<a class="przycisk" href="${esc(x.adres)}">${esc(x.tekst)}</a>`).join('')}
           <button type="button" data-a="moje">Moje zgłoszenia</button>
@@ -734,6 +750,7 @@
           <button type="button" data-a="niewyslane">Nie wysłane${k.odrzucone ? ` (${k.odrzucone})` : ''}</button>
         </nav>
         <p class="slaby">${esc(opisKonta.charAt(0).toUpperCase() + opisKonta.slice(1))} — w Moim koncie (ikona osoby u góry).</p>`;
+      for (const p of el.querySelectorAll('.menu-wiecej > *')) p.insertAdjacentHTML('afterbegin', Lider.ik(IKONY_WIECEJ[p.dataset.a] || 'administracja', 20));
       const koniec = el.querySelector('[data-a=koniec]');
       if (koniec) koniec.addEventListener('click', () => Lider.pokazEkran('koniec'));
       const rcp = el.querySelector('[data-a=rcp]');
@@ -744,9 +761,16 @@
     },
   };
   // Etap 6a: awarie i nieprawidłowości zgłoszone przez tę osobę, ze statusem (wspolne/dzialania.js).
-  Lider.ekrany.moje = { rysuj: el => HalaDzialania.mojeZgloszenia(el, hala) };
+  /* Przegląd graficzny 2026-12-06 (U7): Moje zgłoszenia i Moje wyniki rysuje kod wspólny — link powrotu do „Więcej” stoi nad nim,
+     a kod wspólny rysuje do środka (.ekran-tresc, display: contents); link i środek zakłada się raz. */
+  const zPowrotem = rysuj => el => {
+    let tresc = el.querySelector(':scope > .ekran-tresc');
+    if (!tresc) { el.innerHTML = `${Lider.powrotDoWiecej()}<div class="ekran-tresc"></div>`; tresc = el.lastElementChild; }
+    return rysuj(tresc);
+  };
+  Lider.ekrany.moje = { rysuj: zPowrotem(el => HalaDzialania.mojeZgloszenia(el, hala)) };
   // D98: terminowość i liczba zleceń tej osoby (wspolne/wyniki.js — ten sam ekran w UR i KJ; w Panelu pełny raport).
-  Lider.ekrany.wyniki = { rysuj: el => HalaWyniki.rysuj(el, hala, { tryb: 'moje', klucz: 'lider-wyniki', tytul: 'Moje wyniki' }) };
+  Lider.ekrany.wyniki = { rysuj: zPowrotem(el => HalaWyniki.rysuj(el, hala, { tryb: 'moje', klucz: 'lider-wyniki', tytul: 'Moje wyniki' })) };
   Lider.poRysowaniu.push(() => Lider.plakietka('wiecej', ((Lider.stan.kolejka || {}).odrzucone || 0) + ((Lider.stan.kolejka || {}).plikiOdrzucone || 0)));
   Lider.poRysowaniu.push(() => Lider.plakietka('zlecenia', HalaZlecenia.doZrobienia(hala, Lider.dzialZlecen())));
   // D56: „Skanuj” na wierzchu każdego ekranu — skan maszyny → zadanie, awaria albo nieprawidłowość.
@@ -824,9 +848,12 @@
       Lider.narysuj();
     } catch (e) { /* bez listy — blokada działa bez powodu */ }
   }
-  let ostatnieOdrzucone = -1;
+  let ostatnieOdrzucone = -1, ostatnieCzekajace = 0;
   hala.na('kolejka', k => {
     Lider.stan.kolejka = k; rysujPasek();
+    // W22 (2026-12-06): pusty ekran „Nie wysłane” podaje, ile zapisów czeka — po zmianie tej liczby rysuje się od nowa.
+    const czeka = (k.moje || 0) + (k.pliki || 0);
+    if (czeka !== ostatnieCzekajace) { ostatnieCzekajace = czeka; odswiezOdrzucone(); }
     if (k.odrzucone !== ostatnieOdrzucone) { ostatnieOdrzucone = k.odrzucone; odswiezOdrzucenia(); odswiezOdrzucone(); }
   });
   hala.na('odrzucone', ({ zdarzenie, plik, powod }) => {
@@ -862,8 +889,7 @@
     // do wylogowania i zalogowania (przegląd hali 2026-12-05). Pokazujemy go według stanu po starcie.
     const fabSkanu = document.getElementById('hala-skan-fab');
     if (fabSkanu) fabSkanu.hidden = !hala.zalogowany();
-    // D64: pasek „Dźwięk powiadomień wyłączony — dotknij” jak w UR i KJ (HalaDzwieki.pasek).
-    if (window.HalaDzwieki) window.HalaDzwieki.pasek(hala);
+    // R-5 (2026-12-07): bez paska dźwięku — stan dźwięku mówi dzwonek w nagłówku (HalaNaglowek).
     HalaNaglowek.zamontuj(hala, { zrodla: () => [
       ...HalaZlecenia.wierszeDla(hala, Lider.dzialZlecen()).map(z => ({ grupa: 'Zlecenia', tytul: `${z.numer} · ${z.tytul}`,
         opis: [z.maszyna, z.dlaKogo, z.zlecil].filter(Boolean).join(' · '), znacznik: z.etykieta, szukaj: z.opis,

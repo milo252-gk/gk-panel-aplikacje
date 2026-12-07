@@ -119,7 +119,7 @@
   }
 
   function zbuduj(el) {
-    el.innerHTML = `<h1>Ludzie ze zmiany (RCP)</h1>
+    el.innerHTML = `${L.powrotDoWiecej()}<h1>Ludzie ze zmiany (RCP)</h1>
       <p class="slaby">Sprawdź odbicia osób ze swojej zmiany ${L.magazyn() ? 'w Magazynie' : 'i swoich linii'}, napisz jedną notatkę do zmiany i potwierdź. Dzień zatwierdza kierownik.</p>
       <p class="blad" role="alert" data-blad hidden></p>
       <p data-info>Wczytuję…</p>

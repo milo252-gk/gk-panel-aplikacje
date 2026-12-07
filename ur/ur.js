@@ -139,10 +139,11 @@
   UR.miniatury = zdjeciaRdzen.miniatury;
   UR.wypelnijZdjecia = zdjeciaRdzen.wypelnijZdjecia;
 
-  /* Pole zdjęć w formularzu: <div class="zdjecia" data-zdjecia="klucz"> z miniaturami i „+ Zdjęcie”.
+  /* Pole zdjęć w formularzu: <div class="zdjecia" data-zdjecia="klucz"> z miniaturami i „Dodaj zdjęcie” (K-H1, 2026-12-07: wspólny
+     przycisk .hala-dodaj-zdjecie z hala.css — aparat obok napisu, jak w GK Produkcja, KJ i oknach wspólnych).
      Ids trzyma ukryte pole (JSON), więc przechodzą przez FormData i brudnopis jak tekst.  */
   UR.poleZdjec = (nazwa, ids) => `<div class="zdjecia" data-zdjecia="${esc(nazwa)}">${UR.miniatury(ids, true)}
-      <button type="button" class="zrob-zdjecie" data-dodaj-zdjecie><span class="ikona" aria-hidden="true">${window.GKIkony ? GKIkony.html('aparat', 28) : ''}</span>Zdjęcie</button>
+      <button type="button" class="hala-dodaj-zdjecie" data-dodaj-zdjecie><span class="hala-ikona" aria-hidden="true">${window.GKIkony ? GKIkony.html('aparat', 20) : ''}</span>Dodaj zdjęcie</button>
       <input type="hidden" name="${esc(nazwa)}" value="${esc(JSON.stringify(ids || []))}"></div>`;
   UR.zdjeciaZ = (dane, nazwa) => { try { return JSON.parse(dane.get(nazwa) || '[]'); } catch (e) { return []; } };
   document.addEventListener('click', async ev => {
@@ -196,7 +197,7 @@
   /* Mechanik ma telefon w kieszeni i hałas wokół: dźwięk + wibracja + powiadomienie systemowe.
      Przy ZAMKNIĘTEJ aplikacji — Web Push (D28, Moje konto → Powiadomienia).
      Dźwięki ze wspólnego zestawu GK (gk-dzwieki.js): przeglądarka gra dopiero po pierwszym dotknięciu strony,
-     dlatego baner „Dźwięk wyłączony — włącz” (HalaDzwieki.pasek).                          */
+     dlatego dzwonek w nagłówku pokazuje, czy dźwięk już działa (R-5, 2026-12-07; dawniej baner).  */
   // Jeden zestaw dźwięków GK (gk-dzwieki.js, 2026-10-16) — dawny brzęczyk z falą prostokątną brzmiał jak gra 8-bitowa.
   const GD = () => global.GKDzwieki;
   UR.brzeczyk = {
@@ -277,7 +278,7 @@
   UR.ekran = (nazwa, def) => { UR.ekrany[nazwa] = def; };
   // Zlecenia od kierownika (Panel → dział „ur”): wspólny ekran z wspolne/zlecenia.js.
   /* Przyjęcie checklisty działu „ur” (zgłoszenie właściciela 2026-11-26: jak w Magazynie, także jako kierownik) — przycisk „Przyjmuję zlecenia” na
-     karcie checklisty w Zleceniach (to samo zdarzenie zlecenie.przyjete co „Biorę”); tylko nieprzyjęta checklista tego działu bez cudzego wykonawcy. */
+     karcie checklisty w Zleceniach (to samo zdarzenie zlecenie.przyjete co „Przyjmuję” zwykłego zlecenia); tylko nieprzyjęta checklista tego działu bez cudzego wykonawcy. */
   const przyjmijChecklisty = z => {
     const o = hala.obiekt('zlecenie', z.id), d = (o && o.dane) || {}, role = (hala.pracownik && hala.pracownik.role) || [];
     return !!o && d.dzial === 'ur' && !d.przyjal && role.some(r => ['mechanik', 'kierownik_ur'].includes(r))
@@ -286,13 +287,28 @@
   UR.ekran('zlecenia', { rysuj: el => global.HalaZlecenia.rysuj(el, hala, { dzial: 'ur', komunikat: t => UR.komunikat(t, 'ok'), przyjmijChecklisty }) });
   // D5 (właściciel 2026-11-17): Pulpit = ekran startowy (pusty adres) — kafelki liczb jak w Panelu, tylko niezerowe, klik → lista.
   // Dotychczasowe ekrany i adresy (#awarie, #przeglady, #awaria/<id> z powiadomień) działają bez zmian.
+  const IKONY_CZEKA = { awaria: 'awaria', przeglad: 'przeglady', zlecenie: 'zlecenia' };      // te same ikony co zakładki dolnego paska
   UR.ekran('pulpit', {
     rysuj(el) {
       const k = UR.kontekst();
       const p = W.pulpit({ przeglady: hala.obiekty('przeglad'), awarie: hala.obiekty('awaria'), zlecenia: global.HalaZlecenia.doZrobienia(hala, { dzial: 'ur' }),
                            slowniki: hala.slowniki, pracownicy: hala.pracownicy, teraz: k.teraz, ja: k.ja });
+      // K-H15 (wybór właściciela 2026-12-07): atrybut data-ile układa kafelki wg ich liczby (3 → jeden rząd, 4 → dwa na dwa, 5 → 3 + 2; ur.css),
+      // a pod kafelkami stoi lista „Czeka na Ciebie” (W.czekaNaCiebie) — sekcja jak w Panelu (kolorowa krawędź, licznik), pusta = schowana.
+      const cz = p.spokoj ? { wiersze: [], reszta: [], ile: 0 } : W.czekaNaCiebie({ przeglady: hala.obiekty('przeglad'), awarie: hala.obiekty('awaria'),
+        zlecenia: global.HalaZlecenia.wierszeDla(hala, { dzial: 'ur' }).filter(w => w.doZrobienia), slowniki: hala.slowniki, pracownicy: hala.pracownicy,
+        stale: k.stale, teraz: k.teraz, ja: k.ja });
+      const czeka = !cz.ile ? '' : `<section class="czeka-na-ciebie${cz.pilne ? '' : ' bez-pilnych'}" aria-labelledby="t-czeka">
+          <h2 id="t-czeka">${UR.ik('ostrzezenie', 18)}Czeka na Ciebie <span class="znacznik ${cz.pilne ? 'alarm' : 'neutral'}">${cz.ile}</span></h2>
+          <div class="lista">${cz.wiersze.map(w => `<a class="karta czeka-wiersz" href="${esc(w.adres)}" data-czeka="${esc(w.rodzaj)}">
+              <span class="czeka-ikona" aria-hidden="true">${UR.ik(IKONY_CZEKA[w.rodzaj], 20)}</span>
+              <span class="czeka-tresc"><b>${esc(w.tytul)}</b>
+                <span class="czeka-opis">${w.znacznik ? `<span class="znacznik ${esc(w.klasa)}">${esc(w.znacznik)}</span>` : ''}${w.opis ? `<span class="slaby">${esc(w.opis)}</span>` : ''}</span></span>
+              <span class="czeka-dalej" aria-hidden="true">${UR.ik('szewron-prawo', 16)}</span></a>`).join('')}
+            ${cz.reszta.map(r => `<a class="czeka-reszta" href="${esc(r.adres)}">Jeszcze ${r.ile} — ${esc(r.nazwa)}${UR.ik('szewron-prawo', 16)}</a>`).join('')}</div>
+        </section>`;
       el.innerHTML = `<h1>Pulpit</h1>` + (p.spokoj ? `<p class="spokoj pusto ok">${UR.ik('haczyk', 18)}Wszystko w porządku — nic nie czeka</p>`
-        : `<div class="hala-kafelki pulpit-kafelki">${p.kafelki.map(x => `<a class="${esc(x.klasa)}" href="${esc(x.adres)}" data-kafel="${esc(x.kod)}"><span class="etykieta">${esc(x.etykieta)}</span><b>${x.liczba}</b></a>`).join('')}</div>`);
+        : `<div class="hala-kafelki pulpit-kafelki" data-ile="${p.kafelki.length}">${p.kafelki.map(x => `<a class="${esc(x.klasa)}" href="${esc(x.adres)}" data-kafel="${esc(x.kod)}"><span class="etykieta">${esc(x.etykieta)}</span><b>${x.liczba}</b></a>`).join('')}</div>${czeka}`);
     },
   });
   // D56: „Skanuj” na wierzchu każdego ekranu — skan maszyny → zadanie, awaria albo nieprawidłowość.
@@ -476,22 +492,30 @@
 
   /* „Nie wysłane” = zapisy odrzucone przez serwer: nic nie znika samo — człowiek czyta powód i decyduje (KONTRAKT §5.2).
      Ekran, „Spróbuj ponownie” (kolejka-ui.js) i „Usuń z listy” (pyta czerwonym „Usuń”: alarm) — rdzen.js (HalaRdzen.ekranOdrzucone). */
-  UR.ekran('odrzucone', Rdzen.ekranOdrzucone({ hala, kiedy: (c, t) => W.kiedy(c, t), alarm: true,
+  /* Przegląd graficzny 2026-12-06 (U7): podekrany „Więcej” rysowane kodem wspólnym (Moje zgłoszenia, Moje wyniki, Urlopy zespołu,
+     Nie wysłane) dostają ten sam link powrotu co własne podekrany. Kod wspólny rysuje do środka (.ekran-tresc, display: contents)
+     i nie wie o linku — link i środek zakłada się raz i zostają przy kolejnych rysowaniach. */
+  const zPowrotem = def => ({ ...def, rysuj(el, parametr) {
+    let tresc = el.querySelector(':scope > .ekran-tresc');
+    if (!tresc) { el.innerHTML = `<a class="wstecz z-wiecej" href="#wiecej">${UR.ik('szewron-lewo', 18)}Więcej</a><div class="ekran-tresc"></div>`; tresc = el.lastElementChild; }
+    return def.rysuj(tresc, parametr);
+  } });
+  UR.ekran('odrzucone', zPowrotem(Rdzen.ekranOdrzucone({ hala, kiedy: (c, t) => W.kiedy(c, t), alarm: true, kolejka: () => pasekPolaczenia.kolejka(),
                                                potwierdz: (t, tr, tak, alarm) => UR.potwierdz(t, tr, tak, alarm),
-                                               pokazEkran: () => pokazEkran(), komunikat: (t, r) => UR.komunikat(t, r) }));
+                                               pokazEkran: () => pokazEkran(), komunikat: (t, r) => UR.komunikat(t, r) })));
 
 
   // ------------------------------------------------------------ „Więcej”
 
   // Etap 6a: awarie i nieprawidłowości zgłoszone przez tę osobę, ze statusem (wspolne/dzialania.js); w menu podświetla „Więcej”.
-  UR.ekran('zgloszenia', { zakladka: 'wiecej', rysuj: el => global.HalaDzialania.mojeZgloszenia(el, hala) });
+  UR.ekran('zgloszenia', zPowrotem({ zakladka: 'wiecej', rysuj: el => global.HalaDzialania.mojeZgloszenia(el, hala) }));
 
   // D98: terminowość i liczba zleceń tej osoby (wspolne/wyniki.js — ten sam ekran w Liderze, KJ; w Panelu pełny raport).
-  UR.ekran('wyniki', { zakladka: 'wiecej', rysuj: el => global.HalaWyniki.rysuj(el, hala, { tryb: 'moje', klucz: 'ur-wyniki', tytul: 'Moje wyniki' }) });
+  UR.ekran('wyniki', zPowrotem({ zakladka: 'wiecej', rysuj: el => global.HalaWyniki.rysuj(el, hala, { tryb: 'moje', klucz: 'ur-wyniki', tytul: 'Moje wyniki' }) }));
 
   /* Urlopy zespołu (właściciel 2026-11-26): lider UR i Menedżer wpisują urlopy tutaj — ten sam ekran co Panel → Administracja → Urlopy
      (wspolne/klient/urlopy.js). Komu wolno wpisać, pilnuje hub (R5); bez uprawnień ekran tylko to mówi. */
-  UR.ekran('urlopy', {
+  UR.ekran('urlopy', zPowrotem({
     zakladka: 'wiecej',
     rysuj(el) {
       if (!global.Hala.mozeUrlopyZespolu(hala.pracownik)) { el.innerHTML = '<h1>Urlopy zespołu</h1><p class="pusto">Urlopy zespołu wpisuje Lider Utrzymania Ruchu, Kierownik zakładu albo Menedżer.</p>'; return; }
@@ -500,9 +524,13 @@
       global.HalaUrlopy.rysuj(el, hala, { tytul: 'Urlopy zespołu', komunikat: (t, r) => UR.komunikat(t, r === 'ok' ? 'ok' : 'alarm'),
                                          potwierdz: (t, tr, tak) => UR.potwierdz(t, tr, tak), komunikatBledu, odswiez: () => pokazEkran() });
     },
-  });
+  }));
 
   // STYL-GK §8: Plan (menu `.w-wiecej`) jest na telefonie tylko tutaj (dolny pasek: najwyżej 4 ekrany + Więcej); #plan działa jak dawniej.
+  /* K-H10 (wybór właściciela 2026-12-07): każda pozycja „Więcej” ma małą ikonę z lewej — te same ikony dla tych samych pozycji co w
+     GK Produkcja i GK Kontrola Jakości (Moje zgłoszenia, Moje wyniki, Nie wysłane, Administracja). Ikonę dokładamy po narysowaniu
+     wg adresu pozycji (część po #), więc sama lista zostaje listą zwykłych linków. */
+  const IKONY_WIECEJ = { liczniki: 'licznik', kpi: 'kpi', plan: 'plan', urlopy: 'urlop', administracja: 'administracja', zgloszenia: 'awaria', wyniki: 'trend', odrzucone: 'poczta' };
   UR.ekran('wiecej', {
     rysuj(el) {
       const kolejka = pasekPolaczenia.kolejka();
@@ -518,6 +546,7 @@
           <a class="przycisk" href="#odrzucone">Nie wysłane${kolejka.odrzucone ? ` (${kolejka.odrzucone})` : ''}</a>
         </nav>
         <p class="slaby">Powiadomienia, dźwięki, wersja i wylogowanie — w Moim koncie (ikona osoby u góry).</p>`;
+      for (const a of el.querySelectorAll('.menu .przycisk')) a.insertAdjacentHTML('afterbegin', UR.ik(IKONY_WIECEJ[(a.getAttribute('href') || '').split('#')[1]] || 'wiecej', 20));
     },
   });
 
@@ -578,7 +607,7 @@
     // do wylogowania i zalogowania (przegląd hali 2026-12-05). Pokazujemy go według stanu po starcie.
     const fabSkanu = document.getElementById('hala-skan-fab');
     if (fabSkanu) fabSkanu.hidden = !hala.zalogowany();
-    if (global.HalaDzwieki) global.HalaDzwieki.pasek(hala);
+    // R-5 (2026-12-07): bez paska dźwięku — stan dźwięku mówi dzwonek w nagłówku (HalaNaglowek).
     global.HalaNaglowek.zamontuj(hala, { zrodla: () => {
       const k = UR.kontekst();
       const przeglady = W.listaPrzegladow(Object.assign({ przeglady: hala.obiekty('przeglad'), filtr: 'wszystkie' }, k));

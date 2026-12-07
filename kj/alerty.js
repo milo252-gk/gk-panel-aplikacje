@@ -20,7 +20,7 @@
       el.innerHTML = `
         <div class="tytul-ekranu"><h1>Alerty jakości</h1>
           ${KJ.mozna('alert.opublikowany') ? '<a class="przycisk glowny" href="#alert-nowy">+ Nowy alert</a>' : ''}</div>
-        <div class="lista">${aktywne.map(karta).join('') || `<p class="pusto ok">Brak aktywnych alertów.${KJ.mozna('alert.opublikowany') ? ' Dodaj pierwszy przyciskiem „+ Nowy alert”.' : ''}</p>`}</div>
+        <div class="lista">${aktywne.map(karta).join('') || `<p class="pusto">Brak aktywnych alertów.${KJ.mozna('alert.opublikowany') ? ' Dodaj pierwszy przyciskiem „+ Nowy alert”.' : ''}</p>`}</div>
         ${wycofane.length ? `<details class="archiwum"><summary>Wycofane i wygasłe (${wycofane.length})</summary>
           <div class="lista">${wycofane.map(karta).join('')}</div></details>` : ''}`;
     },
@@ -145,7 +145,7 @@
       const opis = k === 'zdjecie_wzorcowe' ? 'Wzór — tak ma być' : 'Wada — tak nie może być';
       pole.innerHTML = id
         ? `<span class="podpis">${opis}</span>${KJ.miniatury([id], true)}`
-        : `<button type="button" class="zrob-zdjecie"><span class="ikona" aria-hidden="true">${window.GKIkony ? GKIkony.html('aparat', 28) : ''}</span>${opis}</button>`;
+        : `<button type="button" class="zrob-zdjecie"><span class="ikona" aria-hidden="true">${window.GKIkony ? GKIkony.html('aparat', 24) : ''}</span>${opis}</button>`;
     }
     KJ.wypelnijZdjecia(el);
   }

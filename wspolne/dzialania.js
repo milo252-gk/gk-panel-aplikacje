@@ -16,6 +16,9 @@
   const esc = s => String(s === null || s === undefined ? '' : s)
     .replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const H = () => global.Hala;
+  /* Ikona liniowa z gk-ikony.js przed napisem (ta sama funkcja co w zlecenia.js); bez załadowanego pliku — nic. */
+  const ikona = (nazwa, rozmiar) => (global.GKIkony && global.GKIkony.html(nazwa, rozmiar || 18)
+    ? `<span class="hala-ikona">${global.GKIkony.html(nazwa, rozmiar || 18)}</span>` : '');
   /* Brak połączenia: hala.js rzuca goły TypeError (bez e.kod), błąd limitu czasu albo odpowiedź spoza huba (e.odHuba === false).
      Ta sama reguła co HalaKonto.bezSieci (konto.js) — dawne `e.kod === 0` nie zachodziło nigdy i bez sieci było „Failed to fetch”. */
   const bezSieci = e => (global.HalaKonto && global.HalaKonto.bezSieci ? global.HalaKonto.bezSieci(e)
@@ -83,33 +86,12 @@
   const bhpPilne = (kontrakt, rodzaj) => (((kontrakt && kontrakt.stale && kontrakt.stale.rodzaje_bhp) || [])
     .some(r => r && r.kod === rodzaj && r.pilne));
 
-  /* Baner „Dźwięk wyłączony — włącz” (D64, STYL-GK §8) w Liderze, UR i KJ — przeglądarka trzyma dźwięk do pierwszego dotknięcia.
-     Pierwszy w #aplikacja, nad nagłówkiem — to samo miejsce co w Panelu; znika, gdy dźwięk ruszy. */
-  function pasek(hala) {
-    const doc = global.document;
-    if (!doc) return;
-    let el = doc.getElementById('hala-dzwonek');
-    const pokaz = () => {
-      const a = kontekst();
-      el.hidden = !(hala.zalogowany() && a && a.state !== 'running');
-      if (a && !a.halaPasek) { a.halaPasek = true; a.addEventListener('statechange', pokaz); }
-    };
-    if (!el) {
-      el = doc.createElement('div');
-      el.id = 'hala-dzwonek';
-      el.className = 'baner-dzwieku';
-      el.setAttribute('role', 'button');
-      el.tabIndex = 0;
-      el.hidden = true;
-      el.innerHTML = '<span class="ikona" aria-hidden="true">' + (global.GKIkony ? global.GKIkony.html('glos-wyl', 20) : '') + '</span><span class="baner-tekst">Dźwięk wyłączony — włącz</span><span class="baner-przycisk" aria-hidden="true">Włącz</span>';
-      (doc.getElementById('aplikacja') || doc.body).prepend(el);
-      const wlacz = () => { odblokuj(); setTimeout(() => { zagraj('pilne'); pokaz(); }, 150); };
-      el.addEventListener('click', wlacz);
-      el.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); wlacz(); } });
-      hala.na('sesja', pokaz);
-      doc.addEventListener('visibilitychange', () => { if (doc.visibilityState === 'visible') pokaz(); });
-    }
-    pokaz();
+  /* Dawny baner „Dźwięk wyłączony” (D64) w Liderze, UR i KJ. R-5 (decyzja właściciela 2026-12-07): baneru nie ma — stan dźwięku mówi
+     dzwonek w nagłówku (naglowek.js: zwykły dzwonek przed pierwszym dotknięciem, dzwoniący, gdy dźwięk działa). Funkcja zostaje w API
+     (aplikacje mogły ją wołać), tylko zdejmuje pasek, gdyby został w stronie. */
+  function pasek() {
+    const el = global.document && global.document.getElementById('hala-dzwonek');
+    if (el) el.remove();
   }
 
   /* „Sprawdź dźwięki” (Moje konto → Powiadomienia, we wszystkich aplikacjach hali): kolejno cały zestaw — człowiek
@@ -167,7 +149,7 @@
   /* Pole zdjęcia: przycisk ze wspólnego hala.css (.hala-zdjecie) z miniaturą. wymagane — napis i czerwona ramka. */
   const poleZdjecia = (nazwa, wymagane) => `<div class="hala-zdjecie">
       <label class="hala-zdjecie-przycisk"><input name="${nazwa}" type="file" accept="image/*" capture="environment"
-        aria-label="Zdjęcie"><span data-napis>${global.GKIkony ? `<span class="hala-ikona">${global.GKIkony.html('aparat', 18)}</span>` : ''}${wymagane ? 'Zrób zdjęcie (wymagane)' : 'Dodaj zdjęcie'}</span></label>
+        aria-label="Zdjęcie"><span data-napis>${global.GKIkony ? `<span class="hala-ikona">${global.GKIkony.html('aparat', 20)}</span>` : ''}${wymagane ? 'Dodaj zdjęcie (wymagane)' : 'Dodaj zdjęcie'}</span></label>
       <img class="hala-zdjecie-miniatura" alt="" hidden><span class="hala-zdjecie-nazwa">${wymagane ? '' : '(opcjonalnie)'}</span></div>`;
   function podlaczZdjecie(f, nazwa) {
     const input = f.querySelector(`input[name="${nazwa}"]`);
@@ -177,7 +159,7 @@
       const plik = input.files && input.files[0];
       if (img.src) { try { URL.revokeObjectURL(img.src); } catch (e) { /* – */ } }
       img.hidden = !plik;
-      if (plik) { img.src = adresPodgladu(plik); napis.innerHTML = (global.GKIkony ? `<span class="hala-ikona">${global.GKIkony.html('aparat', 18)}</span>` : '') + 'Zmień zdjęcie'; }
+      if (plik) { img.src = adresPodgladu(plik); napis.innerHTML = (global.GKIkony ? `<span class="hala-ikona">${global.GKIkony.html('aparat', 20)}</span>` : '') + 'Zmień zdjęcie'; }
     });
   }
 
@@ -189,7 +171,7 @@
     'zlecenie.pozycja_wykonana': 'Pozycja odhaczona', 'zlecenie.pozycja_pominieta': 'Pozycja pominięta', 'zlecenie.pozycja_cofnieta': 'Odhaczenie cofnięte',
     'zlecenie.edytowane': 'Poprawione przez kierownika', 'zlecenie.postep': 'Krok wykonania',
     'zlecenie.utworzone': 'Zlecone', 'zlecenie.zaplanowane': 'Zaplanowane', 'zlecenie.plan_zmieniony': 'Plan zaktualizowany',
-    'zlecenie.aktywowane': 'Zlecone (z planu)', 'zlecenie.przyjete': 'Przyjęte — „Biorę”', 'zlecenie.wykonane': 'Zrobione',
+    'zlecenie.aktywowane': 'Zlecone (z planu)', 'zlecenie.przyjete': 'Przyjęte — „Przyjmuję”', 'zlecenie.wykonane': 'Zrobione',
     'zlecenie.odrzucone': '„Nie mogę”', 'zlecenie.zwrocone': 'Zwrócone przez kierownika', 'zlecenie.zamkniete': 'Odebrane przez kierownika',
     'zlecenie.anulowane': 'Odwołane', 'zlecenie.przepadlo': 'Minął koniec zmiany', 'zlecenie.cofniete': 'Cofnięte przez autora',
     'zgloszenie.utworzone': 'Zgłoszone', 'zgloszenie.przyjete': 'Przyjęte przez kierownika', 'zgloszenie.odrzucone': 'Odrzucone',
@@ -231,6 +213,8 @@
     const tytul = o.tytul || (obiekt.dane || {}).tytul || (obiekt.dane || {}).co || 'Historia';
     const { d } = okno(`<form method="dialog"><h2>${esc(tytul)}</h2>
       <p class="hala-okno-opis">${esc(obiekt.numer || '')}${obiekt.etykieta ? ` · ${esc(obiekt.etykieta)}` : ''}</p>
+      ${/* R-4 (2026-12-07): pasek kroków zlecenia zszedł z listy — jest tutaj i po „Więcej” na karcie. */
+        typ === 'zlecenie' && global.HalaZlecenia && global.HalaZlecenia.krokiStatusu ? global.HalaZlecenia.krokiStatusu(obiekt.status) : ''}
       <div class="hala-historia" data-lista><p class="hala-okno-opis">Wczytuję historię…</p></div>
       <div class="hala-okno-przyciski"><button type="button" data-zamknij>Zamknij</button></div></form>`);
     const lista = d.querySelector('[data-lista]');
@@ -272,9 +256,9 @@
       <label>Szczegóły (opcjonalnie)<textarea name="opis" rows="3" maxlength="4000"></textarea></label>
       ${poleZdjecia('zdjecie', false)}
       <label class="hala-zlecenie-pilne"><input type="checkbox" name="pilne">
-        <span><b>Pilne — powiadom od razu</b><span class="slaby">Kierownik zakładu i Menedżer dostaną pilne powiadomienie z dźwiękiem.</span></span></label>
+        <span><b>${ikona('ostrzezenie', 16)} Pilne — powiadom kierownika</b><span class="slaby">Kierownik zakładu i Menedżer dostaną pilne powiadomienie z dźwiękiem.</span></span></label>
       <p class="hala-okno-blad" hidden></p>
-      <div class="hala-okno-przyciski"><button type="button" data-zamknij>Anuluj</button><button type="submit" class="glowny">Wyślij do kierownika</button></div></form>`,
+      <div class="hala-okno-przyciski"><button type="button" data-zamknij>Anuluj</button><button type="submit" class="glowny">${ikona('haczyk', 16)}Wyślij do kierownika</button></div></form>`,
     (d, zamknij) => {
       const f = d.querySelector('form');
       podlaczZdjecie(f, 'zdjecie');
@@ -342,7 +326,7 @@
       for (const p of pliki) if (!p.url) p.url = adresPodgladu(p.plik);
       kontener.innerHTML = pliki.map((p, i) => `<span class="hala-zlecenie-miniatura"><img src="${esc(p.url)}" alt="Zdjęcie ${i + 1}">
           <button type="button" data-usun="${i}" aria-label="Usuń zdjęcie ${i + 1}">${global.GKIkony ? global.GKIkony.html('zamknij', 16) : '×'}</button></span>`).join('')
-        + (pliki.length < maks ? `<label class="hala-zlecenie-zdjecie">${global.GKIkony ? `<span class="hala-ikona">${global.GKIkony.html('aparat', 18)}</span>` : ''}${pliki.length ? 'Jeszcze jedno' : 'Dołącz zdjęcie (opcjonalnie)'}
+        + (pliki.length < maks ? `<label class="hala-zlecenie-zdjecie">${global.GKIkony ? `<span class="hala-ikona">${global.GKIkony.html('aparat', 20)}</span>` : ''}${pliki.length ? 'Jeszcze jedno' : 'Dołącz zdjęcie (opcjonalnie)'}
           <input type="file" accept="image/*" multiple data-zdjecia-przekazania hidden></label>` : '');
     };
     kontener.addEventListener('change', ev => {
@@ -577,7 +561,7 @@
 
   // ================================================================ Etap 6c: „Cofnij” zamiast „Czy na pewno?”
 
-  /* Czynności odwracalne na zleceniu (Biorę, Zrobione, Odbierz, Odwołaj) wykonują się od razu, a pod ręką jest pasek
+  /* Czynności odwracalne na zleceniu (Przyjmuję, Zrobione, Odbierz, Odwołaj) wykonują się od razu, a pod ręką jest pasek
      „Zrobione. Cofnij” na ok. 8 s. Cofnięcie najpierw próbuje wycofać zapis z kolejki telefonu (jeszcze nie wyszedł — bez
      śladu na serwerze, hala.wycofajZKolejki); gdy już poszedł, wysyła zlecenie.cofniete (hub sprawdza: ta sama osoba, nic się
      nie zmieniło, okno czasu — stale.cofniecia). Czynności nieodwracalne (usuń, wyczyść, reset hasła, odrzucenie) zostają z pytaniem.

@@ -124,7 +124,7 @@
         <button type="button" class="maly" data-akcja="odswiez">Odśwież</button>
       </div>
       <div class="chipy karta-chipy" role="group" aria-label="Filtr dni">${W.RCP_FILTRY.map(([k, nazwa]) =>
-        `<button type="button" class="chip${(k === 'z_uwagami' || k === 'spoznienia') && licznik[k] ? ' spoznione' : ''}" data-filtr="${k}" aria-pressed="${S.filtr === k}">${esc(nazwa)} · ${licznik[k]}</button>`).join('')}</div>
+        `<button type="button" class="chip${(k === 'z_uwagami' || k === 'spoznienia') && licznik[k] ? ' spoznione' : ''}" data-filtr="${k}" aria-pressed="${S.filtr === k}">${esc(nazwa)}${licznik[k] ? ` · ${licznik[k]}` : ''}</button>`).join('')}</div>
       <div class="lista">${wiersze.map(wierszDnia).join('') || `<p class="pusto${S.dni && S.filtr === 'do_zatwierdzenia' && !l.razem ? '' : ''}">${S.dni === null ? 'Wczytuję…' : (l.razem ? 'Nic w tym filtrze.' : 'Brak odbić w tym okresie.')}</p>`}</div>`;
   }
 
@@ -335,7 +335,8 @@
   }
 
   function zbudujSzkielet(el) {
-    el.innerHTML = `<section class="rcp" aria-label="Rejestracja czasu pracy">
+    el.innerHTML = `<section class="rcp" aria-labelledby="t-rcp">
+      <h2 id="t-rcp">RCP — godziny pracy</h2>
       <div class="chipy" role="group" aria-label="Część RCP"${czesci().length < 2 ? ' hidden' : ''}>${czesci().map(([k, n]) => `<button type="button" class="chip" data-rcp-czesc="${k}" aria-pressed="${k === S.czesc}">${esc(n)}</button>`).join('')}</div>
       ${podglad() ? '<p class="slaby opis-widoku">Tylko podgląd: godziny pracy, spóźnienia i braki odbić. Dni zatwierdza i poprawia Kierownik zakładu.</p>' : ''}
       <div class="rcp-tresc"></div></section>`;

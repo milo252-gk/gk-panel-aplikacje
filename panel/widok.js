@@ -442,6 +442,13 @@
     const t = Date.parse((z.dane || {}).termin);
     return !isNaN(t) && OTWARTE.has(z.status) && t < teraz;
   };
+  /* Zrobione po terminie i jeszcze nieodebrane — na liście „W toku” ma znacznik „wykonane … po terminie” i łapie je „tylko spóźnione”.
+     Jedna funkcja dla wiersza (W.zlecenia) i dla liczby przy zegarze na chipie (W.chipyZlecen) — K-P7, 2026-12-07. */
+  const wykonanePoTerminie = z => {
+    const d = z.dane || {};
+    const termin = d.termin ? Date.parse(d.termin) : NaN, wykonano = Date.parse(d.czas_wykonania);
+    return DO_ZAMKNIECIA.has(z.status) && !isNaN(termin) && !isNaN(wykonano) && wykonano > termin;
+  };
 
   /* Wiersze zleceń. UI etap 2 (właściciel 2026-10-12) — trzy filtry zamiast sześciu:
      'otwarte' = „W toku” (dział jeszcze robi; także po terminie i zaplanowane na później — D47, dział ich jeszcze nie widzi)
@@ -475,7 +482,7 @@
       const po = poTerminie(z, teraz);
       // Wykonane po terminie też widać — kierownik egzekwuje, więc spóźnienie nie znika z chwilą wysłania.
       const wykonano = Date.parse(d.czas_wykonania);
-      const spoznioneWykonanie = DO_ZAMKNIECIA.has(z.status) && !isNaN(termin) && !isNaN(wykonano) && wykonano > termin;
+      const spoznioneWykonanie = wykonanePoTerminie(z);
       const przepadlo = z.status === 'przepadlo';
       const zaplanowane = z.status === 'zaplanowane';
       const start = Date.parse(d.zaplanowane_na);
@@ -586,7 +593,7 @@
         czas: d.czas_zlecenia || d.czas_zaplanowania || z.zmieniono, terminMs: isNaN(termin) ? null : termin,
         // D76: do kierownika działu, rozdział (komu i ile zrobione), „Przekaż” / „Rozdziel” dla kierownika działu,
         // kto zlecił (filtr „Mój dział i moje” lidera UR i kierownika KJ).
-        // „Do rozdzielenia” znika, gdy kierownik wziął zlecenie na siebie („Biorę” → przyjęte): już nie czeka na przekazanie.
+        // „Do rozdzielenia” znika, gdy kierownik wziął zlecenie na siebie („Przyjmuję” → przyjęte): już nie czeka na przekazanie.
         doKierownika: d.do_kierownika === true && !d.wykonawca && z.status === 'nowe',
         rozdzielone: z.status === 'rozdzielone',
         rozdzial: rozdzialZlecenia(z, wszystkie, pracownicy, { ja, dzialy: (stale && stale.dzialy) || [] }), czesc: !!d.nadrzedne, zlecilId: d.zlecil || null,
@@ -609,7 +616,10 @@
   function chipyZlecen(lista, teraz, inne) {
     const l = bezCzesci(lista);
     const wToku = l.filter(z => OTWARTE.has(z.status) || z.status === 'zaplanowane').length;
-    const po = l.filter(z => poTerminie(z, teraz)).length;
+    // K-P7 (wybór właściciela 2026-12-07): liczba przy zegarze = tyle wierszy, ile pokaże „tylko spóźnione” w „W toku” — po terminie
+    // ORAZ zrobione po terminie, które czekają na odbiór (wcześniej chip mówił 3, a filtr pokazywał 4). Kafelek „Zlecenia po terminie”
+    // (W.kafelki) i wskaźnik „Zlecenia w terminie” liczą po swojemu — bez zmian.
+    const po = l.filter(z => poTerminie(z, teraz) || wykonanePoTerminie(z)).length;
     // D60: „Do odbioru” = wszystko, co czeka na kierownika — także zgłoszenia, narzędzia i BHP (inne.czeka);
     // otwarte pilne BHP (incydent) — chip na czerwono.
     const doOdbioru = l.filter(z => DO_ZAMKNIECIA.has(z.status)).length + ((inne && inne.czeka) || 0);
@@ -626,11 +636,16 @@
   /* Pusta lista zleceń: nie samo „nic nie ma”, tylko dokąd spojrzeć. Dwa częste powody pustki, których kierownik inaczej nie widzi:
      (1) filtr (dział, osoba, rodzaj, „tylko spóźnione”, u lidera UR i kierownika KJ domyślnie jego dział) chowa zadania, (2) „W toku” jest
      puste, ale coś czeka na odbiór w drugim filtrze. chipy = wynik chipyZlecen (liczby z napisów „Do odbioru · 4”). */
-  function pustaListaZlecen(filtr, chipy, filtryAktywne) {
+  function pustaListaZlecen(filtr, chipy, filtryAktywne, opis, wszystkich) {
     const PUSTE = { otwarte: 'Żadne zlecenie nie jest w toku', 'do-zamkniecia': 'Nic nie czeka na odbiór',
                     zamkniete: 'Brak odebranych zleceń w wybranym okresie', przepadlo: 'Nic nie przepadło w wybranym okresie' };
     const baza = PUSTE[filtr] || 'Brak zleceń';
-    if (filtryAktywne) return `${baza}. Filtry (Dział, Osoba, Rodzaj, Okres, spóźnione) mogą chować część zleceń — wyczyść je.`;
+    // Grafika 2026-12-06 (P-08): dopisek tylko wtedy, gdy filtry naprawdę coś chowają (wszystkich > 0; liczba nieznana = jak dawniej),
+    // i z nazwami WŁĄCZONYCH filtrów (opis = W.opisFiltrow, te same napisy co „Aktywne: …”) — stała lista pól wymieniała „Okres” także w „W toku”.
+    if (filtryAktywne && wszystkich !== 0) {
+      const wlaczone = (opis || []).length ? ` (${opis.join(' · ')})` : '';
+      return `${baza}. Włączone filtry${wlaczone} mogą chować część zleceń — wyczyść je.`;
+    }
     return baza;
   }
 
@@ -2520,7 +2535,9 @@
 
   // ------------------------------------------------------------ pasek połączenia (KONTRAKT §9)
 
-  /* Treść paska: nic przy działającym strumieniu; „Odświeżanie co kilka sekund”, gdy sieć zatrzymuje strumień;
+  /* Treść paska: nic przy działającym strumieniu i nic, gdy sieć zatrzymuje strumień, a zmiany przychodzą odpytywaniem co kilka sekund
+     (R-5, decyzja właściciela 2026-12-07: dawny pasek „Odświeżanie co kilka sekund — sieć nie przepuszcza zmian na żywo” zniknął;
+     odpytywanie działa dalej po cichu);
      przy braku połączenia od kiedy i — etap 3 — „N czeka na wysłanie” (zapisy kierownika w kolejce, KONTRAKT §9);
      „Nie wysłane: N — dotknij” zawsze (D64). ostatnio = ms ostatniego połączenia, laska = zaraz po starcie (łączy się). */
   function pasekPolaczenia({ zalogowany, polaczenie, kolejka, laska, ostatnio, teraz }) {
@@ -2532,7 +2549,7 @@
       tekst = 'Tryb bez połączenia — dane mogą być nieaktualne' + (k.moje ? ` · ${H().czekaNaWyslanie(k.moje)}` : '')
         + ' · wyślą się po powrocie sieci';
     } else if (zalogowany && !p.strumien) {
-      if (p.dociaganie && !p.blad) { klasa = 'kolejka'; tekst = 'Odświeżanie co kilka sekund — sieć nie przepuszcza zmian na żywo'; }
+      if (p.dociaganie && !p.blad) { /* R-5: dociąganie co kilka sekund to nie brak połączenia — bez paska */ }
       else {
         klasa = p.online ? 'brak-huba' : 'offline';
         tekst = laska || !ostatnio ? 'Łączenie z serwerem…'
@@ -2721,12 +2738,13 @@
 
   /* Dopisek pod listą, która się nie mieści (UI etap 4): samo „▼ jeszcze 1” nie mówiło, czego jeszcze i co zrobić.
      rodzaj: 'awarie' | 'jakosc'; n = ile kart jest niżej. 0 → '' (dopisek znika). */
-  function napisJeszcze(n, rodzaj) {
+  function napisJeszcze(n, rodzaj, monitor) {
     if (!n) return '';
     const formy = rodzaj === 'awarie' ? ['awaria', 'awarie', 'awarii'] : ['incydent', 'incydenty', 'incydentów'];
     const d = n % 10, s = n % 100;
     const forma = n === 1 ? formy[0] : (d >= 2 && d <= 4 && (s < 12 || s > 14)) ? formy[1] : formy[2];
-    return `Przewiń — jeszcze ${n} ${forma}`;
+    // K-P2 (2026-12-07): monitor nie ma myszy — „Przewiń” nikt tam nie zrobi, lista przewija się sama; zostaje sama liczba.
+    return monitor ? `i jeszcze ${n} ${forma}` : `Przewiń — jeszcze ${n} ${forma}`;
   }
 
 
@@ -2886,7 +2904,16 @@
      pustej, żeby jeden zły zapis nie ukrył listy. */
   const KLUCZ_FILTROW = 'hala.panel.filtry.';
   // Przegląd 2026-12-05 (runda 2): wszystkie opcje wielką literą, jak „Domyślnie” (w opisie filtrów — małą, w środku zdania).
-  const SORTOWANIA = [['', 'Domyślnie (spóźnione na górze, potem najnowsze)'], ['najnowsze', 'Najnowsze → najstarsze'], ['najstarsze', 'Najstarsze → najnowsze']];
+  // Grafika 2026-12-06 (P-07): pierwsza opcja to samo „Domyślnie” (STYL-GK); co to znaczy — w podpowiedzi pola (title). Dawny dopisek
+  // „spóźnione na górze, potem najnowsze” nie zgadzał się z listą: na górze stoi to, co czeka na decyzję (polaczZadania), potem po terminie.
+  const SORTOWANIA = [['', 'Domyślnie'], ['najnowsze', 'Najnowsze → najstarsze'], ['najstarsze', 'Najstarsze → najnowsze']];
+  const OPIS_KOLEJNOSCI_DOMYSLNEJ = 'Domyślnie: na górze to, co czeka na decyzję (zgłoszenia), potem zlecenia po terminie, zaplanowane na końcu.';
+  /* P-06: lista „Status” mówi tak jak plakietka w wierszu (etykietaZlecenia) i słownik GK — „Do odbioru” i „Odebrane”, nie nazwami
+     z kontraktu („Wykonane”, „Zamknięte”). Kody statusów bez zmian. */
+  const nazwyStatusowFiltra = nazwy => ({ ...(nazwy || {}), wykonane: 'Do odbioru', zamkniete: 'Odebrane' });
+  /* P-09: licznik nad listą. W Odebranych i Przepadło lista obejmuje tylko ostatnie dni (pole Okres siedzi w „Więcej”) — mówi o tym
+     sam licznik: „2 z 2 · ostatnie 2 dni”. Przy zakresie dat (Od dnia / Do dnia) okres nie obowiązuje, więc zostaje samo „N z M”. */
+  const licznikListy = (n, m, o) => `${n} z ${m}` + (o && o.zOkresem && !o.daty && o.okres ? ` · ostatnie ${o.okres} dni` : '');
   const OKRESY_DNI = [2, 7, 30, 90];
   const kluczFiltrow = idOsoby => KLUCZ_FILTROW + String(idOsoby || '');
   function filtryZPamieci(tekst) {
@@ -3742,7 +3769,7 @@
     return { od: dzienZakladu(ms - 6 * 86400000), do: dzienZakladu(ms) };
   }
 
-  const PanelWidok = { ktoPracowal, rcpCzas, rcpUwaga, RCP_FILTRY, rcpWiersze, rcpAkcjeDnia, RCP_WLASNY_CZAS,rcpLiczby, rcpOkres, rcpPrzedzialy, rcpGodzinyOpis, rcpGodzinyLista, CZYNNOSCI_POZYCJI, GOTOWE_CZYNNOSCI, podpowiedziCzynnosci, gotowaCzynnosc, checklistaDoFormularza, pozycjaZZapisanego, zmianyPowiazane, zastosujPowiazane, nazwaPorownawcza, checklistaTeraz, wieluAdresatow, zleceniaTeraz, RODZAJE_ZADAN, nazwaRodzaju, rodzajZlecenia, polaczZadania, listaProb, postepZlecenia, maszynyPostepZlecenia, maszynyPostepPozycji, szczegolyPozycji, zadaniaDoChecklisty, nazwaPracownika, filtrujZlecenia, zleceniaWedlugFiltrow, zakresDat, sortujWgDaty, kluczFiltrow, filtryZPamieci, filtryDoPamieci, opisFiltrow, filtryAktywne, SORTOWANIA, OKRESY_DNI, naZmiane, zleceniaNaZmiane, statystykiOsob, urlopyLista, urlopZFormularza, osobyDoUrlopow, zgloszeniaLista, zlecenieZeZgloszenia, bhpLista, zlecenieZBhp,
+  const PanelWidok = { nazwyStatusowFiltra, OPIS_KOLEJNOSCI_DOMYSLNEJ, licznikListy, ktoPracowal, rcpCzas, rcpUwaga, RCP_FILTRY, rcpWiersze, rcpAkcjeDnia, RCP_WLASNY_CZAS,rcpLiczby, rcpOkres, rcpPrzedzialy, rcpGodzinyOpis, rcpGodzinyLista, CZYNNOSCI_POZYCJI, GOTOWE_CZYNNOSCI, podpowiedziCzynnosci, gotowaCzynnosc, checklistaDoFormularza, pozycjaZZapisanego, zmianyPowiazane, zastosujPowiazane, nazwaPorownawcza, checklistaTeraz, wieluAdresatow, zleceniaTeraz, RODZAJE_ZADAN, nazwaRodzaju, rodzajZlecenia, polaczZadania, listaProb, postepZlecenia, maszynyPostepZlecenia, maszynyPostepPozycji, szczegolyPozycji, zadaniaDoChecklisty, nazwaPracownika, filtrujZlecenia, zleceniaWedlugFiltrow, zakresDat, sortujWgDaty, kluczFiltrow, filtryZPamieci, filtryDoPamieci, opisFiltrow, filtryAktywne, SORTOWANIA, OKRESY_DNI, naZmiane, zleceniaNaZmiane, statystykiOsob, urlopyLista, urlopZFormularza, osobyDoUrlopow, zgloszeniaLista, zlecenieZeZgloszenia, bhpLista, zlecenieZBhp,
                        pilneBezUkrytych, checklistaZFormularza, dzienZakladu, napisJeszcze, procent, czesciAdministracji, czescAdministracji, roznicaZegarow, DRZWI_TELEFONU, osobyDoZlecenia, zapisaneDlaOsoby, moznaZmieniacZapisane, obchody, obchodyMistrza, obchodyDzialow, obchodyKarty, DZIALY_OBCHODOW, bezKopiiLiniiMistrza, przyjecieListy, pilneOdZespolu, stanKafelkaCzerwony, DZIALY_NOWEJ_CHECKLISTY, awarie, incydenty, raporty, zmianyBezRaportu, pasekPolaczenia, opisUrzadzen, autorNieZleca, staleAutora, ostrzezenieAutora,
                        pokrycieDoby, uzyciaZmian, ZAKRESY_USTAWIEN, ustawieniaZFormularza, wynikZapisu, opisBiezacejZmiany, godzina, dataKrotka, opisZmiany, licznik, noweAlarmy,
                        dlaKogoPoLudzku, adresaciPoLudzku, kierownicyStalego, czasZPola, uprawnienia, agendaZlecen, automatDlaStalego, juzZleconeNaZmianie, zlecenieEdytowane, zdjeciaEdycji, pozycjeDlaInstancji, wzorzecZInstancji, instancjeWzorca, pozycjeZFormularza, siatkaMiesiaca, podgladKalendarza, przelaczDzien, najblizszeWystapienia,

@@ -26,6 +26,15 @@
     return `${String(l.godz).padStart(2, '0')}:${String(l.min).padStart(2, '0')}`;
   }
 
+  /* Godziny zmiany w nagłówku (wybór właściciela 2026-12-07, K-H9): linia i zmiana stoją w JEDNYM wierszu („L1 · Zmiana III 22–06”),
+     więc pełne godziny bez minut skracamy do samych godzin. Zmiana zaczynana albo kończona nie o pełnej godzinie zostaje pełna
+     („06:30–14:30”) — skrót „06–14” mówiłby wtedy nieprawdę. */
+  function godzinyKrotko(od, doKiedy) {
+    const a = godzina(od), b = godzina(doKiedy);
+    const pelne = t => /:00$/.test(t);
+    return pelne(a) && pelne(b) ? `${a.slice(0, 2)}–${b.slice(0, 2)}` : `${a}–${b}`;
+  }
+
   function dataKrotka(chwila) {
     const t = ms(chwila);
     if (isNaN(t)) return '—';
@@ -679,7 +688,7 @@
      niż w kontrakcie; inne typy (awaria.komentarz, zgloszenie.utworzone, narzedzia.*, zlecenie.przekazane — wysyłają je wspólne moduły)
      biorą opis z kontraktu jak UR i KJ (opisTypu), a nie surowy kod „awaria.komentarz” (audyt 2026-11-30). */
   const NAZWY_TYPOW = {
-    'zlecenie.postep': 'Skan maszyny', 'zlecenie.wykonane': 'Zrobione (zlecenie)', 'zlecenie.przyjete': 'Biorę', 'zlecenie.odrzucone': 'Nie mogę',
+    'zlecenie.postep': 'Skan maszyny', 'zlecenie.wykonane': 'Zrobione (zlecenie)', 'zlecenie.przyjete': 'Przyjmuję', 'zlecenie.odrzucone': 'Nie mogę',
     'zlecenie.cofniete': 'Cofnięcie czynności',
     'awaria.zgloszona': 'Zgłoszenie awarii', 'awaria.potwierdzona': 'Potwierdzenie naprawy',
     'awaria.potwierdzenie_odrzucone': 'Odrzucenie naprawy', 'awaria.anulowana': 'Odwołanie awarii', 'awaria.komentarz': 'Notatka do awarii',
@@ -744,6 +753,11 @@
      (starsze dane, --demo) — wszystko jak dotąd. */
   function wieleLinii(slowniki) {
     return Object.keys((slowniki && slowniki.linie) || {}).length > 1;
+  }
+
+  /* Pusty stan listy awarii. Magazyn (D92) nie ma linii i zgłasza wózki — „awarii wózków”, nie „na linii” (przegląd graficzny 2026-12-06). */
+  function pustyStanAwarii(wieleLinii, magazyn) {
+    return `Brak aktywnych awarii${magazyn ? ' wózków' : wieleLinii ? ' na linii' : ''}. Gdy coś stanie, zgłoś awarię na górze ekranu.`;
   }
 
   /* Nazwa priorytetu awarii na ekranie. Przy jednej linii (D51) stoi maszyna, nie „linia” — „Zatrzymanie linii”
@@ -859,11 +873,11 @@
     wieleLinii, nazwaPriorytetu, coStoi, rodzajeZdarzenObsady, skanProby, punktyAudytuBhp, kluczBrudnopisu, zmianaFormularza, czekaNaWyslanie,
     opisCzekajacych, zakonczonaNaZmianie, przyciskiZmiany, zgloszenieZaczete, przebudowacZgloszenie, liczbyProby,
     maksPola, licznikZnakow, sprawdzOdpowiedz, ekranZAdresu, nazwaTypu,
-    godzina, dataKrotka, opisZmiany, liczebnik, nazwaPracownika, nazwaLinii, liniePosortowane, liniaStartowa, dzialZlecen, listaChecklisty, przyjecieChecklisty, stanKonca, profilMagazynu, ukryteEkrany, ekranStartowy, wozkiMagazynu, LINIA_AWARII_MAGAZYNU, mozeRcp, rcpOsoba, rcpPodsumowanie, NAJPIERW_PRZYJMIJ, PODPIS_BLOKADY, bezKopiiLinii, kategorieOsoby, mojRaportWyslany,
+    godzina, godzinyKrotko, dataKrotka, opisZmiany, liczebnik, nazwaPracownika, nazwaLinii, liniePosortowane, liniaStartowa, dzialZlecen, listaChecklisty, przyjecieChecklisty, stanKonca, profilMagazynu, ukryteEkrany, ekranStartowy, wozkiMagazynu, LINIA_AWARII_MAGAZYNU, mozeRcp, rcpOsoba, rcpPodsumowanie, NAJPIERW_PRZYJMIJ, PODPIS_BLOKADY, bezKopiiLinii, kategorieOsoby, mojRaportWyslany,
     linieMistrza, liniaWidoczna, linieDoWyboru, maszynyLinii, stanowiskaLinii, wyrobyLinii, katalogWad, wadyDoProby, WADA_INNA,
     kluczZmiany, poprzedniaZmiana, zmianaPoId, zalegleRaporty, RAPORT_ZALEGLY_MS, kontekstFormularza, kluczBrudnopisuProby,
     checklista, kodZeSkanu, kodDlaLinii, doPrzypomnienia,
-    awarie, sprawdzAwarie, aktywnaAwariaMaszyny, pytanieODuplikat,
+    awarie, sprawdzAwarie, aktywnaAwariaMaszyny, pytanieODuplikat, pustyStanAwarii,
     alertyDoPotwierdzenia, alertyLinii, proby, reklamacje, sprawdzProbe,
     raport, raz, przyWysylce,
   };

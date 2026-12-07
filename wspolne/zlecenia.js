@@ -327,9 +327,9 @@
     const z = lista[0];
     el.innerHTML = `<button type="button" class="hala-zalegle" aria-label="Zaległe zlecenia: ${lista.length}. Otwórz zlecenia">
       <span class="hala-zalegle-naglowek">${ikona('awaria', 16)}${lista.length > 1 ? 'Zaległe zlecenia' : 'Zaległe zlecenie'} — zrób najpierw</span>
-      <span class="hala-zalegle-pozycja"><span class="hala-zlecenie-nr" aria-hidden="true">1</span><b>${esc(z.tytul)}</b></span>
+      <span class="hala-zalegle-pozycja">${numerZaleglego(0, lista.length) ? '<span class="hala-zlecenie-nr" aria-hidden="true">1</span>' : ''}<b>${esc(z.tytul)}</b></span>
       <span class="hala-zalegle-opis">${esc(z.zalegleOpis)}${z.wymagajZdjecia ? ' · zdjęcie' : ''}${z.wymagajNotatki ? ' · notatka' : ''}${z.wymagajSkanu ? ' · QR' : ''}</span>
-      ${lista.length > 1 ? `<span class="hala-zalegle-wiecej">+${lista.length - 1} więcej${ikona('szewron-prawo', 14, 'po')}</span>` : `<span class="hala-zalegle-wiecej">Otwórz${ikona('szewron-prawo', 14, 'po')}</span>`}
+      ${lista.length > 1 ? `<span class="hala-zalegle-wiecej">+${lista.length - 1} więcej${ikona('szewron-prawo', 16, 'po')}</span>` : `<span class="hala-zalegle-wiecej">Otwórz${ikona('szewron-prawo', 16, 'po')}</span>`}
     </button>`;
     el.firstElementChild.onclick = () => { if (otworz) otworz(z); };
     return lista.length;
@@ -350,8 +350,41 @@
     return !!k && (!el.contains || el.contains(k));
   };
 
+  /* R-4 (wybór właściciela 2026-12-07): numer kolejności przy zaległych dopiero od dwóch zleceń — przy jednym czerwona „1” obok licznika
+     sekcji „1” wyglądała jak ta sama liczba dwa razy. Zwraca numer do pokazania (1, 2, 3…) albo 0 = bez numeru. */
+  const numerZaleglego = (i, ile) => (ile > 1 ? i + 1 : 0);
+  /* K-H4 (wybór właściciela 2026-12-07): liczba na filtrze („Wszystkie 6”, „Moje 4”) = tyle kart, ile lista pokaże pod tym filtrem.
+     Jedno miejsce dzieli listę na sekcje ekranu i jedno je liczy — liczba nie rozjedzie się z tym, co widać. Kolejność zostaje:
+     zaległe → pilne → najnowsze (wiersze()). */
+  const sekcjeListy = lista => ({ zal: lista.filter(z => z.zalegle),
+    doZ: lista.filter(z => z.doZrobienia && !z.zalegle).sort((a, b) => (a.przed ? 1 : 0) - (b.przed ? 1 : 0)),
+    roz: lista.filter(z => z.rozdzielone),                     // D76: całość rozdzielona — postęp części, „Rozdziel” dokłada osoby
+    wys: lista.filter(z => z.wyslane) });
+  const ileKart = lista => { const g = sekcjeListy(lista); return g.zal.length + g.doZ.length + g.roz.length + g.wys.length; };
+  /* K-H6 (wybór właściciela 2026-12-07): zielony pasek potwierdzenia nad listą („Odhaczone: …”, „Notatka zapisana…”) znika sam po 4 s —
+     wcześniej zostawał przy następnych czynnościach, przesuwał listę i mówił o czymś, co dawno minęło. Komunikat, na który trzeba
+     zareagować (błąd zapisu, „Najpierw dotknij…”, brak skanera), ustawia uwaga(s, tekst) i ten zostaje jak dotąd — do następnego komunikatu.
+     Pasek zdejmujemy z ekranu bez przerysowania listy (nie zabiera przycisku spod palca ani kursora z pola). */
+  const CZAS_INFO_MS = 4000;
+  const uwaga = (s, tekst) => { s.info = tekst; s.infoZostaje = tekst; };
+  function pilnujInfo(el, s, ustawZegar) {
+    if (!s.info || s.infoZostaje === s.info) { s.infoOdlicza = null; return; }
+    if (s.infoOdlicza === s.info) return;                       // ten sam pasek już odlicza — przerysowanie go nie przedłuża
+    const tekst = s.info;
+    s.infoOdlicza = tekst;
+    const zegar = (ustawZegar || setTimeout)(() => {
+      if (s.info !== tekst) return;                             // w międzyczasie przyszedł nowy komunikat — ma własne odliczanie
+      s.info = null; s.infoOdlicza = null;
+      const p = el && typeof el.querySelector === 'function' ? el.querySelector('.hala-zlecenia-info') : null;
+      if (p) p.remove();
+    }, CZAS_INFO_MS);
+    if (zegar && typeof zegar.unref === 'function') zegar.unref();   // Node (testy): odliczanie nie trzyma procesu przy życiu
+  }
+
   /* D55: „Zaznacz wyraźniej statusy wykonywania zadań” — pasek kroków Zlecone → Przyjęte → Zrobione → Odebrane
-     (odebrane = kierownik odebrał wykonanie). „Nie mogę” i „po czasie” na czerwono. */
+     (odebrane = kierownik odebrał wykonanie). „Nie mogę” i „po czasie” na czerwono.
+     R-4 (2026-12-07): na liście stan mówi SAMA plakietka (słowo i kolor); pasek kroków jest o jedno dotknięcie dalej — po „Więcej”
+     na karcie (akcjeKarty) i w oknie Historii (dotknięcie tytułu; dzialania.js → historia). Tak samo w Panelu. */
   const KROKI = ['Zlecone', 'Przyjęte', 'Zrobione', 'Odebrane'];
   function krokiStatusu(status) {
     const nr = { nowe: 0, przepadlo: 0, przyjete: 1, wykonane: 2, odrzucone: 2, zamkniete: 3 }[status];
@@ -504,7 +537,7 @@
       ${zrobione ? `<div class="hala-zlecenie-pole"><span class="hala-zlecenie-etykieta">${pole(w.wymagajZdjecia && !juz.zdjecia, 'Zdjęcie')}${juz.zdjecia ? ` <span class="slaby">— już ${juz.zdjecia} w postępie</span>` : ''}</span>
         <div class="hala-zlecenie-miniatury">${f.pliki.map((p, i) => `<span class="hala-zlecenie-miniatura"><img src="${esc(p.url)}" alt="Zdjęcie ${i + 1}">
             <button type="button" data-akcja="usun-zdjecie" data-nr="${i}" aria-label="Usuń zdjęcie ${i + 1}">${ikona('zamknij', 16)}</button></span>`).join('')}
-          ${f.pliki.length < MAKS_ZDJEC ? `<label class="hala-zlecenie-zdjecie ${w.wymagajZdjecia && !f.pliki.length && !juz.zdjecia ? 'brak' : ''}">${ikona('aparat')}${f.pliki.length ? 'Jeszcze jedno' : 'Zrób zdjęcie'}
+          ${f.pliki.length < MAKS_ZDJEC ? `<label class="hala-zlecenie-zdjecie ${w.wymagajZdjecia && !f.pliki.length && !juz.zdjecia ? 'brak' : ''}">${ikona('aparat')}${f.pliki.length ? 'Jeszcze jedno' : 'Dodaj zdjęcie'}
             <input type="file" accept="image/*" capture="environment" multiple data-zdjecie hidden></label>` : ''}</div>${f.dodaje ? '<p class="slaby" role="status">Dodaję zdjęcia…</p>' : ''}</div>` : ''}
       <label class="hala-zlecenie-pole"><span class="hala-zlecenie-etykieta">${zrobione ? pole(w.wymagajNotatki && !juz.notatka, 'Notatka') : 'Dlaczego nie da się tego zrobić?'}</span>
         <textarea data-pole rows="3" maxlength="2000" placeholder="${zrobione ? 'Co zrobione, co zauważone' : 'Kierownik zakładu to zobaczy'}">${esc(f.tekst)}</textarea></label>
@@ -513,7 +546,7 @@
       <p class="hala-zlecenie-blad" ${f.blad ? '' : 'hidden'}>${esc(f.blad || '')}</p>
       <div class="hala-zlecenie-akcje">
         <button type="button" data-akcja="anuluj-formularz">Anuluj</button>
-        <button type="button" class="${zrobione ? 'zielony' : 'czerwony'}" data-akcja="wyslij" ${brak.length || f.wysyla || f.dodaje ? 'disabled' : ''}>${zrobione ? 'Wyślij: zrobione' : 'Wyślij: nie mogę'}</button>
+        <button type="button" class="${zrobione ? 'zielony' : 'czerwony'}" data-akcja="wyslij" ${brak.length || f.wysyla || f.dodaje ? 'disabled' : ''}>${ikona('haczyk', 16)}${zrobione ? 'Wyślij: zrobione' : 'Wyślij: nie mogę'}</button>
       </div></div>`;
   }
 
@@ -537,23 +570,25 @@
   }
 
   /* Akcje karty zlecenia „do zrobienia” (bez checklisty). Audyt 2026-11-09: kierownik działu dostawał naraz 7 przycisków
-     (zdjęcie, notatka, Przekaż, Rozdziel, Biorę, Zrobione, Nie mogę), a pasek stanu wyglądał jak kolejne cztery. Teraz:
-       - jedna GŁÓWNA czynność wynikająca ze stanu i roli (nowe zlecenie dla zwykłej osoby — „Biorę”, przyjęte — „Zrobione”,
+     (zdjęcie, notatka, Przekaż, Rozdziel, Przyjmuję, Zrobione, Nie mogę), a pasek stanu wyglądał jak kolejne cztery. Teraz:
+       - jedna GŁÓWNA czynność wynikająca ze stanu i roli (nowe zlecenie dla zwykłej osoby — „Przyjmuję”, przyjęte — „Zrobione”,
          „do rozdzielenia” dla kierownika działu — „Przekaż”), obok niej tylko to, co wybiera się równie często;
+       K-H3-bis (właściciel 2026-12-07): przyjęcie na karcie zlecenia i checklisty to „Przyjmuję” (wraca słowo sprzed K-H3) — jak duże
+       „Przyjmuję zlecenia” na ekranie Moja zmiana; zdarzenie zlecenie.przyjete bez zmian.
        - reszta pod „Więcej”: kroki postępu (skan, zdjęcie, notatka) i rzadkie czynności. Żadna funkcja nie znika,
          uprawnienia (z.dzialania) bez zmian — przycisk dalej pojawia się tylko tam, gdzie serwer go przyjmie. */
   function akcjeKarty(z, s) {
     const przyc = (akcja, napis, klasa) => `<button type="button"${klasa ? ` class="${klasa}"` : ''} data-akcja="${akcja}">${napis}</button>`;
     const nowe = z.status === 'nowe' && !z.poCzasie;
     const doRozdzielenia = z.doKierownika && z.dzialania.przekaz && nowe;     // „Przekaż”/„Rozdziel” to dla niego następny krok
-    const biore = przyc('przyjmij', 'Biorę', doRozdzielenia ? '' : 'glowny'), zrobione = przyc('wykonane', 'Zrobione', nowe ? '' : 'zielony');
+    const biore = przyc('przyjmij', 'Przyjmuję', doRozdzielenia ? '' : 'glowny'), zrobione = przyc('wykonane', 'Zrobione', nowe ? '' : 'zielony');
     const nieMoge = przyc('nie-moge', 'Nie mogę');
     const przekaz = z.dzialania.przekaz ? przyc('przekaz', 'Przekaż', doRozdzielenia ? 'glowny' : '') : '';
     const rozdziel = z.dzialania.rozdziel ? przyc('rozdziel', 'Rozdziel') : '';
     const widoczne = doRozdzielenia ? [przekaz, rozdziel] : nowe ? [biore, zrobione, nieMoge] : [zrobione, nieMoge];
     const ukryte = [].concat(doRozdzielenia ? [biore, zrobione, nieMoge] : [przekaz, rozdziel],
       global.HalaSkaner && z.maszyny.length ? [przyc('postep-skan', `Skanuj ${z.maszyny.length > 1 ? 'maszyny' : 'maszynę'}`)] : [],
-      [`<label class="hala-przycisk-pliku">Dodaj zdjęcie<input type="file" accept="image/*" capture="environment" multiple data-postep-zdjecie hidden></label>`,
+      [`<label class="hala-przycisk-pliku">${ikona('aparat', 18)}Dodaj zdjęcie<input type="file" accept="image/*" capture="environment" multiple data-postep-zdjecie hidden></label>`,
        przyc('postep-notatka', 'Notatka')]).filter(Boolean);
     const otwarte = s.wiecej === z.id || (s.notatka && s.notatka.id === z.id);
     return `${s.notatka && s.notatka.id === z.id ? `<div class="hala-zlecenie-formularz">
@@ -562,8 +597,8 @@
           <div class="hala-zlecenie-akcje"><button type="button" data-akcja="postep-notatka-anuluj">Anuluj</button>
             <button type="button" class="glowny" data-akcja="postep-notatka-zapisz">Zapisz notatkę</button></div></div>` : ''}
         <div class="hala-zlecenie-akcje">${widoczne.join('')}
-          <button type="button" class="hala-wiecej" data-akcja="wiecej" aria-expanded="${otwarte}">Więcej${ikona(otwarte ? 'szewron-gora' : 'szewron-dol', 14, 'po')}</button></div>
-        ${otwarte ? `<div class="hala-zlecenie-wiecej-menu">${ukryte.join('')}</div>` : ''}`;
+          <button type="button" class="hala-wiecej" data-akcja="wiecej" aria-expanded="${!!otwarte}">Więcej${ikona(otwarte ? 'szewron-gora' : 'szewron-dol', 16, 'po')}</button></div>
+        ${otwarte ? `<div class="hala-zlecenie-wiecej-menu">${krokiStatusu(z.status)}${ukryte.join('')}</div>` : ''}`;
   }
 
   /* Wybór plików z aparatu / galerii (trzy pola: formularz, pozycja checklisty, krok postępu). Wołane z pola BEZPOŚREDNIO (podpięte po
@@ -586,7 +621,7 @@
           for (const p of pliki) ids.push((await dodajPlikZLimitem(hala, p)).id);
           await dopiszPostep(hala, art.dataset.id, { zdjecia: ids });
           s.info = `Dodano ${ids.length === 1 ? 'zdjęcie' : `${ids.length} zdjęcia`} — kierownik już je widzi`;
-        } catch (e) { s.info = (e && e.message) || 'Nie udało się dodać zdjęcia. Spróbuj jeszcze raz.'; }
+        } catch (e) { uwaga(s, (e && e.message) || 'Nie udało się dodać zdjęcia. Spróbuj jeszcze raz.'); }
         rysuj(el, hala, o);
       };
       s.lancuchPostepu = (s.lancuchPostepu || Promise.resolve()).then(praca, praca);
@@ -626,7 +661,6 @@
     const wiersz = (z, nr) => `
       <article class="hala-zlecenie status-${esc(z.status)} ${z.pilne ? 'pilne' : ''} ${z.poTerminie ? 'po-terminie' : ''} ${z.zalegle ? 'zalegle' : ''} ${z.wyslane ? 'wyslane' : ''}" data-id="${esc(z.id)}">
         <div class="hala-zlecenie-gora">${nr ? `<span class="hala-zlecenie-nr" aria-label="Kolejność ${nr}">${nr}</span>` : ''}<button type="button" class="hala-zlecenie-tytul" data-akcja="historia" title="Historia: kto, kiedy, notatki i zdjęcia">${esc(z.tytul)}</button><span class="slaby">${z.stale ? `<span title="Zlecenie stałe">${ikona('powtarzaj', 14)}</span>` : ''}${esc(z.numer)}</span></div>
-        ${krokiStatusu(z.status)}
         <div class="hala-zlecenie-szczegoly">
           <span class="znacznik ${KLASA_STATUSU[z.status] || 'uwaga'}">${esc(z.poCzasie ? 'Po czasie' : z.etykieta)}</span>
           ${z.pilne ? '<span class="znacznik alarm">Pilne</span>' : ''}
@@ -649,19 +683,23 @@
         <div class="hala-zlecenie-kiedy slaby">${esc(z.zlecil || 'Kierownik zakładu')} · ${esc(z.kiedy || '—')}${z.termin && !z.doZrobienia ? ` · termin ${esc(z.termin)}` : ''}</div>
         ${z.doZrobienia && z.przed ? `<div class="hala-zlecenie-termin" role="status">${ikona('klepsydra', 16)}Zrobisz od ${esc(z.odGodz)}${z.termin ? ` do ${esc(z.termin)}` : ''}</div>`
         : z.doZrobienia && z.pozycje.length ? (s.formularz && s.formularz.id === z.id ? formularz(s.formularz) : `<div class="hala-zlecenie-akcje">
-          ${z.doKierownika && z.dzialania.przekaz && z.status === 'nowe' && !z.poCzasie ? '<button type="button" class="glowny" data-akcja="przyjmij">Biorę</button>' : ''}
-          ${z.status === 'nowe' && !z.poCzasie && !(z.doKierownika && z.dzialania.przekaz) && opcje && opcje.przyjmijChecklisty && opcje.przyjmijChecklisty(z) ? '<button type="button" class="glowny" data-akcja="przyjmij">Przyjmuję zlecenia</button>' : ''}
+          ${z.doKierownika && z.dzialania.przekaz && z.status === 'nowe' && !z.poCzasie ? '<button type="button" class="glowny" data-akcja="przyjmij">Przyjmuję</button>' : ''}
+          ${z.status === 'nowe' && !z.poCzasie && !(z.doKierownika && z.dzialania.przekaz) && opcje && opcje.przyjmijChecklisty && opcje.przyjmijChecklisty(z) ? '<button type="button" class="glowny" data-akcja="przyjmij">Przyjmuję</button>' : ''}
           ${z.dzialania.przekaz ? '<button type="button" data-akcja="przekaz">Przekaż</button>' : ''}
           ${z.postepPozycji && z.postepPozycji.pelne ? '<button type="button" class="zielony" data-akcja="wykonane">Zrobione</button>' : ''}
           ${z.zamkniecieZmiany ? '<button type="button" class="glowny" data-akcja="zamknij-zmiane">Zamknij z tym, co jest</button>' : ''}
           <button type="button" data-akcja="nie-moge">Nie mogę</button></div>
-          ${z.doKierownika && z.dzialania.przekaz && z.status === 'nowe' ? '<p class="slaby hala-zlecenie-podpowiedz">Zrobisz ją sam („Biorę”) albo przekażesz jednej osobie — checklisty nie da się rozdzielić na kilka osób.</p>' : ''}`)
+          ${z.doKierownika && z.dzialania.przekaz && z.status === 'nowe' ? '<p class="slaby hala-zlecenie-podpowiedz">Zrobisz ją sam („Przyjmuję”) albo przekażesz jednej osobie — checklisty nie da się rozdzielić na kilka osób.</p>' : ''}`)
         : z.doZrobienia ? (s.formularz && s.formularz.id === z.id ? formularz(s.formularz) : akcjeKarty(z, s)) : z.rozdzielone ? `<div class="hala-zlecenie-akcje">${z.dzialania.rozdziel ? '<button type="button" data-akcja="rozdziel">Rozdziel</button>' : ''}</div>`
         : `${z.zdjeciaWykonania.length ? `<div class="hala-zlecenie-zdjecia">${miniatury(z.zdjeciaWykonania)}</div>` : ''}<div class="hala-zlecenie-kiedy slaby">Wysłane do kierownika</div>`}
       </article>`;
     // Zaległe osobno i z numerami 1, 2, 3… — kolejność roboty, a nie tylko kolor (jak „Zaległe dostawy” w GK Trasy).
-    const zal = lista.filter(z => z.zalegle), doZ = lista.filter(z => z.doZrobienia && !z.zalegle).sort((a, b) => (a.przed ? 1 : 0) - (b.przed ? 1 : 0)), wys = lista.filter(z => z.wyslane);
-    const roz = lista.filter(z => z.rozdzielone);              // D76: całość rozdzielona — postęp części, „Rozdziel” dokłada osoby
+    const { zal, doZ, roz, wys } = sekcjeListy(lista);
+    // K-H4: liczby na obu filtrach — bieżący z listy, drugi policzony tak samo (ten sam kontekst, tylko inne „moje”).
+    const listaFiltra = moje => wiersze(hala.obiekty('zlecenie'), kontekst(hala, Object.assign({}, opcje, { moje: moje ? ja : null,
+                                                                                               zostaw: s.formularz ? s.formularz.id : null })));
+    const ileNaFiltrze = opcje.tylko ? null : { wszystkie: ileKart(s.moje ? listaFiltra(false) : lista), moje: ileKart(s.moje ? lista : listaFiltra(true)) };
+    const liczbaFiltra = kod => ` <span class="hala-filtr-ile">${ileNaFiltrze[kod]}</span>`;
     // Pusty ekran mówi, co dalej (audyt 2026-11-09): nowe zlecenia pojawiają się same, a „Moje” da się przełączyć na całość.
     const pusto = s.moje ? 'Nie masz przypisanych zleceń. Dotknij „Wszystkie”, żeby zobaczyć zlecenia działu.'
       : 'Brak zleceń do zrobienia. Nowe pojawią się tu same.';
@@ -681,10 +719,10 @@
       ${narzedziaGory}
       ${opcje.tylko ? '' : `<div class="hala-zlecenia-naglowek"><h2>${esc(opcje.naglowek || 'Zlecenia od kierownika')}</h2>
         <div class="hala-zlecenia-filtr" role="group" aria-label="Które zlecenia">
-          <button type="button" data-filtr="wszystkie" aria-pressed="${!s.moje}">Wszystkie</button>
-          <button type="button" data-filtr="moje" aria-pressed="${s.moje}">Moje</button></div></div>`}
+          <button type="button" data-filtr="wszystkie" aria-pressed="${!s.moje}">Wszystkie${liczbaFiltra('wszystkie')}</button>
+          <button type="button" data-filtr="moje" aria-pressed="${s.moje}">Moje${liczbaFiltra('moje')}</button></div></div>`}
       ${zal.length ? `<h3 class="hala-zlecenia-zalegle">Zaległe — zrób najpierw <span class="hala-zlecenia-ile">${zal.length}</span></h3>
-        ${zal.map((z, i) => wiersz(z, i + 1)).join('')}${doZ.length ? '<h3>Pozostałe do zrobienia</h3>' : ''}` : ''}
+        ${zal.map((z, i) => wiersz(z, numerZaleglego(i, zal.length))).join('')}${doZ.length ? '<h3>Pozostałe do zrobienia</h3>' : ''}` : ''}
       ${doZ.map(z => wiersz(z)).join('') || (zal.length ? '' : `<p class="hala-zlecenia-pusto">${pusto}</p>`)}
       ${roz.length ? `<h3>Rozdzielone</h3>${roz.map(z => wiersz(z)).join('')}` : ''}
       ${wys.length ? `<h3>Czeka na kierownika</h3>${wys.map(z => wiersz(z)).join('')}` : ''}
@@ -693,6 +731,7 @@
           <span class="znacznik ${esc(g.klasa)}">${esc(g.status)}</span>${g.odpowiedz ? `<p class="hala-zlecenie-opis">${esc(g.odpowiedz)}</p>` : ''}</div>`).join('')}` : ''}
     </div>`;
     podepnijPolaPlikow(el, hala);
+    pilnujInfo(el, s);
     for (const img of el.querySelectorAll('img[data-plik]')) hala.adresPliku(img.dataset.plik).then(u => { img.src = u; }).catch(() => {});
     if (wPolu) { const p = el.querySelector(poleZFocusem); if (p) { p.focus(); p.setSelectionRange(p.value.length, p.value.length); } }
     if (!el.dataset.halaZlecenia) {
@@ -722,7 +761,7 @@
     if (b.dataset.filtr) { s.moje = b.dataset.filtr === 'moje'; return rysuj(el, hala, s.opcje || opcje); }
     const DZ = global.HalaDzialania;
     const o = s.opcje || opcje;
-    const info = t => { s.info = t; rysuj(el, hala, o); if (o.komunikat) o.komunikat(t); };
+    const info = (t, zostaje) => { if (zostaje) uwaga(s, t); else s.info = t; rysuj(el, hala, o); if (o.komunikat) o.komunikat(t); };
     if (b.dataset.gora && DZ) {
       if (b.dataset.gora === 'zglos') DZ.zglos(hala, { gotowe: info });
       if (b.dataset.gora === 'narzedzia') DZ.odlozNarzedzia(hala, { gotowe: info });
@@ -742,7 +781,7 @@
     try {
       if (b.dataset.akcja === 'historia' && DZ) return DZ.historia(hala, 'zlecenie', id);
       // Aplikacja może wymagać przyjęcia checklisty przed odhaczaniem (GK Produkcja: „Przyjmuję zadania”) — opcja zwraca tekst albo null.
-      if (b.dataset.akcja === 'pozycja' && o.najpierwPrzyjmij) { const t = o.najpierwPrzyjmij(hala.obiekt('zlecenie', id)); if (t) return info(t); }
+      if (b.dataset.akcja === 'pozycja' && o.najpierwPrzyjmij) { const t = o.najpierwPrzyjmij(hala.obiekt('zlecenie', id)); if (t) return info(t, true); }
       if (b.dataset.akcja.startsWith('pozycja')) return akcjaPozycji(b, el, hala, o, id);
       // D76: okna „Przekaż” i „Rozdziel” są wspólne z Panelem (dzialania.js).
       if (b.dataset.akcja === 'przekaz' && DZ) return DZ.przekaz(hala, id, { gotowe: info });
@@ -766,20 +805,21 @@
       if (b.dataset.akcja === 'postep-notatka-anuluj') { s.notatka = null; return rysuj(el, hala, o); }
       if (b.dataset.akcja === 'postep-notatka-zapisz' && s.notatka) {
         const t = s.notatka.tekst.trim();
-        if (!t) { s.info = 'Napisz notatkę albo dotknij „Anuluj”.'; return rysuj(el, hala, o); }
+        if (!t) { uwaga(s, 'Napisz notatkę albo dotknij „Anuluj”.'); return rysuj(el, hala, o); }
         await dopiszPostep(hala, id, { uwagi: t });
         s.notatka = null; s.info = 'Notatka zapisana — kierownik już ją widzi';
         return rysuj(el, hala, o);
       }
       if (b.dataset.akcja === 'postep-skan') {
         const z = wiersze([hala.obiekt('zlecenie', id)].filter(Boolean), kontekst(hala, Object.assign({}, o, { moje: null, zostaw: id })))[0] || {};
-        if (!global.HalaSkaner || !global.Hala) { s.info = 'Brak skanera. Odśwież aplikację.'; return rysuj(el, hala, o); }
+        if (!global.HalaSkaner || !global.Hala) { uwaga(s, 'Brak skanera. Odśwież aplikację.'); return rysuj(el, hala, o); }
         const nazwy = (z.maszyny || []).map(m => ((((hala.slowniki || {}).maszyny || {})[m] || {}).nazwa || m));
         const tekst = await global.HalaSkaner.skanuj({ tytul: `Zeskanuj QR: ${nazwy.join(', ')}`, podpowiedz: 'Naklejka z kodem na maszynie' });
         if (tekst === null || tekst === undefined) return;
         const w = skanMaszyny(tekst, z.maszyny, hala.slowniki, global.Hala.odczytajKod);
         if (w.kod) await dopiszPostep(hala, id, { skan: w.kod });
-        s.info = w.kod ? `Zeskanowano ${((((hala.slowniki || {}).maszyny || {})[w.kod] || {}).nazwa || w.kod)} — zapisane w zleceniu` : w.blad;
+        if (w.kod) s.info = `Zeskanowano ${((((hala.slowniki || {}).maszyny || {})[w.kod] || {}).nazwa || w.kod)} — zapisane w zleceniu`;
+        else uwaga(s, w.blad);
         return rysuj(el, hala, o);
       }
       if (b.dataset.akcja === 'skanuj' && s.formularz) {
@@ -838,7 +878,7 @@
       else {
         // Bez formularza (np. szybkie „Zrobione”): komunikat GK (toast aplikacji) i napis w karcie, nie alert() przeglądarki.
         const tekstBledu = (e && e.message) || 'Nie udało się zapisać. Spróbuj jeszcze raz.';
-        s.info = tekstBledu;
+        uwaga(s, tekstBledu);
         rysuj(el, hala, o);
         if (o.komunikat) o.komunikat(tekstBledu, 'blad');
       }
@@ -911,7 +951,7 @@
     const dluga = z.pozycje.length > 3 && !(opcje && opcje.tylko);
     const rozwinieta = !dluga || s.rozw.has(z.id) || !!otwarta;
     return `<div class="hala-checklista" aria-label="Checklista">
-      ${dluga ? `<button type="button" class="hala-checklista-naglowek hala-checklista-przelacz" data-akcja="checklista-przelacz" aria-expanded="${rozwinieta}">${ikona('lista', 16)}Checklista: <b>${p.gotowe} z ${p.wszystkie}</b>${ikona(rozwinieta ? 'szewron-gora' : 'szewron-dol', 14, 'po')}</button>`
+      ${dluga ? `<button type="button" class="hala-checklista-naglowek hala-checklista-przelacz" data-akcja="checklista-przelacz" aria-expanded="${rozwinieta}">${ikona('lista', 16)}Checklista: <b>${p.gotowe} z ${p.wszystkie}</b>${ikona(rozwinieta ? 'szewron-gora' : 'szewron-dol', 16, 'po')}</button>`
         : `<div class="hala-checklista-naglowek">${ikona('lista', 16)}Checklista: <b>${p.gotowe} z ${p.wszystkie}</b></div>`}
       ${!rozwinieta ? '' : z.pozycje.map(q => `<button type="button" class="hala-pozycja stan-${esc(q.stan)}" data-akcja="pozycja" data-pozycja="${esc(q.id)}" aria-expanded="${!!(otwarta && otwarta.pozycja === q.id)}" ${z.doZrobienia && !z.przed && q.stan !== 'przed' ? '' : 'disabled'}>
           <span class="hala-pozycja-znak" aria-hidden="true">${znakHtml(ZNAK_POZYCJI[q.stan], 16)}</span>
@@ -973,7 +1013,7 @@
                  : `<button type="button" class="hala-zlecenie-zdjecie brak" data-akcja="pozycja-skan">${ikona('skan', 16)}Zeskanuj QR${q.maszyna ? `: ${esc(nazwaM(q.maszyna))}` : ''}</button>`}</div>` : ''}
       <div class="hala-zlecenie-pole"><span class="hala-zlecenie-etykieta">${pole(w.wymagajZdjecia && !f.pliki.length, 'Zdjęcie')}</span>
         <div class="hala-zlecenie-miniatury">${f.pliki.map((p, i) => `<span class="hala-zlecenie-miniatura"><img src="${esc(p.url)}" alt="Zdjęcie ${i + 1}"></span>`).join('')}
-          ${f.pliki.length < MAKS_ZDJEC ? `<label class="hala-zlecenie-zdjecie ${w.wymagajZdjecia && !f.pliki.length ? 'brak' : ''}">${ikona('aparat')}${f.pliki.length ? 'Jeszcze jedno' : 'Zrób zdjęcie'}
+          ${f.pliki.length < MAKS_ZDJEC ? `<label class="hala-zlecenie-zdjecie ${w.wymagajZdjecia && !f.pliki.length ? 'brak' : ''}">${ikona('aparat')}${f.pliki.length ? 'Jeszcze jedno' : 'Dodaj zdjęcie'}
             <input type="file" accept="image/*" capture="environment" multiple data-pozycja-zdjecie hidden></label>` : ''}</div>${f.dodaje ? '<p class="slaby" role="status">Dodaję zdjęcia…</p>' : ''}</div>
       <label class="hala-zlecenie-pole"><span class="hala-zlecenie-etykieta">${pole(w.wymagajNotatki, 'Notatka')} <span class="slaby">— przy „Pomiń” to powód</span></span>
         <textarea data-pozycja-pole rows="2" maxlength="1000" placeholder="Co zrobione, co zauważone">${esc(f.tekst)}</textarea></label>
@@ -1007,7 +1047,7 @@
     return true;
   }
 
-  /* Etap 6c: czynność odwracalna (Biorę, Zrobione) z paskiem „Cofnij” (dzialania.js); bez dzialania.js — zwykły zapis. */
+  /* Etap 6c: czynność odwracalna (Przyjmuję, Zrobione) z paskiem „Cofnij” (dzialania.js); bez dzialania.js — zwykły zapis. */
   function zCofnieciem(hala, typ, id, dane, o) {
     const DZ = global.HalaDzialania;
     if (!DZ || !DZ.zapiszZCofnieciem) return hala.zapisz(typ, id, dane);
@@ -1322,7 +1362,7 @@
     return `Zlecenie wróciło od kierownika: ${tytul}` + (o.uwagi ? ` — ${o.uwagi}` : '');
   }
 
-  const HalaZlecenia = { etykietaStatusu, maszynyZlecenia, juzZrobione, wymaganiaZ, zaliczSkan, dopiszPostep, wiersze, wierszeDla, przepadlo, poCzasieDoZrobienia, widoczneDla, krokiStatusu, otworzFormularz, mojeZgloszenia,
+  const HalaZlecenia = { numerZaleglego, ileKart, pilnujInfo, etykietaStatusu, maszynyZlecenia, juzZrobione, wymaganiaZ, zaliczSkan, dopiszPostep, wiersze, wierszeDla, przepadlo, poCzasieDoZrobienia, widoczneDla, krokiStatusu, otworzFormularz, mojeZgloszenia,
                          brakuje, tekstBraku, skanMaszyny, doZrobienia, zalegle, rysujZalegle, rysuj, sledz, formularz, opisPowiadomienia,
                          pozycjeWiersza, odhaczPozycje, zakonczJesliGotowe, otworzPozycje, doZamkniecia, zapytajOZamknieciu, pilnujZamkniecia, odlozZamkniecie: odloz, odlozoneZamkniecie: odlozoneTeraz, daneRozdzialu, rozdzialWiersza, mozeOdlozycNarzedzia, akcjeKarty, LIMIT_ZDJECIA };
   global.HalaZlecenia = HalaZlecenia;

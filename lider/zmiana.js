@@ -16,6 +16,11 @@
   const IKONY_NAZWY = { proba: 'proba', bhp: 'ratunek', obsada: 'konta', przekazanie: 'zlecenia' };
   const IKONY = { obchod: 'skan', zadanie: 'haczyk' };
   const ikonaTypu = typ => (window.GKIkony ? window.GKIkony.html(IKONY_NAZWY[typ] || IKONY[typ] || 'haczyk', 20) : '');
+  /* K-H11 (wybór właściciela 2026-12-07): zwykła pozycja „odhacz” miała z lewej haczyk, zanim ktokolwiek ją zrobił — wyglądała na gotową.
+     Teraz ma pusty kwadracik, a haczyk pojawia się w nim dopiero po zrobieniu. Kwadracik rysuje CSS (.kwadracik w lider.css), bo w
+     gk-ikony.js nie ma pustego kwadratu; rodzaje z własną ikoną (obchód, próba, BHP, obsada) zostają przy niej. */
+  const ikonaPozycji = w => (IKONY_NAZWY[w.typ] || w.typ === 'obchod') ? ikonaTypu(w.typ)
+    : `<span class="kwadracik">${w.stan === 'wykonana' ? L.ik('haczyk', 14) : ''}</span>`;
   const OPIS_STANU = { wykonana: 'Zrobione', pominieta: 'Pominięte', opozniona: 'Po terminie', bliska: 'Wkrótce', czeka: '', przed: 'Później' };
 
   // ------------------------------------------------------------ zapisy checklisty
@@ -229,10 +234,10 @@
 
   const wierszHtml = w => `<li class="pozycja stan-${esc(w.stan)}" data-pozycja="${esc(w.id)}" role="button" tabindex="0">
           <span class="czas">${esc(w.godz)}</span>
-          <span class="ikona-typu" aria-hidden="true">${ikonaTypu(w.typ)}</span>
+          <span class="ikona-typu" aria-hidden="true">${ikonaPozycji(w)}</span>
           <span class="tresc">${esc(w.nazwa)}${w.zwrot !== null && w.zwrot !== undefined ? `<span class="pozycja-zwrot">${window.GKIkony ? window.GKIkony.html('powtarzaj', 14) + ' ' : ''}Wróciła od kierownika${w.zwrot ? `: ${esc(w.zwrot)}` : ''}</span>` : ''}${w.wymaga_qr ? ' <span class="slaby">QR</span>' : ''}${
             w.maszyny && w.maszyny.length > 1 && w.wymaga_qr ? ` <span class="slaby">${L.ik('skan', 14)}${w.maszyny.filter(m => (w.skany || []).includes(m)).length}/${w.maszyny.length}</span>` : ''}</span>
-          <span class="stan">${w.stan === 'wykonana' ? `${L.ik('haczyk', 18)}<span class="tylko-czytnik">Zrobione</span>` : w.stan === 'przed' ? `${L.ik('klepsydra', 14)}od ${esc(w.odGodz)}` : esc(OPIS_STANU[w.stan])}${w.poTerminie ? ' <span class="slaby">późno</span>' : ''}</span>
+          <span class="stan">${w.poTerminie ? '<span class="znacznik neutral">późno</span> ' : ''}${w.stan === 'wykonana' ? `${L.ik('haczyk', 18)}<span class="tylko-czytnik">Zrobione</span>` : w.stan === 'przed' ? `${L.ik('klepsydra', 14)}od ${esc(w.odGodz)}` : esc(OPIS_STANU[w.stan])}</span>
         </li>`;
 
   function rysujZmiane(el) {
@@ -255,11 +260,12 @@
       return;
     }
     if (!pozycje.length) {
+      // Magazyn (bez linii): zmiana stoi już w nagłówku jako jedyny wiersz — karta jej nie powtarza. Ikona zakładki trzyma się słowa „Zapisane”.
       el.innerHTML = `${przekazanie}
         <article class="karta otwarcie">
           <h2>${esc(nazwaMiejsca)}</h2>
-          <p>${esc(k.zmiana.nazwa)} ${esc(W.godzina(k.zmiana.od))}–${esc(W.godzina(k.zmiana.do))}</p>
-          <p class="slaby">Na tę zmianę nie ma checklisty. Kierownik zakładu układa ją w Panelu → Zlecenia → ${window.GKIkony ? window.GKIkony.html('zapisane', 16) + ' ' : ''}Zapisane → „+ Nowe” → „Checklista”
+          ${mag ? '' : `<p>${esc(k.zmiana.nazwa)} ${esc(W.godzina(k.zmiana.od))}–${esc(W.godzina(k.zmiana.do))}</p>`}
+          <p class="slaby">Na tę zmianę nie ma checklisty. Kierownik zakładu układa ją w Panelu → Zlecenia → <span class="razem">${window.GKIkony ? window.GKIkony.html('zapisane', 16) + ' ' : ''}Zapisane</span> → „+ Nowe” → „Checklista”
             (${esc(opisDzialuListy(hala.pracownik))}) — pojawi się tu sama na początku zmiany.</p>
         </article>
         ${przyciskiZmiany([])}

@@ -183,15 +183,15 @@
         <h2>Alerty jakości</h2>
         <ul class="lista">${alerty.map(a => `<li class="wiersz ${a.potwierdzony || !a.aktywny ? '' : 'pilne'}" data-alert="${esc(a.id)}">
             <span class="czas">${esc(W.dataKrotka(a.czas))}</span>
-            <span class="tresc"><b>${esc(a.tytul)}</b> <span class="slaby">${esc(a.numer)}</span></span>
+            <span class="tresc"><b>${esc(a.tytul)}</b> <span class="slaby razem">${esc(a.numer)}</span></span>
             <span class="znacznik ${a.potwierdzony ? 'ok' : a.aktywny ? 'alarm' : 'neutral'}">${a.potwierdzony ? 'Potwierdzony' : a.aktywny ? 'Do potwierdzenia' : a.wygasl ? 'Nieważny' : 'Wycofany'}</span></li>`).join('')
-          || '<li class="pusto ok">Brak aktywnych alertów dla linii. Nowy alert zasłoni ekran do potwierdzenia.</li>'}</ul>
+          || '<li class="pusto">Brak aktywnych alertów dla linii. Nowy alert zasłoni ekran do potwierdzenia.</li>'}</ul>
         <h2>Reklamacje klientów</h2>
         <ul class="lista">${rekl.map(r => `<li class="wiersz ${r.przeczytana ? '' : 'pilne'}" data-reklamacja="${esc(r.id)}">
             <span class="czas">${esc(W.dataKrotka(r.czas))}</span>
             <span class="tresc"><b>${esc(r.numer)}</b> ${esc(r.wyrob)} <span class="slaby">${esc(r.opis.slice(0, 80))}</span></span>
             <span class="znacznik ${r.przeczytana ? 'neutral' : 'uwaga'}">${r.przeczytana ? (r.otwarta ? 'Otwarta' : 'Zamknięta') : 'Nowa'}</span></li>`).join('')
-          || '<li class="pusto ok">Brak reklamacji dla linii. Rejestruje je Kontrola Jakości.</li>'}</ul>
+          || '<li class="pusto">Brak reklamacji dla linii. Rejestruje je Kontrola Jakości.</li>'}</ul>
         <h2>Moje próby</h2>
         <ul class="lista">${moje.map(wierszProby).join('') || '<li class="pusto">Brak prób. Dodaj pierwszą przyciskiem „+ Próba”.</li>'}</ul>
         <h2>Zgłoszenia BHP — otwarte</h2>
@@ -199,7 +199,7 @@
             <span class="czas">${esc(W.godzina((b.dane || {}).czas_zgloszenia || b.utworzono))}</span>
             <span class="tresc"><b>${esc(b.numer || '—')}</b> ${esc(rodzajeBhp[(b.dane || {}).rodzaj] || '')} <span class="slaby">${esc(((b.dane || {}).opis || '').slice(0, 80))}</span></span>
             <button type="button" class="maly" data-zamknij-bhp="${esc(b.id)}">Zamknij</button></li>`).join('')
-          || '<li class="pusto ok">Brak otwartych zgłoszeń BHP. Nowe dodasz przyciskiem „+ Zgłoszenie BHP”.</li>'}</ul>`;
+          || '<li class="pusto">Brak otwartych zgłoszeń BHP. Nowe dodasz przyciskiem „+ Zgłoszenie BHP”.</li>'}</ul>`;
     },
   };
 

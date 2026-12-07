@@ -8,6 +8,10 @@
    wierszu. Celowo NIE klasyczny wykres z dwiema osiami — dwie skale na jednym
    polu łatwo źle odczytać. Kreska „80 %” oddziela wady, które dają większość braków.
 
+   K-H16 (wybór właściciela 2026-12-07): filtry w dwóch rzędach zamiast czterech — okres i źródło w jednym przesuwanym rzędzie
+   (.filtry-rzad), trzy listy „Linia”, „Stanowisko”, „Wyrób” w jednym rzędzie (pierwsza pozycja listy = bez zawężenia), liczby dwa na dwa.
+   Klucz pamięci filtrów i jego pola bez zmian.
+
    Liczy telefon z prób trzymanych w pamięci (ostatnie 30 dni — `dni` w Hala.utworz).
    Dłuższe okresy wymagałyby rozszerzenia serwerowego (KONTRAKT §7.1).          */
 
@@ -23,6 +27,9 @@
   let filtry = { okres: '7', zrodlo: '', linia: '', stanowisko: '', wyrob: '' };
   try { Object.assign(filtry, JSON.parse(localStorage.getItem(PAMIEC) || '{}')); } catch (e) { /* bez pamięci */ }
   const zapamietaj = () => { try { localStorage.setItem(PAMIEC, JSON.stringify(filtry)); } catch (e) { /* bez pamięci */ } };
+  // K-H16: okres i źródło stoją w jednym przesuwanym rzędzie. Ekran rysuje się od nowa po każdym wyborze i po zdarzeniach z hali, więc
+  // położenie rzędu trzymamy tutaj (tylko w pamięci karty) — inaczej rząd wracałby na początek, a dotknięty „Lider” znikał spod palca.
+  let przesuniecie = null;
 
   KJ.ekran('pareto', {
     zakladka: 'wiecej',
@@ -42,17 +49,20 @@
       const opcje = (lista, wybrana) => lista.map(([k, n]) => `<option value="${esc(k)}" ${wybrana === k ? 'selected' : ''}>${esc(n)}</option>`).join('');
       let granica = false;
       el.innerHTML = `
-        <h1>Pareto wad</h1>
+        <a class="wstecz" href="#wiecej">${KJ.ik('szewron-lewo', 18)}Więcej</a><h1>Pareto wad</h1>
         <form class="filtry" id="f-pareto">
-          <div class="wybor" role="group" aria-label="Okres">${OKRESY.map(([k, n]) => `<button type="button" data-okres="${k}" aria-pressed="${filtry.okres === k}">${n}</button>`).join('')}</div>
-          <div class="wybor" role="group" aria-label="Źródło">${ZRODLA.map(([k, n]) => `<button type="button" data-zrodlo="${k}" aria-pressed="${filtry.zrodlo === k}">${n}</button>`).join('')}</div>
+          <div class="filtry-rzad">
+            <div class="wybor" role="group" aria-label="Okres">${OKRESY.map(([k, n]) => `<button type="button" data-okres="${k}" aria-pressed="${filtry.okres === k}">${n}</button>`).join('')}</div>
+            <span class="filtry-kreska" aria-hidden="true"></span>
+            <div class="wybor" role="group" aria-label="Źródło">${ZRODLA.map(([k, n]) => `<button type="button" data-zrodlo="${k}" aria-pressed="${filtry.zrodlo === k}">${n}</button>`).join('')}</div>
+          </div>
           <div class="filtry-listy">
-            <select name="linia" aria-label="Linia" ${W.linie(hala.slowniki).length > 1 ? '' : 'hidden'}><option value="">Wszystkie linie</option>${opcje(W.linie(hala.slowniki).map(l => [l.kod, l.nazwa]), filtry.linia)}</select>
-            <select name="stanowisko" aria-label="Stanowisko" ${stanowiska.length ? '' : 'hidden'}><option value="">Wszystkie stanowiska</option>${opcje(stanowiska.map(([k, s]) => [k, s.nazwa]), filtry.stanowisko)}</select>
-            <select name="wyrob" aria-label="Wyrób"><option value="">Wszystkie wyroby</option>${opcje(Object.entries(hala.slowniki.wyroby || {}).map(([k, w]) => [k, `${k} · ${w.nazwa}`]), filtry.wyrob)}</select>
+            <select name="linia" aria-label="Linia" ${W.linie(hala.slowniki).length > 1 ? '' : 'hidden'}><option value="">Linia</option>${opcje(W.linie(hala.slowniki).map(l => [l.kod, l.nazwa]), filtry.linia)}</select>
+            <select name="stanowisko" aria-label="Stanowisko" ${stanowiska.length ? '' : 'hidden'}><option value="">Stanowisko</option>${opcje(stanowiska.map(([k, s]) => [k, s.nazwa]), filtry.stanowisko)}</select>
+            <select name="wyrob" aria-label="Wyrób"><option value="">Wyrób</option>${opcje(Object.entries(hala.slowniki.wyroby || {}).map(([k, w]) => [k, `${k} · ${w.nazwa}`]), filtry.wyrob)}</select>
           </div>
         </form>
-        <div class="kafle-liczb">
+        <div class="kafle-liczb dwa-na-dwa">
           <div><span>Próby</span><b>${wynik.liczbaProb}</b></div>
           <div><span>Sprawdzone</span><b>${wynik.sprawdzone}</b></div>
           <div><span>Braki</span><b>${wynik.braki}</b>${wynik.procBrakow !== null ? `<small>${String(wynik.procBrakow).replace('.', ',')} %</small>` : ''}</div>
@@ -79,6 +89,14 @@
       // zakładu i administrator (kierownik KJ pasek nie dostaje: HalaEksport.dlaRol zwraca pustą listę).
       window.HalaEksport.rysuj(el.querySelector('#eksport-csv'), hala, { rodzaje: ['proby', 'partie'], komunikat: (t, r) => KJ.komunikat(t, r) });
       const form = el.querySelector('#f-pareto');
+      // Pierwsze wejście z zapamiętanym źródłem innym niż domyślne: rząd przesuwa się do wybranego przycisku, żeby czynny filtr nie był schowany za krawędzią.
+      const rzad = form.querySelector('.filtry-rzad');
+      if (przesuniecie === null) {
+        const wybrane = filtry.zrodlo ? rzad.querySelector('[data-zrodlo][aria-pressed="true"]') : null;
+        przesuniecie = wybrane ? Math.max(0, wybrane.getBoundingClientRect().right - rzad.getBoundingClientRect().left + rzad.scrollLeft + 36 - rzad.clientWidth) : 0;
+      }
+      rzad.scrollLeft = przesuniecie;
+      rzad.addEventListener('scroll', () => { przesuniecie = rzad.scrollLeft; }, { passive: true });
       form.addEventListener('change', () => {
         const d = new FormData(form);
         const nowaLinia = String(d.get('linia') || '');

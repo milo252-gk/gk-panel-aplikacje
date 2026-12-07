@@ -162,7 +162,7 @@
           <section class="grupa"><h2>Zdjęcia wad</h2><div class="zdjecia" id="p-zdjecia"></div></section>
           <!-- UI etap 3: zlecenie i wyrób rzadko wpisywane na hali — zwinięte pod „Więcej”, żeby formularz był krótki;
                otwarte, gdy brudnopis już coś w nich ma. -->
-          <details class="grupa wiecej-proby" ${W.wiecejProbyOtwarte(f) ? 'open' : ''}><summary>Więcej <span class="slaby">(zlecenie produkcyjne, wyrób — opcjonalnie)</span></summary>
+          <details class="grupa wiecej-proby" ${W.wiecejProbyOtwarte(f) ? 'open' : ''}><summary><span>Więcej <span class="slaby">(zlecenie produkcyjne, wyrób — opcjonalnie)</span></span></summary>
             <label for="p-zlecenie">Zlecenie produkcyjne / partia</label>
             <div class="z-przyciskiem"><input id="p-zlecenie" name="zlecenie" value="${esc(f.zlecenie)}" placeholder="Numer z przewodnika" aria-label="Numer zlecenia produkcyjnego">
               <button type="button" id="skanuj-zlecenie" aria-label="Skanuj numer zlecenia produkcyjnego">Skanuj</button></div>
@@ -271,7 +271,7 @@
     const box = el.querySelector('#p-zdjecia');
     if (!box) return;
     box.innerHTML = KJ.miniatury(f.zdjecia, true) + (f.zdjecia.length < W.MAKS_ZDJEC
-      ? '<button type="button" class="zrob-zdjecie" data-akcja="zdjecie-wady"><span class="ikona" aria-hidden="true">' + (window.GKIkony ? GKIkony.html('aparat', 28) : '') + '</span>Dodaj</button>'
+      ? '<button type="button" class="hala-dodaj-zdjecie" data-akcja="zdjecie-wady"><span class="hala-ikona" aria-hidden="true">' + (window.GKIkony ? GKIkony.html('aparat', 20) : '') + '</span>Dodaj zdjęcie</button>'   // K-H1: wspólny przycisk (hala.css)
       : `<p class="slaby">Najwyżej ${W.MAKS_ZDJEC} zdjęć.</p>`);
     KJ.wypelnijZdjecia(box);
   }
@@ -281,7 +281,7 @@
     if (!box) return;
     box.innerHTML = f.zdjecie_zlecenia
       ? `<div class="zdjecia" data-zdjecie-zlecenia>${KJ.miniatury([f.zdjecie_zlecenia], true)}</div>`
-      : '<button type="button" data-akcja="zdjecie-zlecenia">' + (window.GKIkony ? '<span class="ik">' + GKIkony.html('aparat', 18) + '</span>' : '') + 'Zdjęcie przewodnika</button>';
+      : '<button type="button" class="hala-dodaj-zdjecie" data-akcja="zdjecie-zlecenia"><span class="hala-ikona" aria-hidden="true">' + (window.GKIkony ? GKIkony.html('aparat', 20) : '') + '</span>Dodaj zdjęcie przewodnika</button>';
     KJ.wypelnijZdjecia(box);
   }
 
@@ -458,8 +458,8 @@
     rysuj(el) {
       const lista = W.listaPartii({ partie: hala.obiekty('partia'), slowniki: hala.slowniki });
       const aktywne = lista.filter(p => p.aktywna), zwolnione = lista.filter(p => !p.aktywna);
-      el.innerHTML = `<h1>Partie brakowe</h1>
-        <div class="lista">${aktywne.map(kartaPartii).join('') || '<p class="pusto ok">Brak partii brakowych. Pojawi się tu, gdy braki w próbie przekroczą próg.</p>'}</div>
+      el.innerHTML = `<a class="wstecz" href="#wiecej">${KJ.ik('szewron-lewo', 18)}Więcej</a><h1>Partie brakowe</h1>
+        <div class="lista">${aktywne.map(kartaPartii).join('') || '<p class="pusto">Brak partii brakowych. Pojawi się tu, gdy braki w próbie przekroczą próg.</p>'}</div>
         ${zwolnione.length ? `<details class="archiwum"><summary>Zwolnione (${zwolnione.length})</summary><div class="lista">${zwolnione.map(kartaPartii).join('')}</div></details>` : ''}`;
     },
   });

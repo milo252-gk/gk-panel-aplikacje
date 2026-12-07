@@ -158,6 +158,11 @@
   function ekranOdrzucone(opcje) {
     const { dokument, pobierz } = srodowisko(opcje);
     const hala = opcje.hala;
+    // W22 (2026-12-06): gdy zapisy czekają w kolejce, pusty ekran nie pisze „Wszystko wysłane” (Hala.pusteNieWyslane); opcje.kolejka = () => stan kolejki.
+    const pusto = () => {
+      const p = global.Hala && global.Hala.pusteNieWyslane ? global.Hala.pusteNieWyslane(opcje.kolejka ? opcje.kolejka() : null) : { klasa: 'pusto ok', tekst: 'Wszystko wysłane' };
+      return `<p class="${p.klasa}">${esc(p.tekst)}</p>`;
+    };
     const def = {
       zakladka: 'wiecej',
       async rysuj(el) {
@@ -171,7 +176,7 @@
           <p class="blad">${esc(o.powod)}</p>
           <details><summary>Co było w zapisie</summary><pre>${esc(JSON.stringify(o.zd.dane, null, 1))}</pre></details>
           ${global.HalaKolejkaUI.przyciskPonow(o.id)} <button type="button" data-usun-odrzucone="${esc(o.id)}">Usuń z listy</button>
-        </article>`).join('') + global.HalaKolejkaUI.zdjeciaHtml(zdjecia)) || '<p class="pusto ok">Wszystko wysłane</p>';
+        </article>`).join('') + global.HalaKolejkaUI.zdjeciaHtml(zdjecia)) || pusto();
       },
       odswiez() { /* lista czyta IndexedDB — przerysowanie na każde zdarzenie migałoby; po akcji pokazEkran() */ },
     };
@@ -218,7 +223,8 @@
       /* „Nie wysłane” nie przerysowuje się przy każdym zdarzeniu (czyta IndexedDB) — ale nowe odrzucenie, „Spróbuj ponownie” z innego
          miejsca albo opróżniona kolejka zmieniają listę: true = zmieniła się liczba odrzuconych, aplikacja czyta listę od nowa. */
       ustawKolejke(k) {
-        const zmiana = (k.odrzucone || 0) !== (kolejka.odrzucone || 0) || (k.plikiOdrzucone || 0) !== (kolejka.plikiOdrzucone || 0);
+        const zmiana = (k.odrzucone || 0) !== (kolejka.odrzucone || 0) || (k.plikiOdrzucone || 0) !== (kolejka.plikiOdrzucone || 0)
+          || (k.moje || 0) !== (kolejka.moje || 0) || (k.pliki || 0) !== (kolejka.pliki || 0);   // W22: pusty ekran „Nie wysłane” podaje liczbę czekających
         kolejka = k; rysuj();
         return zmiana;
       },

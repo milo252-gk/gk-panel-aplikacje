@@ -17,9 +17,9 @@
       const lista = W.listaReklamacji({ reklamacje: hala.obiekty('reklamacja'), slowniki: hala.slowniki, pracownicy: hala.pracownicy });
       const otwarte = lista.filter(r => r.otwarta), zamkniete = lista.filter(r => !r.otwarta);
       el.innerHTML = `
-        <div class="tytul-ekranu"><h1>Reklamacje</h1>
+        <a class="wstecz z-wiecej" href="#wiecej">${KJ.ik('szewron-lewo', 18)}Więcej</a><div class="tytul-ekranu"><h1>Reklamacje</h1>
           ${KJ.mozna('reklamacja.zarejestrowana') ? '<a class="przycisk glowny" href="#reklamacja-nowa">+ Nowa reklamacja</a>' : ''}</div>
-        <div class="lista">${otwarte.map(karta).join('') || `<p class="pusto ok">Brak otwartych reklamacji.${KJ.mozna('reklamacja.zarejestrowana') ? ' Zarejestruj nową przyciskiem „+ Nowa reklamacja”.' : ''}</p>`}</div>
+        <div class="lista">${otwarte.map(karta).join('') || `<p class="pusto">Brak otwartych reklamacji.${KJ.mozna('reklamacja.zarejestrowana') ? ' Zarejestruj nową przyciskiem „+ Nowa reklamacja”.' : ''}</p>`}</div>
         ${zamkniete.length ? `<details class="archiwum"><summary>Zamknięte (${zamkniete.length})</summary><div class="lista">${zamkniete.map(karta).join('')}</div></details>` : ''}`;
     },
   });
@@ -160,7 +160,7 @@
     const box = el.querySelector('#r-zdjecia');
     if (!box) return;
     box.innerHTML = KJ.miniatury(f.zdjecia, true) + (f.zdjecia.length < W.MAKS_ZDJEC
-      ? '<button type="button" class="zrob-zdjecie" data-akcja="zdjecie"><span class="ikona" aria-hidden="true">' + (window.GKIkony ? GKIkony.html('aparat', 28) : '') + '</span>Zdjęcie wady</button>'
+      ? '<button type="button" class="hala-dodaj-zdjecie" data-akcja="zdjecie"><span class="hala-ikona" aria-hidden="true">' + (window.GKIkony ? GKIkony.html('aparat', 20) : '') + '</span>Dodaj zdjęcie</button>'   // K-H1: wspólny przycisk (hala.css)
       : `<p class="slaby">Najwyżej ${W.MAKS_ZDJEC} zdjęć.</p>`);
     KJ.wypelnijZdjecia(box);
   }

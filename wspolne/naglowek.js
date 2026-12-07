@@ -5,7 +5,7 @@
 
    „Szukaj” przeszukuje tylko to, co aplikacja już ma i pokazuje tej roli — pozycje budują te same listy co ekrany (zlecenia
    działu, awarie linii…), nic nie idzie do serwera, więc nie ma nowych uprawnień. Okno wygląda jak „Szukaj” w Panelu (hala.css).
-   Dzwonek pokazuje, czy przeglądarka wpuszcza dźwięk (to samo co baner „Dźwięk wyłączony — włącz”); dotknięcie włącza i gra próbkę. */
+   Dzwonek pokazuje, czy dźwięk działa (R-5, 2026-12-07: zamiast baneru „Dźwięk wyłączony”); dotknięcie włącza i gra próbkę. */
 (function (global) {
   'use strict';
 
@@ -43,10 +43,12 @@
           return;
         }
         let grupa = '';
+        // Przegląd graficzny 2026-12-06 (W19): numer (AW-2026-0009, ZL-…) jest jednym kawałkiem — w wąskim wyniku łamał się w pół na łączniku.
+        const zNumerami = t => esc(t).replace(/[A-ZŁ]{1,4}-\d[\d-]*/g, m => `<span class="szukaj-numer">${m}</span>`);
         lista.innerHTML = wyniki.map((w, i) => {
           const naglowek = w.grupa !== grupa ? `<h3 class="szukaj-grupa">${esc(w.grupa)}</h3>` : '';
           grupa = w.grupa;
-          return `${naglowek}<button type="button" class="szukaj-wynik" data-n="${i}"><span class="szukaj-tekst"><b>${esc(w.tytul)}</b>${w.opis ? `<span class="slaby">${esc(w.opis)}</span>` : ''}</span>${w.znacznik ? `<span class="znacznik neutral">${esc(w.znacznik)}</span>` : ''}</button>`;
+          return `${naglowek}<button type="button" class="szukaj-wynik" data-n="${i}"><span class="szukaj-tekst"><b title="${esc(w.tytul)}">${zNumerami(w.tytul)}</b>${w.opis ? `<span class="slaby">${zNumerami(w.opis)}</span>` : ''}</span>${w.znacznik ? `<span class="znacznik neutral">${esc(w.znacznik)}</span>` : ''}</button>`;
         }).join('');
       },
       wybierz(b) { const w = b && wyniki[+b.dataset.n]; if (w) w.otworz(); return !!w; },
@@ -84,16 +86,25 @@
 
   const ik = (nazwa, rozmiar) => (global.GKIkony ? `<span class="ik" aria-hidden="true">${global.GKIkony.html(nazwa, rozmiar)}</span>` : '');
 
-  /* Dzwonek: ikona `alerty`; gdy przeglądarka trzyma dźwięk (stan AudioContext ≠ running) — ten sam dzwonek w pomarańczowej
-     ramce (klasa `czeka`, hala.css), dokładnie jak w Panelu (właściciel 2026-11-27, P6: ten sam stan — ten sam wygląd). */
+  /* Stan dzwonka (R-5, decyzja właściciela 2026-12-07 — zamiast baneru „Dźwięk wyłączony”): 'dzwoni', gdy dźwięk działa
+     (AudioContext „running”), inaczej 'cicho' — przed pierwszym dotknięciem ekranu dzwonek wygląda jak wyłączony i sam zmienia się
+     na dzwoniący, gdy przeglądarka wpuści dźwięk. Czysta funkcja (testy: reduktor-testy.js). wlaczony = ustawienie aplikacji
+     (Lider, UR i KJ go nie mają — D55: wszyscy słyszą awarie — więc u nich zawsze true). */
+  function stanDzwonka(wlaczony, stanAudio) {
+    return wlaczony !== false && stanAudio === 'running' ? 'dzwoni' : 'cicho';
+  }
+
+  /* Dzwonek Lidera, UR i KJ: zwykły dzwonek (`alerty`) przed pierwszym dotknięciem, dzwoniący (`dzwonek-dzwoni`), gdy dźwięk działa.
+     Dotknięcie odblokowuje dźwięk i gra próbkę „pilne” (wyłączania tu nie ma — D55; wyłącza się go tylko w Panelu). */
   function dzwonek(hala, przycisk) {
     const GD = () => global.GKDzwieki;
     const rysuj = () => {
       const a = GD() && GD().kontekst ? GD().kontekst() : null;
-      const wyl = !!a && a.state !== 'running';
-      przycisk.innerHTML = ik('alerty', 18);
-      przycisk.classList.toggle('czeka', wyl);
-      przycisk.title = wyl ? 'Włącz dźwięk — dotknij, żeby przeglądarka wpuściła dźwięk' : 'Dźwięk włączony — dotknij, żeby sprawdzić';
+      const stan = stanDzwonka(true, a ? a.state : '');
+      if (przycisk.dataset.stan !== stan) przycisk.innerHTML = ik(stan === 'dzwoni' ? 'dzwonek-dzwoni' : 'alerty', 18);
+      przycisk.dataset.stan = stan;
+      przycisk.title = stan === 'dzwoni' ? 'Dźwięk włączony — dotknij, żeby sprawdzić'
+        : 'Dźwięk jeszcze nie działa — dotknij, aby włączyć';
       przycisk.setAttribute('aria-label', przycisk.title);
       if (a && !a.naglowekSledzi) { a.naglowekSledzi = true; a.addEventListener('statechange', rysuj); }
     };
@@ -103,6 +114,8 @@
     });
     hala.na('sesja', rysuj);
     global.document.addEventListener('visibilitychange', () => { if (global.document.visibilityState === 'visible') rysuj(); });
+    // Pierwsze dotknięcie gdziekolwiek odblokowuje dźwięk (gk-dzwieki.js); kontekst dźwięku powstaje dopiero wtedy, więc słuchamy też gestu.
+    for (const zd of ['pointerup', 'keyup']) global.document.addEventListener(zd, () => setTimeout(rysuj, 200), { passive: true });
     rysuj();
   }
 
@@ -188,6 +201,6 @@
     }, 150);
   }
 
-  global.HalaNaglowek = { zamontuj, stalePole, filtruj, zaznacz };
+  global.HalaNaglowek = { zamontuj, stalePole, filtruj, zaznacz, stanDzwonka };
   if (typeof module !== 'undefined' && module.exports) module.exports = global.HalaNaglowek;
 })(typeof window !== 'undefined' ? window : globalThis);

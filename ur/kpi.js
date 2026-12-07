@@ -38,7 +38,7 @@
   }
 
   function tabelaMaszyn(lista) {
-    if (!lista.length) return '<p class="pusto ok">Brak awarii w tym okresie</p>';
+    if (!lista.length) return '<p class="pusto">Brak awarii w tym okresie</p>';
     const maks = Math.max(1, ...lista.map(m => m.przestojMs));
     return `<table class="tabela"><thead><tr><th>Maszyna</th><th class="liczba">Awarie</th><th class="liczba">Przestój</th><th class="liczba">MTTR</th><th class="liczba" title="${esc(Hala.OPIS_MTBF)}">MTBF</th></tr></thead>
       <tbody>${lista.slice(0, 10).map(m => `<tr><td><b>${esc(m.nazwa)}</b> <span class="slaby">${esc(m.kod)}</span>
@@ -94,7 +94,7 @@
         zrodlo = `Policzone na serwerze o ${W.godzina(zHuba.get(klucz).kiedy)}.`;
       }
       const maszyny = W.maszyny(k.slowniki).filter(m => !u.linia || m.linia === u.linia);
-      el.innerHTML = `<h1>KPI</h1>
+      el.innerHTML = `<a class="wstecz z-wiecej" href="#wiecej">${UR.ik('szewron-lewo', 18)}Więcej</a><h1>KPI</h1>
         <div class="filtry">
           <div class="wybor" id="okres">${W.OKRESY.map(o => `<button type="button" data-okres="${o.kod}" aria-pressed="${u.okres === o.kod}">${esc(o.nazwa)}</button>`).join('')}<button type="button" data-okres="zakres" aria-pressed="${u.okres === 'zakres'}">Zakres</button></div>
           <div class="filtry-listy">

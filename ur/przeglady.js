@@ -31,14 +31,15 @@
   // ------------------------------------------------------------ lista
 
   // „Zaplanowany” z terminem dziś stoi pod nagłówkiem „Dziś” — drugie „termin dziś” na każdej karcie tylko zasłaniało status.
+  // Przegląd graficzny 2026-12-06: pogrubiona tylko nazwa maszyny (kod i linia zwykłą wagą, jak w Awariach); „Moje” to znacznik obok stanu.
   function kartaListy(w, teraz) {
     const p = w.postep;
     return `<a class="karta przeglad ${esc(w.stan.kod)} ${w.moj ? 'moj' : ''}" href="#przeglad/${encodeURIComponent(w.id)}">
-      <div class="wiersz"><span class="znacznik ${esc(w.stan.klasa)}">${esc(w.etykieta || w.stan.nazwa)}</span>
+      <div class="wiersz"><span class="znacznik ${esc(w.stan.klasa)}">${esc(w.etykieta || w.stan.nazwa)}</span>${w.moj ? '<span class="znacznik moje">Moje</span>' : ''}
         ${w.stan.kod === 'zaplanowany' && w.termin && w.dzien === W.dzienZakladu(teraz) ? ''
           : `<span class="slaby">termin ${esc(!w.termin ? '—' : w.dzien === W.dzienZakladu(teraz) ? 'dziś' : W.data(w.termin))}</span>`}
         ${w.oczekuje ? '<span class="slaby">czeka na wysłanie</span>' : ''}</div>
-      <b class="tytul">${esc(w.maszynaNazwa)} <span class="slaby">${esc(w.maszyna)}${W.wieleLinii(hala.slowniki) ? ` · ${esc(w.liniaNazwa)}` : ''}</span></b>
+      <div class="tytul"><b>${esc(w.maszynaNazwa)}</b> <span class="slaby">${esc(w.maszyna)}${W.wieleLinii(hala.slowniki) ? ` · <span class="nazwa-linii">${esc(w.liniaNazwa)}</span>` : ''}</span></div>
       <div class="slaby">${esc(w.kartaNazwa)}${w.mechanikNazwa ? ` · ${esc(w.mechanikNazwa)}` : ''}</div>
       ${w.status === 'w_trakcie' || w.status === 'zrealizowany' ? `<div class="pasek-postepu ${p.zrobione === p.wszystkie ? 'komplet' : ''}"><span style="width:${p.wszystkie ? Math.round(p.zrobione * 100 / p.wszystkie) : 0}%"></span></div>
         <div class="slaby">${p.zrobione}/${p.wszystkie}${p.niezgodne.length ? ` · <span class="tekst-alarm">niezgodne: ${p.niezgodne.length}</span>` : ''}</div>` : ''}
@@ -54,11 +55,15 @@
         <h2 class="${klasa || ''}">${esc(tytul)} ${lista.length ? `<span class="znacznik ${klasa === 'tekst-alarm' ? 'alarm' : 'neutral'}">${lista.length}</span>` : ''}</h2>
         <div class="lista">${lista.map(w => kartaListy(w, k.teraz)).join('') || `<p class="pusto">${esc(pustyTekst)}</p>`}</div>` : '');
       const kart = Object.keys(hala.slowniki.karty_przegladow || {}).length;
+      // K-H4 (2026-12-07): liczba na filtrze = karty widoczne od razu (Po terminie, W trakcie, Dziś, Najbliższy tydzień); zwinięte
+      // „Później” i „Zrealizowane” mają własne liczby w swoich nagłówkach.
+      const ile = kod => { const x = kod === f ? g : W.listaPrzegladow(Object.assign({ przeglady: hala.obiekty('przeglad'), filtr: kod }, k));
+        return x.opoznione.length + x.wTrakcie.length + x.dzis.length + x.tydzien.length; };
       el.innerHTML = `
         <div class="tytul-ekranu"><h1>Przeglądy</h1>
           ${UR.mozna('przeglad.zaplanowany') && kart ? '<button type="button" id="zaplanuj">+ Zaplanuj</button>' : ''}</div>
-        <div class="wybor filtr" id="filtr-przegladow">${[['wszystkie', 'Wszystkie'], ['moje', 'Moje']].map(([kod, n]) =>
-          `<button type="button" data-filtr="${kod}" aria-pressed="${f === kod}">${n}</button>`).join('')}</div>
+        <div class="wybor filtr z-liczbami" id="filtr-przegladow">${[['wszystkie', 'Wszystkie'], ['moje', 'Moje']].map(([kod, n]) =>
+          `<button type="button" data-filtr="${kod}" aria-pressed="${f === kod}">${n} <span class="hala-filtr-ile">${ile(kod)}</span></button>`).join('')}</div>
         ${!kart ? `<p class="pusto">Nie ma jeszcze kart przeglądów.${UR.kierownikUR() ? ' Dodaj je w <a href="#plan">planie przeglądów</a>.' : ' Poproś Lidera Utrzymania Ruchu o plan przeglądów.'}</p>` : ''}
         ${sekcja('Po terminie', g.opoznione, 'tekst-alarm')}
         ${sekcja('W trakcie', g.wTrakcie)}

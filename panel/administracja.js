@@ -74,7 +74,8 @@
     if (!el) return;
     // UI etap 2: „Pokaż” przy alarmie — od kiedy dostęp z telefonów siedzi w zwiniętym Serwisie, sam napis „Administracja →
     // Serwis → …” to za mało; przycisk przełącza część, rozwija ją i przewija do miejsca naprawy.
-    const tresc = alarmy.map(a => `<p><b>${esc(a.tytul)}</b> ${esc(a.opis)}${a.gdzie
+    // P-48 (2026-12-06): tekst w osobnym elemencie — „Pokaż” stoi przy prawej krawędzi banera (telefon: pod tekstem), nie w środku zdania.
+    const tresc = alarmy.map(a => `<p><span class="alarm-tekst"><b>${esc(a.tytul)}</b> ${esc(a.opis)}</span>${a.gdzie
       ? ` <button type="button" class="maly" data-alarm-czesc="${esc(a.gdzie.czesc)}" data-alarm-sekcja="${esc(a.gdzie.sekcja)}">Pokaż</button>` : ''}</p>`).join('');
     if (el.dataset.tresc === tresc) return;
     el.dataset.tresc = tresc;
@@ -90,6 +91,7 @@
   function przejdz(nowa) {
     if (czesc === 'serwis' && nowa !== 'serwis') nowyKlucz = null;   // klucz programu znika z ekranu
     czesc = nowa;
+    naLiscie = false;   // K-P11: wejście w część (z listy, chipem, „Pokaż” przy alarmie, z powiadomienia) — telefon pokazuje część, nie listę
     const el = $('admin-tresc');
     el.innerHTML = ''; delete el.dataset.odcisk;
     // Wejście w Serwis — od razu świeży stan tunelu i nowa próba Połączeń GK.
@@ -121,6 +123,7 @@
       // Telefon: chipy w jednym przewijanym rzędzie (panel.css) — wybrany ma być widać, nie schowany za krawędzią.
       if (b.dataset.czesc === czesc && b.scrollIntoView) { try { b.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e) { /* stara przeglądarka */ } }
     }
+    rysujWybor(dostepne);
     if (!admin) { alarmy = []; rysujAlarmy(); }
     else if (Date.now() - alarmyCzas > 60000) wczytajAlarmy(); else rysujAlarmy();
     const el = $('admin-tresc');
@@ -132,9 +135,48 @@
     else if (czesc === 'kody') rysujKody(el);
     else if (czesc === 'serwis') rysujSerwis(el);
     else if (czesc === 'plan') rysujPlan(el);
+    else if (czesc === 'role') { if (P.widoki.role) P.widoki.role.rysuj(el); }   // K-P12: zwykła część, nie okno
     else if (W.DRZWI_TELEFONU.includes(czesc)) rysujDrzwi(el, dostepne);
     else rysujUstawienia(el);
   }
+
+  /* K-P11 (wybór właściciela 2026-12-07): Administracja na telefonie zaczyna się listą dużych przycisków jeden pod drugim (jak „Więcej”
+     u Prezesa) zamiast dziesięciu chipów w jednym przewijanym rzędzie; po wyborze otwiera się część z przyciskiem powrotu do listy.
+     Lista powstaje z tych samych chipów (kody, ikony, nazwy — jedno źródło), a co pokazać, rozstrzyga CSS (≤ 820 px, klasy `z-lista`
+     i `na-liscie`) — na komputerze chipy zostają jak były. Bez listy: sam zestaw „Urlopy” (lider UR, kierownik KJ — jedna, dwie pozycje)
+     i same drzwi Prezesa (jego lista jest już treścią). */
+  let naLiscie = true;
+  function rysujWybor(dostepne) {
+    const widok = $('administracja'), wybor = $('admin-wybor');
+    const zLista = !$('admin-chipy').hidden && W.nazwaAdministracji(dostepne) === 'Administracja';
+    widok.classList.toggle('z-lista', zLista);
+    widok.classList.toggle('na-liscie', zLista && naLiscie);
+    const chipy = [...document.querySelectorAll('#admin-chipy .chip')].filter(b => !b.hidden);
+    const nazwa = b => (NAZWY_DRZWI[b.dataset.czesc] || [])[1] || b.textContent.trim();
+    const wybrany = chipy.find(b => b.dataset.czesc === czesc);
+    $('admin-nazwa-czesci').textContent = wybrany ? nazwa(wybrany) : '';
+    const odcisk = zLista ? chipy.map(b => b.dataset.czesc).join() : '';
+    if (wybor.dataset.odcisk === odcisk) return;
+    wybor.dataset.odcisk = odcisk;
+    wybor.innerHTML = zLista ? chipy.map(b => `<button type="button" class="admin-drzwi-przycisk" data-czesc="${esc(b.dataset.czesc)}">${
+      P.ik((b.querySelector('[data-ikona]') || { dataset: {} }).dataset.ikona || 'ustawienia')}${esc(nazwa(b))}</button>`).join('') : '';
+  }
+  const naGore = () => { try { window.scrollTo(0, 0); $('administracja').querySelector('section').scrollTop = 0; } catch (e) { /* stara przeglądarka */ } };
+  $('admin-wybor').addEventListener('click', ev => {
+    const b = ev.target.closest('[data-czesc]');
+    if (!b) return;
+    if (DRZWI[b.dataset.czesc]) { DRZWI[b.dataset.czesc](); return; }   // Wskaźniki, Wyniki, Raporty, RCP — osobne ekrany; lista zostaje listą
+    przejdz(b.dataset.czesc); naGore();
+    $('admin-wstecz').focus({ preventScroll: true });
+  });
+  $('admin-wstecz').addEventListener('click', () => {
+    const skad = czesc;
+    naLiscie = true; rysuj(); naGore();
+    const b = $('admin-wybor').querySelector(`[data-czesc="${skad}"]`);
+    if (b) b.focus({ preventScroll: true });
+  });
+  // Dolny pasek „Administracja” zawsze prowadzi do listy (także z otwartej części — jak „do początku”).
+  $('menu-administracja').addEventListener('click', () => { naLiscie = true; if (!$('administracja').hidden) rysuj(); });
 
   /* 1.44.0: Prezes ma tu same drzwi (Wskaźniki, Wyniki, Raporty, RCP) — chipy u góry otwierają ekrany, a treść to te same przyciski
      w kolumnie (większe pola dotyku na telefonie). Nic nie jest wczytywane z /api/v1/admin (Prezes tam nie ma dostępu). */
@@ -227,7 +269,7 @@
         <h3>Kody QR</h3>
         <p class="slaby">Kody aplikacji, maszyn, punktów skanu, linii i identyfikatorów osób — każdy osobno albo wszystkie z kategorii.
           Okno to samo co wszędzie, gdzie są kody (Kierownik zakładu i Menedżer).</p>
-        <div class="admin-pasek"><button type="button" class="glowny" data-akcja="otworz-kody">${P.ik('drukuj')}Kody QR</button></div>
+        <div class="admin-pasek"><button type="button" class="glowny" data-akcja="otworz-kody">Kody QR</button></div>
       </section>`;
   }
 
@@ -249,7 +291,7 @@
         <div class="admin-pasek">
           <input id="admin-szukaj" type="search" placeholder="Szukaj osoby (imię, login)" aria-label="Szukaj osoby: imię, nazwisko albo login" value="${esc(szukaj)}">
           <label class="zaznacz"><input type="checkbox" id="admin-nieaktywni" ${nieaktywni ? 'checked' : ''}> Pokaż wyłączone</label>
-          <button type="button" data-akcja="identyfikatory" id="admin-identyfikatory" title="Kody QR do logowania skanem (GK Produkcja, Utrzymanie Ruchu, Kontrola Jakości)">${P.ik('drukuj')}Identyfikatory</button>
+          <button type="button" data-akcja="identyfikatory" id="admin-identyfikatory" title="Kody QR do logowania skanem (GK Produkcja, Utrzymanie Ruchu, Kontrola Jakości)">Drukuj identyfikatory</button>
           <button type="button" class="glowny" id="admin-dodaj">+ Dodaj osobę</button>
         </div>
         <div id="admin-lista" class="lista"></div>`;
@@ -293,10 +335,16 @@
     // Role w grupach: hala oraz GK Trasy / GK Flota (D32) — jedno konto osoby we wszystkich aplikacjach GK.
     const u = uprawnienia(osoba);
     // D92: wycofanej funkcji (marketing) nie ma do wyboru — zostaje widoczna tylko osobie, która ją już ma.
-    $('osoba-role').innerHTML = W.grupyRol(hala.kontrakt && hala.kontrakt.stale, u.role, osoba ? osoba.role : []).map(g => `
-      <fieldset><legend>${esc(g.nazwa)}</legend>${g.opis ? `<p class="slaby konto-drobne">${esc(g.opis)}</p>` : ''}
+    // K-P14 (wybór właściciela 2026-12-07): nad polami ról stał ośmioliniowy szary opis hierarchii. Jest jedno zdanie z odsyłaczem
+    // „Kto jest kim” (okno z opisami ról — role.js; formularz osoby zostaje otwarty pod spodem), a opis grupy czeka pod jej polami
+    // w zwiniętym „Jak to działa” — ten sam tekst z kontraktu, o jedno dotknięcie dalej.
+    const grupy = W.grupyRol(hala.kontrakt && hala.kontrakt.stale, u.role, osoba ? osoba.role : []);
+    $('osoba-role').innerHTML = (grupy.some(g => g.opis) ? `<p class="slaby konto-drobne opis-rol">Zaznacz funkcję osoby w każdej aplikacji, w której pracuje.
+      <button type="button" class="odsylacz" data-akcja="kto-jest-kim">Kto jest kim</button></p>` : '') + grupy.map(g => `
+      <fieldset><legend>${esc(g.nazwa)}</legend>
         <div class="zaznaczenia">${g.role.map(r =>
           `<label class="zaznacz"${r.pelna && r.pelna !== r.nazwa ? ` title="${esc(r.pelna)}"` : ''}><input type="checkbox" name="role" value="${esc(r.kod)}" ${(osoba ? osoba.role.includes(r.kod) : (u.role || []).length === 1) ? 'checked' : ''}> ${esc(r.nazwa)}</label>`).join('')}</div>
+        ${g.opis ? `<details class="wiecej-opcji jak-dziala"><summary>Jak to działa</summary><p class="slaby konto-drobne">${esc(g.opis)}</p></details>` : ''}
       </fieldset>`).join('');
     P.pokazPolaLinii(fp);
     // D49: mistrz z liniami przypisuje tylko swoje (hub sprawdza to samo).
@@ -348,6 +396,7 @@
           : 'Hasło startowe: haslo123. Przy pierwszym logowaniu osoba ustawi własne hasło (raz na 16 godzin na urządzeniu).';
   }
   $('osoba-role').addEventListener('change', polePinu);
+  $('osoba-role').addEventListener('click', ev => { if (ev.target.closest('[data-akcja="kto-jest-kim"]') && P.widoki.role) P.widoki.role.ktoJestKim(); });
 
   /* „Resetuj hasło” w oknie osoby (D43 §3a, D96-reset): haslo123 albo wpisane w polu „Hasło startowe”, sesje i zaufanie urządzeń
      zakończone, blokada zdjęta. Osoba przy następnym logowaniu wpisze hasło startowe i ustawi nowe (od 2026-11-26 bez PIN-u). */
@@ -479,7 +528,7 @@
         <div class="admin-pasek">
           <input id="admin-szukaj-maszyn" type="search" placeholder="Szukaj maszyny" aria-label="Szukaj maszyny: nazwa, kod albo typ" value="${esc(szukajMaszyn)}">
           <button type="button" class="glowny" data-akcja="nowa-maszyna">+ Nowa maszyna</button>
-          <button type="button" id="drukuj-etykiety" data-akcja="etykiety" aria-expanded="false">${P.ik('drukuj')}Drukuj etykiety</button>
+          <button type="button" id="drukuj-etykiety" data-akcja="etykiety" aria-expanded="false">Drukuj etykiety</button>
         </div>
         <div id="etykiety-opcje" hidden></div>
         <section class="admin-linia" id="lista-maszyn"></section>
@@ -487,7 +536,7 @@
     }
     const lista = maszyny.map(([mk, m]) => `
           <div class="admin-maszyna"><span><b>${esc(m.nazwa)}</b> <span class="slaby">${esc(mk)}${m.typ ? ` · ${esc(m.typ)}` : ''}${wiele ? ` · ${esc((linie[m.linia] || {}).nazwa || m.linia)}` : ''}</span></span>
-            <span><button type="button" class="maly" data-akcja="etykieta" data-kod="${esc(mk)}" title="Drukuj etykietę QR tej maszyny">${P.ik('drukuj')}Etykieta</button>
+            <span><button type="button" class="maly" data-akcja="etykieta" data-kod="${esc(mk)}" title="Drukuj etykietę QR tej maszyny">Drukuj etykietę</button>
             <button type="button" class="maly" data-akcja="maszyna" data-kod="${esc(mk)}">Zmień</button>
             <button type="button" class="maly" data-akcja="wycofaj" data-kod="${esc(mk)}">Wycofaj</button></span></div>`).join('')
           || `<p class="pusto">${szukajMaszyn.trim() ? 'Nie znaleziono maszyny. Sprawdź nazwę albo kod.' : 'Nie ma jeszcze maszyn'}</p>`;
@@ -596,8 +645,8 @@
         <div class="naglowek-zmian" aria-hidden="true"><span>Nr</span><span>Nazwa</span><span>Od</span><span>Do</span><span></span></div>
         <div id="wiersze-zmian-mag"></div>
         <p class="blad" role="alert" hidden></p>
-        <div class="przyciski"><button class="glowny" type="submit">Zapisz godziny Magazynu</button>
-          <button type="button" id="zmiany-mag-zaklad">Wróć do zmian zakładu</button></div>
+        <div class="przyciski"><button type="button" id="zmiany-mag-zaklad">Wróć do zmian zakładu</button>
+          <button class="glowny" type="submit">Zapisz godziny Magazynu</button></div>
       </form>`;
     const wierszZmiany = (nr, z) => `<div class="wiersz-zmiany"><input name="nr" value="${esc(nr)}" aria-label="Numer zmiany" maxlength="4">
       <input name="nazwa" value="${esc((z && z.nazwa) || '')}" placeholder="Nazwa" aria-label="Nazwa zmiany">
@@ -688,6 +737,8 @@
      Plan niczego nie blokuje: praca poza planem dalej się zapisuje (Poza planem zakładu); plan zawęża tylko zlecenia stałe i
      checklisty „codziennie”, a „Zleć teraz” działa zawsze. Wiersze z liczeniem — W.planDoFormularza, W.planZeStanu,
      W.skutkiPlanu (panel/web/widok.js, testy w widok-testy.js). */
+  /* K-P14 (wybór właściciela 2026-12-07): na górze jedno zdanie, reszta instrukcji w zwiniętym „Jak to działa”; dni tygodnia w dwóch
+     kolumnach na komputerze (pon–czw, pt–nd; telefon — jedna kolumna jak dotąd). Pola i zapis bez zmian (.plan-dzien[data-dzien]). */
   function rysujPlan(el) {
     const zmiany = (hala.slowniki && hala.slowniki.zmiany) || {};
     const nry = Object.keys(zmiany);
@@ -706,12 +757,15 @@
     el.innerHTML = `
       <form id="formularz-planu" class="admin-ustawienia">
         <h3>Plan zmian zakładu</h3>
-        <p class="slaby">Zaznacz zmiany, które pracują w dany dzień. Dzień bez zaznaczenia — zakład nie pracuje. Zapis ustawia wszystkie siedem dni. Zmiana należy do dnia, w którym się
-          zaczyna: nocna z piątku trwa w sobotę do 6:00. Godziny zmiany w danym dniu zmienisz w polach Od i Do (puste = godziny z „Progi i godziny”).</p>
-        <p class="slaby">Plan nie blokuje pracy: zapisy poza planem dalej działają, tylko są oznaczone „Poza planem zakładu”. Zapisane zlecenia i checklisty
-          nie powstają na zmiany spoza planu; „Zleć teraz” działa zawsze. Bez ustawień wszystko działa jak dotąd.</p>
-        <div class="plan-naglowek" aria-hidden="true"><span>Zmiana</span><span>Od</span><span>Do</span></div>
-        ${stan0.dni.map((w, i) => `<div class="plan-dzien" data-dzien="${i}"><h4>${esc(W.DNI_NAZWY[i].replace(/^./, c => c.toUpperCase()))}</h4>${wiersze(w)}</div>`).join('')}
+        <p class="slaby">Zaznacz zmiany, które pracują w dany dzień — dzień bez zaznaczenia oznacza, że zakład nie pracuje.</p>
+        <details class="wiecej-opcji jak-dziala"><summary>Jak to działa</summary>
+          <p class="slaby">Zapis ustawia wszystkie siedem dni. Zmiana należy do dnia, w którym się
+            zaczyna: nocna z piątku trwa w sobotę do 6:00. Godziny zmiany w danym dniu zmienisz w polach Od i Do (puste = godziny z „Progi i godziny”).</p>
+          <p class="slaby">Plan nie blokuje pracy: zapisy poza planem dalej działają, tylko są oznaczone „Poza planem zakładu”. Zapisane zlecenia i checklisty
+            nie powstają na zmiany spoza planu; „Zleć teraz” działa zawsze. Bez ustawień wszystko działa jak dotąd.</p></details>
+        <div class="plan-dni">${[[0, 4], [4, 7]].map(([od, po]) => `<div class="plan-kolumna">
+          <div class="plan-naglowek" aria-hidden="true"><span>Zmiana</span><span>Od</span><span>Do</span></div>
+          ${stan0.dni.slice(od, po).map((w, i) => `<div class="plan-dzien" data-dzien="${od + i}"><h4>${esc(W.DNI_NAZWY[od + i].replace(/^./, c => c.toUpperCase()))}</h4>${wiersze(w)}</div>`).join('')}</div>`).join('')}</div>
         <h4>Dni inne niż zwykle</h4>
         <p class="slaby">Wyjątek od daty ma pierwszeństwo przed dniem tygodnia. Gdy plan ma jakikolwiek dzień tygodnia, święta ustawowe są wolne
           (nie dotyczy zapisanych zleceń z jawnymi datami albo bez pomijania świąt). Pracę w święto dopisz tu, z zaznaczoną zmianą.</p>
@@ -975,7 +1029,7 @@
       ${r.osoby.length ? `<h4>Kto</h4><ul class="lista-zwykla">${r.osoby.map(o => `<li>${esc(o.nazwa)}: ${o.ile}</li>`).join('')}</ul>` : ''}
       ${r.ostatnie.length ? `<h4>Ostatnie</h4><ul class="lista-zwykla">${r.ostatnie.map(w => `<li>${esc(w.kiedy)} · ${esc(w.osoba)} · zegar cofnięty o ${esc(w.roznica)}${w.zKolejki ? ' · <span class="slaby">telefon był bez sieci</span>' : ''}</li>`).join('')}</ul>` : ''}
       <p class="slaby">Włączenie liczenia godziną serwera przychodzi z aktualizacją serwera — decyzja Menedżera.</p>
-      <div class="admin-pasek"><button type="button" data-akcja="odswiez-zegary">Odśwież</button></div>`);
+      <div class="admin-pasek"><button type="button" class="maly" data-akcja="odswiez-zegary">Odśwież</button></div>`);
   }
 
   /* Wstawia HTML tylko, gdy się zmienił — nagłówki i karta alarmu są przerysowywane co 20 s (P.narysuj). */
@@ -1075,9 +1129,9 @@
           <figure class="dostep-qr">
             <div class="dostep-kod" data-qr="${esc(a.adres)}" role="img" aria-label="Kod QR: ${esc(a.nazwa)}"></div>
             <figcaption><b>${esc(a.nazwa)}</b>${link(a.adres)}${a.opis ? `<span class="slaby">${esc(a.opis)}</span>` : ''}
-              <button type="button" class="maly" data-akcja="drukuj-qr-aplikacji" data-app="${esc(a.app)}" aria-label="Drukuj kod ${esc(a.nazwa)}">${P.ik('drukuj')}Drukuj kod</button></figcaption>
+              <button type="button" class="maly" data-akcja="drukuj-qr-aplikacji" data-app="${esc(a.app)}" aria-label="Drukuj kod ${esc(a.nazwa)}">Drukuj kod</button></figcaption>
           </figure>`).join('')}</div>
-        <div class="admin-pasek"><button type="button" data-akcja="drukuj-qr-aplikacji">${P.ik('drukuj')}Drukuj wszystkie</button></div>
+        <div class="admin-pasek"><button type="button" data-akcja="drukuj-qr-aplikacji">Drukuj wszystkie</button></div>
       </section>
       <section class="admin-linia">
         <h3><span>Panel Zarządczy SP i GK Flota</span></h3>
@@ -1193,9 +1247,9 @@
         const tutaj = polaczeniaLokalne && (!p.wlaczone || !p.lokalny);
         return `<section class="admin-linia" data-program="${esc(p.program)}">
           <h3><span>${esc(p.nazwa)} <span class="znacznik ${s.kolor}">${esc(s.stan)}</span></span>
-            <span>${tutaj ? '<button type="button" class="maly glowny" data-akcja="polacz-lokalnie">Połącz na tym komputerze</button>' : ''}
+            <span>${p.wlaczone ? '<button type="button" class="maly" data-akcja="wylacz-polaczenie">Wyłącz</button>' : ''}
             <button type="button" class="maly ${tutaj ? '' : 'glowny'}" data-akcja="nowy-klucz">${p.klucz ? 'Nowy klucz' : 'Utwórz klucz'}</button>
-            ${p.wlaczone ? '<button type="button" class="maly" data-akcja="wylacz-polaczenie">Wyłącz</button>' : ''}</span></h3>
+            ${tutaj ? '<button type="button" class="maly glowny" data-akcja="polacz-lokalnie">Połącz na tym komputerze</button>' : ''}</span></h3>
           <p class="slaby">${esc(s.opis)}</p>
           ${nowyKlucz && nowyKlucz.program === p.program ? `<div class="nowy-klucz"><b>Klucz — skopiuj teraz, więcej go nie zobaczysz:</b>
             <input readonly value="${esc(nowyKlucz.klucz)}" aria-label="Klucz ${esc(p.nazwa)}">
@@ -1204,7 +1258,7 @@
       }).join('')}
       <p class="slaby">GK Czytnik działa bez logowania — nie potrzebuje ani klucza, ani konta GK. Rola „Marketing”
         na liście Pracowników zostaje tylko dla starszych instalacji tej aplikacji.</p>
-      <div class="admin-pasek"><button type="button" data-akcja="odswiez-polaczenia">Odśwież stan</button></div>`;
+      <div class="admin-pasek"><button type="button" class="maly" data-akcja="odswiez-polaczenia">Odśwież stan</button></div>`;
   }
 
   async function nowyKluczProgramu(program, nazwa) {
@@ -1229,7 +1283,7 @@
     if (!el.querySelector('#formularz-etykiet')) {
       el.innerHTML = `
         <form id="formularz-etykiet" class="admin-ustawienia admin-linia" onsubmit="return false">
-          <p class="slaby">Naklejki z kodami do obchodów i zgłoszeń ze skanu. Arkusz A4, 3 kolumny — drukuj w skali 100 %
+          <p class="slaby">Naklejki z kodami do obchodów i zgłoszeń ze skanu. Kartka A4: 1, 2 albo 4 kody — drukuj w skali 100 %
             na papierze samoprzylepnym albo zwykłym i zalaminuj.</p>
           <fieldset ${W.wieleLinii(sl) ? '' : 'hidden'}><legend>Linie (nic nie zaznaczone = wszystkie)</legend><div class="zaznaczenia">
             ${Object.entries(sl.linie || {}).map(([k, l]) => `<label class="zaznacz"><input type="checkbox" name="linie" value="${esc(k)}"> ${esc((l && l.nazwa) || k)}</label>`).join('')}
@@ -1239,7 +1293,7 @@
               ${rodzajeEtykiet(sl).includes(r) ? 'checked' : ''}> ${{ linie: 'Linie', stanowiska: 'Stanowiska', maszyny: 'Maszyny' }[r]}</label>`).join('')}
           </div></fieldset>
           <div class="przyciski"><span id="etykiet-ile" class="slaby"></span>
-            <button type="button" class="glowny" data-akcja="drukuj-etykiety">${P.ik('drukuj')}Drukuj</button></div>
+            <button type="button" class="glowny" data-akcja="drukuj-etykiety">Drukuj</button></div>
         </form>`;
       $('formularz-etykiet').addEventListener('change', () => {
         const f = $('formularz-etykiet');
@@ -1275,14 +1329,13 @@
   // ------------------------------------------------------------ zdarzenia
 
   /* Chipy-drzwi (właściciel 2026-11-17, Panel bez „☰ Więcej”): nie mają własnej treści w Administracji, tylko otwierają to, co dawniej
-     było w „Więcej” — Wskaźniki i Raporty (zakładki menu; na telefonie schowane, klik programowy działa), Role i uprawnienia (okno),
-     Nie wysłane (okno odrzuconych zapisów, to samo co pasek połączenia). Zaznaczona zostaje poprzednia część. */
+     było w „Więcej” — Wskaźniki, Wyniki, Raporty i RCP (zakładki menu; na telefonie schowane, klik programowy działa). Zaznaczona zostaje
+     poprzednia część. K-P12 (2026-12-07): „Role i uprawnienia” to już zwykła część (role.js rysuje ją w #admin-tresc), nie okno. */
   const DRZWI = {
     wskazniki: () => { const z = document.querySelector('.zakladki [data-widok="wskazniki"]'); if (z) z.click(); },
     wyniki: () => { const z = document.querySelector('.zakladki [data-widok="wyniki"]'); if (z) z.click(); },
     raporty: () => { const z = document.querySelector('.zakladki [data-widok="raporty"]'); if (z) z.click(); },
     rcp: () => { const z = document.querySelector('.zakladki [data-widok="rcp"]'); if (z) z.click(); },
-    role: () => { if (P.widoki.role) P.widoki.role.otworz(); },
   };
   for (const b of document.querySelectorAll('#administracja .chip')) b.addEventListener('click', () => (DRZWI[b.dataset.czesc] || (() => przejdz(b.dataset.czesc)))());
   $('admin-tresc').addEventListener('click', ev => { const d = ev.target.closest('[data-drzwi]'); if (d && DRZWI[d.dataset.drzwi]) DRZWI[d.dataset.drzwi](); });
