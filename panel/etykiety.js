@@ -382,7 +382,8 @@
     for (const pole of f.querySelectorAll('input[name=naKartce]')) pole.checked = Number(pole.value) === start;
     opisz();
     f.onchange = opisz;
-    f.onkeydown = ev => { if (ev.key === 'Enter' && ev.target.matches('input')) { ev.preventDefault(); f.requestSubmit(); } };
+    // Safari przed 16 nie ma requestSubmit (recenzja 7.12, nr 9) — wtedy klik w „Drukuj” (submit) robi to samo.
+    f.onkeydown = ev => { if (ev.key === 'Enter' && ev.target.matches('input')) { ev.preventDefault(); if (f.requestSubmit) f.requestSubmit(); else f.querySelector('#druk-kodow-tak').click(); } };
     f.onsubmit = ev => { ev.preventDefault(); wynik = wybrane(); o.close(); };
     o.addEventListener('close', () => { if (wynik) zapamietajNaKartce(wynik); gotowe(wynik); }, { once: true });
     o.showModal();

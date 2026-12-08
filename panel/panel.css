@@ -64,14 +64,16 @@ body.tryb-ekran .na-zywo { grid-template-areas: "liczby" "obchody" "awarie"; }
    Monitor (konto ekran) zostaje bez zmian — tam liczby mają własną kartę, a filtrów nie ma. */
 body:not(.tryb-ekran) .pulpit-gora { background: var(--karta); border: 1px solid var(--ramka); border-radius: var(--promien); box-shadow: var(--obrys-gorny), var(--cien); padding: 12px; }
 body:not(.tryb-ekran) .pulpit-gora > .kafelki-liczb { background: none; border: 0; box-shadow: none; padding: 0; }
-.pulpit-gora > .kafelki-liczb { flex: 0 1 auto; min-width: 0; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(150px, 190px); }
+.pulpit-gora > .kafelki-liczb { flex: 0 1 auto; min-width: 0; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(160px, 200px); }
 /* Filtry sekcji „Aktualna zmiana” (właściciel 2026-11-23) w wolnym miejscu rzędu liczb, obok kafelków; gdy się nie mieszczą — schodzą pod nie. */
 /* P-19 (2026-12-06): podstawa = naturalna szerokość rzędu filtrów z przyciskiem (max-content) — gdy cały rząd nie mieści się obok kafelków,
    schodzi pod nie w całości, zamiast gubić sam przycisk do następnej linii. Przeglądarka bez max-content zostaje przy 420 px. */
 .pulpit-gora > .filtry-biezace { flex: 1 1 420px; flex-basis: max-content; margin: 0; }
 body.tryb-ekran .pulpit-gora > .kafelki-liczb { flex: 1 1 320px; grid-auto-flow: row; grid-auto-columns: auto; }
+/* Węższy ekran: kafelki w rzędzie pełnej szerokości — siatka jak w bloku GK-KAFELKI (auto-fill 160 px, na telefonie dwa w rzędzie,
+   nieparzysty ostatni na całą szerokość); powtórzona tu, bo reguła rzędu wyżej (grid-template-columns: none) jest mocniejsza od bloku. */
 @media (max-width: 900px) {
-  .pulpit-gora > .kafelki-liczb { flex: 1 1 100%; grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
+  .pulpit-gora > .kafelki-liczb { flex: 1 1 100%; grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
   .pulpit-gora > .filtry-biezace { flex: 1 1 100%; }
   .pulpit-gora { padding: 8px; }
 }
@@ -79,19 +81,14 @@ body.tryb-ekran .pulpit-gora > .kafelki-liczb { flex: 1 1 320px; grid-auto-flow:
    dawniej przy 1–2 kafelkach stał w rzędzie liczb, a przy 3 i więcej spadał niżej (miejsce zależało od danych). */
 .filtry-biezace > #pulpit-nowe-zlecenie { flex: 0 0 auto; margin-left: auto; }
 /* Telefon: główne działanie Pulpitu na całą szerokość; kolor grafitowy jak każdy przycisk główny (STYL §1; decyzja właściciela 2026-11-23 — pomarańcz tylko akcent; w ciemnym motywie jaśniejszy grafit z hala.css). */
+@media (max-width: 820px) { .pulpit-gora > .kafelki-liczb { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) {
   .filtry-biezace > #pulpit-nowe-zlecenie { flex: 1 1 100%; margin-left: 0; }
-  .pulpit-gora > .kafelki-liczb { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .pulpit-gora > .kafelki-liczb:is(:has(> :nth-child(4):last-child), :has(> :nth-child(2):last-child)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 /* Same zera — jedno spokojne zdanie zamiast kafelków. */
 .kafelki-liczb > .spokoj { grid-column: 1 / -1; margin: 0; background: none; padding: 4px 8px; text-align: left;
   color: var(--zielony); font-weight: 600; }
-.kafelki-liczb > button { cursor: default; }
-.kafelki-liczb > button:is([data-kafel="zlecenia"], [data-kafel="po-terminie"]) { cursor: pointer; }
-.kafelki-liczb > button:hover { filter: none; }
-/* UI etap 3: „1 do odbioru” pod liczbą zamiast w etykiecie — etykieta zostaje krótka i nie łamie się w wąskim kafelku. */
-.kafelki-liczb .dopisek { display: block; font-size: 12px; font-weight: 600; color: var(--tekst-slaby); margin-top: 2px; }
+/* Kafelki liczb = blok GK-KAFELKI (hala.css): wygląd, kolor liczby, „i”, kursor i najechanie. UI etap 3: „1 do odbioru” to <small> pod liczbą. */
 .obchody { grid-area: obchody; }
 /* Filtry sekcji „Aktualna zmiana”: jeden zwarty rząd (komputer) / jeden przewijany rząd (telefon). */
 .filtry-biezace { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: end; margin: 0 0 8px; }
@@ -114,14 +111,13 @@ body.tryb-ekran .pulpit-gora > .kafelki-liczb { flex: 1 1 320px; grid-auto-flow:
 .czeka-na-ciebie { grid-area: czeka; }
 .czeka-na-ciebie .lista { display: grid; gap: 8px; }
 body:not(.tryb-ekran) .na-zywo:has(> #pulpit-czeka:not([hidden])) { grid-template-areas: "liczby" "czeka" "obchody" "awarie"; grid-template-rows: auto auto auto auto; }
-.kafelki-liczb > button[data-kafel="czeka"] { cursor: pointer; }
 section { background: var(--karta); box-shadow: var(--obrys-gorny), var(--cien); border: 1px solid var(--ramka); border-radius: var(--promien); padding: 16px; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
 section h2 { font-size: 18px; margin: 0 0 8px; display: flex; align-items: center; gap: 8px; color: var(--tekst); }
 section h2 .licznik { margin-left: auto; display: flex; gap: 4px; text-transform: none; letter-spacing: 0; }
 section h2 .licznik button { font-size: 14px; }   /* P-32: przycisk w nagłówku nie dziedziczy 19 px z h2 — ten sam rozmiar co „+ Nowe zlecenie” na Pulpicie */
 .lista { display: flex; flex-direction: column; gap: 8px; overflow: auto; min-height: 0; position: relative; }
 /* „▼ jeszcze N” pod listą, która się nie mieści — monitor nie ma myszy, żeby to zauważyć przewijaniem. */
-.jeszcze { margin: 4px 0 0; text-align: center; font-size: .85em; font-weight: 700; color: var(--tekst-slaby); cursor: pointer; }   /* klik = strona niżej */
+.jeszcze { margin: 4px 0 0; text-align: center; font-size: max(12px, .85em); font-weight: 700; color: var(--tekst-slaby); cursor: pointer; }   /* klik = strona niżej */
 /* Nowe zatrzymanie / nowy Quality Alert miga przez minutę (panel.js → MIGANIE_MS). */
 .nowy { animation: mignij 1s ease-in-out infinite; }
 @keyframes mignij { 50% { box-shadow: 0 0 0 4px var(--czerwony); } }
@@ -158,7 +154,7 @@ section h2 .licznik button { font-size: 14px; }   /* P-32: przycisk w nagłówku
 .rcp-siatka thead th { color: var(--tekst-slaby); font-weight: 600; }
 .rcp-siatka tbody th { text-align: left; white-space: nowrap; font-weight: 600; }
 .rcp-siatka select { min-height: 34px; max-width: 128px; }
-.wczesniej { margin: 8px 0 0; font-size: .85em; color: var(--tekst-slaby); }
+.wczesniej { margin: 8px 0 0; font-size: max(12px, .85em); color: var(--tekst-slaby); }
 
 /* Unifikacja E2 (2026-11-23): jedno przewijanie — strona. Sekcje mają naturalną wysokość. Wyjątek: konto „ekran” (monitor
    bez myszy nie przewinie strony — całość mieści się w oknie, listy przewijają się same co 12 s). */
@@ -169,7 +165,6 @@ section h2 .licznik button { font-size: 14px; }   /* P-32: przycisk w nagłówku
 @media (max-width: 900px) {
   .na-zywo { grid-template-columns: minmax(0, 1fr); grid-template-areas: "liczby" "obchody" "awarie"; grid-template-rows: auto; }
   body.tryb-ekran .na-zywo { grid-template-areas: "liczby" "obchody" "awarie"; }
-  .kafelki-liczb { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
 }
 /* Telefon: w pasku zostaje zmiana, zegar, dźwięk i Wyjdź — imię jest w menu i przy logowaniu. */
 @media (max-width: 600px) {
@@ -184,11 +179,6 @@ section h2 .licznik button { font-size: 14px; }   /* P-32: przycisk w nagłówku
   .naglowek .dz-napis { font-size: 12px; }
   .hala-uklad > .naglowek .zmiana .slaby { display: none; }   /* „zostało …” zostaje na komputerze; na telefonie tytuł ma się zmieścić w dwóch wierszach */
   .na-zywo { padding: 8px; gap: 8px; }
-  .kafelki-liczb { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
-  .kafelki-liczb b { font-size: 22px; }
-  .kafelki-liczb .etykieta { font-size: 12px; }
-  /* Cztery kafelki (typowy pulpit: stoi, awarie, jakość, zlecenia) w układzie 3+1 zostawiały czwarty samotnie — 2 × 2 jest równe. */
-  .kafelki-liczb:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* ---------------------------------------------------------------- kafelki obchodów */
@@ -209,7 +199,7 @@ section h2 .licznik button { font-size: 14px; }   /* P-32: przycisk w nagłówku
    dominowała ekran) — czerwona zostaje sama plakietka „Stoi: N”; różowe tło karty ma tylko spóźniona checklista (.kolor-czerwony). */
 .kafelek header { display: flex; align-items: center; gap: 8px; min-height: 26px; }   /* P-22: karta z plakietką („Stoi: 1”) i bez niej trzymają jedną linię treści */
 .kafelek h3 { margin: 0; font-size: 1.1em; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.kafelek .stan-zmiany { font-size: .85em; color: var(--tekst-slaby); margin: 2px 0 4px; }
+.kafelek .stan-zmiany { font-size: max(12px, .85em); color: var(--tekst-slaby); margin: 2px 0 4px; }
 .kafelek .stan-zmiany.nieotwarta { color: var(--czerwony); font-weight: 600; }
 .postep { height: 10px; border-radius: 6px; background: var(--ramka); overflow: hidden; }
 .postep span { display: block; height: 100%; background: var(--kolor); transition: width .4s; }
@@ -228,7 +218,7 @@ section h2 .licznik button { font-size: 14px; }   /* P-32: przycisk w nagłówku
 .kafelek.ma-podglad .karta-pozycje, .kafelek.ma-podglad .kafelek-odbior { cursor: auto; }
 .karta-pozycje-przycisk { margin-top: 8px; }
 /* Podpis działu pod nazwą checklisty na karcie obchodu: „Mistrz”, „Lider · Linia 1”, „UR”… */
-.podpis-karty { margin: -2px 0 4px; font-size: .85em; }
+.podpis-karty { margin: -2px 0 4px; font-size: max(12px, .85em); }
 .odrzucenia { margin-top: 4px; }
 .odrzucenia > summary { cursor: pointer; color: var(--czerwony); font-weight: 600; min-height: var(--dotyk); line-height: var(--dotyk); }   /* P-16: pole kliknięcia jak przycisk (było 23 px); znacznik rozwijania zostaje */
 .odrzucenia ul { margin: 4px 0 0; padding-left: 16px; }
@@ -247,7 +237,7 @@ section h2 .licznik button { font-size: 14px; }   /* P-32: przycisk w nagłówku
 .kafelek-odbior > summary { cursor: pointer; font-weight: 700; min-height: 44px; display: flex; align-items: center; gap: 8px; }
 .kafelek-odbior > .lista { margin-top: 4px; overflow: visible; }
 @media (min-width: 1100px) and (min-height: 600px) { body.tryb-ekran .obchody #kafelki { max-height: 55vh; overflow: auto; } }
-.opoznione { margin: 4px 0 0; padding: 0; list-style: none; font-size: .85em; color: var(--czerwony); font-weight: 600; }
+.opoznione { margin: 4px 0 0; padding: 0; list-style: none; font-size: max(12px, .85em); color: var(--czerwony); font-weight: 600; }
 
 /* ---------------------------------------------------------------- awarie */
 
@@ -264,9 +254,9 @@ section h2 .licznik button { font-size: 14px; }   /* P-32: przycisk w nagłówku
 .awaria.zatrzymanie .licznik-przestoju { color: var(--czerwony); }
 .awaria .maszyna { font-size: 1.05em; }
 .awaria .szczegoly { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; margin-top: 4px; font-size: .9em; }
-.awaria .numer { text-align: right; font-size: .8em; }
+.awaria .numer { text-align: right; font-size: max(12px, .8em); }
 .awaria .akcje-awarii { margin-top: 8px; }
-.tekst-opisu { font-size: .85em; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tekst-opisu { font-size: max(12px, .85em); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .awaria.alarm-potwierdzenia { outline: 3px solid var(--czerwony); outline-offset: -3px; animation: pulsuj 2s ease-in-out infinite; }
 @keyframes pulsuj { 50% { outline-color: transparent; } }
 @media (prefers-reduced-motion: reduce) { .awaria.alarm-potwierdzenia { animation: none; } }
@@ -320,7 +310,7 @@ section h2 .licznik button { font-size: 14px; }   /* P-32: przycisk w nagłówku
 .zlecenie.po-terminie :is(.slaby, .hala-kroki li:not(.teraz), .akcje button.wiecej) { color: var(--tekst); opacity: .8; }
 .zlecenie .szczegoly { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; margin-top: 4px; font-size: .9em; }
 .zlecenie .odpowiedz { margin-top: 4px; font-size: .9em; font-weight: 600; }
-.zlecenie .numer { text-align: right; font-size: .8em; }
+.zlecenie .numer { text-align: right; font-size: max(12px, .8em); }
 .zlecenie .akcje { display: flex; flex-direction: column; gap: 4px; }
 /* P-34: kolumna przycisków ma w każdym wierszu tę samą szerokość (było 85–123 px), więc data i termin obok trzymają jedną linię. */
 @media (min-width: 601px) { .zlecenie > .akcje { width: 128px; box-sizing: border-box; } }
@@ -421,7 +411,8 @@ body.tryb-ekran .licznik-przestoju { font-size: 1.8em; }
 body.tryb-ekran .pulpit-gora > .kafelki-liczb { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
 body.tryb-ekran .kafelki-liczb b { font-size: 48px; }
 body.tryb-ekran .kafelki-liczb .etykieta { font-size: 16px; }
-body.tryb-ekran .kafelki-liczb .dopisek { font-size: 15px; }
+body.tryb-ekran .kafelki-liczb small { font-size: 15px; }
+body.tryb-ekran .kafelki-liczb:has(small) > .gk-kafelek:not(:has(small))::after { height: calc(15px * 1.3); }   /* miejsce na dopisek (hala.css) w rozmiarze monitora */
 body.tryb-ekran .zakladki button { min-height: 44px; }
 
 /* ---------------------------------------------------------------- administracja (tylko admin) */
@@ -591,7 +582,7 @@ fieldset { border: 1px solid var(--ramka); border-radius: 8px; padding: 8px 12px
 legend { font-size: 13px; font-weight: 700; color: var(--tekst-slaby); padding: 0 4px; }
 
 .zlecenie .zdjecia, .awaria .zdjecia { display: flex; gap: 4px; margin-top: 4px; align-items: center; flex-wrap: wrap; }
-.zlecenie .zdjecia > .slaby { font-size: .85em; }
+.zlecenie .zdjecia > .slaby { font-size: max(12px, .85em); }
 /* ZAWSZE zwarte miniatury (właściciel 2026-11-18, zrzut z produkcji: zdjęcie dowodu w karcie obchodu na Pulpicie miało pełny rozmiar,
    ~600 px wysokości). Reguły wyżej obejmują tylko .zlecenie/.awaria — dowody pozycji w karcie obchodu (.karta-pozycje), w „Do odbioru” na
    Pulpicie i każde inne miejsce z .zdjecia dostają tu ogólny wzór: kafelek 96 px (80 na telefonie), object-fit: cover; pełny rozmiar
@@ -653,39 +644,32 @@ dialog.okno { max-height: calc(100vh - 24px); overflow: auto; }
 
 .okres-opis { margin: 0 0 8px; }
 /* Jedna ramka zamiast trzech (właściciel 2026-11-24): widok Wyniki i Wskaźniki leży już w karcie ekranu, więc kafelki, sekcja „Moje wyniki”
-   i wykresy nie mają własnej białej ramki w ramce — kafelki są szare na białym, bloki wskaźników to szare pola bez obramowania. */
-#wskazniki-tresc > .hala-kafelki, #wyniki-tresc .hala-kafelki { background: none; border: 0; box-shadow: none; padding: 0; }
-/* K-P10 (wybór właściciela 2026-12-07): kafelki Wskaźników i Wyników w równej siatce po pięć (było: osiem i jeden samotny w drugim rzędzie),
-   nazwa zawsze u góry, liczby całego rzędu na jednej linii, „i” w prawym górnym rogu kafelka (było: w tekście nazwy, co łamało ją różnie).
-   Wiersze kafelka (nazwa / liczba / podpis) są wspólne dla całego rzędu siatki (subgrid): najdłuższa nazwa wyznacza wysokość, więc liczby
-   stoją równo bez sztywnej wysokości; przeglądarka bez subgrid dostaje zwykłe trzy wiersze i nazwę na dwie linie. Odstęp między rzędami
-   robi dolny margines kafelka (odstęp siatki rozsuwałby też nazwę od liczby). Same liczby i ich wyliczanie bez zmian. */
-#wskazniki-tresc > .hala-kafelki, #wyniki-tresc .hala-kafelki { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0 8px; margin-bottom: -8px; }
-@media (max-width: 1099px) { #wskazniki-tresc > .hala-kafelki, #wyniki-tresc .hala-kafelki { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (max-width: 600px) { #wskazniki-tresc > .hala-kafelki, #wyniki-tresc .hala-kafelki { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-#wskazniki-tresc > .hala-kafelki > *, #wyniki-tresc .hala-kafelki > * { position: relative; display: grid; grid-row: span 2; grid-template-rows: auto auto;
-  row-gap: 4px; align-items: start; align-content: start; padding: 12px 8px; margin: 0 0 8px; min-width: 0; }
+   i wykresy nie mają własnej białej ramki w ramce. Wskaźniki mają w znacznikach gk-kafelki bez-karty; Wyniki (wyniki.js, wspólne z Liderem,
+   UR i KJ, gdzie karta zostaje) zdejmują kartę tutaj — tak samo jak .bez-karty z bloku GK-KAFELKI. */
+#wyniki-tresc .gk-kafelki { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0; }
+/* K-P10 (wybór właściciela 2026-12-07): kafelki Wskaźników i Wyników w równej siatce po pięć (telefon 2, średni ekran 3), nazwa zawsze u góry,
+   liczby całego rzędu na jednej linii, „i” w prawym górnym rogu (od 2026-12-07 wygląd i miejsce „i” z bloku GK-KAFELKI).
+   Tylko układ (wygląd kafelka = blok): wiersze kafelka (nazwa / liczba / podpis) są wspólne dla całego rzędu siatki (subgrid) — najdłuższa nazwa
+   wyznacza wysokość, więc liczby stoją równo bez sztywnej wysokości; przeglądarka bez subgrid dostaje zwykłe wiersze i nazwę na dwie linie.
+   Odstęp między rzędami robi dolny margines kafelka (odstęp siatki rozsuwałby też nazwę od liczby). Liczby i ich wyliczanie bez zmian. */
+#wskazniki-tresc > .gk-kafelki, #wyniki-tresc .gk-kafelki { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0 8px; margin-bottom: -8px; }
+@media (max-width: 1099px) { #wskazniki-tresc > .gk-kafelki, #wyniki-tresc .gk-kafelki { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 600px) { #wskazniki-tresc > .gk-kafelki, #wyniki-tresc .gk-kafelki { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Przy trzech kolumnach (601–820 px) ostatni nieparzysty kafelek nie zajmuje całego rzędu (reguła bloku dla siatki po dwa). */
+@media (min-width: 601px) and (max-width: 820px) { #wskazniki-tresc > .gk-kafelki > .gk-kafelek, #wyniki-tresc .gk-kafelki > .gk-kafelek { grid-column: auto; } }
+#wskazniki-tresc > .gk-kafelki > .gk-kafelek, #wyniki-tresc .gk-kafelki > .gk-kafelek { display: grid; grid-row: span 2; grid-template-rows: auto auto;
+  grid-template-columns: minmax(0, 1fr); align-items: start; align-content: start; justify-items: stretch; margin: 0 0 8px; }
+/* (kolumna 1fr: blok daje kafelkowi justify-content: flex-start, w siatce kolumna auto miałaby szerokość treści i stała przy lewym brzegu) */
 /* Liczba i nazwa na całą szerokość kafelka (tekst wyśrodkowany): okna-x.js zmniejsza liczbę, która się nie mieści, tylko gdy jej pole ma szerokość kafelka. */
-#wskazniki-tresc > .hala-kafelki > * > *, #wyniki-tresc .hala-kafelki > * > * { min-width: 0; max-width: 100%; }
-#wyniki-tresc .hala-kafelki > * { grid-row: span 3; grid-template-rows: auto auto auto; }
+#wskazniki-tresc > .gk-kafelki > .gk-kafelek > :not(.gk-i), #wyniki-tresc .gk-kafelki > .gk-kafelek > :not(.gk-i) { min-width: 0; max-width: 100%; }
+#wyniki-tresc .gk-kafelki > .gk-kafelek { grid-row: span 3; grid-template-rows: auto auto auto; }
 @supports (grid-template-rows: subgrid) {
-  #wskazniki-tresc > .hala-kafelki > *, #wyniki-tresc .hala-kafelki > * { grid-template-rows: subgrid; }
+  #wskazniki-tresc > .gk-kafelki > .gk-kafelek, #wyniki-tresc .gk-kafelki > .gk-kafelek { grid-template-rows: subgrid; }
 }
-#wskazniki-tresc > .hala-kafelki .etykieta, #wyniki-tresc .hala-kafelki .etykieta { padding: 0 28px; margin: 0; line-height: 1.3; min-height: 2.6em; max-width: 100%; box-sizing: border-box; overflow-wrap: anywhere; }
-#wskazniki-tresc > .hala-kafelki button.hala-info, #wyniki-tresc .hala-kafelki button.hala-info { position: absolute; top: 6px; right: 6px; margin: 0; }
-#wyniki-tresc .hala-kafelki small { margin: 0; }
-/* Kafelek alarmowy Wskaźników zostaje kremowy z ramką (.pilne); ramka 1 px nie może przesunąć nazwy ani liczby względem sąsiadów. */
-#wskazniki-tresc > .hala-kafelki > .pilne { padding-top: calc(12px - 1px); padding-bottom: calc(12px - 1px); }
-/* Telefon (dwa kafelki w rzędzie po ~150 px): nazwa ma całą szerokość bez pasa pod „i” (symetryczny pas łamałby „TERMINOWOŚĆ” w pół słowa). */
-@media (max-width: 600px) {
-  #wskazniki-tresc > .hala-kafelki > *, #wyniki-tresc .hala-kafelki > * { padding: 8px 8px; }
-  #wskazniki-tresc > .hala-kafelki > .pilne { padding-top: calc(8px - 1px); padding-bottom: calc(8px - 1px); }
-  #wskazniki-tresc > .hala-kafelki .etykieta, #wyniki-tresc .hala-kafelki .etykieta { padding: 0 30px 0 0; }
-  #wskazniki-tresc > .hala-kafelki button.hala-info, #wyniki-tresc .hala-kafelki button.hala-info { top: 4px; right: 4px; }
-}
-/* Wyniki: kolor tylko dla „źle” (czerwona liczba) i „dobrze” (zielona); żółta liczba i kremowa ramka alarmu znikają — kafelek jest zwykłym szarym polem. */
-#wyniki-tresc .hala-kafelki > .pilne, #wyniki-tresc .hala-kafelki > .uwaga { background: var(--tlo); border: 0; border-radius: 8px; }
-#wyniki-tresc .hala-kafelki .uwaga b { color: var(--tekst); }
+#wskazniki-tresc > .gk-kafelki .etykieta, #wyniki-tresc .gk-kafelki .etykieta { min-height: 2.5em; }
+/* Telefon do 420 px: kafelek Wskaźników i Wyników ma w karcie ekranu ok. 155 px, a pole „i” z bloku (30 px z obu stron) zostawiało podpisowi
+   95 px — „TERMINOWOŚĆ”, „NIEWYKONANE” łamały się w środku słowa. Lewe dopełnienie jak w kafelku bez „i” (8 px), prawe zostaje pod „i”. */
+@media (max-width: 420px) { #wskazniki-tresc > .gk-kafelki > .gk-kafelek, #wyniki-tresc .gk-kafelki > .gk-kafelek { padding-left: 8px; } }
 #wyniki-tresc section.wyniki { background: none; border: 0; box-shadow: none; padding: 0; }
 #wskazniki-tresc section { background: var(--tlo); border: 0; box-shadow: none; }
 .wskazniki-dwa { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 12px; margin-top: 12px; }
@@ -693,7 +677,7 @@ dialog.okno { max-height: calc(100vh - 24px); overflow: auto; }
 .wskazniki-dwa h3 { margin: 0 0 8px; font-size: 1em; }
 .pasek-wsk { display: grid; grid-template-columns: minmax(90px, 1.2fr) minmax(60px, 2fr) auto; gap: 4px 8px; align-items: center; padding: 8px 0;
              border-top: 1px solid var(--ramka); }
-.pasek-wsk .slaby { grid-column: 1 / -1; font-size: .85em; }
+.pasek-wsk .slaby { grid-column: 1 / -1; font-size: max(12px, .85em); }
 .pasek-wsk .liczba { font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
 .pasek-wsk .slupek { height: 12px; border-radius: 6px; background: var(--ramka); overflow: hidden; }
 .pasek-wsk .slupek i { display: block; height: 100%; background: var(--czerwony); }
@@ -761,7 +745,8 @@ button.tytul-historii:focus-visible { outline: 2px solid var(--akcent); outline-
   #tryb-zlecen .zakladka-trybu { flex: 1 1 0; min-width: 0; padding: 0 4px; font-size: 14px; }
   /* Filtry: podpis nad polem mniejszy i węższe pola — w rzędzie mieszczą się dwa i pół pola, reszta przewija się z wyraźną wskazówką. */
   #filtry-pola > label, #filtry-rzadkie > label { width: 132px; font-size: 12px; }
-  #filtry-pola select, #filtry-pola input[type="date"] { font-size: 15px; }
+  /* Pole formularza na telefonie min. 16 px (hala.css, STYL-GK §1a): przy 15 px iPhone powiększa stronę po dotknięciu filtra (audyt 7/8.12). */
+  #filtry-pola select, #filtry-pola input[type="date"] { font-size: 16px; }
   .filtry-stan { margin-top: 2px; }
 }
 /* Filtry i sortowanie (2026-11-17; od 2026-11-18 na wierzchu, bez zwijania): pola w jednym zawijanym rzędzie + wiersz „N z M · aktywne · Wyczyść filtry”. */
@@ -1074,6 +1059,8 @@ dialog.okno .mies-tryb label.zaznacz input[type="radio"] { flex: 0 0 auto; }
 .role-tabela td.rola-dzial { color: var(--zolty); font-weight: 700; }
 .role-tabela td.rola-nie { color: var(--tekst-slaby); }
 .role-tabela .moja-rola { background: var(--info-tlo); }
+/* Audyt 7/8.12: „—” / „nie” w podświetlonej kolumnie własnej roli miało 4,42:1 (--tekst-slaby na --info-tlo) — o krok ciemniej, dalej przygaszone. */
+.role-tabela td.rola-nie.moja-rola { color: var(--tekst-slaby-mocny); }
 .role-tabela tr.tylko-admin th[scope="row"] { color: var(--czerwony); }
 /* K-P12 (wybór właściciela 2026-12-07). Komputer: tabela na całą szerokość części, kolumny ról wąskie i równe — nazwy ról stoją pionowo,
    więc 13 ról mieści się na 1366 px bez przewijania w bok (od 1700 px nazwy wracają do poziomu); nagłówek tabeli zostaje pod paskiem
@@ -1270,15 +1257,13 @@ dialog.okno .sobota-lista { grid-template-columns: 1fr; }
 .rcp-pula-formularz input[name=dni] { width: 5em; }
 
 /* „Pilne od zespołu” (2026-11-25): blok nad kartami obchodów; ramka w kolorze ostrzeżenia, wpis = tytuł pozycji, kto i kiedy, notatka, miniatury. */
-.pilne { border: 1px solid var(--zolty); border-left: 8px solid var(--zolty); border-radius: var(--promien); background: var(--zolty-tlo); padding: 8px 12px; margin-bottom: 12px; }
+/* :not(:where(.gk-kafelek)) — kafelek liczb z klasą stanu .pilne to sama czerwona liczba (właściciel 2026-12-07), ta ramka go nie dotyczy.
+   :where zeruje wagę wykluczenia: reguła ma dalej wagę samego .pilne, więc wcześniejsze .zlecenie.pilne (czerwona lewa krawędź zgłoszenia „Pilne”) wygrywa. */
+.pilne:not(:where(.gk-kafelek)) { border: 1px solid var(--zolty); border-left: 8px solid var(--zolty); border-radius: var(--promien); background: var(--zolty-tlo); padding: 8px 12px; margin-bottom: 12px; }
 .pilne h3 { font-size: 16px; margin: 0 0 8px; display: flex; align-items: center; gap: 8px; }
-/* P-17, P-27d (2026-12-06): reguła bloku „Pilne od zespołu” łapie też kafelek liczb i wiersz zlecenia z klasą .pilne — margines 12 px
-   robił kafelek alarmowy niższym od sąsiada (98 i 110 px) i podwójny odstęp pod pilnym wierszem. Kolory tych miejsc czekają na decyzję. */
-.kafelki-liczb > .pilne, .zlecenie.pilne { margin-bottom: 0; }
-/* K-P1 (wybór właściciela 2026-12-07): wygląd alarmu (kremowe tło, ramka z grubą lewą krawędzią) tylko dla kafelków „Stoi linii” / „Maszyna stoi”
-   i „Zlecenia po terminie” — tam trzeba działać od razu. Pozostałe kafelki z klasą .pilne („Do decyzji”, „Aktywne awarie”, „Opóźnione
-   checklisty”, „Zmiany bez raportu”, urządzenia) wyglądają jak zwykły kafelek (hala.css: .hala-kafelki > *), z czerwoną liczbą. */
-.kafelki-liczb > .pilne:not([data-kafel="stoi"], [data-kafel="po-terminie"]) { background: var(--tlo); border: 0; border-radius: 8px; padding: 8px 8px; }
+/* P-27d (2026-12-06): reguła bloku „Pilne od zespołu” łapie też wiersz zlecenia z klasą .pilne — bez podwójnego odstępu pod nim.
+   K-P1 (2026-12-07, zastąpione tego samego dnia): kremowej ramki alarmu na kafelkach liczb już nie ma — alarm to sama czerwona liczba (blok GK-KAFELKI). */
+.zlecenie.pilne { margin-bottom: 0; }
 /* Zgłoszenie (albo narzędzie) czekające na decyzję, ale nie „Pilne”: zwykła biała karta z szarą krawędzią i szarą plakietką stanu. */
 .zlecenie.do-decyzji { border-left-color: var(--ramka-mocna); }
 .pilne h3 .licznik { margin-left: auto; }
@@ -1318,3 +1303,15 @@ input[list]::-webkit-calendar-picker-indicator { opacity: .45; }
 #okno-druku-kodow .druk-kodow-wybor { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-weight: 700; }
 #okno-druku-kodow #druk-kodow-ile { margin: 0; }
 #okno-druku-kodow .przyciski .glowny { flex: 1; }
+
+/* Właściciel 2026-12-07: każda sekcja Pulpitu ma w nagłówku „Ukryj” / „Pokaż” (panel.js: zastosujUkrycia). Ukryta zostawia nagłówek
+   z liczbą, treść [data-tresc-sekcji] znika. Monitor (konto „ekran”) przycisków nie ma i zawsze pokazuje wszystko. */
+.przelacz-sekcje { margin-left: auto; flex: none; font-size: 14px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+section h2 .licznik + .przelacz-sekcje, .zlecenia-zmiany h3 .licznik + .przelacz-sekcje { margin-left: 0; }
+.zwinieta > [data-tresc-sekcji] { display: none !important; }
+.zwinieta > h2, .zwinieta > h3 { margin-bottom: 0; }
+body.tryb-ekran .przelacz-sekcje { display: none; }
+/* Pasek „Awarie” bez awarii to jeden rząd: „Awarie · Brak aktywnych awarii … Ukryj” — przycisk na końcu rzędu, nie między napisami. */
+.awarie.bez-awarii > h2 { display: contents; }
+.awarie.bez-awarii > h2 .licznik { display: none; }
+.awarie.bez-awarii .przelacz-sekcje { order: 2; margin-left: auto; }

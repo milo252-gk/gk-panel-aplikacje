@@ -868,8 +868,12 @@
     return nazwa && nazwa !== kod ? { duzy: nazwa, maly: kod } : { duzy: kod, maly: '' };
   };
 
+  /* „Nie wysłane” (recenzja 7.12, nr 3): liczba czekających przerysowuje pusty ekran (W22), ale nie listę odrzuconych —
+     tam każdy krok wysyłki dawał „Wczytuję…” i zwijał rozwinięte wpisy. Ta sama reguła co rdzen.js → pasek.ustawKolejke. */
+  const bezOdrzuconych = k => !((k && k.odrzucone) || 0) && !((k && k.plikiOdrzucone) || 0);
+
   global.LiderWidok = {
-    kafelekMaszyny,
+    kafelekMaszyny, bezOdrzuconych,
     wieleLinii, nazwaPriorytetu, coStoi, rodzajeZdarzenObsady, skanProby, punktyAudytuBhp, kluczBrudnopisu, zmianaFormularza, czekaNaWyslanie,
     opisCzekajacych, zakonczonaNaZmianie, przyciskiZmiany, zgloszenieZaczete, przebudowacZgloszenie, liczbyProby,
     maksPola, licznikZnakow, sprawdzOdpowiedz, ekranZAdresu, nazwaTypu,

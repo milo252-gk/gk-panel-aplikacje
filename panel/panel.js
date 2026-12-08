@@ -467,10 +467,11 @@
       const opoz = k.opoznione.slice(0, 3).map(p => `<li>${esc(p.godz)} ${esc(p.nazwa)}</li>`).join('')
         + (k.opoznione.length > 3 ? `<li>${pod.length ? `<button type="button" class="link-wiecej" data-karta-pozycje aria-expanded="${podOtwarty}" aria-controls="pk-${esc(k.klucz)}">+${k.opoznione.length - 3} więcej</button>` : `+${k.opoznione.length - 3} więcej`}</li>` : '');
       const podZrobione = pod.reduce((n, z) => n + z.pozycje.filter(p => p.stan !== 'czeka').length, 0), podWszystkie = pod.reduce((n, z) => n + z.pozycje.length, 0);
-      // UI etap 4: zatrzymana maszyna na „zielonym” (obchód na czas) kafelku myliła — kafelek dostaje czerwony obrys (.stoi).
+      // Właściciel 2026-12-07: karta checklisty nie mówi o awariach („Stoi: N”, „Awarie: N”) — wystarczy sekcja „Awarie” na dole Pulpitu
+      // (myliło: plakietka przy checkliście wyglądała jak stan checklisty). Liczby awarii linii zostają w danych karty (W.obchodyKarty).
       const odb = odbiory.get(k.klucz) || [], odbOtwarty = odb.length && odbiorKarty.get(k.klucz) === true;
-      return `<article class="kafelek kolor-${esc(k.kolor)}${k.zatrzymania ? ' stoi' : ''}${odb.length ? ' ma-odbior' : ''}${odbOtwarty ? ' odbior-otwarty' : ''}${pod.length ? ' ma-podglad' : ''}${podOtwarty ? ' pozycje-otwarte' : ''}" data-klucz="${esc(k.klucz)}">
-        <header><h3>${esc(k.naglowek)}</h3>${k.zatrzymania ? `<span class="znacznik alarm">${ik('stop', 14)}Stoi: ${k.zatrzymania}</span>` : k.awarie ? `<span class="znacznik uwaga">Awarie: ${k.awarie}</span>` : ''}</header>
+      return `<article class="kafelek kolor-${esc(k.kolor)}${odb.length ? ' ma-odbior' : ''}${odbOtwarty ? ' odbior-otwarty' : ''}${pod.length ? ' ma-podglad' : ''}${podOtwarty ? ' pozycje-otwarte' : ''}" data-klucz="${esc(k.klucz)}">
+        <header><h3>${esc(k.naglowek)}</h3></header>
         ${k.podpis ? `<div class="podpis-karty slaby">${esc(k.podpis)}</div>` : ''}
         <div class="stan-zmiany ${W.stanKafelkaCzerwony(k) ? 'nieotwarta' : ''}">${esc(stan)}</div>
         <div class="postep" role="progressbar" aria-valuemin="0" aria-valuemax="${k.wszystkie}" aria-valuenow="${k.zrobione}"><span style="width:${proc}%"></span></div>
@@ -507,6 +508,8 @@
 
   function rysujAwarie(wiersze) {
     const stoi = wiersze.filter(w => w.zatrzymuje).length;
+    najnowszeNaPulpicie.awarie = wiersze.reduce((m, w) => Math.max(m, Date.parse(w.czasZgloszenia) || 0), 0);   // nowa awaria odsłania ukryte „Awarie”
+    idyNaPulpicie.awarie = wiersze.map(w => String(w.id));   // … także ze starszym czasem z telefonu (recenzja 7/8.12)
     $('licznik-awarii').innerHTML = wiersze.length
       ? `${stoi ? `<span class="znacznik alarm">Zatrzymane: ${stoi}</span> ` : ''}<span class="znacznik info">Aktywne: ${wiersze.length}</span>` : '';
     // Zwarty pasek (właściciel 2026-11-18): bez awarii jedna cienka linia, przy awariach zwarte wiersze (maszyna, licznik, status, mechanik, miniatura).
@@ -554,10 +557,12 @@
   function rysujPilne(d, zlecenia) {
     const sekcja = $('pulpit-pilne');
     const ja = hala.pracownik && hala.pracownik.id;
-    // Klucz jako literał „hala.panel.pilneUkryte.” + id osoby (test t_dostep pilnuje przedrostka „hala.” w kodzie). Pamiętamy czas najnowszego ukrytego wpisu.
-    const ukryteDo = ja ? Number(pamiec.czytaj('hala.panel.pilneUkryte.' + ja)) || 0 : 0;
+    // Właściciel 2026-12-07: dawne „Ukryj” (klucz hala.panel.pilneUkryte.<id>, czas najnowszego ukrytego wpisu) chowało wpisy i całą sekcję
+    // bez drogi powrotu — klucza już nie czytamy (zostaje w przeglądarce, nic nie kasujemy); sekcję zwija wspólne „Ukryj” / „Pokaż” (zastosujUkrycia).
     const wszystkie = ((hala.pracownik && (hala.pracownik.role || []).includes('ekran')) ? [] : W.pilneOdZespolu({ zlecenia, pracownicy: d.pracownicy, teraz: d.teraz, dzialy: mojeDzialy() }));
-    const wiersze = pilneWpisy().bezWidzianych(W.pilneBezUkrytych(wszystkie, ukryteDo), pilneWpisy().widziane(ja));   // 26.11: „Widziałem” przy wpisie (pilne.js)
+    najnowszeNaPulpicie.pilne = wszystkie.reduce((m, x) => Math.max(m, x.ms || 0), 0);
+    idyNaPulpicie.pilne = wszystkie.map(x => `${x.id || ''}|${x.pozycja || ''}|${x.ms || 0}`);
+    const wiersze = pilneWpisy().bezWidzianych(wszystkie, pilneWpisy().widziane(ja));   // 26.11: „Widziałem” przy wpisie (pilne.js)
     sekcja.hidden = !wiersze.length;
     $('licznik-pilnych').innerHTML = wiersze.length ? `<span class="znacznik alarm">${wiersze.length}</span>` : '';
     $('lista-pilnych').innerHTML = wiersze.map(w => {
@@ -571,12 +576,52 @@
     }).join('');
     ladujZdjeciaLeniwie($('lista-pilnych'));
   }
-  $('ukryj-pilne').addEventListener('click', () => {
-    const ja = hala.pracownik && hala.pracownik.id;
-    const wiersze = (hala.pracownik && (hala.pracownik.role || []).includes('ekran')) ? [] : W.pilneOdZespolu({ zlecenia: hala.obiekty('zlecenie'), pracownicy: dane().pracownicy, teraz: dane().teraz, dzialy: mojeDzialy() });
-    if (!ja || !wiersze.length) return;
-    pamiec.zapisz('hala.panel.pilneUkryte.' + ja, String(Math.max(...wiersze.map(x => x.ms))));
-    rysujPilne(dane(), hala.obiekty('zlecenie'));
+  /* Właściciel 2026-12-07: każda sekcja Pulpitu ma w nagłówku „Ukryj” / „Pokaż” (data-przelacz). Ukryta zostawia nagłówek z liczbą, treść
+     ([data-tresc-sekcji]) znika. Pamięć na osobę w tej przeglądarce: hala.panel.ukryteSekcje.<id osoby> = { sekcja: true | ms | { ms, idy } } (W.sekcjaUkryta);
+     „Pilne od zespołu” i „Awarie” pamiętają czas najnowszego wpisu — nowy pilny albo nowa awaria odsłania sekcję sama.
+     Monitor (konto „ekran”) nie ma przycisków i zawsze pokazuje wszystko. */
+  const SEKCJA_EL = { czeka: 'pulpit-czeka', pilne: 'pulpit-pilne', zmiana: 'pulpit-zlecenia', zlecenia: 'pulpit-zlecenia-zmiany', awarie: 'pulpit-awarie' };
+  const najnowszeNaPulpicie = { pilne: 0, awarie: 0 };
+  const idyNaPulpicie = { pilne: [], awarie: [] };   // idy widoczne teraz — zapis { ms, idy } przy „Ukryj” (W.wpisUkrycia)
+  const kluczUkrytych = () => { const ja = hala.pracownik && hala.pracownik.id; return ja ? 'hala.panel.ukryteSekcje.' + ja : ''; };
+  function ukryteSekcje() {
+    const k = kluczUkrytych();
+    try { const s = k && JSON.parse(pamiec.czytaj(k) || '{}'); return s && typeof s === 'object' ? s : {}; } catch (e) { return {}; }
+  }
+  function zapiszUkryte(stan) { const k = kluczUkrytych(); if (k) pamiec.zapisz(k, JSON.stringify(stan)); }
+  function zastosujUkrycia() {
+    const ekran = document.body.classList.contains('tryb-ekran');
+    const stan = ekran ? {} : ukryteSekcje();
+    let zmiana = false;
+    for (const sekcja of W.SEKCJE_PULPITU) {
+      const el = $(SEKCJA_EL[sekcja]);
+      if (!el) continue;
+      const ukryta = !ekran && W.sekcjaUkryta(stan[sekcja], najnowszeNaPulpicie[sekcja], idyNaPulpicie[sekcja]);
+      if (!ekran && sekcja in stan && !ukryta) { delete stan[sekcja]; zmiana = true; }      // nowa awaria / nowy pilny odsłonił sekcję
+      el.classList.toggle('zwinieta', ukryta);
+      const p = el.querySelector(`[data-przelacz="${sekcja}"]`);
+      if (p) { p.hidden = ekran; p.textContent = ukryta ? 'Pokaż' : 'Ukryj'; p.setAttribute('aria-expanded', String(!ukryta)); }
+    }
+    // „Aktualna zmiana” nie ma stałej liczby w nagłówku — po ukryciu mówi, ile kart checklist schowała.
+    const karty = $('kafelki').querySelectorAll(':scope > .kafelek').length;
+    $('licznik-kart').innerHTML = $('pulpit-zlecenia').classList.contains('zwinieta') && karty ? `<span class="znacznik neutral">${karty}</span>` : '';
+    if (zmiana) zapiszUkryte(stan);
+  }
+  function odslonSekcje(sekcja) {
+    const stan = ukryteSekcje();
+    if (!(sekcja in stan)) return;
+    delete stan[sekcja];
+    zapiszUkryte(stan);
+    zastosujUkrycia();
+  }
+  $('na-zywo').addEventListener('click', ev => {
+    const b = ev.target.closest('[data-przelacz]');
+    if (!b || !kluczUkrytych()) return;
+    const sekcja = b.dataset.przelacz, stan = ukryteSekcje();
+    if (b.getAttribute('aria-expanded') === 'true') stan[sekcja] = W.wpisUkrycia(sekcja, najnowszeNaPulpicie[sekcja], idyNaPulpicie[sekcja]);
+    else delete stan[sekcja];
+    zapiszUkryte(stan);
+    zastosujUkrycia();
   });
   $('lista-pilnych').addEventListener('click', ev => {
     const widzialem = ev.target.closest('[data-widzialem]');
@@ -706,6 +751,7 @@
         rysujCzeka(czeka);
         // Zlecenie od Prezesa stoi już w „Czeka na Ciebie” — blok „Zlecenia na tę zmianę” go nie powtarza.
         rysujBiezace(d, zlecenia, new Set(czeka.filter(w => w.rodzaj === 'kierownik').map(w => w.id)));
+        zastosujUkrycia();
         // P4 (właściciel 2026-11-27): „Zlecenia” i „Zlecenia po terminie” liczą według filtrów Pulpitu (dział, „mój dział i moje”, osoba,
         // „tylko spóźnione”) — jak lista pod kafelkami. Awarie, „Do decyzji” i reszta jak dotąd (lista Awarii nie ma filtrów).
         const zleceniaKafelkow = document.body.classList.contains('tryb-ekran') ? zlecenia : W.zleceniaWedlugFiltrow(zlecenia,
@@ -734,14 +780,26 @@
   // ------------------------------------------------------------ pulpit: kafelki liczb (jak GK Flota)
 
   // Tylko kafelki z liczbą > 0 (W.kafelkiDoPokazania); same zera — jedno spokojne zdanie zamiast rzędu szarych „0”.
+  // Kafelek GK (blok GK-KAFELKI w hala.css, właściciel 2026-12-07): stan = tylko kolor liczby, „i” z definicją w prawym górnym rogu.
+  // Klikalny = <div> z <button class="gk-kafelek-cel"> (przycisk „i” nie może leżeć w przycisku); „Stoi linii”, „Aktywne awarie”
+  // i „Opóźnione checklisty” nic nie otwierają (są na tym samym ekranie) — zwykły <div>.
+  const KAFELKI_KLIKALNE = new Set(['czeka', 'zlecenia', 'po-terminie', 'bez-raportu', 'bhp', 'urzadzenia']);
   function rysujLiczby(lista) {
     const w = W.kafelkiDoPokazania(lista);
-    $('kafelki-liczb').innerHTML = w.spokoj ? '<p class="spokoj">' + ik('haczyk', 18) + 'Wszystko w porządku — nic nie stoi, nic nie czeka</p>' : w.kafelki.map(k => `
-      <button type="button" class="${esc(k.klasa)}" data-kafel="${esc(k.kod)}"><span class="etykieta">${esc(k.etykieta)}</span><b>${k.liczba}</b>${k.dopisek ? `<span class="dopisek">${esc(k.dopisek)}</span>` : ''}</button>`).join('');
+    const M = window.HalaMiary;
+    $('kafelki-liczb').innerHTML = w.spokoj ? '<p class="spokoj">' + ik('haczyk', 18) + 'Wszystko w porządku — nic nie stoi, nic nie czeka</p>' : w.kafelki.map(k => {
+      const tresc = `<span class="etykieta">${esc(k.etykieta)}</span><b>${k.liczba}</b>${k.dopisek ? `<small>${esc(k.dopisek)}</small>` : ''}`;
+      const info = M && k.info ? M.przycisk(k.info) : '';
+      return `
+      <div class="gk-kafelek${k.klasa ? ' ' + esc(k.klasa) : ''}" data-kafel="${esc(k.kod)}"${M && k.info ? ` title="${esc(M.title(k.info))}"` : ''}>${KAFELKI_KLIKALNE.has(k.kod)
+        ? `<button type="button" class="gk-kafelek-cel">${tresc}</button>` : tresc}${info}</div>`;
+    }).join('');
   }
+  if (window.HalaMiary) window.HalaMiary.podlacz($('kafelki-liczb'));
   // Kafelki zleceń prowadzą do zleceń — „po terminie” do „W toku”, gdzie spóźnione stoją na górze z ⏰ (UI etap 2:
-  // osobnego filtra „Po terminie” już nie ma). Reszta jest na tym samym ekranie.
+  // osobnego filtra „Po terminie” już nie ma). Reszta jest na tym samym ekranie. Dotknięcie „i” pokazuje tylko definicję.
   $('kafelki-liczb').addEventListener('click', ev => {
+    if (ev.target.closest('.gk-i')) return;
     const k = ev.target.closest('[data-kafel]');
     if (k && k.dataset.kafel === 'zlecenia') Panel.pokazZlecenia('otwarte', 'biezace');
     if (k && k.dataset.kafel === 'po-terminie') Panel.pokazZlecenia('otwarte', 'biezace');
@@ -805,6 +863,7 @@
   function pokazCzeka() {
     const z = document.querySelector('.zakladki [data-widok="na-zywo"]');
     if (z && widokAktywny !== 'na-zywo') z.click();
+    odslonSekcje('czeka');            // kafelek „Do decyzji” i push o pilnym prowadzą do treści — ukryta sekcja się odsłania
     setTimeout(() => { const s = $('pulpit-czeka'); if (s && !s.hidden) s.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 50);
   }
   function obsluzAdres() {
@@ -2239,6 +2298,8 @@
      na dokumencie) i bez tego dzwonek zdążyłby zmienić się na dzwoniący przed „click”, a klik by go od razu wyłączył. */
   let stanPrzyDotknieciu = null;
   $('dzwiek').addEventListener('pointerdown', () => { stanPrzyDotknieciu = $('dzwiek').dataset.stan; });
+  // Recenzja 7.12 (nr 6): palec zjechał z dzwonka (bez „click”) — zapamiętany stan nie może przejść na następne kliknięcie (np. klawiaturą).
+  for (const typ of ['pointercancel', 'pointerleave']) $('dzwiek').addEventListener(typ, () => { stanPrzyDotknieciu = null; });
   $('dzwiek').addEventListener('click', () => {
     const widac = stanPrzyDotknieciu || $('dzwiek').dataset.stan;
     stanPrzyDotknieciu = null;
@@ -2459,11 +2520,14 @@
     const el = ev.target;
     if (el && el.validity && el.getAttribute('aria-invalid') === 'true' && el.validity.valid) zdejmijBladPola(el);
   }, true);
-  // Okno otwierane od nowa (formularz.reset()) nie pokazuje komunikatów z poprzedniego razu.
-  document.addEventListener('reset', ev => {
-    for (const b of ev.target.querySelectorAll('.blad-wymagane')) b.remove();
-    for (const el of ev.target.querySelectorAll('[aria-invalid]')) el.removeAttribute('aria-invalid');
-  }, true);
+  // Okno otwierane od nowa (formularz.reset()) nie pokazuje komunikatów z poprzedniego razu. Recenzja 7.12 (nr 7): także zamknięcie okna —
+  // część okien wypełnia się kodem bez reset(), więc komunikat z poprzedniego razu wracał. „close” nie bąbelkuje — słuchacz w fazie przechwytywania.
+  const zdejmijBledyWymagane = el => {
+    for (const b of el.querySelectorAll('.blad-wymagane')) b.remove();
+    for (const p of el.querySelectorAll('[aria-invalid]')) p.removeAttribute('aria-invalid');
+  };
+  document.addEventListener('reset', ev => zdejmijBledyWymagane(ev.target), true);
+  document.addEventListener('close', ev => { if (ev.target && ev.target.tagName === 'DIALOG') zdejmijBledyWymagane(ev.target); }, true);
 
   await hala.start();
   pokazSesje();

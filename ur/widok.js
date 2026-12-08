@@ -616,16 +616,20 @@
   /* D5: pulpit startowy UR — kafelki liczb jak w Panelu Zarządczym GK (tylko niezerowe; same zera → „Wszystko w porządku”). Klik w kafelek
      prowadzi do listy (adres z #). przeglady — obiekty „przeglad”, awarie — obiekty „awaria”, zlecenia — liczba zleceń działu UR do
      zrobienia (HalaZlecenia.doZrobienia, liczy to samo co plakietka). Awarie liczymy jak plakietki (aktywna; „zgłoszona” = czeka na przyjęcie). */
-  function pulpit({ przeglady, awarie, zlecenia, slowniki, pracownicy, teraz, ja }) {
+  /* Słownik kolorów GK (właściciel 2026-12-07): czerwona liczba (pilne) = trzeba działać teraz / stoi / po terminie, bursztyn (uwaga) = robota
+     w toku albo termin dziś, zwykła ('') = ile czegoś jest. „Awarie otwarte” czerwone, gdy któraś zatrzymuje linię albo maszynę (stale —
+     priorytety z kontraktu; bez stale — bursztyn), „Zlecenia do wykonania” zwykła liczba. info = klucz definicji „i” (wspolne/klient/miary.js). */
+  function pulpit({ przeglady, awarie, zlecenia, slowniki, pracownicy, stale, teraz, ja }) {
     const g = listaPrzegladow({ przeglady, slowniki, pracownicy, teraz, ja, filtr: 'wszystkie' });
     const aktywne = (awarie || []).filter(a => a && a.aktywny);
     const nowe = aktywne.filter(a => a.status === 'zgloszona').length;
+    const stoi = aktywne.some(a => zatrzymuje(a, stale));
     const kafelki = [
-      { kod: 'awarie-nowe', etykieta: 'Awarie do przyjęcia', liczba: nowe, klasa: 'pilne', adres: '#awarie' },
-      { kod: 'awarie', etykieta: 'Awarie otwarte', liczba: aktywne.length, klasa: 'uwaga', adres: '#awarie' },
-      { kod: 'po-terminie', etykieta: 'Przeglądy po terminie', liczba: g.opoznione.length, klasa: 'pilne', adres: '#przeglady' },
-      { kod: 'dzis', etykieta: 'Przeglądy na dziś', liczba: g.dzis.length + g.wTrakcie.length, klasa: 'uwaga', adres: '#przeglady' },
-      { kod: 'zlecenia', etykieta: 'Zlecenia do wykonania', liczba: Number(zlecenia) || 0, klasa: 'uwaga', adres: '#zlecenia' },
+      { kod: 'awarie-nowe', etykieta: 'Awarie do przyjęcia', liczba: nowe, klasa: 'pilne', adres: '#awarie', info: 'ur_awarie_nowe' },
+      { kod: 'awarie', etykieta: 'Awarie otwarte', liczba: aktywne.length, klasa: stoi ? 'pilne' : 'uwaga', adres: '#awarie', info: 'ur_awarie' },
+      { kod: 'po-terminie', etykieta: 'Przeglądy po terminie', liczba: g.opoznione.length, klasa: 'pilne', adres: '#przeglady', info: 'ur_przeglady_po_terminie' },
+      { kod: 'dzis', etykieta: 'Przeglądy na dziś', liczba: g.dzis.length + g.wTrakcie.length, klasa: 'uwaga', adres: '#przeglady', info: 'ur_przeglady_dzis' },
+      { kod: 'zlecenia', etykieta: 'Zlecenia do wykonania', liczba: Number(zlecenia) || 0, klasa: '', adres: '#zlecenia', info: 'zlecenia_do_wykonania' },
     ].filter(k => k.liczba > 0);
     return { kafelki, spokoj: !kafelki.length };
   }

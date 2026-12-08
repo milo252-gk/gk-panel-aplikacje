@@ -24,16 +24,20 @@
   const zHuba = new Map();          // 'okres|linia|maszyna' → {wynik, kiedy} — żeby przerysowanie nie pytało huba co sekundę
   const czas = v => (v === null || v === undefined ? '—' : Hala.formatCzasu(v));
 
-  // Podpis kafelka z „i” (dotknięcie — dymek z definicją), cały kafelek z tą samą definicją w title (mysz).
+  // Kafelek GK (blok GK-KAFELKI w hala.css, właściciel 2026-12-07 — zamiast osobnych białych kart): podpis wersalikami nad liczbą, dłuższy
+  // opis pod liczbą (<small>), „i” w prawym górnym rogu (dotknięcie — dymek z definicją), cały kafelek z tą samą definicją w title (mysz).
+  // Stan = tylko kolor liczby: przestój → pilne (czerwony; dawniej klasa „alarm”), plan przeglądów poniżej 90 % → uwaga (bursztyn).
   const tytul = klucz => `title="${esc(M.title(klucz))}"`;
+  const kafel = (klucz, klasa, podpis, liczba, opis) => `<div class="gk-kafelek${klasa ? ' ' + klasa : ''}" ${tytul(klucz)}><span class="etykieta">${podpis}</span><b>${liczba}</b>${opis ? `<small>${opis}</small>` : ''}${M.przycisk(klucz)}</div>`;
   function kafle(k, plan) {
-    return `<div class="kafle-liczb">
-      <div ${tytul('awarie')}><span>Awarie${M.przycisk('awarie')}</span><b>${k.liczba}</b><small>zakończone ${k.zakonczone} · ${W.wieleLinii(hala.slowniki) ? 'zatrzymania linii' : 'zatrzymania maszyn'} ${k.zatrzymania}</small></div>
-      <div ${tytul('mttr')}><span>MTTR${M.przycisk('mttr')}</span><b>${esc(czas(k.mttrMs))}</b><small>średni czas naprawy</small></div>
-      <div ${tytul('mtbf')}><span>MTBF${M.przycisk('mtbf')}</span><b>${esc(czas(k.mtbfMs))}</b><small>średni czas pracy między awariami zatrzymującymi</small></div>
-      <div ${tytul('reakcja')}><span>Reakcja${M.przycisk('reakcja')}</span><b>${esc(czas(k.reakcjaMs))}</b><small>do przyjęcia</small></div>
-      <div class="${k.przestojMs ? 'alarm' : ''}" ${tytul('przestoj')}><span>Przestój${M.przycisk('przestoj')}</span><b>${esc(czas(k.przestojMs))}</b><small>łącznie</small></div>
-      ${plan ? `<div class="${plan.proc !== null && plan.proc < 90 ? 'uwaga' : ''}" ${tytul('plan_przegladow')}><span>Plan przeglądów${plan.tylko30 ? ' (30 dni)' : ''}${M.przycisk('plan_przegladow')}</span><b>${plan.proc === null ? '—' : plan.proc + ' %'}</b><small>w terminie ${plan.wTerminie}/${plan.wTerminie + plan.poTerminie + plan.opoznione + plan.usunietePoTerminie}${plan.usunietePoTerminie ? ` · usunięte po terminie ${plan.usunietePoTerminie}` : ''}</small></div>` : ''}
+    return `<div class="gk-kafelki hala-kafelki kafle-liczb">
+      ${kafel('awarie', '', 'Awarie', k.liczba, `zakończone ${k.zakonczone} · ${W.wieleLinii(hala.slowniki) ? 'zatrzymania linii' : 'zatrzymania maszyn'} ${k.zatrzymania}`)}
+      ${kafel('mttr', '', 'MTTR', esc(czas(k.mttrMs)), 'średni czas naprawy')}
+      ${kafel('mtbf', '', 'MTBF', esc(czas(k.mtbfMs)), 'średni czas pracy między awariami zatrzymującymi')}
+      ${kafel('reakcja', '', 'Reakcja', esc(czas(k.reakcjaMs)), 'do przyjęcia')}
+      ${kafel('przestoj', k.przestojMs ? 'pilne' : '', 'Przestój', esc(czas(k.przestojMs)), 'łącznie')}
+      ${plan ? kafel('plan_przegladow', plan.proc !== null && plan.proc < 90 ? 'uwaga' : '', `Plan przeglądów${plan.tylko30 ? ' (30 dni)' : ''}`, plan.proc === null ? '—' : plan.proc + ' %',
+        `w terminie ${plan.wTerminie}/${plan.wTerminie + plan.poTerminie + plan.opoznione + plan.usunietePoTerminie}${plan.usunietePoTerminie ? ` · usunięte po terminie ${plan.usunietePoTerminie}` : ''}`) : ''}
     </div>`;
   }
 

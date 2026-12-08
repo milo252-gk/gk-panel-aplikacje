@@ -30,6 +30,10 @@
   // K-H16: okres i źródło stoją w jednym przesuwanym rzędzie. Ekran rysuje się od nowa po każdym wyborze i po zdarzeniach z hali, więc
   // położenie rzędu trzymamy tutaj (tylko w pamięci karty) — inaczej rząd wracałby na początek, a dotknięty „Lider” znikał spod palca.
   let przesuniecie = null;
+  // Kafelek GK (blok GK-KAFELKI w hala.css, właściciel 2026-12-07 — zamiast białych kart): podpis nad liczbą, procent braków pod liczbą,
+  // „i” z definicją (wspolne/klient/miary.js) w prawym górnym rogu. Na telefonie dwa na dwa (K-H16) daje siatka bloku.
+  const M = () => window.HalaMiary;
+  const kafel = (klucz, liczba, opis) => `<div class="gk-kafelek" title="${esc(M().title(klucz))}"><span class="etykieta">${esc(M().DEFINICJE[klucz].nazwa)}</span><b>${esc(liczba)}</b>${opis ? `<small>${esc(opis)}</small>` : ''}${M().przycisk(klucz)}</div>`;
 
   KJ.ekran('pareto', {
     zakladka: 'wiecej',
@@ -62,11 +66,11 @@
             <select name="wyrob" aria-label="Wyrób"><option value="">Wyrób</option>${opcje(Object.entries(hala.slowniki.wyroby || {}).map(([k, w]) => [k, `${k} · ${w.nazwa}`]), filtry.wyrob)}</select>
           </div>
         </form>
-        <div class="kafle-liczb dwa-na-dwa">
-          <div><span>Próby</span><b>${wynik.liczbaProb}</b></div>
-          <div><span>Sprawdzone</span><b>${wynik.sprawdzone}</b></div>
-          <div><span>Braki</span><b>${wynik.braki}</b>${wynik.procBrakow !== null ? `<small>${String(wynik.procBrakow).replace('.', ',')} %</small>` : ''}</div>
-          <div><span>Wady</span><b>${wynik.suma}</b></div>
+        <div class="gk-kafelki hala-kafelki kafle-liczb">
+          ${kafel('pareto_proby', wynik.liczbaProb)}
+          ${kafel('pareto_sprawdzone', wynik.sprawdzone)}
+          ${kafel('pareto_braki', wynik.braki, wynik.procBrakow !== null ? `${String(wynik.procBrakow).replace('.', ',')} %` : '')}
+          ${kafel('pareto_wady', wynik.suma)}
         </div>
         ${wynik.wiersze.length ? `
         <div class="pareto" role="table" aria-label="Pareto wad">
@@ -88,6 +92,7 @@
       // Próby i partie brakowe do Excela za dowolny okres (wspólny pasek ../wspolne/eksport.js, D32) — od R3 (2026-11-09) tylko kierownik
       // zakładu i administrator (kierownik KJ pasek nie dostaje: HalaEksport.dlaRol zwraca pustą listę).
       window.HalaEksport.rysuj(el.querySelector('#eksport-csv'), hala, { rodzaje: ['proby', 'partie'], komunikat: (t, r) => KJ.komunikat(t, r) });
+      M().podlacz(el);
       const form = el.querySelector('#f-pareto');
       // Pierwsze wejście z zapamiętanym źródłem innym niż domyślne: rząd przesuwa się do wybranego przycisku, żeby czynny filtr nie był schowany za krawędzią.
       const rzad = form.querySelector('.filtry-rzad');

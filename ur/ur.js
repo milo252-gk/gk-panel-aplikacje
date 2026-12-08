@@ -292,9 +292,10 @@
     rysuj(el) {
       const k = UR.kontekst();
       const p = W.pulpit({ przeglady: hala.obiekty('przeglad'), awarie: hala.obiekty('awaria'), zlecenia: global.HalaZlecenia.doZrobienia(hala, { dzial: 'ur' }),
-                           slowniki: hala.slowniki, pracownicy: hala.pracownicy, teraz: k.teraz, ja: k.ja });
-      // K-H15 (wybór właściciela 2026-12-07): atrybut data-ile układa kafelki wg ich liczby (3 → jeden rząd, 4 → dwa na dwa, 5 → 3 + 2; ur.css),
-      // a pod kafelkami stoi lista „Czeka na Ciebie” (W.czekaNaCiebie) — sekcja jak w Panelu (kolorowa krawędź, licznik), pusta = schowana.
+                           slowniki: hala.slowniki, pracownicy: hala.pracownicy, stale: k.stale, teraz: k.teraz, ja: k.ja });
+      // Kafelki GK (blok GK-KAFELKI w hala.css, właściciel 2026-12-07): siatka i wygląd z bloku (telefon dwa w rzędzie, nieparzysty ostatni
+      // na całą szerokość — zastąpiło układ 3/4/5 z K-H15), „i” z definicją w prawym górnym rogu; link do listy = <a class="gk-kafelek-cel">
+      // obok „i” (przycisk nie może leżeć w linku). Pod kafelkami lista „Czeka na Ciebie” (K-H15, W.czekaNaCiebie) — pusta = schowana.
       const cz = p.spokoj ? { wiersze: [], reszta: [], ile: 0 } : W.czekaNaCiebie({ przeglady: hala.obiekty('przeglad'), awarie: hala.obiekty('awaria'),
         zlecenia: global.HalaZlecenia.wierszeDla(hala, { dzial: 'ur' }).filter(w => w.doZrobienia), slowniki: hala.slowniki, pracownicy: hala.pracownicy,
         stale: k.stale, teraz: k.teraz, ja: k.ja });
@@ -308,7 +309,8 @@
             ${cz.reszta.map(r => `<a class="czeka-reszta" href="${esc(r.adres)}">Jeszcze ${r.ile} — ${esc(r.nazwa)}${UR.ik('szewron-prawo', 16)}</a>`).join('')}</div>
         </section>`;
       el.innerHTML = `<h1>Pulpit</h1>` + (p.spokoj ? `<p class="spokoj pusto ok">${UR.ik('haczyk', 18)}Wszystko w porządku — nic nie czeka</p>`
-        : `<div class="hala-kafelki pulpit-kafelki" data-ile="${p.kafelki.length}">${p.kafelki.map(x => `<a class="${esc(x.klasa)}" href="${esc(x.adres)}" data-kafel="${esc(x.kod)}"><span class="etykieta">${esc(x.etykieta)}</span><b>${x.liczba}</b></a>`).join('')}</div>${czeka}`);
+        : `<div class="gk-kafelki hala-kafelki pulpit-kafelki" data-ile="${p.kafelki.length}">${p.kafelki.map(x => `<div class="gk-kafelek${x.klasa ? ' ' + esc(x.klasa) : ''}" data-kafel="${esc(x.kod)}" title="${esc(global.HalaMiary.title(x.info))}"><a class="gk-kafelek-cel" href="${esc(x.adres)}"><span class="etykieta">${esc(x.etykieta)}</span><b>${x.liczba}</b></a>${global.HalaMiary.przycisk(x.info)}</div>`).join('')}</div>${czeka}`);
+      global.HalaMiary.podlacz(el);
     },
   });
   // D56: „Skanuj” na wierzchu każdego ekranu — skan maszyny → zadanie, awaria albo nieprawidłowość.
@@ -497,7 +499,8 @@
      i nie wie o linku — link i środek zakłada się raz i zostają przy kolejnych rysowaniach. */
   const zPowrotem = def => ({ ...def, rysuj(el, parametr) {
     let tresc = el.querySelector(':scope > .ekran-tresc');
-    if (!tresc) { el.innerHTML = `<a class="wstecz z-wiecej" href="#wiecej">${UR.ik('szewron-lewo', 18)}Więcej</a><div class="ekran-tresc"></div>`; tresc = el.lastElementChild; }
+    // Bez „z-wiecej” (recenzja 7.12, nr 18): te ekrany nie mają własnej pozycji w menu komputera, więc powrót do „Więcej” zostaje też od 821 px.
+    if (!tresc) { el.innerHTML = `<a class="wstecz" href="#wiecej">${UR.ik('szewron-lewo', 18)}Więcej</a><div class="ekran-tresc"></div>`; tresc = el.lastElementChild; }
     return def.rysuj(tresc, parametr);
   } });
   UR.ekran('odrzucone', zPowrotem(Rdzen.ekranOdrzucone({ hala, kiedy: (c, t) => W.kiedy(c, t), alarm: true, kolejka: () => pasekPolaczenia.kolejka(),

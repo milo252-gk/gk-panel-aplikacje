@@ -223,8 +223,11 @@
       /* „Nie wysłane” nie przerysowuje się przy każdym zdarzeniu (czyta IndexedDB) — ale nowe odrzucenie, „Spróbuj ponownie” z innego
          miejsca albo opróżniona kolejka zmieniają listę: true = zmieniła się liczba odrzuconych, aplikacja czyta listę od nowa. */
       ustawKolejke(k) {
+        // W22: pusty ekran „Nie wysłane” podaje liczbę czekających — więc zmiana czekających przerysowuje go, ale tylko gdy odrzuconych
+        // nie ma (recenzja 7.12, nr 3: przy liście odrzuconych każdy krok wysyłki kolejki dawał „Wczytuję…” i zwijał rozwinięte wpisy).
+        const bezOdrzuconych = !(k.odrzucone || 0) && !(k.plikiOdrzucone || 0);
         const zmiana = (k.odrzucone || 0) !== (kolejka.odrzucone || 0) || (k.plikiOdrzucone || 0) !== (kolejka.plikiOdrzucone || 0)
-          || (k.moje || 0) !== (kolejka.moje || 0) || (k.pliki || 0) !== (kolejka.pliki || 0);   // W22: pusty ekran „Nie wysłane” podaje liczbę czekających
+          || bezOdrzuconych && ((k.moje || 0) !== (kolejka.moje || 0) || (k.pliki || 0) !== (kolejka.pliki || 0));
         kolejka = k; rysuj();
         return zmiana;
       },

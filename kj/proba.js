@@ -512,15 +512,17 @@
       const proc = d.sprawdzone ? Math.round(d.braki * 1000 / d.sprawdzone) / 10 : null;
       // Miejsce: stanowisko, maszyna ze skanu albo cała linia (D51) — wcześniej bez stanowiska nagłówek był „—”.
       const miejsce = W.nazwaMiejsca(hala.slowniki, Object.assign({ linia: p.linia }, d)), linia = W.nazwaLinii(hala.slowniki, p.linia);
+      // „i” przy kafelkach liczb próby (STYL-GK §1c; definicje w wspolne/klient/miary.js). Bez pliku miar — bez „i”.
+      const info = klucz => (window.HalaMiary ? window.HalaMiary.przycisk(klucz) : '');
       el.innerHTML = `<a class="wstecz" href="#plan">${KJ.ik('szewron-lewo', 18)}Próbkowanie</a>
         <div class="wiersz"><span class="znacznik ${d.zrodlo === 'kj' ? 'info' : 'neutral'}">${d.zrodlo === 'kj' ? 'Próba KJ' : 'Próba lidera'}</span>
           <span class="slaby">${esc(W.kiedy(d.czas_rozpoczecia || p.utworzono, hala.teraz()))} · ${esc(W.nazwaPracownika(hala.pracownicy, d.kontrolowal) || '')}</span>
           ${p._oczekuje ? '<span class="znacznik info">czeka na wysłanie</span>' : ''}</div>
         <h1>${esc(miejsce)}${miejsce === linia ? '' : ` <span class="slaby">${esc(linia)}</span>`}</h1>
-        <div class="liczby-proby">
-          <div><span>Sprawdzone</span><b>${esc(d.sprawdzone)}</b></div>
-          <div><span>Zgodne</span><b>${esc(d.zgodne)}</b></div>
-          <div class="${proc !== null && proc >= KJ.prog() ? 'alarm' : ''}"><span>Braki</span><b>${esc(d.braki)}</b>${proc !== null ? `<small>${String(proc).replace('.', ',')} %</small>` : ''}</div>
+        <div class="gk-kafelki hala-kafelki liczby-proby">
+          <div class="gk-kafelek"><span class="etykieta">Sprawdzone</span><b>${esc(d.sprawdzone)}</b>${info('proba_sprawdzone')}</div>
+          <div class="gk-kafelek"><span class="etykieta">Zgodne</span><b>${esc(d.zgodne)}</b>${info('proba_zgodne')}</div>
+          <div class="gk-kafelek${proc !== null && proc >= KJ.prog() ? ' pilne' : ''}"><span class="etykieta">Braki</span><b>${esc(d.braki)}</b>${proc !== null ? `<small>${String(proc).replace('.', ',')} %</small>` : ''}${info('proba_braki')}</div>
         </div>
         <dl class="szczegoly">
           <dt>Zlecenie produkcyjne</dt><dd>${esc((d.zlecenie || {}).numer || '—')}</dd>
@@ -537,6 +539,7 @@
           ${KJ.mozna('proba.skorygowana') ? '<button type="button" id="koryguj">Korekta</button>' : ''}
           ${!partia && d.braki > 0 && KJ.mozna('partia.oznaczona_brakowa') ? '<button type="button" id="oznacz" class="glowny">Partia brakowa</button>' : ''}
         </div>`;
+      if (window.HalaMiary) window.HalaMiary.podlacz(el);
       const k = el.querySelector('#koryguj');
       if (k) k.addEventListener('click', () => koryguj(p));
       const o = el.querySelector('#oznacz');

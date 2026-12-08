@@ -99,6 +99,31 @@
     const prog = Number(ukryteDoMs) || 0;
     return (wiersze || []).filter(x => !(prog && x.ms <= prog));
   }
+  /* Właściciel 2026-12-07: „Ukryj” przy „Pilne od zespołu” chowało całą sekcję bez drogi powrotu. Teraz KAŻDA sekcja Pulpitu (Czeka na Ciebie,
+     Pilne od zespołu, Aktualna zmiana, Zlecenia na tę zmianę, Awarie) ma „Ukryj” / „Pokaż”; ukryta zostawia nagłówek z liczbą.
+     Wpis w pamięci: true = ukryta do „Pokaż”; liczba = czas (ms) najnowszego wpisu w chwili ukrycia (Pilne, Awarie) — nowszy wpis
+     odsłania sekcję sam, żeby nowej awarii ani nowego pilnego nie przeoczyć. Brak wpisu = widoczna. */
+  const SEKCJE_PULPITU = ['czeka', 'pilne', 'zmiana', 'zlecenia', 'awarie'];
+  const SEKCJE_ODSLANIANE_NOWYM = ['pilne', 'awarie'];
+  /* Recenzja kodu 7/8.12 (2): sam czas nie wystarczał — pilny albo awaria z czasem z telefonu STARSZYM niż zapamiętany (wpis z kolejki
+     offline, zegar telefonu do tyłu) nie odsłaniał sekcji. Nowy zapis to { ms, idy } — idy wpisów widocznych w chwili ukrycia; sekcję
+     odsłania nowszy czas ALBO id, którego wtedy nie było. Stary zapis (true, liczba) czytamy jak dotąd — klucz bez zmian. */
+  const MAX_IDY_UKRYCIA = 300;
+  function sekcjaUkryta(wpis, najnowszyMs, idyTeraz) {
+    if (wpis === true) return true;
+    if (wpis && typeof wpis === 'object' && Array.isArray(wpis.idy) && Number.isFinite(wpis.ms)) {
+      if (Number(najnowszyMs) > wpis.ms) return false;
+      const byly = new Set(wpis.idy.map(String));
+      return !(idyTeraz || []).some(id => !byly.has(String(id)));
+    }
+    if (typeof wpis !== 'number' || !Number.isFinite(wpis)) return false;
+    return !(Number(najnowszyMs) > wpis);
+  }
+  function wpisUkrycia(sekcja, najnowszyMs, idy) {
+    if (!SEKCJE_ODSLANIANE_NOWYM.includes(sekcja)) return true;
+    const ms = Number(najnowszyMs) || 0;
+    return Array.isArray(idy) ? { ms, idy: idy.slice(0, MAX_IDY_UKRYCIA).map(String) } : ms;
+  }
   function przyjecieListy(lista, pracownicy) {
     const zl = (lista && lista.zlecenia) || [];
     const doPrzyjecia = zl.filter(z => z.status === 'nowe').length;
@@ -754,32 +779,36 @@
     const otwarte = (lista || []).filter(z => OTWARTE.has(z.status)).length;
     const doZamkniecia = (lista || []).filter(z => DO_ZAMKNIECIA.has(z.status)).length;
     const spoznione = (lista || []).filter(z => poTerminie(z, teraz === undefined ? Date.now() : teraz)).length;
-    // UI etap 4: jeden kolor znaczy jedno — czerwona liczba = problem, zwykła (neutralne) = stan bez alarmu, szara = zero.
-    // Wcześniej żółte, zielone i czerwone liczby obok siebie nie mówiły, co jest pilne.
+    // Słownik kolorów GK (właściciel 2026-12-07, blok GK-KAFELKI): czerwona liczba (pilne) = trzeba działać teraz / coś stoi / po terminie,
+    // bursztyn (uwaga) = robota w toku, zwykła liczba (klasa '') = ile czegoś jest, szara (zero) = zero (na Pulpicie zer nie pokazujemy).
+    // Zieleni na Pulpicie nie ma. Pole info = klucz definicji „i” w HalaMiary.DEFINICJE (wspolne/klient/miary.js).
     const klasa = (n, zla) => (!n ? 'zero' : zla);
+    // „Aktywne awarie” (słownik 2026-12-07): czerwone, gdy któraś zatrzymuje linię albo maszynę; inaczej bursztyn.
+    const stoiCos = (wierszeAwarii || []).some(w => w.zatrzymuje);
     // Właściciel 2026-11-26: „Do decyzji · N” — to, co czeka na decyzję tej osoby (W.czekaNaCiebie); czerwony, gdy jest coś pilnego. Pierwszy w rzędzie.
-    const doDecyzji = czeka === undefined ? [] : [{ kod: 'czeka', etykieta: 'Do decyzji', liczba: (czeka || []).length,
+    // „Do decyzji” bez pilnych = bursztyn (jak „Do zatwierdzenia” w słowniku kolorów: robota czeka na Ciebie).
+    const doDecyzji = czeka === undefined ? [] : [{ kod: 'czeka', etykieta: 'Do decyzji', liczba: (czeka || []).length, info: 'pulpit_czeka',
       dopisek: (czeka || []).some(w => w.pilne) ? `${(czeka || []).filter(w => w.pilne).length} pilne` : null,
-      klasa: klasa((czeka || []).length, (czeka || []).some(w => w.pilne) ? 'pilne' : 'neutralne') }];
+      klasa: klasa((czeka || []).length, (czeka || []).some(w => w.pilne) ? 'pilne' : 'uwaga') }];
     return doDecyzji.concat([
-      { kod: 'stoi', etykieta: naMaszyny ? MASZYNA_STOI : 'Stoi linii', liczba: stoi, klasa: klasa(stoi, 'pilne') },
-      { kod: 'awarie', etykieta: 'Aktywne awarie', liczba: (wierszeAwarii || []).length, klasa: klasa((wierszeAwarii || []).length, 'pilne') },
-      { kod: 'obchody', etykieta: 'Opóźnione checklisty', liczba: opoznione, klasa: klasa(opoznione, 'pilne') },
+      { kod: 'stoi', etykieta: naMaszyny ? MASZYNA_STOI : 'Stoi linii', liczba: stoi, klasa: klasa(stoi, 'pilne'), info: naMaszyny ? 'pulpit_stoi_maszyny' : 'pulpit_stoi' },
+      { kod: 'awarie', etykieta: 'Aktywne awarie', liczba: (wierszeAwarii || []).length, klasa: klasa((wierszeAwarii || []).length, stoiCos ? 'pilne' : 'uwaga'), info: 'pulpit_awarie' },
+      { kod: 'obchody', etykieta: 'Opóźnione checklisty', liczba: opoznione, klasa: klasa(opoznione, 'pilne'), info: 'pulpit_obchody' },
       // Właściciel 2026-11-18: BHP i jakości nie ma na Pulpicie (są w checklistach); zgłoszenia BHP są w Zlecenia → rodzaj „BHP”.
       // „do odbioru” — tak samo jak chip w Zleceniach (kierownik odbiera albo zwraca); dwie nazwy jednej listy myliły.
       // UI etap 3: krótka etykieta „Zlecenia” + dopisek pod liczbą — „ZLECENIA · 1 DO ODBIORU” łamało się w wąskim kafelku.
-      { kod: 'zlecenia', etykieta: 'Zlecenia', dopisek: doZamkniecia ? `${doZamkniecia} do odbioru` : null,
-        liczba: otwarte + doZamkniecia, klasa: klasa(otwarte + doZamkniecia, 'neutralne') },
-      { kod: 'po-terminie', etykieta: 'Zlecenia po terminie', liczba: spoznione, klasa: klasa(spoznione, 'pilne') },
+      { kod: 'zlecenia', etykieta: 'Zlecenia', dopisek: doZamkniecia ? `${doZamkniecia} do odbioru` : null, info: 'pulpit_zlecenia',
+        liczba: otwarte + doZamkniecia, klasa: klasa(otwarte + doZamkniecia, '') },
+      { kod: 'po-terminie', etykieta: 'Zlecenia po terminie', liczba: spoznione, klasa: klasa(spoznione, 'pilne'), info: 'pulpit_po_terminie' },
     ].concat(bezRaportu === undefined ? [] : [
       // Etap 3: OTWARTE zmiany bez raportu końcowego (2 doby) — to sygnał dla kierownika; nieotwarte z szablonem
       // (np. po weekendzie) to szum, więc są tylko w „Raporty”, zwinięte. Klik prowadzi do „Raporty”.
-      { kod: 'bez-raportu', etykieta: 'Zmiany bez raportu', liczba: (bezRaportu || []).filter(b => b.otwarta).length,
+      { kod: 'bez-raportu', etykieta: 'Zmiany bez raportu', liczba: (bezRaportu || []).filter(b => b.otwarta).length, info: 'pulpit_bez_raportu',
         klasa: klasa((bezRaportu || []).filter(b => b.otwarta).length, 'pilne') }]).concat(urzadzenia === undefined ? [] : (() => {
       // D78: telefony, w których czekają zapisy (np. osoby, która się nie loguje) — klik pokazuje które i czyje.
       const u = (urzadzenia || []).filter(x => x && x.oczekuje > 0);
       const ile = u.reduce((s, x) => s + x.oczekuje, 0);
-      return [{ kod: 'urzadzenia', etykieta: 'Urządzenia z niewysłanymi zapisami', liczba: u.length,
+      return [{ kod: 'urzadzenia', etykieta: 'Urządzenia z niewysłanymi zapisami', liczba: u.length, info: 'pulpit_urzadzenia',
                 dopisek: ile ? H().czekaNaWyslanie(ile) : null, klasa: klasa(u.length, 'pilne') }];
     })()));
   }
@@ -1340,7 +1369,7 @@
     };
     return {
       zasady: kat.zasady || [],
-      role: role.map(kod => ({ kod, nazwa: String(nazwyRol[kod] || kod).split(' (')[0], opis: (kat.opisy_rol || {})[kod] || '' })),
+      role: role.map(kod => { const nazwa = String(nazwyRol[kod] || kod).split(' (')[0]; return { kod, nazwa, opis: opisBezNazwy((kat.opisy_rol || {})[kod], nazwa) }; }),
       grupy: (kat.grupy || []).map(g => ({ nazwa: g.nazwa, wiersze: g.wiersze.map(wi => ({
         nazwa: wi.nazwa, opis: wi.opis || '', tylkoAdmin: wi.tylko_admin === true, komorki: Object.fromEntries(role.map(r => [r, komorka(wi, r)])) })) })),
     };
@@ -3763,14 +3792,32 @@
     return Object.entries(godziny || {}).map(([id, g]) => ({ id, nazwa: nazwy.get(id) || id, opis: rcpGodzinyOpis(g) }))
       .sort((a, b) => String(a.nazwa).localeCompare(String(b.nazwa), 'pl'));
   }
+  /* „Kto jest kim” (Role i uprawnienia, okno osoby): nazwa roli stoi już w lewej kolumnie, a opis z kontraktu zaczyna się od niej
+     („Prezes: tylko Panel…”, „Pracownik produkcji (D97): …”) — audyt 7/8.12: bez powtórzenia i bez kodu decyzji, pierwsza litera wielka.
+     Opis bez takiego przedrostka zostaje bez zmian. */
+  function opisBezNazwy(opis, nazwa) {
+    const s = String(opis || '');
+    const i = s.indexOf(': ');
+    if (i <= 0 || s.slice(0, i).split(' (')[0] !== nazwa) return s;
+    const reszta = s.slice(i + 2);
+    return reszta.charAt(0).toUpperCase() + reszta.slice(1);
+  }
+  /* Kolor liczby kafelka „Zlecenia wykonane” (Wskaźniki; STYL-GK §1c): zielony tylko przy dobrym wyniku — te same progi co
+     „Wykonane” w Wynikach (wyniki.js): ≥ 80 % zielony, 50–79 % zwykła liczba, < 50 % czerwony, brak zleceń szary. Audyt 7/8.12:
+     było zielone przy każdym zleceniu, także 0/10. */
+  function klasaWykonanych(wykonane, zlecone) {
+    if (!zlecone) return 'zero';
+    const proc = Math.round(wykonane * 100 / zlecone);
+    return proc >= 80 ? 'dobrze' : proc >= 50 ? '' : 'pilne';
+  }
   /* Domyślny okres zakładki: ostatnie 7 dni włącznie z dziś (dni zakładu). */
   function rcpOkres(teraz) {
     const ms = typeof teraz === 'number' ? teraz : Date.parse(teraz);
     return { od: dzienZakladu(ms - 6 * 86400000), do: dzienZakladu(ms) };
   }
 
-  const PanelWidok = { nazwyStatusowFiltra, OPIS_KOLEJNOSCI_DOMYSLNEJ, licznikListy, ktoPracowal, rcpCzas, rcpUwaga, RCP_FILTRY, rcpWiersze, rcpAkcjeDnia, RCP_WLASNY_CZAS,rcpLiczby, rcpOkres, rcpPrzedzialy, rcpGodzinyOpis, rcpGodzinyLista, CZYNNOSCI_POZYCJI, GOTOWE_CZYNNOSCI, podpowiedziCzynnosci, gotowaCzynnosc, checklistaDoFormularza, pozycjaZZapisanego, zmianyPowiazane, zastosujPowiazane, nazwaPorownawcza, checklistaTeraz, wieluAdresatow, zleceniaTeraz, RODZAJE_ZADAN, nazwaRodzaju, rodzajZlecenia, polaczZadania, listaProb, postepZlecenia, maszynyPostepZlecenia, maszynyPostepPozycji, szczegolyPozycji, zadaniaDoChecklisty, nazwaPracownika, filtrujZlecenia, zleceniaWedlugFiltrow, zakresDat, sortujWgDaty, kluczFiltrow, filtryZPamieci, filtryDoPamieci, opisFiltrow, filtryAktywne, SORTOWANIA, OKRESY_DNI, naZmiane, zleceniaNaZmiane, statystykiOsob, urlopyLista, urlopZFormularza, osobyDoUrlopow, zgloszeniaLista, zlecenieZeZgloszenia, bhpLista, zlecenieZBhp,
-                       pilneBezUkrytych, checklistaZFormularza, dzienZakladu, napisJeszcze, procent, czesciAdministracji, czescAdministracji, roznicaZegarow, DRZWI_TELEFONU, osobyDoZlecenia, zapisaneDlaOsoby, moznaZmieniacZapisane, obchody, obchodyMistrza, obchodyDzialow, obchodyKarty, DZIALY_OBCHODOW, bezKopiiLiniiMistrza, przyjecieListy, pilneOdZespolu, stanKafelkaCzerwony, DZIALY_NOWEJ_CHECKLISTY, awarie, incydenty, raporty, zmianyBezRaportu, pasekPolaczenia, opisUrzadzen, autorNieZleca, staleAutora, ostrzezenieAutora,
+  const PanelWidok = { klasaWykonanych, opisBezNazwy, nazwyStatusowFiltra, OPIS_KOLEJNOSCI_DOMYSLNEJ, licznikListy, ktoPracowal, rcpCzas, rcpUwaga, RCP_FILTRY, rcpWiersze, rcpAkcjeDnia, RCP_WLASNY_CZAS,rcpLiczby, rcpOkres, rcpPrzedzialy, rcpGodzinyOpis, rcpGodzinyLista, CZYNNOSCI_POZYCJI, GOTOWE_CZYNNOSCI, podpowiedziCzynnosci, gotowaCzynnosc, checklistaDoFormularza, pozycjaZZapisanego, zmianyPowiazane, zastosujPowiazane, nazwaPorownawcza, checklistaTeraz, wieluAdresatow, zleceniaTeraz, RODZAJE_ZADAN, nazwaRodzaju, rodzajZlecenia, polaczZadania, listaProb, postepZlecenia, maszynyPostepZlecenia, maszynyPostepPozycji, szczegolyPozycji, zadaniaDoChecklisty, nazwaPracownika, filtrujZlecenia, zleceniaWedlugFiltrow, zakresDat, sortujWgDaty, kluczFiltrow, filtryZPamieci, filtryDoPamieci, opisFiltrow, filtryAktywne, SORTOWANIA, OKRESY_DNI, naZmiane, zleceniaNaZmiane, statystykiOsob, urlopyLista, urlopZFormularza, osobyDoUrlopow, zgloszeniaLista, zlecenieZeZgloszenia, bhpLista, zlecenieZBhp,
+                       pilneBezUkrytych, SEKCJE_PULPITU, sekcjaUkryta, wpisUkrycia, checklistaZFormularza, dzienZakladu, napisJeszcze, procent, czesciAdministracji, czescAdministracji, roznicaZegarow, DRZWI_TELEFONU, osobyDoZlecenia, zapisaneDlaOsoby, moznaZmieniacZapisane, obchody, obchodyMistrza, obchodyDzialow, obchodyKarty, DZIALY_OBCHODOW, bezKopiiLiniiMistrza, przyjecieListy, pilneOdZespolu, stanKafelkaCzerwony, DZIALY_NOWEJ_CHECKLISTY, awarie, incydenty, raporty, zmianyBezRaportu, pasekPolaczenia, opisUrzadzen, autorNieZleca, staleAutora, ostrzezenieAutora,
                        pokrycieDoby, uzyciaZmian, ZAKRESY_USTAWIEN, ustawieniaZFormularza, wynikZapisu, opisBiezacejZmiany, godzina, dataKrotka, opisZmiany, licznik, noweAlarmy,
                        dlaKogoPoLudzku, adresaciPoLudzku, kierownicyStalego, czasZPola, uprawnienia, agendaZlecen, automatDlaStalego, juzZleconeNaZmianie, zlecenieEdytowane, zdjeciaEdycji, pozycjeDlaInstancji, wzorzecZInstancji, instancjeWzorca, pozycjeZFormularza, siatkaMiesiaca, podgladKalendarza, przelaczDzien, najblizszeWystapienia,
                        zmianyDniZMacierzy, obslugujeZmianyWgDni, obslugujeWymogRcp, pozycjeZTekstu, pominDzisiajAkcja, doDodaniaSoboty, duplikatStalego, kalendarzZlecen, slowoZlecen, opisDniaKalendarza, sasiedniDzien, tydzienZlecen, poczatekTygodnia, zakresDniPoLudzku, powodPominiecia, ktoryDzienPoLudzku, MIESIACE, komunikatUciecia, logowania,

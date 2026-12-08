@@ -762,6 +762,23 @@
      opcje: { zlecenia: () => {dzial, linia?}, otworzZlecenia: () => …, komunikat: t => …, awaria?: maszyna => …, akcja?: () => bool }.
      akcja: aplikacja może przejąć dotknięcie na swoim ekranie (KJ: skan stanowiska na Pulpicie i w Próbkowaniu, 2026-11-27) —
      zwraca true, gdy obsłużyła; inaczej zwykłe menu maszyny. */
+  /* Recenzja kodu 7/8.12 (19): pasek „Skanuj QR”, dymek i „Cofnij” stoją nad wstęgą połączenia o --wstega-wys (24 px = jedna linijka,
+     hala.css). Na telefonie 320–360 px (i przy dłuższym tekście także na 375 px: „Serwer nie odpowiada od … · 2 zapisy czekają…”) wstęga
+     ma 2–3 linijki (40–56 px), więc pasek skanu zasłaniał jej górną linijkę. Zmienna dostaje prawdziwą wysokość wstęgi; jedna linijka
+     i brak wstęgi — wartość z hala.css jak dotąd. */
+  function pilnujWstegi(doc) {
+    if (typeof doc.querySelector !== 'function' || typeof global.ResizeObserver !== 'function') return;   // atrapy DOM w testach Node
+    const w = doc.querySelector('.hala-polaczenie');
+    if (!w || !doc.body.style || typeof doc.body.style.setProperty !== 'function') return;
+    const ustaw = () => {
+      const h = Math.ceil(w.getBoundingClientRect().height);
+      if (h > 24 && !w.classList.contains('ok')) doc.body.style.setProperty('--wstega-wys', h + 'px');
+      else doc.body.style.removeProperty('--wstega-wys');
+    };
+    new global.ResizeObserver(ustaw).observe(w);
+    ustaw();
+  }
+
   function przyciskSkanu(hala, opcje) {
     const o = opcje || {};
     const doc = global.document;
@@ -774,6 +791,7 @@
       b.setAttribute('aria-label', 'Skanuj QR maszyny');
       b.innerHTML = '<span class="ik" aria-hidden="true">' + (global.GKIkony ? global.GKIkony.html('skan', 24) : '') + '</span><span class="napis">Skanuj QR</span>';
       doc.body.appendChild(b);
+      pilnujWstegi(doc);
     }
     const pokaz = () => { b.hidden = !hala.zalogowany(); };
     // Przegląd 2026-12-05 (W1): przycisk powstaje przed hala.start(), a sesja przywrócona z pamięci nie wysyła „sesja” — przycisk

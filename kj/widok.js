@@ -714,12 +714,14 @@
   function pulpit({ plan, alerty, partie, reklamacje, zlecenia } = {}) {
     const p = plan || {};
     const doZrobienia = Math.max(0, (Number(p.plan) || 0) - (Number(p.zrobione) || 0));
+    // Słownik kolorów GK (właściciel 2026-12-07): czerwona (pilne) = trzeba działać teraz, bursztyn (uwaga) = robota w toku, zwykła ('') = ile
+    // czegoś jest — „Zlecenia do wykonania” zwykła liczba, jak w Panelu i UR. info = klucz definicji „i” (wspolne/klient/miary.js).
     const kafelki = [
-      { kod: 'alerty', etykieta: 'Aktywne alerty jakości', liczba: (alerty || []).filter(a => a && a.aktywny).length, klasa: 'pilne', adres: '#alerty' },
-      { kod: 'partie', etykieta: 'Partie brakowe', liczba: (partie || []).filter(x => x && x.aktywna).length, klasa: 'pilne', adres: '#partie' },
-      { kod: 'proby', etykieta: 'Próby do zrobienia', liczba: doZrobienia, klasa: 'uwaga', adres: '#plan' },
-      { kod: 'reklamacje', etykieta: 'Reklamacje otwarte', liczba: (reklamacje || []).filter(r => r && r.otwarta).length, klasa: 'uwaga', adres: '#reklamacje' },
-      { kod: 'zlecenia', etykieta: 'Zlecenia do wykonania', liczba: Number(zlecenia) || 0, klasa: 'uwaga', adres: '#zlecenia' },
+      { kod: 'alerty', etykieta: 'Aktywne alerty jakości', liczba: (alerty || []).filter(a => a && a.aktywny).length, klasa: 'pilne', adres: '#alerty', info: 'kj_alerty' },
+      { kod: 'partie', etykieta: 'Partie brakowe', liczba: (partie || []).filter(x => x && x.aktywna).length, klasa: 'pilne', adres: '#partie', info: 'kj_partie' },
+      { kod: 'proby', etykieta: 'Próby do zrobienia', liczba: doZrobienia, klasa: 'uwaga', adres: '#plan', info: 'kj_proby' },
+      { kod: 'reklamacje', etykieta: 'Reklamacje otwarte', liczba: (reklamacje || []).filter(r => r && r.otwarta).length, klasa: 'uwaga', adres: '#reklamacje', info: 'kj_reklamacje' },
+      { kod: 'zlecenia', etykieta: 'Zlecenia do wykonania', liczba: Number(zlecenia) || 0, klasa: '', adres: '#zlecenia', info: 'zlecenia_do_wykonania' },
     ].filter(k => k.liczba > 0);
     return { kafelki, spokoj: !kafelki.length };
   }

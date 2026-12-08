@@ -78,7 +78,7 @@
 
   <div id="na-zywo" class="na-zywo">
     <div class="pulpit-gora">
-      <div id="kafelki-liczb" class="hala-kafelki kafelki-liczb" aria-label="Najważniejsze liczby"></div>
+      <div id="kafelki-liczb" class="gk-kafelki hala-kafelki kafelki-liczb" aria-label="Najważniejsze liczby"></div>
       <!-- Właściciel 2026-11-23: filtry sekcji „Aktualna zmiana” w wolnym miejscu rzędu liczb (jeden zwarty rząd; telefon — jeden przewijany). -->
       <form class="filtry-biezace" id="filtry-biezace" autocomplete="off">
         <label>Dział<select name="dzial"><option value="">wszystkie</option></select></label>
@@ -93,9 +93,9 @@
     <!-- Właściciel 2026-11-26: „Czeka na Ciebie” — zgłoszenia (i inne wiersze z Zleceń → Do odbioru), przy których TA osoba ma przyciski decyzji:
          te same wiersze i ten sam kod co w Zleceniach (zgloszenia.js → czekaNaMnie), pilne na górze. Pusta lista = sekcja schowana;
          konto „ekran” nie ma przycisków, więc nie ma też tej sekcji. -->
-    <section class="czeka-na-ciebie" id="pulpit-czeka" aria-labelledby="t-czeka" hidden>
-      <h2 id="t-czeka"><span class="ik" data-ikona="ostrzezenie" data-rozmiar="18"></span>Czeka na Ciebie <span id="licznik-czeka" class="licznik"></span></h2>
-      <div id="lista-czeka" class="lista"></div>
+    <section class="czeka-na-ciebie" id="pulpit-czeka" aria-labelledby="t-czeka-nazwa" hidden>
+      <h2 id="t-czeka"><span class="ik" data-ikona="ostrzezenie" data-rozmiar="18"></span><span id="t-czeka-nazwa">Czeka na Ciebie</span> <span id="licznik-czeka" class="licznik"></span><button type="button" class="maly przelacz-sekcje" data-przelacz="czeka" aria-expanded="true" aria-controls="lista-czeka">Ukryj</button></h2>
+      <div id="lista-czeka" class="lista" data-tresc-sekcji></div>
     </section>
     <!-- Właściciel 2026-11-18: sekcji „Jakość i BHP” i kafelka jakości już nie ma (BHP i jakość są w checklistach); kolejność Pulpitu: liczby → Obchody → Awarie (zwarty pasek).
          D87 (właściciel 2026-11-17): odbiór checklisty jest w karcie obchodu (panel.js: rysujKafelki → „Do odbioru”), nie w osobnej sekcji. -->
@@ -103,26 +103,28 @@
          (zlecenia, zgłoszenia, narzędzia, BHP) w jednej siatce, z tymi samymi akcjami (Przyjmij/Odbierz/Zwróć/Historia/Zmień) i jednym rzędem filtrów.
          D87: odbiór checklisty jest w jej karcie (panel.js: rysujKafelki → „Do odbioru”); karty zleceń dokłada rysujBiezace. Konto „ekran” (monitor)
          nie ma filtrów, liczników ani kart zleceń — jego Pulpit zostaje bez zmian. -->
-    <section class="obchody" id="pulpit-zlecenia" aria-labelledby="t-biezace">
+    <section class="obchody" id="pulpit-zlecenia" aria-labelledby="t-biezace-nazwa">
       <!-- Właściciel 2026-11-25: „Pilne — powiadom kierownika” przy „Zrobione” (push z huba do kierownika zakładu i Menedżera) zostawia tu trwały wpis
-           z notatką i zdjęciami (ostatnie 48 godzin). Tylko informacja — bez potwierdzania; blok chowa się, gdy nic nie ma. -->
+           z notatką i zdjęciami (ostatnie 48 godzin). Tylko informacja — bez potwierdzania; blok chowa się, gdy nic nie ma.
+           Właściciel 2026-12-07: każda sekcja Pulpitu ma „Ukryj” / „Pokaż” (.przelacz-sekcje, data-przelacz) — ukryta zostawia nagłówek z liczbą,
+           treść [data-tresc-sekcji] znika (panel.js: zastosujUkrycia). -->
       <div class="pilne" id="pulpit-pilne" hidden>
-        <h3 id="t-pilne">Pilne od zespołu <span id="licznik-pilnych" class="licznik"></span><button type="button" class="maly" id="ukryj-pilne" title="Ukryj te wpisy na tym urządzeniu — wrócą przy nowym pilnym">Ukryj</button></h3>
-        <div id="lista-pilnych" class="lista"></div>
+        <h3 id="t-pilne"><span id="t-pilne-nazwa">Pilne od zespołu</span> <span id="licznik-pilnych" class="licznik"></span><button type="button" class="maly przelacz-sekcje" data-przelacz="pilne" aria-expanded="true" aria-controls="lista-pilnych">Ukryj</button></h3>
+        <div id="lista-pilnych" class="lista" data-tresc-sekcji></div>
       </div>
-      <h2 id="t-biezace">Aktualna zmiana</h2>
-      <div id="kafelki" class="kafelki"></div>
+      <h2 id="t-biezace"><span id="t-biezace-nazwa">Aktualna zmiana</span> <span id="licznik-kart" class="licznik"></span><button type="button" class="maly przelacz-sekcje" data-przelacz="zmiana" aria-expanded="true" aria-controls="kafelki">Ukryj</button></h2>
+      <div id="kafelki" class="kafelki" data-tresc-sekcji></div>
       <!-- Właściciel 2026-11-25: pojedyncze zlecenia (bez checklist) zlecone na bieżącą zmianę albo zaplanowane / z terminem na dziś — W.zleceniaNaZmiane,
            panel.js: rysujZleceniaZmiany. Wiersze jak na ekranie Zlecenia; blok chowa się, gdy nic nie ma; konto „ekran” go nie ma. -->
       <div class="zlecenia-zmiany" id="pulpit-zlecenia-zmiany" hidden>
-        <h3 id="t-zlecenia-zmiany">Zlecenia na tę zmianę <span id="licznik-zlecen-zmiany" class="licznik"></span></h3>
-        <div id="lista-zlecen-zmiany" class="lista-zmiany"></div>
+        <h3 id="t-zlecenia-zmiany"><span id="t-zlecenia-zmiany-nazwa">Zlecenia na tę zmianę</span> <span id="licznik-zlecen-zmiany" class="licznik"></span><button type="button" class="maly przelacz-sekcje" data-przelacz="zlecenia" aria-expanded="true" aria-controls="lista-zlecen-zmiany">Ukryj</button></h3>
+        <div id="lista-zlecen-zmiany" class="lista-zmiany" data-tresc-sekcji></div>
       </div>
     </section>
-    <section class="awarie" aria-labelledby="t-awarie">
-      <h2 id="t-awarie">Awarie <span id="licznik-awarii" class="licznik"></span></h2>
-      <div id="lista-awarii" class="lista"></div>
-      <p id="jeszcze-awarie" class="jeszcze" hidden></p>
+    <section class="awarie" id="pulpit-awarie" aria-labelledby="t-awarie-nazwa">
+      <h2 id="t-awarie"><span id="t-awarie-nazwa">Awarie</span> <span id="licznik-awarii" class="licznik"></span><button type="button" class="maly przelacz-sekcje" data-przelacz="awarie" aria-expanded="true" aria-controls="lista-awarii jeszcze-awarie">Ukryj</button></h2>
+      <div id="lista-awarii" class="lista" data-tresc-sekcji></div>
+      <p id="jeszcze-awarie" class="jeszcze" data-tresc-sekcji hidden></p>
     </section>
   </div>
 

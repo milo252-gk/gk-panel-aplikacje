@@ -853,7 +853,8 @@
     Lider.stan.kolejka = k; rysujPasek();
     // W22 (2026-12-06): pusty ekran „Nie wysłane” podaje, ile zapisów czeka — po zmianie tej liczby rysuje się od nowa.
     const czeka = (k.moje || 0) + (k.pliki || 0);
-    if (czeka !== ostatnieCzekajace) { ostatnieCzekajace = czeka; odswiezOdrzucone(); }
+    // Recenzja 7.12 (nr 3): przy liście odrzuconych liczba czekających nie przerysowuje ekranu (każdy krok wysyłki migał „Wczytuję…”).
+    if (czeka !== ostatnieCzekajace) { ostatnieCzekajace = czeka; if (W.bezOdrzuconych(k)) odswiezOdrzucone(); }
     if (k.odrzucone !== ostatnieOdrzucone) { ostatnieOdrzucone = k.odrzucone; odswiezOdrzucenia(); odswiezOdrzucone(); }
   });
   hala.na('odrzucone', ({ zdarzenie, plik, powod }) => {

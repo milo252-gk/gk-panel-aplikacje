@@ -170,7 +170,8 @@
     return !!o && d.dzial === 'kj' && !d.przyjal && role.some(r => ['kontroler', 'kierownik_kj'].includes(r))
       && !(d.wykonawca && d.wykonawca !== (hala.pracownik || {}).id);
   };
-  /* Pulpit (właściciel 2026-11-27, P2): kafelki liczb jak w GK Utrzymanie Ruchu — co czeka na Kontrolę Jakości teraz. */
+  /* Pulpit (właściciel 2026-11-27, P2): kafelki liczb jak w GK Utrzymanie Ruchu — co czeka na Kontrolę Jakości teraz. Kafelek GK (blok
+     GK-KAFELKI w hala.css, 2026-12-07): link do listy = <a class="gk-kafelek-cel">, obok „i” z definicją (przycisk nie może leżeć w linku). */
   KJ.ekran('pulpit', {
     rysuj(el) {
       const zmiana = hala.zmianaTeraz();
@@ -182,7 +183,8 @@
         zlecenia: global.HalaZlecenia.doZrobienia(hala, { dzial: 'kj' }),
       });
       el.innerHTML = `<h1>Pulpit</h1>` + (p.spokoj ? `<p class="spokoj pusto ok">${KJ.ik('haczyk', 18)}Wszystko w porządku — nic nie czeka</p>`
-        : `<div class="hala-kafelki pulpit-kafelki">${p.kafelki.map(x => `<a class="${esc(x.klasa)}" href="${esc(x.adres)}" data-kafel="${esc(x.kod)}"><span class="etykieta">${esc(x.etykieta)}</span><b>${x.liczba}</b></a>`).join('')}</div>`);
+        : `<div class="gk-kafelki hala-kafelki pulpit-kafelki">${p.kafelki.map(x => `<div class="gk-kafelek${x.klasa ? ' ' + esc(x.klasa) : ''}" data-kafel="${esc(x.kod)}" title="${esc(global.HalaMiary.title(x.info))}"><a class="gk-kafelek-cel" href="${esc(x.adres)}"><span class="etykieta">${esc(x.etykieta)}</span><b>${x.liczba}</b></a>${global.HalaMiary.przycisk(x.info)}</div>`).join('')}</div>`);
+      global.HalaMiary.podlacz(el);
     },
   });
   KJ.ekran('zlecenia', { rysuj: el => global.HalaZlecenia.rysuj(el, hala, { dzial: 'kj', komunikat: t => KJ.komunikat(t, 'ok'), przyjmijChecklisty }) });
@@ -376,7 +378,8 @@
      i nie wie o linku — link i środek zakłada się raz i zostają przy kolejnych rysowaniach. */
   const zPowrotem = def => ({ ...def, rysuj(el, parametr) {
     let tresc = el.querySelector(':scope > .ekran-tresc');
-    if (!tresc) { el.innerHTML = `<a class="wstecz z-wiecej" href="#wiecej">${KJ.ik('szewron-lewo', 18)}Więcej</a><div class="ekran-tresc"></div>`; tresc = el.lastElementChild; }
+    // Bez „z-wiecej” (recenzja 7.12, nr 18): te ekrany nie mają własnej pozycji w menu komputera, więc powrót do „Więcej” zostaje też od 821 px.
+    if (!tresc) { el.innerHTML = `<a class="wstecz" href="#wiecej">${KJ.ik('szewron-lewo', 18)}Więcej</a><div class="ekran-tresc"></div>`; tresc = el.lastElementChild; }
     return def.rysuj(tresc, parametr);
   } });
   KJ.ekran('odrzucone', zPowrotem(Rdzen.ekranOdrzucone({ hala, kiedy: (c, t) => W.kiedy(c, t), potwierdz: (t, tr, tak) => KJ.potwierdz(t, tr, tak), kolejka: () => pasekPolaczenia.kolejka(),

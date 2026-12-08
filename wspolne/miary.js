@@ -4,12 +4,13 @@
    (Hala.kpiAwarii / Hala.wskaznikiOkresu i bliźniaki w hubie, KONTRAKT §6.1, §6.3a, D37, D44):
        HalaMiary.DEFINICJE.mttr            // {nazwa, tekst}
        HalaMiary.title('mttr')             // tekst do atrybutu title (podpowiedź myszą)
-       HalaMiary.przycisk('mttr')          // <button class="hala-info">i</button> — dotknięcie na telefonie pokazuje tekst
+       HalaMiary.przycisk('mttr')          // <button class="gk-i hala-info">i</button> — dotknięcie na telefonie pokazuje tekst
        HalaMiary.podlacz(el)               // jedno nasłuchiwanie dotknięć „i” w kontenerze (dymek: popover, Esc zamyka)
    Zakres dat (Panel → Wskaźniki → „Zakres”, UR → KPI → „Zakres”):
        HalaMiary.zakres('2026-09-01', '2026-09-30')   // {od, do (ms, doba zakładu, „do” włącznie), dni, opis} albo {blad}
        HalaMiary.pamiecZakresu('panel', () => hala.teraz())   // zapamiętany zakres z DZIŚ (hala.panel.zakres; inny dzień = brak)
-   Wygląd: hala.css → .hala-info, .hala-info-dymek, .hala-zakres. Ładowanie: po hala.js (daty zakładu z Hala.lokalny). */
+   Wygląd: „i” = .gk-i z bloku GK-KAFELKI w hala.css (jedno „i” w rodzinie GK, 2026-12-07; .hala-info to haczyk zachowania),
+   dymek .hala-info-dymek, zakres .hala-zakres. W kafelku „i” jest bezpośrednim dzieckiem .gk-kafelek (prawy górny róg). Ładowanie: po hala.js (daty zakładu z Hala.lokalny). */
 
 (function (global) {
   'use strict';
@@ -65,6 +66,61 @@
       tekst: 'Stan na dziś: zlecenia ze śladem zwrotu („Zwróć” kierownika albo Menedżera). Zlecenie zwrócone kilka razy liczy się raz, a po zwrocie należy do osoby, która pracuje nad nim teraz. Pod spodem pozycje checklist zwrócone osobno.' },
     plan_przegladow: { nazwa: 'Plan przeglądów',
       tekst: 'Przeglądy z terminem w okresie: zrobione w terminie ÷ rozliczone (zrobione w terminie i po terminie, opóźnione — termin minął, a nie zrobione — i usunięte z planu po terminie). Przeglądy z przyszłym terminem się nie liczą.' },
+
+    // Pulpity (właściciel 2026-12-07: „i” przy każdym kafelku, także na Pulpitach). Stan na teraz, bez okresu. Kolor liczby: czerwony = trzeba
+    // działać teraz, bursztyn = robota w toku albo zbliża się termin, zwykła = ile czegoś jest (słownik kolorów GK, STYL-GK).
+    pulpit_czeka: { nazwa: 'Do decyzji',
+      tekst: 'Zgłoszenia, narzędzia i BHP, przy których masz przyciski decyzji, oraz zlecenia od Prezesa do wykonania przez Ciebie — te same wiersze co w „Czeka na Ciebie”. Czerwona liczba, gdy któreś jest oznaczone „Pilne”.' },
+    pulpit_stoi: { nazwa: 'Stoi linii',
+      tekst: 'Linie, na których trwa teraz awaria z priorytetem zatrzymującym linię. Kilka zatrzymanych maszyn na jednej linii liczy się jako jedna linia. Linia przestaje się liczyć, gdy lider potwierdzi, że ruszyła.' },
+    pulpit_stoi_maszyny: { nazwa: 'Maszyna stoi',
+      tekst: 'Maszyny, na których trwa teraz awaria z priorytetem „Maszyna stoi”. Każda maszyna liczy się raz. Przestaje się liczyć, gdy lider potwierdzi, że ruszyła.' },
+    pulpit_awarie: { nazwa: 'Aktywne awarie',
+      tekst: 'Awarie, które jeszcze trwają — od zgłoszenia do potwierdzenia przez lidera, że maszyna ruszyła. Odwołane się nie liczą. Czerwona liczba, gdy któraś zatrzymuje linię albo maszynę; inaczej bursztynowa.' },
+    pulpit_obchody: { nazwa: 'Opóźnione checklisty',
+      tekst: 'Karty w sekcji „Aktualna zmiana” (według filtrów Pulpitu), które są czerwone: checklista bieżącej zmiany ma pozycję po terminie (nie zrobioną i nie pominiętą).' },
+    pulpit_zlecenia: { nazwa: 'Zlecenia',
+      tekst: 'Zlecenia w toku (nowe, przyjęte, rozdzielone) i oddane do odbioru — według filtrów Pulpitu (dział, osoba, „tylko spóźnione”). Zlecenie rozdzielone liczy się raz. Dopisek — ile czeka na odbiór.' },
+    pulpit_po_terminie: { nazwa: 'Zlecenia po terminie',
+      tekst: 'Zlecenia z tej samej listy co kafelek „Zlecenia”, których termin już minął, a nie są zrobione. Klik — Zlecenia → W toku (spóźnione na górze).' },
+    pulpit_bez_raportu: { nazwa: 'Zmiany bez raportu',
+      tekst: 'Zakończone zmiany z ostatnich dwóch dób, które lider otworzył, a nie wysłał raportu zmiany. Klik — Raporty.' },
+    pulpit_urzadzenia: { nazwa: 'Urządzenia z niewysłanymi zapisami',
+      tekst: 'Telefony, które meldują zapisy czekające na wysłanie do serwera (np. osoba się nie loguje). Dopisek — ile zapisów razem. Klik pokazuje, które to urządzenia i czyje zapisy.' },
+    zlecenia_do_wykonania: { nazwa: 'Zlecenia do wykonania',
+      tekst: 'Zlecenia dla Twojego działu, które czekają na zrobienie (nowe albo przyjęte, nie oddane) — ta sama liczba co plakietka przy „Zlecenia”.' },
+    ur_awarie_nowe: { nazwa: 'Awarie do przyjęcia',
+      tekst: 'Awarie zgłoszone, których nikt z Utrzymania Ruchu jeszcze nie przyjął (status „Zgłoszona”). Trzeba je przyjąć teraz.' },
+    ur_awarie: { nazwa: 'Awarie otwarte',
+      tekst: 'Wszystkie trwające awarie — od zgłoszenia do potwierdzenia przez lidera, że maszyna ruszyła. Czerwona liczba, gdy któraś zatrzymuje linię albo maszynę; inaczej bursztynowa.' },
+    ur_przeglady_po_terminie: { nazwa: 'Przeglądy po terminie',
+      tekst: 'Przeglądy niezrobione, których termin (koniec dnia terminu) już minął.' },
+    ur_przeglady_dzis: { nazwa: 'Przeglądy na dziś',
+      tekst: 'Przeglądy z terminem na dziś i przeglądy już rozpoczęte („W trakcie”). Te po terminie liczą się w osobnym kafelku.' },
+    kj_alerty: { nazwa: 'Aktywne alerty jakości',
+      tekst: 'Alerty jakości, które jeszcze obowiązują: nie zamknięte i przed datą „ważny do”.' },
+    kj_partie: { nazwa: 'Partie brakowe',
+      tekst: 'Partie oznaczone jako brakowe, jeszcze nie rozliczone.' },
+    kj_proby: { nazwa: 'Próby do zrobienia',
+      tekst: 'Próby z planu próbkowania tej zmiany, których jeszcze nie zrobiono: plan minus zrobione.' },
+    kj_reklamacje: { nazwa: 'Reklamacje otwarte',
+      tekst: 'Reklamacje, które nie są jeszcze zamknięte.' },
+    // Pareto wad (KJ) — za wybrany okres i filtry ekranu.
+    pareto_proby: { nazwa: 'Próby',
+      tekst: 'Próby (lidera i Kontroli Jakości, wg filtra „Źródło”) rozpoczęte w wybranym okresie, z wybranej linii, stanowiska i wyrobu.' },
+    pareto_sprawdzone: { nazwa: 'Sprawdzone',
+      tekst: 'Suma sprawdzonych sztuk z tych prób.' },
+    pareto_braki: { nazwa: 'Braki',
+      tekst: 'Suma braków z tych prób. Pod liczbą — procent braków w sprawdzonych sztukach.' },
+    // Jedna próba KJ (ekran „Wynik” próby) — STYL-GK §1c: każdy kafelek z liczbą ma „i” (audyt 7/8.12).
+    proba_sprawdzone: { nazwa: 'Sprawdzone',
+      tekst: 'Ile sztuk sprawdzono w tej próbie.' },
+    proba_zgodne: { nazwa: 'Zgodne',
+      tekst: 'Sprawdzone minus braki — sztuki bez wady.' },
+    proba_braki: { nazwa: 'Braki',
+      tekst: 'Sztuki z wadą w tej próbie (suma wad). Pod liczbą — procent braków w sprawdzonych; czerwona liczba od progu partii brakowej.' },
+    pareto_wady: { nazwa: 'Wady',
+      tekst: 'Suma sztuk wszystkich wad z tych prób — z niej liczą się procenty na liście Pareto niżej.' },
   };
 
   const esc = s => String(s === null || s === undefined ? '' : s)
@@ -80,7 +136,7 @@
   function przycisk(klucz) {
     const d = DEFINICJE[klucz];
     if (!d) return '';
-    return `<button type="button" class="hala-info" data-info="${esc(klucz)}" aria-label="Jak liczymy: ${esc(d.nazwa)}" title="${esc(title(klucz))}" aria-expanded="false">i</button>`;
+    return `<button type="button" class="gk-i hala-info" data-info="${esc(klucz)}" aria-label="Jak liczymy: ${esc(d.nazwa)}" title="${esc(title(klucz))}" aria-expanded="false">i</button>`;
   }
 
   /* Jeden dymek na stronę (popover="auto": dotknięcie obok i Esc zamykają same; bez Popover API — zwykłe hidden). */

@@ -188,18 +188,21 @@
   /* Kafelki jednego zestawu miar (kolejność i nazwy te same w Panelu i w „Moje wyniki”). */
   /* Przegląd graficzny 2026-12-06 (W20): „1 dzień ze zleceniami”, nie „1 dni…”. */
   const dniSlownie = (n, zPlanu) => `${n} ${n === 1 ? 'dzień' : 'dni'} ${zPlanu ? 'rob.' : 'ze zleceniami'}`;
+  /* Kafelek GK (blok GK-KAFELKI w hala.css): podpis, liczba, opcjonalny <small>, „i” w prawym górnym rogu. Kolor liczby (K-P10, właściciel
+     2026-12-07): w Wynikach tylko czerwony (źle) i zielony (dobrze), reszta zwykła liczba, zero szare — dawne „uwaga” (bursztyn) to tu
+     zwykła liczba w Panelu, Liderze, UR i KJ jednakowo. Same liczby bez zmian. */
   function kafelki(m, miesiacNazwa) {
-    const kafel = (klucz, wartosc, podpis, klasa) => `<div class="${klasa || ''}" title="${esc(M().title(klucz))}"><span class="etykieta">${esc(M().DEFINICJE[klucz].nazwa)}${M().przycisk(klucz)}</span><b>${esc(wartosc)}</b>${podpis ? `<small>${esc(podpis)}</small>` : ''}</div>`;
-    return `<div class="hala-kafelki">
+    const kafel = (klucz, wartosc, podpis, klasa) => `<div class="gk-kafelek${klasa ? ' ' + klasa : ''}" title="${esc(M().title(klucz))}"><span class="etykieta">${esc(M().DEFINICJE[klucz].nazwa)}</span><b>${esc(wartosc)}</b>${podpis ? `<small>${esc(podpis)}</small>` : ''}${M().przycisk(klucz)}</div>`;
+    return `<div class="gk-kafelki hala-kafelki">
       ${kafel('wyniki_terminowosc', procent(m.proc), m.ocenione ? `${m.wTerminie} z ${m.ocenione}` : 'brak ocenionych', m.proc === null ? 'zero' : m.proc >= 80 ? 'dobrze' : 'pilne')}
-      ${kafel('wyniki_wykonane', `${m.zrobione}/${m.zadane}`, m.procZrobionych === null ? '' : `${m.procZrobionych} %`, m.procZrobionych === null ? 'zero' : m.procZrobionych >= 80 ? 'dobrze' : m.procZrobionych >= 50 ? 'uwaga' : 'pilne')}
-      ${kafel('wyniki_po_terminie', m.poTerminie, '', m.poTerminie ? 'uwaga' : 'zero')}
+      ${kafel('wyniki_wykonane', `${m.zrobione}/${m.zadane}`, m.procZrobionych === null ? '' : `${m.procZrobionych} %`, m.procZrobionych === null ? 'zero' : m.procZrobionych >= 80 ? 'dobrze' : m.procZrobionych >= 50 ? '' : 'pilne')}
+      ${kafel('wyniki_po_terminie', m.poTerminie, '', m.poTerminie ? '' : 'zero')}
       ${kafel('wyniki_niewykonane', m.niewykonane, '', m.niewykonane ? 'pilne' : 'zero')}
       ${kafel('wyniki_w_toku', m.wToku, '', m.wToku ? '' : 'zero')}
       ${kafel('wyniki_srednio', liczba(m.srednio), m.dni ? dniSlownie(m.dni, m.dniZPlanu) : '', m.srednio === null ? 'zero' : '')}
       ${kafel('wyniki_miesiac', m.wMiesiacu, miesiacNazwa, m.wMiesiacu ? '' : 'zero')}
       ${kafel('wyniki_wziete', m.wziete, '', m.wziete ? 'dobrze' : 'zero')}
-      ${kafel('wyniki_odrzucone', m.zwrocone, m.zwroconePozycje ? `+ ${m.zwroconePozycje} zwróconych pozycji` : '', m.zwrocone ? 'uwaga' : 'zero')}
+      ${kafel('wyniki_odrzucone', m.zwrocone, m.zwroconePozycje ? `+ ${m.zwroconePozycje} zwróconych pozycji` : '', m.zwrocone ? '' : 'zero')}
     </div>`;
   }
 

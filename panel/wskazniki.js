@@ -164,22 +164,23 @@
             <span class="liczba">${W.procent(g.proc)} %</span>
             <span class="slaby">w terminie ${g.wTerminie} z ${g.wTerminie + g.poTerminie}${g.poTerminie ? ` · po terminie ${g.poTerminie}` : ''}</span>
           </div>`;
-    // Kafelek: podpis z „i” (dotknięcie — dymek z definicją), cały kafelek z tą samą definicją w title (mysz).
-    const kafel = (klucz, wartosc, klasa) => `<div class="${klasa || ''}" title="${esc(M.title(klucz))}"><span class="etykieta">${esc(M.DEFINICJE[klucz].nazwa)}${info(klucz)}</span><b>${esc(wartosc)}</b></div>`;
+    // Kafelek GK (blok GK-KAFELKI): podpis, liczba, „i” w prawym górnym rogu (dotknięcie — dymek z definicją); cały kafelek z tą samą
+    // definicją w title (mysz). Stan = tylko kolor liczby (właściciel 2026-12-07: bez kremowych ramek alarmu).
+    const kafel = (klucz, wartosc, klasa) => `<div class="gk-kafelek${klasa ? ' ' + klasa : ''}" title="${esc(M.title(klucz))}"><span class="etykieta">${esc(M.DEFINICJE[klucz].nazwa)}</span><b>${esc(wartosc)}</b>${info(klucz)}</div>`;
     const naglowek = (klucz, dopisek) => `<h3 title="${esc(M.title(klucz))}">${esc(M.DEFINICJE[klucz].nazwa)}${info(klucz)}${dopisek ? ` ${dopisek}` : ''}</h3>`;
     const opisOkna = okno.zakres ? okno.nazwa
       : `${okno.nazwa || ''} · ${W.dataKrotka(okno.od)} ${W.godzina(okno.od)} – ${W.dataKrotka(okno.do)} ${W.godzina(okno.do)}`;
     el.innerHTML = `
       <p class="slaby okres-opis">${esc(opisOkna)}${esc(zrodlo)}</p>
-      <div class="hala-kafelki">
-        ${kafel('awarie', w.awarie, w.awarie ? 'uwaga' : 'zero')}
+      <div class="gk-kafelki bez-karty hala-kafelki">
+        ${kafel('awarie', w.awarie, w.awarie ? '' : 'zero')}
         ${kafel(w.naMaszyne ? 'zatrzymania_maszyn' : 'zatrzymania', w.zatrzymania, w.zatrzymania ? 'pilne' : 'zero')}
         ${kafel('przestoj', czas(w.przestojMs), w.przestojMs ? 'pilne' : 'zero')}
         ${kafel('reakcja', czas(w.reakcjaMs), w.reakcjaMs === null ? 'zero' : '')}
         ${kafel('mttr', czas(w.mttrMs), w.mttrMs === null ? 'zero' : '')}
         ${kafel('mtbf', czas(w.mtbfMs), w.mtbfMs === null ? 'zero' : '')}
         ${kafel('braki', w.brakiProc === null ? '—' : `${W.procent(w.brakiProc)} %`, w.brakiProc ? 'uwaga' : 'zero')}
-        ${kafel('zlecenia_wykonane', `${w.zleceniaWykonane}/${w.zlecenia}`, w.zlecenia ? 'dobrze' : 'zero')}
+        ${kafel('zlecenia_wykonane', `${w.zleceniaWykonane}/${w.zlecenia}`, W.klasaWykonanych(w.zleceniaWykonane, w.zlecenia))}
         ${kafel('zlecenia_w_terminie', tw.proc === null ? '—' : `${W.procent(tw.proc)} %`, tw.proc === null ? 'zero' : tw.proc >= 80 ? 'dobrze' : 'pilne')}
       </div>
       ${wykresy(w, tw)}

@@ -47,13 +47,15 @@
   HTMLDialogElement.prototype.showModal = showModal;
 })();
 
-/* Liczby w kafelkach (.hala-kafelki) same dopasowują rozmiar (właściciel 2026-11-23: „liczby wystają poza kafelek”, np. 200/246).
+/* Liczby w kafelkach (.hala-kafelki, od 2026-12-07 razem z .gk-kafelki) same dopasowują rozmiar (właściciel 2026-11-23: „liczby wystają poza kafelek”, np. 200/246).
    Font liczby zmniejsza się tylko wtedy, gdy się nie mieści (minimum 12 px) — krótkie liczby zostają duże, bez ucinania i bez przewijania.
    Plik jest ładowany przez Panel, Lidera, UR i KJ (GK Trasy i GK Flota mają własne kafelki i tego pliku nie używają). */
 (function () {
   'use strict';
   if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
-  const LICZBY = '.hala-kafelki > * > b';      // tylko liczba kafelka, nie zwykłe <b> w kartach
+  // Tylko liczba kafelka, nie zwykłe <b> w kartach. Kafelek GK (blok GK-KAFELKI, 2026-12-07): liczba wprost w .gk-kafelek albo w jego
+  // .gk-kafelek-cel (kafelek klikalny z „i”); dawny zapis .hala-kafelki > * > b zostaje dla zgodności.
+  const LICZBY = '.hala-kafelki > * > b, .hala-kafelki .gk-kafelek-cel > b';
   function dopasuj() {
     document.querySelectorAll(LICZBY).forEach(function (el) {
       el.style.fontSize = '';

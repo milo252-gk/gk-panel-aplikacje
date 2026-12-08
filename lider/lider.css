@@ -12,7 +12,7 @@ button[aria-label] > .ik, .usun-zdjecie .ik, .miniatura .usun .ik { margin-right
 #wybor-linii .ik { margin: 0 0 0 4px; }
 .pozycja .stan .ik { margin-right: 0; }
 .slaby { color: var(--tekst-slaby); }
-.maly { font-size: .85em; }
+.maly { font-size: max(12px, .85em); }
 .blad, .tekst-alarm { color: var(--czerwony); font-weight: 600; }
 .tekst-uwaga { color: var(--zolty); font-weight: 600; }
 .ok-tekst { color: var(--zielony); font-weight: 600; }
@@ -117,7 +117,7 @@ body.z-oknem, body.z-blokada { overflow: hidden; }
 
 .lista, .lista-prosta { list-style: none; margin: 0; padding: 0; }
 .lista-prosta li { padding: 8px 0; border-bottom: 1px solid var(--ramka); }
-.lista-prosta pre { white-space: pre-wrap; font-size: .85em; }
+.lista-prosta pre { white-space: pre-wrap; font-size: max(12px, .85em); }
 .wiersz { display: flex; align-items: center; gap: 8px; min-height: var(--dotyk); padding: 8px 8px; margin: 4px 0;
   background: var(--karta); border: 1px solid var(--ramka); border-radius: var(--promien); cursor: pointer; }
 .wiersz .czas { font-variant-numeric: tabular-nums; color: var(--tekst-slaby); min-width: 3.2em; }
@@ -154,7 +154,7 @@ h3.sekcja-listy { margin: 12px 2px 2px; font-size: 1em; }
 .pozycja .czas { font-variant-numeric: tabular-nums; font-weight: 700; min-width: 3.2em; }
 .pozycja .ikona-typu { width: 1.4em; text-align: center; }
 .pozycja .tresc { flex: 1; }
-.pozycja .pozycja-zwrot { display: block; color: var(--czerwony); font-size: .85em; font-weight: 600; }      /* D87: pozycja zwrócona przez kierownika */
+.pozycja .pozycja-zwrot { display: block; color: var(--czerwony); font-size: max(12px, .85em); font-weight: 600; }      /* D87: pozycja zwrócona przez kierownika */
 .pozycja .stan { font-size: 13px; font-weight: 600; text-align: right; }
 /* K-H11 (wybór właściciela 2026-12-07): „późno” to mała plakietka (.znacznik 13 px z hala.css, jak „Po terminie” w karcie postępu), stoi
    przed zielonym haczykiem — haczyki wszystkich zrobionych pozycji zostają w jednej linii pionowej. Wcześniej napis miał 18 px/600. */
@@ -193,7 +193,7 @@ h3.sekcja-listy { margin: 12px 2px 2px; font-size: 1em; }
 .siatka-wyboru { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(140px, 100%), 1fr)); gap: 8px; }
 .siatka-wyboru button { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; text-align: left;
   padding: 8px 12px; min-height: 60px; min-width: 0; overflow-wrap: anywhere; }
-.siatka-wyboru button span { font-weight: 400; font-size: .85em; color: var(--tekst-slaby); }
+.siatka-wyboru button span { font-weight: 400; font-size: max(12px, .85em); color: var(--tekst-slaby); }
 .siatka-wyboru:not(.priorytety) button.wybrany { outline: 3px solid var(--akcent); background: var(--nasze-tlo); }
 .siatka-wyboru button.skan { align-items: center; text-align: center; border-style: dashed; }
 /* Krótka lista dłuższych nazw (rodzaj zgłoszenia BHP): jedna kolumna, kafle równe — w dwóch kolumnach stały 2+1 o różnych wysokościach. */
@@ -230,7 +230,7 @@ h3.sekcja-listy { margin: 12px 2px 2px; font-size: 1em; }
 .formularz fieldset { border: 1px solid var(--ramka); border-radius: var(--promien); padding: 8px 8px; display: grid; gap: 8px; }
 .formularz legend { font-weight: 600; padding: 0 4px; }
 /* Licznik znaków pod polem L.zapytaj — tuż pod tekstem, przy prawej krawędzi (gap formularza by go odsunął). */
-.formularz .licznik-znakow { justify-self: end; margin-top: -8px; font-size: .85em; }
+.formularz .licznik-znakow { justify-self: end; margin-top: -8px; font-size: max(12px, .85em); }
 .rzad { display: flex; gap: 8px; }
 .rzad > :first-child { flex: 1; }
 .liczby-proby { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px; }
@@ -322,7 +322,7 @@ details.wiecej[open] { display: grid; gap: 12px; }
   :root:not([data-motyw="jasny"]) .hala-uklad > .hala-menu > [data-ekran="awarie"][aria-current="page"]:has(> .plakietka:not([hidden])) { color: color-mix(in srgb, var(--czerwony) 55%, var(--tekst)); }
 }
 .plakietka { position: absolute; top: 6px; right: calc(50% - 26px); min-width: 20px; height: 20px; border-radius: 8px; background: var(--czerwony);
-  color: var(--na-barwie); font-size: .85em; line-height: 20px; padding: 0 4px; box-sizing: border-box; }
+  color: var(--na-barwie); font-size: max(12px, .85em); line-height: 20px; padding: 0 4px; box-sizing: border-box; }
 
 /* Komputer i tablet poziomo: nawigacja to menu po lewej (hala.css), więc bez miejsca na dolny pasek,
    a ekran może być szerszy niż telefon. */
