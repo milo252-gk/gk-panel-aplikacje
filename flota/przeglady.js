@@ -571,8 +571,8 @@ EKRANY.usterki = {
           <span class="numer">${escHtml(u.rejestracja || '')}</span>
           <span class="srodek">
             <span class="nazwa">${escHtml(u.opis)}</span>
-            <span class="adres">${escHtml(u.rejestracja || '')}${u.zglosil_imie
-              ? ' · zgłosił ' + escHtml(u.zglosil_imie) : ''} · ${
+            <span class="adres">${u.zglosil_imie
+              ? 'zgłosił ' + escHtml(u.zglosil_imie) + ' · ' : ''}${
               escHtml(polskaData(u.utworzono))}</span>
             ${u.rozwiazanie ? `<span class="dopisek">${escHtml(u.rozwiazanie)}</span>` : ''}
           </span>

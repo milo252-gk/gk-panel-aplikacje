@@ -176,6 +176,15 @@ function kartaMojegoAuta(p, okres, czeka) {
 
 /* -------------------------------------------------------- PROTOKÓŁ MIESIĘCZNY */
 
+/* Kadry, które biuro już ma, w kolejności kafelków (Przód, Tył, Lewy bok, Prawy bok, Licznik…) — serwer oddaje je
+   alfabetycznie po kodzie („Lewy bok, Licznik, Prawy bok, Przód, Tył”), a lista ma się czytać jak ekran pod nią (audyt 7.12).
+   Kod spoza Zdjecia.UJECIA zostaje na końcu, w kolejności z serwera. */
+function kadryWKolejnosci(kody) {
+  const kolejnosc = Zdjecia.UJECIA.map(u => u.kod);
+  const miejsce = k => { const i = kolejnosc.indexOf(k); return i < 0 ? kolejnosc.length : i; };
+  return (kody || []).map((k, i) => [k, i]).sort((a, b) => miejsce(a[0]) - miejsce(b[0]) || a[1] - b[1]).map(([k]) => k);
+}
+
 EKRANY.przeglad = {
   tytul: 'Przegląd',
 
@@ -211,7 +220,7 @@ EKRANY.przeglad = {
       ${pr.status === 'odrzucony' ? `<div class="wstega blad">
         Biuro zwróciło poprzednią wysyłkę do poprawy.<br><b>${escHtml(pr.powod || '')}</b></div>` : ''}
       ${naSerwerze.length ? `<div class="wstega info">Biuro ma już zdjęcia:
-        ${naSerwerze.map(k => escHtml(Zdjecia.opisKadru(k).etykieta)).join(', ')}.
+        ${kadryWKolejnosci(naSerwerze).map(k => escHtml(Zdjecia.opisKadru(k).etykieta)).join(', ')}.
         Dorób tylko brakujące albo te, o które prosi biuro.</div>` : ''}
       ${szkic ? `<div class="wstega info">Wróciłem do niedokończonego przeglądu —
         zdjęcia i licznik czekały na tym urządzeniu.</div>` : ''}

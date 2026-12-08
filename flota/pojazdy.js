@@ -9,10 +9,11 @@
 
 /* ------------------------------------------------------------ „i” przy kafelkach Pulpitu (P13, 2026-11-27)
 
-   Decyzja właściciela: kafelki Pulpitu mają „i” (jak liczymy) jak w Panelu Zarządczym GK i Panelu Zarządczym SP (STYL-GK §6);
-   zera zostają (0 po terminie to dobra wiadomość). Wzór: web/miary.js w Panelu Zarządczym SP (MiaryTras) — tu mniejsza kopia.
-   Teksty zgodne z flotex.py → a_pulpit i _alarmy_floty; zmieniasz regułę liczenia — zmień tekst tutaj. Kafelek to przycisk,
-   więc „i” jest spanem role="button", a dotknięcie „i” nie otwiera listy pod kafelkiem (faza przechwytywania). */
+   Decyzja właściciela: kafelki Pulpitu mają „i” (jak liczymy) jak w Panelu Zarządczym GK i Panelu Zarządczym SP (STYL-GK §6).
+   Wzór: web/miary.js w Panelu Zarządczym SP (MiaryTras) — tu mniejsza kopia.
+   Teksty zgodne z flotex.py → a_pulpit i _alarmy_floty; zmieniasz regułę liczenia — zmień tekst tutaj.
+   Kafelki 2026-12-07 (standard GK-KAFELKI): „i” to <button class="gk-i"> w prawym górnym rogu kafelka, OBOK przycisku
+   .gk-kafelek-cel (przycisk w przycisku jest niedozwolony); dotknięcie „i” nie otwiera listy pod kafelkiem (faza przechwytywania). */
 const MiaryFloty = (() => {
   const DEFINICJE = {
     'po-terminie': { nazwa: 'Po terminie',
@@ -70,32 +71,28 @@ const MiaryFloty = (() => {
   }
   function dolaczDoKafli(el) {
     if (!el) return;
-    el.querySelectorAll('[data-miara]').forEach(kafel => {
-      const klucz = kafel.dataset.miara, d = DEFINICJE[klucz], etykieta = kafel.querySelector('.etykieta');
-      if (!d || !etykieta || etykieta.querySelector('.miara-i')) return;
-      const znak = document.createElement('span');
-      znak.className = 'miara-i';
-      znak.setAttribute('role', 'button');
-      znak.tabIndex = 0;
+    el.querySelectorAll('.gk-kafelek[data-miara]').forEach(kafel => {
+      const klucz = kafel.dataset.miara, d = DEFINICJE[klucz];
+      if (!d || kafel.querySelector(':scope > .gk-i')) return;
+      const znak = document.createElement('button');
+      znak.type = 'button';
+      znak.className = 'gk-i';
       znak.dataset.info = klucz;
       znak.setAttribute('aria-label', `Jak liczymy: ${d.nazwa}`);
       znak.setAttribute('aria-expanded', 'false');
       znak.title = tytul(klucz);
       znak.textContent = 'i';
-      etykieta.appendChild(znak);
+      kafel.appendChild(znak);
     });
     if (el.dataset.miaryFloty) return;
     el.dataset.miaryFloty = '1';
+    // Prawdziwy <button>: Enter i spacja dają zwykły „click”, więc osobna obsługa klawiszy nie jest potrzebna.
     el.addEventListener('click', ev => {
-      const b = ev.target.closest && ev.target.closest('.miara-i');
+      const b = ev.target.closest && ev.target.closest('.gk-i');
       if (!b || !el.contains(b)) return;
       ev.preventDefault();
       ev.stopPropagation();
       pokaz(b);
-    }, true);
-    el.addEventListener('keydown', ev => {
-      const b = ev.target.closest && ev.target.closest('.miara-i');
-      if (b && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); ev.stopPropagation(); pokaz(b); }
     }, true);
     if (!globalne) {
       globalne = true;
@@ -157,33 +154,20 @@ EKRANY.pulpit = {
     const d = await sprobuj(() => API.get('/api/pulpit'));
     if (!d) { pole.innerHTML = '<div class="pusto">Nie udało się wczytać pulpitu.</div>'; return; }
     const kaf = d.kafelki || {};
-    const klasa = (ile, pilne) => !ile ? 'zero' : (pilne || '');
 
+    // Karta zostaje z nagłówkiem (firma · miesiąc) i stopką (auta w kartotece) — to opis całej floty, nie kafelki;
+    // same kafelki to siatka GK-KAFELKI bez własnej karty (karta w karcie dawałaby podwójną ramkę).
     pole.innerHTML = `
       ${wstegiAlarmow(d.alarmy_systemu)}
       ${kafelekNaStart(kaf)}
 
-      <div class="karta">
+      <div class="karta karta-pulpitu">
         <div class="karta-gora">
           <h2>${escHtml(d.firma || 'Flota')}</h2>
           <span class="slaby male">${escHtml(miesiacSlownie(d.okres))}</span>
         </div>
-        <div class="kafelki">
-          <button type="button" data-kafel="terminy" data-miara="po-terminie" class="${klasa(kaf.po_terminie, 'pilne')}">
-            <span class="etykieta">Po terminie</span><b>${kaf.po_terminie || 0}</b></button>
-          <button type="button" data-kafel="terminy" data-miara="w-oknie" class="${klasa(kaf.terminy_w_oknie, 'uwaga')}">
-            <span class="etykieta">Terminy w ciągu ${Number(kaf.okno_dni) || 30} ${
-              odmiana(Number(kaf.okno_dni) || 30, 'dnia', 'dni', 'dni')}</span><b>${
-              kaf.terminy_w_oknie || 0}</b></button>
-          <button type="button" data-kafel="zalegle" data-miara="zalegle" class="${klasa(kaf.zalegle, 'uwaga')}">
-            <span class="etykieta">Zaległe przeglądy</span><b>${kaf.zalegle || 0}</b></button>
-          <button type="button" data-kafel="usterki" data-miara="usterki" class="${klasa(kaf.usterki, 'uwaga')}">
-            <span class="etykieta">Otwarte usterki</span><b>${kaf.usterki || 0}</b></button>
-          <button type="button" data-kafel="do-zatwierdzenia" data-miara="do-zatwierdzenia"
-                  class="${klasa(kaf.do_zatwierdzenia, 'uwaga')}">
-            <span class="etykieta">Do zatwierdzenia</span><b>${kaf.do_zatwierdzenia || 0}</b></button>
-        </div>
-        <p class="slaby male" style="margin:12px 0 0">
+        <div class="gk-kafelki bez-karty">${htmlKafelkowPulpitu(kafelkiPulpitu(kaf, d.usterki), kaf.auta)}</div>
+        <p class="slaby male stopka-pulpitu">
           Aut w kartotece: <b>${kaf.auta || 0}</b>${(d.bez_kierowcy || []).length
             ? ` · bez przypisanego kierowcy: <b>${d.bez_kierowcy.length}</b>` : ''}
         </p>
@@ -222,7 +206,7 @@ EKRANY.pulpit = {
     pole.querySelectorAll('[data-kafel]').forEach(b => {
       b.onclick = () => otworzKafelPulpitu(b.dataset.kafel, pole);
     });
-    MiaryFloty.dolaczDoKafli(pole.querySelector('.kafelki'));     // P13: „i” (jak liczymy) przy każdym kafelku
+    MiaryFloty.dolaczDoKafli(pole.querySelector('.gk-kafelki'));     // P13: „i” (jak liczymy) przy każdym kafelku
     podepnijWstegiAlarmow(pole);
     const doInstrukcji = pole.querySelector('#p-do-instrukcji');
     if (doInstrukcji) doInstrukcji.onclick = () => pokazEkran('awaria');
@@ -230,6 +214,43 @@ EKRANY.pulpit = {
     if (pierwszeAuto) pierwszeAuto.onclick = () => oknoPojazdu(null);
   },
 };
+
+/* Kafelki Pulpitu — standard GK-KAFELKI (właściciel 2026-12-07: „równy standard, zasady i wygląd między aplikacjami”).
+   Na Pulpicie pokazujemy tylko liczby większe od zera, jak Panel Zarządczy GK/SP: zero nie jest powodem, żeby
+   otworzyć pulpit; same zera → jedno spokojne zdanie. Stan to TYLKO kolor liczby, wg słownika GK:
+     pilne (czerwony) = po terminie albo coś stoi:  „Po terminie”; „Otwarte usterki”, gdy któraś unieruchamia auto
+                        (jak awaria, która zatrzymuje linię w Panelu — auto stoi);
+     uwaga (bursztyn) = zbliża się termin albo czeka robota: „Terminy w ciągu N dni”, „Zaległe przeglądy” (przegląd
+                        należy się w tym miesiącu — termin to koniec miesiąca, nie minął), pozostałe „Otwarte usterki”,
+                        „Do zatwierdzenia”.
+   Liczb nie liczymy tutaj — oddaje je serwer (flotex.py → a_pulpit). Usterki unieruchamiające serwer sortuje na początek
+   listy `usterki`, więc wystarczy jej pierwsza część (lista ma do 40 pozycji). */
+function kafelkiPulpitu(kaf, usterki) {
+  kaf = kaf || {};
+  const okno = Number(kaf.okno_dni) || 30;
+  const autoStoi = (usterki || []).some(u => u && u.waga === 'unieruchamiajaca');
+  const kafelki = [
+    { kafel: 'terminy', miara: 'po-terminie', etykieta: 'Po terminie', ile: kaf.po_terminie, klasa: 'pilne' },
+    { kafel: 'terminy', miara: 'w-oknie', etykieta: `Terminy w ciągu ${okno} ${odmiana(okno, 'dnia', 'dni', 'dni')}`,
+      ile: kaf.terminy_w_oknie, klasa: 'uwaga' },
+    { kafel: 'zalegle', miara: 'zalegle', etykieta: 'Zaległe przeglądy', ile: kaf.zalegle, klasa: 'uwaga' },
+    { kafel: 'usterki', miara: 'usterki', etykieta: 'Otwarte usterki', ile: kaf.usterki, klasa: autoStoi ? 'pilne' : 'uwaga' },
+    { kafel: 'do-zatwierdzenia', miara: 'do-zatwierdzenia', etykieta: 'Do zatwierdzenia', ile: kaf.do_zatwierdzenia, klasa: 'uwaga' },
+  ].map(k => Object.assign(k, { ile: Number(k.ile) || 0 })).filter(k => k.ile > 0);
+  return { kafelki, spokoj: !kafelki.length };
+}
+
+/* Kafelek klikalny z „i”: <div class="gk-kafelek"> z przyciskiem .gk-kafelek-cel (podpis i liczba; jego ::before pokrywa
+   cały kafelek), a „i” (MiaryFloty.dolaczDoKafli) staje obok — nigdy przycisk w przycisku. */
+function htmlKafelkowPulpitu(w, auta) {
+  if (w.spokoj) {
+    return `<p class="spokoj">${ikonka('haczyk', 18)}${auta
+      ? 'Wszystko w porządku — nic nie jest po terminie, nic nie czeka' : 'Kartoteka jest pusta — nie ma czego pilnować'}</p>`;
+  }
+  return w.kafelki.map(k => `<div class="gk-kafelek ${k.klasa}" data-miara="${k.miara}">
+          <button type="button" class="gk-kafelek-cel" data-kafel="${k.kafel}"><span class="etykieta">${
+            escHtml(k.etykieta)}</span><b>${k.ile}</b></button></div>`).join('');
+}
 
 /* „Na start” (UI etap 3) — świeży program miał pusty pulpit z samymi zerami
    i nic nie mówiło, od czego zacząć. Cztery kroki w kolejności, w jakiej
@@ -289,8 +310,7 @@ function listaAlarmow(alarmy) {
       <span class="numer">${escHtml(a.rejestracja || '')}</span>
       <span class="srodek">
         <span class="nazwa">${escHtml(a.nazwa || a.rodzaj || 'termin')}</span>
-        <span class="adres">${escHtml(a.rejestracja || '')}${a.kierowca_imie
-          ? ' · ' + escHtml(a.kierowca_imie) : ' · bez kierowcy'}</span>
+        <span class="adres">${a.kierowca_imie ? escHtml(a.kierowca_imie) : 'bez kierowcy'}</span>
         ${a.termin ? `<span class="dopisek slaby">do ${escHtml(polskaData(a.termin))}</span>` : ''}
       </span>
       <span class="prawo">
@@ -309,8 +329,7 @@ function listaZaleglych(zalegle) {
             data-pojazd="${z.pojazd}">
       <span class="numer">${escHtml(z.rejestracja || '')}</span>
       <span class="srodek">
-        <span class="nazwa">${escHtml(z.rejestracja)} · ${escHtml(
-          [z.marka, z.model].filter(Boolean).join(' ') || 'bez opisu')}</span>
+        <span class="nazwa">${escHtml([z.marka, z.model].filter(Boolean).join(' ') || 'bez opisu')}</span>
         <span class="adres">${z.kierowca_imie
           ? escHtml(z.kierowca_imie) : 'brak — auto nie jest nikomu przypisane'}</span>
         ${z.powod ? `<span class="dopisek">Odrzucony: ${escHtml(z.powod)}</span>` : ''}
@@ -328,8 +347,7 @@ function listaUsterekPulpitu(usterki) {
       <span class="numer">${escHtml(u.rejestracja || '')}</span>
       <span class="srodek">
         <span class="nazwa">${escHtml(u.opis)}</span>
-        <span class="adres">${escHtml(u.rejestracja || '')} · zgłoszona
-          ${escHtml(polskaData(u.utworzono))}</span>
+        <span class="adres">zgłoszona ${escHtml(polskaData(u.utworzono))}</span>
       </span>
       <span class="prawo">
         <span class="plakietka p-${escHtml(u.waga)}">${escHtml(opisKodu(OPIS_WAGI, u.waga))}</span>
@@ -1139,8 +1157,7 @@ function listaTerminow(lista) {
       <span class="numer">${escHtml(t.rejestracja || '')}</span>
       <span class="srodek">
         <span class="nazwa">${escHtml(t.nazwa)} — ${escHtml(polskaData(t.termin))}</span>
-        <span class="adres">${escHtml(t.rejestracja)} · ${escHtml(
-          [t.marka, t.model].filter(Boolean).join(' ') || 'bez opisu')}</span>
+        <span class="adres">${escHtml([t.marka, t.model].filter(Boolean).join(' ') || 'bez opisu')}</span>
         ${t.dokument || t.ubezpieczyciel ? `<span class="dopisek slaby">${
           [t.ubezpieczyciel, t.dokument ? 'nr ' + t.dokument : '']
             .filter(Boolean).map(escHtml).join(' · ')}</span>` : ''}
