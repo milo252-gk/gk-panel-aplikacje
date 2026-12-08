@@ -35,9 +35,7 @@ EKRANY.szablony = {
         ${przelacznikWidokuTras('zapisane')}
         <button class="glowny" id="sz-nowy">+ Nowa zapisana trasa</button>
       </div>
-      <p class="male slaby">Zapisana trasa zapamiętuje zestaw klientów i ich kolejność.
-        Z jednej zapisanej trasy robisz dzień jednym kliknięciem — bez przeklikiwania
-        tych samych kilkunastu punktów co rano.</p>
+      <p class="male slaby">Zapisana trasa pamięta klientów i ich kolejność — trasę na dzień robisz z niej jednym kliknięciem.</p>
 
       ${szablony.length ? htmlFiltrow(f, def, widoczne.length, szablony.length) : ''}
       ${widoczne.length ? widoczne.map(s => `
@@ -258,7 +256,7 @@ EKRANY.zaladunek = {
                                             && p.dokument_podany).length;
       pole.innerHTML = `
         <div class="karta scisla">
-          <div class="karta-gora"><h2 style="margin:0">Do załadowania<button type="button" class="miara-i" id="z-info"
+          <div class="karta-gora"><h2 style="margin:0">Do załadowania<button type="button" class="miara-i gk-i" id="z-info"
               aria-label="Jak potwierdzać załadunek" aria-expanded="${instrukcjaOtwarta}" aria-controls="z-instrukcja">i</button></h2>
             <span class="plakietka ${gotowe === pozycje.length ? 'p-dostarczone' : 'p-w_toku'}">
               ${gotowe} z ${pozycje.length}</span></div>

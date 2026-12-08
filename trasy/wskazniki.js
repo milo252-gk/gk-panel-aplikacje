@@ -16,8 +16,9 @@ EKRANY.wskazniki = {
     let blad = '';
     const NAZWY = [['dzis', 'Dziś'], ['wczoraj', 'Wczoraj'], ['7dni', 'Ostatnie 7 dni'], ['miesiac', 'Ten miesiąc'], ['zakres', 'Zakres']];
     const proc = p => (p === null || p === undefined ? '—' : `${String(p).replace('.', ',')} %`);
-    const kafel = (klucz, wartosc, klasa) => `<div class="${klasa || ''}" title="${escHtml(MiaryTras.title(klucz))}">
-        <span class="etykieta">${escHtml(MiaryTras.DEFINICJE[klucz].nazwa)}${MiaryTras.przycisk(klucz)}</span><b>${escHtml(String(wartosc))}</b></div>`;
+    // Kafelek GK (blok GK-KAFELKI): podpis, liczba, „i” w prawym górnym rogu (nie w podpisie); stan = tylko kolor liczby.
+    const kafel = (klucz, wartosc, klasa) => `<div class="${escHtml(['gk-kafelek', klasa].filter(Boolean).join(' '))}" title="${escHtml(MiaryTras.title(klucz))}">
+        <span class="etykieta">${escHtml(MiaryTras.DEFINICJE[klucz].nazwa)}</span><b>${escHtml(String(wartosc))}</b>${MiaryTras.przycisk(klucz)}</div>`;
     const naglowek = (klucz, dopisek) => `<h3 title="${escHtml(MiaryTras.title(klucz))}">${escHtml(MiaryTras.DEFINICJE[klucz].nazwa)}${MiaryTras.przycisk(klucz)}${dopisek ? ` <span class="slaby male">${escHtml(dopisek)}</span>` : ''}</h3>`;
     const klasaProcentu = p => (p === null || p === undefined ? 'zero' : p >= 80 ? 'dobrze' : 'uwaga');
 
@@ -58,7 +59,7 @@ EKRANY.wskazniki = {
       if (d.od !== wybor.od || d.do !== wybor.do) return;
       tresc.innerHTML = `
         <p class="slaby okres-opis">Zakres: ${escHtml(z.opis)} (${z.dni} ${z.dni === 1 ? 'dzień' : 'dni'})</p>
-        <div class="kafelki-liczb wskazniki-kafelki" aria-label="Wskaźniki dostaw">
+        <div class="kafelki-liczb gk-kafelki wskazniki-kafelki" aria-label="Wskaźniki dostaw">
           ${kafel('trasy', d.trasy, d.trasy ? '' : 'zero')}
           ${kafel('punkty', d.punkty, d.punkty ? '' : 'zero')}
           ${kafel('dostarczone', d.dostarczone, d.dostarczone ? 'dobrze' : 'zero')}

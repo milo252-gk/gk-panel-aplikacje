@@ -68,8 +68,7 @@ EKRANY.zaproszenie = {
             <p class="slaby male" style="margin:0 0 6px">Adres aplikacji:</p>
             <p class="zaproszenie-adres" id="zp-adres">${escHtml(z.adres)}</p>
             <div class="przyciski"><button id="zp-kopiuj">Skopiuj adres</button></div>
-            <p class="slaby male">Aparat w telefonie rozpozna kod sam — nie trzeba żadnej
-              dodatkowej aplikacji. Wystarczy wycelować i dotknąć powiadomienia.</p>
+            <p class="slaby male">Aparat telefonu sam rozpozna kod — wyceluj i dotknij powiadomienia.</p>
           </div>
         </div>
       </div>

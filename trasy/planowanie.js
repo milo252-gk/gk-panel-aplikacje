@@ -90,11 +90,11 @@ async function rysujTerminowoscPlanowania(pole) {
     tresc.innerHTML = `
       <p class="slaby okres-opis">Dzień jazdy: ${escHtml(z.opis || '')}. Termin: ${escHtml(String(d.termin_godz))}:00 poprzedniego dnia roboczego
         (wg ustawienia Dni tygodnia; po dniu wolnym — ostatni dzień roboczy przed nim).</p>
-      <div class="kafelki-liczb wskazniki-kafelki" aria-label="Terminowość planowania — podsumowanie">
-        <div class="${escHtml(suma.w + suma.p ? '' : 'zero')}"><span class="etykieta">Trasy</span><b>${escHtml(String(suma.w + suma.p))}</b></div>
-        <div class="${escHtml(suma.w ? 'dobrze' : 'zero')}"><span class="etykieta">W terminie</span><b>${escHtml(String(suma.w))}</b></div>
-        <div class="${escHtml(suma.p ? 'pilne' : 'zero')}"><span class="etykieta">Późno</span><b>${escHtml(String(suma.p))}</b></div>
-        <div class="${escHtml(klasaProc(procSuma))}"><span class="etykieta">% w terminie</span><b>${escHtml(proc(procSuma))}</b></div>
+      <div class="kafelki-liczb gk-kafelki wskazniki-kafelki" aria-label="Terminowość planowania — podsumowanie">
+        <div class="gk-kafelek ${escHtml(suma.w + suma.p ? '' : 'zero')}"><span class="etykieta">Trasy</span><b>${escHtml(String(suma.w + suma.p))}</b></div>
+        <div class="gk-kafelek ${escHtml(suma.w ? 'dobrze' : 'zero')}"><span class="etykieta">W terminie</span><b>${escHtml(String(suma.w))}</b></div>
+        <div class="gk-kafelek ${escHtml(suma.p ? 'pilne' : 'zero')}"><span class="etykieta">Późno</span><b>${escHtml(String(suma.p))}</b></div>
+        <div class="gk-kafelek ${escHtml(klasaProc(procSuma))}"><span class="etykieta">% w terminie</span><b>${escHtml(proc(procSuma))}</b></div>
       </div>
       ${suma.c ? `<p class="male slaby">Czeka na termin: ${escHtml(String(suma.c))} (pusta trasa, której termin jeszcze nie minął — nie wchodzi do wyniku).</p>` : ''}
       ${d.odwolane ? `<p class="male slaby">Odwołane trasy w tym zakresie (nie liczą się): ${escHtml(String(d.odwolane))}.</p>` : ''}

@@ -555,7 +555,7 @@ function oknoPrzystanku(id) {
               biuro może ją zwrócić do poprawy.</div>`
           : '<button class="tekstowy" id="btn-cofnij">Pomyłka — otwórz ten punkt ponownie</button>'}` : ''}
       <a class="glowny" href="${linkNawigacji(p)}" target="_blank" rel="noopener"
-         style="display:block;text-align:center;padding:15px;border-radius:10px;
+         style="display:block;text-align:center;padding:16px;border-radius:8px;
                 background:var(--granat);color:var(--na-marce);text-decoration:none;font-weight:600;margin-top:8px">
         ${ikonka('mapa')}${p.nasze ? 'Nawiguj do magazynu' : 'Nawiguj do klienta'}</a>
       ${mojaTrasa && mojaTrasa.pojazd_typ === 'ciezarowe' ? '<div class="male slaby" style="margin-top:6px">Zwykła nawigacja '

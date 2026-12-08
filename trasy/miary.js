@@ -3,12 +3,12 @@
    Wzór: wspolne/klient/miary.js w Panelu Zarządczym GK (HalaMiary). Tutaj osobna, mniejsza kopia na potrzeby Tras
    (inne liczby, bez zegara zakładu Hala) — ta sama zasada: jedno miejsce z tekstami, które mówią, JAK liczymy.
        MiaryTras.DEFINICJE.za_pierwszym      // {nazwa, tekst}
-       MiaryTras.przycisk('za_pierwszym')    // <button class="miara-i">i</button> — dotknięcie pokazuje dymek z tekstem
+       MiaryTras.przycisk('za_pierwszym')    // <button class="miara-i gk-i">i</button> — dotknięcie pokazuje dymek z tekstem
        MiaryTras.podlacz(el)                 // jedno nasłuchiwanie dotknięć „i” w kontenerze
-       MiaryTras.dolaczDoKafli(el, kafelki)  // „i” do kafelków Pulpitu (kafelki są przyciskami — „i” to span role=button)
+       MiaryTras.dolaczDoKafli(el, kafelki)  // „i” do kafelków Pulpitu (<button class="miara-i gk-i"> w prawym górnym rogu kafelka)
        MiaryTras.zakres(od, do)              // {od, do, dni} albo {blad} — najwyżej 366 dni, po polsku
        MiaryTras.pamiecZakresu()             // zakres wskaźników zapamiętany do końca dnia (Pamiec, klucz gk-trasy.wskazniki_zakres)
-   Wygląd: wskazniki.css (.miara-i, .miara-dymek, .zakres-dat). Zmieniasz regułę liczenia w trasex.py (a_wskazniki) —
+   Wygląd: „i” = .gk-i z bloku GK-KAFELKI (style.css), dymek i zakres dat — wskazniki.css (.miara-dymek, .zakres-dat). Zmieniasz regułę liczenia w trasex.py (a_wskazniki) —
    zmień tekst tutaj. */
 
 const MiaryTras = (() => {
@@ -72,7 +72,7 @@ const MiaryTras = (() => {
   function przycisk(klucz) {
     const d = DEFINICJE[klucz];
     if (!d) return '';
-    return `<button type="button" class="miara-i" data-info="${esc(klucz)}" aria-label="Jak liczymy: ${esc(d.nazwa)}" title="${esc(title(klucz))}" aria-expanded="false">i</button>`;
+    return `<button type="button" class="miara-i gk-i" data-info="${esc(klucz)}" aria-label="Jak liczymy: ${esc(d.nazwa)}" title="${esc(title(klucz))}" aria-expanded="false">i</button>`;
   }
 
   /* Jeden dymek na stronę; dotknięcie obok i Esc zamykają (popover="auto", a bez Popover API ręcznie). */
@@ -141,26 +141,27 @@ const MiaryTras = (() => {
     }
   }
 
-  /* Kafelki Pulpitu bywają przyciskami (klik → przewinięcie), więc „i” w nich to span role="button", a nie drugi <button>
-     w <button>. Wołane z rysujKafelkiPulpitu() po zbudowaniu rzędu; kafelki = ta sama lista, z której rysowano rząd. */
+  /* „i” do kafelków Pulpitu: zwykły <button class="miara-i gk-i"> jako ostatnie dziecko kafelka — blok GK-KAFELKI stawia go
+     w prawym górnym rogu (właściciel 2026-12-07: jedno „i” w całej rodzinie). Klikalny kafelek z „i” jest <div> z przyciskiem
+     .gk-kafelek-cel (rysujKafelkiPulpitu w biuro.js), więc „i” nigdy nie trafia do środka innego przycisku; kafelek, który sam jest
+     przyciskiem albo odnośnikiem, „i” nie dostaje. Wołane po zbudowaniu rzędu; kafelki = ta sama lista, z której rysowano rząd. */
   function dolaczDoKafli(el, kafelki) {
     if (!el || !Array.isArray(kafelki)) return;
     podlacz(el);
     Array.from(el.children).forEach((dziecko, i) => {
       const k = kafelki[i];
-      const etykieta = dziecko.querySelector && dziecko.querySelector('.etykieta');
-      if (!k || !etykieta || !DEFINICJE['p-' + k.kod] || etykieta.querySelector('.miara-i')) return;
+      if (!k || !DEFINICJE['p-' + k.kod] || !dziecko.querySelector || dziecko.querySelector('.miara-i')) return;
+      if (dziecko.tagName === 'BUTTON' || dziecko.tagName === 'A') return;   // przycisk w przycisku jest niedozwolony
       const d = DEFINICJE['p-' + k.kod];
-      const znak = document.createElement('span');
-      znak.className = 'miara-i';
-      znak.setAttribute('role', 'button');
-      znak.tabIndex = 0;
+      const znak = document.createElement('button');
+      znak.type = 'button';
+      znak.className = 'miara-i gk-i';
       znak.dataset.info = 'p-' + k.kod;
       znak.setAttribute('aria-label', `Jak liczymy: ${d.nazwa}`);
       znak.setAttribute('aria-expanded', 'false');
       znak.title = title('p-' + k.kod);
       znak.textContent = 'i';
-      etykieta.appendChild(znak);
+      dziecko.appendChild(znak);
     });
   }
 

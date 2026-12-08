@@ -13,7 +13,7 @@
 
 :root{
   color-scheme:light;
-  --wersja-arkusza:'trasex-65dfd608b853';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
+  --wersja-arkusza:'trasex-8fe23aae5459';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
 
   /* ---- A) BARWY MARKI -------------------------------------------------
      Wzięte wprost z firmowych znaków — próbkowane z plików logo, nie dobrane
@@ -46,6 +46,9 @@
      motywach. Rozjaśnienia liczą się więc od bieli zawsze tak samo.        */
   --menu-hover:rgba(255,255,255,.08); --menu-wybrany:rgba(255,255,255,.16);
   --menu-kreska:rgba(255,255,255,.14);
+  /* Szewrony rozwijania jako maski CSS — rysunki 1:1 z gk-ikony.js (szewron-prawo, szewron-dol), jak --szew-* w kj.css. */
+  --szew-prawo:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 18l6-6-6-6'/%3E%3C/svg%3E");
+  --szew-dol:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
 
   /* ---- B) POWIERZCHNIE, od najniższej do najwyższej -------------------- */
   --tlo:#f5f5f6; --karta:#ffffff; --tlo-podniesione:#ffffff;
@@ -340,6 +343,10 @@ button.ikona-btn{border:0; background:none; font-size:20px; padding:0 8px; line-
   .gora.szuka .gora-szukaj input{min-height:44px; font-size:var(--pismo-16)}
   .gora.szuka #btn-szukaj{position:absolute; right:6px; top:env(safe-area-inset-top); z-index:3; height:var(--gora-wys)}
   .gora-szukaj-wyniki{position:fixed; left:8px; right:8px; width:auto; top:calc(var(--gora-wys) + env(safe-area-inset-top) + 4px); min-width:0}
+  /* Audyt 7/8.12 (jak GK Flota): na 375 px tytułowi zostaje ~120 px obok czterech ikon — „Zaległe dost…”, „Ustawienia fi…”,
+     „Zaproś kier…”, „Kalisz — Ostró…” były ucinane. Na telefonie tytuł łamie się na najwyżej dwa wiersze (16 px). */
+  .tytul{font-size:16px; line-height:1.15; white-space:normal; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2;
+    overflow-wrap:anywhere}
 }
 /* Pulpit: mapa bez znaczników (nikt nie udostępnia położenia) nie zajmuje ekranu — zmniejszona, z podpowiedzią i przyciskiem. */
 .mapa.zwinieta{height:140px}
@@ -485,13 +492,6 @@ main{padding:16px; max-width:1180px; margin:0 auto; padding-bottom:calc(var(--do
 .siatka{display:grid; gap:12px; grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
 .dwie{display:grid; gap:12px; grid-template-columns:1fr 1fr}
 .trzy{display:grid; gap:12px; grid-template-columns:repeat(3,1fr)}
-/* Cztery liczby w jednej karcie — inaczej niz .trzy, ktore robi osobne karty. */
-.kafelki{display:grid; gap:8px; grid-template-columns:repeat(4,1fr); margin-top:4px}
-.kafelki>div{background:var(--tlo); border-radius:var(--promien-12); padding:8px 8px; text-align:center}
-.kafelki .etykieta{display:block; font-size:var(--pismo-12); color:var(--tekst-slaby);
-                   text-transform:uppercase; letter-spacing:.4px; margin-bottom:3px}
-.kafelki b{font-size:var(--pismo-16)}
-@media (max-width:520px){ .kafelki{grid-template-columns:repeat(2,1fr)} }
 .pasek-narzedzi{display:flex; gap:8px; flex-wrap:wrap; align-items:flex-end; margin-bottom:12px}
 .pasek-narzedzi label{margin:0}
 .pasek-narzedzi input,.pasek-narzedzi select{min-width:150px; width:auto}
@@ -549,10 +549,8 @@ th,td{text-align:left; padding:8px 8px; border-bottom:1px solid var(--ramka); ve
 th{font-size:var(--pismo-12); text-transform:uppercase; letter-spacing:.4px; color:var(--tekst-slaby); font-weight:700}
 tbody tr:hover{background:var(--hover-tlo)}
 .tabela-przewijana{overflow-x:auto; -webkit-overflow-scrolling:touch}
-/* T-39 (7.12) Raport pracy: kafelki jak na Pulpicie (z drobnym rozbiciem pod liczbą); w tabeli dzień, kierowca, auto
-   i liczby nie łamią się w pół, objaśnienia wiersza odsłania „więcej”. */
-.raport-kafelki b{font-size:var(--pismo-28)}
-.raport-kafelki .kafel-opis{font-size:var(--pismo-12); color:var(--tekst-slaby); margin-top:4px}
+/* T-39 (7.12) Raport pracy: kafelki GK jak na Pulpicie (blok GK-KAFELKI, rozbicie pod liczbą w <small>); w tabeli dzień, kierowca,
+   auto i liczby nie łamią się w pół, objaśnienia wiersza odsłania „więcej”. */
 .raport-pracy th,.raport-pracy td{padding-left:4px; padding-right:4px}   /* R-3: dziesięć kolumn raportu mieści się na komputerze bez przewijania (6 → 4, nie 8) */
 .raport-pracy .rb-nw{white-space:nowrap}
 /* Linie pod wierszem (usterki i uwagi — zawsze; objaśnienia — po „więcej”): na całą szerokość tabeli, bez kreski między
@@ -564,7 +562,6 @@ tbody tr:hover{background:var(--hover-tlo)}
 button.rb-pokaz{background:none; border:0; box-shadow:none; padding:0 2px; min-height:0; min-width:0; width:auto; font-size:var(--pismo-13); font-weight:600;
   color:var(--akcent-tekst); text-decoration:underline; border-radius:var(--promien-6); vertical-align:baseline}
 @media (max-width:820px){
-  .raport-kafelki b{font-size:var(--pismo-22)}
   button.rb-pokaz{min-height:44px; min-width:44px; padding:0 8px}
 }
 /* Tabela jako karty na telefonie (Administracja → Pracownicy, przegląd 5.12): bez przewijania w bok — każdy wiersz
@@ -870,36 +867,94 @@ body.okno-otwarte .mapa{visibility:hidden}
 .wstega.blad{background:var(--czerwony-tlo); color:var(--czerwony)}
 .wstega.ok{background:var(--zielony-tlo); color:var(--zielony)}
 
-/* Pulpit biura: rząd kafelków liczb — wygląd jak na pulpicie Panel Zarządczy GK (hala.css .hala-kafelki): jedna karta,
-   w niej szare pola z liczbą; kolor liczby mówi o wadze. Tylko kafelki z liczbą > 0 (kafelkiPulpitu w biuro.js). */
-.kafelki-liczb{display:grid; gap:8px; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); margin:0 0 16px;
-  background:var(--karta); border:1px solid var(--ramka); border-radius:var(--promien);
-  box-shadow:var(--obrys-gorny), var(--cien); padding:12px}
+/* GK-KAFELKI-START — kafelek liczbowy GK (STYL-GK §1c; właściciel 2026-12-07: „równy standard, zasady i wygląd między aplikacjami”).
+   Ten blok jest kopiowany 1:1 do web/style.css GK Trasy i GK Flota (pilnuje .github/spojnosc.py) — zmieniaj go tylko tutaj i kopiuj.
+   Wartości wpisane wprost (nie tokeny skali), bo GK Flota nie ma tokenów --promien-* / --odstep-*; kolory tylko z tokenów znaczenia.
+   Znaczniki:
+     <div class="gk-kafelki">                       biała karta z siatką kafelków (gk-kafelki bez-karty = sama siatka, np. Wskaźniki)
+       <div class="gk-kafelek pilne">               stan = TYLKO kolor liczby: pilne (czerwony), uwaga (bursztyn), dobrze (zielony, tylko
+                                                    Wskaźniki i Wyniki), zero (szara; na Pulpicie kafelka z zerem nie pokazujemy), bez klasy = zwykła
+         <span class="etykieta">Stoi linii</span><b>2</b><small>dopisek</small>
+         <button type="button" class="gk-i" aria-label="Jak liczymy: …">i</button>     „i” zawsze w prawym górnym rogu
+       </div>
+   Kafelek klikalny: <a|button class="gk-kafelek"> bez „i” w środku, albo — gdy ma „i” (przycisk w przycisku jest niedozwolony) —
+   <div class="gk-kafelek"> z <button class="gk-kafelek-cel"> obejmującym podpis i liczbę: jego ::before pokrywa cały kafelek, „i” leży nad nim.
+   Alarm (właściciel 2026-12-07): sama czerwona liczba — bez teł, ramek i brzegów. Róg kafelka 8 px, karty 12 px. */
+.gk-kafelki { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); box-sizing: border-box;
+              background: var(--karta); border: 1px solid var(--ramka); border-radius: 12px; box-shadow: var(--cien); padding: 12px; }
+.gk-kafelki.bez-karty { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0; }
+.gk-kafelek { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 4px;
+              box-sizing: border-box; min-width: 0; min-height: 80px; margin: 0; padding: 12px 8px; border: 0; border-radius: 8px;
+              background: var(--tlo); box-shadow: none; color: var(--tekst); font: inherit; text-align: center; text-decoration: none; cursor: default; }
+.gk-kafelek .etykieta { display: block; max-width: 100%; font-size: 13px; font-weight: 600; line-height: 1.25; text-transform: uppercase;
+                        letter-spacing: .4px; color: var(--tekst-slaby); overflow-wrap: break-word; }
+.gk-kafelek b { display: block; font-size: 28px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--tekst); }
+.gk-kafelek small { display: block; font-size: 12px; font-weight: 600; line-height: 1.3; color: var(--tekst-slaby); }
+.gk-kafelek.pilne b { color: var(--czerwony); }
+.gk-kafelek.uwaga b { color: var(--zolty); }
+.gk-kafelek.dobrze b { color: var(--zielony); }
+.gk-kafelek.zero b { color: var(--tekst-slaby); }
+:is(a, button).gk-kafelek, .gk-kafelek:has(> .gk-kafelek-cel) { cursor: pointer; }
+:is(a, button).gk-kafelek:hover, .gk-kafelek:has(> .gk-kafelek-cel:hover) { background: var(--tlo-neutralne); }
+:is(a, button).gk-kafelek:focus-visible, .gk-kafelek-cel:focus-visible { outline: 3px solid var(--pomarancz); outline-offset: 2px; }
+.gk-kafelek-cel { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; min-height: 0; margin: 0; padding: 0;
+                  border: 0; border-radius: 8px; background: none; box-shadow: none; color: inherit; font: inherit; text-align: center; cursor: pointer; }
+.gk-kafelek-cel::before { content: ''; position: absolute; inset: 0; border-radius: 8px; }
+/* Podpis w dwóch liniach obok podpisu w jednej: liczba dociśnięta do dołu, żeby liczby w rzędzie stały na jednej wysokości (jak było w Trasach). */
+.gk-kafelek-cel { flex: 1 1 auto; }
+.gk-kafelek > b, .gk-kafelek-cel > b { margin-top: auto; }
+/* Liczba nie szersza niż kafelek — okna-x.js widzi wtedy, że się nie mieści, i zmniejsza pismo. Kafelek-link bez podkreślenia;
+   najechanie pokazuje tło kafelka — ogólne rozjaśnienie przycisków (button:hover { filter }) tu tylko przyciemniałoby napis. */
+.gk-kafelek b { max-width: 100%; }
+a.gk-kafelek-cel { text-decoration: none; }
+:is(a, button).gk-kafelek:hover, :is(a, button).gk-kafelek-cel:hover, .gk-i:hover { filter: none; }
+/* Miejsce na „i” tylko z prawej: symetryczne wcięcia zostawiały ~100 px na podpis i łamały słowa w środku („ZATWIERDZENI/A”).
+   36 px = 6 (odstęp „i” od brzegu) + 24 (kółko) + 6 (odstęp od podpisu) — przy 30/32 px podpis dochodził do „i” (audyt 7/8.12, GK Flota P11). */
+.gk-kafelek:has(> .gk-i) { padding-left: 8px; padding-right: 36px; }
+/* Jedno „i” w całej rodzinie: kółko 24 px, pismo bezszeryfowe, obszar dotyku 44 px (::after). Poza kafelkiem stoi w linii za podpisem. */
+.gk-i { position: relative; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; box-sizing: border-box;
+        width: 24px; height: 24px; min-width: 0; min-height: 0; margin: 0 0 0 4px; padding: 0; border: 1px solid var(--ramka-mocna);
+        border-radius: 50%; background: var(--karta); box-shadow: none; color: var(--tekst-slaby); font: 700 13px/1 system-ui, -apple-system, 'Segoe UI', sans-serif;
+        font-style: normal; text-transform: none; letter-spacing: 0; vertical-align: middle; cursor: help; }
+.gk-i::after { content: ''; position: absolute; inset: -10px; }
+.gk-i[aria-expanded="true"] { background: var(--granat); border-color: var(--granat); color: var(--na-marce); }
+.gk-kafelek > .gk-i { position: absolute; top: 6px; right: 6px; z-index: 1; margin: 0; }
+@media (max-width: 820px) {
+  .gk-kafelki { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 8px; }
+  .gk-kafelki.bez-karty { padding: 0; }
+  .gk-kafelki > .gk-kafelek:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .gk-kafelek { min-height: 72px; padding: 8px; }
+  .gk-kafelek:has(> .gk-i) { padding-left: 8px; padding-right: 36px; }
+  .gk-kafelek b { font-size: 22px; }
+  .gk-i::after { inset: -10px; }
+}
+/* GK-KAFELKI-KONIEC */
+/* Kafelki liczb w Trasach (Pulpit #p-kafelki, Wskaźniki, Planowanie, Raport pracy, karta trasy, podgląd importu) = blok GK-KAFELKI wyżej
+   (właściciel 2026-12-07: „równy standard, zasady i wygląd między aplikacjami”). Wygląd kafelka, kolory liczb, rogi, rozmiary i „i”
+   są TYLKO w bloku (kopia 1:1 z hala.css, pilnuje .github/spojnosc.py) — tu wyłącznie rzeczy tego ekranu: odstęp pod kartą,
+   zdanie „Wszystko w porządku” i wiersz alarmu administratora. .kafelki-liczb to tylko zaczep ekranu (testy, odstęp). */
+.kafelki-liczb{margin:0 0 16px}
 .kafelki-liczb:empty{display:none}
-.kafelki-liczb>*{background:var(--tlo); border:0; border-radius:var(--promien-12); padding:8px 8px; text-align:center;
-  box-shadow:none; color:inherit; font:inherit; min-height:var(--dotyk); margin:0; width:auto}
-.kafelki-liczb>button{cursor:pointer}
-.kafelki-liczb>button:hover{filter:none; background:var(--tlo-neutralne)}
-.kafelki-liczb .etykieta{display:block; font-size:var(--pismo-12); text-transform:uppercase; letter-spacing:.4px;
-  color:var(--tekst-slaby); margin-bottom:3px; font-weight:600}
-.kafelki-liczb b{display:block; font-size:var(--pismo-28); font-weight:800; font-variant-numeric:tabular-nums; line-height:1.1}
-.kafelki-liczb .pilne b{color:var(--czerwony)}
-.kafelki-liczb .uwaga b{color:var(--zolty)}
-.kafelki-liczb .dobrze b{color:var(--zielony)}
-/* Kafelek alarmu (bez liczby): na całą szerokość, ikona w linii z tytułem, pod spodem opis. */
-.kafelki-liczb>.alarm{grid-column:1 / -1; text-align:left; padding:8px 12px}
-.kafelki-liczb .alarm .etykieta{display:flex; align-items:center; gap:8px; margin-bottom:2px}
-.kafelki-liczb .alarm .etykieta .ik{margin-right:0}
-.kafelki-liczb .alarm.pilne .etykieta .ik{color:var(--czerwony)}
-.kafelki-liczb .alarm.uwaga .etykieta .ik{color:var(--zolty)}
-.kafelki-liczb .kafel-opis{display:block; font-size:var(--pismo-13); line-height:1.35; color:var(--tekst)}
 /* Nic nie czeka — jedno spokojne zdanie zamiast kafelków (jak w Panelu). */
-.kafelki-liczb>.spokoj{grid-column:1 / -1; margin:0; background:none; padding:4px 8px; text-align:left;
-  color:var(--zielony); font-weight:600; min-height:0}
-/* Wybory właściciela 7.12 (T-11): kafelki jednej szerokości, niepełny rząd NIE rozciąga się na całą kartę — auto-fill zostawia
-   puste kolumny (auto-fit je zwijał: 7 kafelków w rzędzie i 2 rozciągnięte pod nimi wyglądały na ważniejsze od reszty).
-   Jak w Panelu Zarządczym GK. Wskaźniki (własna siatka wartości z „%”) i telefon (dwie kolumny) bez zmian. */
-@media (min-width:821px){ .kafelki-liczb:not(.wskazniki-kafelki){grid-template-columns:repeat(auto-fill,minmax(180px,1fr))} }
+.kafelki-liczb>.spokoj{grid-column:1 / -1; margin:0; padding:4px 8px; text-align:left; color:var(--zielony); font-weight:600}
+/* Alarm administratora (kopie, tunel, dysk) nie ma liczby: wiersz na całą szerokość karty, ikona w linii z tytułem, pod spodem
+   opis — czytelny tekst zamiast pustego kafelka. Kształt, tło, „i” w rogu i najechanie z bloku (gk-kafelek); tu tylko układ wiersza. */
+.kafelki-liczb>.gk-kafelek.alarm{grid-column:1 / -1; align-items:stretch; text-align:left; padding-left:12px}
+.kafelki-liczb>.alarm .gk-kafelek-cel{align-items:flex-start; text-align:left}
+.kafelki-liczb>.alarm .etykieta{display:flex; align-items:center; gap:8px}
+.kafelki-liczb>.alarm .etykieta .ik{margin-right:0}
+.kafelki-liczb>.alarm.pilne .etykieta .ik{color:var(--czerwony)}
+.kafelki-liczb>.alarm.uwaga .etykieta .ik{color:var(--zolty)}
+.kafelki-liczb>.alarm .kafel-opis{display:block; font-size:var(--pismo-13); line-height:1.35; color:var(--tekst)}
+/* Telefon: ostatni kafelek liczby przed wierszem alarmu, gdy stoi sam w rzędzie, bierze cały rząd (jak ostatni nieparzysty w bloku). */
+@media (max-width:820px){ .kafelki-liczb>.gk-kafelek:not(.alarm):nth-child(odd):has(+ .alarm){grid-column:1 / -1} }
+/* T-10 (wybór właściciela 6.12): liczby w rzędzie na jednej wysokości — robi to teraz blok GK-KAFELKI (liczba dociśnięta do dołu). */
+/* Karta trasy „Przewidywany czas realizacji”: wartości to godziny i kilometry, a koniec po północy ma dopisek „(następnego dnia)”
+   (eta.js, odświeżany co minutę) — taki napis łamie się w kafelku zamiast wyjść poza niego. */
+.kafelki-czasu .gk-kafelek b{white-space:normal}
+/* Siatka ekranów z wynikami na komputerze: cztery kolumny. Raport pracy i Terminowość planowania mają po cztery kafelki (liczby bywają
+   długie: „123 h 34 min”), Wskaźniki siedem — 4 + 3 zamiast 6 + 1 (jeden samotny kafelek w drugim rzędzie). Telefon: dwie kolumny z bloku. */
+@media (min-width:821px){ .raport-kafelki,.wskazniki-kafelki{grid-template-columns:repeat(4,minmax(0,1fr))} }
 /* Dwie kolumny, ktore na telefonie skladaja sie w jedna. .dwie robi to samo,
    ale bez zwijania — przy formularzach w oknie modalnym jest za ciasno. */
 .dwie-kolumny{display:grid; gap:12px; grid-template-columns:1fr 1fr}
@@ -914,10 +969,6 @@ body.okno-otwarte .mapa{visibility:hidden}
      16 px — i nie oddaje potem widoku. Kierowca w rekawicach musial za kazdym
      razem rozsuwac ekran z powrotem. */
   input,select,textarea{font-size:var(--pismo-16)}
-  /* Liczby na pulpicie: trzy pelne karty jedna pod druga zajmowaly caly
-     pierwszy ekran telefonu. Zwarta siatka jak na pulpicie GK Flota. */
-  .kafelki-liczb{grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; padding:8px}
-  .kafelki-liczb b{font-size:var(--pismo-22)}
   /* Male przyciski na ekranach kierowcy (Moje zlecenie): 34 px to za malo
      dla palca w busie. Na telefonie co najmniej 44 px, jak reszta przyciskow. */
   /* D65: na telefonie każdy przycisk ≥ --dotyk (52 px) — biuro i kierowca, jak w hali. */
@@ -967,11 +1018,13 @@ body.okno-otwarte .mapa{visibility:hidden}
   display:flex; align-items:center; gap:8px; user-select:none; min-height:54px;
 }
 .karta-zwijana>summary::-webkit-details-marker{display:none}
+/* Szewron: maska z rysunku gk-ikony.js (szewron-prawo / szewron-dol), kolor = currentColor rodzica — nie znak „›”
+   obracany w CSS (STYL-GK §8: cztery kierunki zamiast obracania; ten sam zapis co details w GK Kontrola Jakości). */
 .karta-zwijana>summary::before{
-  content:"›"; font-size:20px; line-height:1; color:var(--tekst-slaby);
-  transition:transform .15s; flex:none; width:12px;
+  content:''; width:16px; height:16px; flex:none; background:var(--tekst-slaby);
+  -webkit-mask:var(--szew-prawo) center / 16px no-repeat; mask:var(--szew-prawo) center / 16px no-repeat;
 }
-.karta-zwijana[open]>summary::before{transform:rotate(90deg)}
+.karta-zwijana[open]>summary::before{-webkit-mask-image:var(--szew-dol); mask-image:var(--szew-dol)}
 .karta-zwijana>summary>span:first-of-type{flex:1}
 .karta-zwijana>summary:hover{background:var(--hover-tlo)}
 .karta-zwijana[open]>summary{border-bottom:1px solid var(--ramka)}
@@ -1368,14 +1421,6 @@ body.okno-otwarte .mapa{visibility:hidden}
 .wstega > .ik{margin-right:6px}
 .wstega .slaby{color:var(--tekst)}
 /* --- układ biura --- */
-/* Kafelki liczb: liczba dociśnięta do dołu — jest na jednej wysokości bez względu na to, czy podpis ma jedną linię, czy dwie.
-   „i” stoi w prawym dolnym rogu kafelka, w linii liczby: podpis ma dla siebie całą szerokość (dawniej „i” zawijało się raz obok
-   podpisu, raz pod nim i przesuwało liczbę). Na telefonie cel dotyku „i” ma 44 px, więc dosuwa się do samego rogu.
-   Tylko Pulpit (liczby sztuk): we Wskaźnikach wartość bywa szeroka („83,3 %”) i weszłaby pod „i” — tam „i” zostaje za podpisem. */
-.kafelki-liczb>:not(.spokoj):not(.alarm){display:flex; flex-direction:column; align-items:center; position:relative}
-.kafelki-liczb>:not(.spokoj):not(.alarm)>b{margin-top:auto}
-.kafelki-liczb:not(.wskazniki-kafelki)>:not(.spokoj):not(.alarm) .etykieta .miara-i{position:absolute; right:8px; bottom:16px; margin:0}
-@media (max-width:820px){ .kafelki-liczb:not(.wskazniki-kafelki)>:not(.spokoj):not(.alarm) .etykieta .miara-i{right:0; bottom:0} }
 /* Pasek narzędzi: pola, listy i przyciski tej samej wysokości (było 43–47 px w jednym rzędzie). */
 .pasek-narzedzi{--wys-paska:46px}
 .pasek-narzedzi input:not([type=checkbox]):not([type=radio]):not([type=file]),.pasek-narzedzi select{
@@ -1502,10 +1547,9 @@ label.plaska.pole-plyt.brak,.wybor-plyt.brak label.plaska.pole-plyt{border-color
    (widać je tylko, dopóki przeglądarka czeka na pierwszy gest — tak jak pasek dźwięku u góry). */
 .przyciski-konta>#dzwiek-czeka{flex:1 1 100%; margin:0; font-weight:600}
 /* T-55: Załadunek — jedna krótka linia (od kiedy liczy się czas pracy, przy ilu pozycjach brakuje numeru) zamiast
-   niebieskiej wstęgi; na wąskim ekranie łamie się między częściami, nie w środku. Znak „i” przy tytule (wzór .miara-i
-   z wskazniki.css) pokazuje instrukcję: na telefonie cel dotyku 44 px, a marginesy oddają miejsce nagłówkowi karty. */
+   niebieskiej wstęgi; na wąskim ekranie łamie się między częściami, nie w środku. Znak „i” przy tytule (.gk-i z bloku
+   GK-KAFELKI, 2026-12-07) pokazuje instrukcję: kółko 24 px w linii tytułu, cel dotyku 44 px przez ::after. */
 .zaladunek-stan{display:flex; flex-wrap:wrap; align-items:center; gap:0 12px; margin-top:8px; color:var(--tekst-slaby)}
 .zaladunek-stan>span{white-space:nowrap}
 .zaladunek-stan b{color:var(--tekst)}
 .rola-kierowca main #z-info,#z-info{min-height:0}
-@media (max-width:820px){ #z-info{margin:-8px 0 -8px 4px} }

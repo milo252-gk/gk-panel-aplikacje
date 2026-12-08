@@ -442,10 +442,10 @@ async function pokazPodgladImportu(zachowajPrzesuniecia) {
   document.getElementById('im-wynik').innerHTML = `
     <div class="karta">
       <h2>5. Podgląd — nic jeszcze nie jest zapisane</h2>
-      <div class="trzy">
+      <div class="gk-kafelki bez-karty">
         ${kafelek('Trasy', plan.trasy.length, '')}
         ${kafelek('Punkty do wczytania', plan.razem_przystankow, '')}
-        ${kafelek('Nowi klienci', nowi, nowi ? 'var(--zolty)' : '')}
+        ${kafelek('Nowi klienci', nowi, nowi ? 'uwaga' : '')}
       </div>
 
       ${Object.keys(stanImportu.przesuniecia).length ? `<div class="wstega info" style="margin-top:14px">

@@ -2,31 +2,15 @@
    Osobny plik, żeby nie mieszać się w style.css; barwy tylko z tokenów motywu (jasny i ciemny). */
 
 /* ---------------------------------------------------------------- „i” z definicją */
-.miara-i{display:inline-flex; align-items:center; justify-content:center; vertical-align:middle; position:relative;
-  box-sizing:border-box; width:20px; height:20px; min-height:0; min-width:0; margin:0 0 0 8px; padding:0;
-  border-radius:50%; border:1px solid var(--ramka-mocna); background:var(--pole-tlo); color:var(--tekst-slaby);
-  font:700 12px/1 system-ui,sans-serif; text-transform:none; letter-spacing:0; cursor:pointer; box-shadow:none}
-.miara-i::after{content:''; position:absolute; inset:-10px}
-.miara-i[aria-expanded="true"]{background:var(--granat); border-color:var(--granat); color:var(--na-marce)}
-.miara-i:hover{background:var(--hover-tlo); filter:none}
-.miara-i:focus-visible{outline:2px solid var(--akcent); outline-offset:2px}
-/* Telefon: cel dotyku 44 px (ocena 2026-11-18: 28 px za mało), a narysowany kółko zostaje 28 px — pierścień i tło robi gradient,
-   ujemne marginesy oddają przestrzeń, więc wiersze kafelków nie rosną. */
-@media (max-width:820px){
-  .miara-i{width:44px; height:44px; margin:-8px -8px -8px -2px; border:0; font-size:var(--pismo-16);
-    background:radial-gradient(circle, var(--pole-tlo) 0 12.5px, var(--ramka-mocna) 13px 14px, transparent 14.5px)}
-  .miara-i::after{inset:0}
-  .miara-i[aria-expanded="true"]{background:radial-gradient(circle, var(--granat) 0 14px, transparent 14.5px)}
-  .miara-i:hover{background:radial-gradient(circle, var(--hover-tlo) 0 12.5px, var(--ramka-mocna) 13px 14px, transparent 14.5px)}
-  h3 .miara-i{margin-left:4px}
-}
+/* Wygląd „i” (.miara-i) = jedno „i” rodziny GK: klasa .gk-i z bloku GK-KAFELKI w style.css (kółko 24 px, pismo bezszeryfowe,
+   cel dotyku 44 px przez ::after; w kafelku w prawym górnym rogu, przy nagłówku w linii za tekstem) — właściciel 2026-12-07.
+   .miara-i zostaje tylko jako zaczep zachowania (dymek w miary.js); tu żadnych reguł wyglądu przycisku. */
 .miara-dymek{position:fixed; inset:auto; margin:0; box-sizing:border-box; gap:4px; padding:8px 12px; max-width:calc(100vw - 32px);
   border:1px solid var(--ramka-mocna); border-radius:var(--promien-12); background:var(--karta); color:var(--tekst); box-shadow:var(--cien-mocny);
   font-size:var(--pismo-14); line-height:1.4}
 .miara-dymek:popover-open,.miara-dymek:not([popover]):not([hidden]){display:grid}
 .miara-dymek b{font-size:var(--pismo-14)}
 .miara-dymek span{color:var(--tekst-slaby)}
-h3 .miara-i{margin-left:8px}
 
 /* ---------------------------------------------------------------- Wskaźniki */
 .wskazniki-trasy .okres-opis{margin:8px 0 8px}
@@ -34,7 +18,6 @@ h3 .miara-i{margin-left:8px}
 .zakres-dat label{margin:0}
 .zakres-dat input{min-width:150px; width:auto}
 .zakres-dat .blad-zakresu{flex-basis:100%; margin:0; color:var(--czerwony); font-size:var(--pismo-14)}
-.wskazniki-kafelki .zero b{color:var(--tekst-slaby)}
 .wskazniki-dwa{display:grid; gap:12px; grid-template-columns:repeat(2,minmax(0,1fr)); margin-bottom:12px; align-items:start}
 @media (max-width:820px){ .wskazniki-dwa{grid-template-columns:1fr} }
 .wskazniki-trasy .karta h3{margin:0 0 8px; font-size:var(--pismo-16)}
@@ -125,7 +108,7 @@ button.dzien-kal.dzis .nr{min-width:24px; padding:1px 8px; margin:-1px 0 -1px -4
 .role-tabela .rola-uwaga{display:block; font-size:var(--pismo-12); font-weight:400; color:var(--tekst-slaby); line-height:1.2}
 .role-opisy dt.moja-rola{color:var(--granat-tekst)}
 .znacznik{display:inline-block; font-size:var(--pismo-12); font-weight:700; padding:1px 8px; border-radius:var(--promien-pelny); background:var(--tlo-neutralne); color:var(--tekst)}
-.znacznik.ok{background:var(--nasze-tlo); color:var(--akcent)}
+.znacznik.ok{background:var(--nasze-tlo); color:var(--nasze-tekst)}   /* „to Ty”: pomarańcz --akcent na --nasze-tlo miał 2,6:1 (audyt 7/8.12) */
 
 /* Planowanie tras (2026-11-19, planowanie.js): lista dni z trasami */
 .planowanie-dzien{border-top:1px solid var(--ramka); padding:8px 0}

@@ -45,7 +45,7 @@ EKRANY.pulpit = {
         <button class="glowny" id="p-planuj">+ Nowa trasa</button>
       </div>
 
-      <div id="p-kafelki" class="kafelki-liczb" aria-label="Najważniejsze liczby dnia"></div>
+      <div id="p-kafelki" class="kafelki-liczb gk-kafelki" aria-label="Najważniejsze liczby dnia"></div>
 
       ${podglad ? '' : htmlFiltrowPulpitu(czytajFiltryPulpitu())}
 
@@ -421,8 +421,9 @@ function kafelkiPulpitu(s) {
     kod: 'pilne', etykieta: 'Sprawy do decyzji na trasach', liczba: s.pilne, klasa: 'uwaga', idzie: 'zywo',
     opis: 'Szczegóły w sekcji „Trasy dziś” niżej.',
   });
+  // Słownik kolorów GK (właściciel 2026-12-07): „Nieudane” = czerwone, tak samo jak we Wskaźnikach.
   if (s.nieudane) lista.push({
-    kod: 'nieudane', etykieta: 'Nieudane', liczba: s.nieudane, klasa: 'uwaga', idzie: 'nieudane',
+    kod: 'nieudane', etykieta: 'Nieudane', liczba: s.nieudane, klasa: 'pilne', idzie: 'nieudane',
     opis: 'Dostawy, których nie udało się zrobić — do decyzji niżej.',
   });
   if (s.uwagi) lista.push({
@@ -439,12 +440,13 @@ function kafelkiPulpitu(s) {
   });
   if (braki) lista.push({
     kod: 'braki', etykieta: 'Do sprawdzenia', liczba: braki.braki.length,
-    klasa: braki.braki.some(b => b.rodzaj === 'brak_raportu' || b.rodzaj === 'licznik') ? 'uwaga' : 'neutralne', idzie: 'braki',
+    klasa: braki.braki.some(b => b.rodzaj === 'brak_raportu' || b.rodzaj === 'licznik') ? 'uwaga' : '', idzie: 'braki',
     opis: braki.braki.slice(0, 2).map(b => b.opis).join('; ') + (braki.braki.length > 2 ? '…' : '') + ' — zobacz wszystko',
     od: braki.od, do: braki.do,
   });
-  lista.push({ kod: 'punkty', etykieta: s.dzisiaj ? 'Punkty na dziś' : 'Punkty tego dnia', liczba: s.punkty || 0, klasa: 'neutralne' });
-  lista.push({ kod: 'dostarczone', etykieta: 'Dostarczone', liczba: s.dostarczone || 0, klasa: 'dobrze' });
+  // Zwykła liczba (bez klasy koloru) = po prostu ile czegoś jest; zieleń tylko we Wskaźnikach, nigdy na Pulpicie (słownik GK).
+  lista.push({ kod: 'punkty', etykieta: s.dzisiaj ? 'Punkty na dziś' : 'Punkty tego dnia', liczba: s.punkty || 0, klasa: '' });
+  lista.push({ kod: 'dostarczone', etykieta: 'Dostarczone', liczba: s.dostarczone || 0, klasa: '' });
   // Alarmy administratora (kopie, tunel, dysk) pod liczbami dnia, jak w Panelu: liczby są tym, po co się otwiera Pulpit.
   (s.alarmy || []).forEach(a => lista.push({
     kod: 'alarm', etykieta: a.tytul, opis: a.tresc || '', liczba: 1, klasa: a.poziom === 'blad' ? 'pilne' : 'uwaga',
@@ -461,15 +463,21 @@ function rysujKafelkiPulpitu() {
   if (!el) return;
   const w = kafelkiPulpitu(pulpitSprawy);
   const klik = k => k.doUstawien !== undefined || !!k.idzie;
+  // Kafelek GK (blok GK-KAFELKI w style.css): stan = tylko kolor liczby. Klikalny kafelek z „i” to <div> z przyciskiem
+  // .gk-kafelek-cel (obejmuje podpis i liczbę) i osobnym „i” obok — nigdy przycisk w przycisku.
+  const maI = k => typeof MiaryTras !== 'undefined' && !!MiaryTras.DEFINICJE['p-' + k.kod];
   el.innerHTML = w.spokoj ? ('<p class="spokoj">' + ikonka('haczyk') + 'Wszystko w porządku — nic nie czeka na decyzję</p>') : w.kafelki.map((k, i) => {
     // Alarm nie ma liczby: ikona stoi w linii z tytułem, a pod nim — pełny opis (dawniej tylko w dymku, kafelek wyglądał na pusty).
     const wnetrze = k.kod === 'alarm'
       ? `<span class="etykieta">${ikonka('ostrzezenie')}${escHtml(k.etykieta)}</span>${k.opis ? `<span class="kafel-opis">${escHtml(k.opis)}</span>` : ''}`
       : `<span class="etykieta">${escHtml(k.etykieta)}</span><b>${escHtml(k.liczba)}</b>`;
     const tytul = k.opis ? ` title="${escHtml(k.opis)}"` : '';
-    return klik(k)
-      ? `<button type="button" class="${escHtml(k.klasa + (k.kod === 'alarm' ? ' alarm' : ''))}" data-kafel="${i}"${tytul}>${wnetrze}</button>`
-      : `<div class="${escHtml(k.klasa + (k.kod === 'alarm' ? ' alarm' : ''))}"${tytul}>${wnetrze}</div>`;
+    const klasa = ['gk-kafelek', k.klasa, k.kod === 'alarm' ? 'alarm' : ''].filter(Boolean).join(' ');
+    const caly = klik(k) && !maI(k);          // cały kafelek jest przyciskiem (bez „i”)
+    const cel = klik(k) && maI(k);            // <div> + przycisk .gk-kafelek-cel, „i” dołoży dolaczDoKafli
+    return (caly ? `<button type="button" class="${escHtml(klasa)}" data-kafel="${escHtml(i)}"` : `<div class="${escHtml(klasa)}"`) + tytul + '>'
+      + (cel ? `<button type="button" class="gk-kafelek-cel" data-kafel="${escHtml(i)}">${wnetrze}</button>` : wnetrze)
+      + (caly ? '</button>' : '</div>');
   }).join('');
   if (typeof MiaryTras !== 'undefined') MiaryTras.dolaczDoKafli(el, w.spokoj ? [] : w.kafelki);   // „i” z definicją (miary.js)
 
@@ -499,11 +507,9 @@ function pokazTrasyBezKierowcy(dzien) {
   pokazEkran('trasy', { data: dzien, widok: 'dzien', filtrTymczasowy: { kierowca: '-', status: 'planowana' } });
 }
 
-function kafelek(napis, wartosc, kolor) {
-  return `<div class="karta" style="text-align:center">
-      <div class="male slaby">${escHtml(napis)}</div>
-      <div class="liczba-kafelka" style="font-size:var(--pismo-28);font-weight:800;color:${kolor || 'var(--tekst)'}">${wartosc}</div>
-    </div>`;
+/* Kafelek liczby w podglądzie importu — kafelek GK (blok GK-KAFELKI); klasa = stan liczby ('uwaga' itd., pusta = zwykła). */
+function kafelek(napis, wartosc, klasa) {
+  return `<div class="${escHtml(['gk-kafelek', klasa].filter(Boolean).join(' '))}"><span class="etykieta">${escHtml(napis)}</span><b>${wartosc}</b></div>`;
 }
 
 function przesunDate(iso, oIle) {
@@ -1025,7 +1031,8 @@ function podsumowanieDnia(trasy) {
   const ile = czynne.reduce((s, t) => s + t.ile, 0);
   const ok = czynne.reduce((s, t) => s + t.ile_ok, 0);
   const doPrzyjecia = czynne.reduce((s, t) => s + (t.ile_do_przyjecia || 0), 0);
-  return `${czynne.length} ${odmiana(czynne.length, 'trasa', 'trasy', 'tras')} · ${ok} z ${ile} punktów dostarczone`
+  // „0 z 1 punktu” (dopełniacz jak w karcie trasy i na Pulpicie) — było „0 z 1 punktów” (audyt 7/8.12).
+  return `${czynne.length} ${odmiana(czynne.length, 'trasa', 'trasy', 'tras')} · ${ok} z ${ile} ${odmiana(ile, 'punktu', 'punktów', 'punktów')} dostarczone`
     + (doPrzyjecia ? ` · <b style="color:var(--zolty)">${ikonka('klepsydra')}${doPrzyjecia} do zatwierdzenia</b>` : '');
 }
 
@@ -1095,7 +1102,7 @@ function kartaTrasyTydzien(t, dzis) {
       <span class="kt-wiersz">${meta}</span>
       ${klienci.length ? `<span class="kt-klienci kt-krotka">${klienci.slice(0, KLIENCI_NA_KARCIE).map(wiersz).join('')}${
         dluga ? `<span class="kt-wiecej">+ jeszcze ${klienci.length - KLIENCI_NA_KARCIE}${ikonka('szewron-dol', 14, true)}</span>` : ''}</span>`
-        : (!wszyscy.length && !t.ile ? '<span class="kt-wiersz">bez punktów</span>' : '')}${
+        : ''}${   /* pusta trasa: bez osobnego „bez punktów” — stopka i tak mówi „0 punktów” (audyt 7/8.12: ta sama informacja dwa razy) */
         dluga ? `<span class="kt-klienci kt-pelna">${wszyscy.map(wiersz).join('')}</span>` : ''}
       <span class="kt-stopka"><span>${escHtml(slowo.charAt(0).toUpperCase() + slowo.slice(1))} · ${(t.ile_ok || 0) + (t.ile_nie || 0)
         ? `${t.ile_ok || 0} z ${t.ile || 0}` : `${t.ile || 0} ${odmiana(t.ile || 0, 'punkt', 'punkty', 'punktów')}`}${
@@ -2181,7 +2188,7 @@ EKRANY.trasa = {
             u.autor_imie && u.autor_imie !== t.kierowca_imie ? `<br><span class="male slaby">dopisał(a): ${escHtml(u.autor_imie)}</span>` : ''}${
             u.zdjecie ? ` <a href="#" data-uwaga-zdjecie="${escHtml(u.zdjecie)}">${ikonka('aparat')}zdjęcie</a>` : ''}</div>`).join('')
           || '<div class="pusto">Kierowca nie zgłosił uwag na tej trasie.</div>'}
-        <div class="male slaby">Informacja dla biura — plan i godziny trasy same się nie zmieniają.</div>
+        ${(t.uwagi_trasy || []).length ? '<div class="male slaby">Informacja dla biura — plan i godziny trasy same się nie zmieniają.</div>' : ''}
       </div>` : ''}
 
       <div class="karta">
@@ -2204,15 +2211,15 @@ EKRANY.trasa = {
             || t.szacunek.limit_jazdy_przekroczony || (zywo ? zywo.poKoncuZmiany : t.szacunek.po_koncu_zmiany) ? 'p-nieudane' : 'p-dostarczone'}"
             ${zywo && zywo.zegar ? `data-eta-trasa="${escHtml(t.id)}" data-eta-pole="trwa"` : ''}>
             ${godzinyMinuty(zywo && zywo.trwa != null ? zywo.trwa : t.szacunek.minuty)}</span></div>
-        <div class="kafelki">
-          <div><span class="etykieta">${t.szacunek.start_w_bazie ? 'Wyjazd z bazy' : 'Start'}</span>
+        <div class="gk-kafelki bez-karty kafelki-czasu">
+          <div class="gk-kafelek"><span class="etykieta">${t.szacunek.start_w_bazie ? 'Wyjazd z bazy' : 'Start'}</span>
             <b ${zywo && zywo.zegar && !t.start_o ? `data-eta-trasa="${escHtml(t.id)}" data-eta-pole="start"` : ''}>${
               escHtml(zywo ? zywo.start : t.szacunek.wyjazd)}</b></div>
-          <div><span class="etykieta">${zywo && zywo.zakonczona ? 'Koniec' : t.szacunek.powrot_do_bazy
+          <div class="gk-kafelek"><span class="etykieta">${zywo && zywo.zakonczona ? 'Koniec' : t.szacunek.powrot_do_bazy
             ? 'Powrót ok.' : 'Koniec ok.'}</span><b ${zywo && zywo.zegar ? `data-eta-trasa="${escHtml(t.id)}" data-eta-pole="godzina"` : ''}>${
             escHtml(zywo ? zywo.koniec : (t.szacunek.powrot || '—'))}</b></div>
-          <div><span class="etykieta">Trasa</span><b>${liczbaPl(t.szacunek.km)} km</b></div>
-          <div><span class="etykieta">Punktów</span><b>${t.szacunek.punktow}</b></div>
+          <div class="gk-kafelek"><span class="etykieta">Trasa</span><b>${liczbaPl(t.szacunek.km)} km</b></div>
+          <div class="gk-kafelek"><span class="etykieta">Punktów</span><b>${t.szacunek.punktow}</b></div>
         </div>
         <p class="male slaby" style="margin-top:10px">
           Jazda ${godzinyMinuty(t.szacunek.minuty_jazdy)} ·
@@ -2443,9 +2450,11 @@ EKRANY.trasa = {
    o każdą minutę (recenzja 5.12). Co 2 min (i po powiadomieniu) pobieramy tę samą trasę tym samym GET; gdy zmienił
    się postęp punktów, przerysowujemy ekran — ale nie spod palca (otwarte okno, kursor w polu; szkic formularza i tak
    wraca) i z zachowaniem przewinięcia. Bez programu nic nie robimy (pamięć podręczna ma ten sam stan). */
+/* Tylko do odświeżania widoku (nie odcisk konfliktów kolejki biura — ten liczy app.js: odciskZrodla/planTrasy). Załadunek,
+   „Sprawdziłem płyty” i „Zabrane” z telefonu też przerysowują ekran trasy (recenzja 7.12). */
 function odciskPostepuTrasy(t) {
   return [t.status, t.start_o, t.koniec_o].concat((t.przystanki || []).map(p =>
-    [p.id, p.status, p.zamkniete_o, p.do_przyjecia, p.przyjeto_o].join('|'))).join(';');
+    [p.id, p.status, p.zamkniete_o, p.do_przyjecia, p.przyjeto_o, p.zaladowano_o, p.plyty_sprawdzone, p.zabrane_o].join('|'))).join(';');
 }
 let zegarTrasyBiura = null;
 async function odswiezTraseZProgramu() {
@@ -3070,25 +3079,28 @@ function podepnijCzescDoZabrania(pole, t, p, edycja) {
     if (!obrazy.length) return;
     const miejsce = MAKS_ZDJEC_DO_ZABRANIA - (p.zabrac_zdjecia || []).length;
     if (miejsce <= 0) { komunikat(`Przy dostawie mogą być najwyżej ${MAKS_ZDJEC_DO_ZABRANIA} zdjęcia — usuń jedno, żeby dodać nowe`, 'blad'); return; }
-    for (const plik of obrazy.slice(0, miejsce)) {
-      let zdjecie;
-      // Zrzut ekranu ma zostać czytelny (napisy) — większy bok i lepsza jakość niż zdjęcia kierowcy; zawsze JPEG.
-      try { zdjecie = await zmniejszZdjecie(plik, 1600, 0.8); } catch (e) { komunikat(poLudzku(e), 'blad'); return; }
-      let w;
-      try {
-        zajety(true);
-        w = await API.post(`/api/przystanki/${p.id}/do-zabrania/zdjecie`, { zdjecie });
-      } catch (e) {
-        // Bez programu zdjęcia nie dodaje się (jak innych nowych rzeczy) — opis zapisze się przyciskiem „Zapisz” także teraz.
-        komunikat(bezPolaczeniaZProgramem(e) ? 'Program nie odpowiada — zdjęcie dodasz, gdy wróci połączenie. Opis zapisze się przyciskiem „Zapisz”.'
-          : e && e.kod === 404 ? 'Program w biurze jest starszy — zdjęcia „Do zabrania” dodasz po aktualizacji serwera.' : poLudzku(e), 'blad');
-        return;
-      } finally { zajety(false); }
-      if (w && Array.isArray(w.zabrac_zdjecia)) p.zabrac_zdjecia = w.zabrac_zdjecia;
-    }
-    if (obrazy.length > miejsce) komunikat(`Dodano ${miejsce} z ${obrazy.length} — przy dostawie mogą być najwyżej ${MAKS_ZDJEC_DO_ZABRANIA} zdjęcia.`, 'blad');
-    else komunikat('Dodano zdjęcie do „Do zabrania dodatkowo”', 'ok');
-    rysuj();
+    // Miniatury rysujemy w finally (recenzja 7.12): gdy drugie zdjęcie się nie wyśle, pierwsze — już zapisane w programie —
+    // ma się pokazać od razu, a nie dopiero po ponownym otwarciu okna.
+    try {
+      for (const plik of obrazy.slice(0, miejsce)) {
+        let zdjecie;
+        // Zrzut ekranu ma zostać czytelny (napisy) — większy bok i lepsza jakość niż zdjęcia kierowcy; zawsze JPEG.
+        try { zdjecie = await zmniejszZdjecie(plik, 1600, 0.8); } catch (e) { komunikat(poLudzku(e), 'blad'); return; }
+        let w;
+        try {
+          zajety(true);
+          w = await API.post(`/api/przystanki/${p.id}/do-zabrania/zdjecie`, { zdjecie });
+        } catch (e) {
+          // Bez programu zdjęcia nie dodaje się (jak innych nowych rzeczy) — opis zapisze się przyciskiem „Zapisz” także teraz.
+          komunikat(bezPolaczeniaZProgramem(e) ? 'Program nie odpowiada — zdjęcie dodasz, gdy wróci połączenie. Opis zapisze się przyciskiem „Zapisz”.'
+            : e && e.kod === 404 ? 'Program w biurze jest starszy — zdjęcia „Do zabrania” dodasz po aktualizacji serwera.' : poLudzku(e), 'blad');
+          return;
+        } finally { zajety(false); }
+        if (w && Array.isArray(w.zabrac_zdjecia)) p.zabrac_zdjecia = w.zabrac_zdjecia;
+      }
+      if (obrazy.length > miejsce) komunikat(`Dodano ${miejsce} z ${obrazy.length} — przy dostawie mogą być najwyżej ${MAKS_ZDJEC_DO_ZABRANIA} zdjęcia.`, 'blad');
+      else komunikat('Dodano zdjęcie do „Do zabrania dodatkowo”', 'ok');
+    } finally { rysuj(); }
   };
   const wejscie = pole.querySelector('#sp-zabrac-plik');
   if (wejscie) wejscie.onchange = async () => { await dodaj(wejscie.files); wejscie.value = ''; };
@@ -3571,6 +3583,9 @@ function licznikKlientow(wszyscy, znalezieni) {
 
 /* Pusty wynik szukania klientów (T-06): karta z ikoną i przyciskiem, jak puste listy tras po filtrach. */
 function pustoKlientow(fraza) {
+  // Bez frazy (pusta kartoteka) nie ma czego czyścić — był napis „nie pasuje do „”” i przycisk bez obsługi (recenzja 7.12).
+  if (!fraza) return `<div class="karta"><div class="pusto"><span class="duza-ikona">${GKIkony.html('firma', 38)}</span>
+      Kartoteka klientów jest pusta.</div></div>`;
   return `<div class="karta"><div class="pusto"><span class="duza-ikona">${GKIkony.html('firma', 38)}</span>
       Żaden klient nie pasuje do „${escHtml(fraza)}”.
       <div style="margin-top:8px"><button type="button" class="maly" id="k-wyczysc-szukanie">Wyczyść szukanie</button></div></div></div>`;
@@ -3942,10 +3957,10 @@ function val(id) { return (document.getElementById(id).value || '').trim(); }
 
 /* Raport pracy (2026-11-16): dzień po dniu ze ZLECEŃ (każdy dzień, w którym kierowca miał trasę) + ręczny raport
    kierowcy, jeśli jest. Dawny widok pokazywał tylko ręczne raporty, więc dzień bez wpisu kierowcy po prostu znikał. */
-/* Kafelek liczby w raporcie pracy — wygląd jak kafelki Pulpitu (.kafelki-liczb; wybór właściciela 7.12, T-39):
-   podpis kolumny, liczba, pod nią drobne rozbicie. */
+/* Kafelek liczby w raporcie pracy — kafelek GK jak na Pulpicie (blok GK-KAFELKI; wybór właściciela 7.12, T-39):
+   podpis kolumny, liczba, pod nią drobne rozbicie (<small>). */
 function kafelekZPodpisem(napis, wartosc, podpis) {
-  return `<div><span class="etykieta">${escHtml(napis)}</span><b>${wartosc}</b><span class="kafel-opis">${podpis}</span></div>`;
+  return `<div class="gk-kafelek"><span class="etykieta">${escHtml(napis)}</span><b>${wartosc}</b><small>${podpis}</small></div>`;
 }
 
 /* Wiersz raportu pracy (T-39): każda komórka ma najwyżej dwie linie — dzień, kierowca i auto bez łamania w pół,
@@ -4113,7 +4128,7 @@ async function rysujPraceKierowcow(pole, param) {
       (${dlugosc} ${odmiana(dlugosc, 'dzień', 'dni', 'dni')}). Raport pracy tworzy się sam z każdego dnia (trasy, zamknięcia
       punktów, ślad GPS) — także gdy kierowca nie wypełnił raportu; własny raport kierowcy ma pierwszeństwo.</div>
 
-    <div class="kafelki-liczb raport-kafelki" aria-label="Podsumowanie zakresu">
+    <div class="kafelki-liczb gk-kafelki raport-kafelki" aria-label="Podsumowanie zakresu">
       ${kafelekZPodpisem('Dni pracy', sumy.dni || 0, `${sumy.dni_bez_raportu || 0} bez raportu kierowcy`)}
       ${kafelekZPodpisem('Godziny pracy', godz(sumy.godziny != null ? sumy.godziny : (sumy.godziny_raportow || sumy.godziny_zlecen || 0)),
         `raporty kierowców: ${godz(sumy.godziny_raportow || 0)} · reszta z tras`)}
@@ -4993,8 +5008,10 @@ EKRANY.administracja = {
       b.onclick = () => {
         const drzwi = ZAKLADKI_ADMINISTRACJI.find(z => z.id === b.dataset.zakladka && z.ekran);
         if (drzwi) { pokazEkran(drzwi.ekran); return; }
-        if (b.dataset.zakladka === 'role') {       // drzwi: okno, bez zmiany zakładki; „Wróć” i zamknięcie zostają na tej samej zakładce
-          otworzRole(() => pokazEkran('administracja', { zakladka: stan.adminZakladka })).catch(e => komunikat(poLudzku(e), 'blad'));
+        // Drzwi: okno, bez zmiany zakładki. Bez „Wróć do konta” (audyt 7/8.12): okno nie wyszło z Mojego konta, a ten przycisk
+        // tylko je zamykał — zostaje sam „Zamknij”, jak w Panelu. „Wróć do konta” jest dalej przy wejściu z Moje konto.
+        if (b.dataset.zakladka === 'role') {
+          otworzRole().catch(e => komunikat(poLudzku(e), 'blad'));
           return;
         }
         if (b.dataset.zakladka !== stan.adminZakladka) pokazEkran('administracja', { zakladka: b.dataset.zakladka });
@@ -6195,7 +6212,7 @@ async function oknoLinkuDoMap(trasaId, tylkoOtwarte) {
             escHtml(c.od)} → ${escHtml(c.do)}</b></div>
           <div class="przyciski" style="margin-top:8px">
             <a class="maly glowny" href="${escHtml(c.adres)}" target="_blank" rel="noopener"
-               style="padding:6px 12px;border-radius:8px;background:var(--granat);color:var(--na-marce);
+               style="padding:8px 12px;border-radius:8px;background:var(--granat);color:var(--na-marce);
                       text-decoration:none;font-weight:600;font-size:var(--pismo-13);display:inline-block">
                Otwórz w Google Maps</a>
             <button class="maly" data-kopiuj="${i}">Kopiuj odnośnik</button>
