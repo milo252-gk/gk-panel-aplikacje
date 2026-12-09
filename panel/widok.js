@@ -93,12 +93,6 @@
     return wyniki.sort((a, b) => b.ms - a.ms).slice(0, 20);
   }
 
-  /* D5 (2026-11-25): „Ukryj” na „Pilne od zespołu” — pamiętamy tylko czas NAJNOWSZEGO ukrytego wpisu (ms); ukryte są wpisy nie nowsze
-     od niego, więc nowy pilny (późniejszy czas) pokazuje sekcję znowu. Pamięć: klucz hala.panel.pilneUkryte.<id osoby> w tej przeglądarce. */
-  function pilneBezUkrytych(wiersze, ukryteDoMs) {
-    const prog = Number(ukryteDoMs) || 0;
-    return (wiersze || []).filter(x => !(prog && x.ms <= prog));
-  }
   /* Właściciel 2026-12-07: „Ukryj” przy „Pilne od zespołu” chowało całą sekcję bez drogi powrotu. Teraz KAŻDA sekcja Pulpitu (Czeka na Ciebie,
      Pilne od zespołu, Aktualna zmiana, Zlecenia na tę zmianę, Awarie) ma „Ukryj” / „Pokaż”; ukryta zostawia nagłówek z liczbą.
      Wpis w pamięci: true = ukryta do „Pokaż”; liczba = czas (ms) najnowszego wpisu w chwili ukrycia (Pilne, Awarie) — nowszy wpis
@@ -804,12 +798,13 @@
       // Etap 3: OTWARTE zmiany bez raportu końcowego (2 doby) — to sygnał dla kierownika; nieotwarte z szablonem
       // (np. po weekendzie) to szum, więc są tylko w „Raporty”, zwinięte. Klik prowadzi do „Raporty”.
       { kod: 'bez-raportu', etykieta: 'Zmiany bez raportu', liczba: (bezRaportu || []).filter(b => b.otwarta).length, info: 'pulpit_bez_raportu',
-        klasa: klasa((bezRaportu || []).filter(b => b.otwarta).length, 'pilne') }]).concat(urzadzenia === undefined ? [] : (() => {
+        klasa: klasa((bezRaportu || []).filter(b => b.otwarta).length, 'uwaga') }]).concat(   // B3 (8.12): brak raportu to „uwaga”, nie alarm (K-P1)
+      urzadzenia === undefined ? [] : (() => {
       // D78: telefony, w których czekają zapisy (np. osoby, która się nie loguje) — klik pokazuje które i czyje.
       const u = (urzadzenia || []).filter(x => x && x.oczekuje > 0);
       const ile = u.reduce((s, x) => s + x.oczekuje, 0);
       return [{ kod: 'urzadzenia', etykieta: 'Urządzenia z niewysłanymi zapisami', liczba: u.length, info: 'pulpit_urzadzenia',
-                dopisek: ile ? H().czekaNaWyslanie(ile) : null, klasa: klasa(u.length, 'pilne') }];
+                dopisek: ile ? H().czekaNaWyslanie(ile) : null, klasa: klasa(u.length, 'uwaga') }];   // B3 (8.12): bursztyn, liczby bez zmian
     })()));
   }
 
@@ -2569,21 +2564,26 @@
      odpytywanie działa dalej po cichu);
      przy braku połączenia od kiedy i — etap 3 — „N czeka na wysłanie” (zapisy kierownika w kolejce, KONTRAKT §9);
      „Nie wysłane: N — dotknij” zawsze (D64). ostatnio = ms ostatniego połączenia, laska = zaraz po starcie (łączy się). */
-  function pasekPolaczenia({ zalogowany, polaczenie, kolejka, laska, ostatnio, teraz }) {
+  /* D4 (decyzja właściciela 8.12): komputer === false (telefon) — krótko jak w Liderze, UR i KJ (Hala.pasekPolaczenia):
+     „Bez sieci · 1 zapis czeka”, „Brak serwera od 9:12 · 2 zapisy czekają”; pełne zdania na komputerze i monitorze. */
+  function pasekPolaczenia({ zalogowany, polaczenie, kolejka, laska, ostatnio, teraz, komputer }) {
     const p = polaczenie || {}, k = kolejka || {};
+    const krotko = komputer === false;
+    const czeka = n => krotko ? H().czekaNaWyslanie(n).replace(/ na wysłanie$/, '') : H().czekaNaWyslanie(n);
     let klasa = 'ok', tekst = '';
     if (zalogowany && p.trybOffline) {
       // D78: kierownik zalogowany bez sieci (hasłem) — nic nie idzie do serwera, zlecenia czekają w urządzeniu.
       klasa = 'offline';
-      tekst = 'Tryb bez połączenia — dane mogą być nieaktualne' + (k.moje ? ` · ${H().czekaNaWyslanie(k.moje)}` : '')
-        + ' · wyślą się po powrocie sieci';
+      tekst = krotko ? 'Bez sieci' + (k.moje ? ` · ${czeka(k.moje)}` : '')
+        : 'Tryb bez połączenia — dane mogą być nieaktualne' + (k.moje ? ` · ${H().czekaNaWyslanie(k.moje)}` : '') + ' · wyślą się po powrocie sieci';
     } else if (zalogowany && !p.strumien) {
       if (p.dociaganie && !p.blad) { /* R-5: dociąganie co kilka sekund to nie brak połączenia — bez paska */ }
       else {
         klasa = p.online ? 'brak-huba' : 'offline';
+        const od = ostatnio ? `${dataKrotka(ostatnio) === dataKrotka(teraz) ? '' : dataKrotka(ostatnio) + ' '}${godzina(ostatnio)}` : '';
         tekst = laska || !ostatnio ? 'Łączenie z serwerem…'
-          : `Brak połączenia od ${dataKrotka(ostatnio) === dataKrotka(teraz) ? '' : dataKrotka(ostatnio) + ' '}${godzina(ostatnio)} — dane mogą być nieaktualne`;
-        if (k.moje) tekst += ` · ${H().czekaNaWyslanie(k.moje)}`;
+          : krotko ? `${p.online ? 'Brak serwera' : 'Bez sieci'} od ${od}` : `Brak połączenia od ${od} — dane mogą być nieaktualne`;
+        if (k.moje) tekst += ` · ${czeka(k.moje)}`;
       }
     }
     // Etap 3: zdjęcia w kolejce widoczne także na pasku Panelu („2 zdjęcia czekają”, „Zdjęcia nie wysłane: N — dotknij”).
@@ -3817,7 +3817,7 @@
   }
 
   const PanelWidok = { klasaWykonanych, opisBezNazwy, nazwyStatusowFiltra, OPIS_KOLEJNOSCI_DOMYSLNEJ, licznikListy, ktoPracowal, rcpCzas, rcpUwaga, RCP_FILTRY, rcpWiersze, rcpAkcjeDnia, RCP_WLASNY_CZAS,rcpLiczby, rcpOkres, rcpPrzedzialy, rcpGodzinyOpis, rcpGodzinyLista, CZYNNOSCI_POZYCJI, GOTOWE_CZYNNOSCI, podpowiedziCzynnosci, gotowaCzynnosc, checklistaDoFormularza, pozycjaZZapisanego, zmianyPowiazane, zastosujPowiazane, nazwaPorownawcza, checklistaTeraz, wieluAdresatow, zleceniaTeraz, RODZAJE_ZADAN, nazwaRodzaju, rodzajZlecenia, polaczZadania, listaProb, postepZlecenia, maszynyPostepZlecenia, maszynyPostepPozycji, szczegolyPozycji, zadaniaDoChecklisty, nazwaPracownika, filtrujZlecenia, zleceniaWedlugFiltrow, zakresDat, sortujWgDaty, kluczFiltrow, filtryZPamieci, filtryDoPamieci, opisFiltrow, filtryAktywne, SORTOWANIA, OKRESY_DNI, naZmiane, zleceniaNaZmiane, statystykiOsob, urlopyLista, urlopZFormularza, osobyDoUrlopow, zgloszeniaLista, zlecenieZeZgloszenia, bhpLista, zlecenieZBhp,
-                       pilneBezUkrytych, SEKCJE_PULPITU, sekcjaUkryta, wpisUkrycia, checklistaZFormularza, dzienZakladu, napisJeszcze, procent, czesciAdministracji, czescAdministracji, roznicaZegarow, DRZWI_TELEFONU, osobyDoZlecenia, zapisaneDlaOsoby, moznaZmieniacZapisane, obchody, obchodyMistrza, obchodyDzialow, obchodyKarty, DZIALY_OBCHODOW, bezKopiiLiniiMistrza, przyjecieListy, pilneOdZespolu, stanKafelkaCzerwony, DZIALY_NOWEJ_CHECKLISTY, awarie, incydenty, raporty, zmianyBezRaportu, pasekPolaczenia, opisUrzadzen, autorNieZleca, staleAutora, ostrzezenieAutora,
+                       SEKCJE_PULPITU, sekcjaUkryta, wpisUkrycia, checklistaZFormularza, dzienZakladu, napisJeszcze, procent, czesciAdministracji, czescAdministracji, roznicaZegarow, DRZWI_TELEFONU, osobyDoZlecenia, zapisaneDlaOsoby, moznaZmieniacZapisane, obchody, obchodyMistrza, obchodyDzialow, obchodyKarty, DZIALY_OBCHODOW, bezKopiiLiniiMistrza, przyjecieListy, pilneOdZespolu, stanKafelkaCzerwony, DZIALY_NOWEJ_CHECKLISTY, awarie, incydenty, raporty, zmianyBezRaportu, pasekPolaczenia, opisUrzadzen, autorNieZleca, staleAutora, ostrzezenieAutora,
                        pokrycieDoby, uzyciaZmian, ZAKRESY_USTAWIEN, ustawieniaZFormularza, wynikZapisu, opisBiezacejZmiany, godzina, dataKrotka, opisZmiany, licznik, noweAlarmy,
                        dlaKogoPoLudzku, adresaciPoLudzku, kierownicyStalego, czasZPola, uprawnienia, agendaZlecen, automatDlaStalego, juzZleconeNaZmianie, zlecenieEdytowane, zdjeciaEdycji, pozycjeDlaInstancji, wzorzecZInstancji, instancjeWzorca, pozycjeZFormularza, siatkaMiesiaca, podgladKalendarza, przelaczDzien, najblizszeWystapienia,
                        zmianyDniZMacierzy, obslugujeZmianyWgDni, obslugujeWymogRcp, pozycjeZTekstu, pominDzisiajAkcja, doDodaniaSoboty, duplikatStalego, kalendarzZlecen, slowoZlecen, opisDniaKalendarza, sasiedniDzien, tydzienZlecen, poczatekTygodnia, zakresDniPoLudzku, powodPominiecia, ktoryDzienPoLudzku, MIESIACE, komunikatUciecia, logowania,

@@ -309,7 +309,7 @@
             ${cz.reszta.map(r => `<a class="czeka-reszta" href="${esc(r.adres)}">Jeszcze ${r.ile} — ${esc(r.nazwa)}${UR.ik('szewron-prawo', 16)}</a>`).join('')}</div>
         </section>`;
       el.innerHTML = `<h1>Pulpit</h1>` + (p.spokoj ? `<p class="spokoj pusto ok">${UR.ik('haczyk', 18)}Wszystko w porządku — nic nie czeka</p>`
-        : `<div class="gk-kafelki hala-kafelki pulpit-kafelki" data-ile="${p.kafelki.length}">${p.kafelki.map(x => `<div class="gk-kafelek${x.klasa ? ' ' + esc(x.klasa) : ''}" data-kafel="${esc(x.kod)}" title="${esc(global.HalaMiary.title(x.info))}"><a class="gk-kafelek-cel" href="${esc(x.adres)}"><span class="etykieta">${esc(x.etykieta)}</span><b>${x.liczba}</b></a>${global.HalaMiary.przycisk(x.info)}</div>`).join('')}</div>${czeka}`);
+        : `<div class="gk-kafelki hala-kafelki pulpit-kafelki">${p.kafelki.map(x => `<div class="gk-kafelek${x.klasa ? ' ' + esc(x.klasa) : ''}" data-kafel="${esc(x.kod)}" title="${esc(global.HalaMiary.title(x.info))}"><a class="gk-kafelek-cel" href="${esc(x.adres)}"><span class="etykieta">${esc(x.etykieta)}</span><b>${x.liczba}</b></a>${global.HalaMiary.przycisk(x.info)}</div>`).join('')}</div>${czeka}`);
       global.HalaMiary.podlacz(el);
     },
   });

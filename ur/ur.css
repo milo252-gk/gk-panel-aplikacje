@@ -17,13 +17,13 @@
 .duzy { min-height: 54px; font-size: 16px; }   /* jak button.duzy w GK Trasy */
 a.karta, a.stanowisko, .nawigacja a, .wstecz { color: inherit; }
 h1 { font-size: 22px; margin: 4px 0 12px; }   /* R-3: stopień skali (było 1.35em = 20,25 px) */
-h2 { font-size: 1em; margin: 16px 0 8px; }
+h2 { font-size: inherit; margin: 16px 0 8px; }
 
 /* ---------------------------------------------------------------- pasek, logowanie */
 
 /* Pasek połączenia to przycisk — „Odrzucone: N” prowadzi do listy z powodami. */
 .hala-polaczenie { position: sticky; top: 0; z-index: 50; width: 100%; min-height: 0; border: 0; border-radius: 0;
-  font-size: .9em; padding: 8px 8px; font-weight: 600; }
+  font-size: 13px; padding: 8px 8px; font-weight: 600; } @media (max-width: 820px) { .hala-polaczenie { font-size: 14px; } }
 .hala-polaczenie.odrzucone { cursor: pointer; }
 .hala-polaczenie:disabled { opacity: 1; cursor: default; filter: none; transform: none; }
 
@@ -68,14 +68,14 @@ h2 { font-size: 1em; margin: 16px 0 8px; }
 .pusto.ok { color: var(--zielony); font-weight: 600; }
 .wiersz { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
 .tekst { white-space: pre-wrap; }
-.stopka { margin-top: 24px; font-size: max(12px, .85em); }
+.stopka { margin-top: 24px; font-size: 13px; } @media (max-width: 820px) { .stopka { font-size: 14px; } }
 
 .karta {
   display: block; text-decoration: none; background: var(--karta); border: 1px solid var(--ramka);
   border-radius: var(--promien); padding: 8px 12px; box-shadow: var(--obrys-gorny), var(--cien);
 }
 a.karta:active { background: var(--tlo); }
-.karta .tytul { display: block; margin: 4px 0; font-size: 1.05em; }
+.karta .tytul { display: block; margin: 4px 0; font-size: 14px; } @media (max-width: 820px) { .karta .tytul { font-size: 16px; } }
 .karta.alert { border-left: 8px solid var(--czerwony); }
 .karta.wycofany, .karta.zamknieta { border-left-color: var(--neutral); color: var(--tekst-slaby); }   /* przygaszone kolorem, nie opacity — napis zostaje czytelny (AA; przegląd 2026-12-05) */
 .archiwum { margin-top: 16px; }
@@ -104,7 +104,7 @@ details.grupa[open] > summary::before { -webkit-mask-image: var(--szew-dol); mas
 .postep { height: 10px; border-radius: 6px; background: var(--tlo-neutralne); overflow: hidden; margin: 4px 0; }
 .postep span { display: block; height: 100%; background: var(--czerwony); transition: width .4s; }
 .postep.komplet span { background: var(--zielony); }
-.potwierdzenia { font-size: .9em; color: var(--czerwony); font-weight: 600; }
+.potwierdzenia { font-size: 13px; color: var(--czerwony); font-weight: 600; } @media (max-width: 820px) { .potwierdzenia { font-size: 14px; } }
 .potwierdzenia.komplet { color: var(--zielony); }
 
 /* Wybór z kilku (linie, okres, źródło): przyciski-przełączniki. */
@@ -142,7 +142,7 @@ legend { font-weight: 600; margin-bottom: 4px; padding: 0; }
   background: var(--nakladka); color: var(--na-nakladce); border: 0; line-height: 1; }
 .zrob-zdjecie { width: 96px; height: 96px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   padding: 4px; font-size: 13px; border-style: dashed; }
-.zrob-zdjecie .ikona { font-size: 1.8em; }
+.zrob-zdjecie .ikona { font-size: 28px; }
 
 /* ---------------------------------------------------------------- szczegóły */
 
@@ -152,7 +152,7 @@ legend { font-weight: 600; margin-bottom: 4px; padding: 0; }
 .instrukcja { font-weight: 600; }
 /* KPI: kafelki GK (blok GK-KAFELKI w hala.css, 2026-12-07) — tu tylko odstęp od filtrów i tabel. */
 .kafle-liczb { margin: 8px 0; }
-pre { white-space: pre-wrap; font-size: max(12px, .85em); background: var(--tlo); padding: 8px; border-radius: 6px; }
+pre { white-space: pre-wrap; font-size: 13px; background: var(--tlo); padding: 8px; border-radius: 6px; } @media (max-width: 820px) { pre { font-size: 14px; } }
 
 /* ---------------------------------------------------------------- okno i komunikat */
 
@@ -160,9 +160,9 @@ pre { white-space: pre-wrap; font-size: max(12px, .85em); background: var(--tlo)
   background: var(--tlo-podniesione); color: var(--tekst); box-shadow: var(--cien-mocny); }
 .okno::backdrop { background: var(--zaslona); }
 .okno-tresc { display: flex; flex-direction: column; gap: 8px; padding: 16px; }
-.okno-tresc h2 { margin: 0; font-size: 1.15em; }
+.okno-tresc h2 { margin: 0; font-size: 16px; } @media (max-width: 820px) { .okno-tresc h2 { font-size: 18px; } }
 .okno-cialo { display: flex; flex-direction: column; gap: 8px; }
-.okno-cialo h3 { margin: 4px 0 0; font-size: .95em; }
+.okno-cialo h3 { margin: 4px 0 0; font-size: 13px; } @media (max-width: 820px) { .okno-cialo h3 { font-size: 16px; } }
 .okno-przyciski { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
 .okno-przyciski button { flex: 1; }
 
@@ -179,7 +179,7 @@ body.kpi-ur .tylko-kpi { display: flex !important; }
 /* Plakietka na zakładce: nowe (nieprzyjęte) awarie / opóźnione przeglądy. */
 .nawigacja a { position: relative; }
 .plakietka { position: absolute; top: 6px; left: calc(50% + 8px); min-width: 20px; height: 20px; padding: 0 4px; box-sizing: border-box;
-  border-radius: 8px; background: var(--czerwony); color: var(--na-barwie); font-size: .95em; line-height: 20px; text-align: center; }
+  border-radius: 8px; background: var(--czerwony); color: var(--na-barwie); font-size: 13px; line-height: 20px; text-align: center; } @media (max-width: 820px) { .plakietka { font-size: 16px; } }
 
 /* UI etap 4: nazwa zmiany z godzinami nie może się uciąć („Zmiana II 14…”) — na 390 px mieści się w całości. */
 .naglowek .zmiana { flex: 0 0 auto; }
@@ -195,32 +195,32 @@ body.kpi-ur .tylko-kpi { display: flex !important; }
 .awaria.moja .znacznik.uwaga { background: var(--karta); box-shadow: inset 0 0 0 1px currentColor; }
 /* Stała szerokość licznika: Hala.formatLicznika pisze „40 s”, „4 min 07 s”, „12 h 30 min” — z min-width kolumna rosła
    co minutę i lista awarii „pływała”; 5.8em mieści najdłuższy zapis w jednym wierszu. */
-.awaria .przestoj { grid-row: span 3; width: 5.8em; font-size: 1.35em; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.awaria .przestoj { grid-row: span 3; width: 5.8em; font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.15; } @media (max-width: 820px) { .awaria .przestoj { font-size: 22px; } }
 .awaria.zatrzymanie .przestoj { color: var(--czerwony); }
 .awaria .przestoj small { display: block; font-size: 13px; font-weight: 600; color: var(--tekst-slaby); }
-.awaria .maszyna { font-size: 1.1em; }
-.awaria .opis-awarii { font-size: .95em; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.awaria .znaczniki { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: .9em; }
+.awaria .maszyna { font-size: 16px; } @media (max-width: 820px) { .awaria .maszyna { font-size: 18px; } }
+.awaria .opis-awarii { font-size: 13px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; } @media (max-width: 820px) { .awaria .opis-awarii { font-size: 16px; } }
+.awaria .znaczniki { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: 13px; } @media (max-width: 820px) { .awaria .znaczniki { font-size: 14px; } }
 .awaria .numer-wiersz { min-width: 0; }   /* „Ty · AW-2026-0003 · 21:22” — osoba zawsze razem z numerem */
 .awaria.zamknieta, .awaria.anulowana { color: var(--tekst-slaby); border-left-color: var(--szary); }
 /* UI etap 3 (≤ 420 px): licznik przestoju nad tytułem, w jednym wierszu — kolumna 5.8em po lewej zabierała
    na telefonie prawie jedną trzecią karty, a nazwa maszyny i znaczniki łamały się w wąskim pasku. */
 @media (max-width: 420px) {
   .awaria { grid-template-columns: minmax(0, 1fr); }
-  .awaria .przestoj { grid-row: auto; width: auto; display: flex; align-items: baseline; gap: 8px; font-size: 1.25em; }
+  .awaria .przestoj { grid-row: auto; width: auto; display: flex; align-items: baseline; gap: 8px; font-size: 18px; }
   .awaria .przestoj small { display: inline; font-size: 13px; }
 }
 
-.licznik-duzy { font-size: 2.6em; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.licznik-duzy { font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
 .naglowek-awarii { border-left: 10px solid var(--szary); }
 .naglowek-awarii.zatrzymanie { border-left-color: var(--czerwony); }
 .naglowek-awarii.zatrzymanie .licznik-duzy { color: var(--czerwony); }
 .naglowek-awarii.ograniczenie { border-left-color: var(--zolty); }
-.naglowek-awarii .maszyna { font-size: 1.25em; }
+.naglowek-awarii .maszyna { font-size: 18px; }
 .czeka-na-lidera { margin: 8px 0; padding: 12px; border-radius: var(--promien); background: var(--zielony-tlo); font-weight: 600; }
 
 .akcje { display: grid; gap: 8px; margin: 12px 0; grid-template-columns: 1fr 1fr; }
-.akcje .glowny, .akcje .zielony { grid-column: 1 / -1; min-height: 72px; font-size: 1.2em; }
+.akcje .glowny, .akcje .zielony { grid-column: 1 / -1; min-height: 72px; font-size: 16px; } @media (max-width: 820px) { .akcje .glowny, .akcje .zielony { font-size: 18px; } }
 .akcje button { min-height: 56px; }
 /* Karta awarii (UI etap 2): rzadkie kroki (przekaż, notatka, priorytet, fałszywy alarm) pod „Więcej” —
    na wierzchu zostaje jeden duży przycisk następnego kroku. */
@@ -235,9 +235,9 @@ body.kpi-ur .tylko-kpi { display: flex !important; }
 .wiecej-akcji > .akcje { margin: 8px 0 0; }
 
 .historia { list-style: none; margin: 0; padding: 0; }
-.historia li { display: grid; grid-template-columns: 5.2em 1fr; gap: 2px 8px; padding: 8px 0; border-top: 1px solid var(--ramka); font-size: .92em; }
-.historia li .kto { color: var(--tekst-slaby); grid-column: 2; font-size: .9em; }
-.historia li .uwaga { grid-column: 2; color: var(--zolty); font-size: max(12px, .85em); }
+.historia li { display: grid; grid-template-columns: 5.2em 1fr; gap: 2px 8px; padding: 8px 0; border-top: 1px solid var(--ramka); font-size: 13px; } @media (max-width: 820px) { .historia li { font-size: 14px; } }
+.historia li .kto { color: var(--tekst-slaby); grid-column: 2; font-size: 13px; } @media (max-width: 820px) { .historia li .kto { font-size: 14px; } }
+.historia li .uwaga { grid-column: 2; color: var(--zolty); font-size: 13px; } @media (max-width: 820px) { .historia li .uwaga { font-size: 14px; } }
 
 /* Gotowe opisy / powody: duże chipy do dotykania, wybrane = grafit (jak .wybor). */
 .chipy { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -262,13 +262,13 @@ body.kpi-ur .tylko-kpi { display: flex !important; }
 .punkt.zgodne { border-left-color: var(--zielony); }
 .punkt.niezgodne { border-left-color: var(--czerwony); background: var(--czerwony-tlo); }
 .punkt .nazwa-punktu { font-weight: 700; }
-.punkt .zakres { color: var(--tekst-slaby); font-size: .9em; font-weight: 400; }
+.punkt .zakres { color: var(--tekst-slaby); font-size: 13px; font-weight: 400; } @media (max-width: 820px) { .punkt .zakres { font-size: 14px; } }
 .dwa { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.dwa button { min-height: 60px; font-size: 1.05em; }
+.dwa button { min-height: 60px; font-size: 14px; } @media (max-width: 820px) { .dwa button { font-size: 16px; } }
 .dwa button.zgodne[aria-pressed="true"] { background: var(--zielony); border-color: var(--zielony); color: var(--na-barwie); }
 .dwa button.niezgodne[aria-pressed="true"] { background: var(--czerwony); border-color: var(--czerwony); color: var(--na-barwie); }
 .pomiar { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
-.pomiar input { font-size: 1.4em; font-weight: 700; text-align: center; }
+.pomiar input { font-size: 18px; font-weight: 700; text-align: center; } @media (max-width: 820px) { .pomiar input { font-size: 22px; } }
 .pomiar .jednostka { font-weight: 700; color: var(--tekst-slaby); }
 .punkt .wynik-pomiaru { font-weight: 700; }
 .punkt.niezgodne .wynik-pomiaru { color: var(--czerwony); }
@@ -281,8 +281,8 @@ body.kpi-ur .tylko-kpi { display: flex !important; }
 
 /* ---------------------------------------------------------------- KPI */
 
-.tabela { width: 100%; border-collapse: collapse; font-size: .92em; }
-.tabela th { text-align: left; font-size: max(12px, .85em); color: var(--tekst-slaby); font-weight: 600; padding: 8px 4px; }
+.tabela { width: 100%; border-collapse: collapse; font-size: 13px; } @media (max-width: 820px) { .tabela { font-size: 14px; } }
+.tabela th { text-align: left; font-size: 13px; color: var(--tekst-slaby); font-weight: 600; padding: 8px 4px; } @media (max-width: 820px) { .tabela th { font-size: 14px; } }
 .tabela td { padding: 8px 4px; border-top: 1px solid var(--ramka); font-variant-numeric: tabular-nums; }
 .tabela td.liczba, .tabela th.liczba { text-align: right; white-space: nowrap; }
 .slupek-poziomy { height: 10px; border-radius: 0 6px 6px 0; background: var(--akcent); min-width: 2px; }
@@ -312,7 +312,7 @@ button.karta { width: 100%; text-align: left; font-weight: 400; min-height: var(
    żółta; nagłówek z licznikiem; wiersze to karty-linki: ikona rodzaju, nazwa, pod nią znacznik stanu i szczegół, szewron z prawej. */
 .czeka-na-ciebie { margin-top: 16px; border-left: 6px solid var(--czerwony); padding-left: 12px; }
 .czeka-na-ciebie.bez-pilnych { border-left-color: var(--zolty); }
-.czeka-na-ciebie h2 { display: flex; align-items: center; gap: 4px; margin: 0 0 8px; font-size: 1.05em; }
+.czeka-na-ciebie h2 { display: flex; align-items: center; gap: 4px; margin: 0 0 8px; font-size: 14px; } @media (max-width: 820px) { .czeka-na-ciebie h2 { font-size: 16px; } }
 .czeka-na-ciebie h2 .znacznik { margin-left: 2px; }
 .czeka-na-ciebie .lista { display: grid; gap: 8px; }
 .czeka-wiersz { display: grid; grid-template-columns: 24px minmax(0, 1fr) 16px; align-items: center; gap: 8px; min-height: 60px; box-sizing: border-box; }

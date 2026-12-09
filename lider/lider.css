@@ -12,15 +12,15 @@ button[aria-label] > .ik, .usun-zdjecie .ik, .miniatura .usun .ik { margin-right
 #wybor-linii .ik { margin: 0 0 0 4px; }
 .pozycja .stan .ik { margin-right: 0; }
 .slaby { color: var(--tekst-slaby); }
-.maly { font-size: max(12px, .85em); }
+.maly { font-size: 13px; } @media (max-width: 820px) { .maly { font-size: 14px; } }
 .blad, .tekst-alarm { color: var(--czerwony); font-weight: 600; }
 .tekst-uwaga { color: var(--zolty); font-weight: 600; }
 .ok-tekst { color: var(--zielony); font-weight: 600; }
-button.maly { min-height: max(40px, var(--dotyk-maly)); padding: 0 12px; font-size: .9em; }   /* telefon: 52 px (D29, --dotyk-maly z hala.css) */
+button.maly { min-height: max(40px, var(--dotyk-maly)); padding: 0 12px; font-size: 13px; } @media (max-width: 820px) { button.maly { font-size: 14px; } }   /* telefon: 52 px (D29, --dotyk-maly z hala.css) */
 button.szeroki { width: 100%; }
 button.duzy { min-height: 54px; font-size: 16px; }   /* jak button.duzy w GK Trasy */
-h2 { font-size: 1.1em; margin: 16px 0 8px; }
-h3 { font-size: 1em; margin: 12px 0 4px; }
+h2 { font-size: 16px; margin: 16px 0 8px; } @media (max-width: 820px) { h2 { font-size: 18px; } }
+h3 { font-size: inherit; margin: 12px 0 4px; }
 
 /* Zapas pod dolny pasek daje wspólny hala.css (.ekrany / .ekran przy pływającym „Skanuj”) — własny zapas body liczył go drugi raz
    i zostawiał puste pole na końcu każdego ekranu (przegląd graficzny 2026-12-06, W13). */
@@ -28,8 +28,8 @@ body.z-oknem, body.z-blokada { overflow: hidden; }
 
 /* ---------------------------------------------------------------- pasek połączenia (przyklejony u góry) */
 
-.hala-polaczenie { display: block; width: 100%; min-height: 0; border: 0; border-radius: 0; font-size: .95em; font-weight: 600;
-  padding: 8px 8px; position: sticky; top: 0; z-index: 50; }
+.hala-polaczenie { display: block; width: 100%; min-height: 0; border: 0; border-radius: 0; font-size: 13px; font-weight: 600;
+  padding: 8px 8px; position: sticky; top: 0; z-index: 50; } @media (max-width: 820px) { .hala-polaczenie { font-size: 16px; } }
 .hala-polaczenie.odrzucone { text-decoration: underline; }
 
 /* ---------------------------------------------------------------- logowanie (karta GK z hala.css) */
@@ -65,7 +65,7 @@ body.z-oknem, body.z-blokada { overflow: hidden; }
 .naglowek .naglowek-kontekst { position: relative; display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 4px;
   flex: 1 1 auto; min-width: 0; min-height: var(--dotyk, 52px); line-height: 1.2; }
 .hala-uklad > .naglowek .naglowek-kontekst > .linia { min-height: 0; min-width: 0; padding: 0; max-width: 100%; border-radius: 0; background: none; font-size: 16px; }
-.naglowek .naglowek-kontekst > .linia:not(.jedna)::after { content: ''; position: absolute; inset: 0; }
+.naglowek .naglowek-kontekst > .linia:not(.jedna)::after { content: ''; position: absolute; inset: 0; z-index: 1; }   /* B4: nad godzinami (opacity robi z nich osobną warstwę), cały blok dalej otwiera wybór linii */
 .naglowek .opis-zmiany { flex: none; max-width: 100%; text-align: left; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .naglowek .opis-zmiany span { font-size: 14px; opacity: .75; font-weight: 400; }
 .naglowek .kontekst-kropka { flex: none; font-size: 16px; opacity: .75; }
@@ -117,7 +117,7 @@ body.z-oknem, body.z-blokada { overflow: hidden; }
 
 .lista, .lista-prosta { list-style: none; margin: 0; padding: 0; }
 .lista-prosta li { padding: 8px 0; border-bottom: 1px solid var(--ramka); }
-.lista-prosta pre { white-space: pre-wrap; font-size: max(12px, .85em); }
+.lista-prosta pre { white-space: pre-wrap; font-size: 13px; } @media (max-width: 820px) { .lista-prosta pre { font-size: 14px; } }
 .wiersz { display: flex; align-items: center; gap: 8px; min-height: var(--dotyk); padding: 8px 8px; margin: 4px 0;
   background: var(--karta); border: 1px solid var(--ramka); border-radius: var(--promien); cursor: pointer; }
 .wiersz .czas { font-variant-numeric: tabular-nums; color: var(--tekst-slaby); min-width: 3.2em; }
@@ -133,7 +133,7 @@ dl.dane dd { margin: 0; white-space: pre-wrap; }
 .postep-zmiany { border-left: 8px solid var(--kolor); }
 .postep-zmiany .za-ile { white-space: nowrap; }   /* „(za 1 h 25 min)” przechodzi do nowej linii w całości, nie rwie się */
 .postep-gora { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
-.postep-gora .liczba { font-size: 1.8em; font-variant-numeric: tabular-nums; }
+.postep-gora .liczba { font-size: 28px; font-variant-numeric: tabular-nums; }
 .postep { height: 14px; border-radius: 6px; background: var(--tlo-neutralne); overflow: hidden; margin: 8px 0; }
 .postep span { display: block; height: 100%; background: var(--kolor); transition: width .3s; }
 
@@ -148,13 +148,13 @@ dl.dane dd { margin: 0; white-space: pre-wrap; }
 /* Pozycja po terminie zostaje na tle karty: czerwone „Po terminie” na tle przygaszonym miało w ciemnym motywie 3,78:1 (AA 4,5:1). */
 .lista.zablokowana .pozycja.stan-opozniona { background: var(--karta); }
 .podpis-blokady { margin: 4px 2px; font-weight: 600; }
-h3.sekcja-listy { margin: 12px 2px 2px; font-size: 1em; }
+h3.sekcja-listy { margin: 12px 2px 2px; font-size: inherit; }
 .pozycja.ostatni-krok.stan-gotowy { border-left-color: var(--zielony); font-weight: 600; }
 .pozycja.ostatni-krok.stan-gotowy .stan { color: var(--zielony); }
 .pozycja .czas { font-variant-numeric: tabular-nums; font-weight: 700; min-width: 3.2em; }
 .pozycja .ikona-typu { width: 1.4em; text-align: center; }
 .pozycja .tresc { flex: 1; }
-.pozycja .pozycja-zwrot { display: block; color: var(--czerwony); font-size: max(12px, .85em); font-weight: 600; }      /* D87: pozycja zwrócona przez kierownika */
+.pozycja .pozycja-zwrot { display: block; color: var(--czerwony); font-size: 13px; font-weight: 600; } @media (max-width: 820px) { .pozycja .pozycja-zwrot { font-size: 14px; } }      /* D87: pozycja zwrócona przez kierownika */
 .pozycja .stan { font-size: 13px; font-weight: 600; text-align: right; }
 /* K-H11 (wybór właściciela 2026-12-07): „późno” to mała plakietka (.znacznik 13 px z hala.css, jak „Po terminie” w karcie postępu), stoi
    przed zielonym haczykiem — haczyki wszystkich zrobionych pozycji zostają w jednej linii pionowej. Wcześniej napis miał 18 px/600. */
@@ -168,7 +168,7 @@ h3.sekcja-listy { margin: 12px 2px 2px; font-size: 1em; }
 .pozycja .kwadracik .ik svg { width: 14px; height: 14px; }
 /* Przygaszone kolorem tekstu, nie opacity: „QR” i „późno” (tekst słaby) przy opacity .75 spadały do ~3,2:1 (AA 4,5:1) — przegląd 2026-12-05. */
 .pozycja.stan-wykonana { border-left-color: var(--zielony); color: var(--tekst-slaby); }
-.pozycja.stan-wykonana .stan { color: var(--zielony); font-size: 1.2em; }
+.pozycja.stan-wykonana .stan { color: var(--zielony); font-size: 16px; } @media (max-width: 820px) { .pozycja.stan-wykonana .stan { font-size: 18px; } }
 .pozycja.stan-pominieta { border-left-color: var(--szary); color: var(--tekst-slaby); }
 .pozycja.stan-pominieta .tresc { text-decoration: line-through; }
 .pozycja.stan-opozniona { border-left-color: var(--czerwony); }
@@ -177,7 +177,7 @@ h3.sekcja-listy { margin: 12px 2px 2px; font-size: 1em; }
 .pozycja.stan-bliska { border-left-color: var(--zolty); }
 .pozycja.stan-bliska .stan { color: var(--zolty); }
 
-.przekazanie dl.dane { font-size: .95em; }
+.przekazanie dl.dane { font-size: 13px; } @media (max-width: 820px) { .przekazanie dl.dane { font-size: 16px; } }
 
 /* ---------------------------------------------------------------- awarie */
 
@@ -186,14 +186,14 @@ h3.sekcja-listy { margin: 12px 2px 2px; font-size: 1em; }
 .karta.awaria.do-potwierdzenia { border: 2px solid var(--zielony); padding: calc(12px - 1px); }
 .karta.awaria .szczegoly { display: flex; gap: 4px; flex-wrap: wrap; margin: 4px 0; }
 .karta.awaria .opis-awarii { margin: 4px 0; }
-.karta.awaria .przestoj b { font-size: 1.3em; font-variant-numeric: tabular-nums; }
+.karta.awaria .przestoj b { font-size: 18px; font-variant-numeric: tabular-nums; } @media (max-width: 820px) { .karta.awaria .przestoj b { font-size: 22px; } }
 .karta.awaria .akcje { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
 .karta.awaria .akcje button:not(.maly) { flex: 1 1 140px; }
 
 .siatka-wyboru { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(140px, 100%), 1fr)); gap: 8px; }
 .siatka-wyboru button { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; text-align: left;
   padding: 8px 12px; min-height: 60px; min-width: 0; overflow-wrap: anywhere; }
-.siatka-wyboru button span { font-weight: 400; font-size: max(12px, .85em); color: var(--tekst-slaby); }
+.siatka-wyboru button span { font-weight: 400; font-size: 13px; color: var(--tekst-slaby); } @media (max-width: 820px) { .siatka-wyboru button span { font-size: 14px; } }
 .siatka-wyboru:not(.priorytety) button.wybrany { outline: 3px solid var(--akcent); background: var(--nasze-tlo); }
 .siatka-wyboru button.skan { align-items: center; text-align: center; border-style: dashed; }
 /* Krótka lista dłuższych nazw (rodzaj zgłoszenia BHP): jedna kolumna, kafle równe — w dwóch kolumnach stały 2+1 o różnych wysokościach. */
@@ -226,15 +226,15 @@ h3.sekcja-listy { margin: 12px 2px 2px; font-size: 1em; }
 
 .formularz { display: grid; gap: 12px; min-width: 0; }
 .formularz > * { min-width: 0; }
-.formularz label { display: grid; gap: 4px; font-weight: 600; font-size: .95em; }
+.formularz label { display: grid; gap: 4px; font-weight: 600; font-size: 13px; } @media (max-width: 820px) { .formularz label { font-size: 16px; } }
 .formularz fieldset { border: 1px solid var(--ramka); border-radius: var(--promien); padding: 8px 8px; display: grid; gap: 8px; }
 .formularz legend { font-weight: 600; padding: 0 4px; }
 /* Licznik znaków pod polem L.zapytaj — tuż pod tekstem, przy prawej krawędzi (gap formularza by go odsunął). */
-.formularz .licznik-znakow { justify-self: end; margin-top: -8px; font-size: max(12px, .85em); }
+.formularz .licznik-znakow { justify-self: end; margin-top: -8px; font-size: 13px; } @media (max-width: 820px) { .formularz .licznik-znakow { font-size: 14px; } }
 .rzad { display: flex; gap: 8px; }
 .rzad > :first-child { flex: 1; }
 .liczby-proby { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px; }
-.liczby-proby input { font-size: 1.3em; text-align: center; }
+.liczby-proby input { font-size: 18px; text-align: center; } @media (max-width: 820px) { .liczby-proby input { font-size: 22px; } }
 .bledy { margin: 0; padding: 8px 12px 8px 24px; background: var(--czerwony-tlo); border-radius: var(--promien); color: var(--czerwony); font-weight: 600; }
 .ostrzezenie { padding: 8px; border-radius: var(--promien); background: var(--zolty-tlo); display: grid; gap: 8px; }
 /* Pytanie o duplikat awarii na telefonie: przyciski jeden pod drugim — obok siebie „Dodaj do tej awarii” łamało się na dwa wiersze. */
@@ -245,15 +245,15 @@ h3.sekcja-listy { margin: 12px 2px 2px; font-size: 1em; }
 .liczniki-proby { display: grid; gap: 8px; grid-template-columns: 1fr 1fr; }
 @media (max-width: 380px) { .liczniki-proby { grid-template-columns: 1fr; } }
 .licznik { display: grid; grid-template-columns: var(--dotyk) 1fr var(--dotyk); gap: 4px; align-items: center; }
-.licznik .licznik-opis { grid-column: 1 / -1; font-weight: 600; font-size: .9em; }
-.licznik button { padding: 0; font-size: 1.6em; line-height: 1; }
-.licznik input { text-align: center; font-size: 1.5em; font-weight: 700; padding: 8px 0; -moz-appearance: textfield; }
+.licznik .licznik-opis { grid-column: 1 / -1; font-weight: 600; font-size: 13px; } @media (max-width: 820px) { .licznik .licznik-opis { font-size: 14px; } }
+.licznik button { padding: 0; font-size: 22px; line-height: 1; } @media (max-width: 820px) { .licznik button { font-size: 28px; } }
+.licznik input { text-align: center; font-size: 22px; font-weight: 700; padding: 8px 0; -moz-appearance: textfield; }
 .licznik input::-webkit-inner-spin-button, .licznik input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .licznik-wyliczony { display: grid; gap: 4px; align-content: start; }
-.licznik-wyliczony .licznik-opis { font-weight: 600; font-size: .9em; }
-.licznik-wyliczony output { min-height: var(--dotyk); display: flex; align-items: center; justify-content: center; font-size: 1.5em; font-weight: 700;
+.licznik-wyliczony .licznik-opis { font-weight: 600; font-size: 13px; } @media (max-width: 820px) { .licznik-wyliczony .licznik-opis { font-size: 14px; } }
+.licznik-wyliczony output { min-height: var(--dotyk); display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 700;
   border: 1px dashed var(--ramka-mocna); border-radius: 8px; background: var(--tlo-neutralne); font-variant-numeric: tabular-nums; }
-.zgodne-proby { font-size: 1.05em; }
+.zgodne-proby { font-size: 14px; } @media (max-width: 820px) { .zgodne-proby { font-size: 16px; } }
 /* Grupa wad bez ramki: z ramką kafelek miał 131 px i „Brak komponentu” szedł w dwa wiersze; bez niej 167 px (w KJ 158 px). */
 .formularz fieldset.grupa-wad { border: 0; padding: 0; margin: 0; min-width: 0; }
 .formularz fieldset.grupa-wad legend { padding: 0; margin-bottom: 4px; }
@@ -264,10 +264,10 @@ h3.sekcja-listy { margin: 12px 2px 2px; font-size: 1em; }
 /* Telefon (dwie kolumny): przy nieparzystej liczbie wad ostatni kafel zajmuje cały wiersz, zamiast stać sam w lewej kolumnie. */
 @media (max-width: 420px) { .wady > .wada:last-child:nth-child(odd) { grid-column: 1 / -1; } }
 .wada.wybrana { border-color: var(--czerwony); }
-.wada-nazwa { width: 100%; border: 0; border-radius: 0; background: transparent; min-height: 56px; font-size: 1em; }
+.wada-nazwa { width: 100%; border: 0; border-radius: 0; background: transparent; min-height: 56px; font-size: inherit; }
 .wada-licznik { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; border-top: 1px solid var(--ramka); }
-.wada-licznik button { border: 0; border-radius: 0; background: transparent; font-size: 1.4em; padding: 0; }
-.wada-licznik .ile { min-width: 2.2em; text-align: center; font-weight: 700; font-size: 1.2em; }
+.wada-licznik button { border: 0; border-radius: 0; background: transparent; font-size: 18px; padding: 0; } @media (max-width: 820px) { .wada-licznik button { font-size: 22px; } }
+.wada-licznik .ile { min-width: 2.2em; text-align: center; font-weight: 700; font-size: 16px; } @media (max-width: 820px) { .wada-licznik .ile { font-size: 18px; } }
 .wada.wybrana .ile { color: var(--czerwony); }
 /* „Więcej” z szewronem — rzadziej wypełniane pola zwinięte; strzałka zamiast znacznika przeglądarki (wszędzie ta sama). */
 details.wiecej > summary { list-style: none; cursor: pointer; font-weight: 600; min-height: var(--dotyk); display: flex; align-items: center; }
@@ -322,7 +322,7 @@ details.wiecej[open] { display: grid; gap: 12px; }
   :root:not([data-motyw="jasny"]) .hala-uklad > .hala-menu > [data-ekran="awarie"][aria-current="page"]:has(> .plakietka:not([hidden])) { color: color-mix(in srgb, var(--czerwony) 55%, var(--tekst)); }
 }
 .plakietka { position: absolute; top: 6px; right: calc(50% - 26px); min-width: 20px; height: 20px; border-radius: 8px; background: var(--czerwony);
-  color: var(--na-barwie); font-size: max(12px, .85em); line-height: 20px; padding: 0 4px; box-sizing: border-box; }
+  color: var(--na-barwie); font-size: 13px; line-height: 20px; padding: 0 4px; box-sizing: border-box; } @media (max-width: 820px) { .plakietka { font-size: 14px; } }
 
 /* Komputer i tablet poziomo: nawigacja to menu po lewej (hala.css), więc bez miejsca na dolny pasek,
    a ekran może być szerszy niż telefon. */
@@ -340,7 +340,7 @@ details.wiecej[open] { display: grid; gap: 12px; }
 .okno-karta header { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; border-bottom: 1px solid var(--ramka); }
 .okno-karta h2 { flex: 1; margin: 0; }
 /* X jak w oknach UR, KJ i Panelu (E8, hala.css dialog .okno-x): bez ramki i tła; pole dotyku 52 px zostaje (rękawice). */
-.okno-karta .zamknij { min-width: 52px; padding: 0; font-size: 1.2em; border-color: transparent; background: transparent; box-shadow: none; }
+.okno-karta .zamknij { min-width: 52px; padding: 0; font-size: 16px; border-color: transparent; background: transparent; box-shadow: none; } @media (max-width: 820px) { .okno-karta .zamknij { font-size: 18px; } }
 .okno-tresc { overflow-y: auto; overflow-x: hidden; padding: 12px 16px calc(24px + env(safe-area-inset-bottom)); -webkit-overflow-scrolling: touch; }
 /* Od 821 px na środku — ten sam próg komputera co menu i reszta aplikacji GK (było 760 px). */
 @media (min-width: 821px) { .okno { align-items: center; } .okno-karta { border-radius: 12px; } }
@@ -355,7 +355,7 @@ details.wiecej[open] { display: grid; gap: 12px; }
    Gdy się nie mieszczą, przycisk schodzi do drugiego wiersza (przegląd 2026-12-05). */
 .blokada-gora .slaby { flex: 1 1 auto; white-space: nowrap; }
 .blokada-gora > button { margin-left: auto; }
-.blokada h2 { font-size: 1.4em; margin: 8px 0; }
+.blokada h2 { font-size: 18px; margin: 8px 0; } @media (max-width: 820px) { .blokada h2 { font-size: 22px; } }
 .instrukcja { background: var(--zolty-tlo); border-radius: var(--promien); padding: 8px 12px; margin: 8px 0; }
 .instrukcja p { margin: 4px 0 0; white-space: pre-wrap; }
 

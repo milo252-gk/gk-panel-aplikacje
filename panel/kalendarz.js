@@ -16,6 +16,9 @@
   // Wybrany widok pamiętany osobno dla każdej osoby w tej przeglądarce (jak filtry Zleceń). Literał „hala.panel.” — test t_dostep pilnuje przedrostka.
   const kluczWidoku = ja => 'hala.panel.kalendarz.' + ja;
   let ostatnie = null;                          // ostatnie dane rysowania — dotknięcie dnia rysuje bez czekania na hub
+  // E7 (decyzja właściciela 8.12): podpowiedź (title) wpisu — pełny tytuł, godzina, dla kogo. Jedna dla Miesiąca i Tygodnia:
+  // długie tytuły są tam ucięte wielokropkiem, a w Tygodniu podpowiedź nie miała godziny. Układ bez zmian.
+  const podpowiedzWpisu = p => `${p.tytul}${p.godziny.length ? ` · ${p.godziny.join(', ')}` : ''}${p.dla ? ` · ${p.dla}` : ''}${p.nieZleca ? ` · nie zleci — ${p.nieZleca}` : ''}`;
   // Role, którym serwer pozwala zlecać — zapisane z autorem bez nich serwer pomija (ta sama reguła co lista Zapisanych, stale.js).
   const roleZlecajacych = () => ((((hala.kontrakt || {}).zdarzenia || {})['zlecenie.utworzone'] || {}).role) || [];
   const kalendarz = () => W.kalendarzZlecen({ slowniki: ostatnie.d.slowniki, pracownicy: ostatnie.d.pracownicy, stale: ostatnie.d.stale,
@@ -118,7 +121,7 @@
       const wpisy = c.pozycje.filter(p => !p.pominiety);
       const opis = W.opisDniaKalendarza(c);
       const bloki = wpisy.map(p => `<button type="button" class="kal-blok${p.zaplanowane ? ' plan' : ''}${p.nieZleca ? ' nie-zleca' : ''}" data-dzien="${c.data}"
-          title="${esc(`${p.tytul}${p.dla ? ` · ${p.dla}` : ''}${p.nieZleca ? ` · nie zleci — ${p.nieZleca}` : ''}`)}">
+          title="${esc(podpowiedzWpisu(p))}">
           ${p.godziny.length ? `<span class="kal-blok-godz">${esc(p.godziny.join(', '))}</span>` : ''}
           <span class="kal-blok-tytul">${p.checklista ? P.ik('lista', 14) : ''}${esc(p.tytul)}</span>
           ${p.dla ? `<span class="kal-blok-dla">${esc(p.dla)}</span>` : ''}
@@ -154,7 +157,7 @@
         // Przegląd 2026-12-05 (właściciel: „nieczytelne oznaczenia”): licznik ze słowem („3 zlecenia”; na telefonie sama liczba,
         // wyjaśniona w legendzie pod siatką), napis „dziś” przy dacie, nazwa święta w komórce, „+N więcej” i pełny tytuł w podpowiedzi.
         const wpisy = c.pozycje.filter(p => !p.pominiety);
-        const tytuly = wpisy.slice(0, 2).map(p => `<span class="kal-wpis${p.zaplanowane ? ' plan' : ''}${p.nieZleca ? ' nie-zleca' : ''}" title="${esc(`${p.tytul}${p.godziny.length ? ` · ${p.godziny.join(', ')}` : ''}${p.dla ? ` · ${p.dla}` : ''}${p.nieZleca ? ` · nie zleci — ${p.nieZleca}` : ''}`)}">${esc(p.tytul)}</span>`).join('');
+        const tytuly = wpisy.slice(0, 2).map(p => `<span class="kal-wpis${p.zaplanowane ? ' plan' : ''}${p.nieZleca ? ' nie-zleca' : ''}" title="${esc(podpowiedzWpisu(p))}">${esc(p.tytul)}</span>`).join('');
         const wiecej = wpisy.length > 2 ? `<span class="kal-wiecej">+${wpisy.length - 2} więcej</span>` : '';
         const opis = W.opisDniaKalendarza(c);
         return `<button type="button" class="kal-komorka${c.wMiesiacu ? '' : ' poza'}${c.dzis ? ' dzis' : ''}${c.przeszly ? ' przeszly' : ''}${c.swieto ? ' swieto' : ''}${c.weekend ? ' weekend' : ''}${stan.dzien === c.data ? ' wybrany' : ''}"

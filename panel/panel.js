@@ -783,7 +783,7 @@
   // Kafelek GK (blok GK-KAFELKI w hala.css, właściciel 2026-12-07): stan = tylko kolor liczby, „i” z definicją w prawym górnym rogu.
   // Klikalny = <div> z <button class="gk-kafelek-cel"> (przycisk „i” nie może leżeć w przycisku); „Stoi linii”, „Aktywne awarie”
   // i „Opóźnione checklisty” nic nie otwierają (są na tym samym ekranie) — zwykły <div>.
-  const KAFELKI_KLIKALNE = new Set(['czeka', 'zlecenia', 'po-terminie', 'bez-raportu', 'bhp', 'urzadzenia']);
+  const KAFELKI_KLIKALNE = new Set(['czeka', 'zlecenia', 'po-terminie', 'bez-raportu', 'urzadzenia']);
   function rysujLiczby(lista) {
     const w = W.kafelkiDoPokazania(lista);
     const M = window.HalaMiary;
@@ -804,7 +804,6 @@
     if (k && k.dataset.kafel === 'zlecenia') Panel.pokazZlecenia('otwarte', 'biezace');
     if (k && k.dataset.kafel === 'po-terminie') Panel.pokazZlecenia('otwarte', 'biezace');
     if (k && k.dataset.kafel === 'bez-raportu') document.querySelector('.zakladki [data-widok="raporty"]').click();      // zakładka Raporty (na telefonie schowana — klik programowy działa)
-    if (k && k.dataset.kafel === 'bhp') Panel.pokazZlecenia('do-zamkniecia', 'biezace', 'bhp');
     if (k && k.dataset.kafel === 'urzadzenia') pokazUrzadzenia();
     if (k && k.dataset.kafel === 'czeka') pokazCzeka();
   });
@@ -2447,7 +2446,8 @@
     if (zalogowany && (p.strumien || (p.dociaganie && !p.blad))) zapamietajPolaczenie(hala.teraz());
     // Tuż po otwarciu strumień dopiero się łączy — bez okresu łaski każde odświeżenie strony mignęłoby fałszywym „Brak połączenia”.
     const laska = Date.now() - START < START_LASKA_MS && p.online && !p.blad;
-    const w = W.pasekPolaczenia({ zalogowany, polaczenie: p, kolejka, laska, ostatnio: ostatnioPolaczony, teraz: hala.teraz() });
+    const w = W.pasekPolaczenia({ zalogowany, polaczenie: p, kolejka, laska, ostatnio: ostatnioPolaczony, teraz: hala.teraz(),
+                                  komputer: !(window.matchMedia && matchMedia('(max-width: 820px)').matches) });   // D4: telefon krótko
     pasek.className = 'hala-polaczenie ' + w.klasa;
     pasek.textContent = w.tekst;
     pasek.disabled = !(kolejka.odrzucone || kolejka.plikiOdrzucone);            // D64: przycisk jak w Liderze, UR i KJ (dotknięcie — lista „Nie wysłane”)

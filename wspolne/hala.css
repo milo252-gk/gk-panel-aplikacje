@@ -229,7 +229,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--akcent); ou
 .kolor-szary { --kolor: var(--szary); }
 
 /* Pasek stanu połączenia — każda aplikacja pokazuje go w tym samym miejscu (góra ekranu) */
-.hala-polaczenie { font-size: max(12px, .8em); padding: 2px 8px; text-align: center; color: var(--na-marce); background: var(--grafit-jasny); }
+.hala-polaczenie { font-size: 12px; padding: 2px 8px; text-align: center; color: var(--na-marce); background: var(--grafit-jasny); } @media (max-width: 820px) { .hala-polaczenie { font-size: 13px; } }
 .hala-polaczenie.ok { display: none; }
 /* Przegląd graficzny 2026-12-06 (P-03): pasek to <button>, bez akcji wyłączony — także na komputerze nie może brać przygaszenia
    (button:disabled { opacity: .5 }: biały napis miał 3,4:1) ani ramki i zaokrąglenia zwykłego przycisku. */
@@ -245,6 +245,9 @@ body .hala-polaczenie:not(.ok) { opacity: 1; border: 0; border-radius: 0; }
   /* Przegląd graficzny 2026-12-06 (W1, W2, W23): wysokość wstęgi jako zmienna — pasek „Skanuj QR” i dymki stają dokładnie nad nią
      (wcześniej 4 px szczeliny nad wstęgą, a „Cofnij” nachodziło na pasek skanu o 16 px). */
   body:has(.hala-polaczenie:not(.ok)) { --wstega-wys: 24px; }
+  /* D4 (decyzja właściciela 8.12): pismo wstęgi 13 px we wszystkich czterech aplikacjach (wcześniej .8–.95em: 12,8–15,2 px, poza skalą R-3);
+     teksty na telefonie krótkie (Hala.pasekPolaczenia, komputer: false) — mieszczą się w jednej linijce. */
+  body .hala-polaczenie:not(.ok) { font-size: 13px; }
   /* Zrzut z telefonu 2026-11-24: półprzezroczysty pasek nachodził na treść karty tuż nad dolnym menu. Tło pełne, a strona dostaje miejsce
      na pasek (do dwóch linijek), więc koniec listy da się przewinąć nad niego. */
   body .hala-polaczenie:not(.ok) { opacity: 1; }   /* przycisk bez akcji ma button:disabled { opacity: .5 } — pasek prześwitywał na treść */
@@ -519,10 +522,10 @@ a.gk-kafelek-cel { text-decoration: none; }
 :root { --tekst-slaby-mocny: color-mix(in srgb, var(--tekst-slaby) 72%, var(--tekst)); }
 .hala-zlecenie.wyslane, .hala-zlecenie.po-terminie, .hala-zlecenie.zalegle, .hala-zalegle { --tekst-slaby: var(--tekst-slaby-mocny); }
 .hala-zlecenie-gora { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
-.hala-zlecenie-szczegoly { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; margin-top: 4px; font-size: .9em; }
+.hala-zlecenie-szczegoly { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; margin-top: 4px; font-size: 13px; } @media (max-width: 820px) { .hala-zlecenie-szczegoly { font-size: 14px; } }
 .hala-zlecenie-opis { margin: 8px 0 0; }
 .hala-zlecenie-zwrot { margin: 8px 0 0; font-weight: 700; color: var(--zolty); }
-.hala-zlecenie-kiedy { margin-top: 4px; font-size: max(12px, .85em); color: var(--tekst-slaby); }
+.hala-zlecenie-kiedy { margin-top: 4px; font-size: 12px; color: var(--tekst-slaby); } @media (max-width: 820px) { .hala-zlecenie-kiedy { font-size: 14px; } }
 .hala-zlecenie-kiedy .po-terminie-tekst { color: var(--czerwony); font-weight: 700; }
 .hala-zlecenie-akcje { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
 .hala-zlecenie-akcje button { flex: 1 1 auto; }
@@ -833,7 +836,7 @@ dialog.hala-okno label.hala-zespol-zaznacz > input { width: 20px; height: 20px; 
                             .hala-zakres > button { flex: 1 1 100%; } }
 
 .hala-start main { max-width: 480px; margin: 40px auto; padding: 0 16px; }
-.hala-start li { margin: 8px 0; font-size: 1.2em; }
+.hala-start li { margin: 8px 0; font-size: 16px; } @media (max-width: 820px) { .hala-start li { font-size: 18px; } }
 .hala-start a { color: var(--akcent-tekst); }
 
 /* D55 (2026-10-13): wyraźne statusy zleceń — kolor lewej krawędzi i pasek kroków Zlecone → Przyjęte → Zrobione → Odebrane. */

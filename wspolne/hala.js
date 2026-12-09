@@ -1508,21 +1508,27 @@
   // Etap 3: zdjęcia w kolejce są widoczne („2 zdjęcia czekają”) — wcześniej pasek pokazywał „0 czeka”, a awaria szła bez zdjęcia.
   const zdjeciaCzekaja = n => liczebnik(n, 'zdjęcie czeka', 'zdjęcia czekają', 'zdjęć czeka');
   const zdjeciaNieWyslane = n => `Zdjęcia nie wysłane: ${n} — dotknij`;
+  /* D4 (decyzja właściciela 8.12): na telefonie (komputer === false) wstęga krótko — „Bez sieci · 3 zapisy czekają”, „Brak serwera · 5 zapisów
+     czeka” — żeby mieściła się w jednej linijce nad paskiem skanu; pełny tekst zostaje na komputerze i w Moje konto („Dane w tym urządzeniu”).
+     Bez parametru (komputer nieustalony) — pełne zdania jak dotąd. */
+  const czekaKrotko = n => liczebnik(n, 'zapis czeka', 'zapisy czekają', 'zapisów czeka');
   function pasekPolaczenia({ zalogowany, polaczenie, kolejka, laska, komputer, zadzwon } = {}) {
     const p = polaczenie || {}, k = kolejka || {}, n = k.moje || 0;
     if (!zalogowany) return { klasa: 'ok', tekst: '' };
     const czesci = [];
     let klasa = 'ok';
+    const krotko = komputer === false;
     // Dociąganie (sieć buforuje strumień, np. szybki tunel) to NIE brak połączenia — zmiany przychodzą co kilka sekund.
     const dociaga = !p.strumien && p.dociaganie && !p.blad;
     if (p.trybOffline) {
       // D78: zalogowano bez sieci (hasłem) — wyraźna wstęga: nic nie idzie do serwera, zapisy czekają w urządzeniu.
       klasa = 'offline';
-      czesci.push(`Tryb bez połączenia — ${n ? czekaNaWyslanie(n) : `zapisy zostają na tym urządzeniu`}`
-                  + ' · wyślą się po powrocie sieci');
+      czesci.push(krotko ? `Bez sieci${n ? ` · ${czekaKrotko(n)}` : ''}`
+        : `Tryb bez połączenia — ${n ? czekaNaWyslanie(n) : `zapisy zostają na tym urządzeniu`}` + ' · wyślą się po powrocie sieci');
     } else if (!p.online) {
       klasa = 'offline';
-      czesci.push(`Brak sieci — ${n ? czekaNaWyslanie(n) : `zapisy zostają na tym urządzeniu`}`);
+      czesci.push(krotko ? `Bez sieci${n ? ` · ${czekaKrotko(n)}` : ''}`
+        : `Brak sieci — ${n ? czekaNaWyslanie(n) : `zapisy zostają na tym urządzeniu`}`);
     } else if (dociaga) {
       // R-5 (decyzja właściciela 2026-12-07): bez paska „Odświeżanie co kilka sekund” — odpytywanie działa po cichu; widać tylko
       // zapisy w drodze („Wysyłanie: N”), tak jak przy działającym strumieniu.
@@ -1530,7 +1536,8 @@
     } else if (!p.strumien && !laska) {
       klasa = 'brak-huba';
       // Etap 3: urządzenie ma sieć, a serwer milczy — mówimy od kiedy i do kogo zadzwonić (zamiast ogólnego „brak połączenia”).
-      if (p.bladOd) czesci.push(`Serwer nie odpowiada od ${godzinaZakladu(p.bladOd)} — zadzwoń ${zadzwon || 'na UR'}${n ? ` · ${czekaNaWyslanie(n)}` : ''}`);
+      if (krotko) czesci.push(`Brak serwera${p.bladOd ? ` od ${godzinaZakladu(p.bladOd)}` : ''}${n ? ` · ${czekaKrotko(n)}` : ''}`);
+      else if (p.bladOd) czesci.push(`Serwer nie odpowiada od ${godzinaZakladu(p.bladOd)} — zadzwoń ${zadzwon || 'na UR'}${n ? ` · ${czekaNaWyslanie(n)}` : ''}`);
       else czesci.push(`Brak połączenia z serwerem${n ? ` — ${czekaNaWyslanie(n)}` : ''}`);
     } else if (n) {
       klasa = 'kolejka';

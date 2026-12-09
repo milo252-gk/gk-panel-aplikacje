@@ -75,7 +75,9 @@
     // UI etap 2: „Pokaż” przy alarmie — od kiedy dostęp z telefonów siedzi w zwiniętym Serwisie, sam napis „Administracja →
     // Serwis → …” to za mało; przycisk przełącza część, rozwija ją i przewija do miejsca naprawy.
     // P-48 (2026-12-06): tekst w osobnym elemencie — „Pokaż” stoi przy prawej krawędzi banera (telefon: pod tekstem), nie w środku zdania.
-    const tresc = alarmy.map(a => `<p><span class="alarm-tekst"><b>${esc(a.tytul)}</b> ${esc(a.opis)}</span>${a.gdzie
+    // D1 (decyzja właściciela 8.12): „Tytuł — treść” jak w GK Trasy i GK Flota (treść kopii zaczyna się małą literą); „Pokaż” nie stoi
+    // w części, do której prowadzi (w Ustawieniach odsyłał do samego siebie).
+    const tresc = alarmy.map(a => `<p><span class="alarm-tekst"><b>${esc(a.tytul)}</b>${a.opis ? ` — ${esc(a.opis)}` : ''}</span>${a.gdzie && a.gdzie.czesc !== czesc
       ? ` <button type="button" class="maly" data-alarm-czesc="${esc(a.gdzie.czesc)}" data-alarm-sekcja="${esc(a.gdzie.sekcja)}">Pokaż</button>` : ''}</p>`).join('');
     if (el.dataset.tresc === tresc) return;
     el.dataset.tresc = tresc;

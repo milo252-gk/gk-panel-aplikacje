@@ -600,8 +600,9 @@
       ? `<b>${esc(linia || '—')}</b>${Lider.ik('szewron-dol', 14)}`
       : `<span>${esc(W.nazwaLinii(hala.slowniki, linia))}</span>`;
     const z = hala.zmianaTeraz();
-    // Z linią obok — godziny krótko („22–06”), żeby całość zmieściła się w jednym wierszu; Magazyn (bez linii) ma pełne, jak UR i KJ.
-    const godziny = z ? (Lider.magazyn() ? `${W.godzina(z.od)}–${W.godzina(z.do)}` : W.godzinyKrotko(z.od, z.do)) : '';
+    // B4 (decyzja właściciela 8.12): godziny pełne „14:00–22:00” jak w UR, KJ, Panelu i Magazynie (dawniej przy linii krótko „14–22”);
+    // na 320 px z kodem linii i szewronem mieści się w jednym wierszu (test UkladTelefonu20261206.test_naglowek_godziny_pelne_320).
+    const godziny = z ? `${W.godzina(z.od)}–${W.godzina(z.do)}` : '';
     $('opis-zmiany').innerHTML = z
       ? `<b>${esc(z.nazwa)}</b> <span>${esc(godziny)}</span>` : '<span>Poza zmianą</span>';
     const p = hala.pracownik;
