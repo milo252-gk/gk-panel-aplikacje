@@ -13,7 +13,7 @@
 
 :root{
   color-scheme:light;
-  --wersja-arkusza:'trasex-b259dced5b2f';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
+  --wersja-arkusza:'trasex-5cfa308e1c83';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
 
   /* ---- A) BARWY MARKI -------------------------------------------------
      Wzięte wprost z firmowych znaków — próbkowane z plików logo, nie dobrane
@@ -1572,6 +1572,20 @@ label.plaska.pole-plyt.brak,.wybor-plyt.brak label.plaska.pole-plyt{border-color
   .filtry-pasek input[type=date]{min-width:0; width:120px; padding-left:8px; padding-right:8px}
   .filtry-pasek select{min-width:80px; padding-left:8px; padding-right:8px}
   .filtry-pasek{gap:8px 6px}
+}
+
+/* ===== biuro — pięć punktów 9.12 (Lista tras z włączonymi filtrami na komputerze) =====
+   Bez filtrów licznik i „Wyczyść filtry” stoją w rzędzie pól (E5, 8.12). Z włączonym filtrem dochodzą plakietka „N filtrów”
+   i aktywne „Wyczyść filtry”, a wybrana nazwa (kierowca, auto, status) bywa długa — ostatnie pole („Miejsce”) spadało do
+   drugiego rzędu. Teraz, jak na telefonie (C1): licznik, plakietka i „Wyczyść filtry” w linii nad polami, pola mają cały rząd,
+   a pole wyboru ma najwyżej 160 px (dłuższa nazwa kończy się wielokropkiem; pełna jest na liście pola). */
+@media (min-width:821px){
+  .filtry-listy[data-filtry-lista].aktywne>.filtry-pasek{flex-basis:100%}
+  .filtry-listy[data-filtry-lista].aktywne .filtry-licznik,
+  .filtry-listy[data-filtry-lista].aktywne .filtry-plakietka{order:0}
+  .filtry-listy[data-filtry-lista].aktywne .filtry-wyczysc{order:0; margin-left:auto}
+  /* Tylko pola filtrów włączonej listy; sortowanie (#sort) zawsze w całości — „Domyślnie (najnowsze pierwsze)” (przegląd 5.12, R2/8). */
+  .filtry-listy[data-filtry-lista].aktywne .filtry-pasek select:not(#sort){max-width:160px; text-overflow:ellipsis}
 }
 
 /* ===== kierowca — wybory 7.12 (wybory właściciela z artefaktu „Wygląd GK — wybory”, 2026-12-07) =====

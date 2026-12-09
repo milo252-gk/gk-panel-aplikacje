@@ -4316,7 +4316,7 @@ function kartaGodzinUst(ustawienia) {
                    value="${escHtml(ustawienia.cisza_alarm_min || '90')}"></label>
         </div>
         <p class="male slaby">Po tylu minutach bez kontaktu z telefonem kierowcy
-          ekran „Na żywo" zapali ostrzeżenie. Brak kontaktu zwykle znaczy brak
+          sekcja „Trasy dziś” na Pulpicie zapali ostrzeżenie. Brak kontaktu zwykle znaczy brak
           zasięgu, a nie brak pracy — ale biuro ma o tym wiedzieć.</p>
         <label class="plaska"><input type="checkbox" id="u-push-zatw"
           ${String(ustawienia.push_do_zatwierdzenia || '1') === '0' ? '' : 'checked'}>
@@ -5120,26 +5120,80 @@ function oknoKonta_admin(k) {
         </select></label>
       <p class="male slaby" style="margin:-4px 0 10px">Stąd program liczy kilometry i czas
         tras tego kierowcy, jeśli na samej trasie nie wskazano innego miejsca.</p>
-      ${zPanelu ? '' : `<label>${escHtml(nowe ? 'Hasło (min. 8 znaków: litery, cyfry, znaki)'
-          : 'Nowe hasło — zostaw puste, żeby nie zmieniać (min. 8 znaków)')}
-        <input id="ko-pin" type="text" autocomplete="off" maxlength="128"></label>`}
+      ${nowe ? `<p class="wstega ok" id="ko-startowe">Hasło startowe: <b>${escHtml(HASLO_STARTOWE_KONTA)}</b> — przy pierwszym
+          logowaniu osoba ustawi własne hasło.</p>` : ''}
       ${nowe ? '' : `<label class="plaska"><input type="checkbox" id="ko-aktywny" ${k.aktywny ? 'checked' : ''} ${blok}>
-        Konto aktywne</label>
-        <p class="male slaby">Zmiana hasła wylogowuje tę osobę ze wszystkich urządzeń.</p>`}`,
+        Konto aktywne</label>`}
+      ${nowe || k.zrodlo === 'gk' ? '' : `
+        <p class="wstega uwaga ukryty" id="ko-awans">Konto przechodzi do biura — dostanie hasło startowe
+          <b>${escHtml(HASLO_STARTOWE_KONTA)}</b>; przy logowaniu osoba ustawi własne (co najmniej 8 znaków).</p>
+        <fieldset><legend>Hasło</legend>
+          <p class="male slaby" style="margin:0 0 10px">Hasła nikt tu nie wpisuje — osoba ustawia je sama przy
+            logowaniu. Działa od razu, bez „Zapisz”.</p>
+          <div class="przyciski-konta">
+            <button type="button" id="ko-haslo">Ustaw hasło startowe</button>
+          </div>
+        </fieldset>`}`,
+    poOtwarciu: pole => {
+      // G1 (właściciel 9.12, jak GK Flota): zamiast pola „Nowe hasło” — hasło startowe od razu, z pytaniem
+      // (jak „Ustaw hasło startowe” w oknie konta z Panelu). Awans kierowcy do biura: hasło startowe przy „Zapisz”.
+      const rola = pole.querySelector('#ko-rola'), awans = pole.querySelector('#ko-awans');
+      if (rola && awans) rola.addEventListener('change', () => awans.classList.toggle('ukryty', !awansDoBiura(k, rola.value)));
+      const haslo = pole.querySelector('#ko-haslo');
+      if (haslo) haslo.onclick = async () => {
+        const ja = stan.uz && stan.uz.id === k.id;
+        if (!await potwierdz('Ustawić hasło startowe?',
+          `${k.imie} dostanie hasło „${HASLO_STARTOWE_KONTA}”, a wszystkie urządzenia zostaną wylogowane. Przy następnym `
+          + `logowaniu osoba ustawi nowe hasło.${ja ? ' To Twoje konto — wylogujesz także siebie.' : ''}`,
+          { tak: 'Ustaw hasło startowe', nie: 'Anuluj' })) return;
+        const w = await sprobuj(() => API.post(`/api/uzytkownicy/${k.id}/haslo-startowe`, {}));
+        if (!w) return;
+        zamknijOkno();
+        komunikat(w.komunikat || 'Hasło startowe ustawione', 'ok');
+        stan.kierowcy = null;
+        wrocDoUstawien();
+      };
+    },
     przyciski: [
       { napis: 'Anuluj', klik: z => z() },
-      { napis: 'Zapisz', klasa: 'glowny', klik: async z => {
+      { napis: nowe ? 'Załóż konto' : 'Zapisz', klasa: 'glowny', klik: async z => {
         const dane = {
           id: k.id, imie: val('ko-imie'), login: val('ko-login'),
           rola: document.getElementById('ko-rola').value, telefon: val('ko-telefon'),
-          pin: zPanelu ? '' : val('ko-pin'),
           aktywny: nowe ? 1 : (document.getElementById('ko-aktywny').checked ? 1 : 0),
         };
+        // Bez pola „pin”: nowe konto i awans kierowcy do biura dostają w programie hasło startowe (G1, 9.12).
+        // Jawna flaga: program bez „pin” i bez niej odmawia (400), jak dawniej przy pustym haśle.
+        if (nowe || (k.zrodlo !== 'gk' && awansDoBiura(k, dane.rola))) dane.haslo_startowe = true;
         dane.baza = (document.getElementById('ko-baza') || {}).value || null;
-        const w = await sprobuj(() => API.post('/api/uzytkownicy', dane), 'Zapisano');
-        if (w) { stan.kierowcy = null; z(); wrocDoUstawien(); }
+        const w = await sprobuj(() => API.post('/api/uzytkownicy', dane), nowe ? '' : 'Zapisano');
+        if (w) {
+          stan.kierowcy = null; z(); wrocDoUstawien();
+          if (nowe) oknoPierwszegoLogowania(dane.login, w.haslo_startowe || HASLO_STARTOWE_KONTA);
+        }
       } },
     ],
+  });
+}
+
+/* Hasło startowe kont tutejszych — to samo co kont z Panelu (trasex.py HASLO_STARTOWE_GK); program podaje je też
+   w odpowiedzi (pole haslo_startowe), tu tylko napis w oknie przed zapisem. */
+const HASLO_STARTOWE_KONTA = 'haslo123';
+
+/* Kierowca albo Podgląd → biuro / Szef Sprzedaży (jak POZIOMY w programie): dawniej okno żądało nowego hasła (krótkie hasło kierowcy nie może
+   strzec kartoteki klientów). Teraz konto dostaje hasło startowe i osoba ustawia własne (G1, 9.12). */
+function awansDoBiura(k, rola) {
+  return !!k && !!k.id && (k.rola === 'kierowca' || k.rola === 'podglad') && (rola === 'biuro' || rola === 'admin');
+}
+
+/* G1: po założeniu konta — jasno, czym osoba zaloguje się pierwszy raz (właściciel 9.12). „Zamknij” bez wypełnienia
+   (STYL-GK, R2 A3). */
+function oknoPierwszegoLogowania(login, haslo) {
+  okno({
+    tytul: 'Konto założone',
+    tresc: `<p class="wstega ok">Pierwsze logowanie: <b>${escHtml(login)}</b> + hasło startowe
+        <b>${escHtml(haslo)}</b> — osoba od razu ustawi własne hasło.</p>`,
+    przyciski: [{ napis: 'Zamknij', klik: z => z() }],
   });
 }
 

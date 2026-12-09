@@ -99,9 +99,13 @@ async function nalozKolejke(trasa) {
     const p = wgId[o.przystanek];
     if (!p) continue;
     if (o.typ === 'zaladunek') {
-      // Samo „Zabrane” (pozycja miała już numer) — nie rusza numeru ani zgodności, tylko zaznaczenie.
-      if (o.tylko_zabrane && p.zaladowano_o) {
-        if (o.zabrane && !p.zabrane_o) Object.assign(p, { zabrane_o: o.czas, czeka_na_wyslanie: true });
+      // G2 (9.12): „Zabrane” zaznaczone przy innej treści „Do zabrania”, niż jest teraz (biuro ją zmieniło) — program go nie
+      // przyjmie, więc ekran też nie udaje zaznaczenia. Zapis bez odcisku (sprzed 9.12) — jak dotąd.
+      const zabraneAktualne = o.zabrane && (!o.zabrac_odcisk || o.zabrac_odcisk === odciskDoZabrania(p));
+      // Samo „Zabrane” (pozycja miała już numer) — nie rusza numeru ani zgodności, tylko zaznaczenie. Gdy numeru już nie ma
+      // (biuro przeniosło punkt, załadunek wyzerowany), program zapis pomija (G2, 9.12) — ekran też niczego nie dokłada.
+      if (o.tylko_zabrane) {
+        if (p.zaladowano_o && zabraneAktualne && !p.zabrane_o) Object.assign(p, { zabrane_o: o.czas, czeka_na_wyslanie: true });
         continue;
       }
       // Potwierdzenie płyt i „Zabrane” jadą w tym samym zapisie co numer (pola opcjonalne) — bez tego pozycja
@@ -109,7 +113,7 @@ async function nalozKolejke(trasa) {
       if (o.plyty_sprawdzone === 1 || o.plyty_sprawdzone === 0) {
         Object.assign(p, { plyty_sprawdzone: o.plyty_sprawdzone, plyty_sprawdzone_o: o.czas });
       }
-      if (o.zabrane && !p.zabrane_o) p.zabrane_o = o.czas;
+      if (zabraneAktualne && !p.zabrane_o) p.zabrane_o = o.czas;
       Object.assign(p, {
         zaladowano_o: o.czas,
         numer_kierowcy: o.numer || '',

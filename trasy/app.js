@@ -1,7 +1,7 @@
 /* Rdzen aplikacji: logowanie, przelaczanie ekranow, rozmowa z serwerem
    i wysylanie kolejki offline.                                              */
 
-const WERSJA_SKRYPTU = 'trasex-b259dced5b2f';   // stempluje zbuduj.py
+const WERSJA_SKRYPTU = 'trasex-5cfa308e1c83';   // stempluje zbuduj.py
 
 /* Pamięć przeglądarki (localStorage) — wyłącznie przez Pamiec i ZAWSZE
    z przedrostkiem „gk-trasy.”.
@@ -2039,12 +2039,15 @@ async function pokazInfoKont() {
    PIN-ów) tylko nowe hasło ×2 — pól PIN-u nie ma. Sesja z logowania służy wyłącznie temu oknu; po zapisie osoba jest
    zalogowana i idzie dalej() — wejście do aplikacji albo powrót do ekranu po „Zaloguj się ponownie”. */
 function oknoUstawieniaKonta(u, dalej, bladNaStart) {
+  // G1 (9.12, jak GK Flota): konto tutejsze GK Trasy (program podaje zrodlo: '') — hasło działa tylko tutaj.
+  const tutejsze = u.zrodlo === '';
+  const gdzie = tutejsze ? 'tylko w tej aplikacji' : 'we wszystkich aplikacjach GK';
   okno({
     tytul: 'Ustaw hasło', konto: true,
     tresc: `
       <p class="konto-kto"><b>${escHtml(u.imie)}</b></p>
-      <p class="konto-drobne">Hasło startowe działa tylko przy pierwszym logowaniu. Nowe hasło działa we wszystkich
-        aplikacjach GK — wpiszesz je raz na 16 godzin na tym urządzeniu.</p>
+      <p class="konto-drobne">Hasło startowe działa tylko przy pierwszym logowaniu. ${escHtml(tutejsze ? 'Nowe hasło działa tylko w tej aplikacji.'
+        : 'Nowe hasło działa we wszystkich aplikacjach GK — wpiszesz je raz na 16 godzin na tym urządzeniu.')}</p>
       <label>Nowe hasło (min. 8 znaków)<input id="us-haslo" type="password"
           autocomplete="new-password" maxlength="128"></label>
       <label>Powtórz nowe hasło<input id="us-haslo2" type="password" autocomplete="new-password"
@@ -2073,7 +2076,7 @@ function oknoUstawieniaKonta(u, dalej, bladNaStart) {
           }
           await przyjmijLogowanie(w, u.wpisany);
           z();
-          komunikat('Hasło ustawione — działa we wszystkich aplikacjach GK.', 'ok');
+          komunikat(`Hasło ustawione — działa ${gdzie}.`, 'ok');
           if (dalej) await dalej();
         } catch (e) {
           blad.textContent = poLudzku(e);

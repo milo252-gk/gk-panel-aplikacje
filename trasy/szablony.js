@@ -393,7 +393,7 @@ async function zapiszZaladunek(p, trasa, dane) {
   // (typ, przystanek, numer, zdjecia, czas, uuid) jest ten sam co dotąd — program sprzed tej zmiany pola pominie.
   const dodatki = {};
   if (dane.plyty === 1 || dane.plyty === 0) dodatki.plyty_sprawdzone = dane.plyty;
-  if (dane.zabrane) dodatki.zabrane = true;
+  if (dane.zabrane) Object.assign(dodatki, { zabrane: true, zabrac_odcisk: odciskDoZabrania(p) });
   await doKolejki(Object.assign({
     typ: 'zaladunek', przystanek: p.id, numer: dane.numer,
     zdjecia: zdjecia, czas: czasTeraz(),
@@ -480,6 +480,24 @@ function jestCoZabrac(p) {
   if (!p || typeof p !== 'object') return false;
   return !!String(p.zabrac_opis == null ? '' : p.zabrac_opis).trim()
     || (Array.isArray(p.zabrac_zdjecia) && p.zabrac_zdjecia.length > 0);
+}
+
+/* Odcisk treści „Do zabrania” (G2, 9.12): opis biura i numery jego zdjęć — FNV-1a po jednostkach UTF-16, „<hex>:<długość>”.
+   Ten sam rachunek co odcisk_do_zabrania() w programie (trasex.py). Jedzie przy „Zabrane” NOWYM, opcjonalnym polem
+   `zabrac_odcisk`: gdy biuro zmieniło treść, zanim zapis z kolejki doszedł, program nie potwierdza tego, czego kierowca
+   nie widział. Czysta funkcja. */
+function odciskTekstu(t) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < t.length; i++) {
+    h ^= t.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(16) + ':' + t.length;
+}
+function odciskDoZabrania(p) {
+  const numery = (p && Array.isArray(p.zabrac_zdjecia) ? p.zabrac_zdjecia : [])
+    .map(z => Number(z && z.id)).filter(n => Number.isFinite(n)).sort((a, b) => a - b);
+  return odciskTekstu(String(p && p.zabrac_opis != null ? p.zabrac_opis : '') + '\n' + numery.join(','));
 }
 
 /* Czego brakuje pozycji ZAŁADUNKU: 'numer zamówienia' (brak zaladowano_o), 'zabrane' (jest co zabrać, nie zaznaczono,
@@ -655,7 +673,7 @@ async function zapiszZabrane(p, trasa) {
   if (!p || !p.numer_kierowcy) return false;
   await doKolejki({
     typ: 'zaladunek', przystanek: p.id, numer: p.numer_kierowcy, tylko_zabrane: true, zabrane: true,
-    zdjecia: [], czas: czasTeraz(),
+    zdjecia: [], czas: czasTeraz(), zabrac_odcisk: odciskDoZabrania(p),
   }, 'Zapisano „Zabrane”');
   p.zabrane_o = czasTeraz();
   if (trasa) await Kolejka.zapamietaj('moja-trasa-' + trasa.data, trasa);
