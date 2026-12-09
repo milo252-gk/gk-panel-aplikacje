@@ -1001,8 +1001,8 @@
 
   // ------------------------------------------------------------ różnice zegarów (H1, przegląd 2026-12-05)
 
-  /* Tryb próbny „czas serwera” (D88): hub zapisuje, gdy telefon przy odbiorze zlecenia zmianowego miał zegar cofnięty o ponad 3 h.
-     Tylko odczyt — nic tu nie włącza ani nie kasuje. Co pokazać liczy W.roznicaZegarow (testowane). Wczytujemy raz na wejście
+  /* „Czas serwera” (D88; od 2026-12-09 włączony domyślnie — D108): hub zapisuje, gdy telefon przy odbiorze zlecenia zmianowego miał
+     zegar cofnięty o ponad 3 h. Tylko odczyt — nic tu nie włącza ani nie kasuje. Co pokazać liczy W.roznicaZegarow (testowane). Wczytujemy raz na wejście
      w Ustawienia (i przyciskiem „Odśwież”), nie co 20 s — dziennik zmienia się rzadko. */
   let zegary = null, bladZegarow = '', bladZegarowCzas = 0, wczytujeZegary = null;
 
@@ -1025,12 +1025,11 @@
     const r = W.roznicaZegarow(zegary, hala.pracownicy || []);
     wstaw($('serwis-zegary-stan'), `<span class="znacznik ${r.kolor}">${esc(r.stan)}</span>`);
     wstaw(el, `
-      <p class="slaby opis-widoku">Przy odbiorze i zwrocie zleceń zmianowych liczy się dziś godzina z telefonu. Serwer sprawdza, czy
-        któryś telefon miał zegar cofnięty o ponad 3 godziny, i tylko to zapisuje — nikomu nic nie blokuje. Ostatnie ${r.dni} dni:</p>
+      <p class="slaby opis-widoku">${esc(r.wstep)}</p>
       <p><span class="znacznik ${r.kolor}">${esc(r.stan)}</span> ${esc(r.opis)}</p>
       ${r.osoby.length ? `<h4>Kto</h4><ul class="lista-zwykla">${r.osoby.map(o => `<li>${esc(o.nazwa)}: ${o.ile}</li>`).join('')}</ul>` : ''}
       ${r.ostatnie.length ? `<h4>Ostatnie</h4><ul class="lista-zwykla">${r.ostatnie.map(w => `<li>${esc(w.kiedy)} · ${esc(w.osoba)} · zegar cofnięty o ${esc(w.roznica)}${w.zKolejki ? ' · <span class="slaby">telefon był bez sieci</span>' : ''}</li>`).join('')}</ul>` : ''}
-      <p class="slaby">Włączenie liczenia godziną serwera przychodzi z aktualizacją serwera — decyzja Menedżera.</p>
+      <p class="slaby">${esc(r.stopka)}</p>
       <div class="admin-pasek"><button type="button" class="maly" data-akcja="odswiez-zegary">Odśwież</button></div>`);
   }
 

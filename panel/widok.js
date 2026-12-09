@@ -2723,8 +2723,10 @@
   /* H1 (przegląd 2026-12-05): „Różnice zegarów” w Administracji → Ustawienia — odczyt trybu próbnego huba (GET /api/v1/admin/cienie,
      tylko Menedżer). Przy odbiorze i zwrocie zlecenia ZMIANOWEGO (okno D88) hub porównuje godzinę telefonu z godziną serwera i przy
      zegarze cofniętym o ponad 3 h zostawia wpis „CZAS” — niczego nie blokuje. Zestawienie było tylko pod adresem API, więc nikt go
-     nie czytał. Ta funkcja mówi po ludzku, czy liczenie godziną serwera (HALA_CZAS_SERWERA=1) zmieniłoby komuś wynik i komu.
-     Zapisy z kolejki telefonu po przerwie łączności hub i tak liczy jak dziś — liczymy je osobno. */
+     nie czytał. Ta funkcja mówi po ludzku, czy liczenie godziną serwera zmieniłoby komuś wynik i komu.
+     Zapisy z kolejki telefonu po przerwie łączności hub i tak liczy godziną telefonu — liczymy je osobno.
+     D108 (właściciel 2026-12-09): hub liczy godziną serwera DOMYŚLNIE (przelaczniki.HALA_CZAS_SERWERA = true; false tylko przy awaryjnym
+     HALA_BEZ_CZASU_SERWERA=1) — wstęp i stopka karty mówią stan faktyczny (wstep, stopka). */
   function roznicaZegarow(z, pracownicy) {
     z = z || {};
     const nazwy = {};
@@ -2748,7 +2750,8 @@
     let stan, kolor, opis;
     if (wlaczone) {
       stan = 'Godzina serwera'; kolor = 'ok';
-      opis = 'Odbiór i zwrot zleceń zmianowych liczą się godziną serwera. Wyjątek: zapis z telefonu, który był bez sieci — liczy się jego godzina.';
+      opis = 'Odbiór i zwrot zleceń zmianowych liczą się godziną serwera. Wyjątek: zapis z telefonu, który był bez sieci — liczy się jego godzina.'
+        + (zSieci ? ` W ostatnich ${dni} dniach ${zSieci} ${odmiana(zSieci, 'raz', 'razy', 'razy')} telefon z siecią miał zegar cofnięty o ponad 3 godziny — liczyła się godzina serwera.` : '');
     } else if (!razem) {
       stan = 'Bez różnic'; kolor = 'ok';
       opis = `Przez ostatnie ${dni} dni żaden telefon nie miał przy odbiorze zleceń zmianowych zegara cofniętego o ponad 3 godziny. `
@@ -2762,7 +2765,13 @@
         + 'te odbiory liczyłyby się godziną serwera, więc mogłyby wypaść po terminie.'
         + (zKolejki ? ` Zapisy z telefonów bez sieci (${zKolejki}) liczyłyby się jak dziś.` : '');
     }
-    return { wlaczone, razem, zSieci, zKolejki, dni, stan, kolor, opis, osoby, ostatnie };
+    const wstep = wlaczone
+      ? `Przy odbiorze i zwrocie zleceń zmianowych liczy się godzina serwera. Serwer zapisuje, gdy telefon miał zegar cofnięty o ponad 3 godziny. Ostatnie ${dni} dni:`
+      : `Przy odbiorze i zwrocie zleceń zmianowych liczy się dziś godzina z telefonu (serwer awaryjnie wyłączony). Serwer sprawdza, czy któryś telefon miał zegar cofnięty o ponad 3 godziny, i tylko to zapisuje — nikomu nic nie blokuje. Ostatnie ${dni} dni:`;
+    const stopka = wlaczone
+      ? 'Awaryjny powrót do godziny z telefonu przychodzi z aktualizacją serwera — decyzja Menedżera.'
+      : 'Powrót do godziny serwera przychodzi z aktualizacją serwera — decyzja Menedżera.';
+    return { wlaczone, razem, zSieci, zKolejki, dni, stan, kolor, opis, osoby, ostatnie, wstep, stopka };
   }
 
   /* Dopisek pod listą, która się nie mieści (UI etap 4): samo „▼ jeszcze 1” nie mówiło, czego jeszcze i co zrobić.

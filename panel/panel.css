@@ -195,6 +195,10 @@ section h2 .licznik button { font-size: 14px; }   /* P-32: przycisk w nagłówku
   padding: 8px 12px 8px; background: var(--karta);
 }
 .kafelek.kolor-czerwony { background: var(--czerwony-tlo); }
+/* 9.12 (zrzuty po decyzjach 8.12): szary --tekst-slaby na różowym tle spóźnionej checklisty miał 4,43:1 (podpis działu, „Przyjął”,
+   „Następne …”). Na tej karcie słabszy tekst to --tekst-slaby-mocny (hala.css, ta sama domieszka co na kartach zleceń po terminie) —
+   ≥ 4,5:1 w obu motywach; token dla reszty aplikacji bez zmian. */
+.kafelek.kolor-czerwony { --tekst-slaby: var(--tekst-slaby-mocny); }
 /* K-P1 (2026-12-07): karta linii, na której stoi maszyna, nie ma już czerwonej ramki dookoła (kłóciła się z zielonym „7/7”, w ciemnym motywie
    dominowała ekran) — czerwona zostaje sama plakietka „Stoi: N”; różowe tło karty ma tylko spóźniona checklista (.kolor-czerwony). */
 .kafelek header { display: flex; align-items: center; gap: 8px; min-height: 26px; }   /* P-22: karta z plakietką („Stoi: 1”) i bez niej trzymają jedną linię treści */
