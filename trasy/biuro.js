@@ -680,7 +680,7 @@ function nawigacjaOkresu(id, okres, srodek, biezacy) {
 function menuWiecejTras(przyciski) {
   const lista = (przyciski || []).filter(Boolean);
   if (!lista.length || jestPodgladem()) return '';
-  return `<span class="menu-wiecej"><button type="button" id="t-wiecej" aria-haspopup="true" aria-expanded="false" aria-controls="t-wiecej-lista">Więcej${ikonka('szewron-dol', 16, true)}</button>
+  return `<span class="menu-wiecej"><button type="button" id="t-wiecej" aria-haspopup="true" aria-expanded="false" aria-controls="t-wiecej-lista"><span class="napis-wiecej">Więcej</span>${ikonka('szewron-dol', 16, true)}</button>
       <span class="menu-wiecej-lista" id="t-wiecej-lista" hidden>${lista.join('')}</span></span>`;
 }
 function zamknijMenuWiecej(procz) {
@@ -759,7 +759,7 @@ const FILTRY_STATUSY = {
   zalegle: [['oczekuje', 'oczekuje (nie zamknięta)'], ['nieudane', 'nieudana'], ['do_zatwierdzenia', 'do zatwierdzenia']],
 };
 const FILTRY_ETYKIETY = { sort: 'Sortowanie', od: 'Od', do: 'Do', status: 'Status', kierowca: 'Kierowca', auto: 'Auto',
-  miejsce: 'Miejsce wyjazdu' };
+  miejsce: 'Miejsce' };          // „Miejsce” (decyzja 8.12, E5): krótszy podpis — Lista mieści filtry w jednym rzędzie na 1366 px
 const FILTRY_SORTOWANIA = { nowe: 'Najnowsze → najstarsze', stare: 'Najstarsze → najnowsze' };
 
 function kluczFiltrow(lista) {
@@ -1082,7 +1082,8 @@ function stanKartyTrasy(t, dzis) {
    Stopka: stan słowem (kolor paska nie jest jedynym znakiem) · „12 punktów” przed wyjazdem, potem „3 z 12”, nieudane; „do zatwierdzenia” i uwagi tylko gdy są. */
 function kartaTrasyTydzien(t, dzis) {
   const stanK = stanKartyTrasy(t, dzis);
-  const tytul = t.nazwa || t.kierowca_imie || 'Bez kierowcy';
+  // Trasa bez kierowcy — ten sam wzór co w Dniu i na Liście (decyzja 8.12, B5): nazwa trasy albo „Trasa <data>”, pod nią „bez kierowcy”.
+  const tytul = t.nazwa || t.kierowca_imie || 'Trasa ' + polskaData(t.data);
   const wszyscy = t.klienci || [];
   const ruszyla = wszyscy.some(k => k.status !== 'oczekuje');
   const klienci = stanK === 'zakonczona' ? [] : ruszyla ? wszyscy.filter(k => k.status !== 'dostarczone') : wszyscy;
@@ -1095,7 +1096,7 @@ function kartaTrasyTydzien(t, dzis) {
   // (✓ ✗ •) i pokazuje pod kartą „Otwórz trasę” / „Zwiń”; kolejny klik w kartę ją zwija. Krótkie otwierają się od razu.
   const dluga = klienci.length > KLIENCI_NA_KARCIE;
   const meta = [t.wyjazd_o ? escHtml(t.wyjazd_o) : '', escHtml(t.pojazd_nazwa || 'bez auta'),
-    t.nazwa ? escHtml(t.kierowca_imie || 'bez kierowcy') : ''].filter(Boolean).join(' · ');
+    t.nazwa || !t.kierowca_imie ? escHtml(t.kierowca_imie || 'bez kierowcy') : ''].filter(Boolean).join(' · ');
   const slowo = etykietaStatusuTrasy(t.status);
   const karta = `<button type="button" class="karta-tygodnia kt-${stanK}" data-trasa="${t.id}"${dluga ? ' data-rozwin aria-expanded="false"' : ''}>
       <span class="kt-tytul">${ikonka('ciezarowka')}<span>${escHtml(tytul)}</span></span>
@@ -2178,7 +2179,11 @@ EKRANY.trasa = {
         ${t.uwagi ? `<div class="wstega info" style="margin:10px 0 0">${ikonka('pinezka')}${escHtml(t.uwagi)}</div>` : ''}
       </div>`}
 
-      ${(t.uwagi_trasy || []).length || admin ? `<div class="karta" id="tr-uwagi-trasy">
+      ${!(t.uwagi_trasy || []).length && admin
+        /* Decyzja 8.12 (D3): bez uwag jedna szara linia zamiast pustej karty (~200 px przed listą punktów); „Dopisz uwagę” zostaje. */
+        ? `<div class="uwagi-brak male slaby" id="tr-uwagi-brak">Uwag z trasy brak
+            <button class="maly" id="tr-uwaga-dopisz">${ikonka('plus')}Dopisz uwagę</button></div>`
+        : (t.uwagi_trasy || []).length ? `<div class="karta" id="tr-uwagi-trasy">
         <div class="karta-gora"><h2>Uwagi w trasie (${(t.uwagi_trasy || []).length})</h2>
           ${admin ? '<button class="maly" id="tr-uwaga-dopisz">' + ikonka('plus') + 'Dopisz uwagę</button>' : ''}
         </div>
@@ -2393,6 +2398,11 @@ EKRANY.trasa = {
     }
     pole.querySelectorAll('[data-szczegoly]').forEach(b =>
       b.onclick = () => oknoSzczegolowPunktu(t, Number(b.dataset.szczegoly)));
+    // Dotknięcie karty punktu = „Szczegóły” (C2); przyciski, odnośniki i pola w karcie działają po swojemu.
+    pole.querySelectorAll('[data-punkt-karta]').forEach(k => k.onclick = e => {
+      if (e.target.closest('button, a, input, select, textarea, label')) return;
+      oknoSzczegolowPunktu(t, Number(k.dataset.punktKarta));
+    });
 
     mapaBiura = Mapa.zaloz(pole.querySelector('#tr-mapa'));
     // Baza bierze sie z trasy (moze byc inna dla kazdego kierowcy), a nie
@@ -2538,7 +2548,9 @@ function wierszPrzystanku(p, indeks, ile, admin, statusTrasy) {
   if (p.eta) dopiski.push(`<span data-eta-trasa="${escHtml(p.trasa)}" data-eta-punkt="${escHtml(p.id)}">${ETA.opis(p)}</span>`);
   if (p.mapa_lat == null) dopiski.push(('<span style="color:var(--zolty)">' + ikonka('ostrzezenie') + 'brak adresu na mapie</span>'));
 
-  return `<div class="przystanek s-${p.status}" style="cursor:default">
+  // Decyzja 8.12 (C2): dotknięcie karty punktu otwiera „Szczegóły” (na telefonie przycisk „Szczegóły” jest ukryty wizualnie,
+  // zostaje dla klawiatury i czytnika ekranu), a ↑ ↓ × stoją w jednym rzędzie ikon 44 px.
+  return `<div class="przystanek punkt-trasy s-${p.status}" data-punkt-karta="${p.id}">
       <span class="numer">${indeks + 1}</span>
       <span class="srodek">
         <span class="nazwa">${nasze ? ikonka('fabryka') : ''}${escHtml(p.klient_nazwa)}</span>
@@ -3320,7 +3332,7 @@ function ukladPowrot(uklad) { return (uklad || 'baza_baza').endsWith('_baza'); }
    rysujemy i odświeżamy. */
 let zegarTablicy = null;
 
-function kartaNaZywo(t) {
+function kartaNaZywo(t, data) {
   const l = t.licznik || {};
   const zrobione = (l.dostarczone || 0) + (l.nieudane || 0);
   const proc = l.wszystkie ? Math.round(zrobione / l.wszystkie * 100) : 0;
@@ -3376,8 +3388,8 @@ function kartaNaZywo(t) {
   return `<div class="karta scisla">
     <div class="karta-gora">
       <div>
-        <h2 style="margin:0">${escHtml(t.kierowca || 'Bez kierowcy')}</h2>
-        <div class="male slaby">${escHtml(t.pojazd || 'bez auta')}${
+        <h2 style="margin:0">${escHtml(t.kierowca || t.nazwa || 'Trasa ' + polskaData(t.data || data || ''))}</h2>
+        <div class="male slaby">${t.kierowca ? '' : 'bez kierowcy · '}${escHtml(t.pojazd || 'bez auta')}${
           t.rejestracja ? ' · ' + escHtml(t.rejestracja) : ''}${
           t.start_o ? ' · start ' + escHtml(t.start_o) : ' · wyjazd ' + escHtml(t.wyjazd || '')}${
           t.status === 'zakonczona' && t.koniec_o
@@ -3425,7 +3437,7 @@ async function rysujZywo(cel, data) {
       ? ` <span class="plakietka p-oczekuje" style="margin-left:6px">${dane.trasy.length} z ${wszystkieTrasy.length}</span>` : ''}
       <span class="male slaby" style="font-weight:400">— stan na ${escHtml(dane.teraz)},
         odświeża się co 30&nbsp;s</span></h2>
-    ${dane.trasy.length ? dane.trasy.map(kartaNaZywo).join('')
+    ${dane.trasy.length ? dane.trasy.map(t => kartaNaZywo(t, dane.data)).join('')
       : wszystkieTrasy.length ? `<p class="male slaby">Filtry ukrywają wszystkie trasy (${wszystkieTrasy.length}) — kliknij „Wyczyść filtry”.</p>`
       : `<div class="karta"><div class="pusto"><span class="duza-ikona">${GKIkony.html('kalendarz', 38)}</span>
            Na ten dzień nie ma jeszcze żadnej trasy.
@@ -3634,6 +3646,7 @@ EKRANY.klienci = {
       if (!wynik.length) return pustoKlientow(fraza);
       // T-27 (wybór 7.12): w kartotece znak firmy zamiast pierwszej litery i szary pasek — ciemny kwadrat z liczbą
       // zostaje tylko tam, gdzie liczba coś znaczy (dostawy trasy, kolejność punktów).
+      // Decyzja 8.12 (D2): plakietka tylko przy braku („brak na mapie”) — zielone „na mapie” w każdym wierszu było szumem.
       return wynik.map(k => `<button class="przystanek s-oczekuje kartoteka" data-klient="${k.id}"
           style="${k.aktywny ? '' : 'opacity:.55'}">
           <span class="numer" aria-hidden="true">${GKIkony.html('firma', 20)}</span>
@@ -3646,8 +3659,7 @@ EKRANY.klienci = {
             ${k.telefon || k.osoba ? `<span class="dopisek">${escHtml([k.osoba, k.telefon].filter(Boolean).join(' · '))}</span>` : ''}
           </span>
           <span class="prawo">${k.lat == null
-            ? '<span class="plakietka p-nieudane">brak na mapie</span>'
-            : '<span class="plakietka p-dostarczone">na mapie</span>'}</span>
+            ? '<span class="plakietka p-nieudane">brak na mapie</span>' : ''}</span>
         </button>`).join('');
     };
 
@@ -3996,8 +4008,10 @@ function wierszRaportuPracy(d, nr) {
   const znakUwag = r && r.usterki ? `<b class="rb-nw" style="color:var(--czerwony)">${ikonka('ostrzezenie')}usterki</b>`
     : (d.uwagi_trasy || []).length ? `<span class="rb-nw" style="color:var(--zolty)">${ikonka('ostrzezenie')}uwagi</span>`
     : uwagi.length ? '<span class="rb-nw slaby">uwagi</span>' : '';
+  // Decyzja 8.12 (E6): dzień bez startu trasy ma przy dacie „nie rozpoczęta” — kafelek „Dni pracy” liczy tylko dni z rozpoczętą
+  // trasą, a tabela pokazuje też dni zaplanowane; dopisek tłumaczy różnicę. Liczby bez zmian.
   return `<tr>
-      <td class="rb-nw">${polskaData(d.data)}</td>
+      <td class="rb-nw">${polskaData(d.data)}${d.bez_startu ? '<br><span class="male slaby rb-nw">nie rozpoczęta</span>' : ''}</td>
       <td class="rb-nw"><b>${escHtml(d.kierowca_imie)}</b></td>
       <td>${d.auta.length ? d.auta.map(a => `<span class="rb-nw">${escHtml(a)}</span>`).join(', ')
         : `<span class="rb-nw">${escHtml((r && r.pojazd_nazwa) || '')}</span>`}</td>

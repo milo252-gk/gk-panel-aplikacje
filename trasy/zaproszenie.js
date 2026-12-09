@@ -23,41 +23,50 @@ EKRANY.zaproszenie = {
     const daneWSwiat = !!z.adres_danych;
     const admin = jestAdministratorem();
 
+    // Decyzja 8.12 (D5): każda wstęga to JEDNO zdanie stanu, a dalsze zdania (co zrobić, gdzie w Ustawieniach) są pod
+    // rozwijanym „Co zrobić?” — treść ta sama co dotąd, nic nie zginęło; na ekranie zostaje stan, który widać od razu.
     pole.innerHTML = `
-      ${z.skad === 'siec' ? `<div class="wstega uwaga">
-        <b>Ten adres działa tylko w firmowym wifi.</b> Kierowca spod domu ani z trasy
+      ${z.skad === 'siec' ? `<div class="wstega uwaga wstega-zaproszenia">
+        <b>Ten adres działa tylko w firmowym wifi.</b>
+        <details class="co-zrobic"><summary>Co zrobić?</summary>Kierowca spod domu ani z trasy
         się nie połączy. Żeby aplikacja otwierała się z dowolnej sieci, Szef Sprzedaży (albo Menedżer)
         włącza tunel w <b>Administracji → Ustawienia → Zaawansowane → Dostęp z internetu</b> — aplikację na GitHub Pages
-        wyśle wtedy sam Panel Zarządczy GK na tym komputerze.</div>` : ''}
+        wyśle wtedy sam Panel Zarządczy GK na tym komputerze.</details></div>` : ''}
 
-      ${naGithubie && daneWSwiat ? `<div class="wstega ok">
-        <b>Ten adres jest stały i działa w każdej sieci.</b> Kod można wydrukować
+      ${naGithubie && daneWSwiat ? `<div class="wstega ok wstega-zaproszenia">
+        <b>Ten adres jest stały i działa w każdej sieci.</b>
+        <details class="co-zrobic"><summary>Co zrobić?</summary>Kod można wydrukować
         i powiesić w szatni — za rok będzie prowadził w to samo miejsce. Telefony same
-        znajdują program w biurze, także gdy tunel dostanie po restarcie nowy adres.</div>` : ''}
+        znajdują program w biurze, także gdy tunel dostanie po restarcie nowy adres.</details></div>` : ''}
 
-      ${naGithubie && !daneWSwiat ? `<div class="wstega uwaga">
+      ${naGithubie && !daneWSwiat ? `<div class="wstega uwaga wstega-zaproszenia">
         <b>Aplikacja otworzy się wszędzie, ale program w biurze nie ma teraz adresu
-        w internecie.</b> Kierowca zobaczy ekran logowania i nic więcej, dopóki tunel
+        w internecie.</b>
+        <details class="co-zrobic"><summary>Co zrobić?</summary>Kierowca zobaczy ekran logowania i nic więcej, dopóki tunel
         nie ruszy (Administracja → Ustawienia → Zaawansowane → Dostęp z internetu; zwykle wystarczy uruchomić
-        program Panel Zarządczy SP jeszcze raz).</div>` : ''}
+        program Panel Zarządczy SP jeszcze raz).</details></div>` : ''}
 
-      ${naGithubie && daneWSwiat && z.pages && !z.pages.adres_aktualny ? `<div class="wstega uwaga">
-        Panel Zarządczy GK jeszcze nie wpisał nowego adresu tunelu na GitHub Pages — zwykle
+      ${naGithubie && daneWSwiat && z.pages && !z.pages.adres_aktualny ? `<div class="wstega uwaga wstega-zaproszenia">
+        <b>Panel Zarządczy GK jeszcze nie wpisał nowego adresu tunelu na GitHub Pages.</b>
+        <details class="co-zrobic"><summary>Co zrobić?</summary>Zwykle
         trwa to chwilę po starcie. Jeśli to nie minie, Szef Sprzedaży sprawdza
-        <b>Administracja → Ustawienia → Zaawansowane → Adres dla telefonów</b> i Panel → Administracja → Ustawienia → Dostęp z telefonów.</div>` : ''}
+        <b>Administracja → Ustawienia → Zaawansowane → Adres dla telefonów</b> i Panel → Administracja → Ustawienia → Dostęp z telefonów.</details></div>` : ''}
 
-      ${naGithubie && z.pages && z.pages.starsza && admin ? `<div class="wstega uwaga">
-        Na GitHub Pages jest jeszcze starsza wersja aplikacji niż program w biurze — Panel
-        Zarządczy GK wysyła nową sam. Jeśli to nie minie, sprawdź <b>Administracja → Ustawienia → Zaawansowane → Adres dla telefonów</b>.</div>` : ''}
+      ${naGithubie && z.pages && z.pages.starsza && admin ? `<div class="wstega uwaga wstega-zaproszenia">
+        <b>Na GitHub Pages jest jeszcze starsza wersja aplikacji niż program w biurze.</b>
+        <details class="co-zrobic"><summary>Co zrobić?</summary>Panel
+        Zarządczy GK wysyła nową sam. Jeśli to nie minie, sprawdź <b>Administracja → Ustawienia → Zaawansowane → Adres dla telefonów</b>.</details></div>` : ''}
 
-      ${tunelowy && !z.adres_trwaly ? `<div class="wstega uwaga">
-        <b>Ten adres zmieni się po ponownym uruchomieniu programu.</b> Nie drukuj tego
+      ${tunelowy && !z.adres_trwaly ? `<div class="wstega uwaga wstega-zaproszenia">
+        <b>Ten adres zmieni się po ponownym uruchomieniu programu.</b>
+        <details class="co-zrobic"><summary>Co zrobić?</summary>Nie drukuj tego
         kodu ani nie rozsyłaj go na stałe. Stały adres daje aplikacja na GitHub Pages — wysyła ją
         Panel Zarządczy GK na tym komputerze sam${admin ? '; stan widać w <b>Administracji → Ustawienia → Zaawansowane → Adres dla telefonów</b>.'
-                : '; jeśli to nie minie, powiedz Szefowi Sprzedaży.'}</div>` : ''}
+                : '; jeśli to nie minie, powiedz Szefowi Sprzedaży.'}</details></div>` : ''}
 
-      ${tunelowy && z.adres_trwaly ? `<div class="wstega ok">
-        Adres jest stały (tunel stały). Ten kod można wydrukować i powiesić w szatni.</div>` : ''}
+      ${tunelowy && z.adres_trwaly ? `<div class="wstega ok wstega-zaproszenia">
+        <b>Adres jest stały (tunel stały).</b>
+        <details class="co-zrobic"><summary>Co zrobić?</summary>Ten kod można wydrukować i powiesić w szatni.</details></div>` : ''}
 
       <div class="karta">
         <div class="karta-gora"><h3>Zeskanuj telefonem</h3>

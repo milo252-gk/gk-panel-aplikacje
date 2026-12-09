@@ -1,7 +1,7 @@
 /* Rdzen aplikacji: logowanie, przelaczanie ekranow, rozmowa z serwerem
    i wysylanie kolejki offline.                                              */
 
-const WERSJA_SKRYPTU = 'trasex-8fe23aae5459';   // stempluje zbuduj.py
+const WERSJA_SKRYPTU = 'trasex-b259dced5b2f';   // stempluje zbuduj.py
 
 /* Pamięć przeglądarki (localStorage) — wyłącznie przez Pamiec i ZAWSZE
    z przedrostkiem „gk-trasy.”.
@@ -2883,14 +2883,23 @@ function poleDzwieku() {
   return `<p class="konto-drobne">Przy otwartej aplikacji nowa sprawa daje dźwięk — w tym urządzeniu.</p>
     <div class="przyciski-konta">
       <button type="button" id="btn-dzwiek" aria-pressed="${Dzwiek.wlaczony()}">${napisDzwieku()}</button>
-      <p class="konto-uwaga" id="dzwiek-czeka"${stan.uz && stanPaskaDzwieku() === 'czeka' ? '' : ' hidden'}>${
+      <p class="konto-uwaga" id="dzwiek-czeka"${stan.uz && dzwiekCzekaNaGest() ? '' : ' hidden'}>${
         dotyk ? 'Dźwięk ruszy po pierwszym dotknięciu ekranu.' : 'Dźwięk ruszy po pierwszym kliknięciu.'}</p>
       <button type="button" id="btn-sprawdz-dzwieki">${ikonka('glos')}Sprawdź dźwięki</button>
     </div>`;
 }
 function odswiezDopisekDzwieku() {
   const dopisek = document.getElementById('dzwiek-czeka');
-  if (dopisek) dopisek.hidden = !(stan.uz && stanPaskaDzwieku() === 'czeka');
+  if (dopisek) dopisek.hidden = !(stan.uz && dzwiekCzekaNaGest());
+}
+/* D6 (decyzja właściciela 8.12, ten sam zapis w GK Flota): zdanie „Dźwięk ruszy po pierwszym dotknięciu” tylko wtedy, gdy dźwięk
+   NAPRAWDĘ czeka na gest — strona nie dostała jeszcze żadnego dotknięcia ani kliknięcia (navigator.userActivation). Po pierwszym
+   geście przeglądarka wpuszcza dźwięk sama (AudioContext.resume() kończy się chwilę później), a zdanie stało pod „Dźwięk
+   powiadomień: włączony”, choć dźwięk już działał. Przeglądarka bez userActivation — jak dotąd (sam stan AudioContext). */
+function dzwiekCzekaNaGest() {
+  if (stanPaskaDzwieku() !== 'czeka') return false;
+  const aktywacja = typeof navigator !== 'undefined' ? navigator.userActivation : null;
+  return !(aktywacja && aktywacja.hasBeenActive);
 }
 function napisDzwieku() {
   return Dzwiek.wlaczony() ? (ikonka('alerty') + 'Dźwięk powiadomień: włączony') : (ikonka('dzwonek-wyl') + 'Dźwięk powiadomień: wyłączony');
