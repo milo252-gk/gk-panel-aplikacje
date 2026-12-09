@@ -6,7 +6,7 @@
    API, sprobuj). Pliki ekranow nic wlasnego w tych sprawach nie robia.
    Instrukcja "jak dodac ekran" stoi na samym koncu pliku.                   */
 
-const WERSJA_SKRYPTU = 'flotex-ce37cb7b0c35';   // stempluje zbuduj.py
+const WERSJA_SKRYPTU = 'flotex-809adb10cee0';   // stempluje zbuduj.py
 
 /* localStorage tylko przez te trzy funkcje.
 
@@ -2108,12 +2108,14 @@ async function pokazInfoKont() {
    Od 2026-11-26 bez PIN-u (dawne „Ustaw hasło i PIN”). Sesja z logowania służy
    wyłącznie temu oknu; po zapisie osoba jest zalogowana i idzie dalej(). */
 function oknoUstawieniaKonta(u, dalej, bladNaStart) {
+  // G1 (9.12): konto tutejsze GK Flota (serwer podaje zrodlo: '') — hasło działa tylko tutaj, nie „we wszystkich”.
+  const tutejsze = u.zrodlo === '';
+  const gdzie = tutejsze ? 'w GK Flota' : 'we wszystkich aplikacjach GK';
   okno({
     tytul: 'Ustaw hasło', konto: true,
     tresc: `
       <p class="konto-kto"><b>${escHtml(u.imie)}</b></p>
-      <p class="konto-drobne">Hasło startowe działa tylko przy pierwszym logowaniu. Nowe hasło działa we
-        wszystkich aplikacjach GK.</p>
+      <p class="konto-drobne">Hasło startowe działa tylko przy pierwszym logowaniu. Nowe hasło działa ${gdzie}.</p>
       <label>Nowe hasło (min. 8 znaków)<input id="us-haslo" type="password"
           autocomplete="new-password" maxlength="128"></label>
       <label>Powtórz nowe hasło<input id="us-haslo2" type="password" autocomplete="new-password"
@@ -2143,7 +2145,7 @@ function oknoUstawieniaKonta(u, dalej, bladNaStart) {
           }
           await przyjmijLogowanie(w, u.wpisany);
           z();
-          komunikat('Hasło ustawione — działa we wszystkich aplikacjach GK.', 'ok');
+          komunikat(`Hasło ustawione — działa ${gdzie}.`, 'ok');
           if (dalej) await dalej();
         } catch (e) {
           blad.textContent = poLudzku(e);

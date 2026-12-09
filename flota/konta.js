@@ -289,37 +289,57 @@ function oknoEdycjiKonta(u, adminow) {
       </div>
       <p class="slaby male" id="k-opis-roli"></p>
 
-      <label class="pole">${nowy ? 'Hasło *' : 'Nowe hasło (zostaw puste, żeby nie zmieniać)'}
-        <input id="k-pin" type="password" autocomplete="new-password" maxlength="128"></label>
-      <p class="slaby male" id="k-opis-pinu"></p>
-
-      ${nowy ? '' : `<label class="male"><input type="checkbox" id="k-aktywny"${
+      ${nowy ? `<p class="wstega ok" id="k-startowe">Hasło startowe: <b>${HASLO_STARTOWE}</b> — przy pierwszym
+          logowaniu osoba ustawi własne hasło.</p>` : `
+        <p class="wstega uwaga ukryty" id="k-awans">Konto przechodzi do biura — dostanie hasło startowe
+          <b>${HASLO_STARTOWE}</b>; przy logowaniu osoba ustawi własne (co najmniej ${MIN_HASLA} znaków).</p>
+        <label class="male"><input type="checkbox" id="k-aktywny"${
         u.aktywny ? ' checked' : ''}${ostatniAdmin ? ' disabled' : ''}> konto czynne</label>
         <p class="slaby male">Wyłączone konto nie zaloguje się i traci wszystkie sesje.
         ${u.pojazdy ? `Auta <b>${escHtml(u.pojazdy)}</b> zostaną wtedy bez opiekuna —
-        przypisz je komuś innemu.` : ''}</p>`}`,
+        przypisz je komuś innemu.` : ''}</p>
+        <fieldset><legend>Hasło i dostęp</legend>${u.zrodlo === 'gk' ? `
+          <p class="slaby male">Hasło tego konta prowadzi Panel Zarządczy GK — hasło startowe ustawia się
+            w Panelu → Administracja.</p>` : `
+          <p class="slaby male">Hasła nikt tu nie wpisuje — osoba ustawia je sama przy logowaniu.
+            Działa od razu, bez „Zapisz”.</p>
+          <div class="konto-akcje">
+            <button type="button" id="k-haslo">Ustaw hasło startowe</button>
+          </div>`}
+        </fieldset>`}`,
 
     poOtwarciu: (tresc) => {
       const rola = tresc.querySelector('#k-rola');
       const opisRoli = tresc.querySelector('#k-opis-roli');
-      const opisPinu = tresc.querySelector('#k-opis-pinu');
+      const awans = tresc.querySelector('#k-awans');
       const odswiez = () => {
         opisRoli.textContent = OPIS_ROLI[rola.value] || '';
-        // Logowanie bez PIN-ów (2026-11-26): ta sama reguła dla każdej roli.
-        opisPinu.textContent = `Hasło: co najmniej ${MIN_HASLA} znaków (litery, cyfry, znaki). `
-          + 'Osoba loguje się nim w GK Flota i może je potem zmienić w „Moje konto”.';
+        if (awans) awans.classList.toggle('ukryty', !awansDoBiura(u, rola.value));
       };
       rola.onchange = odswiez;
       odswiez();
+      // G1 (właściciel 9.12): zamiast pola „Nowe hasło” — hasło startowe od razu, z pytaniem (jak #kz-haslo kont z Panelu).
+      const haslo = tresc.querySelector('#k-haslo');
+      if (haslo) haslo.onclick = async () => {
+        const ja = stan.uz && stan.uz.id === u.id;
+        if (!await potwierdz('Ustawić hasło startowe?',
+          `${u.imie} dostanie hasło „${HASLO_STARTOWE}”, a wszystkie urządzenia zostaną wylogowane. Przy następnym `
+          + `logowaniu osoba ustawi nowe hasło.${ja ? ' To Twoje konto — wylogujesz także siebie.' : ''}`,
+          { tak: 'Ustaw' })) return;
+        const w = await sprobuj(() => API.post(`/api/uzytkownicy/${u.id}/haslo-startowe`, {}));
+        if (!w) return;
+        zamknijOkno();
+        komunikat(w.komunikat || 'Hasło startowe ustawione', 'ok');
+        odswiezEkran();
+      };
       tresc.querySelector('#k-imie').focus();
     },
 
     przyciski: [
       { napis: 'Anuluj', klik: z => z() },
-      { napis: 'Zapisz', klasa: 'glowny', klik: async (zamknij) => {
+      { napis: nowy ? 'Załóż konto' : 'Zapisz', klasa: 'glowny', klik: async (zamknij) => {
         const we = id => document.getElementById(id);
         const rola = we('k-rola').value;
-        const pin = we('k-pin').value;
         const dane = {
           id: u ? u.id : null,
           imie: we('k-imie').value.trim(),
@@ -328,23 +348,38 @@ function oknoEdycjiKonta(u, adminow) {
           rola,
           aktywny: nowy ? 1 : (we('k-aktywny').checked ? 1 : 0),
         };
-        if (pin) dane.pin = pin;
+        // Bez pola „pin”: nowe konto i awans kierowcy do biura dostają na serwerze hasło startowe (G1).
+        // Flaga jawna: serwer bez „pin” i bez flagi odpowiada 400 jak dawniej (stara karta nie założy konta po cichu).
+        if (nowy || awansDoBiura(u, rola)) dane.haslo_startowe = true;
         if (!dane.imie) { komunikat('Podaj imię i nazwisko', 'blad'); return; }
         if (nowy && !dane.login) { komunikat('Podaj login', 'blad'); return; }
-        if (nowy && !pin) { komunikat('Nowe konto musi dostać hasło', 'blad'); return; }
-        // Sprawdzamy tu, choć serwer sprawdza to samo: krótsze hasło wpisane
-        // w oknie odbijało się komunikatem po zamknięciu formularza, więc
-        // wszystkie pozostałe pola trzeba było wpisywać drugi raz.
-        if (pin && pin.length < MIN_HASLA) {
-          komunikat(`Hasło musi mieć co najmniej ${MIN_HASLA} znaków`, 'blad');
-          return;
-        }
-        if (!await sprobuj(() => API.post('/api/uzytkownicy', dane),
-                           nowy ? 'Konto założone' : 'Zapisane')) return;
+        const w = await sprobuj(() => API.post('/api/uzytkownicy', dane), nowy ? '' : 'Zapisane');
+        if (!w) return;
         zamknij();
         odswiezEkran();
+        if (nowy) oknoPierwszegoLogowania(dane.login, w.haslo_startowe || HASLO_STARTOWE);
       } },
     ],
+  });
+}
+
+/* Hasło startowe kont tutejszych — to samo co kont z Panelu (flotex.py HASLO_STARTOWE_GK); serwer podaje je też
+   w odpowiedzi (pole haslo_startowe), tu tylko napis w oknie przed zapisem. */
+const HASLO_STARTOWE = 'haslo123';
+
+/* Kierowca (albo nowe konto bez roli biura) → biuro/administrator: dawniej okno żądało nowego hasła (krótkie hasło
+   kierowcy nie może strzec kartoteki floty). Teraz konto dostaje hasło startowe i osoba ustawia własne (G1). */
+function awansDoBiura(u, rola) {
+  return !!u && u.rola === 'kierowca' && rola !== 'kierowca';
+}
+
+/* G1: po założeniu konta — jasno, czym osoba zaloguje się pierwszy raz (właściciel 9.12). */
+function oknoPierwszegoLogowania(login, haslo) {
+  okno({
+    tytul: 'Konto założone',
+    tresc: `<p class="wstega ok">Pierwsze logowanie: <b>${escHtml(login)}</b> + hasło startowe
+        <b>${escHtml(haslo)}</b> — osoba od razu ustawi własne hasło.</p>`,
+    przyciski: [{ napis: 'Zamknij', klik: z => z() }],
   });
 }
 
