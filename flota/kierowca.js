@@ -213,6 +213,14 @@ EKRANY.przeglad = {
 
     const czeka = przegladCzeka(await przegladyWTelefonie([p]), p.id, okres);
 
+    // E3 (decyzja 8.12): przegląd oddany i czekający na biuro — podsumowanie zamiast całego formularza
+    // („jest w biurze” na sześciu kafelkach i „Wyślij przegląd” mówiły kierowcy, że ma coś jeszcze zrobić).
+    // „Doślij zdjęcie” otwiera dotychczasowy formularz (param.dosylka); wysyłka i kolejka bez zmian.
+    if (pr.status === 'wykonany' && !czeka && !szkic && !(param && param.dosylka)) {
+      await podsumowanieOddanego(pole, p, auta, pr, okres);
+      return;
+    }
+
     pole.innerHTML = `
       ${czeka ? `<div class="wstega uwaga">Przegląd za ${escHtml(miesiacSlownie(okres))}
         czeka na wysłanie na tym urządzeniu — wyślę go sam, gdy wróci zasięg.
@@ -304,6 +312,43 @@ EKRANY.przeglad = {
     pole.querySelector('#pg-wyslij').onclick = () => wyslijProtokol(p, okres, komplet, pole);
   },
 };
+
+/* E3: „Przegląd za grudzień 2026 oddany 07.12 — czeka na biuro” + miniatury zdjęć, które biuro ma (ten sam
+   GET /api/przeglady/<id> i ta sama galeria co „Moje wcześniejsze przeglądy”) + jeden przycisk „Doślij zdjęcie”.
+   Bez zasięgu miniatur nie ma — zostaje zdanie i przycisk. */
+async function podsumowanieOddanego(pole, p, auta, pr, okres) {
+  if (stan._pilnowanieSzkicu) { stan._pilnowanieSzkicu.rozlacz(); stan._pilnowanieSzkicu = null; }
+  const g = pr.id ? await API.get('/api/przeglady/' + pr.id).catch(() => null) : null;
+  const token = g && (g.zdjecia || []).length ? await TokenZdjec.daj().catch(() => null) : null;
+  pole.innerHTML = `
+    <div class="wstega ok" id="pg-oddany">Przegląd za ${escHtml(miesiacSlownie(okres))} oddany${
+      pr.wykonano_o ? ' ' + escHtml(polskaData(pr.wykonano_o)) : ''} — czeka na biuro.</div>
+    <div class="karta">
+      ${auta.length > 1 ? `<label class="pole">Auto
+        <select id="pg-pojazd">${auta.map(a => `<option value="${a.id}"${
+          a.id === p.id ? ' selected' : ''}>${escHtml(a.rejestracja)}</option>`).join('')}
+        </select></label>`
+      : `<h2 class="rejestracja" style="margin:0 0 8px;font-size:24px">${escHtml(p.rejestracja)}</h2>`}
+      ${pr.przebieg != null ? `<p style="margin:0"><b>Licznik:</b> ${escHtml(kilometry(pr.przebieg))}</p>` : ''}
+      ${g ? galeriaKadrow(g.zdjecia || [], token)
+        : `<p class="slaby">Zdjęć w biurze: ${escHtml(String(pr.zdjec || 0))}.</p>`}
+    </div>
+    <div class="przyciski rozstaw">
+      <button id="pg-usterka">Zgłoś usterkę</button>
+      <button class="glowny duzy" id="pg-dosylka">${ikonka('aparat')}Doślij zdjęcie</button>
+    </div>
+    <p style="text-align:center;margin:14px 0 0">
+      <button class="tekstowy" id="pg-historia">Moje wcześniejsze przeglądy</button></p>`;
+  pole.querySelectorAll('[data-podglad]').forEach(b => {
+    b.onclick = () => Zdjecia.podglad(b.dataset.podglad, b.dataset.opis);
+  });
+  if (auta.length > 1) {
+    pole.querySelector('#pg-pojazd').onchange = e => pokazEkran('przeglad', { pojazd: Number(e.target.value) });
+  }
+  pole.querySelector('#pg-dosylka').onclick = () => pokazEkran('przeglad', { pojazd: p.id, dosylka: true });
+  pole.querySelector('#pg-usterka').onclick = () => oknoZgloszeniaUsterki(p);
+  pole.querySelector('#pg-historia').onclick = () => pokazEkran('przeglady');
+}
 
 async function wyslijProtokol(p, okres, komplet, pole) {
   // Kadry z serwera liczą się jak zrobione: po odrzuceniu dawniej trzeba było

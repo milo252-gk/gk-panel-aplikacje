@@ -206,6 +206,7 @@ EKRANY.pulpit = {
     pole.querySelectorAll('[data-kafel]').forEach(b => {
       b.onclick = () => otworzKafelPulpitu(b.dataset.kafel, pole);
     });
+    pole.querySelectorAll('[data-do-floty]').forEach(b => { b.onclick = () => pokazEkran('pojazdy'); });   // E2
     MiaryFloty.dolaczDoKafli(pole.querySelector('.gk-kafelki'));     // P13: „i” (jak liczymy) przy każdym kafelku
     podepnijWstegiAlarmow(pole);
     const doInstrukcji = pole.querySelector('#p-do-instrukcji');
@@ -324,21 +325,33 @@ function listaZaleglych(zalegle) {
     return `<div class="pusto"><span class="duza-ikona">${GKIkony.html('ok-kolo', 38)}</span>
             Wszystkie przeglądy za ten miesiąc są już oddane.</div>`;
   }
-  return zalegle.map(z => `
+  // E2 (decyzja 8.12): auta bez kierowcy to nie zaległość kierowcy — nikt nie odda za nie przeglądu, dopóki
+  // biuro nie przypisze kierowcy. Jeden wiersz „N aut bez kierowcy — przypisz kierowcę” (klik → Flota),
+  // zaległości kierowców osobno nad nim. Liczba kafelka „Zaległe przeglądy” liczy dalej serwer — bez zmian.
+  const bez = zalegle.filter(z => !z.kierowca_imie);
+  const zKierowca = zalegle.filter(z => z.kierowca_imie);
+  const wierszBez = bez.length ? `
+    <button class="pozycja s-zalegly" data-do-floty>
+      <span class="numer">${bez.length}</span>
+      <span class="srodek">
+        <span class="nazwa">${bez.length} ${odmiana(bez.length, 'auto', 'auta', 'aut')} bez kierowcy — przypisz kierowcę</span>
+        <span class="adres">${bez.map(z => escHtml(z.rejestracja || '')).join(', ')}</span>
+      </span>
+    </button>` : '';
+  return zKierowca.map(z => `
     <button class="pozycja s-${escHtml(z.status === 'brak' ? 'zalegly' : z.status)}"
             data-pojazd="${z.pojazd}">
       <span class="numer">${escHtml(z.rejestracja || '')}</span>
       <span class="srodek">
         <span class="nazwa">${escHtml([z.marka, z.model].filter(Boolean).join(' ') || 'bez opisu')}</span>
-        <span class="adres">${z.kierowca_imie
-          ? escHtml(z.kierowca_imie) : 'brak — auto nie jest nikomu przypisane'}</span>
+        <span class="adres">${escHtml(z.kierowca_imie)}</span>
         ${z.powod ? `<span class="dopisek">Odrzucony: ${escHtml(z.powod)}</span>` : ''}
       </span>
       <span class="prawo">
         <span class="plakietka p-${escHtml(z.status === 'brak' ? 'zalegly' : z.status)}">${
           escHtml(z.status === 'brak' ? 'nie oddany' : (OPIS_STATUSU[z.status] || z.status))}</span>
       </span>
-    </button>`).join('');
+    </button>`).join('') + wierszBez;
 }
 
 function listaUsterekPulpitu(usterki) {
@@ -374,15 +387,15 @@ EKRANY.pojazdy = {
 
     pole.innerHTML = `
       <div class="pasek-narzedzi">
-        ${biuro ? `<label>Rodzaj<select id="p-rodzaj">
-          <option value="">wszystkie</option>
+        ${biuro ? `<div class="pasek-filtry"><label>Rodzaj<select id="p-rodzaj">
+          <option value="">Wszystkie</option>
           ${RODZAJE_POJAZDU.map(r => `<option value="${r}"${f.rodzaj === r ? ' selected' : ''}>${
             escHtml(NAZWY_RODZAJU[r])}</option>`).join('')}
         </select></label>
         <label class="male"><input type="checkbox" id="p-wszystkie"${
-          f.wszystkie ? ' checked' : ''}> pokaż wycofane</label>
-        ${polaSortowania(f.sortuj, OPCJE_SORTOWANIA_FLOTY)}
-        <button class="glowny" id="p-nowy">+ Dodaj auto</button>` : ''}
+          f.wszystkie ? ' checked' : ''}> Pokaż wycofane</label>
+        ${polaSortowania(f.sortuj, OPCJE_SORTOWANIA_FLOTY)}</div>
+        <button class="glowny pasek-dodaj" id="p-nowy">+ Dodaj auto</button>` : ''}
       </div>
       ${lista.length ? tabelaFloty(lista, biuro) : `<div class="pusto">
         <span class="duza-ikona">${GKIkony.html('pojazd', 38)}</span>
@@ -798,6 +811,9 @@ EKRANY.pojazd = {
       pole.querySelectorAll('[data-do-terminow]').forEach(b => {
         b.onclick = () => pokazEkran('terminy', { pojazd: p.id, rodzaj: b.dataset.doTerminow });
       });
+      pole.querySelectorAll('[data-dodaj-termin]').forEach(b => {
+        b.onclick = () => oknoTerminu(null, p, b.dataset.dodajTermin);
+      });
     }
     pole.querySelectorAll('[data-protokol]').forEach(b => {
       b.onclick = () => pokazEkran('protokol', { id: Number(b.dataset.protokol) });
@@ -813,10 +829,11 @@ EKRANY.pojazd = {
 function terminyPojazdu(t, biuro) {
   const lista = (t && t.lista) || [];
   const brakuje = ['badanie', 'oc'].filter(r => !lista.some(w => w.rodzaj === r));
+  // D7 (decyzja 8.12): zamiast zdania z instrukcją trzech kliknięć — przycisk, który otwiera to samo okno
+  // „Nowy termin” (oknoTerminu) z wybranym autem i rodzajem. Wpis i tak żyje w Terminach.
   const podpowiedz = biuro && brakuje.length
-    ? `<p class="slaby male">${brakuje.length === 2 ? 'Badania technicznego i OC'
-        : (brakuje[0] === 'badanie' ? 'Badania technicznego' : 'OC')} jeszcze nie wpisano —
-        dopisuje się je w <b>Terminach</b> („Otwórz w Terminach” → „+ Dodaj termin”).</p>` : '';
+    ? `<div class="przyciski">${brakuje.map(r => `<button data-dodaj-termin="${r}">+ Dodaj ${
+        r === 'oc' ? 'OC' : 'badanie'}</button>`).join('')}</div>` : '';
   if (!lista.length) return '<p class="slaby">Nie wpisano żadnej pilnowanej daty.</p>' + podpowiedz;
   return lista.map(w => `
     <div class="brak">
@@ -1069,8 +1086,9 @@ EKRANY.terminy = {
         <button class="tekstowy" id="t-cala-flota">Pokaż całą flotę</button>
         ${auto ? `<button class="tekstowy" id="t-karta">Karta auta</button>` : ''}</div>` : ''}
       <div class="pasek-narzedzi">
+        <div class="pasek-filtry">
         <div class="chipy">
-          <button class="chip${f.rodzaj === '' ? ' wybrany' : ''}" data-rodzaj="">wszystkie</button>
+          <button class="chip${f.rodzaj === '' ? ' wybrany' : ''}" data-rodzaj="">Wszystkie</button>
           ${chipy.map(kod => `<button class="chip${f.rodzaj === kod ? ' wybrany' : ''}"
             data-rodzaj="${escHtml(kod)}">${escHtml(rodzaje[kod] || kod)}</button>`).join('')}
         </div>
@@ -1081,7 +1099,8 @@ EKRANY.terminy = {
                   data-widok="kalendarz">Kalendarz</button>
         </div>
         ${polaSortowania(f.sortuj, OPCJE_SORTOWANIA_TERMINOW)}
-        <button class="glowny" id="t-nowy">+ Dodaj termin</button>
+        </div>
+        <button class="glowny pasek-dodaj" id="t-nowy">+ Dodaj termin</button>
       </div>
       <h3>${escHtml(nazwaWidoku)} <span class="slaby male">— ${lista.length}
         ${odmiana(lista.length, 'pozycja', 'pozycje', 'pozycji')}</span></h3>
@@ -1163,7 +1182,7 @@ function listaTerminow(lista) {
             .filter(Boolean).map(escHtml).join(' · ')}</span>` : ''}
         ${t.uwagi ? `<span class="dopisek">${escHtml(t.uwagi)}</span>` : ''}
       </span>
-      <span class="prawo">
+      <span class="prawo prawo-rzad">
         <span class="plakietka p-${escHtml(t.stan)}">${escHtml(opisTerminu(t.dni))}</span>
         ${t.id ? `<span class="uchwyty"><button data-popraw="${t.id}">Popraw</button>
           <button data-odnow="${t.id}">Załatwione</button></span>`
@@ -1312,7 +1331,7 @@ function poOdnowieniu(sciezka, lista, id, dane, cyklDomyslny) {
    (eksport floty), a numer polisy także jako numer dokumentu wpisu; pole
    podpowiada numer z karty, gdy wpis go jeszcze nie ma, żeby zapis okna
    niczego nie skasował.                                                     */
-async function oknoTerminu(termin, pojazd) {
+async function oknoTerminu(termin, pojazd, rodzajNowy) {
   const rodzaje = (stan.ustawienia && stan.ustawienia.rodzaje_terminow) || {};
   const pojazdy = pojazd ? [pojazd]
     : (await sprobuj(() => API.get('/api/pojazdy')) || []);
@@ -1348,6 +1367,7 @@ async function oknoTerminu(termin, pojazd) {
     poOtwarciu: (tresc) => {
       if (pojazdStaly) tresc.querySelector('#t-pojazd').value = String(pojazdStaly);
       if (termin && termin.rodzaj) tresc.querySelector('#t-rodzaj-nowy').value = termin.rodzaj;
+      else if (rodzajNowy) tresc.querySelector('#t-rodzaj-nowy').value = rodzajNowy;   // „+ Dodaj OC” z karty auta (D7)
       const wybor = tresc.querySelector('#t-rodzaj-nowy');
       const auto = tresc.querySelector('#t-pojazd');
       const dopasuj = () => {

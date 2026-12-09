@@ -123,22 +123,22 @@ EKRANY.konta = {
         Program nie pozwoli go wyłączyć ani zdegradować — inaczej firma zostałaby
         bez dostępu do Ustawień i kont.</div>` : ''}
 
-      <div class="karta scisla"><div class="tabela-przewijana"><table>
+      <div class="karta scisla"><div class="tabela-przewijana"><table class="tabela-osob">
         <thead><tr><th>Kto</th><th>Login</th><th>Rola</th><th>Auta</th>
           <th>Ostatnio</th><th></th></tr></thead>
         <tbody>${konta.map(u => `
           <tr${u.aktywny ? '' : ' class="slaby"'}>
-            <td><b>${escHtml(u.imie)}</b>${u.aktywny ? ''
+            <td class="kol-kto"><b>${escHtml(u.imie)}</b>${u.aktywny ? ''
               : ' <span class="plakietka">wyłączone</span>'}${u.zrodlo === 'trasex'
               ? ' <span class="plakietka p-wykonany">z Panelu Zarządczego SP</span>' : ''}${u.zrodlo === 'gk'
               ? ' <span class="plakietka p-zatwierdzony">z Panelu</span>' : ''}
               ${u.telefon ? `<br><span class="slaby male">${escHtml(u.telefon)}</span>` : ''}</td>
-            <td>${escHtml(u.login)}</td>
-            <td><span class="plakietka">${escHtml(etykietaRoli(u))}</span></td>
-            <td>${u.pojazdy ? escHtml(u.pojazdy) : '<span class="slaby">—</span>'}</td>
-            <td>${u.ostatnio ? escHtml(polskaData(u.ostatnio))
+            <td class="kol-login">${escHtml(u.login)}</td>
+            <td class="kol-rola"><span class="plakietka">${escHtml(etykietaRoli(u))}</span></td>
+            <td class="kol-auta">${u.pojazdy ? escHtml(u.pojazdy) : '<span class="slaby">—</span>'}</td>
+            <td class="kol-ostatnio">${u.ostatnio ? escHtml(polskaData(u.ostatnio))
               : '<span class="slaby">nigdy</span>'}</td>
-            <td><button data-konto="${u.id}">${tylkoDoOdczytu(u) && !zmianaPrzezPanel(u)
+            <td class="kol-akcja"><button data-konto="${u.id}">${tylkoDoOdczytu(u) && !zmianaPrzezPanel(u)
               ? 'Pokaż' : (ikonka('edytuj') + 'Zmień')}</button></td>
           </tr>`).join('')}
         </tbody></table></div></div>`;
@@ -183,18 +183,18 @@ EKRANY.kierowcy = {
           'czynnych kierowców')}</span>
       </div>
       ${rysujBlokady(blokady)}
-      <div class="karta scisla"><div class="tabela-przewijana"><table>
+      <div class="karta scisla"><div class="tabela-przewijana"><table class="tabela-osob">
         <thead><tr><th>Kto</th><th>Login</th><th>Auta</th><th>Ostatnio</th><th></th></tr></thead>
         <tbody>${konta.length ? konta.map(u => `
           <tr${u.aktywny ? '' : ' class="slaby"'}>
-            <td><b>${escHtml(u.imie)}</b>${u.aktywny ? '' : ' <span class="plakietka">wyłączone</span>'}${u.zrodlo
+            <td class="kol-kto"><b>${escHtml(u.imie)}</b>${u.aktywny ? '' : ' <span class="plakietka">wyłączone</span>'}${u.zrodlo
               === 'trasex' ? ' <span class="plakietka p-wykonany">z Panelu Zarządczego SP</span>' : ''}${u.zrodlo === 'gk'
               ? ' <span class="plakietka p-zatwierdzony">z Panelu</span>' : ''}
               ${u.telefon ? `<br><span class="slaby male">${escHtml(u.telefon)}</span>` : ''}</td>
-            <td>${escHtml(u.login)}</td>
-            <td>${u.pojazdy ? escHtml(u.pojazdy) : '<span class="slaby">—</span>'}</td>
-            <td>${u.ostatnio ? escHtml(polskaData(u.ostatnio)) : '<span class="slaby">nigdy</span>'}</td>
-            <td><button data-kierowca="${u.id}">${u.mozna_zmienic ? (ikonka('edytuj') + 'Zmień') : 'Pokaż'}</button></td>
+            <td class="kol-login">${escHtml(u.login)}</td>
+            <td class="kol-auta">${u.pojazdy ? escHtml(u.pojazdy) : '<span class="slaby">—</span>'}</td>
+            <td class="kol-ostatnio">${u.ostatnio ? escHtml(polskaData(u.ostatnio)) : '<span class="slaby">nigdy</span>'}</td>
+            <td class="kol-akcja"><button data-kierowca="${u.id}">${u.mozna_zmienic ? (ikonka('edytuj') + 'Zmień') : 'Pokaż'}</button></td>
           </tr>`).join('') : '<tr><td colspan="5" class="slaby">Nie ma jeszcze kont kierowców.</td></tr>'}
         </tbody></table></div></div>`;
     const nowy = pole.querySelector('#kk-nowy');

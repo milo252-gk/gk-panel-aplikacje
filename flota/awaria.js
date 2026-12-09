@@ -74,13 +74,8 @@ function rysujAwarie(pole, lista, biuro) {
         oknoPunktuAwarii(lista.find(p => p.id === Number(b.dataset.edytuj)));
       };
     });
-    pole.querySelectorAll('[data-skasuj]').forEach(b => {
-      b.onclick = (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        skasujPunktAwarii(lista.find(p => p.id === Number(b.dataset.skasuj)));
-      };
-    });
+    // E4 (decyzja 8.12): „Usuń punkt” jest w oknie „Zmień” (oknoPunktuAwarii), nie przy każdym punkcie —
+    // 16 przycisków na ekranie i „Usuń” tuż pod „Zmień”; usuwa się raz na rok, dalej z pytaniem „na pewno?”.
   }
 }
 
@@ -93,8 +88,7 @@ function punktAwarii(p, biuro) {
         ${pusty ? '<span class="plakietka p-zalegly">puste</span>' : ''}
         ${p.aktywna ? '' : '<span class="plakietka">ukryty</span>'}
         ${biuro ? `<span class="uchwyty">
-          <button data-edytuj="${p.id}">${ikonka('edytuj')}Zmień</button>
-          <button data-skasuj="${p.id}">Usuń</button></span>` : ''}
+          <button data-edytuj="${p.id}">${ikonka('edytuj')}Zmień</button></span>` : ''}
       </summary>
       <div class="zwijana-tresc">
         ${(p.tresc || '').trim()
@@ -155,6 +149,10 @@ function oknoPunktuAwarii(p) {
         !p || p.aktywna ? ' checked' : ''}> pokazuj kierowcom</label>`,
     poOtwarciu: (tresc) => tresc.querySelector('#aw-tytul').focus(),
     przyciski: [
+      ...(nowy ? [] : [{ napis: 'Usuń punkt', klasa: 'niszczacy', klik: async (zamknij) => {
+        zamknij();                    // pytanie „na pewno?” otwiera własne okno
+        await skasujPunktAwarii(p);
+      } }]),
       { napis: 'Anuluj', klik: z => z() },
       { napis: 'Zapisz', klasa: 'glowny', klik: async (zamknij) => {
         const we = id => document.getElementById(id);

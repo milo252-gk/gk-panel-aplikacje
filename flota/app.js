@@ -6,7 +6,7 @@
    API, sprobuj). Pliki ekranow nic wlasnego w tych sprawach nie robia.
    Instrukcja "jak dodac ekran" stoi na samym koncu pliku.                   */
 
-const WERSJA_SKRYPTU = 'flotex-4f80b11ab09e';   // stempluje zbuduj.py
+const WERSJA_SKRYPTU = 'flotex-ce37cb7b0c35';   // stempluje zbuduj.py
 
 /* localStorage tylko przez te trzy funkcje.
 
@@ -314,6 +314,7 @@ function odswiezBanerDzwieku() {
     for (const zd of ['pointerup', 'keyup']) document.addEventListener(zd, () => setTimeout(odswiezBanerDzwieku, 200), { passive: true });
     if (!zegarDzwonka) zegarDzwonka = setInterval(odswiezBanerDzwieku, 2000);
   }
+  odswiezDopisekDzwieku();               // D6: zdanie w Moim koncie znika razem z „czeka” dzwonka
   const g = window.GKDzwieki;
   const powod = !Dzwiek.wlaczony() ? 'wylaczony' : (g && typeof g.gotowy === 'function' && !g.gotowy() ? 'czeka' : '');
   const stanD = powod ? 'cicho' : 'dzwoni';
@@ -376,6 +377,12 @@ const OPIS_WAGI = { drobna: 'drobna', powazna: 'poważna', unieruchamiajaca: 'un
 const OPIS_ZRODLA = { telefon: 'telefon', biuro: 'biuro', przeglad: 'przegląd', trasex: 'Panel Zarządczy SP' };
 function opisKodu(mapa, kod) {
   return mapa[kod] || String(kod == null ? '' : kod).replace(/_/g, ' ');
+}
+/* B2 (decyzja 8.12): chipy i pierwsze pozycje filtrów z wielkiej litery („Wszystkie”, „Do zatwierdzenia”),
+   jak w GK Trasy i Panelu; plakietki na wierszach zostają małą literą (te same słowa z OPIS_*). */
+function zWielkiej(tekst) {
+  const s = String(tekst == null ? '' : tekst);
+  return s ? s.charAt(0).toLocaleUpperCase('pl') + s.slice(1) : s;
 }
 
 function polskaData(iso) {
@@ -2854,11 +2861,30 @@ function oknoKonta() {
    i „Sprawdź dźwięki” — info → pilne → awaria, żeby człowiek usłyszał, czym
    różni się zwykła wiadomość od pilnej, zanim zadzwoni naprawdę. */
 function poleDzwieku() {
+  // D6 (decyzja 8.12, jak w GK Trasy — T-56): dopóki dźwięk naprawdę czeka na pierwszy gest, pod przełącznikiem stoi
+  // jedno zdanie wyjaśnienia; znika samo (odswiezDopisekDzwieku przy dzwonku w nagłówku).
+  const dotyk = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
   return `<p class="konto-drobne">Przy otwartej aplikacji nowe powiadomienie daje dźwięk — w tym urządzeniu.</p>
     <div class="przyciski-konta">
       <button type="button" id="btn-dzwiek" aria-pressed="${Dzwiek.wlaczony()}">${napisDzwieku()}</button>
+      <p class="konto-uwaga" id="dzwiek-czeka"${stan.uz && dzwiekCzekaNaGest() ? '' : ' hidden'}>${
+        dotyk ? 'Dźwięk ruszy po pierwszym dotknięciu ekranu.' : 'Dźwięk ruszy po pierwszym kliknięciu.'}</p>
       <button type="button" id="btn-sprawdz-dzwieki">${ikonka('glos')}Sprawdź dźwięki</button>
     </div>`;
+}
+function odswiezDopisekDzwieku() {
+  const dopisek = document.getElementById('dzwiek-czeka');
+  if (dopisek) dopisek.hidden = !(stan.uz && dzwiekCzekaNaGest());
+}
+/* D6 (decyzja właściciela 8.12, ten sam zapis w GK Trasy): zdanie „Dźwięk ruszy po pierwszym dotknięciu” tylko wtedy, gdy dźwięk
+   NAPRAWDĘ czeka na gest — strona nie dostała jeszcze żadnego dotknięcia ani kliknięcia (navigator.userActivation). Po pierwszym
+   geście przeglądarka wpuszcza dźwięk sama (AudioContext.resume() kończy się chwilę później), a zdanie stałoby pod „Dźwięk
+   powiadomień: włączony”, choć dźwięk już działa. Przeglądarka bez userActivation — sam stan AudioContext. */
+function dzwiekCzekaNaGest() {
+  const g = window.GKDzwieki;
+  if (!Dzwiek.wlaczony() || !g || typeof g.gotowy !== 'function' || g.gotowy()) return false;
+  const aktywacja = typeof navigator !== 'undefined' ? navigator.userActivation : null;
+  return !(aktywacja && aktywacja.hasBeenActive);
 }
 function napisZapisuBezPolaczenia() {
   return ikonka('zapisz') + (kolejkowanieBiuraWlaczone() ? 'Zapisy bez połączenia: włączone' : 'Zapisy bez połączenia: wyłączone');

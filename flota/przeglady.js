@@ -36,7 +36,7 @@ function adresZdjecia(plik, token) {
 
 const OPIS_STATUSU = {
   oczekuje: 'czeka na kierowcę',
-  wykonany: 'do sprawdzenia',
+  wykonany: 'do zatwierdzenia',   // B1 (8.12): jedna nazwa z kafelkiem „Do zatwierdzenia” i przyciskiem „Zatwierdź”; kod w bazie bez zmian
   zatwierdzony: 'zatwierdzony',
   odrzucony: 'zwrócony',
   zalegly: 'zaległy',
@@ -90,13 +90,13 @@ EKRANY.przeglady = {
       ${biuro ? `<div class="pasek-narzedzi">
         <div class="chipy">
           ${stany.map(s => `<button class="chip${f.status === s ? ' wybrany' : ''}"
-            data-status="${s}">${s ? escHtml(OPIS_STATUSU[s] || s) : 'wszystkie'}</button>`).join('')}
+            data-status="${s}">${s ? escHtml(zWielkiej(OPIS_STATUSU[s] || s)) : 'Wszystkie'}</button>`).join('')}
         </div>
         <label>Miesiąc<select id="pr-okres">${opcjeMiesiecy(f.okres)}</select></label>
         ${polaSortowania(f.sortuj)}
         <button id="pr-zaloz"${stanMiesiaca && !stanMiesiaca.razem && f.okres ? ' class="glowny"' : ''}>Załóż przeglądy na ten miesiąc</button>
       </div>` : ''}
-      ${zInnych ? `<div class="wstega uwaga">Z innych miesięcy na sprawdzenie czeka jeszcze
+      ${zInnych ? `<div class="wstega uwaga">Z innych miesięcy na zatwierdzenie czeka jeszcze
         ${zInnych} ${odmiana(zInnych, 'przegląd', 'przeglądy', 'przeglądów')}.
         <button class="tekstowy" id="pr-wszystkie">Pokaż wszystkie miesiące</button></div>` : ''}
       ${lista.length ? lista.map(g => pozycjaProtokolu(g, biuro)).join('') : `
@@ -127,17 +127,17 @@ EKRANY.przeglady = {
    udało się sprawdzić — wtedy mówimy tylko to, co wiemy na pewno).            */
 function opisPustejKolejki(f, stanMiesiaca) {
   const miesiac = f.okres ? miesiacSlownie(f.okres) : '';
-  if (!stanMiesiaca) return 'Nic nie czeka na sprawdzenie.';
+  if (!stanMiesiaca) return 'Nic nie czeka na zatwierdzenie.';
   if (!stanMiesiaca.razem) {
     return f.okres
       ? `Przeglądy za ${escHtml(miesiac)} nie są jeszcze założone — użyj „Załóż przeglądy na ten miesiąc” u góry.`
       : 'Nie ma jeszcze żadnych przeglądów.';
   }
   if (stanMiesiaca.czeka) {
-    return `Nic nie czeka na sprawdzenie, ale są przeglądy nieoddane: ${stanMiesiaca.czeka}
+    return `Nic nie czeka na zatwierdzenie, ale są przeglądy nieoddane: ${stanMiesiaca.czeka}
       (czekają na kierowców, zwrócone albo zaległe). Zobaczysz je w filtrach powyżej.`;
   }
-  return `Nic nie czeka na sprawdzenie. Wszystkie przeglądy${miesiac ? ' za ' + escHtml(miesiac) : ''} są rozpatrzone.`;
+  return `Nic nie czeka na zatwierdzenie. Wszystkie przeglądy${miesiac ? ' za ' + escHtml(miesiac) : ''} są rozpatrzone.`;
 }
 
 /* Bieżący miesiąc „RRRR-MM” w czasie telefonu/komputera (nie UTC — inaczej
@@ -170,7 +170,7 @@ function opcjeMiesiecy(wybrany, teraz = new Date()) {
     okresy.push(okresDzis(new Date(teraz.getFullYear(), teraz.getMonth() - i, 1)));
   }
   if (wybrany && !okresy.includes(wybrany)) okresy.push(wybrany);
-  return `<option value=""${wybrany ? '' : ' selected'}>wszystkie miesiące</option>`
+  return `<option value=""${wybrany ? '' : ' selected'}>Wszystkie miesiące</option>`
     + okresy.map(o => `<option value="${escHtml(o)}"${o === wybrany ? ' selected' : ''}>${
       escHtml(miesiacSlownie(o))}</option>`).join('');
 }
@@ -561,7 +561,7 @@ EKRANY.usterki = {
       <div class="pasek-narzedzi">
         <div class="chipy">
           ${stany.map(s => `<button class="chip${f.status === s ? ' wybrany' : ''}"
-            data-status="${s}">${s ? escHtml(opisKodu(OPIS_USTERKI, s)) : 'wszystkie'}</button>`).join('')}
+            data-status="${s}">${s ? escHtml(zWielkiej(opisKodu(OPIS_USTERKI, s))) : 'Wszystkie'}</button>`).join('')}
         </div>
         ${polaSortowania(f.sortuj)}
         ${przyciskCzyszczenia()}

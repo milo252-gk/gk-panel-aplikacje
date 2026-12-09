@@ -29,7 +29,7 @@ EKRANY.ustawienia = {
     const wlaczona = String(u.poczta_wlaczona) === '1';
 
     pole.innerHTML = `
-      ${wstegiAlarmow(u.alarmy_systemu)}
+      ${wstegiAlarmow(u.alarmy_systemu, true)}
 
       <div class="karta">
         <h3>Firma</h3>
@@ -805,11 +805,12 @@ async function pobierzZestawienie(nazwa) {
 /* Alarmy programu (kopia, adres na Pages, tunel, miejsce na dysku) —
    te same wstęgi na pulpicie administratora i na górze Ustawień. Serwer liczy
    je sam (alarmy_systemu) i wysyła też push do biura, raz na 6 godzin.       */
-function wstegiAlarmow(alarmy) {
+function wstegiAlarmow(alarmy, wUstawieniach) {
   return (alarmy || []).map(a => {
     // Sekcje techniczne leżą od etapu 2 w zwiniętej karcie „Zaawansowane” —
     // bez tego przycisku administrator szukałby kopii czy tunelu po omacku.
-    const sekcja = jestAdministratorem() ? SEKCJE_ALARMOW[a.kod] : '';
+    // D1 (decyzja 8.12): w samych Ustawieniach odnośnik „Pokaż w Ustawieniach” prowadził do miejsca, w którym już jesteśmy — tam go nie ma.
+    const sekcja = jestAdministratorem() && !wUstawieniach ? SEKCJE_ALARMOW[a.kod] : '';
     return `<div class="wstega ${a.push ? 'blad' : 'uwaga'}">
     <b>${escHtml(a.tytul || '')}</b> — ${escHtml(a.tekst || '')}${sekcja
       ? ` <button class="tekstowy" data-do-sekcji="${escHtml(sekcja)}">Pokaż w Ustawieniach</button>` : ''}</div>`;

@@ -17,7 +17,7 @@
 
 :root{
   color-scheme:light;
-  --wersja-arkusza:'flotex-4f80b11ab09e';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
+  --wersja-arkusza:'flotex-ce37cb7b0c35';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
 
   /* ---- A) BARWY MARKI -------------------------------------------------
      Wzięte wprost z firmowych znaków — próbkowane z plików logo, nie dobrane
@@ -44,6 +44,9 @@
      motywach. Rozjaśnienia liczą się więc od bieli zawsze tak samo.        */
   --menu-hover:rgba(255,255,255,.08); --menu-wybrany:rgba(255,255,255,.16);
   --menu-kreska:rgba(255,255,255,.14);
+  /* Szewrony rozwijania jako maski CSS — rysunki 1:1 z gk-ikony.js (szewron-prawo, szewron-dol), jak w GK Trasy i kj.css (A3, 8.12). */
+  --szew-prawo:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 18l6-6-6-6'/%3E%3C/svg%3E");
+  --szew-dol:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
 
   /* ---- B) POWIERZCHNIE, od najniższej do najwyższej -------------------- */
   --tlo:#f5f5f6; --karta:#ffffff; --tlo-podniesione:#ffffff;
@@ -87,6 +90,13 @@
   --cien-mocny:0 18px 50px rgba(0,0,0,.28);   /* karta logowania, toast, podgląd */
   --obrys-gorny:0 0 0 0 transparent;
 
+  /* A2 (decyzja właściciela 8.12): skala R-3 (STYL-GK §1a) jak w Panelu, hali i GK Trasy — te same nazwy co w hala.css.
+     Pismo 7 wielkości, odstępy 5 stopni (siatka 4), zaokrąglenia 6 / 8 / 12 / pełne. Wartości w arkuszu stoją w px na tej
+     skali (testy porównują reguły z Trasami po wartościach). Poza skalą zostają celowo: ikony, wartości dotyku, wysokości
+     pasków, kreski 1–3 px, wydruk, blok reakcji, GK-KAFELKI i trzy bloki IDENTYCZNE z GK Trasy (logowanie, menu, „Moje konto”). */
+  --pismo-12:12px; --pismo-13:13px; --pismo-14:14px; --pismo-16:16px; --pismo-18:18px; --pismo-22:22px; --pismo-28:28px;
+  --odstep-4:4px; --odstep-8:8px; --odstep-12:12px; --odstep-16:16px; --odstep-24:24px;
+  --promien-6:6px; --promien-8:8px; --promien-12:12px; --promien-pelny:999px;
   --promien:12px; --gora-wys:56px; --dol-wys:60px;
   /* D65: wysokość przycisku pod palec — jak --dotyk w hali i GK Trasy: 44 px na
      komputerze, 52 px na telefonie (niżej, max-width:820px). */
@@ -165,22 +175,24 @@
 *{box-sizing:border-box}
 html,body{margin:0; padding:0; height:100%}
 body{
-  font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
   background:var(--tlo); color:var(--tekst);
   -webkit-text-size-adjust:100%; -webkit-tap-highlight-color:transparent;
   overscroll-behavior-y:none;
 }
+/* A2 (decyzja 8.12): skala R-3 jak w GK Trasy — tekst 14 px na komputerze, 16 px na telefonie (było 15 px wszędzie). */
+@media (max-width:820px){ body{font-size:16px} }
 /* Jedyny sposób chowania czegokolwiek w tym programie. style.display gubi
    pierwotny display elementu (flex/grid) i wraca jako 'block'.             */
 .ukryty{display:none !important}
-h1,h2,h3{margin:0 0 10px; line-height:1.25}
-h2{font-size:19px} h3{font-size:16px}
+h1,h2,h3{margin:0 0 8px; line-height:1.25}
+h2{font-size:18px} h3{font-size:16px}
 a{color:var(--akcent-tekst)}
 
 /* ------------------------------------------------------------ formanty */
 input,select,textarea{
-  width:100%; font:inherit; padding:11px 12px; margin-top:5px;
-  border:1px solid var(--ramka-mocna); border-radius:10px;
+  width:100%; font:inherit; padding:12px 12px; margin-top:4px;
+  border:1px solid var(--ramka-mocna); border-radius:8px;
   background:var(--pole-tlo); color:var(--tekst);
 }
 input:focus,select:focus,textarea:focus{outline:2px solid var(--akcent); outline-offset:-1px;
@@ -189,32 +201,32 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--akcent); outline
 button:focus-visible,a:focus-visible,summary:focus-visible,[role="button"]:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--akcent); outline-offset:2px}
 textarea{min-height:76px; resize:vertical}
 label{display:block; font-weight:600; font-size:13px; margin-bottom:12px}
-label.plaska{display:flex; align-items:center; gap:9px; font-weight:500; margin:10px 0}
+label.plaska{display:flex; align-items:center; gap:8px; font-weight:500; margin:8px 0}
 label.plaska input{width:auto; margin:0}
 /* Audyt 7.12: pole wyboru w zwykłym <label class="male"> (Ustawienia: poranne przypomnienia, poczta; Pomoc w drodze: pilna,
    widoczna; konto: aktywne) dostawało szerokość 100% pola tekstowego — kwadracik stał na środku wiersza, a napis pod nim. */
 label.male:has(>input[type=checkbox]){display:flex; align-items:center; gap:8px}
 label.male>input[type=checkbox]{width:18px; height:18px; flex:none; margin-top:0; margin-left:0}
-fieldset{border:1px solid var(--ramka); border-radius:var(--promien); padding:14px; margin:0 0 16px}
-legend{font-weight:700; font-size:13px; padding:0 6px; color:var(--granat-tekst)}
+fieldset{border:1px solid var(--ramka); border-radius:var(--promien); padding:12px; margin:0 0 16px}
+legend{font-weight:700; font-size:13px; padding:0 8px; color:var(--granat-tekst)}
 
 /* Wejście aparatu — input[type=file] z capture="environment". Przeglądarka daje
    za nie mikroskopijny guzik „Wybierz plik" wciśnięty w lewy róg — kierowca
    w rękawicach trafia w niego co trzeci raz. Cała kratka ma być klikalna.  */
-input[type=file]{min-height:52px; padding:13px 12px; border-style:dashed;
+input[type=file]{min-height:52px; padding:12px 12px; border-style:dashed;
                  border-color:var(--ramka-mocna); cursor:pointer}
 input[type=file]::-webkit-file-upload-button{font:inherit; font-weight:600; cursor:pointer;
-  margin-right:10px; padding:8px 12px; border:1px solid var(--ramka-mocna); border-radius:8px;
+  margin-right:8px; padding:8px 12px; border:1px solid var(--ramka-mocna); border-radius:8px;
   background:var(--tlo-neutralne); color:var(--tekst)}
 /* Licznik wpisuje się na placu, patrząc na zegar w aucie i na telefon
    naprzemiennie. Cyfry mają być czytelne bez pochylania się nad ekranem. */
-input.duzy,select.duzy{min-height:56px; font-size:21px; font-weight:700; text-align:center;
+input.duzy,select.duzy{min-height:56px; font-size:22px; font-weight:700; text-align:center;
                        letter-spacing:1px; font-variant-numeric:tabular-nums}
 
 button{
-  font:inherit; font-weight:600; cursor:pointer; border-radius:10px;
+  font:inherit; font-weight:600; cursor:pointer; border-radius:8px;
   border:1px solid var(--ramka-mocna); background:var(--pole-tlo); color:var(--tekst);
-  padding:10px 15px; min-height:var(--dotyk); transition:filter .12s, background .12s;
+  padding:8px 16px; min-height:var(--dotyk); transition:filter .12s, background .12s;
 }
 button:hover{filter:brightness(var(--hover-jasnosc))}
 button:active{transform:translateY(1px)}
@@ -222,13 +234,13 @@ button:disabled{opacity:.5; cursor:not-allowed}
 button.glowny{background:var(--granat); border-color:var(--granat); color:var(--na-marce)}
 button.zielony{background:var(--zielony); border-color:var(--zielony); color:var(--na-barwie)}
 button.czerwony{background:var(--czerwony); border-color:var(--czerwony); color:var(--na-barwie)}
-button.duzy{width:100%; min-height:54px; font-size:16px; margin-top:6px}
-button.maly{min-height:var(--dotyk-maly); padding:5px 10px; font-size:13px; border-radius:8px}
-button.tekstowy{border:0; background:none; color:var(--akcent-tekst); padding:6px 4px; min-height:36px}
-button.ikona-btn{border:0; background:none; font-size:19px; padding:0 10px; line-height:1;
+button.duzy{width:100%; min-height:54px; font-size:16px; margin-top:4px}
+button.maly{min-height:var(--dotyk-maly); padding:4px 8px; font-size:13px; border-radius:8px}
+button.tekstowy{border:0; background:none; color:var(--akcent-tekst); padding:8px 4px; min-height:36px}
+button.ikona-btn{border:0; background:none; font-size:18px; padding:0 8px; line-height:1;
                  min-height:44px; min-width:44px; display:inline-flex; align-items:center;
                  justify-content:center}
-.przyciski{display:flex; gap:9px; flex-wrap:wrap}
+.przyciski{display:flex; gap:8px; flex-wrap:wrap}
 .przyciski.rozstaw{justify-content:space-between}
 
 /* ----------------------------------------------------------- logowanie */
@@ -301,8 +313,8 @@ button.ikona-btn{border:0; background:none; font-size:19px; padding:0 10px; line
 /* ------------------------------------------------------------- firmowe */
 /* Logo na ekranie logowania i w menu. Plik jest przezroczystym PNG-iem
    prosto od firmy — nie odrysowujemy znaku, tylko go pokazujemy. */
-.znak-logo{width:min(230px,62vw); height:auto; display:block; margin:0 auto 6px}
-.menu-logo{width:150px; height:auto; display:block; margin-bottom:14px;
+.znak-logo{width:min(230px,62vw); height:auto; display:block; margin:0 auto 4px}
+.menu-logo{width:150px; height:auto; display:block; margin-bottom:12px;
            /* Znak jest grafitowy, a menu też — na ciemnym tle byłby niewidoczny.
               Filtr robi z niego jednolitą biel (także z pomarańczowej obręczy);
               to świadome, monochromatyczne użycie znaku, a nie przypadek.     */
@@ -317,19 +329,19 @@ button.ikona-btn{border:0; background:none; font-size:19px; padding:0 10px; line
   height:calc(var(--gora-wys) + env(safe-area-inset-top));
 }
 .gora .ikona-btn{color:var(--na-marce)}
-.tytul{font-weight:700; font-size:17px; flex:1; overflow:hidden; text-overflow:ellipsis;
+.tytul{font-weight:700; font-size:16px; flex:1; overflow:hidden; text-overflow:ellipsis;
        white-space:nowrap}
-.gora-prawo{display:flex; align-items:center; gap:6px}
+.gora-prawo{display:flex; align-items:center; gap:4px}
 /* Stałe pole „Szukaj” w nagłówku (jak w Panelu Zarządczym GK i GK Trasy). */
 .gora-szukaj{position:relative; flex:0 1 270px; min-width:0}
-.gora-szukaj input{margin:0; padding:7px 12px; min-height:36px; border-radius:18px; font-size:15px;
+.gora-szukaj input{margin:0; padding:8px 12px; min-height:36px; border-radius:12px; font-size:14px;
                    /* Ramka zawsze widoczna: w ciemnym motywie tło pola (#1A1918) prawie nie różni się
                       od paska (#191817), więc bez ramki pole znikało (zostawał sam napis „Szukaj…”). */
                    border-color:var(--ramka-mocna)}
 .szukaj-wyniki{position:fixed; top:calc(var(--gora-wys) + env(safe-area-inset-top) + 4px); right:12px;
                width:min(480px, calc(100vw - 24px)); max-height:70vh; overflow-y:auto;
                background:var(--karta); color:var(--tekst); border:1px solid var(--ramka-mocna);
-               border-radius:var(--promien); box-shadow:var(--cien-mocny); z-index:1045; padding:6px}
+               border-radius:var(--promien); box-shadow:var(--cien-mocny); z-index:1045; padding:8px}
 .szukaj-wyniki[hidden]{display:none}
 .szukaj-grupa{font-size:12px; font-weight:700; color:var(--tekst-slaby); text-transform:uppercase;
               letter-spacing:.04em; padding:8px 8px 4px}
@@ -339,7 +351,7 @@ button.ikona-btn{border:0; background:none; font-size:19px; padding:0 10px; line
 .szukaj-wynik b{display:block}
 .szukaj-wynik span{display:block; font-size:13px; color:var(--tekst-slaby)}
 .szukaj-wiecej{display:block; width:100%; text-align:left; border:0; background:none; color:var(--akcent-tekst);
-               font:inherit; font-size:13px; font-weight:600; padding:6px 8px; border-radius:8px; cursor:pointer;
+               font:inherit; font-size:13px; font-weight:600; padding:8px 8px; border-radius:8px; cursor:pointer;
                min-height:var(--dotyk, 44px)}
 .szukaj-wiecej:hover,.szukaj-wiecej:focus-visible{background:var(--tlo-neutralne)}
 .szukaj-pusto{padding:12px 8px; color:var(--tekst-slaby)}
@@ -350,7 +362,7 @@ button.ikona-btn{border:0; background:none; font-size:19px; padding:0 10px; line
   .gora-szukaj{display:none}
   .gora{position:relative}
   .gora.szuka .gora-szukaj{display:block; position:absolute; left:0; right:0; top:env(safe-area-inset-top); bottom:0;
-    flex:none; max-width:none; min-width:0; margin:0; padding:6px 56px 6px 12px; background:var(--marka-tlo); z-index:2}
+    flex:none; max-width:none; min-width:0; margin:0; padding:8px 56px 8px 12px; background:var(--marka-tlo); z-index:2}
   .gora.szuka .gora-szukaj input{width:100%; min-height:44px; font-size:16px}
   .gora.szuka #btn-szukaj{position:absolute; right:6px; top:env(safe-area-inset-top); z-index:3; height:var(--gora-wys)}
   .szukaj-wyniki{left:12px; right:12px; width:auto}
@@ -359,7 +371,7 @@ button.ikona-btn{border:0; background:none; font-size:19px; padding:0 10px; line
   .tytul{font-size:16px; line-height:1.15; white-space:normal; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2;
     overflow-wrap:anywhere}
 }
-.stan-sieci-btn{padding:0 6px}
+.stan-sieci-btn{padding:0 8px}
 .stan-sieci{width:11px; height:11px; border-radius:50%; background:var(--stan-ok); flex:none;
             display:block}
 .stan-sieci.offline{background:var(--stan-czeka)}
@@ -376,14 +388,15 @@ button.ikona-btn{border:0; background:none; font-size:19px; padding:0 10px; line
   padding-top:env(safe-area-inset-top);
 }
 .menu.otwarte{transform:none}
-.menu-naglowek{padding:20px 18px 14px; border-bottom:1px solid var(--menu-kreska)}
+.menu-naglowek{padding:20px 16px 12px; border-bottom:1px solid var(--menu-kreska)}
 .menu-imie{font-weight:700; font-size:16px}
 .menu-rola{font-size:12px; opacity:.65; text-transform:uppercase; letter-spacing:.6px}
 .menu button{
   display:flex; align-items:center; gap:12px; width:100%; text-align:left;
-  background:none; border:0; color:var(--na-marce); padding:14px 18px; border-radius:0;
-  font-size:15px; min-height:52px;
+  background:none; border:0; color:var(--na-marce); padding:12px 16px; border-radius:0;
+  font-size:14px; font-weight:600; min-height:52px;
 }
+/* A3 (decyzja 8.12): pozycje menu 14 px / 600, odstęp 12 × 16 — skala R-3 (STYL-GK §1a), jak menu hali. */
 .menu button:hover{background:var(--menu-hover)}
 .menu button.wybrany{background:var(--menu-wybrany); box-shadow:inset 3px 0 0 var(--akcent)}
 .menu .ikona-menu{flex:none; width:22px; text-align:center}
@@ -398,7 +411,7 @@ button.ikona-btn{border:0; background:none; font-size:19px; padding:0 10px; line
 .zaslona{position:fixed; inset:0; background:var(--zaslona); z-index:1050; display:none}
 .zaslona.widoczna{display:block}
 /* 2026-11-23: linia z nazwą roli pod imieniem (jak w GK Trasy); nazwa programu pod nią zostaje jak była. */
-.menu-rola.menu-rola-osoby{font-size:13px; opacity:.85; text-transform:none; letter-spacing:0; margin:1px 0 3px}
+.menu-rola.menu-rola-osoby{font-size:13px; opacity:.85; text-transform:none; letter-spacing:0; margin:1px 0 4px}
 /* Ikony liniowe GKIkony (gk-ikony.js, STYL-GK §8) w menu bocznym: 20 px, currentColor — biel menu; tak samo jak „Wyloguj”. */
 .menu .ikona-menu{display:inline-flex; justify-content:center}
 .menu .ikona-menu svg{display:block}
@@ -408,12 +421,12 @@ button.ikona-btn{border:0; background:none; font-size:19px; padding:0 10px; line
       scrollbar-color:var(--menu-kreska) transparent}
 .menu-stopka{position:sticky; bottom:0; background:var(--marka-tlo)}
 @media (min-width:821px) and (max-height:900px){
-  .menu button{min-height:44px; padding:8px 18px}
-  .menu-naglowek{padding:12px 18px 8px}
+  .menu button{min-height:44px; padding:8px 16px}
+  .menu-naglowek{padding:12px 16px 8px}
   .menu .menu-logo{width:104px; margin-bottom:4px}
 }
 @media (min-width:821px) and (max-height:720px){
-  .menu-naglowek{padding:8px 18px 6px}
+  .menu-naglowek{padding:8px 16px 8px}
   .menu .menu-logo{width:88px; margin-bottom:2px}
   /* 2026-11-24: rola i nazwa programu zostają także w niskim oknie (jak w Panelu Zarządczym GK) — menu przewija się samo. */
 }
@@ -432,9 +445,9 @@ main{padding:16px; max-width:1180px; margin:0 auto;
 .pasek-dolny button{
   flex:1; border:0; border-radius:0; background:none; display:flex; flex-direction:column;
   align-items:center; justify-content:center; gap:2px; font-size:12px; font-weight:600;
-  color:var(--tekst-slaby); padding:6px 2px; min-height:auto;
+  color:var(--tekst-slaby); padding:8px 2px; min-height:auto;
 }
-.pasek-dolny button .i{font-size:20px; line-height:1}
+.pasek-dolny button .i{font-size:18px; line-height:1}
 /* Dolny pasek: ikona liniowa 24 px (GKIkony), kolor jak napis pod nią (currentColor). */
 .pasek-dolny button .i{display:inline-flex}
 .pasek-dolny button .i svg{display:block}
@@ -445,7 +458,7 @@ main{padding:16px; max-width:1180px; margin:0 auto;
 
 /* STYL-GK §1: zaznaczony ekran ma pomarańczową kreskę 3 px u góry dolnego paska (jak w GK Szkolenia i aplikacjach hali). */
 .pasek-dolny button{position:relative}
-.pasek-dolny button.wybrany::before{content:""; position:absolute; top:0; left:28%; right:28%; height:3px; border-radius:0 0 3px 3px; background:var(--pomarancz)}
+.pasek-dolny button.wybrany::before{content:""; position:absolute; top:0; left:28%; right:28%; height:3px; border-radius:0 0 6px 6px; background:var(--pomarancz)}
 /* D6 (2026-11-25): aktywna zakładka wyraźniej niż sama kreska — pogrubiony napis i jasna płytka w tle (kolor marki). */
 .pasek-dolny button.wybrany{font-weight:700; background:color-mix(in srgb, var(--pomarancz) 14%, transparent)}
 
@@ -469,8 +482,8 @@ main{padding:16px; max-width:1180px; margin:0 auto;
 .konto-aplikacje{width:100%; font-weight:700}
 .kody-aplikacji{display:grid; gap:12px}
 .kod-aplikacji{display:grid; grid-template-columns:120px 1fr; gap:12px; align-items:start; margin:0;
-  padding:10px; border:1px solid var(--ramka); border-radius:10px}
-.kod-aplikacji-qr{background:#fff; padding:6px; border-radius:6px; line-height:0}
+  padding:8px; border:1px solid var(--ramka); border-radius:8px}
+.kod-aplikacji-qr{background:#fff; padding:8px; border-radius:6px; line-height:0}
 .kod-aplikacji-qr svg{display:block; width:100%; height:auto}
 .kod-aplikacji-qr.brak{display:grid; place-items:center; aspect-ratio:1; font-size:32px; line-height:1;
   color:var(--tekst-slaby); background:var(--hover-tlo)}
@@ -480,14 +493,14 @@ main{padding:16px; max-width:1180px; margin:0 auto;
 
 /* ---------------------------------------------------------------- karty */
 .karta{background:var(--karta); border:1px solid var(--ramka); border-radius:var(--promien);
-       box-shadow:var(--obrys-gorny), var(--cien); padding:16px; margin-bottom:14px}
+       box-shadow:var(--obrys-gorny), var(--cien); padding:16px; margin-bottom:12px}
 .karta.scisla{padding:12px}
 .karta.ok{background:var(--karta-ok)}
 .karta.nie{background:var(--karta-nie)}
-.karta-gora{display:flex; align-items:flex-start; justify-content:space-between; gap:10px;
+.karta-gora{display:flex; align-items:flex-start; justify-content:space-between; gap:8px;
             margin-bottom:12px}
 .karta-gora h2,.karta-gora h3{margin:0}
-.siatka{display:grid; gap:14px; grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
+.siatka{display:grid; gap:12px; grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
 .dwie{display:grid; gap:12px; grid-template-columns:1fr 1fr}
 .trzy{display:grid; gap:12px; grid-template-columns:repeat(3,1fr)}
 /* Dwie kolumny, które na telefonie składają się w jedną. .dwie robi to samo,
@@ -570,29 +583,31 @@ a.gk-kafelek-cel { text-decoration: none; }
 /* Kafelek przewija do listy pod spodem — nagłówek nie może schować się pod paskiem u góry. */
 main h3{scroll-margin-top:calc(var(--gora-wys) + 12px)}
 
-.pasek-narzedzi{display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; margin-bottom:14px}
+.pasek-narzedzi{display:flex; gap:8px; flex-wrap:wrap; align-items:flex-end; margin-bottom:12px}
 .pasek-narzedzi label{margin:0}
+/* Filtry Terminów i Floty w osobnym pudełku (C3, 8.12): na komputerze pudełka „nie ma” — ten sam jeden rząd co dawniej. */
+.pasek-filtry{display:contents}
 .pasek-narzedzi input,.pasek-narzedzi select{min-width:150px; width:auto}
 /* Podpis NAD polem, jak w każdym formularzu. Pole o szerokości „auto” stało
    w jednym wierszu z podpisem i w Przeglądach „Miesiąc” wchodził na pole
    (UI etap 3) — tak samo w GK Trasy. */
 .pasek-narzedzi label>input,.pasek-narzedzi label>select{display:block}
 /* Pole wyboru („pokaż wycofane”) nie jest polem tekstowym: bez tego rozciągało się do 150 px nad swoim podpisem. */
-.pasek-narzedzi input[type=checkbox]{display:inline-block; min-width:0; width:18px; height:18px; margin-right:6px}
+.pasek-narzedzi input[type=checkbox]{display:inline-block; min-width:0; width:18px; height:18px; margin-right:4px}
 .pasek-narzedzi label.male:has(>input[type=checkbox]){display:inline-flex; align-items:center; min-height:36px}
 /* Telefon: podpis „pokaż wycofane” razem z polem to cel dotyku co najmniej 44 px (sam podpis miał 23 px). */
 @media (max-width:820px){ .pasek-narzedzi label.male:has(>input[type=checkbox]){display:inline-flex; align-items:center; min-height:44px} }
 .slaby{color:var(--tekst-slaby)}
 .male{font-size:14px}
 .pusto{text-align:center; padding:36px 16px; color:var(--tekst-slaby)}
-.pusto .duza-ikona{font-size:38px; display:block; margin-bottom:10px; opacity:.55}
+.pusto .duza-ikona{font-size:38px; display:block; margin-bottom:8px; opacity:.55}
 
 /* ------------------------------------------------------------ plakietki */
 /* Nazwa wariantu = wartość stanu przychodząca z serwera, żeby dało się pisać
    class="plakietka p-${stan}" i nie tłumaczyć stanów w JavaScripcie. Gdy
    backend dostanie kiedyś nowy stan, plakietka wyjdzie szara i bez koloru —
    to jest brzydkie, ale czytelne, i nie wywraca ekranu.                     */
-.plakietka{display:inline-flex; align-items:center; gap:5px; padding:4px 9px; border-radius:999px;
+.plakietka{display:inline-flex; align-items:center; gap:4px; padding:4px 8px; border-radius:999px;
            font-size:13px; font-weight:700; white-space:normal; text-align:right;
            background:var(--tlo-neutralne); color:var(--tekst-slaby);
            max-width:100%; overflow-wrap:anywhere}
@@ -630,7 +645,7 @@ main h3{scroll-margin-top:calc(var(--gora-wys) + 12px)}
 .p-unieruchamiajaca{background:var(--czerwony); color:var(--na-barwie)}
 
 /* -------------------------------------------------------------- wstęgi */
-.wstega{padding:11px 14px; border-radius:10px; font-size:13px; margin-bottom:14px;
+.wstega{padding:12px 12px; border-radius:8px; font-size:13px; margin-bottom:12px;
         font-weight:600}
 .wstega.uwaga{background:var(--zolty-tlo); color:color-mix(in srgb, var(--zolty) 88%, black)}   /* audyt 7.12: 4,47 → 5,45:1, jak .p-blisko */
 .wstega.info{background:var(--info-tlo); color:var(--granat-jasny)}
@@ -650,7 +665,7 @@ main h3{scroll-margin-top:calc(var(--gora-wys) + 12px)}
 .pozycja{
   display:flex; gap:12px; align-items:flex-start; background:var(--karta);
   border:1px solid var(--ramka); border-left:5px solid var(--ramka-mocna);
-  border-radius:var(--promien); padding:13px; margin-bottom:10px; box-shadow:var(--cien);
+  border-radius:var(--promien); padding:12px; margin-bottom:8px; box-shadow:var(--cien);
   text-align:left; width:100%; min-height:auto; font-weight:400; cursor:pointer;
 }
 .pozycja.s-ok{border-left-color:var(--zielony); background:var(--karta-ok)}
@@ -672,9 +687,9 @@ main h3{scroll-margin-top:calc(var(--gora-wys) + 12px)}
 .pozycja.nastepny{border-color:var(--pomarancz); box-shadow:0 0 0 2px var(--pomarancz)}
 
 .pozycja .numer{
-  flex:none; min-width:38px; height:32px; padding:0 6px; border-radius:9px;
+  flex:none; min-width:38px; height:32px; padding:0 8px; border-radius:8px;
   background:var(--granat); color:var(--na-marce); display:flex; align-items:center;
-  justify-content:center; font-weight:800; font-size:15px; letter-spacing:.5px;
+  justify-content:center; font-weight:800; font-size:14px; letter-spacing:.5px;
   white-space:nowrap;
 }
 /* Numer rejestracyjny to jedna rzecz — na telefonie „WZ 1000A” rozpadał się na
@@ -689,8 +704,8 @@ main h3{scroll-margin-top:calc(var(--gora-wys) + 12px)}
 /* Tytuł wiersza przeglądu: pełny miesiąc na komputerze, krótki na telefonie. */
 .miesiac-krotki{display:none}
 /* „Na start” na pulpicie świeżego programu (kafelekNaStart w pojazdy.js). */
-.na-start{margin:0 0 14px; padding-left:22px; line-height:1.5}
-.na-start li{margin:6px 0}
+.na-start{margin:0 0 12px; padding-left:24px; line-height:1.5}
+.na-start li{margin:4px 0}
 .karta-gora:has(>div>.rejestracja){flex-wrap:wrap}
 .pozycja.s-ok .numer,.pozycja.s-zatwierdzony .numer{background:var(--zielony);
                                                     color:var(--na-barwie)}
@@ -699,59 +714,59 @@ main h3{scroll-margin-top:calc(var(--gora-wys) + 12px)}
 .pozycja.s-oczekuje .numer{background:var(--tlo-neutralne); color:var(--tekst-slaby)}
 .pozycja .srodek{flex:1; min-width:0}
 .pozycja .nazwa,.pozycja .adres,.pozycja .dopisek{display:block}
-.pozycja .nazwa{font-weight:700; font-size:15px; line-height:1.3}
-.pozycja .adres{color:var(--tekst-slaby); font-size:15px; margin-top:2px}
-.pozycja .dopisek{font-size:15px; margin-top:6px; line-height:1.45}
+.pozycja .nazwa{font-weight:700; font-size:14px; line-height:1.3}
+.pozycja .adres{color:var(--tekst-slaby); font-size:14px; margin-top:2px}
+.pozycja .dopisek{font-size:14px; margin-top:4px; line-height:1.45}
 /* Prawa kolumna kurczy się zamiast rozpychać stronę. Długi opis terminu
    („badanie techniczne minęło 41 dni temu") potrafił ścisnąć rejestrację
    do słupka po jednej literze.                                              */
 .pozycja .prawo{flex:0 1 auto; min-width:0; max-width:45%;
-                display:flex; flex-direction:column; align-items:flex-end; gap:6px}
+                display:flex; flex-direction:column; align-items:flex-end; gap:4px}
 .uchwyty{display:flex; flex-direction:column; gap:2px}
 .uchwyty button{min-height:36px; padding:0 8px; font-size:12px; line-height:1}
 /* Zdjęcie kierowcy przy usterce: miniatura w wierszu listy (dotknięcie =
    podgląd) i zdjęcia w oknie „Zajmij się”. Mata jak .kadr — zdjęcie nie
    jest przycinane, bo rysa na krawędzi kadru to właśnie to, co ważne.      */
 .miniatura-usterki{flex:none; position:relative; width:64px; height:64px; min-height:64px;
-  padding:0; border-radius:9px; overflow:hidden; border:1px solid var(--ramka);
+  padding:0; border-radius:8px; overflow:hidden; border:1px solid var(--ramka);
   background:var(--tlo-neutralne)}
 .miniatura-usterki img{width:100%; height:100%; object-fit:cover; display:block}
-.miniatura-usterki .ile{position:absolute; right:3px; bottom:3px; padding:1px 6px;
+.miniatura-usterki .ile{position:absolute; right:3px; bottom:3px; padding:1px 8px;
   border-radius:999px; font-size:12px; font-weight:700; background:var(--zaslona);
   color:var(--na-marce)}
-.zgloszenie-usterki{margin-bottom:14px}
-.opis-usterki{font-size:16px; line-height:1.45; margin:6px 0 10px; white-space:pre-wrap}
-.zdjecia-usterki{display:grid; gap:10px; grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
-.zdjecia-usterki a{display:block; border:1px solid var(--ramka); border-radius:10px;
+.zgloszenie-usterki{margin-bottom:12px}
+.opis-usterki{font-size:16px; line-height:1.45; margin:4px 0 8px; white-space:pre-wrap}
+.zdjecia-usterki{display:grid; gap:8px; grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
+.zdjecia-usterki a{display:block; border:1px solid var(--ramka); border-radius:8px;
   overflow:hidden; background:var(--tlo-neutralne); aspect-ratio:4/3}
 .zdjecia-usterki img{width:100%; height:100%; object-fit:contain; display:block}
 
 /* --------------------------------------------------------------- chipy */
-.chipy{display:flex; flex-wrap:wrap; gap:8px; margin:6px 0 4px}
+.chipy{display:flex; flex-wrap:wrap; gap:8px; margin:4px 0 4px}
 .chipy+label.pole{margin-top:12px}   /* audyt 7.12: „Zdjęcie (opcjonalnie)” kleiło się do wyboru „Jak pilne” (formularz usterki) */
-.chip{padding:11px 14px; border-radius:999px; border:1px solid var(--ramka-mocna);
+.chip{padding:12px 12px; border-radius:999px; border:1px solid var(--ramka-mocna);
       background:var(--pole-tlo); color:var(--tekst); font-size:14px; min-height:44px}
 .chip.wybrany{background:var(--granat); color:var(--na-marce); border-color:var(--granat)}
 
 /* -------------------------------------------------- postęp i oś czasu */
 /* Ile ujęć protokołu jest już zrobionych. Kierowca widzi to bez liczenia
    miniatur, także wtedy, gdy część zdjęć czeka jeszcze w kolejce offline.   */
-.postep{height:7px; background:var(--tlo-neutralne); border-radius:99px; overflow:hidden;
-        margin-top:9px; display:flex}
+.postep{height:7px; background:var(--tlo-neutralne); border-radius:999px; overflow:hidden;
+        margin-top:8px; display:flex}
 .postep i{display:block; height:100%}
 .postep .ok{background:var(--zielony)}
 .postep .nie{background:var(--czerwony)}
 
 /* Historia pojazdu: co i kiedy się z nim działo — protokoły, badania, usterki. */
-.os-czasu{list-style:none; margin:4px 0 14px; padding-left:18px; border-left:2px solid var(--ramka)}
-.os-czasu li{position:relative; padding:0 0 11px 8px; font-size:14px}
+.os-czasu{list-style:none; margin:4px 0 12px; padding-left:16px; border-left:2px solid var(--ramka)}
+.os-czasu li{position:relative; padding:0 0 12px 8px; font-size:14px}
 .os-czasu li::before{content:''; position:absolute; left:-24px; top:5px;
                      width:9px; height:9px; border-radius:50%; background:var(--ramka-mocna)}
 .os-czasu li.ok::before{background:var(--zielony)}
 .os-czasu li.nie::before{background:var(--czerwony)}
 
 /* Lista braków — czego brakuje w protokole albo co wisi na pojeździe. */
-.brak{display:flex; gap:10px; align-items:flex-start; padding:10px 0;
+.brak{display:flex; gap:8px; align-items:flex-start; padding:8px 0;
       border-bottom:1px solid var(--ramka)}
 .brak:last-child{border-bottom:0}
 .brak .znak{flex:none; width:26px; height:26px; border-radius:8px; display:flex;
@@ -762,7 +777,7 @@ main h3{scroll-margin-top:calc(var(--gora-wys) + 12px)}
 
 /* -------------------------------------------------------- tabela floty */
 table{width:100%; border-collapse:collapse; font-size:14px}
-th,td{text-align:left; padding:9px 10px; border-bottom:1px solid var(--ramka);
+th,td{text-align:left; padding:8px 8px; border-bottom:1px solid var(--ramka);
       vertical-align:top}
 th{font-size:12px; text-transform:uppercase; letter-spacing:.4px; color:var(--tekst-slaby);
    font-weight:700}
@@ -782,12 +797,12 @@ td.liczba,th.liczba{text-align:right; font-variant-numeric:tabular-nums; white-s
 .konto-akcje{display:flex; flex-wrap:wrap; gap:8px}
 .konto-akcje button{flex:1 1 auto; white-space:nowrap}
 .kz-role label.plaska{align-items:flex-start; margin:8px 0}
-.kz-role label.plaska input{margin-top:3px}
+.kz-role label.plaska input{margin-top:4px}
 .kz-role label.plaska span{font-weight:400}
 .kz-podpowiedz{margin:-4px 0 4px 30px}
 
 /* ------------------------------------------------ miniatury w formularzu */
-.miniatury{display:flex; gap:9px; flex-wrap:wrap; margin-top:9px}
+.miniatury{display:flex; gap:8px; flex-wrap:wrap; margin-top:8px}
 .miniatura{position:relative; width:92px; height:92px; border-radius:8px; overflow:hidden;
            border:1px solid var(--ramka)}
 .miniatura img{width:100%; height:100%; object-fit:cover; display:block}
@@ -814,11 +829,11 @@ td.liczba,th.liczba{text-align:right; font-variant-numeric:tabular-nums; white-s
 
    Napis „nie ma zdjęcia" stoi w HTML-u, a nie w content: —— czytnik ekranu
    i wyszukiwarka w przeglądarce mają go widzieć tak samo jak człowiek.      */
-.kadry{display:grid; gap:10px; grid-template-columns:repeat(auto-fill,minmax(150px,1fr));
+.kadry{display:grid; gap:8px; grid-template-columns:repeat(auto-fill,minmax(150px,1fr));
        margin-top:8px}
 /* align-items:stretch — pusty kadr to <div class="kadr brak">, a .brak (lista braków) daje align-items:flex-start:
    podpis pustego kadru stał przy lewej krawędzi, pod zdjęciami — na środku (audyt 7.12). */
-.kadr{display:flex; flex-direction:column; align-items:stretch; gap:6px; padding:0; margin:0; border:0;
+.kadr{display:flex; flex-direction:column; align-items:stretch; gap:4px; padding:0; margin:0; border:0;
       background:none; text-align:center; font:inherit; color:inherit; min-height:auto;
       cursor:pointer}
 .kadr .mata{
@@ -827,7 +842,7 @@ td.liczba,th.liczba{text-align:right; font-variant-numeric:tabular-nums; white-s
      tak samo na ekranie, jak na wydrukowanym protokole.                     */
   display:flex; align-items:center; justify-content:center;
   aspect-ratio:4 / 3; width:100%; overflow:hidden;
-  background:var(--mata-zdjecia); border:1px solid var(--ramka); border-radius:10px;
+  background:var(--mata-zdjecia); border:1px solid var(--ramka); border-radius:8px;
 }
 .kadr .mata img{width:100%; height:100%; object-fit:contain; display:block}
 .kadr .etykieta{font-size:13px; font-weight:700; line-height:1.25}
@@ -849,10 +864,10 @@ td.liczba,th.liczba{text-align:right; font-variant-numeric:tabular-nums; white-s
 
 
 /* ------------------------------------------------ galeria zdjęć usterki */
-.galeria{display:flex; flex-wrap:wrap; gap:10px; margin-top:8px}
+.galeria{display:flex; flex-wrap:wrap; gap:8px; margin-top:8px}
 /* Oprawka idzie za motywem, ale passe-partout pod samym zdjęciem zostaje
    białe — dokładnie z tego samego powodu co przy .kadr .mata.               */
-.dowod{display:block; border:1px solid var(--ramka); border-radius:10px; overflow:hidden;
+.dowod{display:block; border:1px solid var(--ramka); border-radius:8px; overflow:hidden;
        background:var(--karta); line-height:0; padding:0; cursor:pointer}
 .dowod img{width:150px; height:150px; object-fit:contain; background:var(--mata-zdjecia);
            display:block}
@@ -877,20 +892,20 @@ td.liczba,th.liczba{text-align:right; font-variant-numeric:tabular-nums; white-s
 .pytanie-tlo{z-index:1100; align-items:center}
 .okno{background:var(--tlo-podniesione); border:1px solid var(--ramka);
       width:100%; max-width:620px; max-height:94vh; max-height:94dvh; display:flex;
-      flex-direction:column; border-radius:16px 16px 0 0; overflow:hidden}
-.okno.pytanie{max-width:440px; border-radius:16px; margin:16px}
-.okno-gora{display:flex; align-items:center; gap:10px; padding:14px 16px;
+      flex-direction:column; border-radius:12px 12px 0 0; overflow:hidden}
+.okno.pytanie{max-width:440px; border-radius:12px; margin:16px}
+.okno-gora{display:flex; align-items:center; gap:8px; padding:12px 16px;
            border-bottom:1px solid var(--ramka); background:var(--tlo-podniesione)}
 .okno-tytul{font-weight:700; font-size:16px; flex:1}
 .okno-tresc{padding:16px; overflow-y:auto; -webkit-overflow-scrolling:touch; flex:1}
 .okno-stopka{padding:12px 16px calc(12px + env(safe-area-inset-bottom));
-             border-top:1px solid var(--ramka); display:flex; gap:10px;
+             border-top:1px solid var(--ramka); display:flex; gap:8px;
              background:var(--tlo-podniesione)}
 .okno-stopka button{flex:1; min-height:50px}
 /* Kasowanie stoi w jednym rzędzie z „Anuluj" i bez tego wygląda tak samo —
    a pomyłka jest nieodwracalna. Stąd czerwony napis i obwódka.              */
 .okno-stopka button.niszczacy{color:var(--czerwony); border-color:var(--czerwony);
-                              flex:0 1 auto; padding-left:14px; padding-right:14px}
+                              flex:0 1 auto; padding-left:12px; padding-right:12px}
 .okno-stopka button.niszczacy:hover{background:var(--czerwony-tlo)}
 .okno-stopka:empty{display:none}
 /* Niszczący i zarazem główny (potwierdz({groznie}), „Odrzuć przegląd”) — wypełniony
@@ -918,11 +933,11 @@ button.glowny.niszczacy,
 /* Tło karty (--karta), jak dialog.hala-okno w hali: w motywie ciemnym #2A2928,
    nie jaśniejsze --tlo-podniesione (#333230) zwykłych okien — także pod tytułem
    i przyciskami (bez tego tytuł i stopka odcinały się jaśniejszymi pasami). */
-.okno-konta .okno{max-width:440px; border:0; border-radius:16px; box-shadow:var(--cien-mocny);
+.okno-konta .okno{max-width:440px; border:0; border-radius:12px; box-shadow:var(--cien-mocny);
                   background:var(--karta);
                   max-height:calc(100vh - 38px); max-height:calc(100dvh - 38px)}
 .okno-konta .okno-gora{border-bottom:0; padding:18px 20px 6px; background:none}
-.okno-konta .okno-tytul{font-size:20px}
+.okno-konta .okno-tytul{font-size:18px}   /* A3 (8.12): róg 12, tytuł 18, ramka sekcji 8 — skala R-3 */
 .okno-konta #okno-zamknij{display:none}
 .okno-konta .okno-tresc{padding:6px 20px 4px; display:grid; gap:12px}
 .okno-konta .okno-stopka{border-top:0; justify-content:flex-end; background:none;
@@ -930,7 +945,7 @@ button.glowny.niszczacy,
 .okno-konta .okno-stopka button{flex:0 0 auto; min-height:44px}
 .okno-konta p{margin:0}
 .okno-konta label{margin-bottom:0}
-.okno-konta fieldset{margin:0; padding:8px 12px 12px; border-radius:10px}
+.okno-konta fieldset{margin:0; padding:8px 12px 12px; border-radius:8px}
 .okno-konta legend{padding:0 4px; color:var(--tekst-slaby)}
 .okno-konta fieldset > * + *{margin-top:8px}
 .okno-konta fieldset > legend + *{margin-top:0}
@@ -957,6 +972,9 @@ button.glowny.niszczacy,
                                            color:var(--na-marce)}
 /* Przegląd UI 2026-11-27: na telefonie trzy pigułki Wyglądu w jednym rzędzie (375 px: 267 z 271 px; węższy ekran — łamie się). */
 @media (max-width:480px){.wybor-wygladu{gap:6px} .wybor-wygladu button{padding:0 6px}}
+/* D6 (8.12, jak GK Trasy T-56): zdanie „Dźwięk ruszy po pierwszym dotknięciu ekranu.” między przełącznikiem a „Sprawdź dźwięki”
+   — tylko gdy dźwięk naprawdę czeka na pierwszy gest (app.js → dzwiekCzekaNaGest). */
+.przyciski-konta>#dzwiek-czeka{flex:1 1 100%; margin:0; font-weight:600}
 
 /* ----------------------------------------------------------- komunikaty */
 /* Jak hala.css → .komunikaty (2026-10-16): nad dolnym paskiem i nad paskiem gestów
@@ -965,8 +983,8 @@ button.glowny.niszczacy,
             bottom:calc(var(--dol-wys) + 14px + env(safe-area-inset-bottom, 0px));
             display:flex; flex-direction:column; gap:8px; align-items:center;
             pointer-events:none}
-.komunikat{background:var(--toast-tlo); color:var(--toast-tekst); padding:12px 17px;
-           border-radius:11px; font-size:14px; box-shadow:var(--cien-mocny);
+.komunikat{background:var(--toast-tlo); color:var(--toast-tekst); padding:12px 16px;
+           border-radius:12px; font-size:14px; box-shadow:var(--cien-mocny);
            max-width:480px; animation:wjazd .18s}
 .komunikat{pointer-events:auto; cursor:pointer}   /* dotknięcie zamyka (STYL-GK §1) */
 .komunikat.blad{background:var(--czerwony); color:var(--na-barwie)}
@@ -984,15 +1002,17 @@ button.glowny.niszczacy,
    Na co dzień otwiera się jedna, reszta ma nie zajmować ekranu.            */
 .karta-zwijana{padding:0; overflow:hidden}
 .karta-zwijana>summary{
-  list-style:none; cursor:pointer; padding:15px 16px; font-weight:700; font-size:17px;
-  display:flex; align-items:center; gap:10px; user-select:none; min-height:54px;
+  list-style:none; cursor:pointer; padding:16px 16px; font-weight:700; font-size:16px;
+  display:flex; align-items:center; gap:8px; user-select:none; min-height:54px;
 }
 .karta-zwijana>summary::-webkit-details-marker{display:none}
+/* Szewron: maska z rysunku gk-ikony.js (szewron-prawo / szewron-dol), jak w GK Trasy — nie znak „›” obracany w CSS
+   (STYL-GK §8: cztery kierunki zamiast obracania; A3, decyzja 8.12). */
 .karta-zwijana>summary::before{
-  content:"›"; font-size:20px; line-height:1; color:var(--tekst-slaby);
-  transition:transform .15s; flex:none; width:12px;
+  content:''; width:16px; height:16px; flex:none; background:var(--tekst-slaby);
+  -webkit-mask:var(--szew-prawo) center / 16px no-repeat; mask:var(--szew-prawo) center / 16px no-repeat;
 }
-.karta-zwijana[open]>summary::before{transform:rotate(90deg)}
+.karta-zwijana[open]>summary::before{-webkit-mask-image:var(--szew-dol); mask-image:var(--szew-dol)}
 .karta-zwijana>summary>span:first-of-type{flex:1}
 .karta-zwijana>summary:hover{background:var(--hover-tlo)}
 .karta-zwijana[open]>summary{border-bottom:1px solid var(--ramka)}
@@ -1013,7 +1033,7 @@ button.glowny.niszczacy,
    na jasnym tle, a kod wyświetlony „na ciemno" bywa nieczytelny dla starszych
    aparatów. To ta sama zasada co przy zdjęciach i podpisie: kod jest kartką,
    nie elementem interfejsu.                                                 */
-.zaproszenie{display:flex; gap:20px; align-items:flex-start; flex-wrap:wrap}
+.zaproszenie{display:flex; gap:16px; align-items:flex-start; flex-wrap:wrap}
 .zaproszenie-kod{background:#fff; border:1px solid var(--ramka); border-radius:var(--promien);
                  padding:8px; line-height:0; flex:none}
 .zaproszenie-kod svg{width:230px; height:230px; display:block}
@@ -1021,10 +1041,10 @@ button.glowny.niszczacy,
 /* Adres czyta się z ekranu i porównuje znak po znaku, gdy coś nie działa —
    stąd czcionka o stałej szerokości i łamanie w dowolnym miejscu. */
 .zaproszenie-adres{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-                   font-size:15px; font-weight:700; overflow-wrap:anywhere;
-                   background:var(--tlo-neutralne); padding:10px 12px;
-                   border-radius:10px; margin:0 0 10px}
-.kroki{margin:6px 0 0; padding-left:22px; font-size:15px; line-height:1.6}
+                   font-size:14px; font-weight:700; overflow-wrap:anywhere;
+                   background:var(--tlo-neutralne); padding:8px 12px;
+                   border-radius:8px; margin:0 0 8px}
+.kroki{margin:4px 0 0; padding-left:24px; font-size:14px; line-height:1.6}
 .kroki li{margin-bottom:4px}
 
 /* Wydruk: na kartkę idzie sam kod i adres. Menu, przyciski i ostrzeżenia
@@ -1102,12 +1122,12 @@ a.chip{display:inline-flex; align-items:center; text-decoration:none}
 /* ---- UX Flota 2026-11-17 ---------------------------------------------- */
 /* D2: lista aut jako karty na telefonie, tabela na komputerze. */
 .flota-karty{display:none}
-.auto-karta{display:flex; flex-direction:column; align-items:stretch; gap:6px; width:100%;
-  text-align:left; font-weight:400; padding:12px 14px; margin:0 0 10px; min-height:64px;
+.auto-karta{display:flex; flex-direction:column; align-items:stretch; gap:4px; width:100%;
+  text-align:left; font-weight:400; padding:12px 12px; margin:0 0 8px; min-height:64px;
   background:var(--karta); border:1px solid var(--ramka); border-radius:var(--promien);
   box-shadow:var(--obrys-gorny), var(--cien); color:var(--tekst)}
 .auto-karta.slaby{opacity:.75}
-.auto-karta-gora{display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap}
+.auto-karta-gora{display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap}
 .auto-karta-gora .rejestracja{font-size:18px}
 .auto-karta-status{display:inline-flex; max-width:100%}
 .auto-karta-status .plakietka{white-space:normal; text-align:left}
@@ -1116,10 +1136,10 @@ a.chip{display:inline-flex; align-items:center; text-decoration:none}
 .auto-karta-dol{display:flex; flex-wrap:wrap; gap:4px 16px; font-size:14px; color:var(--tekst-slaby)}
 .auto-karta-dol b{color:var(--tekst); font-variant-numeric:tabular-nums}
 /* D6: numer do biura (ekrany bez auta, Moje konto). */
-.kontakt-biura{display:flex; flex-direction:column; align-items:center; gap:6px; margin-top:14px}
+.kontakt-biura{display:flex; flex-direction:column; align-items:center; gap:4px; margin-top:12px}
 .okno-konta .kontakt-biura{align-items:flex-start; margin-top:0}
 .przycisk-tel{display:inline-flex; align-items:center; justify-content:center; gap:8px;
-  min-height:var(--dotyk); padding:10px 18px; border-radius:10px; background:var(--granat);
+  min-height:var(--dotyk); padding:8px 16px; border-radius:8px; background:var(--granat);
   border:1px solid var(--granat); color:var(--na-marce); font-weight:600; font-size:16px; text-decoration:none}
 .przycisk-tel:hover{filter:brightness(var(--hover-jasnosc))}
 .przycisk-tel .ik{margin-right:0}
@@ -1146,10 +1166,32 @@ a.chip{display:inline-flex; align-items:center; text-decoration:none}
   .chipy-admin::-webkit-scrollbar{display:none}
   .chipy-admin .chip{flex:none; white-space:nowrap}
   .pasek-narzedzi .chip{white-space:nowrap}
+  /* C3 (decyzja 8.12): „+ Dodaj termin” / „+ Dodaj auto” w osobnym wierszu NAD filtrami — stał na końcu
+     przewijanego rzędu, poza ekranem. Przewija się sam rząd filtrów (.pasek-filtry), przycisk zostaje na wierzchu. */
+  .pasek-narzedzi:has(>.pasek-filtry){flex-wrap:wrap; overflow-x:visible}
+  .pasek-narzedzi>.pasek-dodaj{order:-1}
+  .pasek-filtry{display:flex; flex:1 1 100% !important; min-width:0; gap:8px; align-items:flex-end; flex-wrap:nowrap;
+    overflow-x:auto; overscroll-behavior-x:contain; scrollbar-width:none; padding-bottom:2px}
+  .pasek-filtry::-webkit-scrollbar{display:none}
+  .pasek-filtry > *{flex:none}
+  /* C4 (decyzja 8.12): Pracownicy i Konta kierowców na telefonie jako karty osób (imię, rola, auta, „Zmień”),
+     jak lista Pracowników w Panelu — tabela przewijała się w bok i „Zmień” było poza ekranem. Login i „Ostatnio”
+     zostają na komputerze (i w oknie osoby). */
+  .tabela-osob,.tabela-osob tbody{display:block}
+  .tabela-osob thead{display:none}
+  .tabela-osob tr{display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:12px; row-gap:4px;
+    align-items:center; padding:12px 16px; border-bottom:1px solid var(--ramka)}
+  .tabela-osob tr:last-child{border-bottom:0}
+  .tabela-osob td{display:block; padding:0; border:0; min-width:0}
+  .tabela-osob td.kol-login,.tabela-osob td.kol-ostatnio{display:none}
+  .tabela-osob td.kol-akcja{grid-column:2; grid-row:1 / span 3}
+  .tabela-osob td.kol-akcja button{min-height:var(--dotyk-maly)}
+  .tabela-osob td.kol-auta::before{content:"Auta: "; color:var(--tekst-slaby)}
+  .tabela-osob td[colspan]{grid-column:1 / -1}
   .flota-karty{display:block}
   .flota-tabela{display:none}
   /* cele dotyku (ocena UX, poz. 9): przyciski tekstowe i odnośniki w wierszach */
-  button.tekstowy{min-height:var(--dotyk-maly); padding:8px 6px}
+  button.tekstowy{min-height:var(--dotyk-maly); padding:8px 8px}
   .pozycja .uchwyty button,.pozycja button.maly{min-height:var(--dotyk-maly)}
 }
 /* Terminy na wąskim telefonie: plakietka i przyciski pod tekstem, tytuł na całą szerokość (nie 90 px). */
@@ -1162,20 +1204,24 @@ a.chip{display:inline-flex; align-items:center; text-decoration:none}
   .menu{transform:none; width:224px}
   .zaslona{display:none !important}
   .gora{padding-left:236px}
-  main{margin-left:224px; padding:22px 26px 40px; max-width:none}
+  main{margin-left:224px; padding:24px 24px 40px; max-width:none}
   .okno-tlo{align-items:center}
-  .okno{border-radius:16px; max-height:88vh; max-height:88dvh}
+  .okno{border-radius:12px; max-height:88vh; max-height:88dvh}
   .pasek-dolny{display:none}
+  /* E1 (decyzja 8.12): Terminy na komputerze — „Popraw” i „Załatwione” w jednym rzędzie obok plakietki
+     (pozycja ~80 px zamiast ~140 px); telefon bez zmian. */
+  .pozycja .prawo.prawo-rzad{flex-direction:row; align-items:center; max-width:none; flex:none}
+  .prawo-rzad .uchwyty{flex-direction:row; gap:8px}
   .komunikaty{bottom:18px}
   .pasek-polaczenia{margin-left:224px; width:calc(100% - 224px)}
   /* Wstęgi „Bez połączenia z programem” i zapisów biura wstawiają się przed <main>: bez tego zaczynały się pod menu
      (przycisk „Odśwież dane” był ucięty). Ten sam margines co treść. */
-  #wstega-bez-programu,#wstega-zapisy-biura{margin:12px 26px 0 250px}
+  #wstega-bez-programu,#wstega-zapisy-biura{margin:12px 24px 0 248px}
 }
-@media (max-width:820px){ #wstega-bez-programu,#wstega-zapisy-biura{margin:10px 12px 0} }
+@media (max-width:820px){ #wstega-bez-programu,#wstega-zapisy-biura{margin:8px 12px 0} }
 
 /* Ikona liniowa przed napisem przycisku (ikonka() w app.js). */
-.ik{display:inline-flex; vertical-align:-3px; margin-right:6px}
+.ik{display:inline-flex; vertical-align:-3px; margin-right:4px}
 .ik svg{display:block; width:16px; height:16px}
 .pusto .duza-ikona svg{display:inline-block}
 
@@ -1263,20 +1309,20 @@ a.chip{display:inline-flex; align-items:center; text-decoration:none}
 
 /* ---------------------------------------------- dymek „i” przy kafelkach Pulpitu (P13) i okno „Role i uprawnienia” (P14), 2026-11-27
    Samo „i” ma wygląd .gk-i z bloku GK-KAFELKI (2026-12-07: jeden wygląd „i” w rodzinie GK). */
-.miara-dymek{position:fixed; inset:auto; margin:0; box-sizing:border-box; gap:4px; padding:10px 12px; max-width:calc(100vw - 32px);
-  border:1px solid var(--ramka-mocna); border-radius:10px; background:var(--karta); color:var(--tekst); box-shadow:var(--cien-mocny);
+.miara-dymek{position:fixed; inset:auto; margin:0; box-sizing:border-box; gap:4px; padding:8px 12px; max-width:calc(100vw - 32px);
+  border:1px solid var(--ramka-mocna); border-radius:8px; background:var(--karta); color:var(--tekst); box-shadow:var(--cien-mocny);
   font-size:14px; line-height:1.4; text-transform:none; letter-spacing:0; text-align:left}
 .miara-dymek:popover-open,.miara-dymek:not([popover]):not([hidden]){display:grid}
 .miara-dymek[hidden]{display:none}
 .miara-dymek b{font-size:14px}
 .miara-dymek span{color:var(--tekst-slaby)}
-.role-zasady h3,.role-opisy h3{margin:0 0 6px; font-size:15px}
-.role-zasady ol{margin:0 0 12px; padding-left:20px}
-.role-zasady li{margin:3px 0}
-.role-opisy dl{margin:0 0 10px}
-.role-opisy dt{font-weight:700; margin-top:6px}
+.role-zasady h3,.role-opisy h3{margin:0 0 4px; font-size:14px}
+.role-zasady ol{margin:0 0 12px; padding-left:16px}
+.role-zasady li{margin:4px 0}
+.role-opisy dl{margin:0 0 8px}
+.role-opisy dt{font-weight:700; margin-top:4px}
 .role-opisy dd{margin:0; color:var(--tekst-slaby)}
-.role-legenda{margin:6px 0 8px}
+.role-legenda{margin:4px 0 8px}
 .role-tabela{border-collapse:collapse; width:100%; min-width:480px}
 .role-tabela thead th{position:sticky; top:0; background:var(--karta); text-align:center}
 .role-tabela thead th:first-child{text-align:left}
