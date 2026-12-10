@@ -208,19 +208,24 @@ async function otworzRole(wroc) {
     return `<td class="rola-${escHtml(w.komorki[r.kod])}${r.kod === moja ? ' moja-rola' : ''}" title="${escHtml(opis)}"
       aria-label="${escHtml(r.nazwa)}: ${escHtml(opis)}">${znak}${uwaga ? `<span class="rola-uwaga">${escHtml(uwaga)}</span>` : ''}</td>`;
   };
+  // Właściciel 2026-12-09: pracownik (biuro) widzi tylko SWOJE uprawnienia — serwer odcina cudze role (tylko_moja), a okno nazywa się
+  // „Moje uprawnienia”. Szef/Administrator i Menedżer widzą całą tabelę. Czytelność: tabela na wierzchu, „Kto jest kim” i „Zasady” zwinięte.
+  const sama = !!d.tylko_moja && d.role.length === 1;
   const tabela = d.grupy.map(g => `<tbody><tr class="role-grupa"><th colspan="${d.role.length + 1}" scope="colgroup">${escHtml(g.nazwa)}</th></tr>
       ${g.wiersze.map(w => `<tr><th scope="row">${escHtml(w.nazwa)}</th>${d.role.map(r => komorka(w, r)).join('')}</tr>`).join('')}</tbody>`).join('');
   okno({
-    tytul: 'Role i uprawnienia',
-    szerokie: true,
+    tytul: sama ? 'Moje uprawnienia' : 'Role i uprawnienia',
+    szerokie: !sama,
     tresc: `
-      <section class="role-zasady"><h3>Zasady</h3><ol>${d.zasady.map(z => `<li>${escHtml(z)}</li>`).join('')}</ol></section>
-      <section class="role-opisy"><h3>Kto jest kim</h3><dl>${d.role.map(r => `<dt class="${r.kod === moja ? 'moja-rola' : ''}">${wTytule(r)}</dt><dd>${escHtml(r.opis)}</dd>`).join('')}</dl></section>
-      <p class="slaby male role-legenda"><b>${ikonka('haczyk')}</b> wolno · <b>${ikonka('pol-kola')}</b> wolno w ograniczonym zakresie (opis w komórce) · <b>—</b> nie wolno. To podgląd reguł, które i tak egzekwuje serwer — tu niczego nie zmienisz.</p>
-      <div class="tabela-przewijana role-tabela-opak"><table class="role-tabela">
-        <thead><tr><th scope="col">Funkcja</th>${d.role.map(r => `<th scope="col" class="${r.kod === moja ? 'moja-rola' : ''}" title="${escHtml(r.opis)}">${escHtml(r.nazwa)}</th>`).join('')}</tr></thead>
+      ${sama ? `<p class="role-moja">${wTytule(d.role[0])}<span class="slaby">${escHtml(d.role[0].opis)}</span></p>` : ''}
+      <p class="slaby male role-legenda"><span class="rola-tak">${ikonka('haczyk')}</span> wolno · <span class="rola-czesc">${ikonka('pol-kola')}</span> w ograniczonym zakresie (opis w komórce) · — nie wolno</p>
+      <div class="tabela-przewijana role-tabela-opak"><table class="role-tabela${sama ? ' sama' : ''}">
+        <thead><tr><th scope="col">Funkcja</th>${d.role.map(r => `<th scope="col" class="${r.kod === moja ? 'moja-rola' : ''}" title="${escHtml(r.opis)}">${sama ? 'Ty' : escHtml(r.nazwa)}</th>`).join('')}</tr></thead>
         ${tabela}
-      </table></div>`,
+      </table></div>
+      ${sama ? '' : `<details class="role-zwin role-opisy"><summary>Kto jest kim (${d.role.length})</summary><dl>${d.role.map(r => `<dt class="${r.kod === moja ? 'moja-rola' : ''}">${wTytule(r)}</dt><dd>${escHtml(r.opis)}</dd>`).join('')}</dl></details>`}
+      <details class="role-zwin role-zasady"><summary>Zasady (${d.zasady.length})</summary><ol>${d.zasady.map(z => `<li>${escHtml(z)}</li>`).join('')}</ol></details>
+      <p class="slaby male">To podgląd reguł, które i tak egzekwuje serwer — tu niczego nie zmienisz.</p>`,
     przyciski: wroc
       ? [{ napis: 'Wróć', klik: z => { z(); wroc(); } }, { napis: 'Zamknij', klik: z => z() }]
       : [{ napis: 'Zamknij', klik: z => z() }],

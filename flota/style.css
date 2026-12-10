@@ -17,7 +17,7 @@
 
 :root{
   color-scheme:light;
-  --wersja-arkusza:'flotex-809adb10cee0';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
+  --wersja-arkusza:'flotex-dc725e882627';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
 
   /* ---- A) BARWY MARKI -------------------------------------------------
      Wzięte wprost z firmowych znaków — próbkowane z plików logo, nie dobrane
@@ -1339,3 +1339,42 @@ a.chip{display:inline-flex; align-items:center; text-decoration:none}
 /* FL-akcent (7.12): karta logowania zostaje biała w obu motywach (blok wspólny z GK Trasy — bez zmian w nim),
    więc atrament akcentu też musi tam zostać ciemny. Ta sama reguła co w GK Trasy. */
 .karta-logowania{--akcent-tekst:#9A5B0E}
+
+/* Role i uprawnienia (właściciel 2026-12-09: „nieczytelne”): tabela na wierzchu, „Kto jest kim” i „Zasady” zwinięte pod nią,
+   wiersz pod kursorem podświetlony, „—” przygaszone; biuro widzi tylko swoją kolumnę („Moje uprawnienia”, nad tabelą nazwa i opis roli). */
+.role-moja{margin:0 0 8px; font-weight:700}
+.role-moja .slaby{display:block; font-weight:400; margin-top:2px}
+.role-legenda .rola-tak{color:var(--zielony)} .role-legenda .rola-czesc{color:var(--zolty)}
+.role-legenda .ik{vertical-align:-3px}
+.role-tabela td.rola-nie{opacity:.6}
+@media (hover:hover){ .role-tabela tbody tr:not(.role-grupa):hover>*{background:var(--hover-tlo, var(--tlo))} }
+.role-zwin{margin-top:12px; border-top:1px solid var(--ramka)}
+.role-zwin>summary{cursor:pointer; font-weight:700; padding:8px 0; min-height:44px; display:flex; align-items:center; gap:8px; list-style:none}
+.role-zwin>summary::-webkit-details-marker{display:none}
+.role-zwin>summary::before{content:''; width:16px; height:16px; flex:none; background:var(--tekst-slaby);
+  -webkit-mask:var(--szew-prawo) center / 16px no-repeat; mask:var(--szew-prawo) center / 16px no-repeat}
+.role-zwin[open]>summary::before{-webkit-mask-image:var(--szew-dol); mask-image:var(--szew-dol)}
+/* Jedna kolumna („Moje uprawnienia”): bez minimalnej szerokości liczonej na wszystkie role — haczyki zostają na ekranie telefonu. */
+.role-tabela.sama{min-width:0} .role-tabela.sama td{width:56px}
+/* Czytelność 2 (pkt 10–11, wzór K-P14 z Panelu; ten sam blok w GK Trasy): w Ustawieniach jedno zdanie na wierzchu,
+   objaśnienia w zwiniętym „Jak to działa”, pola techniczne w zwiniętym „Dla serwisu”. Karta „Dostęp z telefonów” ma
+   dwie części (Tunel, Stały adres) oddzielone kreską. Zaproś kierowcę: wstęga = zdanie stanu, pod „Co zrobić?” jedno zdanie. */
+details.jak-dziala,details.dla-serwisu{margin:12px 0}
+details.jak-dziala>summary,details.dla-serwisu>summary{display:inline-flex; align-items:center; min-height:32px; cursor:pointer;
+  font-size:var(--pismo-14); font-weight:600; color:var(--tekst-slaby); text-decoration:underline}
+details.jak-dziala[open]>summary,details.dla-serwisu[open]>summary{margin-bottom:4px}
+details.jak-dziala>div{color:var(--tekst-slaby)}
+details.jak-dziala p{margin:0 0 8px}
+details.dla-serwisu>div{padding:4px 0 0 12px; border-left:2px solid var(--ramka)}
+.czesc-dostepu{padding-top:12px}
+.czesc-dostepu+.czesc-dostepu{margin-top:16px; border-top:1px solid var(--ramka)}
+.czesc-dostepu>.karta-gora{margin-bottom:8px}
+.czesc-dostepu>.karta-gora h3{margin:0}
+.plakietki-dostepu{display:inline-flex; flex-wrap:wrap; gap:4px; justify-content:flex-end}
+.wstega-zaproszenia>b{display:block}
+.co-zrobic{margin-top:4px; font-weight:400}
+.co-zrobic>summary{display:inline-flex; align-items:center; min-height:32px; cursor:pointer; font-weight:600; text-decoration:underline}
+.co-zrobic[open]>summary{margin-bottom:4px}
+@media (max-width:820px){
+  details.jak-dziala>summary,details.dla-serwisu>summary,.co-zrobic>summary{min-height:44px}
+}

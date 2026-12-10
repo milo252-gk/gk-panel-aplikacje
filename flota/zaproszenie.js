@@ -28,40 +28,39 @@ EKRANY.zaproszenie = {
     // pusty ekran — dlatego to dwa osobne zdania, a nie jedno.
     const daneWSwiat = !!z.adres_danych;
 
+    // Czytelność 2 (pkt 11, 9.12; wzór D5 z GK Trasy): każda wstęga to JEDNO zdanie stanu, a pod rozwijanym „Co zrobić?”
+    // jedno zdanie — te same zdania co w GK Trasy; ścieżka nazywa się jak w Panelu („Dostęp z telefonów → Tunel / Stały
+    // adres (GitHub Pages)”), a administrator ma przycisk prosto do tej części Ustawień.
+    const admin = jestAdministratorem();
+    const otworz = sekcja => admin
+      ? ` <button type="button" class="maly" data-zp-sekcja="${sekcja}">Otwórz ustawienie</button>` : '';
+    const TUNEL = 'Administracja → Ustawienia → Zaawansowane → Dostęp z telefonów → Tunel';
+    const PAGES = 'Administracja → Ustawienia → Zaawansowane → Dostęp z telefonów → Stały adres (GitHub Pages)';
     pole.innerHTML = `
-      ${z.skad === 'siec' ? `<div class="wstega uwaga">
+      ${z.skad === 'siec' ? `<div class="wstega uwaga wstega-zaproszenia">
         <b>Ten adres działa tylko w firmowym wifi.</b>
-        Kierowca spod domu albo z drogi się nie połączy. Żeby aplikacja otwierała się
-        z dowolnej sieci, włącz tunel w <b>Administracji → Ustawienia → Zaawansowane → Adres HTTPS dla kierowców</b>.
-        </div>` : ''}
+        <details class="co-zrobic"><summary>Co zrobić?</summary>${admin
+          ? `Żeby aplikacja otwierała się z każdej sieci, włącz tunel: <b>${TUNEL}</b>.`
+          : 'Żeby aplikacja otwierała się z każdej sieci, tunel musi włączyć Administrator Floty.'}${otworz('u-tunel')}</details></div>` : ''}
 
-      ${naGithubie && daneWSwiat ? `<div class="wstega ok">
-        <b>Ten adres jest stały i działa na całym świecie, w dowolnym wifi.</b>
-        Kod można wydrukować i powiesić w szatni — będzie prowadził w to samo
-        miejsce także za rok. Telefony kierowców same znajdują aplikację w biurze,
-        nawet gdy tunel dostanie po drodze nowy adres.
-        </div>` : ''}
+      ${naGithubie && daneWSwiat ? `<div class="wstega ok wstega-zaproszenia">
+        <b>Ten adres jest stały i działa w każdej sieci.</b>
+        <details class="co-zrobic"><summary>Co zrobić?</summary>Kod możesz wydrukować i powiesić w szatni.</details></div>` : ''}
 
-      ${naGithubie && !daneWSwiat ? `<div class="wstega uwaga">
-        <b>Sama aplikacja otworzy się wszędzie, ale dane są tylko w firmowym wifi.</b>
-        Kierowca spod domu zobaczy ekran logowania i nic więcej. Włącz tunel
-        w <b>Administracji → Ustawienia → Zaawansowane → Adres HTTPS dla kierowców</b> — nowy adres wpisze na GitHub sam
-        Panel Zarządczy GK na tym komputerze.
-        </div>` : ''}
+      ${naGithubie && !daneWSwiat ? `<div class="wstega uwaga wstega-zaproszenia">
+        <b>Aplikacja otworzy się wszędzie, ale program w biurze nie ma teraz adresu w internecie.</b>
+        <details class="co-zrobic"><summary>Co zrobić?</summary>Uruchom program ponownie albo sprawdź
+        <b>${TUNEL}</b>.${otworz('u-tunel')}</details></div>` : ''}
 
-      ${tunelowy && !z.adres_trwaly ? `<div class="wstega uwaga">
-        <b>Ten adres zmieni się po ponownym uruchomieniu programu</b> — a także
-        wtedy, gdy program sam uruchomi nowy tunel, bo stary przestał odpowiadać
-        (strażnik tunelu). Tunel działa w trybie szybkim. Nie drukuj tego kodu
-        ani nie rozsyłaj go na stałe — do tego służy GitHub Pages (aplikację wysyła tam
-        Panel Zarządczy GK na tym komputerze; stan w <b>Administracji → Ustawienia → Zaawansowane → Stały adres dla
-        kierowców</b>) albo tryb stały z własnym adresem. Telefony z aplikacją z GitHub Pages
-        znajdą nowy adres tunelu same.
-        </div>` : ''}
+      ${tunelowy && !z.adres_trwaly ? `<div class="wstega uwaga wstega-zaproszenia">
+        <b>Ten adres zmieni się po ponownym uruchomieniu programu albo gdy strażnik tunelu sam uruchomi nowy tunel.</b>
+        <details class="co-zrobic"><summary>Co zrobić?</summary>Nie drukuj tego kodu — stały adres wysyła sam Panel Zarządczy
+        GK, a telefony z aplikacją z GitHub Pages znajdą nowy adres tunelu same${admin ? `; stan: <b>${PAGES}</b>.`
+          : '; jeśli to nie minie, powiedz Administratorowi Floty.'}${otworz('u-pages')}</details></div>` : ''}
 
-      ${tunelowy && z.adres_trwaly ? `<div class="wstega ok">
-        Adres jest stały. Ten kod można wydrukować i powiesić w szatni —
-        będzie działał także za rok.</div>` : ''}
+      ${tunelowy && z.adres_trwaly ? `<div class="wstega ok wstega-zaproszenia">
+        <b>Adres jest stały (tunel stały).</b>
+        <details class="co-zrobic"><summary>Co zrobić?</summary>Kod możesz wydrukować i powiesić w szatni.</details></div>` : ''}
 
       <div class="karta">
         <div class="karta-gora"><h3>Zeskanuj telefonem</h3>
@@ -125,6 +124,10 @@ EKRANY.zaproszenie = {
 
     pole.querySelector('#zp-kopiuj').onclick = () => skopiujAdres(z.adres);
     pole.querySelector('#zp-drukuj').onclick = () => window.print();
+    // „Otwórz ustawienie” (tylko administrator): prosto do części „Tunel” albo „Stały adres” karty „Zaawansowane”.
+    pole.querySelectorAll('[data-zp-sekcja]').forEach(b => {
+      b.onclick = () => pokazSekcjeUstawien(b.dataset.zpSekcja);
+    });
   },
 };
 

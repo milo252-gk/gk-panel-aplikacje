@@ -5,6 +5,18 @@
    niż brak pola: człowiek wpisuje w nie wartość, widzi „Zapisane" i przez rok
    jest przekonany, że coś ustawił.                                            */
 
+/* Wzór K-P14 w Ustawieniach (czytelność 2, pkt 10; te same zdania co GK Trasy i Panel): na wierzchu jedno zdanie
+   „co to robi”, objaśnienia w zwiniętym „Jak to działa”, pola czysto techniczne (token, klucz, adres serwera) w zwiniętym
+   „Dla serwisu”. Ostrzeżenia, które chronią dane, zostają na wierzchu jako wstęgi. Pola w zwiniętych częściach dalej są
+   w DOM, więc zapiszUstawienia czyta je jak dotąd. */
+function jakDziala(tresc) {
+  return `<details class="jak-dziala"><summary>Jak to działa</summary><div class="male">${tresc}</div></details>`;
+}
+
+function dlaSerwisu(tresc, id) {
+  return `<details class="dla-serwisu"${id ? ` id="${escHtml(id)}"` : ''}><summary>Dla serwisu</summary><div>${tresc}</div></details>`;
+}
+
 const SZYFROWANIA = [['starttls', 'STARTTLS (najczęściej, port 587)'],
                      ['ssl', 'SSL/TLS (port 465)'],
                      ['brak', 'bez szyfrowania']];
@@ -90,27 +102,26 @@ EKRANY.ustawienia = {
       <details class="karta karta-zwijana zaawansowane" id="u-zaawansowane">
         <summary>Zaawansowane</summary>
         <div class="zwijana-tresc">
-      <p class="slaby male" style="margin-top:0">Poczta, tunel i adres dla telefonów, kopie
-        zapasowe, połączenia z Panelem Zarządczym GK i Panelem Zarządczym SP, trzymanie danych — ustawia się
-        je raz. Zmiany w polach zapisuje ten sam przycisk „Zapisz ustawienia” na dole.</p>
+      <p class="slaby male" style="margin-top:0">Ustawia się je raz — zmiany w polach zapisuje przycisk „Zapisz ustawienia” na dole.</p>
 
       <div class="karta" id="u-poczta">
         <div class="karta-gora"><h3>Poczta (alarmy o terminach e-mailem)</h3>
           <span class="plakietka p-${wlaczona ? 'wykonany' : 'oczekuje'}">${
             wlaczona ? 'automat włączony' : 'automat wyłączony'}</span></div>
 
-        <div class="wstega info">Program pilnuje terminów zawsze — widać je na pulpicie
-          i w kalendarzu, także przy wyłączonym automacie. Ten przełącznik decyduje
-          tylko o tym, czy program ma <b>sam z siebie wysyłać e-maile</b>.
-          Fabrycznie jest wyłączony: program nie pisze do ludzi bez wiedzy człowieka.</div>
+        ${pocztaStan.blad ? `<div class="wstega blad">Ostatnia wysyłka nie powiodła się:
+          ${escHtml(pocztaStan.blad)}</div>` : ''}
+        <p class="male">Program sam wysyła e-mail do biura, gdy zbliża się termin — tylko gdy włączysz automat.</p>
 
         <label class="male"><input type="checkbox" id="u-poczta-wlaczona"${
           wlaczona ? ' checked' : ''}> wysyłaj alarmy e-mailem</label>
 
-        <div class="dwie-kolumny" style="margin-top:10px">
-          <label class="pole">Adres biura (tam idą alarmy)
-            <input id="u-mail-biura" type="email" maxlength="160"
-                   value="${escHtml(u.mail_biura || '')}"></label>
+        <label class="pole" style="margin-top:12px">Adres biura (tam idą alarmy)
+          <input id="u-mail-biura" type="email" maxlength="160"
+                 value="${escHtml(u.mail_biura || '')}"></label>
+
+        ${dlaSerwisu(`<p class="slaby male">Dane serwera pocztowego — te same co w programie pocztowym.</p>
+        <div class="dwie-kolumny">
           <label class="pole">Nadawca
             <input id="u-poczta-nadawca" type="email" maxlength="160"
                    value="${escHtml(u.poczta_nadawca || '')}"></label>
@@ -135,7 +146,7 @@ EKRANY.ustawienia = {
           <input id="u-poczta-haslo" type="password" autocomplete="new-password"
                  placeholder="${u.haslo_ustawione
                    ? 'hasło jest zapisane — zostaw puste, żeby go nie zmieniać'
-                   : 'nie ustawiono'}"></label>
+                   : 'nie ustawiono'}"></label>`, 'u-poczta-serwis')}
 
         <label class="pole">Stopka wiadomości
           <textarea id="u-poczta-stopka" rows="2" maxlength="2000">${
@@ -144,16 +155,15 @@ EKRANY.ustawienia = {
         <div class="przyciski">
           <button id="u-test">Wyślij wiadomość próbną</button>
         </div>
-        ${pocztaStan.blad ? `<div class="wstega blad">Ostatnia wysyłka nie powiodła się:
-          ${escHtml(pocztaStan.blad)}</div>` : ''}
         ${terminyStan.ostatnio ? `<p class="slaby male">Automat terminów: ${
           escHtml(terminyStan.stan || '')}, ostatnio ${escHtml(terminyStan.ostatnio)}${
           terminyStan.pilne ? `, pilnych terminów: ${terminyStan.pilne}` : ''}.</p>` : ''}
+        ${jakDziala(`<p>Program pilnuje terminów zawsze — widać je na pulpicie i w kalendarzu, także przy wyłączonym
+          automacie. Przełącznik decyduje tylko o tym, czy program ma sam z siebie wysyłać e-maile; fabrycznie jest wyłączony,
+          bo program nie pisze do ludzi bez wiedzy człowieka.</p>`)}
       </div>
 
-      ${sekcjaTunelu(u)}
-
-      ${sekcjaGithub(u)}
+      ${kartaDostepu(u, sekcjaTunelu(u), sekcjaGithub(u))}
 
       ${sekcjaKopii(u)}
 
@@ -163,6 +173,8 @@ EKRANY.ustawienia = {
 
       <div class="karta" id="u-retencja">
         <h3>Trzymanie danych</h3>
+        <div class="wstega uwaga">Starsze zdjęcia przeglądów znikają na zawsze — z serwera i z kopii. 0: nic nie kasujemy
+        (tak jest fabrycznie); zdjęcia usterek zostają.</div>
         <div class="dwie-kolumny">
           <label class="pole">Zdjęcia trzymaj (miesięcy)
             <input id="u-retencja-zdjec" type="number" inputmode="numeric" min="0" max="240"
@@ -171,11 +183,8 @@ EKRANY.ustawienia = {
             <input id="u-retencja-odczytow" type="number" inputmode="numeric" min="0" max="3650"
                    value="${escHtml(u.retencja_odczytow_dni || '0')}"></label>
         </div>
-        <div class="wstega uwaga"><b>0 znaczy „trzymaj na zawsze"</b> i tak jest fabrycznie.
-        Każda inna liczba kasuje TRWAŁE dane — zdjęcia przeglądów są jedynym dowodem
-        stanu auta z danego miesiąca i nie da się ich odtworzyć. Przy najbliższej kopii
-        znikają też z archiwów zdjęć (w <code>kopie/</code> i w folderze kopii poza
-        komputerem). Zdjęcia usterek zostają.</div>
+        ${jakDziala(`<p>Zdjęcia przeglądów są jedynym dowodem stanu auta z danego miesiąca i nie da się ich odtworzyć.
+          Przy najbliższej kopii znikają też z archiwów zdjęć (w <code>kopie/</code> i w folderze kopii poza komputerem).</p>`)}
       </div>
         </div>
       </details>
@@ -234,6 +243,8 @@ function pokazSekcjeUstawien(id) {
   zaawansowane.open = true;
   stan._zaawansowaneOtwarte = true;
   const karta = document.getElementById(id);
+  // Część może leżeć głębiej (np. „Dla serwisu” w karcie Dostęp z telefonów) — otwieramy każde zwinięte nad nią.
+  for (let d = karta && karta.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) d.open = true;
   if (karta) karta.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
@@ -245,13 +256,36 @@ function podepnijWstegiAlarmow(pole) {
   });
 }
 
-/* Adres HTTPS dla kierowców.
+/* Dostęp z telefonów (czytelność 2, pkt 11): jedna karta z dwiema częściami — „Tunel” i „Stały adres (GitHub Pages)” —
+   pod tą samą nazwą co w Panelu Zarządczym GK i GK Trasy (dawniej „Adres HTTPS dla kierowców” i „Stały adres dla
+   kierowców”). Części zachowują id u-tunel i u-pages (alarmy, „Otwórz ustawienie”), pola i zapis bez zmian. */
+function kartaDostepu(u, tunel, pages) {
+  const t = u.tunel || {};
+  const p = u.pages || {};
+  const stanTunelu = { wylaczony: 'wyłączony', uruchamiam: 'łączy się', dziala: 'działa', blad: 'nie działa' }[t.stan] || 'wyłączony';
+  const stanPages = !p.lokalne ? 'kopia testowa' : !p.hub_odpisal ? 'czeka na Panel' : p.adres_blad ? 'błąd'
+    : !p.opublikowano ? 'nie wysłano' : p.aktualna ? 'aktualny' : 'wysyła nową wersję';
+  // Nagłówek mówi stan obu części jak w Panelu („Tunel: …”, „GitHub Pages: …”).
+  const klasa = (dobrze, zle) => zle ? 'p-odrzucony' : dobrze ? 'p-zatwierdzony' : 'p-oczekuje';
+  const zleTunel = t.stan === 'blad' || !!(u.tunel_straznik && u.tunel_straznik.odpowiada === false);
+  return `
+    <div class="karta" id="u-dostep">
+      <div class="karta-gora"><h3>Dostęp z telefonów</h3>
+        <span class="plakietki-dostepu"><span class="plakietka ${klasa(t.stan === 'dziala', zleTunel)}">Tunel: ${escHtml(stanTunelu)}</span>
+        <span class="plakietka ${klasa(stanPages === 'aktualny', !!p.adres_blad)}">GitHub Pages: ${escHtml(stanPages)}</span></span></div>
+      <p class="male">Telefony otwierają aplikację ze stałego adresu (GitHub Pages), a dane idą tunelem do serwera w biurze.</p>
+      ${tunel}
+      ${pages}
+    </div>`;
+}
+
+/* Część „Tunel” karty Dostęp z telefonów.
 
    To nie jest wygoda ani ozdobnik: przeglądarki włączają pełny tryb offline
    wyłącznie na localhost albo pod https. Pod firmowym http://192.168… kierowca
    na placu bez zasięgu nie otworzy programu w ogóle — a właśnie tam go
-   potrzebuje. Dlatego ta sekcja tłumaczy, po co to jest, zanim poprosi
-   o cokolwiek do wpisania.                                                   */
+   potrzebuje. Czytelność 2: na wierzchu jedno zdanie, tryb i stan; token i adres
+   tunelu stałego w „Dla serwisu”, objaśnienie w „Jak to działa”.              */
 function sekcjaTunelu(u) {
   const t = u.tunel || {};
   const tryb = u.tunel_tryb || 'brak';
@@ -264,51 +298,40 @@ function sekcjaTunelu(u) {
   const [klasa, opis] = STANY[t.stan] || STANY.wylaczony;
 
   return `
-    <div class="karta">
-      <div class="karta-gora" id="u-tunel"><h3>Adres HTTPS dla kierowców</h3>
+    <section class="czesc-dostepu">
+      <div class="karta-gora" id="u-tunel"><h3>Tunel</h3>
         <span class="plakietka ${klasa}">${escHtml(opis)}</span></div>
-
-      <div class="wstega info">Bez tego kierowcy mają <b>ograniczone</b> działanie bez zasięgu:
-        aplikacja przyjmie zdjęcia bez zasięgu, ale tylko jeśli była otwarta od wyjazdu.
-        Przeglądarki włączają pełne działanie bez zasięgu wyłącznie pod adresem
-        <code>https://</code>. Tunel Cloudflare daje taki adres bez stałego IP
-        i bez otwierania portów w routerze.</div>
 
       ${u.tunel_blokada_pinu ? `<div class="wstega blad">
         <b>Tunel nie ruszy, dopóki konta biura i administratora nie mają haseł
         min. 8 znaków (i nikt nie ma fabrycznego hasła „1234").</b><br>
-        Za tym adresem stoi cała kartoteka floty — VIN-y, polisy, koszty i zdjęcia.
-        Adres nie jest tajemnicą: boty skanują tę domenę i trafiają na świeży tunel
-        w kilkanaście minut. Popraw w zakładce Konta:
+        Za tym adresem stoi cała kartoteka floty, a boty znajdują świeży tunel w kilkanaście minut. Popraw w zakładce Konta:
         <ul>${(u.tunel_blokada_konta || []).map(k => `<li>${escHtml(k)}</li>`).join('')}</ul>
         </div>` : ''}
 
       ${t.blad ? `<div class="wstega blad">${escHtml(t.blad)}</div>` : ''}
+      ${stanStraznika(u.tunel_straznik, tryb)}
+
+      <p class="male">Tunel łączy telefony spoza sieci firmowej z serwerem w biurze.</p>
 
       ${t.adres ? `<div class="wstega ok">Adres dla kierowców:
-        <b>${escHtml(t.adres)}</b><br>
-        <span class="male">Ten adres wpisuje się w telefonie i dodaje do ekranu
-        głównego.</span></div>` : ''}
-
-      ${stanStraznika(u.tunel_straznik, tryb)}
+        <b>${escHtml(t.adres)}</b></div>` : ''}
 
       <label class="pole">Tryb
         <select id="u-tunel-tryb">
-          <option value="brak"${tryb === 'brak' ? ' selected' : ''}>
-            wyłączony — program widoczny tylko w sieci firmy</option>
-          <option value="szybki"${tryb === 'szybki' ? ' selected' : ''}>
-            szybki — losowy adres, wystarczy z aplikacją na GitHub Pages</option>
-          <option value="staly"${tryb === 'staly' ? ' selected' : ''}>
-            stały — własny adres z panelu Cloudflare</option>
+          <option value="brak"${tryb === 'brak' ? ' selected' : ''}>wyłączony</option>
+          <option value="szybki"${tryb === 'szybki' ? ' selected' : ''}>szybki</option>
+          <option value="staly"${tryb === 'staly' ? ' selected' : ''}>stały — do codziennej pracy</option>
         </select></label>
 
       <div id="u-tunel-opis" class="slaby male"></div>
+      <p class="slaby male">Zmiana trybu działa od razu po zapisaniu.</p>
 
-      <label class="pole" id="u-tunel-token-pole">Token z panelu Cloudflare
+      ${dlaSerwisu(`<label class="pole" id="u-tunel-token-pole">Token tunelu stałego
         <input id="u-tunel-token" type="password" autocomplete="off"
                placeholder="${u.tunel_token_ustawiony
                  ? 'token jest zapisany — zostaw puste, żeby go nie zmieniać'
-                 : 'wklej token tunelu'}"></label>
+                 : 'wklej token z panelu Cloudflare'}"></label>
 
       <!-- W trybie szybkim adres wypisuje sam cloudflared i program go stamtąd
            bierze. W stałym nie wypisuje go wcale — zna go tylko panel
@@ -316,16 +339,17 @@ function sekcjaTunelu(u) {
            znając własnego adresu: ekran „Zaproś kierowcę" podawałby adres
            z firmowej sieci, a hub nie miałby czego wpisać do adres.json
            na Pages przy tunelu, który właśnie stoi. -->
-      <label class="pole" id="u-tunel-adres-pole">Adres, pod którym tunel wystawia program
+      <label class="pole" id="u-tunel-adres-pole">Adres tunelu stałego
         <input id="u-tunel-adres" maxlength="200" autocapitalize="none"
                value="${escHtml(u.tunel_adres || '')}"
                placeholder="np. https://flota.twojafirma.pl"></label>
-      <p class="slaby male" id="u-tunel-adres-opis">Ten sam, który wpisałeś
-      w panelu Cloudflare przy tunelu (<i>Public hostname</i>).</p>
-
-      <p class="slaby male">Zmiana działa od razu po zapisaniu. Program co 2 minuty
-      sprawdza, czy adres odpowiada, i sam uruchamia tunel ponownie, gdy przestanie.</p>
-    </div>`;
+      <p class="slaby male" id="u-tunel-adres-opis">Tylko w trybie stałym: ten sam adres, który wpisałeś w panelu Cloudflare
+      przy tunelu (<i>Public hostname</i>). Token generuje się raz w panelu Cloudflare (Zero Trust → Networks → Tunnels).</p>`,
+        'u-tunel-serwis')}
+      ${jakDziala(`<p>„Szybki” tunel ma adres losowy — Panel Zarządczy GK sam wpisuje go na stały adres i telefony znajdują go same; „Stały” wymaga własnej domeny w Cloudflare.</p>
+        <p>Strażnik tunelu co 2 minuty sprawdza, czy adres prowadzi do programu, a gdy nie — sam uruchamia nowy tunel.
+        Bez tunelu aplikacja działa tylko w firmowym wifi, a przeglądarka nie włącza pełnego trybu offline.</p>`)}
+    </section>`;
 }
 
 /* Strażnik tunelu: program sprawdza adres z zewnątrz, tak jak telefon.
@@ -357,18 +381,11 @@ function podepnijTunel(pole) {
   const tokenPole = pole.querySelector('#u-tunel-token-pole');
   const adresPole = pole.querySelector('#u-tunel-adres-pole');
   const adresOpis = pole.querySelector('#u-tunel-adres-opis');
+  // Te same zdania co przy trybach w GK Trasy (czytelność 2). Token i adres stały są w „Dla serwisu”.
   const OPISY = {
-    brak: 'Kierowcy wchodzą tylko z firmowego wifi, pod adresem http://192.168… '
-      + 'Działanie bez zasięgu jest ograniczone.',
-    // D42: z aplikacją na GitHub Pages tryb szybki wystarcza na co dzień — hub
-    // Panelu publikuje bieżący adres tunelu, a telefony same się na niego przełączają.
-    szybki: 'Adres losowy, w rodzaju https://cos-tam.trycloudflare.com, i ZMIENIA SIĘ '
-      + 'po każdym uruchomieniu programu. Z aplikacją na GitHub Pages to wystarcza '
-      + 'na co dzień: Panel Zarządczy GK publikuje bieżący adres, a telefony kierowców '
-      + 'same się na niego przełączają — bez nowego linku i bez logowania od nowa.',
-    staly: 'Własny, niezmienny adres. Token generuje się raz w panelu Cloudflare '
-      + '(Zero Trust → Networks → Tunnels). Ten adres wpisuje się kierowcom raz '
-      + 'i zostaje na zawsze.',
+    brak: 'Tylko firmowe wifi.',
+    szybki: 'Bez konta i domeny. Adres zmienia się po każdym uruchomieniu programu.',
+    staly: 'Własny, niezmienny adres. Wymaga konta Cloudflare i domeny firmy.',
   };
   const odswiez = () => {
     opis.textContent = OPISY[wybor.value] || '';
@@ -376,7 +393,11 @@ function podepnijTunel(pole) {
     adresPole.classList.toggle('ukryty', wybor.value !== 'staly');
     adresOpis.classList.toggle('ukryty', wybor.value !== 'staly');
   };
-  wybor.onchange = odswiez;
+  // Tryb „Stały” potrzebuje tokenu i adresu z „Dla serwisu” — rozwiń je przy wyborze (jak w Panelu).
+  wybor.onchange = () => {
+    odswiez();
+    const s = pole.querySelector('#u-tunel-serwis'); if (s && wybor.value === 'staly') s.open = true;
+  };
   odswiez();
 }
 
@@ -406,23 +427,12 @@ function sekcjaKontGk(u) {
       <div class="karta-gora" id="u-konta-gk"><h3>Konta GK (Panel Zarządczy GK)</h3>
         <span class="plakietka ${klasa}">${escHtml(opis)}</span></div>
 
-      <div class="wstega info">Jedna osoba — jedno konto we wszystkich aplikacjach GK.
-        Konta zakłada się w <b>Panelu → Administracja</b>, a GK Flota pobiera je sama co
-        kilka minut. Logowanie: <b>imię i nazwisko + hasło</b>; stare loginy działają dalej.
-        Bez połączenia GK Flota prowadzi konta sama, jak dotąd.
-        <b>Panel na tym komputerze łączy się sam</b> — Panel robi klucz i podaje go programowi
-        przez plik w profilu Windows, nic nie trzeba wklejać.</div>
-      <p class="slaby male"><b>Login „admin”</b> to konto administratora z Panelu — to samo hasło
-        co w Panelu (ustawia się je w aplikacji hali). Lokalny awaryjny „admin” z lokalnym hasłem
-        wpuszcza tylko bez Panelu: gdy połączenie nie jest ustawione albo konta nie pobrały się od
-        ponad ${Number(adm.po_godz) || 24} godzin. Inni administratorzy Panelu logują się imieniem i nazwiskiem.</p>
-
       ${lok.auto ? `<div class="wstega ok">Połączono samo z Panelem na tym komputerze
         (<code>${escHtml(u.hub_adres || '')}</code>).</div>`
         : lok.plik === 'wylaczone' ? `<div class="wstega uwaga">Połączenie jest wyłączone w Panelu →
           Administracja → Ustawienia → Połączenia GK — program nie łączy się sam, dopóki administrator Panelu go nie włączy.</div>`
         : lok.plik === 'reczny' && !polaczone ? `<div class="wstega uwaga">W Panelu utworzono klucz ręcznie — wklej
-          go niżej albo w Panelu kliknij „Połącz na tym komputerze”.</div>`
+          go w „Dla serwisu” albo w Panelu kliknij „Połącz na tym komputerze”.</div>`
         : lok.odlaczony ? '<p class="slaby male">Odłączono ręcznie — program nie łączy się sam.</p>' : ''}
       ${s.blad ? `<div class="wstega blad">${escHtml(s.blad)}</div>` : ''}
       ${s.ostrzezenie ? `<div class="wstega uwaga">${escHtml(s.ostrzezenie)}</div>` : ''}
@@ -436,8 +446,10 @@ function sekcjaKontGk(u) {
       ${lista('Bez konta — hasło do ustawienia w Panelu albo niech zaloguje się raz w aplikacji GK:',
               s.bez_pinu)}
       ${lista('Do wyjaśnienia:', s.konflikty)}
+      <p class="male">Konta wszystkich aplikacji GK zakłada się w <b>Panelu → Administracja</b>; program pobiera je co 5 minut
+        i logowanie działa dalej, gdy Panel chwilowo nie odpowiada.</p>
 
-      <div class="dwie-kolumny">
+      ${dlaSerwisu(`<div class="dwie-kolumny">
         <label class="pole">Adres Panelu Zarządczego GK
           <input id="u-hub-adres" maxlength="200" autocapitalize="none" spellcheck="false"
                  value="${escHtml(u.hub_adres || '')}"
@@ -448,9 +460,9 @@ function sekcjaKontGk(u) {
                    ? 'klucz jest zapisany — zostaw puste, żeby go nie zmieniać'
                    : 'wklej klucz utworzony dla GK Flota'}"></label>
       </div>
-      <p class="slaby male">Ręcznie tylko dla Panelu na innym komputerze: adres musi zaczynać się
-        od <code>https://</code> (na tym komputerze <code>http://127.0.0.1:8790</code> wpisuje się sam).
-        Identyfikator tej instalacji: <code>${escHtml(u.hub_instancja || '—')}</code>.</p>
+      <p class="slaby male">Panel na tym komputerze łączy się sam — nic nie trzeba wklejać. Ręcznie (Panel na innym komputerze):
+        adres <code>https://…</code> i klucz z Panelu → Administracja → Ustawienia → Połączenia GK.
+        Identyfikator tej instalacji: <code>${escHtml(u.hub_instancja || '—')}</code>.</p>`, 'u-konta-gk-serwis')}
 
       <div class="przyciski">
         <button id="u-hub-sprawdz">Sprawdź</button>
@@ -460,10 +472,15 @@ function sekcjaKontGk(u) {
         <button id="u-hub-import"${polaczone ? '' : ' disabled'}>Przenieś konta do Panelu</button>
         <button class="niszczacy${polaczone ? '' : ' ukryty'}" id="u-hub-odlacz">Odłącz</button>
       </div>
-      <p class="slaby male">„Przenieś konta do Panelu” robi się raz: konta biura i kierowcy
-        założeni tutaj trafiają do Panelu z obecnymi hasłami (kierowców z Panelu Zarządczego SP przenosi
-        Panel Zarządczy SP). Awaryjny „admin” zostaje tylko tutaj.${
-        (s.do_przeniesienia || 0) ? ` Do przeniesienia: <b>${Number(s.do_przeniesienia)}</b>.` : ''}</p>
+      ${(s.do_przeniesienia || 0) ? `<p class="slaby male">Do przeniesienia do Panelu: <b>${Number(s.do_przeniesienia)}</b>.</p>` : ''}
+      ${jakDziala(`<p>Osoba loguje się wszędzie imieniem i nazwiskiem i tym samym hasłem; stare loginy działają dalej.
+        Bez połączenia GK Flota prowadzi konta sama, jak dotąd. Panel na tym komputerze robi klucz i podaje go programowi
+        przez plik w profilu Windows.</p>
+        <p><b>Login „admin”</b> to konto Menedżera z Panelu — to samo hasło co w Panelu. Lokalny awaryjny „admin” wpuszcza
+        tylko bez Panelu: gdy połączenie nie jest ustawione albo konta nie pobrały się od ponad
+        ${Number(adm.po_godz) || 24} godzin. Inni Menedżerowie logują się imieniem i nazwiskiem.</p>
+        <p>„Przenieś konta do Panelu” robi się raz: konta biura i kierowcy założeni tutaj trafiają do Panelu z obecnymi
+        hasłami (kierowców z Panelu Zarządczego SP przenosi Panel Zarządczy SP). Awaryjny „admin” zostaje tylko tutaj.</p>`)}
     </div>`;
 }
 
@@ -546,13 +563,8 @@ function sekcjaTrasexu(u) {
         <span class="plakietka p-${wlaczone ? 'zatwierdzony' : 'oczekuje'}">${
           wlaczone ? 'klucz ustawiony' : 'wyłączone'}</span></div>
 
-      <p class="slaby male">Panel Zarządczy SP pokazuje planiście, które auta są sprawne,
-      zakłada tu konta kierowców, przysyła przebieg, tankowania i usterki
-      z raportów dziennych, a kierowca wchodzi z Panelu Zarządczego SP do „Moje auto”
-      bez drugiego logowania.</p>
-      ${wlaczone && u.gk_instancja_przypieta ? `<p class="slaby male">Klucza używa już
-        jedna instalacja Panelu Zarządczego SP. Inna (np. testowa kopia) dostanie odmowę — żeby
-        przenieść połączenie na inny komputer, utwórz nowy klucz.</p>` : ''}
+      <p class="male">Panel Zarządczy SP pokazuje planiście, które auta są sprawne, i przysyła tu przebieg, tankowania
+      i usterki z raportów pracy.</p>
 
       <div id="u-gk-nowy" class="ukryty">
         <div class="wstega ok">Nowy klucz — widać go <b>tylko teraz</b>.
@@ -568,6 +580,10 @@ function sekcjaTrasexu(u) {
         <button id="u-gk-generuj">Nowy klucz</button>
         <button class="niszczacy${wlaczone ? '' : ' ukryty'}" id="u-gk-wylacz">Wyłącz połączenie</button>
       </div>
+      ${jakDziala(`<p>Panel Zarządczy SP zakłada tu konta kierowców, a kierowca wchodzi z niego do „Moje auto” bez drugiego
+        logowania. Klucz pokazuje się tylko raz — wkleja się go w Panelu Zarządczym SP.${wlaczone && u.gk_instancja_przypieta
+          ? ' Klucza używa już jedna instalacja Panelu Zarządczego SP; inna (np. testowa kopia) dostanie odmowę — żeby przenieść'
+            + ' połączenie na inny komputer, utwórz nowy klucz.' : ''}</p>`)}
     </div>`;
 }
 
@@ -625,7 +641,7 @@ function podepnijTrasex(pole) {
   };
 }
 
-/* Stały adres dla kierowców przez GitHub Pages (D33, D42).
+/* Część „Stały adres (GitHub Pages)” karty Dostęp z telefonów (D33, D42).
 
    Rozwiązuje jedną konkretną rzecz: adres tunelu w trybie szybkim zmienia się
    po każdym uruchomieniu programu, a przeglądarka wiąże kolejkę niewysłanych
@@ -635,7 +651,7 @@ function podepnijTrasex(pole) {
 
    Od D42 jest jedna strona wszystkich aplikacji GK, a wysyła ją Panel Zarządczy GK
    (hub na tym samym komputerze) jednym tokenem. Program podaje mu adres tunelu
-   i wersję — tu nic się nie ustawia, karta mówi tylko, co leży na Pages.      */
+   i wersję — tu nic się nie ustawia, część mówi tylko, co leży na Pages.      */
 function sekcjaGithub(u) {
   const p = u.pages || {};
   const tunelDziala = (u.tunel || {}).adres;
@@ -646,27 +662,26 @@ function sekcjaGithub(u) {
     : p.aktualna ? ['p-zatwierdzony', 'aktualna'] : ['p-oczekuje', 'wysyła nową wersję'];
 
   return `
-    <div class="karta">
-      <div class="karta-gora" id="u-pages"><h3>Stały adres dla kierowców (GitHub Pages)</h3>
+    <section class="czesc-dostepu">
+      <div class="karta-gora" id="u-pages"><h3>Stały adres (GitHub Pages)</h3>
         <span class="plakietka ${klasa}">${escHtml(opis)}</span></div>
-
-      <div class="wstega info">Kierowcy dostają <b>jeden adres na zawsze</b>, który
-        działa z każdej sieci. <b>Adres dla telefonów publikuje Panel Zarządczy GK</b>
-        na tym komputerze, tym samym tokenem co aplikacje hali: program podaje mu adres
-        tunelu i swoją wersję, Panel wysyła je na GitHub sam. Na Pages leży sam wygląd
-        aplikacji — dane zostają tutaj.<br>
-        <a href="${escHtml(p.adres || '')}" target="_blank" rel="noopener"><b>${escHtml(p.adres || '')}</b></a></div>
 
       ${stanPages(p, tunelDziala)}
 
-      ${!tunelDziala ? `<div class="wstega uwaga">Najpierw musi działać tunel.
-        Bez adresu <code>https://</code> aplikacja na Pages nie będzie miała
-        się gdzie połączyć po dane.</div>` : ''}
+      ${!tunelDziala ? `<div class="wstega uwaga">Najpierw musi działać tunel — bez adresu <code>https://</code> aplikacja
+        na Pages nie ma się gdzie połączyć po dane.</div>` : ''}
 
-      <p class="slaby male">Nowy adres tunelu (po każdym uruchomieniu) i nową wersję
-      programu (po aktualizacji) Panel wysyła sam, zwykle w ciągu minuty. Szczegóły i błędy:
-      Panel → Administracja → Ustawienia → Dostęp z telefonów.</p>
-    </div>`;
+      <p class="male">Stały adres aplikacji dla telefonów — ten sam po każdym restarcie komputera. Wysyła go Panel Zarządczy GK.</p>
+      ${p.adres ? `<div class="wstega info">Adres dla telefonów:<br>
+        <a href="${escHtml(p.adres)}" target="_blank" rel="noopener"><b>${escHtml(p.adres)}</b></a></div>` : ''}
+
+      ${p.opublikowano ? dlaSerwisu(`<p class="male">Wysłano: <b>${escHtml(polskaData(p.opublikowano))} ${escHtml(samaGodzina(p.opublikowano))}</b> ·
+        wersja na Pages <code>${escHtml(p.wersja_pages || '?')}</code>, programu <code>${escHtml(p.wersja_programu || '?')}</code></p>`,
+        'u-pages-serwis') : ''}
+      ${jakDziala(`<p>Na GitHub Pages leży sam wygląd aplikacji, bez danych firmy. Program podaje Panelowi Zarządczemu GK
+        adres tunelu i swoją wersję, a Panel wysyła je na GitHub tym samym tokenem co aplikacje hali — zwykle w ciągu minuty
+        po uruchomieniu albo aktualizacji. Telefony dostają nowy adres same.</p>`)}
+    </section>`;
 }
 
 /* Stan paczki na Pages według huba: kiedy wysłano, czy to ta sama wersja co
@@ -679,13 +694,10 @@ function stanPages(p, tunel) {
     Sprawdź, czy Panel Zarządczy GK działa na tym komputerze (w nowej wersji).</div>`;
   const bezUkosnika = a => String(a || '').replace(/\/+$/, '');
   const staryAdres = !!tunel && !!p.adres_api && bezUkosnika(p.adres_api) !== bezUkosnika(tunel);
+  // Czytelność 2: na wierzchu tylko stany, które wymagają uwagi; daty i wersje są w „Dla serwisu” (sekcjaGithub).
   return `
-    ${p.opublikowano ? `<div class="wstega ${p.aktualna ? 'info' : 'uwaga'}">
-      ${p.aktualna ? '' : '<b>Panel wysyła nową wersję aplikacji</b><br>'}
-      <span class="male">Wysłano: <b>${escHtml(polskaData(p.opublikowano))} ${escHtml(samaGodzina(p.opublikowano))}</b> ·
-        wersja na Pages <code>${escHtml(p.wersja_pages || '?')}</code>,
-        programu <code>${escHtml(p.wersja_programu || '?')}</code></span>
-    </div>` : '<div class="wstega uwaga">Panel Zarządczy GK jeszcze nie wysłał aplikacji na Pages.</div>'}
+    ${p.opublikowano ? (p.aktualna ? '' : '<div class="wstega uwaga"><b>Panel wysyła nową wersję aplikacji.</b></div>')
+      : '<div class="wstega uwaga">Panel Zarządczy GK jeszcze nie wysłał aplikacji na Pages.</div>'}
     ${p.adres_blad ? `<div class="wstega blad">Panel Zarządczy GK nie wysłał adresu na GitHub:
       ${escHtml(p.adres_blad)} Panel ponawia sam — szczegóły w Panelu → Administracja →
       Ustawienia → Dostęp z telefonów.</div>`
@@ -820,7 +832,8 @@ function wstegiAlarmow(alarmy, wUstawieniach) {
 /* Kopie zapasowe (ETAP 2). Kopia na tym samym dysku co program chroni przed
    własną pomyłką, nie przed awarią dysku, kradzieżą czy pożarem. Dlatego
    folder poza komputerem: pendrive, dysk sieciowy albo folder OneDrive —
-   tylko na kopie, nigdy na żywą bazę.                                         */
+   tylko na kopie, nigdy na żywą bazę. Czytelność 2: ostrzeżenia na wierzchu,
+   jedno zdanie, szczegóły w „Jak to działa” (te same zdania co GK Trasy).       */
 function sekcjaKopii(u) {
   const k = u.kopia || {};
   const kiedy = k.ostatnia ? `${polskaData(k.ostatnia)} ${samaGodzina(k.ostatnia)}` : '';
@@ -833,32 +846,31 @@ function sekcjaKopii(u) {
       <div class="karta-gora"><h3>Kopie zapasowe</h3>
         <span class="plakietka ${klasa}">${escHtml(opis)}</span></div>
 
-      <div class="wstega info">Program sam robi kopię bazy i archiwa zdjęć (jedno na
-        miesiąc) w folderze <code>kopie/</code> obok siebie. To chroni przed pomyłką,
-        nie przed awarią dysku. <b>Raz dziennie</b> kopiuje też bazę (bez haseł
-        i tokenów) i archiwa zdjęć do folderu <b>poza komputerem</b>; trzyma 7 dni,
-        4 tygodnie i 12 miesięcy.</div>
-
       ${k.blad ? `<div class="wstega blad">${escHtml(k.blad)}</div>` : ''}
-      ${k.ten_sam_dysk ? `<div class="wstega uwaga">Ten folder leży na tym samym dysku
-        co program. To wystarcza tylko wtedy, gdy to folder <b>OneDrive</b> (albo inny
-        synchronizowany z chmurą) — inaczej awaria dysku zabierze i program, i kopię.</div>` : ''}
+      ${k.ten_sam_dysk ? `<div class="wstega uwaga">Ten folder leży na tym samym dysku co program. Jeśli to nie folder
+        OneDrive, kopia przepadnie razem z dyskiem — wybierz drugi dysk albo pendrive.</div>` : ''}
 
-      <label class="pole">Folder kopii poza komputerem
-        <input id="u-kopia-folder" maxlength="400" autocapitalize="none" spellcheck="false"
-               value="${escHtml(k.folder || '')}"
-               placeholder="np. E:\\GK-kopie albo folder OneDrive"></label>
-      <p class="slaby male">Np. <code>E:\\GK-kopie</code> albo folder OneDrive — tylko na
-        kopie, nigdy na żywą bazę. Program założy w nim podfolder <code>GK-Flota</code>.</p>
+      <p class="male">Raz na dobę serwer kopiuje bazę i nowe zdjęcia do folderu poza tym komputerem.</p>
 
       <p class="slaby male">Ostatnia kopia poza komputerem: <b>${escHtml(kiedy || 'jeszcze żadnej')}</b>
         · kopii bazy w <code>kopie/</code>: ${Number(k.lokalne_bazy) || 0}
         · archiwów zdjęć: ${Number(k.archiwa) || 0}</p>
 
+      <label class="pole">Folder kopii poza komputerem
+        <input id="u-kopia-folder" maxlength="400" autocapitalize="none" spellcheck="false"
+               value="${escHtml(k.folder || '')}"
+               placeholder="np. E:\\GK-kopie albo folder OneDrive"></label>
+      <p class="slaby male">Dysk zewnętrzny albo folder OneDrive / Dysk Google — <b>tylko na kopie, nigdy na żywą bazę</b>.</p>
+
       <div class="przyciski">
         <button id="u-kopia-teraz"${k.folder && !k.trwa ? '' : ' disabled'}>Zrób kopię teraz</button>
       </div>
-      <p class="slaby male">Jak odtworzyć dane z kopii — instrukcja, punkt 12.</p>
+      ${jakDziala(`<p>Zdjęcia idą w archiwach miesięcznych, a kopia trafia też do folderu <code>kopie/</code> obok programu.
+        Kopie idą do podfolderu <code>GK-Flota</code> (baza i pliki — tak samo jak w Panelu). Program trzyma
+        7 kopii dziennych, 4 tygodniowe i 12 miesięcznych. W kopii nie ma haseł ani kluczy (tokeny, klucze połączeń, hasło
+        poczty) — po przywróceniu wpisuje się je od nowa.</p>
+        <p>Brak udanej kopii przez ponad dobę albo niedostępny folder włącza alarm: wstęgę na pulpicie i powiadomienie
+        administratora (najwyżej raz na 6 godzin). Jak przywrócić dane z kopii — Instrukcja, punkt 12.</p>`)}
     </div>`;
 }
 

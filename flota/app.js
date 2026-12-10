@@ -6,7 +6,7 @@
    API, sprobuj). Pliki ekranow nic wlasnego w tych sprawach nie robia.
    Instrukcja "jak dodac ekran" stoi na samym koncu pliku.                   */
 
-const WERSJA_SKRYPTU = 'flotex-809adb10cee0';   // stempluje zbuduj.py
+const WERSJA_SKRYPTU = 'flotex-dc725e882627';   // stempluje zbuduj.py
 
 /* localStorage tylko przez te trzy funkcje.
 
@@ -1067,8 +1067,16 @@ function pokazWstegeBezProgramu(wrocil) {
     return;
   }
   wstega.className = 'wstega uwaga';
-  const czeka = zapisyBiura.ile
-    ? `czeka na wysłanie: ${zapisyBiura.ile}. ` : 'część zmian zapiszesz w tym komputerze. ';
+  // Test 9.12: kierowca z telefonem czytał „część zmian zapiszesz w tym komputerze” — zdanie z kolejki BIURA (zapisBiura).
+  // Kierowca ma własną kolejkę (przegląd, usterka, licznik — wyślą się same), a słowo urządzenia jak na pasku połączenia.
+  // Test t_bez_programu bierze z app.js tylko odcinek — funkcje spoza niego sprawdzamy (jak wyżej przy jestBiuro).
+  const kierowca = typeof jestBiuro === 'function' && !jestBiuro();
+  const komputer = typeof naKomputerze === 'function' ? naKomputerze() : true;
+  const czeka = kierowca
+    ? `przegląd i usterkę zapiszesz w ${typeof slowoUrzadzenia === 'function' ? slowoUrzadzenia('miejscownik') : 'tym telefonie'} — wyślą się same. `
+    : zapisyBiura.ile
+      ? `czeka na wysłanie: ${zapisyBiura.ile}. `
+      : `część zmian zapiszesz w ${komputer ? 'tym komputerze' : 'tym telefonie'}. `;
   wstega.innerHTML = `Bez połączenia z programem — dane z ${escHtml(chwilaDanych(bezProgramu.daneZ))}, `
     + czeka + '<button class="maly" id="btn-sprobuj-program">Spróbuj teraz</button>';
   wstega.querySelector('#btn-sprobuj-program').onclick = async () => {
@@ -2363,7 +2371,7 @@ function trybOffline() {
       wyjasnienie: 'Aplikacja trzyma zdjęcia i odczyty bez zasięgu i wysyła je po powrocie, '
         + 'ale musi być otwarta od wyjazdu. Otwórz ją jeszcze na firmowym wifi. '
         + 'Pełną pracę bez zasięgu włącza dopiero adres z https:// — biuro uruchamia go '
-        + 'w Administracji → Ustawienia → Zaawansowane → „Adres HTTPS dla kierowców".',
+        + 'w Administracji → Ustawienia → Zaawansowane, część „Tunel”.',
     };
   }
   return {
@@ -2441,7 +2449,7 @@ function stempelWersji() {
       </div>
       ${doPublikacji && osobno ? `<div class="male" style="margin-top:6px">
         Aplikację na GitHub Pages wysyła Panel Zarządczy GK — sprawdź
-        Administracja → Ustawienia → Zaawansowane → <b>Stały adres dla kierowców</b>.</div>` : ''}
+        Administracja → Ustawienia → Zaawansowane → <b>Dostęp z telefonów → Stały adres (GitHub Pages)</b>.</div>` : ''}
       ${naprawialne ? `<button class="maly" id="btn-odswiez-program" style="margin-top:8px">
         Odśwież program</button>` : ''}
     </div>`;
@@ -2487,7 +2495,7 @@ async function sprawdzSpojnoscWersji() {
     // i dostałby ostrzeżenie, z którym nie ma co zrobić.
     if (osobneAdresy && znanyDysk && dysk !== skrypt && jestBiuro()) {
       komunikat('Kierowcy mają starszą wersję aplikacji niż program w biurze. '
-        + 'Aplikację na GitHub Pages wysyła Panel Zarządczy GK — sprawdź Administracja → Ustawienia → Zaawansowane → Stały adres dla kierowców.', 'blad');
+        + 'Aplikację na GitHub Pages wysyła Panel Zarządczy GK — sprawdź Administracja → Ustawienia → Zaawansowane → Dostęp z telefonów → Stały adres (GitHub Pages).', 'blad');
     }
     return;
   }
@@ -2782,7 +2790,7 @@ function oknoKonta() {
       </fieldset>
       <!-- Przegląd UI 2026-11-27: Instrukcja pod Powiadomieniami — ta sama kolejność co w Panelu Zarządczym GK. -->
       <div class="przyciski-konta konto-pomoc"><button type="button" id="btn-instrukcja">${ikonka('dokument')}Instrukcja</button>
-        ${jestBiuro() ? `<button type="button" id="btn-role">${ikonka('zamek')}Role i uprawnienia</button>` : ''}</div>
+        ${jestBiuro() ? `<button type="button" id="btn-role">${ikonka('zamek')}${jestAdministratorem() ? 'Role i uprawnienia' : 'Moje uprawnienia'}</button>` : ''}</div>
       <fieldset><legend>Dane w tym urządzeniu</legend>
         ${jestBiuro() ? `<p class="konto-drobne">Gdy program w biurze nie odpowiada (np. trwa aktualizacja serwera), zatwierdzenie
             i zwrot przeglądu, zmiany usterek, auta, kierowcy i terminu czekają w tym komputerze, a po powrocie połączenia wysyłają
