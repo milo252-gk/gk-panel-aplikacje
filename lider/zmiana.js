@@ -327,6 +327,8 @@
   async function przyjmijZadania(przycisk) {
     const pr = L.przyjecieTeraz();
     if (!pr.doPrzyjecia.length) return;
+    // Właściciel 2026-12-09: najpierw „Czy na pewno jesteś zalogowany na dobrym koncie?” z imieniem (wspolne/zlecenia.js).
+    if (window.HalaZlecenia && window.HalaZlecenia.potwierdzKonto && !(await window.HalaZlecenia.potwierdzKonto(hala))) return;
     przycisk.disabled = true;
     for (const id of pr.doPrzyjecia) {
       const zd = await L.zapisz('zlecenie.przyjete', id, {});
@@ -337,6 +339,8 @@
       }
     }
     L.poZapisie('Zlecenia przyjęte');
+    // Właściciel 2026-12-09: poprzednia taka sama checklista tej osoby nie była cała zrobiona → duże okno z „Ok” (wspolne/zlecenia.js).
+    if (window.HalaZlecenia && window.HalaZlecenia.ostrzezPoprzednia) window.HalaZlecenia.ostrzezPoprzednia(hala, pr.doPrzyjecia);
   }
   L.$('ekran-zmiana').addEventListener('keydown', ev => {
     const t = ev.target.closest('[data-pozycja],[data-a=raport]');

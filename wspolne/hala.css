@@ -741,6 +741,16 @@ dialog.hala-okno label > input { font-size: 16px; font-weight: 400; color: var(-
 .hala-okno-opis { margin: 0; font-size: 13px; color: var(--tekst-slaby); }
 .hala-okno-blad { margin: 0; color: var(--czerwony); font-weight: 600; }
 .hala-okno-przyciski { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+/* Właściciel 2026-12-09: duży komunikat przy „Przyjmuję”, gdy poprzednia taka sama checklista tej osoby nie była cała zrobiona. */
+dialog.hala-ostrzezenie-poprzedniej form { gap: 20px; padding: 24px 20px 20px; }
+#hala-ostrzezenie-tekst { display: flex; gap: 12px; align-items: flex-start; margin: 0; font-size: 22px; line-height: 1.35; font-weight: 700; color: var(--tekst); }
+#hala-ostrzezenie-tekst > .hala-ikona { flex: none; color: var(--czerwony); margin-top: 2px; }
+dialog.hala-ostrzezenie-poprzedniej .hala-okno-przyciski > button { flex: 1 1 auto; min-height: 52px; font-size: 18px; }
+/* Właściciel 2026-12-09: „Czy na pewno jesteś zalogowany na dobrym koncie?” przy „Przyjmuję” checklisty — imię i nazwisko dużo. */
+.hala-dobre-konto-kto { display: flex; gap: 12px; align-items: center; margin: 0; padding: 12px; border-radius: 8px; background: var(--tlo-neutralne, rgba(127,127,127,.12));
+                        font-size: 26px; line-height: 1.25; font-weight: 700; color: var(--tekst); overflow-wrap: anywhere; }
+.hala-dobre-konto-kto > .hala-ikona { flex: none; }
+dialog.hala-dobre-konto .hala-okno-przyciski > button { min-height: 52px; font-size: 17px; }
 /* K-H8 (wybór właściciela 2026-12-07): pod formularzem wszędzie tak samo — przycisk poboczny (wąski) z lewej, główny (szeroki) z prawej,
    jak w oknach wspólnych (wyżej) i w formularzach GK Kontrola Jakości. Rząd pod formularzem na ekranie: 1/3 + 2/3 szerokości; gdy pobocznego
    nie ma albo jest schowany (np. „Wyczyść” przy pustym formularzu), główny zajmuje całą szerokość. W kodzie poboczny stoi PIERWSZY,

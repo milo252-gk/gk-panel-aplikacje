@@ -53,7 +53,7 @@
       const opcje = (lista, wybrana) => lista.map(([k, n]) => `<option value="${esc(k)}" ${wybrana === k ? 'selected' : ''}>${esc(n)}</option>`).join('');
       let granica = false;
       el.innerHTML = `
-        <a class="wstecz" href="#wiecej">${KJ.ik('szewron-lewo', 18)}Więcej</a><h1>Pareto wad</h1>
+        <a class="wstecz" href="#wiecej">${KJ.ik('szewron-lewo', 18)}Więcej</a><h1>Najczęstsze wady</h1>
         <form class="filtry" id="f-pareto">
           <div class="filtry-rzad">
             <div class="wybor" role="group" aria-label="Okres">${OKRESY.map(([k, n]) => `<button type="button" data-okres="${k}" aria-pressed="${filtry.okres === k}">${n}</button>`).join('')}</div>

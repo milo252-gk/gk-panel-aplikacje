@@ -160,16 +160,10 @@
     zmiana: () => odswiez(), instancja: () => !!instancja, kod: () => edytowanyKod,
   });
   /* Maszyny zlecenia stałego jako pola wyboru; ukryte pole „maszyna” = pierwsza zaznaczona (wymaganie skanu, hub). Maszyna
-     zaznaczona wcześniej, a spoza wybranej linii, zostaje na liście — okno jej po cichu nie odbiera. */
+     zaznaczona wcześniej, a spoza wybranej linii, zostaje na liście (grupa „Spoza tej linii”) — okno jej po cichu nie odbiera.
+     Czytelność 2 (2026-12-09): ta sama lista co w „Nowe zlecenie” — P.maszynyDoZaznaczenia (bez linii pogrupowane po liniach). */
   function rysujMaszynyStalego(zaznaczone) {
-    const wybrane0 = new Set(zaznaczone || []);
-    const linia = f.linia.value === W.LINIA_KAZDA ? '' : f.linia.value;
-    const maszyny = P.maszynyLinii(linia);
-    const znane = new Set(maszyny.map(([k]) => k));
-    const wszystkie = [...maszyny, ...[...wybrane0].filter(k => !znane.has(k)).map(k => [k, `${k} (spoza tej linii)`])];
-    f.querySelector('[data-maszyny-stalego]').innerHTML = wszystkie.map(([k, n]) =>
-      `<label class="zaznacz"><input type="checkbox" name="maszyny_stalego" value="${esc(k)}" ${wybrane0.has(k) ? 'checked' : ''}> ${esc(n)}</label>`).join('')
-      || '<span class="slaby">Brak maszyn — dodaj je w Administracja → Maszyny.</span>';
+    f.querySelector('[data-maszyny-stalego]').innerHTML = P.maszynyDoZaznaczenia(f.linia.value, 'maszyny_stalego', zaznaczone, 'maszyny-lista');
     synchMaszynyStalego();
   }
   function synchMaszynyStalego() {

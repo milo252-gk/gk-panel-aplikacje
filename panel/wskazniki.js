@@ -89,10 +89,10 @@
                                        od: okno.od, do: okno.do, dzial: filtrOsob.dzial, osoba: filtrOsob.osoba });
     el.innerHTML = wiersze.length ? `<div class="tabela-przewijana"><table class="tabela-osob">
       <thead><tr><th>Osoba</th><th>Dział</th><th>Zleceń</th><th>Zrobione</th><th>W terminie</th><th>Spóźnione</th><th>Przepadło</th><th>Nie mogę</th><th>W toku</th><th>Urlop</th></tr></thead>
-      <tbody>${wiersze.map(w => `<tr><td>${esc(w.nazwa)}</td><td>${esc(w.dzialy)}</td><td>${w.razem}</td><td>${w.zrobione}</td>
-        <td class="${w.proc === null ? '' : w.proc >= 80 ? 'dobrze' : 'zle'}">${w.proc === null ? '—' : `${W.procent(w.proc)} %`}</td>
-        <td class="${w.spoznione ? 'zle' : ''}">${w.spoznione}</td><td class="${w.przepadle ? 'zle' : ''}">${w.przepadle}</td>
-        <td>${w.nieMoze}</td><td>${w.otwarte}</td><td>${w.urlopDni ? `${w.urlopDni} d.` : ''}</td></tr>`).join('')}</tbody></table></div>`
+      <tbody>${wiersze.map(w => `<tr><td class="osoba">${esc(w.nazwa)}</td><td class="dzial">${esc(w.dzialy)}</td><td data-et="Zleceń">${w.razem}</td><td data-et="Zrobione">${w.zrobione}</td>
+        <td data-et="W terminie" class="termin ${w.proc === null ? '' : w.proc >= 80 ? 'dobrze' : 'zle'}">${w.proc === null ? '—' : `${W.procent(w.proc)} %`}</td>
+        <td data-et="Spóźnione" class="${w.spoznione ? 'zle' : 'zero'}">${w.spoznione}</td><td data-et="Przepadło" class="${w.przepadle ? 'zle' : 'zero'}">${w.przepadle}</td>
+        <td data-et="Nie mogę" class="${w.nieMoze ? '' : 'zero'}">${w.nieMoze}</td><td data-et="W toku" class="${w.otwarte ? '' : 'zero'}">${w.otwarte}</td><td data-et="Urlop" class="${w.urlopDni ? '' : 'zero'}">${w.urlopDni ? `${w.urlopDni} d.` : ''}</td></tr>`).join('')}</tbody></table></div>`
       : '<p class="pusto">Brak zleceń z osobą w tym okresie.</p>';
   }
   $('filtry-osob').addEventListener('change', () => {
@@ -190,7 +190,7 @@
             <span class="nazwa">${esc(k.nazwa)}</span>
             <span class="slupek"><i style="width:${k.proc}%"></i></span>
             <span class="liczba">${esc(czas(k.przestojMs))}</span>
-            <span class="slaby">${k.awarie} aw.${k.zatrzymania ? ` · ${k.zatrzymania} zatrz.` : ''}${k.mttrMs !== null ? ` · MTTR ${esc(czas(k.mttrMs))}` : ''}</span>
+            <span class="slaby">${k.awarie} ${k.awarie === 1 ? 'awaria' : [2, 3, 4].includes(k.awarie % 10) && ![12, 13, 14].includes(k.awarie % 100) ? 'awarie' : 'awarii'}${k.zatrzymania ? ` · zatrzymania ${k.zatrzymania}` : ''}${k.mttrMs !== null ? ` · naprawa średnio ${esc(czas(k.mttrMs))}` : ''}</span>
           </div>`).join('') || (w.naMaszyne ? '<p class="pusto ok">Bez awarii w tym okresie</p>' : '<p class="pusto">Brak linii</p>')}
         </section>
         <section>${naglowek('wady', w.proby ? `<span class="slaby">(${w.proby} prób, ${w.braki}/${w.sprawdzone} braków)</span>` : '')}

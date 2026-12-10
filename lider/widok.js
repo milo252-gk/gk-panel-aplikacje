@@ -85,7 +85,7 @@
   const jestMistrzem = role => (role || []).includes('mistrz') || (role || []).includes(ROLA_BRYGADZISTY);
   const dzialMistrza = role => (role || []).includes('mistrz') ? 'mistrz' : (role || []).includes(ROLA_BRYGADZISTY) ? DZIAL_BRYGADZISTY : null;
 
-  /* Magazyn (D92, właściciel 2026-11-19): Kierownik Magazynu i Pracownik Magazynu pracują w tej samej aplikacji, która dla nich nazywa się
+  /* Magazyn (D92, właściciel 2026-11-19): Lider Magazynu i Pracownik Magazynu pracują w tej samej aplikacji, która dla nich nazywa się
      „GK Magazyn” — tylko zlecenia, checklisty i zgłoszenia działu „magazyn” (bez linii, ekranu Zmiana, raportu zmiany, jakości
      i awarii maszyn). Profil magazynu ma osoba z rolą MAG BEZ żadnej roli produkcji (lider, mistrz, Lider Produkcji SP) ani kierownika
      zakładu / admina — ci zostają w zwykłym „GK Produkcja” (kody ról bez zmian). Uprawnienia egzekwuje hub (kontrakt 1.31.0). */
@@ -105,7 +105,7 @@
   const LINIA_AWARII_MAGAZYNU = 'magazyn';
   function wozkiMagazynu(slowniki) {
     return Object.entries((slowniki && slowniki.maszyny) || {})
-      .filter(([, m]) => m && (m.typ === 'wozek' || m.dzial === DZIAL_MAGAZYNU))
+      .filter(([, m]) => m && (m.rodzaj === 'wozek' || m.typ === 'wozek' || m.dzial === DZIAL_MAGAZYNU))
       .map(([kod, m]) => Object.assign({ kod }, m))
       .sort((a, b) => ((a.kolejnosc || 999) - (b.kolejnosc || 999)) || String(a.nazwa || a.kod).localeCompare(String(b.nazwa || b.kod), 'pl'));
   }
@@ -294,7 +294,10 @@
       .map(([kod, w]) => Object.assign({ kod }, w))
       .sort((a, b) => ((a.kolejnosc || 999) - (b.kolejnosc || 999)) || String(a.kod).localeCompare(String(b.kod), 'pl'));   // L1-S1, L1-S2… jak na hali
 
-  const maszynyLinii = (slowniki, linia) => wpisySlownika(slowniki, 'maszyny', linia);
+  /* Właściciel 2026-12-09: wózki widłowe i inne urządzenia (Panel → „Maszyny i urządzenia”, pole `rodzaj`; dawny `typ: 'wozek'`)
+     serwisuje UR, a wózki ma Magazyn — na linii produkcji (awarie linii, obchody BHP) są tylko maszyny. */
+  const naLinii = m => m.rodzaj !== 'wozek' && m.rodzaj !== 'urzadzenie' && m.typ !== 'wozek';
+  const maszynyLinii = (slowniki, linia) => wpisySlownika(slowniki, 'maszyny', linia).filter(naLinii);
   const stanowiskaLinii = (slowniki, linia) => wpisySlownika(slowniki, 'stanowiska', linia);
   const wyrobyLinii = (slowniki, linia) => wpisySlownika(slowniki, 'wyroby', linia);
   const katalogWad = slowniki => wpisySlownika(slowniki, 'katalog_wad');
@@ -475,7 +478,7 @@
           czasZgloszenia: d.czas_zgloszenia, godzZgloszenia: godzina(d.czas_zgloszenia),
           przestojMs: H().przestojMs(a, o.teraz),
           doPotwierdzenia: a.status === 'oczekuje_potwierdzenia',
-          // Magazyn: naprawę wózka potwierdza zgłaszający (albo Kierownik Magazynu — dział „magazyn”); produkcja bez zmian (hub: blad_potwierdzenia_awarii).
+          // Magazyn: naprawę wózka potwierdza zgłaszający (albo Lider Magazynu — dział „magazyn”); produkcja bez zmian (hub: blad_potwierdzenia_awarii).
           mozePotwierdzic: !o.magazyn || (!!o.ja && d.zglosil === o.ja) || (!!o.kierownikMag && d.dzial === DZIAL_MAGAZYNU),
           // D55: anuluje tylko zgłaszający (pomyłka) albo administrator — reszta przez UR (hub odrzuca innych).
           // R7 (2026-11-09): także kierownik zakładu (o.kierownik) — jak Hala.moznaAnulowacAwarie i blad_anulowania_awarii w hubie.
@@ -716,8 +719,8 @@
 
   // ------------------------------------------------------------ RCP: sprawdzanie ludzi zmiany (D96)
 
-  /* Ekran „Ludzie ze zmiany” mają Lider, Mistrz, Lider Produkcji SP, Kierownik Magazynu (zespół działu), kierownik i administrator (serwer: te same
-     role, inne dostają 403). Pracownik Magazynu nie (przegląd 5.12, decyzja właściciela: kolegów sprawdza Kierownik Magazynu). To tylko
+  /* Ekran „Ludzie ze zmiany” mają Lider, Mistrz, Lider Produkcji SP, Lider Magazynu (zespół działu), kierownik i administrator (serwer: te same
+     role, inne dostają 403). Pracownik Magazynu nie (przegląd 5.12, decyzja właściciela: kolegów sprawdza Lider Magazynu). To tylko
      potwierdzanie obecności — pełne RCP (godziny, zatwierdzanie, korekty) jest w Panelu: kierownik i administrator. */
   const ROLE_RCP = ['lider', 'mistrz', 'brygadzista_sp', 'kierownik_mag', 'kierownik', 'admin'];
   const mozeRcp = pracownik => ((pracownik && pracownik.role) || []).some(r => ROLE_RCP.includes(r));
@@ -771,6 +774,8 @@
   }
   /* Co rusza po naprawie: „Czy maszyna ruszyła?” przy jednej linii, „Czy linia ruszyła?” przy wielu. */
   const coStoi = slowniki => (wieleLinii(slowniki) ? 'linia' : 'maszyna');
+  /* Co ruszyło po naprawie, z odmianą (test 1–9.12): Magazyn zgłasza wózki — „wózek ruszył”, nie „linia ruszyła”. */
+  const ruszyl = (slowniki, magazyn) => (magazyn ? 'wózek ruszył' : `${coStoi(slowniki)} ruszyła`);
 
   /* Rodzaje zdarzeń obsady do wyboru: przy jednej linii bez „Przesunięcie między liniami” — nie ma dokąd przesunąć,
      a lista „Na linię” była pusta. */
@@ -874,7 +879,7 @@
 
   global.LiderWidok = {
     kafelekMaszyny, bezOdrzuconych,
-    wieleLinii, nazwaPriorytetu, coStoi, rodzajeZdarzenObsady, skanProby, punktyAudytuBhp, kluczBrudnopisu, zmianaFormularza, czekaNaWyslanie,
+    wieleLinii, nazwaPriorytetu, coStoi, ruszyl, rodzajeZdarzenObsady, skanProby, punktyAudytuBhp, kluczBrudnopisu, zmianaFormularza, czekaNaWyslanie,
     opisCzekajacych, zakonczonaNaZmianie, przyciskiZmiany, zgloszenieZaczete, przebudowacZgloszenie, liczbyProby,
     maksPola, licznikZnakow, sprawdzOdpowiedz, ekranZAdresu, nazwaTypu,
     godzina, godzinyKrotko, dataKrotka, opisZmiany, liczebnik, nazwaPracownika, nazwaLinii, liniePosortowane, liniaStartowa, dzialZlecen, listaChecklisty, przyjecieChecklisty, stanKonca, profilMagazynu, ukryteEkrany, ekranStartowy, wozkiMagazynu, LINIA_AWARII_MAGAZYNU, mozeRcp, rcpOsoba, rcpPodsumowanie, NAJPIERW_PRZYJMIJ, PODPIS_BLOKADY, bezKopiiLinii, kategorieOsoby, mojRaportWyslany,

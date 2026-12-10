@@ -1098,7 +1098,7 @@
      z dodatkową rolą lidera w GK Utrzymanie Ruchu pokazuje „Pracownik Utrzymania Ruchu”. Bez ról — pusty napis. Tylko napis, nic nie egzekwuje. */
   const NAJWYZSZA_ROLA = ['prezes', 'admin', 'kierownik', 'kierownik_ur', 'kierownik_kj', 'kierownik_mag', 'mistrz', 'lider', 'brygadzista_sp', 'mechanik', 'kontroler', 'pracownik_mag', 'ekran'];
   /* Gdy kontraktu jeszcze nie ma (pierwszy start bez sieci i bez kopii) — te same nazwy co stale.role w zdarzenia.json. */
-  const NAZWY_ROL_AWARYJNE = { prezes: 'Prezes', admin: 'Menedżer', kierownik: 'Kierownik zakładu', kierownik_ur: 'Lider Utrzymania Ruchu', kierownik_kj: 'Kierownik Kontroli Jakości', kierownik_mag: 'Kierownik Magazynu',
+  const NAZWY_ROL_AWARYJNE = { prezes: 'Prezes', admin: 'Menedżer', kierownik: 'Kierownik zakładu', kierownik_ur: 'Lider Utrzymania Ruchu', kierownik_kj: 'Kierownik Kontroli Jakości', kierownik_mag: 'Lider Magazynu',
     mistrz: 'Mistrz Produkcji GK', lider: 'Lider Produkcji GK', brygadzista_sp: 'Lider Produkcji SP', mechanik: 'Pracownik Utrzymania Ruchu', kontroler: 'Pracownik Kontroli Jakości', pracownik_mag: 'Pracownik Magazynu', ekran: 'Ekran' };
   /* Od 2026-11-25 pełne nazwy ról są w kontrakcie (stale.role: „Lider Utrzymania Ruchu” itd.), więc menu nie ma osobnych nazw. */
   function nazwaRoliMenu(pracownik, kontrakt, aplikacja) {

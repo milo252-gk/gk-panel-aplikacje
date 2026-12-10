@@ -70,7 +70,8 @@
           <button type="button" id="zaplanuj-teraz" ${harm.length ? '' : 'disabled'}>Zaplanuj teraz</button>
           <button type="button" class="glowny" id="dodaj-harmonogram" ${karty.length ? '' : 'disabled'}>+ Dodaj do harmonogramu</button>
         </div>
-        <p class="slaby stopka">Serwer zakłada przeglądy z harmonogramu co godzinę, na 14 dni do przodu. Przegląd „co N motogodzin/cykli” pojawia się, gdy licznik maszyny urośnie o N od ostatniego przeglądu (nie wcześniej niż w dniu pierwszego przeglądu) — na jego zrobienie jest 7 dni.</p>`;
+        <p class="slaby stopka">Serwer zakłada przeglądy z harmonogramu co godzinę, na 14 dni do przodu. Przegląd „co N motogodzin/cykli” pojawia się, gdy licznik maszyny urośnie o N od ostatniego przeglądu (nie wcześniej niż w dniu pierwszego przeglądu) — na jego zrobienie jest 7 dni.
+          Wózki widłowe i inne urządzenia (Panel → Maszyny i urządzenia) planuje się tak samo — np. badanie UDT: karta „Badanie UDT” i harmonogram co 1 rok.</p>`;
       const p = el.querySelector('#przyklad');
       if (p) p.addEventListener('click', wstawPrzyklad);
       el.querySelector('#dodaj-harmonogram').addEventListener('click', () => edytujHarmonogram(null));

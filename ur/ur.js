@@ -540,7 +540,7 @@
       el.innerHTML = `<h1>Więcej</h1>
         <nav class="menu">
           <a class="przycisk" href="#liczniki">Liczniki maszyn (motogodziny, cykle)</a>
-          ${UR.mozeKpi() ? '<a class="przycisk" href="#kpi">KPI: wskaźniki Utrzymania Ruchu</a>' : ''}
+          ${UR.mozeKpi() ? '<a class="przycisk" href="#kpi">Wskaźniki Utrzymania Ruchu</a>' : ''}
           ${UR.kierownikUR() ? '<a class="przycisk" href="#plan">Plan przeglądów: karty i harmonogram</a>' : ''}
           ${global.Hala.mozeUrlopyZespolu(hala.pracownik) ? '<a class="przycisk" href="#urlopy">Urlopy zespołu</a>' : ''}
           ${global.Hala.skrotyDoPanelu(hala.pracownik).map(s => `<a class="przycisk" href="${esc(s.adres)}">${esc(s.tekst)}</a>`).join('')}

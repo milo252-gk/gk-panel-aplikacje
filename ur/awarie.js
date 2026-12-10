@@ -353,7 +353,7 @@
         <h3>Typ usterki</h3>${UR.chipy('typ_usterki', stale.typy_usterek || [], typ ? [typ] : [])}
         <label>Części (opcjonalnie)<input name="czesci" maxlength="1000" value="${esc(b.czesci || '')}" placeholder="np. czujnik PNP M12, 2 szt." data-bez-fokusu></label>
         <h3>Zdjęcia (opcjonalnie)</h3>${UR.poleZdjec('zdjecia', b.zdjecia || [])}
-        <p class="slaby">Potem lider potwierdzi, że ${W.wieleLinii(hala.slowniki) ? 'linia ruszyła' : 'maszyna ruszyła'} — do tego czasu przestój biegnie.</p>`,
+        <p class="slaby">Potem ${W.awariaWozka(a) ? 'Lider Magazynu potwierdzi, że wózek ruszył' : `lider potwierdzi, że ${W.wieleLinii(hala.slowniki) ? 'linia ruszyła' : 'maszyna ruszyła'}`} — do tego czasu przestój biegnie.</p>`,
       przyciski: [{ tekst: 'Anuluj', wartosc: false }, { tekst: 'Zakończ naprawę', wartosc: true, glowny: true,
         sprawdz: f => W.bledyZakonczenia(formularz(f))[0] || null }],
       przy: form => form.addEventListener('input', () => hala.brudnopis.zapisz(klucz, formularz(new FormData(form)))),

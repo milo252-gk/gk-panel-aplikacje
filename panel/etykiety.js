@@ -170,7 +170,7 @@
           : a.komputer ? 'Tylko na komputerze — bez kodu' : (a.opis || 'Bez adresu'), etykiety: [] })) };
     const lista = [
       apl,
-      { kod: 'maszyny', nazwa: 'Maszyny', gdzie: 'Też: Administracja → Maszyny',
+      { kod: 'maszyny', nazwa: 'Maszyny i urządzenia', gdzie: 'Też: Administracja → Maszyny i urządzenia',
         elementy: proste('maszyny', p => [p.kod, wiele ? p.liniaNazwa : ''].filter(Boolean).join(' · ')) },
       { kod: 'punkty', nazwa: 'Punkty skanu w zleceniach i obchodach', gdzie: 'Naklejki maszyn, które trzeba zeskanować. Też: Zlecenia → Zapisane',
         elementy: punktySkanu(sl).map(p => ({ klucz: p.klucz, nazwa: p.zrodlo === 'ur' ? `Utrzymanie Ruchu: ${p.nazwa}` : p.nazwa,

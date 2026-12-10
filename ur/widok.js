@@ -31,7 +31,10 @@
   /* Zakład z jedną (ukrytą) linią „Hala” (D51): wybór linii, tabela linii i „· Hala” przy każdej pozycji to szum —
      znikają jak w Panelu (W.wieleLinii). Dwie albo więcej linii (starsze dane, --demo) — wracają. */
   const wieleLinii = slowniki => linie(slowniki).length > 1;
-  const nazwaLinii = (slowniki, kod) => (((slowniki || {}).linie || {})[kod] || {}).nazwa || kod || '—';
+  /* Awarie wózków z GK Produkcja (Magazyn, 2026-11-26) mają linię = dział „magazyn” (jak LINIA_AWARII_MAGAZYNU w lider/widok.js).
+     Test 1–9.12: mechanik widział przy wózku „Stoi linia”, „Zatrzymanie linii” i surowe „magazyn” — jak w GK Produkcja: „Wózek stoi”, „Magazyn”. */
+  const LINIA_MAGAZYNU = 'magazyn';
+  const nazwaLinii = (slowniki, kod) => (((slowniki || {}).linie || {})[kod] || {}).nazwa || (kod === LINIA_MAGAZYNU ? 'Magazyn' : kod) || '—';
   const nazwaMaszyny = (slowniki, kod) => (((slowniki || {}).maszyny || {})[kod] || {}).nazwa || kod || '—';
   // Karty na listach: kod, którego nie ma w słowniku maszyn (maszyna usunięta, stara kolejka offline), dostaje podpis zamiast „NIE-MA NIE-MA”.
   // Zgłoszenia przez to niczego nie odrzucamy — tylko mówimy, co widać. Bez załadowanego słownika maszyn (start) — sam kod, jak dotąd.
@@ -175,6 +178,7 @@
      „Stoi linia” myliły mechanika (reszta hali pracuje), więc priorytet zatrzymujący to „Maszyna stoi”. Kod bez zmian. */
   const nazwaPriorytetu = (pr, slowniki) => (pr && pr.zatrzymuje && !wieleLinii(slowniki) ? 'Maszyna stoi' : ((pr && pr.nazwa) || '—'));
   const napisStoi = slowniki => (wieleLinii(slowniki) ? 'Stoi linia' : 'Maszyna stoi');
+  const awariaWozka = a => (a && (a.linia || (a.dane || {}).linia)) === LINIA_MAGAZYNU;
 
   /* Wiersz listy / nagłówek karty awarii. Etykieta statusu z kontraktu (a.etykieta),
      żeby mechanik, lider i Panel widzieli te same słowa (D9). */
@@ -184,11 +188,12 @@
     const w = {
       id: a.id, numer: numer(a), status: a.status, etykieta: a.etykieta || a.status, aktywny: a.aktywny !== false,
       maszyna: d.maszyna || '—', maszynaNazwa: nazwaMaszynyKarty(slowniki, d.maszyna),
-      linia: a.linia || d.linia || null, liniaNazwa: nazwaLinii(slowniki, a.linia || d.linia),
+      linia: a.linia || d.linia || null,
+      liniaNazwa: nazwaLinii(slowniki, a.linia || d.linia),
       stanowiskoNazwa: nazwaStanowiska(slowniki, d.stanowisko),
-      opis: d.opis || '', zdjec: (d.zdjecia || []).length, priorytet: pr.kod, priorytetNazwa: nazwaPriorytetu(pr, slowniki), zatrzymuje: !!pr.zatrzymuje, kolejnosc: pr.kolejnosc || 9,
+      opis: d.opis || '', zdjec: (d.zdjecia || []).length, priorytet: pr.kod, priorytetNazwa: pr.zatrzymuje && awariaWozka(a) ? 'Wózek stoi' : nazwaPriorytetu(pr, slowniki), zatrzymuje: !!pr.zatrzymuje, kolejnosc: pr.kolejnosc || 9,
       // „Stoi linia” tylko, dopóki awaria trwa — zamknięta z priorytetem „zatrzymanie” już linii nie zatrzymuje.
-      stoi: a.aktywny !== false && !!pr.zatrzymuje, stoiNapis: napisStoi(slowniki),
+      stoi: a.aktywny !== false && !!pr.zatrzymuje, stoiNapis: awariaWozka(a) ? 'Wózek stoi' : napisStoi(slowniki),
       priorytetZgloszony: d.priorytet_zgloszony && d.priorytet_zgloszony !== d.priorytet ? nazwaPriorytetu(priorytetInfo(stale, d.priorytet_zgloszony), slowniki) : null,
       typUsterki: nazwaZeStalej(stale, 'typy_usterek', d.typ_usterki),
       powodWstrzymania: a.status === 'wstrzymana' ? nazwaZeStalej(stale, 'powody_wstrzymania', d.powod_wstrzymania) : null,
@@ -503,7 +508,7 @@
     const w = H().kpiAwarii(awarie, { od: od || null, do: do_ || null, teraz, maszyna: maszyna || null, linia: linia || null, zatrzymujace });
     const nazwa = (slownik, kod) => ((((slowniki || {})[slownik]) || {})[kod] || {}).nazwa || kod;
     w.maszyny = w.maszyny.map(m => Object.assign({ kod: m.kod, nazwa: nazwa('maszyny', m.kod) }, m));
-    w.linie = w.linie.map(l => Object.assign({ kod: l.kod, nazwa: nazwa('linie', l.kod) }, l));
+    w.linie = w.linie.map(l => Object.assign({ kod: l.kod, nazwa: nazwaLinii(slowniki, l.kod) }, l));
     return w;
   }
 
@@ -612,6 +617,46 @@
     g.zrobione.sort((a, b) => String(b.termin).localeCompare(String(a.termin)));
     return g;
   }
+
+  /* Czytelność 2 (właściciel 2026-12-09, pkt 6): „Najbliższy tydzień” to przy codziennym obchodzie 4 maszyn ~28 jednakowych kart
+     z „termin 10.12” w każdej. Teraz sekcja jest zwinięta i podzielona na dni („Czw 10.12 · 4”), a w dniu ten sam rodzaj przeglądu
+     (ta sama karta) to jedna pozycja „Codzienny obchód UR · 4 maszyny” rozwijana do listy maszyn. Grupujemy tylko tydzień: tam
+     nic się nie wykonuje z listy (karta przeglądu otwiera się dotknięciem maszyny — jak dotąd), a „Dziś” zostaje kartą na maszynę,
+     żeby do „Skanuj maszynę i zacznij” nie dochodził dodatkowy krok. */
+  const SKROTY_DNI = ['Ndz', 'Pon', 'Wt', 'Śr', 'Czw', 'Pt', 'Sob'];
+  const DNI_PELNE = ['niedziela', 'poniedziałek', 'wtorek', 'środa', 'czwartek', 'piątek', 'sobota'];
+  const dzienTygodnia = dzien => new Date(Date.parse(String(dzien) + 'T12:00:00Z')).getUTCDay();
+  /* 'RRRR-MM-DD' → „Czw 10.12” (dzień zakładu, bez strefy telefonu). */
+  function naglowekDnia(dzien) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dzien || ''));
+    return m ? `${SKROTY_DNI[dzienTygodnia(dzien)]} ${m[3]}.${m[2]}` : '—';
+  }
+  const nazwaDniaTygodnia = dzien => (/^\d{4}-\d{2}-\d{2}$/.test(String(dzien || '')) ? DNI_PELNE[dzienTygodnia(dzien)] : '');
+
+  /* Wiersze sekcji „Najbliższy tydzień” (już posortowane jak w listaPrzegladow: moje przed cudzymi, potem termin i maszyna) →
+     dni po kolei, w dniu grupy wg karty przeglądu (grupa z moim przeglądem wyżej, dalej po nazwie; maszyny w grupie jak na liście).
+     { dzien, naglowek: 'Czw 10.12', nazwaDnia: 'czwartek', ile, grupy: [{ karta, kartaNazwa, ile, moje, wiersze }] } */
+  function dniTygodniaPrzegladow(wiersze) {
+    const dni = new Map();
+    for (const w of wiersze || []) {
+      const dzien = w.dzien || '';
+      if (!dni.has(dzien)) dni.set(dzien, { dzien, naglowek: naglowekDnia(dzien), nazwaDnia: nazwaDniaTygodnia(dzien), ile: 0, grupy: [], _wg: new Map() });
+      const d = dni.get(dzien);
+      d.ile++;
+      const kodKarty = w.karta || '';
+      if (!d._wg.has(kodKarty)) { const g = { karta: kodKarty, kartaNazwa: w.kartaNazwa, ile: 0, moje: 0, wiersze: [] }; d._wg.set(kodKarty, g); d.grupy.push(g); }
+      const g = d._wg.get(kodKarty);
+      g.ile++; g.wiersze.push(w); if (w.moj) g.moje++;
+    }
+    // Grupy w dniu: z moim przeglądem najpierw, potem po nazwie przeglądu (kolejność maszyn rozrzucała je między pojedyncze karty).
+    const wgGrup = (a, b) => (Number(b.moje > 0) - Number(a.moje > 0)) || String(a.kartaNazwa).localeCompare(String(b.kartaNazwa), 'pl');
+    return Array.from(dni.values()).sort((a, b) => String(a.dzien).localeCompare(String(b.dzien)))
+      .map(d => { delete d._wg; d.grupy.sort(wgGrup); return d; });
+  }
+
+  /* K-H4 (2026-12-07): liczba na filtrze = karty widoczne od razu. Od czytelności 2 „Najbliższy tydzień” jest zwinięty jak
+     „Później” (liczba w nagłówku), więc na filtrze liczą się Po terminie, W trakcie i Dziś. */
+  const widocznePrzeglady = g => g.opoznione.length + g.wTrakcie.length + g.dzis.length;
 
   /* D5: pulpit startowy UR — kafelki liczb jak w Panelu Zarządczym GK (tylko niezerowe; same zera → „Wszystko w porządku”). Klik w kafelek
      prowadzi do listy (adres z #). przeglady — obiekty „przeglad”, awarie — obiekty „awaria”, zlecenia — liczba zleceń działu UR do
@@ -1034,12 +1079,12 @@
   global.URWidok = {
     czekaNaCiebie, wieleLinii, dzienRoboczy, maszynyBezHarmonogramu, opcjeKart, kolizjaPlanowania, filtryKpi, oknoPlanuKpi, bladZapytania, czekaNaWyslanie,
     raz, odmiana, liczba, linie, maszyny, nazwaLinii, nazwaMaszyny, nazwaKarty, nazwaPracownika, godzina, data, dataPelna, kiedy, numer,
-    dzienZakladu, koniecDnia, dodajDni, mozna, dozwolonyZ, kodZNazwy, priorytetInfo, nazwaPriorytetu, napisStoi, nazwaZeStalej, zatrzymuje,
+    dzienZakladu, koniecDnia, dodajDni, mozna, dozwolonyZ, kodZNazwy, priorytetInfo, nazwaPriorytetu, napisStoi, awariaWozka, nazwaZeStalej, zatrzymuje,
     wierszAwarii, listaAwarii, ostatnioZamkniete, akcjeAwarii, GOTOWE_OPISY, POWODY_ANULOWANIA, MAKS_POWODU, powodAnulowania, MAKS_ZDJEC,
     ukladAkcji, KROKI_WIECEJ, kierownikUR, mozeKpi,
     opisNaprawy, bledyZakonczenia, daneZakonczenia, kodZeSkanu, sprawdzMaszyne, mechanicy, komunikatKonfliktu, powiadomienie, historiaAwarii,
     kpi, OKRESY, okresKpi,
-    statusPrzegladu, dniPoTerminie, etykietaListy, pulpit, kartaDla, kartyDlaMaszyny, wierszPrzegladu, listaPrzegladow, wynikPomiaru, zakres, danePunktu, postepPrzegladu,
+    statusPrzegladu, dniPoTerminie, etykietaListy, pulpit, kartaDla, kartyDlaMaszyny, wierszPrzegladu, listaPrzegladow, naglowekDnia, dniTygodniaPrzegladow, widocznePrzeglady, wynikPomiaru, zakres, danePunktu, postepPrzegladu,
     wykonaniePlanu, bledyPlanowania, kluczPrzegladu,
     INTERWALY, opisInterwalu, kartaZFormularza, harmonogramZFormularza, listaHarmonogramu, przykladowyPlan, WZORY_KART,
     listaLicznikow, bledyLicznika, bladOdczytuPrzegladu, harmonogramPrzegladu, swieze, adresPowiadomienia, ekranZAdresu, pytaniePrzejecia, SWIEZE_MS,

@@ -27,27 +27,56 @@
   }
 
   /* Rysuje część w podanym elemencie (administracja.js: #admin-tresc). Szkielet raz na wejście w część — przerysowania po zdarzeniach
-     z hali nie zabierają wyboru roli ani miejsca przewinięcia (przejście do części czyści element). */
+     z hali nie zabierają wyboru roli ani miejsca przewinięcia (przejście do części czyści element).
+
+     Czytelność (właściciel 2026-12-09: „Role i uprawnienia są nieczytelne”; wybrał „tabela, ale czytelniejsza”): tabela jest na
+     wierzchu, zaraz pod jednym zdaniem legendy. Kolumny idą działami (W.roleWDzialach: Zarząd, Produkcja, Utrzymanie Ruchu, Kontrola
+     Jakości, Magazyn, Inne) — nad nimi nazwa działu, w kolumnie krótka nazwa poziomo („Lider”, „Pracownik”), pełna w podpowiedzi;
+     zamiast 14 nazw obróconych pionowo. Opisy funkcji pod nazwą wiersza schowane (przełącznik „Opisy funkcji”), „Kto jest kim” i
+     „Zasady” zwinięte pod tabelą. Najechanie na komórkę podświetla jej wiersz i kolumnę. Wiersze, role i komórki — bez zmian (W.uprawnienia). */
   function rysuj(el) {
     if (!el || el.querySelector('[data-karta="role"]')) return;
     const u = W.uprawnienia(hala.kontrakt);
+    const dzialy = W.roleWDzialach(u.role);
+    const role = [].concat(...dzialy.map(d => d.role));
     const moje = new Set((hala.pracownik && hala.pracownik.role) || []);
-    if (!u.role.some(r => r.kod === wybrana)) wybrana = (u.role.find(r => moje.has(r.kod)) || u.role[0] || {}).kod || '';
-    const naglowek = u.role.map(r => `<th scope="col" data-rola="${esc(r.kod)}" class="${moje.has(r.kod) ? 'moja-rola' : ''}" title="${esc(r.opis)}"><span>${esc(r.nazwa)}</span></th>`).join('');
+    if (!role.some(r => r.kod === wybrana)) wybrana = (role.find(r => moje.has(r.kod)) || role[0] || {}).kod || '';
+    const poczatek = new Set(dzialy.map(d => d.role[0].kod));       // pierwsza kolumna działu — kreska oddzielająca dział
+    const kl = (r, ...inne) => [...inne, poczatek.has(r.kod) ? 'dzial-start' : '', moje.has(r.kod) ? 'moja-rola' : ''].filter(Boolean).join(' ');
+    const naglowekDzialow = `<tr class="role-dzialy"><td class="role-rog"></td>${dzialy.map(d =>
+      `<th scope="colgroup" colspan="${d.role.length}" class="dzial-start">${esc(d.nazwa)}</th>`).join('')}</tr>`;
+    const naglowekRol = `<tr class="role-nazwy"><th scope="col" class="role-funkcja">Funkcja</th>${role.map(r =>
+      `<th scope="col" data-rola="${esc(r.kod)}" class="${kl(r)}" title="${esc(r.nazwa)}${r.opis ? ` — ${esc(r.opis)}` : ''}"><span class="rola-krotka">${esc(r.krotka)}</span><span class="rola-pelna">${esc(r.nazwa)}</span></th>`).join('')}</tr>`;
+    const opcje = dzialy.map(d => `<optgroup label="${esc(d.nazwa)}">${d.role.map(r =>
+      `<option value="${esc(r.kod)}" data-opis="${esc(r.opis)}"${r.kod === wybrana ? ' selected' : ''}>${esc(r.nazwa)}${moje.has(r.kod) ? ' (to Ty)' : ''}</option>`).join('')}</optgroup>`).join('');
     el.innerHTML = `<div class="role-czesc" data-karta="role" id="role-tresc">
-      <section class="admin-linia role-zasady"><h3>Zasady</h3><ol>${u.zasady.map(z => `<li>${esc(z).replace(/\u25D0/g, P.ik('pol-kola', 16))}</li>`).join('')}</ol></section>
-      <section class="admin-linia role-opisy"><h3>Kto jest kim</h3><dl>${u.role.map(r => `<dt class="${moje.has(r.kod) ? 'moja-rola' : ''}">${esc(r.nazwa)}${moje.has(r.kod) ? ' <span class="znacznik ok">to Ty</span>' : ''}</dt><dd>${esc(r.opis)}</dd>`).join('')}</dl></section>
       <section class="admin-linia role-uprawnienia"><h3>Co wolno której roli</h3>
-        <div class="role-wybor"><label>Rola <select id="role-wybor">${u.role.map(r => `<option value="${esc(r.kod)}" data-opis="${esc(r.opis)}"${r.kod === wybrana ? ' selected' : ''}>${esc(r.nazwa)}${moje.has(r.kod) ? ' (to Ty)' : ''}</option>`).join('')}</select></label>
+        <div class="role-wybor"><label>Rola <select id="role-wybor">${opcje}</select></label>
           <p class="slaby" id="role-wybor-opis"></p></div>
-        <p class="slaby role-legenda"><b>${P.ik('haczyk', 16)}</b> wolno · <b>${P.ik('pol-kola', 16)}</b> tylko w swoim dziale · <b>—</b> nie wolno. Konto Menedżera może wszystko, ale tylko on ma konfigurację i serwis.</p>
-        <div class="role-tabela-opak"><table class="role-tabela"><thead><tr><th scope="col">Funkcja</th>${naglowek}</tr></thead>
-        ${u.grupy.map(g => `<tbody><tr class="role-grupa"><th colspan="${u.role.length + 1}" scope="colgroup">${esc(g.nazwa)}</th></tr>
+        <div class="role-pasek"><p class="slaby role-legenda"><span class="rola-tak">${P.ik('haczyk', 16)}</span> wolno · <span class="rola-dzial">${P.ik('pol-kola', 16)}</span> tylko w swoim dziale · <span class="rola-nie">—</span> nie wolno</p>
+          <label class="zaznacz role-opisy-przelacznik"><input type="checkbox" id="role-opisy-funkcji"> Opisy funkcji</label></div>
+        <div class="role-tabela-opak"><table class="role-tabela"><colgroup><col class="kol-funkcja">${role.map(() => '<col class="kol-rola">').join('')}</colgroup><thead>${naglowekDzialow}${naglowekRol}</thead>
+        ${u.grupy.map(g => `<tbody><tr class="role-grupa"><th colspan="${role.length + 1}" scope="colgroup">${esc(g.nazwa)}</th></tr>
           ${g.wiersze.map(w => `<tr${w.tylkoAdmin ? ' class="tylko-admin"' : ''}><th scope="row">${esc(w.nazwa)}${w.opis ? `<span class="slaby role-opis">${esc(w.opis)}</span>` : ''}</th>
-            ${u.role.map(r => { const [z, t, s] = ZNAK[w.komorki[r.kod]] || ZNAK.nie; return `<td data-rola="${esc(r.kod)}" class="rola-${esc(w.komorki[r.kod])}${moje.has(r.kod) ? ' moja-rola' : ''}" title="${esc(t)}" aria-label="${esc(r.nazwa)}: ${esc(t)}"><span class="rola-znak">${z}</span><span class="rola-slowo">${s}</span></td>`; }).join('')}</tr>`).join('')}</tbody>`).join('')}
+            ${role.map(r => { const [z, t, s] = ZNAK[w.komorki[r.kod]] || ZNAK.nie; return `<td data-rola="${esc(r.kod)}" class="${kl(r, `rola-${esc(w.komorki[r.kod])}`)}" title="${esc(r.nazwa)}: ${esc(t)}${w.opis ? ` — ${esc(w.opis)}` : ''}" aria-label="${esc(r.nazwa)}: ${esc(t)}"><span class="rola-znak">${z}</span><span class="rola-slowo">${s}</span></td>`; }).join('')}</tr>`).join('')}</tbody>`).join('')}
         </table></div>
-      </section></div>`;
+        <p class="slaby konto-drobne">Konto Menedżera może wszystko, ale tylko ono ma konfigurację i serwis (wiersze na czerwono).</p>
+      </section>
+      <details class="admin-linia wiecej-opcji role-opisy"><summary>Kto jest kim (${role.length})</summary><dl>${role.map(r => `<dt class="${moje.has(r.kod) ? 'moja-rola' : ''}">${esc(r.nazwa)}${moje.has(r.kod) ? ' <span class="znacznik ok">to Ty</span>' : ''}</dt><dd>${esc(r.opis)}</dd>`).join('')}</dl></details>
+      <details class="admin-linia wiecej-opcji role-zasady"><summary>Zasady (${u.zasady.length})</summary><ol>${u.zasady.map(z => `<li>${esc(z).replace(/\u25D0/g, P.ik('pol-kola', 16))}</li>`).join('')}</ol></details>
+    </div>`;
     el.querySelector('#role-wybor').addEventListener('change', ev => { wybrana = ev.target.value; zaznacz(el); });
+    el.querySelector('#role-opisy-funkcji').addEventListener('change', ev => el.querySelector('.role-tabela-opak').classList.toggle('z-opisami', ev.target.checked));
+    // Krzyż wiersz × kolumna pod kursorem (komputer): łatwiej trafić wzrokiem w komórkę 14 kolumn dalej.
+    const tab = el.querySelector('.role-tabela');
+    let wskazana = '';
+    const wskaz = kod => {
+      if (kod === wskazana) return;
+      wskazana = kod;
+      for (const k of tab.querySelectorAll('[data-rola]')) k.classList.toggle('kolumna-wskazana', !!kod && k.dataset.rola === kod);
+    };
+    tab.addEventListener('mouseover', ev => { const k = ev.target.closest('[data-rola]'); wskaz(k ? k.dataset.rola : ''); });
+    tab.addEventListener('mouseleave', () => wskaz(''));
     zaznacz(el);
   }
 

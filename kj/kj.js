@@ -421,7 +421,7 @@
         <nav class="menu">
           <a class="przycisk" href="#proba">Próba</a>
           <a class="przycisk" href="#reklamacje">Reklamacje</a>
-          <a class="przycisk" href="#pareto">Pareto wad</a>
+          <a class="przycisk" href="#pareto">Najczęstsze wady</a>
           <a class="przycisk" href="#partie">Partie brakowe</a>
           <a class="przycisk" href="#katalog">${esc(W.tytulKatalogu(KJ.kierownikKJ()))}</a>
           ${global.Hala.mozeUrlopyZespolu(hala.pracownik) ? '<a class="przycisk" href="#urlopy">Urlopy zespołu</a>' : ''}

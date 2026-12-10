@@ -96,7 +96,17 @@
     if (!ja || stan.widokDla === ja) return;
     stan.widokDla = ja;
     const zapis = P.pamiec ? P.pamiec.czytaj(kluczWidoku(ja)) : null;
-    pokazWidok(WIDOKI.includes(zapis) ? zapis : 'miesiac');
+    // Czytelność 2 (pkt 16): bez zapamiętanego wyboru telefon zaczyna od „Tydzień” (miesiąc to tam same liczby), komputer od „Miesiąc”.
+    pokazWidok(W.widokKalendarza(zapis, !!(window.matchMedia && window.matchMedia('(max-width: 820px)').matches)));
+  }
+
+  /* Czytelność 2 — zlecenie/kalendarz (pkt 16): znaki wyjątków dnia (W.wyjatkiDnia) — kropki pominięte / poza planem / święto
+     i trójkąt „nie zleci”; te same znaki w legendzie nad kalendarzem. Słowami mówi je podpowiedź dnia (W.opisDniaKalendarza). */
+  function znakiWyjatkow(c, bez) {
+    const w = W.wyjatkiDnia(c);
+    const znaki = W.WYJATKI_KALENDARZA.filter(x => w[x.kod] && x.kod !== bez)
+      .map(x => (x.kod === 'nieZleca' ? `<span class="kal-znak-wyj nie-zleca">${P.ik('ostrzezenie', 14)}</span>` : `<span class="kal-kropka ${x.kod}"></span>`)).join('');
+    return znaki ? `<span class="kal-wyjatki" aria-hidden="true">${znaki}</span>` : '';
   }
 
   /* „+ Zlecenie na ten dzień” (okno dnia) i „+ Dodaj” (kolumna tygodnia): to samo okno co Zapisane → „+ Nowe → Zlecenie zapisane”,
@@ -131,7 +141,7 @@
           <span class="kal-kolumna-dzien">${esc(W.DNI_NAZWY[i])}</span>
           <span class="kal-kolumna-data"><span class="kal-nr-liczba">${c.dzien}</span><span class="kal-kolumna-miesiac">${esc(W.zakresDniPoLudzku(c.data).replace(/^\d+ /, '').replace(/ \d+$/, ''))}</span>${c.dzis ? '<span class="kal-kolumna-dzis">dziś</span>' : ''}</span>
           ${c.swieto ? `<span class="kal-kolumna-swieto">${esc(c.swieto)}</span>` : ''}
-          <span class="kal-kolumna-licznik">${c.liczba ? `${c.liczba} ${W.slowoZlecen(c.liczba)}` : 'nic zaplanowanego'}</span></button>
+          <span class="kal-kolumna-licznik">${c.liczba ? `${c.liczba} ${W.slowoZlecen(c.liczba)}` : 'nic zaplanowanego'}</span>${znakiWyjatkow(c, 'swieto')}</button>
         <div class="kal-kolumna-wpisy">${bloki}</div>
         ${pisze && !c.przeszly ? `<button type="button" class="maly kal-dodaj" data-dodaj="${c.data}" aria-label="${esc(`Dodaj zlecenie: ${opis.split(':')[0]}`)}">+ Dodaj</button>` : ''}
       </section>`;
@@ -154,18 +164,16 @@
     $('kal-tytul').textContent = k.tytul;
     $('kal-siatka').innerHTML = W.DNI_NAZWY.map(n => `<span class="kal-naglowek" aria-hidden="true">${esc(n.slice(0, 2))}</span>`).join('')
       + k.dni.map(c => {
-        // Przegląd 2026-12-05 (właściciel: „nieczytelne oznaczenia”): licznik ze słowem („3 zlecenia”; na telefonie sama liczba,
-        // wyjaśniona w legendzie pod siatką), napis „dziś” przy dacie, nazwa święta w komórce, „+N więcej” i pełny tytuł w podpowiedzi.
-        const wpisy = c.pozycje.filter(p => !p.pominiety);
-        const tytuly = wpisy.slice(0, 2).map(p => `<span class="kal-wpis${p.zaplanowane ? ' plan' : ''}${p.nieZleca ? ' nie-zleca' : ''}" title="${esc(podpowiedzWpisu(p))}">${esc(p.tytul)}</span>`).join('');
-        const wiecej = wpisy.length > 2 ? `<span class="kal-wiecej">+${wpisy.length - 2} więcej</span>` : '';
+        // Przegląd 2026-12-05: licznik ze słowem („3 zlecenia”; na telefonie sama liczba), napis „dziś” przy dacie.
+        // Czytelność 2 (właściciel 2026-12-09, pkt 16): w miesiącu same liczby i znaki wyjątków (pominięte / poza planem / nie zleci /
+        // święto) — ucięte tytuły („Kontrola gaśnic i apte…”) i „+2 więcej” sprawiały, że każdy dzień wyglądał tak samo, a wyjątki
+        // ginęły. Tytuły są w „Tydzień” i w oknie dnia; nazwa święta i wyjątki słowami — w podpowiedzi dnia (title, aria-label).
         const opis = W.opisDniaKalendarza(c);
         return `<button type="button" class="kal-komorka${c.wMiesiacu ? '' : ' poza'}${c.dzis ? ' dzis' : ''}${c.przeszly ? ' przeszly' : ''}${c.swieto ? ' swieto' : ''}${c.weekend ? ' weekend' : ''}${stan.dzien === c.data ? ' wybrany' : ''}"
             data-data="${c.data}" aria-pressed="${stan.dzien === c.data}" aria-label="${esc(opis)}" title="${esc(opis)}"${c.dzis ? ' aria-current="date"' : ''}>
           <span class="kal-nr"><span class="kal-nr-liczba">${c.dzien}</span>${c.dzis ? '<span class="kal-dzis">dziś</span>' : ''}</span>
-          ${c.swieto ? `<span class="kal-swieto">${esc(c.swieto)}</span>` : ''}
           ${c.liczba ? `<span class="kal-licznik">${c.liczba}<span class="kal-licznik-slowo"> ${W.slowoZlecen(c.liczba)}</span></span>` : ''}
-          <span class="kal-wpisy">${tytuly}${wiecej}</span></button>`;
+          ${znakiWyjatkow(c)}</button>`;
       }).join('');
     if ($('okno-dnia').open) rysujDzien(k.dni.find(c => c.data === stan.dzien));       // szczegóły dnia odświeżają się razem z listą
   }

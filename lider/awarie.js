@@ -16,7 +16,8 @@
 
   const stale = () => (hala.kontrakt && hala.kontrakt.stale) || {};
   // Jedna linia (D51): po naprawie rusza maszyna, nie „linia” (W.coStoi).
-  const rusza = () => W.coStoi(hala.slowniki);
+  const rusza = () => (L.magazyn() ? 'wózek' : W.coStoi(hala.slowniki));
+  const ruszyl = () => W.ruszyl(hala.slowniki, L.magazyn());          // Magazyn: „wózek ruszył”
 
   // Magazyn (2026-11-26) zgłasza awarie wózków widłowych: „linia” to dział (W.LINIA_AWARII_MAGAZYNU), nie linia produkcji.
   const linia = () => L.magazyn() ? W.LINIA_AWARII_MAGAZYNU : L.linia();
@@ -223,7 +224,7 @@
     if (!a) return;
     const w = wiersze(x => x.id === id)[0];
     L.okno({
-      tytul: `Czy ${rusza()} ruszyła?`,
+      tytul: `Czy ${ruszyl()}?`,
       html: `<div class="karta-awarii">
           <div><b>${esc(w.maszynaNazwa)}</b> <span class="slaby">${esc(w.maszyna)} · ${esc(w.numer)}</span></div>
           ${w.opisNaprawy ? `<p><span class="slaby">Utrzymanie Ruchu:</span> ${esc(w.opisNaprawy)}</p>` : ''}
@@ -292,7 +293,7 @@
       <div class="przestoj">Przestój <b ${w.aktywny ? `data-od="${esc(Date.parse(w.czasZgloszenia) || '')}"` : ''}>${esc(Hala.formatLicznika(w.przestojMs))}</b>
         <span class="slaby">od ${esc(w.godzZgloszenia)}</span></div>
       ${w.aktywny ? `<div class="akcje">
-        ${w.doPotwierdzenia && w.mozePotwierdzic ? `<button type="button" class="zielony" data-a="potwierdz">${rusza() === 'linia' ? 'Linia' : 'Maszyna'} ruszyła</button>
+        ${w.doPotwierdzenia && w.mozePotwierdzic ? `<button type="button" class="zielony" data-a="potwierdz">${ruszyl().charAt(0).toUpperCase() + ruszyl().slice(1)}</button>
                                <button type="button" data-a="odrzuc">Nadal nie działa</button>` : ''}
         <button type="button" class="maly" data-a="komentarz">Notatka</button>
         ${w.mozeAnulowac ? '<button type="button" class="maly" data-a="anuluj">Odwołaj</button>' : ''}
@@ -346,7 +347,7 @@
 
   L.wezwania.push(() => wiersze(a => a.aktywny && a.status === 'oczekuje_potwierdzenia').filter(w => w.mozePotwierdzic).map(w => ({
     klasa: 'ok', akcja: () => potwierdz(w.id),
-    html: `<b>${esc(w.maszyna)} naprawiona</b> — potwierdź, że ${rusza()} ruszyła${L.ik('szewron-prawo', 16)}` })));
+    html: `<b>${esc(w.maszyna)} naprawiona</b> — potwierdź, że ${ruszyl()}${L.ik('szewron-prawo', 16)}` })));
 
   // Plakietka na zakładce „Awaria”: ile aktywnych na linii.
   L.poRysowaniu.push(() => L.plakietka('awarie', wiersze(a => a.aktywny).length));
@@ -362,7 +363,7 @@
     if (L.magazyn() ? (obiekt.dane || {}).zglosil !== (hala.pracownik || {}).id : obiekt.linia !== L.linia()) return;
     const m = (obiekt.dane || {}).maszyna || '';
     if (obiekt.status === 'oczekuje_potwierdzenia') {
-      L.powiadom(`${m}: naprawa zakończona`, `Potwierdź, że ${rusza()} ruszyła`, { tag: 'awaria-' + id, adres: '#awarie' });
+      L.powiadom(`${m}: naprawa zakończona`, `Potwierdź, że ${ruszyl()}`, { tag: 'awaria-' + id, adres: '#awarie' });
       L.komunikat(`${m}: naprawa zakończona — potwierdź`, 'ok', 'awaria-' + id);
     } else {
       L.komunikat(`${m}: ${obiekt.etykieta || obiekt.status}`, 'info', 'awaria-' + id);

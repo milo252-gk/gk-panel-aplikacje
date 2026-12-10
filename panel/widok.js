@@ -27,7 +27,10 @@
       .sort(([ka, a], [kb, b]) => ((a && a.kolejnosc) || 999) - ((b && b.kolejnosc) || 999) || ka.localeCompare(kb))
       .map(([kod, w]) => ({ kod, nazwa: (w && w.nazwa) || kod }));
 
-  const nazwaLinii = (slowniki, kod) => (((slowniki || {}).linie || {})[kod] || {}).nazwa || kod || '—';
+  /* Test 1–9.12 (wózki, kontrakt 1.43.0): awaria wózka z GK Magazyn ma linię „magazyn” — to dział, nie linia ze słownika, więc
+     Pulpit i Wskaźniki pokazywały surowy kod „magazyn”. Linia spoza słownika z nazwą działu dostaje tę nazwę („Magazyn”). */
+  const NAZWY_LINII_DZIALOW = { magazyn: 'Magazyn' };
+  const nazwaLinii = (slowniki, kod) => (((slowniki || {}).linie || {})[kod] || {}).nazwa || NAZWY_LINII_DZIALOW[kod] || kod || '—';
   /* D51: zakład z jedną (schowaną) linią „Hala” — jej nazwa przy awarii, raporcie czy osobie to szum („WT-02 · Hala”).
      Pusto, gdy linia jest jedna; nazwa, gdy w słowniku są dwie albo więcej (starsze dane, zakład testowy). */
   const liniaWidoczna = (slowniki, kod) => (wieleLinii(slowniki) ? nazwaLinii(slowniki, kod) : '');
@@ -68,20 +71,22 @@
     return !!(k && k.wirtualna && !k.zamknieta && !(k.przyjecie && k.przyjecie.tekst));
   }
 
-  /* „Pilne od zespołu” (właściciel 2026-11-25): wpisy z „Pilne — powiadom kierownika” przy „Zrobione” pozycji (wykonane[pozycja].pilne)
-     albo całego zlecenia (pilne_wykonania). Trwałe w zleceniu (nie znikają po potwierdzeniu — potwierdzenia nie ma), na Pulpicie
+  /* „Pilne od zespołu” (właściciel 2026-11-25): wpisy z „Pilne — powiadom kierownika” przy „Zrobione” zlecenia (pilne_wykonania);
+     od 2026-12-09 bez checklist (dawniej też pozycje: wykonane[pozycja].pilne). Trwałe w zleceniu (nie znikają po potwierdzeniu — potwierdzenia nie ma), na Pulpicie
      z ostatnich 48 godzin, od najnowszego, najwyżej 20. Hub wysłał push; tu tylko wpis z notatką i zdjęciami. */
   const OKNO_PILNYCH_MS = 48 * 3600 * 1000;
   function pilneOdZespolu(w) {
     const teraz = w.teraz, nazwa = id => ((w.pracownicy || []).find(p => p && p.id === id) || {}).nazwa || id || '';
     const wyniki = [];
-    // 1.42.0 (D4): kierownik działu (Kierownik Magazynu, Lider UR, Kierownik KJ) widzi tylko pilne z zleceń SWOJEGO działu — w.dzialy
+    // 1.42.0 (D4): kierownik działu (Lider Magazynu, Lider UR, Kierownik KJ) widzi tylko pilne z zleceń SWOJEGO działu — w.dzialy
     // to kody działów (null/brak = wszystkie: kierownik zakładu, Menedżer). Tak samo jak adresaci pusha po stronie huba.
     for (const z of (w.zlecenia || []).filter(x => !w.dzialy || w.dzialy.includes(((x && x.dane) || {}).dzial))) {
       const d = z.dane || {};
-      const poz = new Map((d.pozycje || []).filter(p => p && p.id).map(p => [p.id, p]));
-      const wpisy = Object.entries(d.wykonane || {}).filter(([, e]) => e && e.pilne)
-        .map(([pid, e]) => ({ pozycja: pid, nazwaPozycji: (poz.get(pid) || {}).nazwa || pid, czas: e.pilne_czas || e.czas, autor: e.autor, uwagi: e.pilne_uwagi || e.uwagi || '', zdjecia: [].concat(e.zdjecia || []) }));
+      // Właściciel 2026-12-09: checklisty nie trafiają do „Pilne od zespołu” — pracownicy zaznaczali „Pilne” przy zwykłym odhaczaniu pozycji
+      // („Ok”, „Bez uwag”). Checklista = zlecenie z pozycjami (albo z odhaczonymi pozycjami w `wykonane`). Wpisy zostają w zleceniu (dowód),
+      // tylko Pulpit ich nie pokazuje; telefon pola „Pilne” w checkliście już nie ma, hub nie dzwoni (wiadomosci_push).
+      if ((d.pozycje || []).length || Object.keys(d.wykonane || {}).length) continue;
+      const wpisy = [];
       if (d.pilne_wykonania) wpisy.push({ pozycja: '', nazwaPozycji: '', czas: d.czas_wykonania, autor: d.wykonal, uwagi: d.uwagi_wykonania || '', zdjecia: [].concat(d.zdjecia_wykonania || []) });
       for (const e of wpisy) {
         const ms = Date.parse(e.czas);
@@ -670,15 +675,66 @@
 
   /* Czy w oknie „Nowe zlecenie” rozwinąć „Więcej opcji” (UI etap 2). Na co dzień zwinięte — kierownik wpisuje co, dział,
      kto i termin. Rozwinięte, gdy w środku jest już coś wypełnione, żeby nie wysłać zlecenia z polem, którego nie widział:
-     zmiana zaplanowanego (edycja), „Zleć teraz” ze zlecenia stałego, opis, linia, maszyna, pilne albo wymagania inne niż
-     domyślne (zdjęcie i notatka wymagane). */
+     zmiana zaplanowanego (edycja), „Zleć teraz” ze zlecenia stałego, linia, maszyna, pilne albo wymagania inne niż
+     domyślne (zdjęcie i notatka wymagane). Opis od czytelności 2 (2026-12-09) stoi na wierzchu okna — nie rozwija „Więcej opcji”. */
   function wiecejOpcjiZlecenia(w, edycja) {
     if (edycja) return true;
     const d = w || {};
     const inneNizDomyslne = k => d[k] !== undefined && d[k] !== true;
-    return !!(d.stale || d.od || String(d.opis || '').trim() || d.linia || d.maszyna || d.pilne
+    return !!(d.stale || d.od || d.linia || d.maszyna || (Array.isArray(d.maszyny) && d.maszyny.length) || d.pilne
               || inneNizDomyslne('wymagaj_zdjecia') || inneNizDomyslne('wymagaj_notatki') || d.wymagaj_skanu === true);
   }
+
+  // ------------------------------------------------------------ czytelność 2 — zlecenie/kalendarz (właściciel 2026-12-09, pkt 1 i 16)
+
+  /* Maszyny do zaznaczenia w oknach „Nowe zlecenie” i zapisanego (jedna lista dla obu): z wybraną linią — tylko jej maszyny,
+     bez linii („— każda —” albo „każda linia osobno”) — wszystkie, pogrupowane po liniach w kolejności słownika linii; maszyny
+     bez linii albo z linią spoza słownika w grupie „Bez linii” na końcu. Maszyna zaznaczona wcześniej, a spoza wybranej linii,
+     zostaje w ostatniej grupie „Spoza tej linii” — okno jej po cichu nie odbiera. Wynik: [{ linia, nazwa, maszyny: [[kod, napis]] }]. */
+  function maszynyWgLinii(slowniki, linia, zaznaczone) {
+    const sl = slowniki || {};
+    const linie = sl.linie || {}, maszyny = sl.maszyny || {};
+    const wybrana = linia && linia !== LINIA_KAZDA ? linia : '';
+    const napis = (k, m) => `${(m && m.nazwa) || k} (${k})`;
+    const grupy = new Map();
+    for (const [k, m] of Object.entries(maszyny)) {
+      const l = (m || {}).linia || '';
+      if (wybrana && l !== wybrana) continue;
+      const klucz = linie[l] ? l : '';
+      if (!grupy.has(klucz)) grupy.set(klucz, []);
+      grupy.get(klucz).push([k, napis(k, m)]);
+    }
+    const kolej = l => (l ? ((linie[l] || {}).kolejnosc || 999) : 1e9);
+    const wynik = [...grupy.entries()]
+      .sort(([a], [b]) => kolej(a) - kolej(b) || a.localeCompare(b, 'pl', { numeric: true }))
+      .map(([l, ms]) => ({ linia: l, nazwa: l ? nazwaLinii(sl, l) : 'Bez linii',
+                           maszyny: ms.sort((x, y) => x[1].localeCompare(y[1], 'pl', { numeric: true })) }));
+    const znane = new Set(wynik.flatMap(g => g.maszyny.map(([k]) => k)));
+    const obce = [...new Set((zaznaczone || []).map(String))].filter(k => k && !znane.has(k));
+    if (obce.length) wynik.push({ linia: null, nazwa: 'Spoza tej linii', maszyny: obce.map(k => [k, napis(k, maszyny[k])]) });
+    return wynik;
+  }
+
+  /* Kalendarz zleceń — miesiąc bez tytułów (pkt 16): w komórce liczba zleceń i znaki wyjątków; tytuły są w „Tydzień” i w oknie
+     dnia. Wyjątki dnia: pominięte (zapisane, które tego dnia nie pójdzie — „Pomiń ten dzień”, święto przy „Pomijaj święta”, przed
+     startem / po końcu), poza planem (zlecenie zaplanowane raz, spoza zapisanych), nie zleci (zapisane, którego serwer nie zleci —
+     autor bez roli) i święto. Kolejność = kolejność znaków w komórce i chipów legendy. */
+  const WYJATKI_KALENDARZA = [
+    { kod: 'pominiete', napis: 'pominięte' },
+    { kod: 'poza', napis: 'poza planem' },
+    { kod: 'nieZleca', napis: 'nie zleci' },
+    { kod: 'swieto', napis: 'święto' },
+  ];
+  function wyjatkiDnia(c) {
+    const p = (c && c.pozycje) || [];
+    return { pominiete: p.filter(x => x.pominiety).length, poza: p.filter(x => x.zaplanowane && !x.pominiety).length,
+             nieZleca: p.filter(x => x.nieZleca && !x.pominiety).length, swieto: c && c.swieto ? 1 : 0 };
+  }
+  /* Widok kalendarza na start: zapamiętany wybór osoby (hala.panel.kalendarz.<id>), a bez niego — „Tydzień” na telefonie
+     (miesiąc bez tytułów to na 375 px same liczby; tydzień pokazuje, co jest do zrobienia) i „Miesiąc” na komputerze. */
+  const WIDOKI_KALENDARZA = ['miesiac', 'tydzien', 'agenda'];
+  const widokKalendarza = (zapis, telefon) => (WIDOKI_KALENDARZA.includes(zapis) ? zapis : telefon ? 'tydzien' : 'miesiac');
+  const czytelnosc2ZlecenieKalendarz = { maszynyWgLinii, WYJATKI_KALENDARZA, wyjatkiDnia, WIDOKI_KALENDARZA, widokKalendarza };
 
   // ------------------------------------------------------------ zlecenia zaplanowane (D47)
 
@@ -1231,8 +1287,11 @@
   const slowoZlecen = n => odmiana(n, 'zlecenie', 'zlecenia', 'zleceń');
   function opisDniaKalendarza(c) {
     const dt = (new Date(`${c.data}T12:00:00Z`).getUTCDay() + 6) % 7;
+    // Czytelność 2 (pkt 16): miesiąc pokazuje wyjątki samymi znakami — podpowiedź i czytnik ekranu mówią je słowami.
+    const w = wyjatkiDnia(c);
+    const wyjatki = WYJATKI_KALENDARZA.filter(x => x.kod !== 'swieto' && w[x.kod]).map(x => `; ${x.napis}: ${w[x.kod]}`).join('');
     return `${DNI_NAZWY[dt]}, ${dataDluga(`${c.data}T12:00:00Z`)}${c.dzis ? ' (dziś)' : ''}${c.swieto ? `, ${c.swieto}` : ''}: `
-      + (c.liczba ? `${c.liczba} ${slowoZlecen(c.liczba)}` : 'nic zaplanowanego');
+      + (c.liczba ? `${c.liczba} ${slowoZlecen(c.liczba)}` : 'nic zaplanowanego') + wyjatki;
   }
   function sasiedniDzien(data, krok) {
     const [r, m, d] = String(data).split('-').map(Number);
@@ -1369,6 +1428,59 @@
         nazwa: wi.nazwa, opis: wi.opis || '', tylkoAdmin: wi.tylko_admin === true, komorki: Object.fromEntries(role.map(r => [r, komorka(wi, r)])) })) })),
     };
   }
+
+  /* Role w działach (właściciel 2026-12-09: „Role i uprawnienia są nieczytelne”; wybrał „tabela, ale czytelniejsza” i grupy działów
+     w oknie osoby). Kolumny tabeli i pola ról w oknie osoby idą działami: najpierw kierownik, potem pracownik — zamiast jednego rzędu
+     14 nazw obróconych pionowo. W tabeli nad kolumnami stoi nazwa działu, a w kolumnie krótka nazwa (pełna w podpowiedzi). Rola spoza
+     listy (nowa w kontrakcie) trafia do „Inne” — żadna nie znika. Tylko sposób pokazania: role, komórki i zapis kont bez zmian. */
+  const DZIALY_ROL = [
+    { kod: 'zarzad', nazwa: 'Zarząd', role: [['prezes', 'Prezes'], ['admin', 'Menedżer'], ['kierownik', 'Kierownik zakładu']] },
+    { kod: 'produkcja', nazwa: 'Produkcja', role: [['mistrz', 'Mistrz'], ['lider', 'Lider'], ['brygadzista_sp', 'Lider Strefy Płyt'], ['pracownik_prod', 'Pracownik']] },   // skróty „Mistrz GK / Lider SP” zakazane od 2026-11-25 (t_slownik_gk)
+    { kod: 'ur', nazwa: 'Utrzymanie Ruchu', role: [['kierownik_ur', 'Lider'], ['mechanik', 'Pracownik']] },
+    { kod: 'kj', nazwa: 'Kontrola Jakości', role: [['kierownik_kj', 'Kierownik'], ['kontroler', 'Pracownik']] },
+    { kod: 'mag', nazwa: 'Magazyn', role: [['kierownik_mag', 'Lider'], ['pracownik_mag', 'Pracownik']] },   // „Lider Magazynu” od 2026-12-09 (D109)
+    { kod: 'inne', nazwa: 'Inne', role: [['ekran', 'Ekran']] },
+  ];
+
+  /* role: [{kod, …}] (dowolne pola zostają) → [{kod, nazwa, role: [{…rola, krotka}]}] w kolejności DZIALY_ROL, bez pustych działów. */
+  function roleWDzialach(role) {
+    const lista = [].concat(role || []);
+    const uzyte = new Set();
+    const dzialy = DZIALY_ROL.map(d => ({ kod: d.kod, nazwa: d.nazwa, role: d.role
+      .map(([kod, krotka]) => { const r = lista.find(x => x && x.kod === kod); if (r) uzyte.add(kod); return r ? Object.assign({}, r, { krotka }) : null; })
+      .filter(Boolean) }));
+    const reszta = lista.filter(r => r && !uzyte.has(r.kod)).map(r => Object.assign({}, r, { krotka: r.krotka || r.nazwa || r.kod }));
+    dzialy[dzialy.length - 1].role.push(...reszta);
+    return dzialy.filter(d => d.role.length);
+  }
+
+  /* ---------------------------------------------------------------- czytelność 2 — administracja (właściciel 2026-12-09, pkt 4)
+     Administracja → Pracownicy: chipy działów z liczbami nad listą (Wszyscy · Zarząd · Produkcja · Utrzymanie Ruchu · Kontrola Jakości ·
+     Magazyn · Biuro i kierowcy · Inne). Działy z DZIALY_ROL (te same, co w oknie osoby i w „Role i uprawnienia”); role Panelu Zarządczego SP
+     i GK Flota (trasy_*, flota_*) to „Biuro i kierowcy”, reszta (ekran, wycofane, nowe z kontraktu) i osoby bez ról — „Inne”. Każda osoba
+     liczy się w JEDNYM dziale (właściciel 2026-12-09: „nie ma i nie będzie osób z 2 rolami”) — przy kilku rolach pierwszy dział w tej
+     kolejności, więc suma działów = „Wszyscy”. Tylko sposób pokazania — konta bez zmian. */
+  const DZIALY_PRACOWNIKOW = DZIALY_ROL.filter(d => d.kod !== 'inne').map(d => ({ kod: d.kod, nazwa: d.nazwa }))
+    .concat([{ kod: 'biuro', nazwa: 'Biuro i kierowcy' }, { kod: 'inne', nazwa: 'Inne' }]);
+  function dzialOsoby(role) {
+    const kody = [].concat(role || []).filter(Boolean);
+    const d = new Set();
+    for (const dz of roleWDzialach(kody.map(kod => ({ kod })))) {
+      for (const r of dz.role) d.add(dz.kod !== 'inne' ? dz.kod : /^(trasy|flota)_/.test(r.kod) ? 'biuro' : 'inne');
+    }
+    return (DZIALY_PRACOWNIKOW.find(x => d.has(x.kod)) || { kod: 'inne' }).kod;
+  }
+  /* wiersze — osoby po szukaniu i „Pokaż wyłączone” (bez filtra działu) → chipy [{kod, nazwa, ile, wybrany}]: „Wszyscy” zawsze, działy tylko
+     niepuste. Wybrany dział, którego już nie ma na liście (np. po szukaniu), wraca do „Wszyscy” — pusta lista bez powodu myliłaby. */
+  function chipyDzialowPracownikow(wiersze, wybrany) {
+    const ile = {};
+    for (const p of wiersze || []) { const d = dzialOsoby(p.role); ile[d] = (ile[d] || 0) + 1; }
+    const chipy = [{ kod: '', nazwa: 'Wszyscy', ile: (wiersze || []).length }].concat(DZIALY_PRACOWNIKOW.filter(d => ile[d.kod]).map(d => ({ kod: d.kod, nazwa: d.nazwa, ile: ile[d.kod] })));
+    const jest = chipy.some(c => c.kod === (wybrany || ''));
+    return chipy.map(c => Object.assign(c, { wybrany: c.kod === (jest ? (wybrany || '') : '') }));
+  }
+  const filtrDzialu = (wiersze, dzial) => (dzial ? (wiersze || []).filter(p => dzialOsoby(p.role) === dzial) : (wiersze || []));
+  const ADMINISTRACJA_CZYT2 = { DZIALY_PRACOWNIKOW, dzialOsoby, chipyDzialowPracownikow, filtrDzialu };
 
   /* Te z zestawu, których jeszcze nie ma (po kodzie) — przycisk dodaje tylko brakujące, więc drugi klik niczego nie
      dubluje, a usunięte zadanie wraca dopiero na wyraźne życzenie. Zmiany, których nie ma w słowniku, odpadają. */
@@ -1797,10 +1909,34 @@
 
   /* Administracja → Maszyny (ocena UX 2026-11-17, poz. 10): lista maszyn z polem „Szukaj” — po nazwie, kodzie i typie (pisownia bez
      znaczenia, wszystkie słowa muszą pasować). Wynik [kod, maszyna] w kolejności nazw; puste pole = wszystkie. */
-  function maszynyAdmin(slowniki, szukaj) {
+  /* Właściciel 2026-12-09: „brakuje wózków widłowych i innych urządzeń — serwisować, kody QR, zlecać do UR”. Wózki i urządzenia
+     są w tym samym słowniku co maszyny (ten sam kod HALA:M:, przeglądy, zlecenia, awarie), z polem `rodzaj`; brak pola = maszyna
+     (stare dane), a dawny `typ: 'wozek'` (lista wózków Magazynu, 1.43.0) to też wózek. Na liniach produkcji (lider: obchody,
+     awarie linii) są tylko maszyny. */
+  const RODZAJE_URZADZEN = [['maszyna', 'Maszyna', 'Maszyny'], ['wozek', 'Wózek widłowy', 'Wózki widłowe'], ['urzadzenie', 'Inne urządzenie', 'Inne urządzenia']];
+  function rodzajUrzadzenia(m) {
+    const r = (m || {}).rodzaj;
+    if (r === 'wozek' || r === 'urzadzenie') return r;
+    return (m || {}).typ === 'wozek' ? 'wozek' : 'maszyna';
+  }
+  const nazwaRodzajuUrzadzenia = r => (RODZAJE_URZADZEN.find(x => x[0] === r) || RODZAJE_URZADZEN[0])[1];
+
+  /* Linia (i dział) awarii zgłaszanej z Panelu. Test 1–9.12: wózek z listy „Maszyny i urządzenia” szedł na linię produkcji (L1 / „Hala”) —
+     powiadomienie dostawali liderzy linii, a Lider Magazynu ani jej nie widział, ani nie mógł potwierdzić naprawy (hub: tylko dział
+     „magazyn”). Teraz jak zgłoszenie z GK Magazyn (kontrakt 1.43.0, lider/web/widok.js → wozkiMagazynu + LINIA_AWARII_MAGAZYNU):
+     wózek (rodzaj albo dawny typ „wozek”) i maszyna działu Magazyn → linia = dział = „magazyn”. Reszta bez zmian: przy jednej linii
+     linia maszyny, przy kilku — wybrana w oknie. */
+  function miejsceAwarii(slowniki, kod, liniaZPola) {
+    const m = (((slowniki || {}).maszyny) || {})[kod] || {};
+    if (rodzajUrzadzenia(m) === 'wozek' || m.dzial === 'magazyn') return { linia: 'magazyn', dzial: 'magazyn' };
+    return { linia: wieleLinii(slowniki) ? liniaZPola : (m.linia || liniaZPola) };
+  }
+
+  function maszynyAdmin(slowniki, szukaj, rodzaj) {
     const s = loginZNazwy(szukaj), slowa = s ? s.split(' ') : [];
     return Object.entries((slowniki && slowniki.maszyny) || {})
-      .filter(([kod, m]) => { const t = loginZNazwy([kod, (m || {}).nazwa, (m || {}).typ].filter(Boolean).join(' ')); return slowa.every(x => t.includes(x)); })
+      .filter(([, m]) => !rodzaj || rodzajUrzadzenia(m) === rodzaj)
+      .filter(([kod, m]) => { const t = loginZNazwy([kod, (m || {}).nazwa, (m || {}).typ, nazwaRodzajuUrzadzenia(rodzajUrzadzenia(m))].filter(Boolean).join(' ')); return slowa.every(x => t.includes(x)); })
       .sort(([ka, a], [kb, b]) => String((a || {}).nazwa || ka).localeCompare(String((b || {}).nazwa || kb), 'pl', { numeric: true }));
   }
 
@@ -2112,7 +2248,7 @@
   // przychodzą z dziennika logowań programów.
   const NAZWY_ROL_LOGOWAN = { admin: 'Menedżer', kierownik: 'Kierownik zakładu', biuro: 'Biuro', lider: 'Lider Produkcji GK', mistrz: 'Mistrz Produkcji GK', brygadzista_sp: 'Lider Produkcji SP', mechanik: 'Pracownik Utrzymania Ruchu',
                               kontroler: 'Pracownik Kontroli Jakości', kierowca: 'Kierowca', 'kierownik-ur': 'Lider Utrzymania Ruchu', 'kierownik-kj': 'Kierownik Kontroli Jakości',
-                              kierownik_ur: 'Lider Utrzymania Ruchu', kierownik_kj: 'Kierownik Kontroli Jakości', kierownik_mag: 'Kierownik Magazynu', pracownik_mag: 'Pracownik Magazynu', prezes: 'Prezes', ekran: 'Ekran' };   // H29: „Ekran”, nie kod roli
+                              kierownik_ur: 'Lider Utrzymania Ruchu', kierownik_kj: 'Kierownik Kontroli Jakości', kierownik_mag: 'Lider Magazynu', pracownik_mag: 'Pracownik Magazynu', prezes: 'Prezes', ekran: 'Ekran' };   // H29: „Ekran”, nie kod roli
   function logowania(odp) {
     const o = odp || {};
     if (o.niedostepne) return { niedostepne: true, wiersze: [], pusto: false, podsumowanie: 'Ten ekran jest chwilowo wyłączony — zobacz czerwony alarm u góry Administracji.', startowe: [], startowePodsumowanie: '', niespojnosci: [] };
@@ -2213,8 +2349,12 @@
       if (!linia || (!linie[linia] && !nowaLinia)) bledy.push(rodzaj === 'maszyny' ? 'Wybierz linię maszyny.' : 'Wybierz linię stanowiska.');
       wartosc = { nazwa, linia, qr };
       if (rodzaj === 'maszyny') {
+        // Pola słownika, których okno nie pokazuje (np. `dzial`, `kolejnosc` wpisane poza Panelem), zostają przy zapisie.
+        for (const [k, v] of Object.entries(byl)) if (!['nazwa', 'linia', 'qr', 'typ', 'stanowisko', 'rodzaj'].includes(k)) wartosc[k] = v;
         const typ = String(f.typ || '').trim().toLowerCase();
         if (typ) wartosc.typ = typ;
+        // Wózek / inne urządzenie (2026-12-09); maszyna bez pola — jak każda zapisana przed tą zmianą.
+        if (f.rodzaj === 'wozek' || f.rodzaj === 'urzadzenie') wartosc.rodzaj = f.rodzaj;
         const st = ((slowniki && slowniki.stanowiska) || {})[f.stanowisko];
         // stanowiskoZachowane: stanowisko przepisane ze słownika, którego od D51 nie ma w oknie maszyny. Gdy go już nie ma
         // albo maszyna przechodzi na inną linię — odpada po cichu; błąd o polu, którego nie widać, blokował zapis na zawsze.
@@ -2632,7 +2772,7 @@
   /* Bez maszyn nie da się zgłosić awarii (okno „Zgłoś awarię” nie ma czego wybrać) — mówimy, gdzie je dodać. null = są.
      Od D51 w Panelu zakłada się tylko maszyny; pierwsza zakłada też linię „Hala”. */
   function brakMaszyn(slowniki) {
-    return Object.keys((slowniki && slowniki.maszyny) || {}).length ? null : 'Brak maszyn — dodaj je: Administracja → Maszyny.';
+    return Object.keys((slowniki && slowniki.maszyny) || {}).length ? null : 'Brak maszyn — dodaj je: Administracja → Maszyny i urządzenia.';
   }
 
   /* Napis zamiast kafelków obchodów. Obchody są puste także poza godzinami zmian (zmiana = null) — wtedy „brak linii”
@@ -2641,7 +2781,7 @@
     if (!zmiana) return 'Teraz nie trwa żadna zmiana.';
     // Przegląd UI 2026-11-27: linie są, ale kart nie ma (np. lider UR z filtrem „mój dział i moje”, dział bez checklisty) — „Brak linii
     // w słowniku” było nieprawdą i żargonem.
-    return brakMaszyn(slowniki) || (Object.keys((slowniki && slowniki.linie) || {}).length ? 'Brak checklist na tej zmianie.' : 'Brak linii — Menedżer zakłada je w Panelu (Administracja → Maszyny).');
+    return brakMaszyn(slowniki) || (Object.keys((slowniki && slowniki.linie) || {}).length ? 'Brak checklist na tej zmianie.' : 'Brak linii — Menedżer zakłada je w Panelu (Administracja → Maszyny i urządzenia).');
   }
 
   /* Błąd → zdanie dla kierownika. fetch bez sieci rzuca TypeError (angielski tekst przeglądarki), przerwane zapytanie
@@ -3828,13 +3968,49 @@
   const PanelWidok = { klasaWykonanych, opisBezNazwy, nazwyStatusowFiltra, OPIS_KOLEJNOSCI_DOMYSLNEJ, licznikListy, ktoPracowal, rcpCzas, rcpUwaga, RCP_FILTRY, rcpWiersze, rcpAkcjeDnia, RCP_WLASNY_CZAS,rcpLiczby, rcpOkres, rcpPrzedzialy, rcpGodzinyOpis, rcpGodzinyLista, CZYNNOSCI_POZYCJI, GOTOWE_CZYNNOSCI, podpowiedziCzynnosci, gotowaCzynnosc, checklistaDoFormularza, pozycjaZZapisanego, zmianyPowiazane, zastosujPowiazane, nazwaPorownawcza, checklistaTeraz, wieluAdresatow, zleceniaTeraz, RODZAJE_ZADAN, nazwaRodzaju, rodzajZlecenia, polaczZadania, listaProb, postepZlecenia, maszynyPostepZlecenia, maszynyPostepPozycji, szczegolyPozycji, zadaniaDoChecklisty, nazwaPracownika, filtrujZlecenia, zleceniaWedlugFiltrow, zakresDat, sortujWgDaty, kluczFiltrow, filtryZPamieci, filtryDoPamieci, opisFiltrow, filtryAktywne, SORTOWANIA, OKRESY_DNI, naZmiane, zleceniaNaZmiane, statystykiOsob, urlopyLista, urlopZFormularza, osobyDoUrlopow, zgloszeniaLista, zlecenieZeZgloszenia, bhpLista, zlecenieZBhp,
                        SEKCJE_PULPITU, sekcjaUkryta, wpisUkrycia, checklistaZFormularza, dzienZakladu, napisJeszcze, procent, czesciAdministracji, czescAdministracji, roznicaZegarow, DRZWI_TELEFONU, osobyDoZlecenia, zapisaneDlaOsoby, moznaZmieniacZapisane, obchody, obchodyMistrza, obchodyDzialow, obchodyKarty, DZIALY_OBCHODOW, bezKopiiLiniiMistrza, przyjecieListy, pilneOdZespolu, stanKafelkaCzerwony, DZIALY_NOWEJ_CHECKLISTY, awarie, incydenty, raporty, zmianyBezRaportu, pasekPolaczenia, opisUrzadzen, autorNieZleca, staleAutora, ostrzezenieAutora,
                        pokrycieDoby, uzyciaZmian, ZAKRESY_USTAWIEN, ustawieniaZFormularza, wynikZapisu, opisBiezacejZmiany, godzina, dataKrotka, opisZmiany, licznik, noweAlarmy,
-                       dlaKogoPoLudzku, adresaciPoLudzku, kierownicyStalego, czasZPola, uprawnienia, agendaZlecen, automatDlaStalego, juzZleconeNaZmianie, zlecenieEdytowane, zdjeciaEdycji, pozycjeDlaInstancji, wzorzecZInstancji, instancjeWzorca, pozycjeZFormularza, siatkaMiesiaca, podgladKalendarza, przelaczDzien, najblizszeWystapienia,
+                       dlaKogoPoLudzku, adresaciPoLudzku, kierownicyStalego, czasZPola, uprawnienia, DZIALY_ROL, roleWDzialach, agendaZlecen, automatDlaStalego, juzZleconeNaZmianie, zlecenieEdytowane, zdjeciaEdycji, pozycjeDlaInstancji, wzorzecZInstancji, instancjeWzorca, pozycjeZFormularza, siatkaMiesiaca, podgladKalendarza, przelaczDzien, najblizszeWystapienia,
                        zmianyDniZMacierzy, obslugujeZmianyWgDni, obslugujeWymogRcp, pozycjeZTekstu, pominDzisiajAkcja, doDodaniaSoboty, duplikatStalego, kalendarzZlecen, slowoZlecen, opisDniaKalendarza, sasiedniDzien, tydzienZlecen, poczatekTygodnia, zakresDniPoLudzku, powodPominiecia, ktoryDzienPoLudzku, MIESIACE, komunikatUciecia, logowania,
                        zlecenia, odbiorObchodu, pozycjeObchodu, pozycjaPasujeDoFiltru, FILTRY_POZYCJI, zmianaWKarencji, zmianaKarty, czyZamknacPoOdbiorze, kafelki, DNI_NAZWY, dniPoLudzku, harmonogramPoLudzku, nastepneWystapienie, zleceniaStale, stalyZFormularza, ZESTAW_STARTOWY, brakujaceZestawu, LINIA_KAZDA,
-                       stalyDoFormularza, stalyZZlecenia, terminTeraz, wczytacPonownie, raz, przyWysylce, PONOW_PO_BLEDZIE_MS, zlecenieZeStalego, poleCzasu, loginZNazwy, pracownicyAdmin, nazwaRoliKrotka, pracownikZFormularza, stanHasla, bladHasla, pozycjaZFormularza, LINIA_HALI, wieleLinii, liniaDomyslna, grupyRol, biuroTransportu, polaczenieGK, programyNaPages, dostepZTelefonow, aktualizacjaSerwera, logowanieZInternetu, dostepZFormularza, kopieZFormularza, stanKopii, alarmyAdmina, chipyZlecen, wiecejOpcjiZlecenia,
+                       stalyDoFormularza, stalyZZlecenia, terminTeraz, wczytacPonownie, raz, przyWysylce, PONOW_PO_BLEDZIE_MS, zlecenieZeStalego, poleCzasu, loginZNazwy, pracownicyAdmin, nazwaRoliKrotka, pracownikZFormularza, stanHasla, bladHasla, pozycjaZFormularza, RODZAJE_URZADZEN, rodzajUrzadzenia, nazwaRodzajuUrzadzenia, miejsceAwarii, LINIA_HALI, wieleLinii, liniaDomyslna, grupyRol, biuroTransportu, polaczenieGK, programyNaPages, dostepZTelefonow, aktualizacjaSerwera, logowanieZInternetu, dostepZFormularza, kopieZFormularza, stanKopii, alarmyAdmina, chipyZlecen, wiecejOpcjiZlecenia,
                        planDoFormularza, planZeStanu, planZmianZapisy, skutkiPlanu, zmianyZFormularza, oknoWskaznikow, wskazniki, zakresZPamieci, planZFormularza, terminPoZFormularza, terminAktywacji, opisTerminuPlanu, dataDluga, startPierwszejZmiany, minutyZTekstu, godzinaPozycji,
                        brakMaszyn, pustyObchod, tekstBledu, kafelkiDoPokazania, czekaNaCiebie, zleceniaOdPrezesaDlaMnie, plakietkaZlecen, nazwaPriorytetu, priorytetyDoWyboru, MASZYNA_STOI,
                        bezCzesci, rozdzialZlecenia, MOJE_DZIALY, szukaj, NAZWY_WYNIKOW, maszynyAdmin, dzialyDoZlecania, opisDlaKogo, podsumowanieDlaKogo, objasnienieDlaKogo, zleceniaDzialow, pustaListaZlecen, nazwaAdministracji };
+
+  // ---- czytelność 2 — RCP (właściciel 2026-12-09, pkt 2): Grafik na telefonie (≤ 820 px) jako „jeden dzień” — nagłówek dnia ze
+  // strzałkami ← →, osoby w wierszach, zmiana jako przyciski-segmenty „— I II III”. Komputer zostaje przy siatce osoba × 7 dni.
+  // Zapis bez zmian (POST /api/v1/panel/rcp/grafik {pracownik, dni: [dzień], zmiana}) — tu tylko „co pokazać”.
+  /* Dzień na telefonie: wybrany, jeśli leży w wyświetlanym tygodniu (od poniedziałku `tydzien`); inaczej dziś, gdy jest w tym
+     tygodniu; inaczej poniedziałek. Dzięki temu „Poprzedni/Następny” tydzień pokazuje poniedziałek, a bieżący tydzień — dziś. */
+  function rcpDzienGrafiku(tydzien, wybrany, dzis) {
+    const wTygodniu = d => !!d && d >= tydzien && d <= sasiedniDzien(tydzien, 6);
+    return wTygodniu(wybrany) ? wybrany : wTygodniu(dzis) ? dzis : tydzien;
+  }
+  /* Strzałka ← (krok -1) / → (+1): sąsiedni dzień; z niedzieli dalej i z poniedziałku wstecz — sąsiedni tydzień (trzeba wczytać grafik). */
+  function rcpSasiedniDzienGrafiku(dzien, krok) {
+    const nowy = sasiedniDzien(dzien, krok), tydzien = poczatekTygodnia(nowy);
+    return { dzien: nowy, tydzien, zmianaTygodnia: tydzien !== poczatekTygodnia(dzien) };
+  }
+  /* Nagłówek dnia: „Środa 09.12” (data jak w nagłówkach siatki), znacznik „dziś”. */
+  function rcpNaglowekDnia(dzien, dzis) {
+    const [r, m, d] = String(dzien).split('-').map(Number);
+    const i = (new Date(Date.UTC(r, m - 1, d)).getUTCDay() + 6) % 7;
+    return { tytul: `${DNI_NAZWY[i].replace(/^./, c => c.toUpperCase())} ${String(d).padStart(2, '0')}.${String(m).padStart(2, '0')}`,
+             dzis: dzien === dzis, indeks: i };
+  }
+  /* Segmenty wyboru zmiany osoby na dzień: „—” (bez planu) + zmiany ze słownika w tej samej kolejności co lista w siatce. Wybrany =
+     zmiana z planu (nieznana zmiana z planu — żaden segment, jak `<select>` bez pasującej opcji). Zmiana, której plan zakładu tego
+     dnia nie przewiduje (D95, `planowe` z Hala.zmianyPlanowe), jest wyszarzona, ale wolno ją wybrać — plan niczego nie blokuje. */
+  function rcpSegmenty(zmiany, wybrana, planowe) {
+    const wpisy = Object.entries(zmiany || {});
+    return [{ wartosc: '', napis: '—', tytul: 'Bez planu', wybrany: !wybrana, poza: false }].concat(wpisy.map(([k, z]) => {
+      const poza = Array.isArray(planowe) && !planowe.includes(k);
+      const godz = z && z.od && z.do ? `, ${z.od}–${z.do}` : '';
+      return { wartosc: k, napis: k, tytul: `Zmiana ${k}${godz}${poza ? ' — poza planem zakładu' : ''}`, wybrany: !!wybrana && wybrana === k, poza };
+    }));
+  }
+  Object.assign(PanelWidok, { rcpDzienGrafiku, rcpSasiedniDzienGrafiku, rcpNaglowekDnia, rcpSegmenty });
+  Object.assign(PanelWidok, ADMINISTRACJA_CZYT2);   // czytelność 2 — administracja (funkcje przy roleWDzialach)
   global.PanelWidok = PanelWidok;
   if (typeof module !== 'undefined' && module.exports) module.exports = PanelWidok;
+  Object.assign(PanelWidok, czytelnosc2ZlecenieKalendarz);          // czytelność 2 — zlecenie/kalendarz (ten sam obiekt, także w module.exports)
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -546,7 +546,7 @@
         try {
           const m = (sl.maszyny || {})[maszyna] || {};
           const linia = m.linia || Object.keys(sl.linie || {})[0];
-          if (!linia) throw new Error('Maszyna nie ma linii — popraw ją w Panelu (Administracja → Maszyny).');
+          if (!linia) throw new Error('Maszyna nie ma linii — popraw ją w Panelu (Administracja → Maszyny i urządzenia).');
           const dane = { linia, maszyna, priorytet: (f.querySelector('input[name="priorytet"]:checked') || {}).value || 'drobna' };
           if (m.stanowisko) dane.stanowisko = m.stanowisko;
           if (f.opis.value.trim()) dane.opis = f.opis.value.trim();

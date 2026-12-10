@@ -1467,12 +1467,13 @@
      do słowa PRZED nią — przy zawijaniu zostaje na końcu linii („Linia 1 · WT-01 ·” / „Tomasz Wójcik”), nigdy na początku następnej.
      Ikony „wymagane zdjęcie / notatka / skan” stoją w jednej grupie bez łamania i są przyklejone do ostatniego słowa — na telefonie
      nie spadają same do osobnej linii. Sam tekst i ikony te same co dotąd (oddzielały je odstępy elementów, teraz spacje). */
+  // Audyt czytelności 2026-12-09: przy ikonie wymagania krótki podpis („zdjęcie”, „notatka”, „skan”) — dymek title na telefonie nie działa.
   function miejsceIWymagania(z) {
     const czesci = [z.liniaNazwa, z.maszyna, z.kto || (z.wykonawca ? `dla: ${z.wykonawca}` : '')].filter(Boolean).map(esc);
     const ikony = [
-      z.wymagajZdjecia ? `<span title="${z.zdjecia.length ? 'Dział dodał zdjęcie' : 'Dział musi dodać zdjęcie'}">${ik('aparat')}${z.zdjecia.length ? ik('haczyk', 14) : ''}</span>` : '',
-      z.wymagajNotatki ? `<span title="${z.notatka ? 'Dział napisał notatkę' : 'Dział musi napisać notatkę'}">${ik('notatka')}${z.notatka ? ik('haczyk', 14) : ''}</span>` : '',
-      z.wymagajSkanu ? `<span title="${z.zeskanowano ? 'Dział zeskanował kod QR maszyny' : 'Dział musi zeskanować kod QR maszyny'}">${ik('skan')}${z.zeskanowano ? ik('haczyk', 14) : ''}</span>` : ''
+      z.wymagajZdjecia ? `<span title="${z.zdjecia.length ? 'Dział dodał zdjęcie' : 'Dział musi dodać zdjęcie'}">${ik('aparat')}<span class="wym-napis">zdjęcie</span>${z.zdjecia.length ? ik('haczyk', 14) : ''}</span>` : '',
+      z.wymagajNotatki ? `<span title="${z.notatka ? 'Dział napisał notatkę' : 'Dział musi napisać notatkę'}">${ik('notatka')}<span class="wym-napis">notatka</span>${z.notatka ? ik('haczyk', 14) : ''}</span>` : '',
+      z.wymagajSkanu ? `<span title="${z.zeskanowano ? 'Dział zeskanował kod QR maszyny' : 'Dział musi zeskanować kod QR maszyny'}">${ik('skan')}<span class="wym-napis">skan</span>${z.zeskanowano ? ik('haczyk', 14) : ''}</span>` : ''
     ].join('');
     if (!czesci.length && !ikony) return '';
     const grupa = ikony ? `<span class="wymagania-zlecenia">${ikony}</span>` : '';
@@ -1841,10 +1842,21 @@
   }
   /* D55: „Dla kogo” — osoby działu do zaznaczenia (każda dostaje własne zlecenie); „Na zmianę” — zmiany ze słownika. */
   /* D56: maszyny zlecenia jako lista do zaznaczenia (kilka naraz); ukryte pole „maszyna” = pierwsza zaznaczona (skan, plan). */
+  /* Czytelność 2 — zlecenie/kalendarz (właściciel 2026-12-09, pkt 1): jedna lista maszyn do zaznaczenia dla „Nowe zlecenie”
+     i okna zapisanego (stale.js) — grupy z W.maszynyWgLinii; nagłówek linii tylko, gdy grup jest więcej niż jedna. */
+  Panel.maszynyDoZaznaczenia = (linia, nazwa, zaznaczone, klasa) => {
+    const grupy = W.maszynyWgLinii(hala.slowniki, linia, zaznaczone);
+    const wyb = new Set((zaznaczone || []).map(String));
+    const pola = g => `<div class="${klasa}">${g.maszyny.map(([k, n]) =>
+      `<label class="zaznacz"><input type="checkbox" name="${nazwa}" value="${esc(k)}" ${wyb.has(k) ? 'checked' : ''}> ${esc(n)}</label>`).join('')}</div>`;
+    if (!grupy.length) return `<span class="slaby">${linia && linia !== W.LINIA_KAZDA ? 'Na tej linii nie ma maszyn — wybierz inną albo „— każda —”.'
+      : 'Brak maszyn — dodaj je w Administracja → Maszyny i urządzenia.'}</span>`;
+    if (grupy.length === 1 && grupy[0].linia !== null) return pola(grupy[0]);
+    return grupy.map(g => `<div class="maszyny-grupa" role="group" aria-label="${esc(g.nazwa)}"><p class="maszyny-grupa-nazwa">${esc(g.nazwa)}</p>${pola(g)}</div>`).join('');
+  };
   function rysujMaszynyZlecenia(zaznaczone) {
     const el = document.querySelector('#zlecenie-maszyny [data-maszyny]');
-    el.innerHTML = maszynyLinii(fz.linia.value).map(([k, n]) => `<label class="zaznacz"><input type="checkbox" name="maszyny" value="${esc(k)}" ${(zaznaczone || []).includes(k) ? 'checked' : ''}> ${esc(n)}</label>`).join('')
-      || '<span class="slaby">Brak maszyn — dodaj je w Administracja → Maszyny.</span>';
+    el.innerHTML = Panel.maszynyDoZaznaczenia(fz.linia.value, 'maszyny', zaznaczone, 'zaznaczenia');
     synchMaszyny();
   }
   function synchMaszyny() {
@@ -1857,11 +1869,26 @@
   const roleJa = () => (hala.pracownik && hala.pracownik.role) || [];
   const dzialyZlecajacego = () => W.dzialyDoZlecania(hala.kontrakt.stale || {}, roleJa());
   Panel.dzialyZlecajacego = dzialyZlecajacego;
+  /* Czytelność 2 (pkt 1): „Też dla działów” rozwija przycisk „+ inny dział” pod „Dział” — lista działów jest schowana, dopóki ktoś
+     jej nie otworzy albo coś w niej nie jest zaznaczone. Drugi klik zwija (gdy nic nie zaznaczone). */
+  let tezOtwarte = false;
   function rysujTezDzialy(zaznaczone) {
     const inne = dzialyZlecajacego().filter(d => d.kod !== fz.dzial.value && d.kod !== 'kierownik');
-    $('zlecenie-tez').hidden = !inne.length || !!fz.edycja.value;
-    $('zlecenie-tez').querySelector('[data-tez]').innerHTML = inne.map(d => `<label class="zaznacz"><input type="checkbox" name="tez_dzialy" value="${esc(d.kod)}" ${(zaznaczone || []).includes(d.kod) ? 'checked' : ''}> ${esc(d.nazwa)}</label>`).join('');
+    const mozna = !!inne.length && !fz.edycja.value;
+    const zazn = (zaznaczone || []).filter(k => inne.some(d => d.kod === k));
+    if (zazn.length) tezOtwarte = true;
+    $('zlecenie-tez-dodaj').hidden = !mozna;
+    $('zlecenie-tez-dodaj').setAttribute('aria-expanded', String(mozna && tezOtwarte));
+    $('zlecenie-tez').hidden = !mozna || !tezOtwarte;
+    $('zlecenie-tez').querySelector('[data-tez]').innerHTML = inne.map(d => `<label class="zaznacz"><input type="checkbox" name="tez_dzialy" value="${esc(d.kod)}" ${zazn.includes(d.kod) ? 'checked' : ''}> ${esc(d.nazwa)}</label>`).join('');
   }
+  $('zlecenie-tez-dodaj').addEventListener('click', () => {
+    const zazn = [...fz.querySelectorAll('input[name="tez_dzialy"]:checked')].map(x => x.value);
+    if (tezOtwarte && zazn.length) { fz.querySelector('input[name="tez_dzialy"]:checked').focus(); return; }
+    tezOtwarte = !tezOtwarte;
+    rysujTezDzialy(zazn);
+    if (tezOtwarte) (fz.querySelector('input[name="tez_dzialy"]') || {}).focus?.();
+  });
   function rysujOsobyZlecenia(zaznaczone) {
     // Napis „Dla kogo” krótki; objaśnienie (kto rozdzieli, osobne zlecenia) w rozwiniętej liście, podsumowanie w jednej linii.
     const stale = hala.kontrakt.stale || {}, dzial = fz.dzial.value;
@@ -1914,6 +1941,7 @@
     fz.wykonawca.value = w.wykonawca || '';
     fz.edycja.value = edycja ? edycja.id : '';
     rysujOsobyZlecenia(w.wykonawca ? [w.wykonawca] : []);
+    tezOtwarte = false;                                    // czytelność 2: „+ inny dział” zwinięte w każdym nowym oknie
     rysujTezDzialy([]);
     rysujMaszynyZlecenia(Array.isArray(w.maszyny) && w.maszyny.length ? w.maszyny : (w.maszyna ? [w.maszyna] : []));
     fz.czynnosc.value = w.czynnosc || '';
@@ -2225,9 +2253,8 @@
     if (!fa.maszyna.value) { const b = fa.querySelector('.blad'); b.textContent = 'Wybierz maszynę.'; b.hidden = false; fa.maszyna.focus(); return; }
     try {
       // D47: zdjęcie i notatka nieobowiązkowe — bez nich zgłoszenie idzie tak samo (przestój liczy się od „Zgłoś”).
-      // Pole linii schowane (jedna linia) — awaria idzie na linię maszyny.
-      const linia = W.wieleLinii(hala.slowniki) ? fa.linia.value : (((hala.slowniki.maszyny || {})[fa.maszyna.value] || {}).linia || fa.linia.value);
-      const dane = { linia, maszyna: fa.maszyna.value, priorytet: fa.priorytet.value };
+      // Pole linii schowane (jedna linia) — awaria idzie na linię maszyny; wózek — do Magazynu (W.miejsceAwarii, test 1–9.12).
+      const dane = Object.assign(W.miejsceAwarii(hala.slowniki, fa.maszyna.value, fa.linia.value), { maszyna: fa.maszyna.value, priorytet: fa.priorytet.value });
       if (fa.opis.value.trim()) dane.opis = fa.opis.value.trim();
       { const ids = await zdjeciaPola(fa.zdjecie); if (ids.length) dane.zdjecia = ids; }
       await hala.zapisz('awaria.zgloszona', hala.nowyId(), dane);

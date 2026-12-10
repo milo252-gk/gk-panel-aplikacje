@@ -289,7 +289,7 @@
   }
 
   // D55: kierownicy widzą zlecenia osobiste całego działu (np. lider UR — zadania swoich mechaników).
-  const ROLE_WIDZA_WSZYSTKO = ['kierownik', 'kierownik_ur', 'kierownik_kj', 'kierownik_mag', 'admin'];   // D92: + Kierownik Magazynu
+  const ROLE_WIDZA_WSZYSTKO = ['kierownik', 'kierownik_ur', 'kierownik_kj', 'kierownik_mag', 'admin'];   // D92: + Lider Magazynu
   function dzisiaj(H, teraz) {
     if (!H || !H.lokalny) return null;
     const l = H.lokalny(teraz), d = n => String(n).padStart(2, '0');
@@ -508,7 +508,7 @@
       if (s[rodzaj] && !pustaTa()) continue;
       s[rodzaj] = rodzaj === 'formularz'
         ? { id: d.id, rodzaj: d.rodzaj === 'odrzucone' ? 'odrzucone' : 'wykonane', tekst: String(d.tekst || ''), pliki, blad: null, skan: d.skan || null,
-            pilne: !!d.pilne, skany: Array.isArray(d.skany) ? d.skany : [], wymagania: wymaganiaZ(w, hala) }
+            pilne: !!d.pilne, skany: Array.isArray(d.skany) ? d.skany : [], wymagania: wymaganiaZ(w, hala), checklista: !!(w.pozycje && w.pozycje.length) }
         : { id: d.id, pozycja: d.pozycja, tekst: String(d.tekst || ''), pliki, skan: d.skan || null, pilne: !!d.pilne, blad: null, wysyla: false, pracownicy: hala.pracownicy,
             wymagania: wymaganiaPozycji(q, w, hala.slowniki) };
       zmiana = true;
@@ -541,7 +541,7 @@
             <input type="file" accept="image/*" capture="environment" multiple data-zdjecie hidden></label>` : ''}</div>${f.dodaje ? '<p class="slaby" role="status">Dodaję zdjęcia…</p>' : ''}</div>` : ''}
       <label class="hala-zlecenie-pole"><span class="hala-zlecenie-etykieta">${zrobione ? pole(w.wymagajNotatki && !juz.notatka, 'Notatka') : 'Dlaczego nie da się tego zrobić?'}</span>
         <textarea data-pole rows="3" maxlength="2000" placeholder="${zrobione ? 'Co zrobione, co zauważone' : 'Kierownik zakładu to zobaczy'}">${esc(f.tekst)}</textarea></label>
-      ${zrobione ? polePilne(f) : ''}
+      ${zrobione && !f.checklista ? polePilne(f) : ''}
       <p class="hala-zlecenie-brakuje" data-brakuje ${brak.length ? '' : 'hidden'}>${esc(tekstBraku(brak))}</p>
       <p class="hala-zlecenie-blad" ${f.blad ? '' : 'hidden'}>${esc(f.blad || '')}</p>
       <div class="hala-zlecenie-akcje">
@@ -787,7 +787,11 @@
       if (b.dataset.akcja === 'przekaz' && DZ) return DZ.przekaz(hala, id, { gotowe: info });
       if (b.dataset.akcja === 'rozdziel' && DZ) return DZ.rozdziel(hala, id, { gotowe: info });
       if (b.dataset.akcja === 'zamknij-zmiane') return zapytajOZamknieciu(hala, id, { komunikat: t => info(t) });
-      if (b.dataset.akcja === 'przyjmij') await zCofnieciem(hala, 'zlecenie.przyjete', id, {}, o);
+      if (b.dataset.akcja === 'przyjmij') {
+        const zp = hala.obiekt('zlecenie', id);
+        if (zp && ((zp.dane || {}).pozycje || []).length && !(await potwierdzKonto(hala))) return;   // checklista: najpierw „dobre konto?”
+        await zCofnieciem(hala, 'zlecenie.przyjete', id, {}, o); ostrzezPoprzednia(hala, [id]);
+      }
       if (b.dataset.akcja === 'wykonane') {
         // D56: wszystko już zrobione krok po kroku — „Zrobione” wysyła od razu, bez formularza robionego „na raz”.
         const z = wiersze([hala.obiekt('zlecenie', id)].filter(Boolean), kontekst(hala, Object.assign({}, o, { moje: null, zostaw: id })))[0];
@@ -858,7 +862,7 @@
           await hala.zapisz('zlecenie.odrzucone', id, { powod: tekst });
         } else {
           const dane = tekst ? { uwagi: tekst } : {};
-          if (f.pilne) dane.pilne = true;
+          if (f.pilne && !f.checklista) dane.pilne = true;
           const zdjecia = [];
           for (const p of f.pliki) zdjecia.push(p.id);               // zdjęcia już są w kolejce telefonu (dodajZdjeciaDoFormularza)
           if (zdjecia.length) dane.zdjecia = zdjecia;
@@ -892,7 +896,8 @@
     const z = wiersze([hala.obiekt('zlecenie', id)].filter(Boolean), kontekst(hala, Object.assign({}, opcje, { moje: null, zostaw: id })))[0] || {};
     zwolnij(s.formularz);
     const zgodny = skan && (z.maszyny || []).includes(skan) ? skan : null;
-    s.formularz = { id, rodzaj, tekst: '', pliki: [], blad: null, skan: zgodny, skany: zgodny ? [zgodny] : [], wymagania: wymaganiaZ(z, hala) };
+    s.formularz = { id, rodzaj, tekst: '', pliki: [], blad: null, skan: zgodny, skany: zgodny ? [zgodny] : [], wymagania: wymaganiaZ(z, hala),
+                    checklista: !!(z.pozycje && z.pozycje.length) };
     rysuj(el, hala, opcje);
     const art = el.querySelector(`[data-id="${CSS && CSS.escape ? CSS.escape(id) : id}"]`);
     if (art && art.scrollIntoView) art.scrollIntoView({ block: 'center' });
@@ -1017,7 +1022,6 @@
             <input type="file" accept="image/*" capture="environment" multiple data-pozycja-zdjecie hidden></label>` : ''}</div>${f.dodaje ? '<p class="slaby" role="status">Dodaję zdjęcia…</p>' : ''}</div>
       <label class="hala-zlecenie-pole"><span class="hala-zlecenie-etykieta">${pole(w.wymagajNotatki, 'Notatka')} <span class="slaby">— przy „Pomiń” to powód</span></span>
         <textarea data-pozycja-pole rows="2" maxlength="1000" placeholder="Co zrobione, co zauważone">${esc(f.tekst)}</textarea></label>
-      ${polePilne(f)}
       <p class="hala-zlecenie-brakuje" data-pozycja-brakuje ${brak.length ? '' : 'hidden'}>${esc(tekstBraku(brak))}</p>
       <p class="hala-zlecenie-blad" ${f.blad ? '' : 'hidden'}>${esc(f.blad || '')}</p>
       <div class="hala-zlecenie-akcje">
@@ -1150,7 +1154,7 @@
       try {
         const dane = {};
         if (f.tekst.trim()) dane.uwagi = f.tekst.trim();
-        if (f.pilne) dane.pilne = true;
+        // Właściciel 2026-12-09: checklisty bez „Pilne” — pracownicy zaznaczali je przy zwykłym odhaczaniu („Ok”, „Bez uwag”).
         const zdjecia = [];
         for (const p of f.pliki) zdjecia.push(p.id);               // zdjęcia już są w kolejce telefonu (dodajZdjeciaDoFormularza)
         if (zdjecia.length) dane.zdjecia = zdjecia;
@@ -1362,9 +1366,90 @@
     return `Zlecenie wróciło od kierownika: ${tytul}` + (o.uwagi ? ` — ${o.uwagi}` : '');
   }
 
+  /* Właściciel 2026-12-09: kto przyjmuje checklistę, a poprzednią TAKĄ SAMĄ (ten sam tytuł i dział), którą sam przyjął, zostawił
+     z nieodhaczonymi pozycjami (pominięte z powodem też się liczą), dostaje duże okno z jednym „Ok”. Tylko komunikat — nic się nie
+     zapisuje na serwerze. Telefon zna zakończone zlecenia z okna dni aplikacji (GK Produkcja 3 dni, UR i KJ 30) — starszej nie widzi
+     i wtedy okna nie ma. Poprzednia, która jeszcze trwa (zmiana się nie skończyła), się nie liczy. */
+  // Łagodniejsze brzmienie — zdanie właściciela z 2026-12-09 (wieczór).
+  const TEKST_POPRZEDNIEJ = 'Ostatnim razem nie zostały wykonane wszystkie zadania. Dziś spróbuj zrobić wszystkie — liczy się to w podsumowaniu miesiąca.';
+  function poprzedniaNiepelna(lista, z, ja, teraz) {
+    const d = (z && z.dane) || {};
+    if (!ja || !(d.pozycje || []).length) return null;
+    const czas = x => Date.parse((x && x.utworzono) || '') || 0;
+    const t0 = czas(z), now = teraz === undefined ? Date.now() : teraz;
+    const poprz = (lista || []).filter(x => x && x.id !== z.id && x.status !== 'anulowane' && x.dane && (x.dane.pozycje || []).length
+        && x.dane.tytul === d.tytul && x.dane.dzial === d.dzial && x.dane.przyjal === ja && czas(x) && czas(x) < t0)
+      .sort((a, b) => czas(b) - czas(a))[0];
+    if (!poprz) return null;
+    const wd = Date.parse(poprz.dane.wazne_do || '');
+    if (DO_ZROBIENIA.has(poprz.status) && !(wd && wd <= now)) return null;      // jeszcze trwa
+    const zrobione = poprz.dane.wykonane || {};
+    const brak = poprz.dane.pozycje.filter(p => p && p.id && !zrobione[p.id]);
+    return brak.length ? { id: poprz.id, brak: brak.map(p => p.nazwa || p.id) } : null;
+  }
+  function ostrzezPoprzednia(hala, ids) {
+    try {
+      const ja = hala && hala.pracownik && hala.pracownik.id;
+      const lista = hala.obiekty('zlecenie') || [];
+      const jest = (ids || []).some(id => poprzedniaNiepelna(lista, hala.obiekt('zlecenie', id), ja));
+      if (!jest || !global.document) return false;
+      let d = global.document.getElementById('hala-ostrzezenie-poprzedniej');
+      if (!d) {
+        d = global.document.createElement('dialog');
+        d.id = 'hala-ostrzezenie-poprzedniej';
+        d.className = 'hala-okno hala-ostrzezenie-poprzedniej';
+        d.setAttribute('role', 'alertdialog');
+        d.setAttribute('aria-labelledby', 'hala-ostrzezenie-tekst');
+        d.addEventListener('cancel', ev => ev.preventDefault());        // tylko „Ok” zamyka (bez Esc / gestu wstecz)
+        global.document.body.appendChild(d);
+      }
+      d.innerHTML = `<form method="dialog"><p id="hala-ostrzezenie-tekst">${ikona('ostrzezenie', 28)}<span>${esc(TEKST_POPRZEDNIEJ)}</span></p>
+        <div class="hala-okno-przyciski"><button type="submit" class="glowny szeroki" value="ok">Ok</button></div></form>`;
+      if (d.open) d.close();
+      d.showModal();
+      const ok = d.querySelector('button'); if (ok && ok.focus) ok.focus();
+      return true;
+    } catch (e) { return false; }                                       // komunikat nie może zepsuć przyjęcia
+  }
+
+  /* Właściciel 2026-12-09: przy „Przyjmuję” checklisty pytanie, czy to dobre konto — z imieniem i nazwiskiem dużymi literami
+     (magazynierzy zapominali się przelogować i przyjmowali checklistę na koncie kolegi z innej zmiany). „Tak, to ja” — przyjmuje;
+     „Nie — zmień konto” — nic nie przyjmuje i uruchamia zwykłe „Wyloguj” aplikacji (#menu-wyloguj: pyta o niewysłane zapisy jak zawsze).
+     Esc / gest wstecz = „Nie”, bez wylogowania. Bez okna (stara przeglądarka, brak osoby) — przyjmuje jak dotąd. */
+  function potwierdzKonto(hala) {
+    const ja = (hala && hala.pracownik) || {};
+    const kto = ja.nazwa || ja.id;
+    if (!kto || !global.document || !global.document.createElement('dialog').showModal) return Promise.resolve(true);
+    return new Promise(gotowe => {
+      let d = global.document.getElementById('hala-dobre-konto');
+      if (!d) {
+        d = global.document.createElement('dialog');
+        d.id = 'hala-dobre-konto';
+        d.className = 'hala-okno hala-dobre-konto';
+        d.setAttribute('aria-labelledby', 'hala-dobre-konto-tytul');
+        global.document.body.appendChild(d);
+      }
+      d.innerHTML = `<form method="dialog"><h2 id="hala-dobre-konto-tytul">Czy na pewno jesteś zalogowany na dobrym koncie?</h2>
+        <p class="hala-dobre-konto-kto">${ikona('osoba', 28)}<span>${esc(kto)}</span></p>
+        <p class="hala-okno-opis">Checklista zostanie przyjęta na to konto. Jeśli to nie Ty — zmień konto.</p>
+        <div class="hala-okno-przyciski"><button type="submit" value="nie">Nie — zmień konto</button><button type="submit" class="glowny" value="tak">Tak, to ja</button></div></form>`;
+      d.addEventListener('close', () => {
+        const wynik = d.returnValue;
+        d.returnValue = '';
+        if (wynik === 'nie') { const w = global.document.getElementById('menu-wyloguj'); if (w) w.click(); }
+        gotowe(wynik === 'tak');
+      }, { once: true });
+      if (d.open) d.close();
+      d.returnValue = '';
+      d.showModal();
+      const tak = d.querySelector('button.glowny'); if (tak && tak.focus) tak.focus();
+    });
+  }
+
   const HalaZlecenia = { numerZaleglego, ileKart, pilnujInfo, etykietaStatusu, maszynyZlecenia, juzZrobione, wymaganiaZ, zaliczSkan, dopiszPostep, wiersze, wierszeDla, przepadlo, poCzasieDoZrobienia, widoczneDla, krokiStatusu, otworzFormularz, mojeZgloszenia,
                          brakuje, tekstBraku, skanMaszyny, doZrobienia, zalegle, rysujZalegle, rysuj, sledz, formularz, opisPowiadomienia,
-                         pozycjeWiersza, odhaczPozycje, zakonczJesliGotowe, otworzPozycje, doZamkniecia, zapytajOZamknieciu, pilnujZamkniecia, odlozZamkniecie: odloz, odlozoneZamkniecie: odlozoneTeraz, daneRozdzialu, rozdzialWiersza, mozeOdlozycNarzedzia, akcjeKarty, LIMIT_ZDJECIA };
+                         pozycjeWiersza, odhaczPozycje, zakonczJesliGotowe, otworzPozycje, doZamkniecia, zapytajOZamknieciu, pilnujZamkniecia, odlozZamkniecie: odloz, odlozoneZamkniecie: odlozoneTeraz, daneRozdzialu, rozdzialWiersza, mozeOdlozycNarzedzia, akcjeKarty, LIMIT_ZDJECIA,
+                         TEKST_POPRZEDNIEJ, poprzedniaNiepelna, ostrzezPoprzednia, potwierdzKonto };
   global.HalaZlecenia = HalaZlecenia;
   if (typeof module !== 'undefined' && module.exports) module.exports = HalaZlecenia;
 })(typeof window !== 'undefined' ? window : globalThis);

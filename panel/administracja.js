@@ -42,7 +42,14 @@
   const jestAdmin = () => !!(hala.pracownik && (hala.pracownik.role || []).includes('admin'));
   const uprawnienia = osoba => HalaZespol.uprawnieniaOsoby(jestAdmin() ? null : (zakres || { admin: false, role: [], linie: null }),
                                                   osoba, hala.pracownik && hala.pracownik.id);
-  let szukaj = '', nieaktywni = false, szukajMaszyn = '';
+  let szukaj = '', nieaktywni = false, szukajMaszyn = '', rodzajMaszyn = '';
+  // Czytelność 2 (pkt 4): wybrany dział na liście Pracowników — na osobę w urządzeniu (klucz hala.panel.pracownicy.<id>, jak hala.panel.filtry.<id>).
+  let dzialWybrany = null;
+  const kluczDzialu = () => `hala.panel.pracownicy.${(hala.pracownik && hala.pracownik.id) || ''}`;
+  const dzialPracownikow = () => {
+    if (dzialWybrany === null) dzialWybrany = (P.pamiec && P.pamiec.czytaj(kluczDzialu())) || '';
+    return dzialWybrany;
+  };
 
   async function wczytajPracownikow() {
     if (wczytuje) return;
@@ -106,6 +113,7 @@
   function pokaz(nowa, sekcja) {
     if (nowa === 'serwis' && sekcja) serwisOtwarte[sekcja] = true;
     przejdz(nowa);
+    if (sekcja === 'formularz-dostepu') otworzDlaSerwisu();   // token GitHub leży w zwiniętym „Dla serwisu” (czytelność 2)
     const cel = nowa === 'serwis' ? ($(`serwis-${sekcja}`) || $(sekcja)) : sekcja && $(sekcja);
     if (cel) cel.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
@@ -119,12 +127,14 @@
     // Same drzwi (Prezes) — chipy powtarzałyby przyciski w treści, więc ich nie ma.
     $('admin-chipy').hidden = dostepne.length < 2 || dostepne.every(c => W.DRZWI_TELEFONU.includes(c));
     rysujZespol(admin || czesc !== 'pracownicy');
-    for (const b of document.querySelectorAll('#administracja .chip')) {
+    for (const b of document.querySelectorAll('#admin-chipy .chip')) {   // tylko chipy części — chipy działów w Pracownikach mają swoje
       b.hidden = !dostepne.includes(b.dataset.czesc);
       b.setAttribute('aria-pressed', String(b.dataset.czesc === czesc));
       // Telefon: chipy w jednym przewijanym rzędzie (panel.css) — wybrany ma być widać, nie schowany za krawędzią.
       if (b.dataset.czesc === czesc && b.scrollIntoView) { try { b.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e) { /* stara przeglądarka */ } }
     }
+    // Czytelność 2 (pkt 13): grupa bez widocznych chipów znika razem z nagłówkiem (kierownik zakładu nie ma „Serwer”).
+    for (const g of document.querySelectorAll('#admin-chipy .admin-grupa')) g.hidden = ![...g.querySelectorAll('.chip')].some(b => !b.hidden);
     rysujWybor(dostepne);
     if (!admin) { alarmy = []; rysujAlarmy(); }
     else if (Date.now() - alarmyCzas > 60000) wczytajAlarmy(); else rysujAlarmy();
@@ -153,6 +163,9 @@
     const zLista = !$('admin-chipy').hidden && W.nazwaAdministracji(dostepne) === 'Administracja';
     widok.classList.toggle('z-lista', zLista);
     widok.classList.toggle('na-liscie', zLista && naLiscie);
+    // Czytelność 2 (pkt 13): nagłówki grup (Ludzie, Zakład, Serwer, Raporty) tylko przy pełnej Administracji — przy samych Urlopach
+    // (lider UR, kierownik KJ) jedno słowo „Ludzie” nad jednym chipem nic nie porządkuje.
+    widok.classList.toggle('z-grupami', zLista);
     const chipy = [...document.querySelectorAll('#admin-chipy .chip')].filter(b => !b.hidden);
     const nazwa = b => (NAZWY_DRZWI[b.dataset.czesc] || [])[1] || b.textContent.trim();
     const wybrany = chipy.find(b => b.dataset.czesc === czesc);
@@ -160,8 +173,13 @@
     const odcisk = zLista ? chipy.map(b => b.dataset.czesc).join() : '';
     if (wybor.dataset.odcisk === odcisk) return;
     wybor.dataset.odcisk = odcisk;
-    wybor.innerHTML = zLista ? chipy.map(b => `<button type="button" class="admin-drzwi-przycisk" data-czesc="${esc(b.dataset.czesc)}">${
-      P.ik((b.querySelector('[data-ikona]') || { dataset: {} }).dataset.ikona || 'ustawienia')}${esc(nazwa(b))}</button>`).join('') : '';
+    // Lista na telefonie w tych samych grupach co chipy: mały nagłówek grupy, pod nim jej części (kolejność i grupy z index.html).
+    const przycisk = b => `<button type="button" class="admin-drzwi-przycisk" data-czesc="${esc(b.dataset.czesc)}">${
+      P.ik((b.querySelector('[data-ikona]') || { dataset: {} }).dataset.ikona || 'ustawienia')}${esc(nazwa(b))}</button>`;
+    wybor.innerHTML = zLista ? [...document.querySelectorAll('#admin-chipy .admin-grupa')].map(g => {
+      const w = chipy.filter(b => g.contains(b));
+      return w.length ? `<h3 class="admin-grupa-nazwa">${esc((g.querySelector('.admin-grupa-nazwa') || {}).textContent || '')}</h3>${w.map(przycisk).join('')}` : '';
+    }).join('') : '';
   }
   const naGore = () => { try { window.scrollTo(0, 0); $('administracja').querySelector('section').scrollTop = 0; } catch (e) { /* stara przeglądarka */ } };
   $('admin-wybor').addEventListener('click', ev => {
@@ -296,10 +314,18 @@
           <button type="button" data-akcja="identyfikatory" id="admin-identyfikatory" title="Kody QR do logowania skanem (GK Produkcja, Utrzymanie Ruchu, Kontrola Jakości)">Drukuj identyfikatory</button>
           <button type="button" class="glowny" id="admin-dodaj">+ Dodaj osobę</button>
         </div>
+        <div class="chipy" id="admin-dzialy" role="group" aria-label="Dział"></div>
         <div id="admin-lista" class="lista"></div>`;
     }
     // Linie osoby nazwami — przy jednej linii (D51) bez nich: „Hala” przy każdym liderze to szum.
-    const wiersze = W.pracownicyAdmin({ lista, szukaj, nieaktywni, stale: hala.kontrakt && hala.kontrakt.stale, slowniki: hala.slowniki });
+    const wszyscy = W.pracownicyAdmin({ lista, szukaj, nieaktywni, stale: hala.kontrakt && hala.kontrakt.stale, slowniki: hala.slowniki });
+    // Czytelność 2 (pkt 4): chipy działów z liczbami; wybór pamiętany na osobę (hala.panel.pracownicy.<id>), jak filtry Zleceń.
+    const chipyDz = W.chipyDzialowPracownikow(wszyscy, dzialPracownikow());
+    const dzial = (chipyDz.find(c => c.wybrany) || {}).kod || '';
+    const htmlDz = chipyDz.length > 2 ? chipyDz.map(c => `<button type="button" class="chip" data-dzial="${esc(c.kod)}" aria-pressed="${c.wybrany}">${esc(c.nazwa)} · ${c.ile}</button>`).join('') : '';
+    const elDz = $('admin-dzialy');
+    if (elDz.dataset.odcisk !== htmlDz) { elDz.dataset.odcisk = htmlDz; elDz.innerHTML = htmlDz; elDz.hidden = !htmlDz; }
+    const wiersze = W.filtrDzialu(wszyscy, dzial);
     // Identyfikator QR (HALA:P) ma sens tylko dla osób logujących się w Liderze, UR albo KJ — tam jest „Zeskanuj identyfikator”.
     const zeSkanem = new Set(window.PanelEtykiety.identyfikatory(wiersze, hala.kontrakt).map(p => p.kod));
     $('admin-identyfikatory').disabled = !zeSkanem.size;
@@ -310,7 +336,7 @@
           <div class="szczegoly">
             ${p.roleNazwy.map((r, i) => `<span class="znacznik neutral"${p.rolePelne[i] !== r ? ` title="${esc(p.rolePelne[i])}"` : ''}>${esc(r)}</span>`).join('')}
             ${p.linieNazwy.map(l => `<span>${esc(l)}</span>`).join('')}
-            ${p.ma_karte ? `<span class="slaby">karta ${P.ik('haczyk', 14)}</span>` : ''}${W.stanHasla(p).znacznik ? `<span class="${W.stanHasla(p).klasa}">${esc(W.stanHasla(p).znacznik)}</span>` : ''}
+            ${p.ma_karte ? `<span class="slaby" title="Karta do logowania w aplikacjach hali (to nie brelok RCP)">karta logowania ${P.ik('haczyk', 14)}</span>` : ''}${W.stanHasla(p).znacznik ? `<span class="${W.stanHasla(p).klasa}">${esc(W.stanHasla(p).znacznik)}</span>` : ''}
             ${p.telefon ? `<span class="slaby">${P.ik('telefon-sluchawka', 14)}${esc(p.telefon)}</span>` : ''}
             ${p.aktywny === false ? '<span class="znacznik neutral">Wyłączone</span>' : ''}
             ${p.zablokowany ? `<span class="znacznik alarm">${p.blokada_internet && p.blokada_internet.rodzaj === 'konto'
@@ -319,7 +345,7 @@
         </div>
         <div class="akcje">
           ${p.zablokowany ? '<button type="button" class="maly glowny" data-akcja="odblokuj">Odblokuj</button>' : ''}
-          ${zeSkanem.has(p.id) ? `<button type="button" class="maly" data-akcja="identyfikator" title="Drukuj identyfikator QR" aria-label="Drukuj identyfikator QR">${P.ik('drukuj')}</button>` : ''}
+          ${zeSkanem.has(p.id) ? `<button type="button" class="maly" data-akcja="identyfikator" title="Drukuj identyfikator QR">${P.ik('drukuj')}Identyfikator</button>` : ''}
           ${uprawnienia(lista.find(x => x.id === p.id)).resetKonta ? '<button type="button" class="maly" data-akcja="resetuj-konto" title="Hasło startowe haslo123 — osoba ustawi nowe przy logowaniu">Resetuj hasło</button>' : ''}
           <button type="button" class="maly" data-akcja="edytuj">Zmień</button>
         </div>
@@ -344,8 +370,8 @@
     $('osoba-role').innerHTML = (grupy.some(g => g.opis) ? `<p class="slaby konto-drobne opis-rol">Zaznacz funkcję osoby w każdej aplikacji, w której pracuje.
       <button type="button" class="odsylacz" data-akcja="kto-jest-kim">Kto jest kim</button></p>` : '') + grupy.map(g => `
       <fieldset><legend>${esc(g.nazwa)}</legend>
-        <div class="zaznaczenia">${g.role.map(r =>
-          `<label class="zaznacz"${r.pelna && r.pelna !== r.nazwa ? ` title="${esc(r.pelna)}"` : ''}><input type="checkbox" name="role" value="${esc(r.kod)}" ${(osoba ? osoba.role.includes(r.kod) : (u.role || []).length === 1) ? 'checked' : ''}> ${esc(r.nazwa)}</label>`).join('')}</div>
+        ${polaRolWDzialach(g.role, r =>
+          `<label class="zaznacz"${r.pelna && r.pelna !== r.nazwa ? ` title="${esc(r.pelna)}"` : ''}><input type="checkbox" name="role" value="${esc(r.kod)}" ${(osoba ? osoba.role.includes(r.kod) : (u.role || []).length === 1) ? 'checked' : ''}> ${esc(r.nazwa)}</label>`)}
         ${g.opis ? `<details class="wiecej-opcji jak-dziala"><summary>Jak to działa</summary><p class="slaby konto-drobne">${esc(g.opis)}</p></details>` : ''}
       </fieldset>`).join('');
     P.pokazPolaLinii(fp);
@@ -371,6 +397,15 @@
     }
     $('okno-osoby').showModal();
     fp.nazwa.focus();
+  }
+
+  /* Pola ról w działach (właściciel 2026-12-09: „Grupy działów”): Zarząd, Produkcja, Utrzymanie Ruchu, Kontrola Jakości, Magazyn, Inne —
+     w każdym najpierw kierownik, potem pracownik (W.roleWDzialach, ta sama kolejność co kolumny w „Role i uprawnienia”). Grupa, w której
+     wszystko wpada do jednego działu (Panel Zarządczy SP, GK Flota), zostaje jednym rzędem pól bez nagłówków. Nazwy i kody ról bez zmian. */
+  function polaRolWDzialach(role, pole) {
+    const dzialy = W.roleWDzialach(role);
+    if (dzialy.length < 2) return `<div class="zaznaczenia">${role.map(pole).join('')}</div>`;
+    return dzialy.map(d => `<div class="dzial-rol"><div class="dzial-rol-nazwa">${esc(d.nazwa)}</div><div class="zaznaczenia">${d.role.map(pole).join('')}</div></div>`).join('');
   }
 
   /* D43: człowiek — hasło startowe (nowa osoba; pole zostaje do „Resetuj hasło”); konto samego ekranu — jedno hasło
@@ -523,25 +558,36 @@
   function rysujMaszyny(el) {
     const sl = hala.slowniki || {};
     const linie = sl.linie || {}, wiele = W.wieleLinii(sl);
-    const maszyny = W.maszynyAdmin(sl, szukajMaszyn);
+    const maszyny = W.maszynyAdmin(sl, szukajMaszyn, rodzajMaszyn);
     if (!el.querySelector('#lista-maszyn')) {
       // Pole „Szukaj” rysujemy raz (przerysowanie co 20 s nie zabiera kursora) — jak przy Pracownikach.
       el.innerHTML = `
         <div class="admin-pasek">
-          <input id="admin-szukaj-maszyn" type="search" placeholder="Szukaj maszyny" aria-label="Szukaj maszyny: nazwa, kod albo typ" value="${esc(szukajMaszyn)}">
-          <button type="button" class="glowny" data-akcja="nowa-maszyna">+ Nowa maszyna</button>
+          <input id="admin-szukaj-maszyn" type="search" placeholder="Szukaj" aria-label="Szukaj maszyny albo urządzenia: nazwa, kod albo typ" value="${esc(szukajMaszyn)}">
+          <select id="admin-rodzaj-maszyn" aria-label="Rodzaj">${[['', 'Wszystkie rodzaje']].concat(W.RODZAJE_URZADZEN.map(([k, , mn]) => [k, mn]))
+            .map(([k, n]) => `<option value="${k}" ${k === rodzajMaszyn ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
+          <button type="button" class="glowny" data-akcja="nowa-maszyna">${esc(NOWE_URZADZENIE[rodzajMaszyn] || NOWE_URZADZENIE.maszyna)}</button>
           <button type="button" id="drukuj-etykiety" data-akcja="etykiety" aria-expanded="false">Drukuj etykiety</button>
         </div>
         <div id="etykiety-opcje" hidden></div>
         <section class="admin-linia" id="lista-maszyn"></section>
-        <p class="slaby">Kod maszyny jest zapisany w kodzie QR na etykiecie — po wydrukowaniu etykiet go nie zmieniaj, bo skan przestanie działać.</p>`;
+        <p class="slaby">Kod jest zapisany w kodzie QR na etykiecie — po wydrukowaniu etykiet go nie zmieniaj, bo skan przestanie działać.
+          Wózki widłowe i inne urządzenia UR serwisuje jak maszyny (przeglądy, zlecenia, awarie), ale nie ma ich na liniach w GK Produkcja.</p>`;
     }
+    const nowy = el.querySelector('[data-akcja="nowa-maszyna"]');
+    if (nowy) nowy.textContent = NOWE_URZADZENIE[rodzajMaszyn] || NOWE_URZADZENIE.maszyna;
+    // Kod · rodzaj (gdy nie maszyna) · typ (bez powtórzenia „wózek” przy wózku) · linia (przy kilku liniach, gdy jest).
+    const opis = (mk, m) => {
+      const r = W.rodzajUrzadzenia(m), typ = String(m.typ || '');
+      const linia = wiele ? ((linie[m.linia] || {}).nazwa || m.linia || '') : '';
+      return [mk, r !== 'maszyna' ? W.nazwaRodzajuUrzadzenia(r) : '', r === 'wozek' && /^w[oó]zek$/i.test(typ) || !typ ? '' : `typ: ${typ}`, linia].filter(Boolean).join(' · ');   // audyt czytelności 2026-12-09: „typ:” mówi, czym jest to słowo
+    };
     const lista = maszyny.map(([mk, m]) => `
-          <div class="admin-maszyna"><span><b>${esc(m.nazwa)}</b> <span class="slaby">${esc(mk)}${m.typ ? ` · ${esc(m.typ)}` : ''}${wiele ? ` · ${esc((linie[m.linia] || {}).nazwa || m.linia)}` : ''}</span></span>
+          <div class="admin-maszyna"><span><b>${esc(m.nazwa)}</b> <span class="slaby">${esc(opis(mk, m))}</span></span>
             <span><button type="button" class="maly" data-akcja="etykieta" data-kod="${esc(mk)}" title="Drukuj etykietę QR tej maszyny">Drukuj etykietę</button>
             <button type="button" class="maly" data-akcja="maszyna" data-kod="${esc(mk)}">Zmień</button>
             <button type="button" class="maly" data-akcja="wycofaj" data-kod="${esc(mk)}">Wycofaj</button></span></div>`).join('')
-          || `<p class="pusto">${szukajMaszyn.trim() ? 'Nie znaleziono maszyny. Sprawdź nazwę albo kod.' : 'Nie ma jeszcze maszyn'}</p>`;
+          || `<p class="pusto">${szukajMaszyn.trim() ? 'Nic nie znaleziono. Sprawdź nazwę albo kod.' : rodzajMaszyn ? `Nie ma jeszcze: ${esc(((W.RODZAJE_URZADZEN.find(x => x[0] === rodzajMaszyn) || [])[2] || '').toLowerCase())}` : 'Nie ma jeszcze maszyn ani urządzeń'}</p>`;
     const el2 = $('lista-maszyn');
     if (el2.dataset.odcisk !== lista) { el2.dataset.odcisk = lista; el2.innerHTML = lista; }
     // Nic do druku (pusty słownik) — przycisk nieczynny, zamiast pustego arkusza.
@@ -563,13 +609,23 @@
 
   const fs = $('formularz-pozycji');
   let edytowanaMaszyna = null;   // kod istniejącej maszyny albo null (nowa)
+  // Przycisk „+ Nowa …” idzie za filtrem rodzaju — przy „Wózki widłowe” okno otwiera się od razu z wózkiem.
+  const NOWE_URZADZENIE = { maszyna: '+ Nowa maszyna', wozek: '+ Nowy wózek', urzadzenie: '+ Nowe urządzenie' };
+  const TYTUL_NOWEGO = { maszyna: 'Nowa maszyna', wozek: 'Nowy wózek widłowy', urzadzenie: 'Nowe urządzenie' };
+
+  function tytulOknaMaszyny() {
+    const r = fs.rodzaj.value || 'maszyna';
+    $('t-okno-pozycji').textContent = edytowanaMaszyna ? `${W.nazwaRodzajuUrzadzenia(r)} ${edytowanaMaszyna}` : TYTUL_NOWEGO[r];
+  }
 
   function otworzMaszyne(kod) {
     edytowanaMaszyna = kod || null;
     const sl = hala.slowniki || {};
     const w = kod ? (sl.maszyny || {})[kod] || {} : {};
     fs.reset();
-    $('t-okno-pozycji').textContent = kod ? `Maszyna ${kod}` : 'Nowa maszyna';
+    fs.rodzaj.innerHTML = W.RODZAJE_URZADZEN.map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('');
+    fs.rodzaj.value = kod ? W.rodzajUrzadzenia(w) : (rodzajMaszyn || 'maszyna');
+    tytulOknaMaszyny();
     fs.kod.value = kod || ''; fs.kod.disabled = !!kod;
     fs.nazwa.value = w.nazwa || '';
     // Linia tylko przy kilku liniach w słowniku; puste pole = maszyna zostaje na swojej (nowa — na linii domyślnej).
@@ -582,13 +638,15 @@
     fs.nazwa.focus();          // nazwa jest pierwsza w oknie (kod z etykiety QR — obok)
   }
 
+  fs.rodzaj.addEventListener('change', tytulOknaMaszyny);
+
   fs.addEventListener('submit', async ev => {
     ev.preventDefault();
     const sl = hala.slowniki || {};
     const byla = edytowanaMaszyna ? (sl.maszyny || {})[edytowanaMaszyna] || {} : {};
     // Stanowisko (dawny ekran linii) zostaje przy maszynie, jakie było — Panel go już nie pokazuje. Wycofane albo z innej
     // linii (maszyna przeniesiona) odpada samo (stanowiskoZachowane) — nie ma pola, w którym dałoby się je poprawić.
-    const w = W.pozycjaZFormularza('maszyny', { kod: fs.kod.value, nazwa: fs.nazwa.value, typ: fs.typ.value,
+    const w = W.pozycjaZFormularza('maszyny', { kod: fs.kod.value, nazwa: fs.nazwa.value, typ: fs.typ.value, rodzaj: fs.rodzaj.value,
                                                linia: W.wieleLinii(sl) ? fs.linia.value : '', stanowisko: byla.stanowisko || '',
                                                stanowiskoZachowane: true }, sl, edytowanaMaszyna);
     const blad = fs.querySelector('.blad');
@@ -624,15 +682,16 @@
           <span class="blad-pola" data-blad="${k}" hidden></span></label>`).join('')}
         <label>Sieć zakładu (adresy internetu wifi zakładu, po przecinku)
           <input name="siec_zakladu" value="${esc(wart('siec_zakladu', ''))}" placeholder="np. 203.0.113.7">
-          <span class="slaby">${twojAdres ? `Ten komputer łączy się z adresu <b>${esc(twojAdres)}</b> — jeśli jesteś w zakładzie, to jest adres zakładu.` : ''}
-            Złe hasła z tej sieci nie blokują kont z internetu; sieci lokalne (192.168…, 10…) liczą się zawsze.
-            Najprościej: Ustawienia → „Wpisz mój adres”.</span></label>
+          <span class="slaby">Złe hasła z tej sieci nie blokują kont z internetu.</span></label>
+        <details class="wiecej-opcji jak-dziala"><summary>Jak to działa</summary>
+          <p class="slaby">${twojAdres ? `Ten komputer łączy się z adresu <b>${esc(twojAdres)}</b> — jeśli jesteś w zakładzie, to jest adres zakładu. ` : ''}Sieci lokalne
+            (192.168…, 10…) liczą się zawsze. Najprościej: Ustawienia → „Wpisz mój adres”.</p></details>
         <p class="blad" role="alert" hidden></p>
         <div class="przyciski"><button class="glowny" type="submit">Zapisz progi</button></div>
       </form>
       <form id="formularz-zmian" class="admin-ustawienia">
         <h3>Godziny zmian</h3>
-        <p class="slaby">Zmiana nocna kończy się następnego dnia (np. 22:00–06:00). Obchody, raporty i „ta zmiana” w Panelu liczą się od tych godzin.</p>
+        <p class="slaby">Obchody, raporty i „ta zmiana” w Panelu liczą się od tych godzin; nocna kończy się następnego dnia (np. 22:00–06:00).</p>
         <div class="naglowek-zmian" aria-hidden="true"><span>Nr</span><span>Nazwa</span><span>Od</span><span>Do</span><span></span></div>
         <div id="wiersze-zmian"></div>
         <button type="button" id="dodaj-zmiane">+ Dodaj zmianę</button>
@@ -641,9 +700,10 @@
       </form>
       <form id="formularz-zmian-mag" class="admin-ustawienia">
         <h3>Godziny zmian Magazynu</h3>
-        <p class="slaby">Magazyn pracuje we własnych godzinach (domyślnie 07:00–15:00, 15:00–22:00, 22:00–06:00); reszta zakładu wg „Godziny zmian” wyżej.
-          Zlecenia stałe i checklisty Magazynu, ich termin, przepadanie i odbiór liczą się od tych godzin. Numery zmian (I, II, III) są te same co w zakładzie.
-          „Wróć do zmian zakładu” usuwa własne godziny Magazynu.</p>
+        <p class="slaby">Magazyn pracuje we własnych godzinach; reszta zakładu wg „Godziny zmian” wyżej.</p>
+        <details class="wiecej-opcji jak-dziala"><summary>Jak to działa</summary>
+          <p class="slaby">Domyślnie 07:00–15:00, 15:00–22:00, 22:00–06:00. Zlecenia stałe i checklisty Magazynu, ich termin, przepadanie i odbiór liczą się
+            od tych godzin. Numery zmian (I, II, III) są te same co w zakładzie. „Wróć do zmian zakładu” usuwa własne godziny Magazynu.</p></details>
         <div class="naglowek-zmian" aria-hidden="true"><span>Nr</span><span>Nazwa</span><span>Od</span><span>Do</span><span></span></div>
         <div id="wiersze-zmian-mag"></div>
         <p class="blad" role="alert" hidden></p>
@@ -739,50 +799,68 @@
      Plan niczego nie blokuje: praca poza planem dalej się zapisuje (Poza planem zakładu); plan zawęża tylko zlecenia stałe i
      checklisty „codziennie”, a „Zleć teraz” działa zawsze. Wiersze z liczeniem — W.planDoFormularza, W.planZeStanu,
      W.skutkiPlanu (panel/web/widok.js, testy w widok-testy.js). */
-  /* K-P14 (wybór właściciela 2026-12-07): na górze jedno zdanie, reszta instrukcji w zwiniętym „Jak to działa”; dni tygodnia w dwóch
-     kolumnach na komputerze (pon–czw, pt–nd; telefon — jedna kolumna jak dotąd). Pola i zapis bez zmian (.plan-dzien[data-dzien]). */
+  /* K-P14 (wybór właściciela 2026-12-07): na górze jedno zdanie, reszta instrukcji w zwiniętym „Jak to działa”.
+     Czytelność 2 (właściciel 2026-12-09, pkt 8): siatka dni × zmiany — dni w kolumnach (Pn…Nd), zmiany w wierszach, w komórce przełącznik
+     „pracuje / wolne”; godziny tylko po „Inne godziny” przy dniu (rozwinięte same, gdy dzień ma już własne). Na telefonie dzień to wiersz
+     (Pn | I | II | III), godziny pod nim. Pola i zapis bez zmian: blok dnia .plan-dzien[data-dzien], pole wyboru i godziny z data-nr. */
   function rysujPlan(el) {
     const zmiany = (hala.slowniki && hala.slowniki.zmiany) || {};
     const nry = Object.keys(zmiany);
     const obecny = (hala.slowniki && hala.slowniki.plan_zmian) || {};
     const stan0 = W.planDoFormularza(obecny, zmiany);
-    const wiersze = w => nry.map(nr => {
-      const g = (w.godziny || {})[nr] || {};
-      return `<div class="plan-zmiana"><label><input type="checkbox" data-nr="${esc(nr)}"${w.zmiany.includes(nr) ? ' checked' : ''}> ${esc(zmiany[nr].nazwa || nr)}</label>
-        <input data-od value="${esc(g.od || '')}" placeholder="${esc(zmiany[nr].od)}" aria-label="Początek zmiany ${esc(nr)}" maxlength="5">
-        <input data-do value="${esc(g.do || '')}" placeholder="${esc(zmiany[nr].do)}" aria-label="Koniec zmiany ${esc(nr)}" maxlength="5"></div>`;
-    }).join('');
+    const DNI_KROTKO = ['Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'So', 'Nd'];
+    const dzienDuzy = i => W.DNI_NAZWY[i].replace(/^./, c => c.toUpperCase());
+    // Komórka: przełącznik zmiany w dniu (na telefonie z numerem zmiany, na komputerze numer stoi w nagłówku wiersza).
+    const przelaczniki = (w, kto) => nry.map(nr => `<label class="plan-zmiana"><input type="checkbox" data-nr="${esc(nr)}"${w.zmiany.includes(nr) ? ' checked' : ''}
+        aria-label="${esc(kto)} — ${esc(zmiany[nr].nazwa || nr)}"><span class="plan-zmiana-nr" aria-hidden="true">${esc(nr)}</span></label>`).join('');
+    const godzinyDnia = (w, kto) => {
+      const wlasne = nry.some(nr => ((w.godziny || {})[nr] || {}).od || ((w.godziny || {})[nr] || {}).do);
+      return `<details class="plan-godziny"${wlasne ? ' open' : ''}><summary title="Inne godziny tego dnia">Inne godziny</summary>${nry.map(nr => {
+        const g = (w.godziny || {})[nr] || {};
+        return `<div class="plan-godzina"><span>${esc(zmiany[nr].nazwa || nr)}</span>
+          <input data-od data-nr="${esc(nr)}" value="${esc(g.od || '')}" placeholder="${esc(zmiany[nr].od)}" aria-label="${esc(kto)}, ${esc(zmiany[nr].nazwa || nr)} — od" maxlength="5">
+          <input data-do data-nr="${esc(nr)}" value="${esc(g.do || '')}" placeholder="${esc(zmiany[nr].do)}" aria-label="${esc(kto)}, ${esc(zmiany[nr].nazwa || nr)} — do" maxlength="5"></div>`;
+      }).join('')}</details>`;
+    };
     const wyjatek = w => `<div class="plan-dzien plan-wyjatek"><div class="plan-wyjatek-gora">
         <input type="date" data-data value="${esc(w.data || '')}" aria-label="Data wyjątku">
         <input data-uwaga value="${esc(w.uwaga || '')}" placeholder="Uwaga, np. Wigilia" maxlength="200" aria-label="Uwaga do wyjątku">
-        <button type="button" class="maly" data-usun-wyjatek aria-label="Usuń wyjątek">${P.ik('zamknij')}</button></div>${wiersze(w)}</div>`;
+        <button type="button" class="maly" data-usun-wyjatek aria-label="Usuń wyjątek">${P.ik('zamknij')}</button></div>
+        <div class="plan-wyjatek-zmiany">${przelaczniki(w, w.data || 'Wyjątek')}</div>${godzinyDnia(w, w.data || 'Wyjątek')}</div>`;
     el.innerHTML = `
-      <form id="formularz-planu" class="admin-ustawienia">
+      <form id="formularz-planu" class="admin-ustawienia" style="--zmian: ${nry.length}">
         <h3>Plan zmian zakładu</h3>
         <p class="slaby">Zaznacz zmiany, które pracują w dany dzień — dzień bez zaznaczenia oznacza, że zakład nie pracuje.</p>
         <details class="wiecej-opcji jak-dziala"><summary>Jak to działa</summary>
           <p class="slaby">Zapis ustawia wszystkie siedem dni. Zmiana należy do dnia, w którym się
-            zaczyna: nocna z piątku trwa w sobotę do 6:00. Godziny zmiany w danym dniu zmienisz w polach Od i Do (puste = godziny z „Progi i godziny”).</p>
+            zaczyna: nocna z piątku trwa w sobotę do 6:00. Inne godziny zmiany w danym dniu wpiszesz po „Inne godziny” przy dniu (puste = godziny z „Progi i godziny”).</p>
           <p class="slaby">Plan nie blokuje pracy: zapisy poza planem dalej działają, tylko są oznaczone „Poza planem zakładu”. Zapisane zlecenia i checklisty
             nie powstają na zmiany spoza planu; „Zleć teraz” działa zawsze. Bez ustawień wszystko działa jak dotąd.</p></details>
-        <div class="plan-dni">${[[0, 4], [4, 7]].map(([od, po]) => `<div class="plan-kolumna">
-          <div class="plan-naglowek" aria-hidden="true"><span>Zmiana</span><span>Od</span><span>Do</span></div>
-          ${stan0.dni.slice(od, po).map((w, i) => `<div class="plan-dzien" data-dzien="${od + i}"><h4>${esc(W.DNI_NAZWY[od + i].replace(/^./, c => c.toUpperCase()))}</h4>${wiersze(w)}</div>`).join('')}</div>`).join('')}</div>
+        <div class="plan-siatka">
+          <div class="plan-wiersze" aria-hidden="true"><span class="plan-rog"></span>${nry.map(nr => `<span class="plan-wiersz-zmiany"><b>${esc(zmiany[nr].nazwa || nr)}</b>
+            <span class="slaby">${esc(zmiany[nr].od || '')}–${esc(zmiany[nr].do || '')}</span></span>`).join('')}</div>
+          ${stan0.dni.map((w, i) => `<div class="plan-dzien" data-dzien="${i}" role="group" aria-label="${esc(dzienDuzy(i))}">
+            <h4><abbr title="${esc(dzienDuzy(i))}">${DNI_KROTKO[i]}</abbr></h4>${przelaczniki(w, dzienDuzy(i))}${godzinyDnia(w, dzienDuzy(i))}</div>`).join('')}
+        </div>
         <h4>Dni inne niż zwykle</h4>
-        <p class="slaby">Wyjątek od daty ma pierwszeństwo przed dniem tygodnia. Gdy plan ma jakikolwiek dzień tygodnia, święta ustawowe są wolne
-          (nie dotyczy zapisanych zleceń z jawnymi datami albo bez pomijania świąt). Pracę w święto dopisz tu, z zaznaczoną zmianą.</p>
+        <p class="slaby">Dzień z datą (np. Wigilia albo praca w święto) ma pierwszeństwo przed dniem tygodnia.</p>
+        <details class="wiecej-opcji jak-dziala"><summary>Jak to działa</summary>
+          <p class="slaby">Gdy plan ma jakikolwiek dzień tygodnia, święta ustawowe są wolne (nie dotyczy zapisanych zleceń z jawnymi datami albo bez pomijania świąt).
+            Pracę w święto dopisz tu, z zaznaczoną zmianą.</p></details>
         <div id="plan-wyjatki">${stan0.wyjatki.map(wyjatek).join('')}</div>
         <button type="button" id="plan-dodaj-wyjatek">+ Dodaj dzień</button>
         <div id="plan-skutki" class="plan-skutki" aria-live="polite"></div>
         <p class="blad" role="alert" hidden></p>
         <div class="przyciski"><button class="glowny" type="submit">Zapisz plan</button></div>
       </form>`;
+    // Czytelność 2: przełączniki i godziny zmiany leżą w różnych miejscach bloku dnia — łączy je data-nr (format stanu bez zmian).
     const czytaj = blok => {
       const zm = [], godziny = {};
-      for (const r of blok.querySelectorAll('.plan-zmiana')) {
-        const cb = r.querySelector('input[type=checkbox]'), od = r.querySelector('[data-od]').value.trim(), dd = r.querySelector('[data-do]').value.trim();
-        if (cb.checked) zm.push(cb.dataset.nr);
-        if (od || dd) godziny[cb.dataset.nr] = { od, do: dd };
+      for (const cb of blok.querySelectorAll('input[type=checkbox][data-nr]')) {
+        const nr = cb.dataset.nr, pole = k => [...blok.querySelectorAll(`[data-${k}]`)].find(x => x.dataset.nr === nr);
+        const od = (pole('od') || { value: '' }).value.trim(), dd = (pole('do') || { value: '' }).value.trim();
+        if (cb.checked) zm.push(nr);
+        if (od || dd) godziny[nr] = { od, do: dd };
       }
       return { zmiany: zm, godziny };
     };
@@ -844,14 +922,17 @@
   const FORMULARZE_KOPII_I_TUNELU = `
       <form id="formularz-kopii" class="admin-ustawienia" autocomplete="off">
         <h3>Kopie poza komputerem <span id="kopie-znacznik"></span></h3>
+        <p class="slaby">Raz na dobę serwer kopiuje bazę i nowe zdjęcia do folderu poza tym komputerem.</p>
         <p class="slaby" id="kopie-opis">Wczytuję…</p>
+        <details class="wiecej-opcji jak-dziala"><summary>Jak to działa</summary>
+          <p class="slaby">Kopia bazy jest bez tokenów i kluczy. Serwer trzyma 7 dziennych, 4 tygodniowe i 12 miesięcznych kopii, a co godzinę robi też
+            kopię na tym komputerze (lista niżej). Co zrobić, gdy dysk padnie: Instrukcja biura, punkt 3b.</p></details>
         <label>Folder kopii
           <input name="kopia_folder" placeholder="np. E:\\GK-kopie" autocapitalize="none" spellcheck="false">
-          <span class="slaby">np. E:\\GK-kopie (dysk zewnętrzny) albo folder OneDrive/Dysk Google — tylko na kopie, nigdy na żywą bazę.
-            Raz na dobę serwer kładzie tu kopię bazy (bez tokenów i kluczy) i nowe zdjęcia; trzyma 7 dziennych, 4 tygodniowe i 12 miesięcznych.</span></label>
+          <span class="slaby">Dysk zewnętrzny albo folder OneDrive / Dysk Google — tylko na kopie, nigdy na żywą bazę.</span></label>
         <label>Przechowuj zdjęcia (miesięcy)
           <input name="retencja_zdjec_mies" type="number" min="1" max="120" placeholder="puste = bez kasowania">
-          <span class="slaby">Starsze zdjęcia znikają z serwera i z kopii (RODO). Puste pole — nic nie kasujemy.</span></label>
+          <span class="wstega-uwaga">Starsze zdjęcia znikają na zawsze — z serwera i z kopii (RODO). Puste pole: nic nie kasujemy.</span></label>
         <ul id="kopie-lista" class="slaby"></ul>
         <p class="blad" role="alert" hidden></p>
         <div class="przyciski"><button type="button" data-akcja="kopia-teraz">Zrób kopię teraz</button>
@@ -859,8 +940,11 @@
       </form>
       <form id="formularz-dostepu" class="admin-ustawienia" autocomplete="off">
         <h3>Tunel i GitHub</h3>
-        <p class="slaby">Telefony otwierają aplikacje z GitHub Pages, a dane idą do serwera przez tunel Cloudflare. Stan, adresy
-          i kody QR: Administracja → Ustawienia → Dostęp z telefonów. Token GitHub robi się raz — INSTRUKCJA-BIURO.md.</p>
+        <p class="slaby">Tunel łączy telefony spoza sieci firmowej z serwerem w biurze.</p>
+        <details class="wiecej-opcji jak-dziala"><summary>Jak to działa</summary>
+          <p class="slaby">Telefony otwierają aplikacje ze stałego adresu (GitHub Pages), a dane idą tunelem Cloudflare do serwera. „Szybki” tunel ma
+            adres losowy — serwer sam wpisuje go na stały adres i telefony znajdują go same; „Stały” wymaga własnej domeny w Cloudflare. Stan, adresy
+            i kody QR: Ustawienia → Dostęp z telefonów. Token GitHub robi się raz — Instrukcja biura, punkt 2.</p></details>
         <div id="pola-dostepu"><p class="slaby">Wczytuję…</p></div>
       </form>`;
 
@@ -884,7 +968,10 @@
       } catch (e) { blad.hidden = false; blad.className = 'blad'; blad.textContent = P.komunikatBledu(e); }
     });
     $('formularz-dostepu').addEventListener('change', ev => {
-      if (ev.target.name === 'tunel_tryb') $('pola-stalego').hidden = ev.target.value !== 'staly';
+      if (ev.target.name === 'tunel_tryb') {
+        $('pola-stalego').hidden = ev.target.value !== 'staly';
+        if (ev.target.value === 'staly') $('dla-serwisu').open = true;   // adres i token tunelu stałego czekają w „Dla serwisu”
+      }
     });
     $('formularz-dostepu').addEventListener('submit', async ev => {
       ev.preventDefault();
@@ -894,7 +981,7 @@
                                       usun_tunel_token: !!(f.usun_tunel_token && f.usun_tunel_token.checked),
                                       usun_github_token: !!(f.usun_github_token && f.usun_github_token.checked) },
                                     (dostepStan || {}).ustawienia);
-      if (w.bledy.length) { blad.hidden = false; blad.className = 'blad'; blad.textContent = w.bledy.join(' '); return; }
+      if (w.bledy.length) { blad.hidden = false; blad.className = 'blad'; blad.textContent = w.bledy.join(' '); otworzDlaSerwisu(); return; }
       try {
         dostepStan = await hala.admin('POST', '/api/v1/admin/dostep', w.dane); dostepCzas = Date.now();
         wypelnijDostep(true);
@@ -930,6 +1017,8 @@
     const s = W.stanKopii(kopieStan, hala.teraz());
     $('kopie-znacznik').innerHTML = `<span class="znacznik ${s.kolor}">${esc(s.stan)}</span>`;
     $('kopie-opis').textContent = s.opis;
+    // Czytelność 2 (pkt 10): ostrzeżenie chroniące dane (brak kopii poza komputerem, folder niedostępny, stara kopia, błąd) — wstęga na wierzchu.
+    $('kopie-opis').className = s.kolor === 'alarm' ? 'wstega-alarm' : 'slaby';
     $('kopie-lista').innerHTML = [s.lokalna, ...s.kopie.map(k => 'Poza komputerem: ' + k)].filter(Boolean)
       .map(t => `<li>${esc(t)}</li>`).join('');
   }
@@ -1029,7 +1118,7 @@
       <p><span class="znacznik ${r.kolor}">${esc(r.stan)}</span> ${esc(r.opis)}</p>
       ${r.osoby.length ? `<h4>Kto</h4><ul class="lista-zwykla">${r.osoby.map(o => `<li>${esc(o.nazwa)}: ${o.ile}</li>`).join('')}</ul>` : ''}
       ${r.ostatnie.length ? `<h4>Ostatnie</h4><ul class="lista-zwykla">${r.ostatnie.map(w => `<li>${esc(w.kiedy)} · ${esc(w.osoba)} · zegar cofnięty o ${esc(w.roznica)}${w.zKolejki ? ' · <span class="slaby">telefon był bez sieci</span>' : ''}</li>`).join('')}</ul>` : ''}
-      <p class="slaby">${esc(r.stopka)}</p>
+      <details class="wiecej-opcji jak-dziala"><summary>Jak to działa</summary><p class="slaby">${esc(r.stopka)}</p></details>
       <div class="admin-pasek"><button type="button" class="maly" data-akcja="odswiez-zegary">Odśwież</button></div>`);
   }
 
@@ -1039,6 +1128,9 @@
   }
 
   /* Pola formularza „Tunel i GitHub” — raz po wczytaniu (i po zapisie), żeby przerysowanie nie kasowało wpisywanego. */
+  // „Pokaż” przy alarmie tokenu i błąd w polu technicznym rozwijają „Dla serwisu” (pola mogą jeszcze się wczytywać — stąd flaga).
+  let dlaSerwisuOtwarte = false;
+  function otworzDlaSerwisu() { dlaSerwisuOtwarte = true; const d = $('dla-serwisu'); if (d) d.open = true; }
   function wypelnijDostep(poZapisie) {
     const el = $('pola-dostepu');
     if (!el || (el.dataset.gotowe && !poZapisie)) return;
@@ -1048,8 +1140,9 @@
     const zapisany = (k, co) => (u[k + '_ustawiony'] ? `<label class="zaznacz"><input type="checkbox" name="usun_${k}"> Usuń zapisany ${co}</label>` : '');
     el.dataset.gotowe = '1';
     el.innerHTML = `
-      <label>Tunel Cloudflare
+      <label>Tunel
         <select name="tunel_tryb">${opcja('brak', 'Wyłączony — tylko sieć firmowa')}${opcja('szybki', 'Szybki — adres losowy, zmienia się sam (zalecany)')}${opcja('staly', 'Stały — własna domena w Cloudflare')}</select></label>
+      <details class="wiecej-opcji dla-serwisu" id="dla-serwisu"${dlaSerwisuOtwarte ? ' open' : ''}><summary>Dla serwisu</summary><div class="admin-ustawienia">
       <div id="pola-stalego" class="admin-ustawienia" ${u.tunel_tryb === 'staly' ? '' : 'hidden'}>
         <label>Adres tunelu stałego<input name="tunel_adres" value="${esc(u.tunel_adres || '')}" placeholder="https://serwer.twojafirma.pl" autocapitalize="none"></label>
         <label>Token tunelu stałego (panel Cloudflare)
@@ -1057,9 +1150,10 @@
         ${zapisany('tunel_token', 'token tunelu')}
       </div>
       <label>Repozytorium GitHub Pages<input name="github_repo" value="${esc(u.github_repo || '')}" placeholder="milo252-gk/gk-panel-aplikacje" autocapitalize="none"></label>
-      <label>Token GitHub (fine-grained, „Contents: Read and write” tylko do tego repozytorium)
-        <input name="github_token" type="password" autocomplete="off" placeholder="${u.github_token_ustawiony ? 'zapisany — zostaw puste, żeby nie zmieniać' : 'wklej token z GitHuba (github_pat_…)'}"></label>
-      ${zapisany('github_token', 'token GitHub')}
+      <label>Token GitHub
+        <input name="github_token" type="password" autocomplete="off" placeholder="${u.github_token_ustawiony ? 'zapisany — zostaw puste, żeby nie zmieniać' : 'wklej token z GitHuba (github_pat_…)'}">
+        <span class="slaby">Fine-grained, „Contents: Read and write” tylko do tego repozytorium.</span></label>
+      ${zapisany('github_token', 'token GitHub')}</div></details>
       <p class="blad" role="alert" hidden></p>
       <div class="przyciski"><button class="glowny" type="submit">Zapisz tunel i GitHub</button></div>`;
   }
@@ -1078,7 +1172,7 @@
       </section>` : '');
     const zablokowanych = lz.zablokowane.length;
     wstaw($('serwis-dostep-stan'), `<span class="znacznik ${s.tunel.kolor}">Tunel: ${esc(s.tunel.stan)}</span>
-      <span class="znacznik ${s.wersja.kolor}">GitHub Pages: ${esc(s.wersja.stan)}</span>
+      <span class="znacznik ${s.wersja.kolor}">Stały adres: ${esc(s.wersja.stan)}</span>
       ${zablokowanych ? `<span class="znacznik alarm">Zablokowane z internetu: ${zablokowanych}</span>` : ''}`);
     const det = $('serwis-dostep');
     if (det && serwisOtwarte.dostep === null) { serwisOtwarte.dostep = !!(lz.alarm || zablokowanych); det.open = serwisOtwarte.dostep; }
@@ -1093,38 +1187,26 @@
     }
     el.dataset.odcisk = odcisk;
     const link = a => (a ? `<a href="${esc(a)}" target="_blank" rel="noopener">${esc(a)}</a>` : '');
+    /* Czytelność 2 (właściciel 2026-12-09, pkt 10 + 11): jedno zdanie + zwinięte „Jak to działa”; ta sama nazwa we wszystkich programach —
+       „Dostęp z telefonów” z pozycjami „Tunel” i „Stały adres (GitHub Pages)”. Stan (znaczniki, opisy z W.dostepZTelefonow) bez zmian. */
     el.innerHTML = `
-      <p class="slaby opis-widoku">Telefony otwierają aplikacje ze stałych adresów na jednej stronie GitHub Pages (sam wygląd, bez danych):
-        cztery aplikacje hali, Panel Zarządczy SP, GK Flota, GK Szkolenia i GK Wycena. Dane idą tunelem do serwera i do programów w biurze.
-        Pokaż kod QR albo wydrukuj — telefon zeskanuje go aparatem i doda aplikację do ekranu.</p>
-      <section class="admin-linia">
-        <h3><span>Logowanie z internetu <span class="znacznik ${lz.licznik.kolor}">${esc(String((dostepStan.logowanie || {}).zle_proby_godzina || 0))}</span></span></h3>
-        <p class="slaby">${esc(lz.licznik.tekst)}. Konto po 10 złych hasłach z internetu czeka 3 minuty, po trzech takich seriach
-          w ciągu doby jest zablokowane z internetu — w firmowym wifi loguje się dalej.</p>
-        ${lz.zablokowane.map(z => `<div class="admin-maszyna" data-id="${esc(z.id)}"><span><b>${esc(z.nazwa)}</b>
-          <span class="${z.konto ? 'tekst-alarm' : 'slaby'}">${esc(z.opis)}</span></span>
-          <button type="button" class="maly glowny" data-akcja="odblokuj">Odblokuj</button></div>`).join('')}
-      </section>
+      <p class="slaby opis-widoku">Telefony otwierają aplikacje ze stałego adresu (GitHub Pages), a dane idą tunelem do serwera w biurze.</p>
+      <details class="wiecej-opcji jak-dziala"><summary>Jak to działa</summary>
+        <p class="slaby">Na stałym adresie leży sam wygląd aplikacji, bez danych firmy: cztery aplikacje hali, Panel Zarządczy SP, GK Flota, GK Szkolenia
+          i GK Wycena. Kod QR pokaż albo wydrukuj — telefon zeskanuje go aparatem i doda aplikację do ekranu. Ustawienia tunelu i tokenu: Ustawienia → Tunel i GitHub.</p></details>
       <section class="admin-linia">
         <h3><span>Tunel <span class="znacznik ${s.tunel.kolor}">${esc(s.tunel.stan)}</span></span>
           <button type="button" class="maly" data-akcja="odswiez-dostep">Odśwież</button></h3>
+        <p class="slaby">${esc(s.tunel.opis)}</p>
         ${s.tunel.adres ? `<p class="dostep-adres">Adres serwera: ${link(s.tunel.adres)}</p>` : ''}
         ${straznik ? `<p data-straznik class="${straznik.kolor === 'alarm' ? 'tekst-alarm' : 'slaby'}">${esc(straznik.tekst)}</p>` : ''}
-        <p class="slaby">${esc(s.tunel.opis)}</p>
       </section>
-      ${s.serwer ? `<section class="admin-linia">
-        <h3><span>Aktualizacja serwera <span class="znacznik ${s.serwer.kolor}">${esc(s.serwer.stan)}</span></span>
-          <button type="button" class="maly glowny" data-akcja="aktualizuj-serwer" ${s.serwer.mozna && !aktualizuje ? '' : 'disabled'}>${aktualizuje ? 'Wysyłam…' : 'Zaktualizuj serwer teraz'}</button></h3>
-        <p class="${s.serwer.kolor === 'alarm' ? 'tekst-alarm' : 'slaby'}">${esc(s.serwer.opis)}</p>
-        <p class="slaby">Serwer sam sprawdza GitHub co noc o 3:00. Ten przycisk robi to od razu: pobiera najnowsze wydanie, instaluje je
-          i uruchamia programy od nowa (kilka minut przerwy). Aplikacje na telefony serwer wyśle potem sam.</p>
-      </section>` : ''}
       <section class="admin-linia">
-        <h3><span>Aplikacje na GitHub Pages <span class="znacznik ${s.wersja.kolor}">${esc(s.wersja.stan)}</span></span>
+        <h3><span>Stały adres (GitHub Pages) <span class="znacznik ${s.wersja.kolor}">${esc(s.wersja.stan)}</span></span>
           <button type="button" class="maly glowny" data-akcja="wyslij-pages" ${s.wyslij.mozna && !wysyla ? '' : 'disabled'}>${wysyla ? 'Wysyłam…' : 'Wyślij aplikacje na GitHub'}</button></h3>
         <p class="slaby">${esc(s.wersja.opis)}${s.wersja.ostatnio ? ` ${esc(s.wersja.ostatnio)}.` : ''}</p>
         ${s.wyslij.powod && !wysyla ? `<p class="slaby">${esc(s.wyslij.powod)}</p>` : ''}
-        ${s.adres.opis ? `<p class="${s.adres.kolor === 'alarm' ? 'tekst-alarm' : 'slaby'}">${esc(s.adres.opis)}</p>` : ''}
+        ${s.adres.opis && (dostepStan.ustawienia || {}).github_token_ustawiony ? `<p class="${s.adres.kolor === 'alarm' ? 'tekst-alarm' : 'slaby'}">${esc(s.adres.opis)}</p>` : ''}
         ${s.strona ? `<p class="dostep-adres">Strona: ${link(s.strona)}</p>` : '<p class="tekst-alarm">Wpisz repozytorium GitHub w Ustawienia → Tunel i GitHub.</p>'}
         <div class="dostep-aplikacje">${s.aplikacje.filter(a => a.adres).map(a => `
           <figure class="dostep-qr">
@@ -1135,9 +1217,30 @@
         <div class="admin-pasek"><button type="button" data-akcja="drukuj-qr-aplikacji">Drukuj wszystkie</button></div>
       </section>
       <section class="admin-linia">
+        <h3><span>Logowanie z internetu <span class="znacznik ${lz.licznik.kolor}">${esc(String((dostepStan.logowanie || {}).zle_proby_godzina || 0))}</span></span></h3>
+        <p class="slaby">${esc(lz.licznik.tekst)}.</p>
+        <details class="wiecej-opcji jak-dziala"><summary>Jak to działa</summary>
+          <p class="slaby">Konto po 10 złych hasłach z internetu czeka 3 minuty, po trzech takich seriach w ciągu doby jest zablokowane z internetu —
+            w firmowym wifi loguje się dalej.</p></details>
+        ${lz.zablokowane.map(z => `<div class="admin-maszyna" data-id="${esc(z.id)}"><span><b>${esc(z.nazwa)}</b>
+          <span class="${z.konto ? 'tekst-alarm' : 'slaby'}">${esc(z.opis)}</span></span>
+          <button type="button" class="maly glowny" data-akcja="odblokuj">Odblokuj</button></div>`).join('')}
+      </section>
+      ${s.serwer ? `<section class="admin-linia">
+        <h3><span>Aktualizacja serwera <span class="znacznik ${s.serwer.kolor}">${esc(s.serwer.stan)}</span></span>
+          <button type="button" class="maly glowny" data-akcja="aktualizuj-serwer" ${s.serwer.mozna && !aktualizuje ? '' : 'disabled'}>${aktualizuje ? 'Wysyłam…' : 'Zaktualizuj serwer teraz'}</button></h3>
+        <p class="${s.serwer.kolor === 'alarm' ? 'tekst-alarm' : 'slaby'}">${esc(s.serwer.opis)}</p>
+        <p class="slaby">Serwer sam sprawdza GitHub co noc o 3:00.</p>
+        <details class="wiecej-opcji jak-dziala"><summary>Jak to działa</summary>
+          <p class="slaby">Przycisk robi to od razu: pobiera najnowsze wydanie, instaluje je i uruchamia programy od nowa (kilka minut przerwy).
+            Aplikacje na telefony serwer wyśle potem sam.</p></details>
+      </section>` : ''}
+      <section class="admin-linia">
         <h3><span>Panel Zarządczy SP i GK Flota</span></h3>
-        <p class="slaby">Programy na tym komputerze same mówią serwerowi swój adres tunelu, a serwer wysyła ich aplikacje na tę samą
-          stronę tym samym tokenem. W programach nic nie trzeba ustawiać.</p>
+        <p class="slaby">W programach nic nie trzeba ustawiać — serwer sam wysyła ich aplikacje na stały adres.</p>
+        <details class="wiecej-opcji jak-dziala"><summary>Jak to działa</summary>
+          <p class="slaby">Programy na tym komputerze same mówią serwerowi swój adres tunelu, a serwer wysyła ich aplikacje na tę samą
+            stronę tym samym tokenem.</p></details>
         ${programy.map(p => `<div class="admin-maszyna"><span><b>${esc(p.nazwa)}</b> <span class="znacznik ${p.kolor}">${esc(p.stan)}</span>
           <span class="${p.kolor === 'alarm' ? 'tekst-alarm' : 'slaby'}">${esc(p.opis)}</span>
           ${p.adres ? `<span class="dostep-adres">Dla telefonów: ${link(p.adres)}</span>` : ''}
@@ -1240,9 +1343,12 @@
     if (el.dataset.odcisk === odcisk) return;
     el.dataset.odcisk = odcisk;
     el.innerHTML = `
-      <p class="slaby opis-widoku">Konta wszystkich aplikacji GK zakłada się tutaj (Pracownicy). <b>Programy na tym komputerze łączą
-        się same</b> — serwer robi dla nich klucz i podaje go przez plik w profilu Windows, nic nie trzeba wklejać. Klucz ręczny
-        („Utwórz klucz”) jest dla programu na innym komputerze: wpisz go tam razem z adresem serwera. Klucz widać tylko raz.</p>
+      <p class="slaby opis-widoku">Konta wszystkich aplikacji GK zakłada się w Pracownikach; programy na tym komputerze łączą się same.</p>
+      <details class="wiecej-opcji jak-dziala"><summary>Jak to działa</summary>
+        <p class="slaby">Serwer robi dla programów klucz i podaje go przez plik w profilu Windows — nic nie trzeba wklejać. Klucz ręczny
+          („Utwórz klucz”) jest dla programu na innym komputerze: wpisz go tam razem z adresem serwera. Klucz widać tylko raz.</p>
+        <p class="slaby">GK Czytnik działa bez logowania — nie potrzebuje ani klucza, ani konta GK. Rola „Marketing”
+          na liście Pracowników zostaje tylko dla starszych instalacji tej aplikacji.</p></details>
       ${polaczenia.map(p => {
         const s = W.polaczenieGK(p, hala.teraz());
         const tutaj = polaczeniaLokalne && (!p.wlaczone || !p.lokalny);
@@ -1257,8 +1363,6 @@
             <button type="button" class="maly" data-akcja="kopiuj-klucz">Kopiuj</button></div>` : ''}
         </section>`;
       }).join('')}
-      <p class="slaby">GK Czytnik działa bez logowania — nie potrzebuje ani klucza, ani konta GK. Rola „Marketing”
-        na liście Pracowników zostaje tylko dla starszych instalacji tej aplikacji.</p>
       <div class="admin-pasek"><button type="button" class="maly" data-akcja="odswiez-polaczenia">Odśwież stan</button></div>`;
   }
 
@@ -1322,8 +1426,9 @@
   /* Identyfikatory osób (HALA:P — logowanie skanem w GK Produkcja, UR i KJ): jednej osoby albo wszystkich z listy (z filtrem
      wyszukiwania i „Pokaż wyłączone” — PanelEtykiety.identyfikatory i tak pomija wyłączonych i konta bez aplikacji ze skanem). */
   function identyfikatoryListy(id) {
-    const osoby = id ? (lista || []).filter(p => p.id === id)
-      : W.pracownicyAdmin({ lista, szukaj, nieaktywni, stale: hala.kontrakt && hala.kontrakt.stale, slowniki: hala.slowniki });
+    const wszyscy = id ? [] : W.pracownicyAdmin({ lista, szukaj, nieaktywni, stale: hala.kontrakt && hala.kontrakt.stale, slowniki: hala.slowniki });
+    const dzial = id ? '' : (W.chipyDzialowPracownikow(wszyscy, dzialPracownikow()).find(c => c.wybrany) || {}).kod || '';
+    const osoby = id ? (lista || []).filter(p => p.id === id) : W.filtrDzialu(wszyscy, dzial);   // „Drukuj identyfikatory” — ta sama lista, którą widać
     return window.PanelEtykiety.identyfikatory(osoby, hala.kontrakt);
   }
 
@@ -1338,7 +1443,7 @@
     raporty: () => { const z = document.querySelector('.zakladki [data-widok="raporty"]'); if (z) z.click(); },
     rcp: () => { const z = document.querySelector('.zakladki [data-widok="rcp"]'); if (z) z.click(); },
   };
-  for (const b of document.querySelectorAll('#administracja .chip')) b.addEventListener('click', () => (DRZWI[b.dataset.czesc] || (() => przejdz(b.dataset.czesc)))());
+  for (const b of document.querySelectorAll('#admin-chipy .chip')) b.addEventListener('click', () => (DRZWI[b.dataset.czesc] || (() => przejdz(b.dataset.czesc)))());
   $('admin-tresc').addEventListener('click', ev => { const d = ev.target.closest('[data-drzwi]'); if (d && DRZWI[d.dataset.drzwi]) DRZWI[d.dataset.drzwi](); });
   // Rozwinięcie części Serwisu (także przez „Pokaż” przy alarmie) — zapamiętane na kolejne wejścia i przerysowania.
   $('admin-tresc').addEventListener('toggle', ev => {
@@ -1350,11 +1455,18 @@
   });
   $('admin-tresc').addEventListener('change', ev => {
     if (ev.target.id === 'admin-nieaktywni') { nieaktywni = ev.target.checked; rysuj(); }
+    if (ev.target.id === 'admin-rodzaj-maszyn') { rodzajMaszyn = ev.target.value; rysuj(); }
   });
   $('admin-tresc').addEventListener('click', async ev => {
     const b = ev.target.closest('button');
     if (!b) return;
     if (b.id === 'admin-dodaj') return otworzOsobe(null);
+    if (b.closest('#admin-dzialy') && b.dataset.dzial !== undefined) {
+      dzialWybrany = b.dataset.dzial;
+      if (P.pamiec) P.pamiec.zapisz(kluczDzialu(), dzialWybrany);
+      rysuj();
+      return;
+    }
     const akcja = b.dataset.akcja, id = (b.closest('[data-id]') || {}).dataset?.id;
     try {
       if (akcja === 'edytuj') otworzOsobe(lista.find(p => p.id === id));
@@ -1413,9 +1525,9 @@
 
   // Po wylogowaniu lista pracowników nie może zostać w pamięci strony dla następnej osoby.
   hala.na('sesja', () => {
-    lista = null; zakres = null; szukaj = ''; szukajMaszyn = ''; polaczenia = null; nowyKlucz = null; dostepStan = null; bladDostepu = ''; bladListy = ''; bladPolaczen = '';
+    lista = null; zakres = null; szukaj = ''; szukajMaszyn = ''; rodzajMaszyn = ''; polaczenia = null; nowyKlucz = null; dostepStan = null; bladDostepu = ''; bladListy = ''; bladPolaczen = '';
     kopieStan = null; alarmy = []; alarmyCzas = 0; serwisOtwarte = { dostep: null, polaczenia: false, zegary: false }; etykietyOtwarte = false;
-    zegary = null; bladZegarow = '';
+    zegary = null; bladZegarow = ''; dzialWybrany = null; dlaSerwisuOtwarte = false;
     $('admin-tresc').innerHTML = ''; delete $('admin-tresc').dataset.odcisk;
     rysujAlarmy();
     $('admin-zespol').hidden = true; $('admin-zespol').textContent = '';

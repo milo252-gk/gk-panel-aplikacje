@@ -32,15 +32,21 @@
 
   // „Zaplanowany” z terminem dziś stoi pod nagłówkiem „Dziś” — drugie „termin dziś” na każdej karcie tylko zasłaniało status.
   // Przegląd graficzny 2026-12-06: pogrubiona tylko nazwa maszyny (kod i linia zwykłą wagą, jak w Awariach); „Moje” to znacznik obok stanu.
-  function kartaListy(w, teraz) {
+  // Czytelność 2 (2026-12-09): w „Najbliższym tygodniu” (opcje.tydzien) dzień stoi w nagłówku nad kartami, więc karta nie ma
+  // „termin 10.12” ani znacznika „Zaplanowany” (tam każdy jest zaplanowany); w grupie jednej karty przeglądu (opcje.bezKarty)
+  // nazwa przeglądu stoi w nagłówku grupy, w wierszu zostaje osoba.
+  function kartaListy(w, teraz, opcje) {
+    const o = opcje || {};
     const p = w.postep;
+    const stan = o.tydzien && w.stan.kod === 'zaplanowany' ? '' : `<span class="znacznik ${esc(w.stan.klasa)}">${esc(w.etykieta || w.stan.nazwa)}</span>`;
+    const termin = o.tydzien || (w.stan.kod === 'zaplanowany' && w.termin && w.dzien === W.dzienZakladu(teraz)) ? ''
+      : `<span class="slaby">termin ${esc(!w.termin ? '—' : w.dzien === W.dzienZakladu(teraz) ? 'dziś' : W.data(w.termin))}</span>`;
+    const znaczniki = `${stan}${w.moj ? '<span class="znacznik moje">Moje</span>' : ''}${termin}${w.oczekuje ? '<span class="slaby">czeka na wysłanie</span>' : ''}`;
+    const opis = [o.bezKarty ? '' : esc(w.kartaNazwa), w.mechanikNazwa ? esc(w.mechanikNazwa) : ''].filter(Boolean).join(' · ');
     return `<a class="karta przeglad ${esc(w.stan.kod)} ${w.moj ? 'moj' : ''}" href="#przeglad/${encodeURIComponent(w.id)}">
-      <div class="wiersz"><span class="znacznik ${esc(w.stan.klasa)}">${esc(w.etykieta || w.stan.nazwa)}</span>${w.moj ? '<span class="znacznik moje">Moje</span>' : ''}
-        ${w.stan.kod === 'zaplanowany' && w.termin && w.dzien === W.dzienZakladu(teraz) ? ''
-          : `<span class="slaby">termin ${esc(!w.termin ? '—' : w.dzien === W.dzienZakladu(teraz) ? 'dziś' : W.data(w.termin))}</span>`}
-        ${w.oczekuje ? '<span class="slaby">czeka na wysłanie</span>' : ''}</div>
+      ${znaczniki ? `<div class="wiersz">${znaczniki}</div>` : ''}
       <div class="tytul"><b>${esc(w.maszynaNazwa)}</b> <span class="slaby">${esc(w.maszyna)}${W.wieleLinii(hala.slowniki) ? ` · <span class="nazwa-linii">${esc(w.liniaNazwa)}</span>` : ''}</span></div>
-      <div class="slaby">${esc(w.kartaNazwa)}${w.mechanikNazwa ? ` · ${esc(w.mechanikNazwa)}` : ''}</div>
+      ${opis ? `<div class="slaby">${opis}</div>` : ''}
       ${w.status === 'w_trakcie' || w.status === 'zrealizowany' ? `<div class="pasek-postepu ${p.zrobione === p.wszystkie ? 'komplet' : ''}"><span style="width:${p.wszystkie ? Math.round(p.zrobione * 100 / p.wszystkie) : 0}%"></span></div>
         <div class="slaby">${p.zrobione}/${p.wszystkie}${p.niezgodne.length ? ` · <span class="tekst-alarm">niezgodne: ${p.niezgodne.length}</span>` : ''}</div>` : ''}
     </a>`;
@@ -55,10 +61,17 @@
         <h2 class="${klasa || ''}">${esc(tytul)} ${lista.length ? `<span class="znacznik ${klasa === 'tekst-alarm' ? 'alarm' : 'neutral'}">${lista.length}</span>` : ''}</h2>
         <div class="lista">${lista.map(w => kartaListy(w, k.teraz)).join('') || `<p class="pusto">${esc(pustyTekst)}</p>`}</div>` : '');
       const kart = Object.keys(hala.slowniki.karty_przegladow || {}).length;
-      // K-H4 (2026-12-07): liczba na filtrze = karty widoczne od razu (Po terminie, W trakcie, Dziś, Najbliższy tydzień); zwinięte
+      // K-H4 (2026-12-07): liczba na filtrze = karty widoczne od razu (Po terminie, W trakcie, Dziś); zwinięte „Najbliższy tydzień”,
       // „Później” i „Zrealizowane” mają własne liczby w swoich nagłówkach.
-      const ile = kod => { const x = kod === f ? g : W.listaPrzegladow(Object.assign({ przeglady: hala.obiekty('przeglad'), filtr: kod }, k));
-        return x.opoznione.length + x.wTrakcie.length + x.dzis.length + x.tydzien.length; };
+      const ile = kod => W.widocznePrzeglady(kod === f ? g : W.listaPrzegladow(Object.assign({ przeglady: hala.obiekty('przeglad'), filtr: kod }, k)));
+      // Najbliższy tydzień: nagłówek dnia „Czw 10.12 · 4”, w dniu jedna pozycja na rodzaj przeglądu (W.dniTygodniaPrzegladow).
+      // Nazwa dnia w summary grupy (dla czytnika ekranu) odróżnia też „Codzienny obchód UR” z różnych dni — UR.odswiez przywraca
+      // rozwinięte <details> po tekście summary, bez niej rozwinięcie czwartku rozwijało po odświeżeniu wszystkie dni.
+      const grupaTygodnia = gr => (gr.ile < 2 ? kartaListy(gr.wiersze[0], k.teraz, { tydzien: true })
+        : `<details class="grupa grupa-przegladow"><summary><span><b>${esc(gr.kartaNazwa)}</b> · ${gr.ile} ${W.odmiana(gr.ile, 'maszyna', 'maszyny', 'maszyn')}</span>${gr.moje ? '<span class="znacznik moje">Moje</span>' : ''}<span class="dla-czytnika">, ${esc(gr.nazwaDnia)}</span></summary>
+            <div class="lista">${gr.wiersze.map(w => kartaListy(w, k.teraz, { tydzien: true, bezKarty: true })).join('')}</div></details>`);
+      const tydzien = W.dniTygodniaPrzegladow(g.tydzien).map(d => `<h3 class="dzien-tygodnia">${esc(d.naglowek)} · ${d.ile}</h3>
+        <div class="lista">${d.grupy.map(gr => grupaTygodnia(Object.assign({ nazwaDnia: d.nazwaDnia }, gr))).join('')}</div>`).join('');
       el.innerHTML = `
         <div class="tytul-ekranu"><h1>Przeglądy</h1>
           ${UR.mozna('przeglad.zaplanowany') && kart ? '<button type="button" id="zaplanuj">+ Zaplanuj</button>' : ''}</div>
@@ -68,7 +81,7 @@
         ${sekcja('Po terminie', g.opoznione, 'tekst-alarm')}
         ${sekcja('W trakcie', g.wTrakcie)}
         ${sekcja('Dziś', g.dzis, '', 'Na dziś nic nie zaplanowano')}
-        ${sekcja('Najbliższy tydzień', g.tydzien)}
+        ${g.tydzien.length ? `<details class="archiwum tydzien"><summary>Najbliższy tydzień (${g.tydzien.length})</summary>${tydzien}</details>` : ''}
         ${g.pozniej.length ? `<details class="archiwum"><summary>Później (${g.pozniej.length})</summary><div class="lista">${g.pozniej.map(w => kartaListy(w, k.teraz)).join('')}</div></details>` : ''}
         ${g.zrobione.length ? `<details class="archiwum"><summary>Zrealizowane w ostatnim tygodniu (${g.zrobione.length})</summary><div class="lista">${g.zrobione.map(w => kartaListy(w, k.teraz)).join('')}</div></details>` : ''}`;
       el.querySelector('#filtr-przegladow').addEventListener('click', ev => {

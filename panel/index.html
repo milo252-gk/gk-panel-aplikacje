@@ -221,13 +221,17 @@
             <button type="button" class="chip maly" data-kal-widok="tydzien" aria-pressed="false">Tydzień</button>
             <button type="button" class="chip maly" data-kal-widok="agenda" aria-pressed="false">Najbliższe dni</button></span>
         </div>
-        <!-- Legenda (przegląd 2026-12-05, właściciel: „nieczytelne oznaczenia”): co znaczy liczba, kolor paska, czerwona data. -->
+        <!-- Legenda (przegląd 2026-12-05, właściciel: „nieczytelne oznaczenia”). Czytelność 2 (2026-12-09, pkt 16): chipy z tym samym
+             znakiem co w komórce dnia — liczba, wyjątki (pominięte / poza planem / nie zleci / święto) i „dziś” (kalendarz.js: znakiWyjatkow). -->
         <div class="kal-legenda" id="kal-podpowiedz">
-          <span><span class="kal-licznik">3</span> zlecenia tego dnia</span>
-          <span><span class="kal-znak"></span>zapisane — serwer zleca sam</span>
-          <span><span class="kal-znak plan"></span>zaplanowane raz</span>
-          <span><span class="kal-nr-liczba kal-wzor-dzis">5</span>dziś</span>
-          <span><span class="kal-wzor-swieto">24</span>święto</span>
+          <div class="kal-chipy">
+          <span class="kal-chip"><span class="kal-licznik">3</span>zlecenia tego dnia</span>
+          <span class="kal-chip" title="Zapisane, które tego dnia nie pójdzie (Pomiń ten dzień, święto, poza okresem)"><span class="kal-kropka pominiete"></span>pominięte</span>
+          <span class="kal-chip" title="Zlecenie zaplanowane raz, spoza zapisanych"><span class="kal-kropka poza"></span>poza planem (zaplanowane raz)</span>
+          <span class="kal-chip" title="Serwer nie zleci tego zapisanego — kliknij dzień i „Zmień”"><span class="kal-znak-wyj nie-zleca"><span class="ik" data-ikona="ostrzezenie" data-rozmiar="14"></span></span>nie zleci</span>
+          <span class="kal-chip"><span class="kal-kropka swieto"></span>święto</span>
+          <span class="kal-chip"><span class="kal-nr-liczba kal-wzor-dzis">5</span>dziś</span>
+          </div>
           <span class="slaby tylko-mysz">Kliknij dzień: szczegóły, pomiń, zmień, dodaj.</span>
           <span class="slaby tylko-dotyk">Dotknij dnia: szczegóły, pomiń, zmień, dodaj.</span>
         </div>
@@ -284,22 +288,31 @@
            zmian to „Progi i godziny” (kod: ustawienia). Etykiety QR drukuje przycisk w Maszynach. STYL-GK §8: „Kody QR” to wejście do okna kodów QR (kody.js).
            Właściciel 2026-11-26: bez chipów „Dane” (czyszczenie tylko w Zlecenia → Czyszczenie) i „Nie wysłane” (pasek połączenia, Moje konto). -->
       <div class="chipy" id="admin-chipy" role="group" aria-label="Część administracji">
-        <!-- Właściciel 2026-11-27 (P3): kolejność wg STYL-GK §8 — Pracownicy · Urlopy · Maszyny · Kody QR · Progi i godziny, potem części, których
-             wzór wcześniej nie znał (Plan zmian obok Progi i godziny, Role i uprawnienia, Logowania), Ustawienia (techniczne) na końcu; każdy chip
-             z ikoną liniową. Wskaźniki, Wyniki, Raporty i RCP — chipy tylko na telefonie (na komputerze są w menu po lewej). Kody części bez zmian. -->
+        <!-- Czytelność 2 (właściciel 2026-12-09, pkt 13): części w trzech grupach z małym nagłówkiem — Ludzie · Zakład · Serwer, na telefonie
+             osobno Raporty (Wskaźniki, Wyniki, Raporty, RCP — na komputerze są w menu po lewej, chipy .chip-telefon). Wcześniej (P3, 2026-11-27)
+             jeden rząd wg STYL-GK §8. Każdy chip z ikoną liniową; kody części bez zmian. Grupę bez widocznych chipów chowa administracja.js,
+             lista na telefonie (K-P11) bierze grupy i kolejność stąd. -->
+        <div class="admin-grupa" data-grupa="ludzie" role="group" aria-label="Ludzie"><span class="admin-grupa-nazwa" aria-hidden="true">Ludzie</span>
         <button type="button" class="chip" data-czesc="pracownicy" aria-pressed="true"><span class="ik" data-ikona="konta" data-rozmiar="16"></span>Pracownicy</button>
         <button type="button" class="chip" data-czesc="urlopy" aria-pressed="false"><span class="ik" data-ikona="urlop" data-rozmiar="16"></span>Urlopy</button>
-        <button type="button" class="chip" data-czesc="maszyny" aria-pressed="false"><span class="ik" data-ikona="fabryka" data-rozmiar="16"></span>Maszyny</button>
-        <button type="button" class="chip" data-czesc="kody" aria-pressed="false"><span class="ik" data-ikona="kody" data-rozmiar="16"></span>Kody QR</button>
-        <button type="button" class="chip" data-czesc="ustawienia" aria-pressed="false"><span class="ik" data-ikona="licznik" data-rozmiar="16"></span>Progi i godziny</button>
-        <button type="button" class="chip" data-czesc="plan" aria-pressed="false"><span class="ik" data-ikona="kalendarz" data-rozmiar="16"></span>Plan zmian</button>
         <button type="button" class="chip" data-czesc="role" aria-pressed="false"><span class="ik" data-ikona="zamek" data-rozmiar="16"></span>Role i uprawnienia</button>
         <button type="button" class="chip" data-czesc="logowania" aria-pressed="false"><span class="ik" data-ikona="lista" data-rozmiar="16"></span>Logowania</button>
+        </div>
+        <div class="admin-grupa" data-grupa="zaklad" role="group" aria-label="Zakład"><span class="admin-grupa-nazwa" aria-hidden="true">Zakład</span>
+        <button type="button" class="chip" data-czesc="maszyny" aria-pressed="false"><span class="ik" data-ikona="fabryka" data-rozmiar="16"></span>Maszyny i urządzenia</button>
+        <button type="button" class="chip" data-czesc="kody" aria-pressed="false"><span class="ik" data-ikona="kody" data-rozmiar="16"></span>Kody QR</button>
+        <button type="button" class="chip" data-czesc="plan" aria-pressed="false"><span class="ik" data-ikona="kalendarz" data-rozmiar="16"></span>Plan zmian</button>
+        <button type="button" class="chip" data-czesc="ustawienia" aria-pressed="false"><span class="ik" data-ikona="licznik" data-rozmiar="16"></span>Progi i godziny</button>
+        </div>
+        <div class="admin-grupa" data-grupa="serwer" role="group" aria-label="Serwer"><span class="admin-grupa-nazwa" aria-hidden="true">Serwer</span>
         <button type="button" class="chip" data-czesc="serwis" aria-pressed="false"><span class="ik" data-ikona="ustawienia" data-rozmiar="16"></span>Ustawienia</button>
+        </div>
+        <div class="admin-grupa chip-telefon" data-grupa="raporty" role="group" aria-label="Raporty"><span class="admin-grupa-nazwa" aria-hidden="true">Raporty</span>
         <button type="button" class="chip chip-telefon" data-czesc="wskazniki" aria-pressed="false"><span class="ik" data-ikona="wskazniki" data-rozmiar="16"></span>Wskaźniki</button>
         <button type="button" class="chip chip-telefon" data-czesc="wyniki" aria-pressed="false"><span class="ik" data-ikona="trend" data-rozmiar="16"></span>Wyniki</button>
         <button type="button" class="chip chip-telefon" data-czesc="raporty" aria-pressed="false"><span class="ik" data-ikona="raporty" data-rozmiar="16"></span>Raporty</button>
         <button type="button" class="chip chip-telefon" data-czesc="rcp" aria-pressed="false"><span class="ik" data-ikona="zegar" data-rozmiar="16"></span>RCP</button>
+        </div>
       </div>
       <!-- K-P11: telefon — lista części jeden pod drugim zamiast rzędu chipów (te same kody części; rysuje administracja.js z chipów wyżej). -->
       <div id="admin-wybor" class="admin-drzwi" role="group" aria-label="Części administracji"></div>
@@ -336,11 +349,18 @@
     <!-- UI etap 2 (właściciel 2026-10-12): na wierzchu tylko to, co wpisuje się prawie zawsze — co, dział, kto, termin.
          Reszta w zwiniętym „Więcej opcji” (rozwija się sama, gdy coś w nim jest wypełnione — W.wiecejOpcjiZlecenia). -->
     <label>Co zrobić<input name="tytul" list="podpowiedzi-czynnosci" required maxlength="200" placeholder="np. Wymienić lampę nad WT-01"></label>
+    <!-- Czytelność 2 (właściciel 2026-12-09, pkt 1): Opis na wierzchu pod „Co zrobić” — najważniejsze pole po tytule było schowane
+         w „Więcej opcji”. Dwa wiersze, rośnie przy pisaniu (przeciąganie rogu). -->
+    <label>Opis (opcjonalnie)<textarea name="opis" rows="2" maxlength="4000"></textarea></label>
     <div class="dwie dwie-zawsze">
-      <label>Dział<select name="dzial" required></select></label>
+      <div class="pole-dzialu"><label>Dział<select name="dzial" required></select></label>
+        <!-- Czytelność 2: „Też dla działów” (D76) przy „Dział” jako „+ inny dział” — dubluje wybór działu, więc stoi obok niego, nie w „Więcej opcji”. -->
+        <button type="button" class="link-przycisk" id="zlecenie-tez-dodaj" aria-controls="zlecenie-tez" aria-expanded="false" hidden>+ inny dział</button></div>
       <label id="zlecenie-kto">Kto (opcjonalnie)<select name="wykonawca"><option value="">— cały dział —</option></select></label>
       <label id="zlecenie-zmiana">Na zmianę<select name="na_zmiane"><option value="">teraz</option></select></label>
     </div>
+    <!-- D76: jedno zadanie kilku działom naraz — każdy dział dostaje swoje (jak „kilka działów” w zapisanych, D71). -->
+    <fieldset id="zlecenie-tez" hidden><legend>Też dla działów (każdy dostaje swoje)</legend><div class="zaznaczenia" data-tez></div></fieldset>
     <!-- D55: zlecenie dla kilku osób — każda zaznaczona dostaje własne zlecenie (widzi je tylko ona i kierownicy). -->
     <!-- 2026-11-26 (właściciel: „ekran tworzenia zlecenia jest przekomplikowany, dużo scrollowania”): lista osób zwinięta do jednej linii
          „Cały dział / Wybrano: N”, Dział i Na zmianę obok siebie także na telefonie, zdjęcia (aparat / galeria) na wierzchu. -->
@@ -363,46 +383,50 @@
     <details id="zlecenie-wiecej" class="wiecej-opcji">
       <summary>Więcej opcji</summary>
       <div class="wiecej-opcji-tresc">
-        <!-- „Od kiedy” (dział widzi zlecenie od razu, ale zrobi je dopiero od tej chwili) przeniesione z wierzchu: rzadko używane i łatwo
-             pomylić je z „Zleć dopiero później” — na wierzchu zostaje termin, a reszta czasu tutaj. -->
-        <label id="zlecenie-od" title="Dział widzi zlecenie od razu, ale zrobi je dopiero od tej chwili">Od kiedy można zrobić (opcjonalnie)<input name="od" type="datetime-local"></label>
-        <!-- Audyt 2026-11-09: „Zleć dopiero później” przeniesione z wierzchu do „Więcej opcji” (rzadkie, a zajmowało pół okna). D47: zmiana już zaplanowanego zlecenia (tylko „Zmień” przy nim). Nowych planów to okno nie robi — powtarzalne
-             zadania na później zakłada się jako Zlecenia stałe. -->
-        <fieldset id="zlecenie-plan" hidden><legend>Zaplanuj na</legend>
+        <!-- Czytelność 2 (właściciel 2026-12-09, pkt 1): zamiast 33 pól naraz — trzy krótkie grupy z legendą: Gdzie, Kiedy,
+             Co ma oddać dział. Id pól, nazwy i zapis bez zmian; W.wiecejOpcjiZlecenia rozwija całość, gdy coś w środku jest wypełnione. -->
+        <fieldset class="grupa-opcji" id="zlecenie-gdzie"><legend>Gdzie</legend>
           <div class="dwie">
-            <label>Dzień<input name="plan_dzien" type="date"></label>
-            <label>Godzina (puste = start zmiany)<input name="plan_godzina" type="time"></label>
+            <label class="pole-linii">Linia<select name="linia"><option value="">— każda —</option></select></label>
+            <label hidden>Maszyna<select name="maszyna"><option value="">— żadna —</option></select></label>
           </div>
-          <div class="dwie" id="zlecenie-termin-po" hidden>
-            <label>Termin po starcie (opcjonalnie)<input name="termin_po" type="number" min="0.5" step="0.5" inputmode="decimal" placeholder="np. 8"></label>
-            <label>Jednostka<select name="termin_po_jedn"><option value="godz">godzin</option><option value="dni">dni</option></select></label>
-          </div>
-          <p class="slaby konto-drobne" id="zlecenie-plan-opis"></p>
+          <!-- D56: jedna albo kilka maszyn w jednym zleceniu (każdą trzeba zeskanować, gdy wymagany skan). Czytelność 2: po wyborze
+               linii tylko jej maszyny, bez linii — pogrupowane po liniach (W.maszynyWgLinii, ta sama lista w oknie zapisanego). -->
+          <fieldset id="zlecenie-maszyny"><legend>Maszyny (zaznacz jedną albo kilka)</legend><div class="maszyny-grupy" data-maszyny></div></fieldset>
         </fieldset>
-        <label>Opis<textarea name="opis" rows="3" maxlength="4000"></textarea></label>
-        <!-- D76: jedno zadanie kilku działom naraz — każdy dział dostaje swoje (jak „kilka działów” w zapisanych, D71). -->
-        <fieldset id="zlecenie-tez" hidden><legend>Też dla działów (każdy dostaje swoje)</legend><div class="zaznaczenia" data-tez></div></fieldset>
-        <div class="dwie">
-          <label class="pole-linii">Linia<select name="linia"><option value="">— każda —</option></select></label>
-          <label hidden>Maszyna<select name="maszyna"><option value="">— żadna —</option></select></label>
-        </div>
-        <!-- D56: jedna albo kilka maszyn w jednym zleceniu (każdą trzeba zeskanować, gdy wymagany skan). -->
-        <fieldset id="zlecenie-maszyny"><legend>Maszyny (zaznacz jedną albo kilka)</legend><div class="zaznaczenia" data-maszyny></div></fieldset>
-        <!-- D72: przy tworzeniu nie wybiera się typu czynności (jedna kategoria) — pole zostaje tylko dla zlecenia z zapisanego,
-             które ma czynność z D56 (wtedy widać, że zaliczy się samo). -->
-        <label id="zlecenie-czynnosc" hidden>Czynność, która zaliczy zlecenie sama<select name="czynnosc">
-          <option value="">— zwykłe zlecenie (dział klika „Zrobione”) —</option>
-          <option value="proba">Próba jakościowa — zaliczy się po zapisaniu próby</option>
-          <option value="przeglad">Przegląd Utrzymania Ruchu — zaliczy się po zakończeniu przeglądu</option>
-        </select></label>
+        <fieldset class="grupa-opcji" id="zlecenie-kiedy"><legend>Kiedy</legend>
+          <!-- „Od kiedy” (dział widzi zlecenie od razu, ale zrobi je dopiero od tej chwili) przeniesione z wierzchu: rzadko używane i łatwo
+               pomylić je z „Zleć dopiero później” — na wierzchu zostaje termin, a reszta czasu tutaj. -->
+          <label id="zlecenie-od" title="Dział widzi zlecenie od razu, ale zrobi je dopiero od tej chwili">Od kiedy można zrobić (opcjonalnie)<input name="od" type="datetime-local"></label>
+          <!-- Audyt 2026-11-09: „Zleć dopiero później” przeniesione z wierzchu do „Więcej opcji” (rzadkie, a zajmowało pół okna). D47: zmiana już zaplanowanego zlecenia (tylko „Zmień” przy nim). Nowych planów to okno nie robi — powtarzalne
+               zadania na później zakłada się jako Zlecenia stałe. -->
+          <fieldset id="zlecenie-plan" hidden><legend>Zaplanuj na</legend>
+            <div class="dwie">
+              <label>Dzień<input name="plan_dzien" type="date"></label>
+              <label>Godzina (puste = start zmiany)<input name="plan_godzina" type="time"></label>
+            </div>
+            <div class="dwie" id="zlecenie-termin-po" hidden>
+              <label>Termin po starcie (opcjonalnie)<input name="termin_po" type="number" min="0.5" step="0.5" inputmode="decimal" placeholder="np. 8"></label>
+              <label>Jednostka<select name="termin_po_jedn"><option value="godz">godzin</option><option value="dni">dni</option></select></label>
+            </div>
+            <p class="slaby konto-drobne" id="zlecenie-plan-opis"></p>
+          </fieldset>
+        </fieldset>
         <!-- D31: jak dowód dostawy w GK Trasy — dział nie zamknie zlecenia bez tego, co tu zaznaczone. -->
-        <fieldset><legend>Do zakończenia potrzebne</legend>
+        <fieldset class="grupa-opcji" id="zlecenie-oddac"><legend>Co ma oddać dział</legend>
           <div class="zaznaczenia">
             <label class="zaznacz"><input type="checkbox" name="wymagaj_zdjecia" checked> <span class="ik" data-ikona="aparat" data-rozmiar="16"></span>Wymagaj zdjęcia</label>
             <label class="zaznacz"><input type="checkbox" name="wymagaj_notatki" checked> <span class="ik" data-ikona="notatka" data-rozmiar="16"></span>Wymagaj notatki</label>
             <label class="zaznacz" title="Dział zamknie zlecenie dopiero po zeskanowaniu naklejki QR tej maszyny"><input type="checkbox" name="wymagaj_skanu"> <span class="ik" data-ikona="skan" data-rozmiar="16"></span>Wymagaj skanu QR maszyny</label>
           </div>
-          <p class="slaby konto-drobne" data-bez-maszyny>Skan QR — najpierw wybierz maszynę.</p>
+          <p class="slaby konto-drobne" data-bez-maszyny>Skan QR — najpierw wybierz maszynę (Gdzie).</p>
+          <!-- D72: przy tworzeniu nie wybiera się typu czynności (jedna kategoria) — pole zostaje tylko dla zlecenia z zapisanego,
+               które ma czynność z D56 (wtedy widać, że zaliczy się samo). -->
+          <label id="zlecenie-czynnosc" hidden>Czynność, która zaliczy zlecenie sama<select name="czynnosc">
+            <option value="">— zwykłe zlecenie (dział klika „Zrobione”) —</option>
+            <option value="proba">Próba jakościowa — zaliczy się po zapisaniu próby</option>
+            <option value="przeglad">Przegląd Utrzymania Ruchu — zaliczy się po zakończeniu przeglądu</option>
+          </select></label>
         </fieldset>
         <label class="zaznacz"><input type="checkbox" name="pilne"> Pilne</label>
         <label class="zaznacz" id="zlecenie-zapisz-tez"><input type="checkbox" name="zapisz_tez"> <span class="ik" data-ikona="zapisane" data-rozmiar="16"></span>Zapisz też na później — zlecisz je znowu jednym kliknięciem</label>
@@ -507,7 +531,8 @@
     <fieldset id="stale-maszyny" data-krok="3"><legend>Maszyny (zaznacz jedną albo kilka)</legend>
       <div class="maszyny-akcje"><button type="button" class="maly" data-maszyny-stale="wszystkie">Wszystkie</button>
         <button type="button" class="maly" data-maszyny-stale="zadna">Żadna</button></div>
-      <div class="maszyny-lista" data-maszyny-stalego></div></fieldset>
+      <!-- Czytelność 2: ta sama lista co w „Nowe zlecenie” — maszyny wybranej linii, bez linii pogrupowane po liniach (W.maszynyWgLinii). -->
+      <div class="maszyny-grupy" data-maszyny-stalego></div></fieldset>
     <fieldset id="stale-wymagania" data-krok="3"><legend>Do zakończenia potrzebne</legend>
       <div class="zaznaczenia">
         <label class="zaznacz"><input type="checkbox" name="wymagaj_zdjecia"> <span class="ik" data-ikona="aparat" data-rozmiar="16"></span>Wymagaj zdjęcia</label>
@@ -718,13 +743,14 @@
 <dialog id="okno-pozycji" class="okno" aria-labelledby="t-okno-pozycji">
   <form method="dialog" id="formularz-pozycji" autocomplete="off">
     <h2 id="t-okno-pozycji">Nowa pozycja</h2>
-    <!-- Najpierw nazwa (tak ludzie myślą o maszynie), potem kod z etykiety QR. -->
+    <!-- Najpierw nazwa (tak ludzie myślą o maszynie), potem kod z etykiety QR. Rodzaj (2026-12-09): maszyna, wózek widłowy, inne urządzenie. -->
+    <label>Rodzaj<select name="rodzaj"></select></label>
     <div class="dwie">
       <label>Nazwa<input name="nazwa" maxlength="120" placeholder="np. Wtryskarka Engel 1"></label>
       <label>Kod (na etykiecie QR)<input name="kod" maxlength="20" placeholder="np. FH6-1" autocapitalize="characters"></label>
     </div>
     <div class="dwie">
-      <label>Typ maszyny (karta przeglądu)<input name="typ" maxlength="40" placeholder="np. pilarka"></label>
+      <label>Typ (karta przeglądu)<input name="typ" maxlength="40" placeholder="np. pilarka, wózek"></label>
       <label id="pozycja-linia" hidden>Linia<select name="linia"></select></label>
     </div>
     <p class="blad" role="alert" hidden></p>

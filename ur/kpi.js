@@ -32,8 +32,8 @@
   function kafle(k, plan) {
     return `<div class="gk-kafelki hala-kafelki kafle-liczb">
       ${kafel('awarie', '', 'Awarie', k.liczba, `zakończone ${k.zakonczone} · ${W.wieleLinii(hala.slowniki) ? 'zatrzymania linii' : 'zatrzymania maszyn'} ${k.zatrzymania}`)}
-      ${kafel('mttr', '', 'MTTR', esc(czas(k.mttrMs)), 'średni czas naprawy')}
-      ${kafel('mtbf', '', 'MTBF', esc(czas(k.mtbfMs)), 'średni czas pracy między awariami zatrzymującymi')}
+      ${kafel('mttr', '', 'Czas naprawy (MTTR)', esc(czas(k.mttrMs)), 'średnio, od zgłoszenia')}
+      ${kafel('mtbf', '', 'Między awariami (MTBF)', esc(czas(k.mtbfMs)), 'średni czas pracy między awariami zatrzymującymi')}
       ${kafel('reakcja', '', 'Reakcja', esc(czas(k.reakcjaMs)), 'do przyjęcia')}
       ${kafel('przestoj', k.przestojMs ? 'pilne' : '', 'Przestój', esc(czas(k.przestojMs)), 'łącznie')}
       ${plan ? kafel('plan_przegladow', plan.proc !== null && plan.proc < 90 ? 'uwaga' : '', `Plan przeglądów${plan.tylko30 ? ' (30 dni)' : ''}`, plan.proc === null ? '—' : plan.proc + ' %',
@@ -44,15 +44,16 @@
   function tabelaMaszyn(lista) {
     if (!lista.length) return '<p class="pusto">Brak awarii w tym okresie</p>';
     const maks = Math.max(1, ...lista.map(m => m.przestojMs));
-    return `<table class="tabela"><thead><tr><th>Maszyna</th><th class="liczba">Awarie</th><th class="liczba">Przestój</th><th class="liczba">MTTR</th><th class="liczba" title="${esc(Hala.OPIS_MTBF)}">MTBF</th></tr></thead>
+    // Test 1–9.12: pięć kolumn nie mieści się na najwęższym telefonie — tabela przewija się w swoim pudełku, nie cała strona.
+    return `<div class="tabela-przewijana"><table class="tabela"><thead><tr><th>Maszyna</th><th class="liczba">Awarie</th><th class="liczba">Przestój</th><th class="liczba" title="Średni czas naprawy (MTTR)">Naprawa</th><th class="liczba" title="${esc(Hala.OPIS_MTBF)}">Między awariami</th></tr></thead>
       <tbody>${lista.slice(0, 10).map(m => `<tr><td><b>${esc(m.nazwa)}</b> <span class="slaby">${esc(m.kod)}</span>
         <div class="slupek-poziomy" style="width:${Math.round(m.przestojMs * 100 / maks)}%"></div></td>
-        <td class="liczba">${m.liczba}</td><td class="liczba">${esc(czas(m.przestojMs))}</td><td class="liczba">${esc(czas(m.mttrMs))}</td><td class="liczba">${esc(czas(m.mtbfMs))}</td></tr>`).join('')}</tbody></table>`;
+        <td class="liczba">${m.liczba}</td><td class="liczba">${esc(czas(m.przestojMs))}</td><td class="liczba">${esc(czas(m.mttrMs))}</td><td class="liczba">${esc(czas(m.mtbfMs))}</td></tr>`).join('')}</tbody></table></div>`;
   }
 
   function tabelaLinii(lista) {
     if (!lista.length) return '';
-    return `<table class="tabela"><thead><tr><th>Linia</th><th class="liczba">Awarie</th><th class="liczba">Przestój</th><th class="liczba">MTTR</th></tr></thead>
+    return `<table class="tabela"><thead><tr><th>Linia</th><th class="liczba">Awarie</th><th class="liczba">Przestój</th><th class="liczba" title="Średni czas naprawy (MTTR)">Naprawa</th></tr></thead>
       <tbody>${lista.map(l => `<tr><td>${esc(l.nazwa)}</td><td class="liczba">${l.liczba}</td><td class="liczba">${esc(czas(l.przestojMs))}</td><td class="liczba">${esc(czas(l.mttrMs))}</td></tr>`).join('')}</tbody></table>`;
   }
 
@@ -98,7 +99,7 @@
         zrodlo = `Policzone na serwerze o ${W.godzina(zHuba.get(klucz).kiedy)}.`;
       }
       const maszyny = W.maszyny(k.slowniki).filter(m => !u.linia || m.linia === u.linia);
-      el.innerHTML = `<a class="wstecz z-wiecej" href="#wiecej">${UR.ik('szewron-lewo', 18)}Więcej</a><h1>KPI</h1>
+      el.innerHTML = `<a class="wstecz z-wiecej" href="#wiecej">${UR.ik('szewron-lewo', 18)}Więcej</a><h1>Wskaźniki Utrzymania Ruchu</h1>
         <div class="filtry">
           <div class="wybor" id="okres">${W.OKRESY.map(o => `<button type="button" data-okres="${o.kod}" aria-pressed="${u.okres === o.kod}">${esc(o.nazwa)}</button>`).join('')}<button type="button" data-okres="zakres" aria-pressed="${u.okres === 'zakres'}">Zakres</button></div>
           <div class="filtry-listy">

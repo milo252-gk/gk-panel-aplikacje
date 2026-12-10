@@ -13,7 +13,9 @@
   const { hala, W, esc } = P;
 
   const S = { czesc: 'dni', od: '', do: '', filtr: 'do_zatwierdzenia', szukaj: '', dni: null, potwierdzenia: [], karty: null, wnioski: null, nieznane: null, pule: null, brak: null, lista: null, grafik: null, tydzien: '', blad: '', otwarte: new Set(),
-              eksport: { format: 'csv', wszystkie: false } };
+              eksport: { format: 'csv', wszystkie: false },
+              // czytelność 2 — RCP: dzień Grafiku na telefonie (W.rcpDzienGrafiku) i rozwinięte „Jak to działa” (przetrwa odświeżenie co minutę)
+              dzienGrafiku: '', jakOtwarte: new Set() };
   let korzen = null, wczytuje = false, ostatnieOdswiezenie = 0;
   const ODSWIEZ_MS = 60000;
 
@@ -236,7 +238,12 @@
         || '<p class="pusto">Żaden nieznany brelok nie był przykładany.</p>'}</div>`;
   }
 
+  // „Jak to działa” (wzór K-P14): zwinięte objaśnienie pod jednym zdaniem; stan rozwinięcia w S.jakOtwarte (rysujTresc podmienia HTML).
+  const jakDziala = (klucz, tresc) => `<details class="wiecej-opcji jak-dziala" data-jak="${klucz}"${S.jakOtwarte.has(klucz) ? ' open' : ''}><summary>Jak to działa</summary>${tresc}</details>`;
+
   // ---- widok „Grafik” (prosty plan zmian: osoba × dzień; plan wolno zmieniać, odbicia nie)
+  // czytelność 2 — RCP: na komputerze siatka osoba × 7 dni z listami wyboru; na telefonie (≤ 820 px, CSS) jeden dzień ze strzałkami
+  // i przyciskami-segmentami. Oba widoki zapisują tak samo (POST grafik {pracownik, dni: [dzień], zmiana}).
   function trescGrafiku() {
     const g = S.grafik;
     if (!g) return '<p class="pusto">Wczytuję…</p>';
@@ -247,9 +254,10 @@
     // Wiersze: osoby z brelokiem (to oni odbijają się na terminalu) + każdy, kto ma plan w tym tygodniu.
     const osoby = osobyRcp().filter(p => maja.has(p.id) || dni.some(d => plan.has(`${p.id}|${d}`)))
       .sort((a, b) => String(a.nazwa).localeCompare(String(b.nazwa), 'pl'));
+    const planoweDnia = d => (Hala.zmianyPlanowe ? Hala.zmianyPlanowe(d, g.plan_zmian, g.zmiany) : null);
     // D95: zmiany, których plan zakładu tego dnia nie przewiduje, są wyszarzone (wybór nadal możliwy — plan niczego nie blokuje).
     const komorka = (p, d) => {
-      const planowe = Hala.zmianyPlanowe ? Hala.zmianyPlanowe(d, g.plan_zmian, g.zmiany) : null;
+      const planowe = planoweDnia(d);
       return `<td><select data-grafik data-pracownik="${esc(p.id)}" data-dzien="${d}" aria-label="${esc(p.nazwa)} ${d}">
         <option value="">—</option>${zmiany.map(([k, z]) => {
           const poza = planowe && !planowe.includes(k);
@@ -259,18 +267,45 @@
     const startyZmian = zmiany.map(([k, z]) => `${esc(k)} o ${esc(String(z.od).replace(/^0/, ''))}`).join(', ');
     const godziny = g.godziny || {};
     const nazwaOsoby = p => `${esc(p.nazwa)}${godziny[p.id] ? `<br><span class="slaby">${esc(W.rcpGodzinyOpis(godziny[p.id]))}</span>` : ''}`;
+    const PUSTO = 'Brak osób z brelokiem — przypisz je w części „Breloki”.';
     return `<div class="rcp-pasek">
         <button type="button" class="maly" data-akcja="tydzien-wstecz">${P.ik('strzalka-lewo', 14)}Poprzedni</button>
         <b>${esc(S.tydzien.split('-').reverse().join('.'))} – ${esc(dni[6].split('-').reverse().join('.'))}</b>
         <button type="button" class="maly" data-akcja="tydzien-dalej">Następny${P.ik('strzalka-prawo', 14)}</button>
         <button type="button" class="maly" data-akcja="kopiuj-tydzien">Kopiuj ten tydzień na następny</button>
       </div>
-      <p class="slaby opis-widoku">Zmiany zaczynają się: ${startyZmian} — odbicie po starcie zmiany to spóźnienie. Bez planu zmianę
-        podpowiada godzina wejścia. Breloki przypisujesz w części „Breloki”; tu pojawiają się osoby z brelokiem.</p>
+      <p class="slaby opis-widoku">Zmiany zaczynają się: ${startyZmian}; wybór zapisuje się od razu.</p>
+      ${jakDziala('grafik', `<p class="slaby">Odbicie po starcie zmiany to spóźnienie. Bez planu zmianę podpowiada godzina wejścia.</p>
+        <p class="slaby">Tu są osoby z brelokiem (przypisujesz je w części „Breloki”) i każdy, kto ma plan w tym tygodniu. Zmiana wyszarzona
+          nie pracuje tego dnia według planu zakładu — wybrać ją można.</p>`)}
       <div class="rcp-siatka-pudlo"><table class="rcp-siatka"><thead><tr><th>Osoba</th>${dni.map((d, i) => `<th>${DNI_TYG[i]} ${esc(d.slice(8))}.${esc(d.slice(5, 7))}</th>`).join('')}</tr></thead>
         <tbody>${osoby.map(p => `<tr><th scope="row">${nazwaOsoby(p)}</th>${dni.map(d => komorka(p, d)).join('')}</tr>`).join('')
-          || '<tr><td colspan="8" class="pusto">Brak osób z brelokiem — przypisz je w części „Breloki”.</td></tr>'}</tbody></table></div>
+          || `<tr><td colspan="8" class="pusto">${PUSTO}</td></tr>`}</tbody></table></div>
+      ${grafikJednegoDnia(osoby, plan, g, nazwaOsoby, planoweDnia, PUSTO)}
       ${trescGodzin(godziny)}`;
+  }
+
+  // czytelność 2 — RCP: telefon — jeden dzień. Strzałki chodzą po dniach, na krańcach tygodnia przechodzą na sąsiedni (wczytanie grafiku).
+  function grafikJednegoDnia(osoby, plan, g, nazwaOsoby, planoweDnia, pusto) {
+    const dzis = W.dzienZakladu(hala.teraz());
+    const dzien = W.rcpDzienGrafiku(S.tydzien, S.dzienGrafiku, dzis);
+    const n = W.rcpNaglowekDnia(dzien, dzis);
+    const planowe = planoweDnia(dzien);
+    const wiersz = p => {
+      const segmenty = W.rcpSegmenty(g.zmiany, plan.get(p.id + '|' + dzien), planowe);
+      return `<div class="rcp-osoba-dnia"><div class="rcp-osoba-nazwa">${nazwaOsoby(p)}</div>
+        <div class="rcp-segmenty" role="group" aria-label="${esc(p.nazwa)} — ${esc(n.tytul)}">${segmenty.map(s =>
+          `<button type="button" data-grafik-segment data-pole="${esc(`seg|${p.id}|${s.wartosc}`)}" data-pracownik="${esc(p.id)}" data-dzien="${esc(dzien)}" data-zmiana="${esc(s.wartosc)}"
+            aria-pressed="${s.wybrany}" title="${esc(s.tytul)}"${s.poza ? ' class="poza-planem"' : ''}>${esc(s.napis)}</button>`).join('')}</div></div>`;
+    };
+    return `<div class="rcp-dzien-widok">
+        <div class="rcp-dzien-nawigacja">
+          <button type="button" class="maly" data-akcja="dzien-wstecz" data-pole="dzien-wstecz" aria-label="Poprzedni dzień">${P.ik('strzalka-lewo', 20)}</button>
+          <b aria-live="polite">${esc(n.tytul)}${n.dzis ? ' <span class="znacznik neutral">dziś</span>' : ''}</b>
+          <button type="button" class="maly" data-akcja="dzien-dalej" data-pole="dzien-dalej" aria-label="Następny dzień">${P.ik('strzalka-prawo', 20)}</button>
+        </div>
+        <div class="rcp-dzien-osoby">${osoby.map(wiersz).join('') || `<p class="pusto">${pusto}</p>`}</div>
+      </div>`;
   }
 
   // Własne godziny pracy (właściciel 2026-11-30): osoba, która zaczyna i kończy inaczej niż zmiana (np. 7:00–15:00 przy zmianie I 6:00–14:00).
@@ -278,9 +313,11 @@
     const osoby = osobyRcp().sort((a, b) => String(a.nazwa).localeCompare(String(b.nazwa), 'pl'));
     const maja = W.rcpGodzinyLista(godziny, osoby);
     return `<h3>Własne godziny pracy · ${maja.length}</h3>
-      <p class="slaby">Dla osoby, która pracuje w innych godzinach niż zmiana, np. 7:00–15:00. Spóźnienie, „brak wejścia” i „brak wyjścia” liczą się
-        od jej godzin w dni, gdy jest na tej zmianie albo nie ma planu. Gdy wyjątkowo pracuje na innej zmianie, wpisz ją w grafiku. W dni ze zmienionymi
-        godzinami zakładu (plan zmian) liczą się godziny zakładu. Zmiana przelicza też niezatwierdzone dni wstecz; zatwierdzonych nie rusza.</p>
+      <p class="slaby">Dla osoby, która pracuje w innych godzinach niż zmiana, np. 7:00–15:00.</p>
+      ${jakDziala('godziny', `<p class="slaby">Spóźnienie, „brak wejścia” i „brak wyjścia” liczą się od jej godzin w dni, gdy jest na tej zmianie
+        albo nie ma planu. Gdy wyjątkowo pracuje na innej zmianie, wpisz ją w grafiku. W dni ze zmienionymi godzinami zakładu (plan zmian)
+        liczą się godziny zakładu.</p>
+        <p class="slaby">Zmiana przelicza też niezatwierdzone dni wstecz; zatwierdzonych nie rusza.</p>`)}
       <form class="rcp-godziny-formularz" autocomplete="off">
         <label>Osoba<select name="pracownik" required><option value="">— wybierz —</option>${osoby.map(p => `<option value="${esc(p.id)}">${esc(p.nazwa)}</option>`).join('')}</select></label>
         <label>Od<input name="od" type="time" required></label>
@@ -348,6 +385,15 @@
       if (cz) { S.czesc = cz.dataset.rcpCzesc; S.blad = ''; rysujTresc(); if (S.czesc !== 'eksport') { if (S.czesc === 'grafik') S.grafik = null; wczytaj(); } return; }
       const f = ev.target.closest('[data-filtr]');
       if (f) { S.filtr = f.dataset.filtr; rysujTresc(); return; }
+      // czytelność 2 — RCP: segment „— I II III” w widoku jednego dnia — ten sam zapis co lista wyboru w siatce (zdarzenie `change` niżej).
+      const seg = ev.target.closest('[data-grafik-segment]');
+      if (seg) {
+        if (seg.getAttribute('aria-pressed') === 'true') return;
+        for (const x of seg.parentElement.querySelectorAll('[data-grafik-segment]')) x.setAttribute('aria-pressed', String(x === seg));   // od razu widać wybór
+        const { pracownik, dzien, zmiana } = seg.dataset;
+        wykonaj(() => api('POST', 'grafik', { pracownik, dni: [dzien], zmiana: zmiana || null }), '');
+        return;
+      }
       const b = ev.target.closest('[data-akcja]');
       if (!b) return;
       const wiersz = b.closest('[data-pracownik]');
@@ -356,6 +402,13 @@
         case 'odswiez': await wczytaj(); break;
         case 'tydzien-wstecz': S.tydzien = dodajDni(S.tydzien, -7); S.grafik = null; rysujTresc(); await wczytaj(); break;
         case 'tydzien-dalej': S.tydzien = dodajDni(S.tydzien, 7); S.grafik = null; rysujTresc(); await wczytaj(); break;
+        case 'dzien-wstecz': case 'dzien-dalej': {
+          const teraz = W.rcpDzienGrafiku(S.tydzien, S.dzienGrafiku, W.dzienZakladu(hala.teraz()));
+          const n = W.rcpSasiedniDzienGrafiku(teraz, b.dataset.akcja === 'dzien-dalej' ? 1 : -1);
+          S.dzienGrafiku = n.dzien;
+          if (n.zmianaTygodnia) { S.tydzien = n.tydzien; S.grafik = null; rysujTresc(); await wczytaj(); } else rysujTresc();
+          break;
+        }
         case 'kopiuj-tydzien':
           if (await P.potwierdz('Skopiować plan?', 'Plan tego tygodnia zastąpi plan następnego (dla osób, które mają wpisy w tym tygodniu).', 'Kopiuj'))
             await wykonaj(() => api('POST', 'grafik', { kopiuj_tydzien_od: S.tydzien }), 'Plan skopiowany na następny tydzień');
@@ -420,7 +473,11 @@
       const p = ev.target.dataset && ev.target.dataset.pole;
       if (p === 'od' || p === 'do') { S[p] = ev.target.value; if (S.od && S.do) wczytaj(); }
     });
-    korzen.addEventListener('toggle', ev => { if (ev.target.classList && ev.target.classList.contains('rcp-lista')) S.listaOtwarta = ev.target.open; }, true);
+    korzen.addEventListener('toggle', ev => {
+      if (ev.target.classList && ev.target.classList.contains('rcp-lista')) S.listaOtwarta = ev.target.open;
+      const jak = ev.target.dataset && ev.target.dataset.jak;   // czytelność 2 — RCP: „Jak to działa” zostaje rozwinięte po odświeżeniu
+      if (jak) { if (ev.target.open) S.jakOtwarte.add(jak); else S.jakOtwarte.delete(jak); }
+    }, true);
     korzen.addEventListener('input', ev => {
       if (ev.target.name === 'lista' && S.lista) S.lista = { tekst: ev.target.value, podglad: null };   // zmiana tekstu unieważnia podgląd
       if (ev.target.dataset && ev.target.dataset.pole === 'szukaj') { S.szukaj = ev.target.value; rysujTresc(); }
