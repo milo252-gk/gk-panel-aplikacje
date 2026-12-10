@@ -34,61 +34,72 @@
       tekst: 'Średni czas pracy maszyny między awariami zatrzymującymi linię: od potwierdzenia naprawy jednej do zgłoszenia następnej tej samej maszyny (awarie zgłoszone w okresie). Awarie bez zatrzymania nie przerywają pracy, a ponowne zgłoszenie w trakcie trwającej awarii to ta sama przerwa. „—”, gdy żadna maszyna nie miała w okresie dwóch takich awarii.' },
     braki: { nazwa: 'Braki w próbach',
       tekst: 'Suma braków ÷ suma sprawdzonych sztuk ze wszystkich prób (lidera i Kontroli Jakości) rozpoczętych w okresie, w procentach z jednym miejscem po przecinku.' },
-    zlecenia_wykonane: { nazwa: 'Zlecenia wykonane',
-      tekst: 'Zlecenia od kierownika zlecone w okresie: ile dział wykonał (wykonane i już zamknięte) ze wszystkich zleconych. Zaplanowane liczą się od chwili, gdy serwer je zlecił.' },
-    zlecenia_w_terminie: { nazwa: 'Zlecenia w terminie',
-      tekst: 'Ze zleceń zleconych w okresie, które mają termin: procent wykonanych do terminu. Po terminie = wykonane po terminie, niezrobione po minionym terminie i przepadłe z końcem zmiany. Otwarte przed terminem, odwołane i „Dział nie może wykonać” się nie liczą.' },
+    proby_okresu: { nazwa: 'Próby',
+      tekst: 'Próby lidera i Kontroli Jakości rozpoczęte w wybranym okresie. Pod liczbą — suma sprawdzonych sztuk.' },
+    // Dwie dawne definicje Wskaźników (okres = chwila ZLECENIA). Od 2026-12-10 (właściciel: „Jedna reguła »Zadania w terminie«”) Panel
+    // → Wyniki ich nie pokazuje — zadania liczy tylko HalaWyniki (okres = TERMIN, definicje wyniki_* niżej). Zostają dla starszych ekranów.
+    zlecenia_wykonane: { nazwa: 'Zadania wykonane',
+      tekst: 'Zadania od kierownika zlecone w okresie: ile dział wykonał (wykonane i już zamknięte) ze wszystkich zleconych. Zaplanowane liczą się od chwili, gdy serwer je zlecił.' },
+    zlecenia_w_terminie: { nazwa: 'Zadania w terminie',
+      tekst: 'Z zadań zleconych w okresie, które mają termin: procent wykonanych do terminu. Po terminie = wykonane po terminie, niezrobione po minionym terminie i przepadłe z końcem zmiany. Otwarte przed terminem, odwołane i „Dział nie może wykonać” się nie liczą.' },
     przestoj_linie: { nazwa: 'Przestój na linię',
       tekst: 'Przestój każdej linii w okresie (tak jak „Przestój łącznie”), liczba awarii i zatrzymań zgłoszonych w okresie oraz MTTR linii. Pasek — względem linii z najdłuższym przestojem (w pełnych minutach).' },
     przestoj_maszyny: { nazwa: 'Przestój na maszynę',
       tekst: 'Przestój każdej maszyny, która miała w okresie awarię albo przestój (od zgłoszenia do potwierdzenia przez lidera, przycięty do okresu; nakładające się awarie jednej maszyny liczą się raz), liczba awarii i zatrzymań oraz MTTR maszyny. Pasek — względem maszyny z najdłuższym przestojem (w pełnych minutach).' },
-    wady: { nazwa: 'Najczęstsze wady',
-      tekst: 'Pięć wad z największą liczbą sztuk w próbach rozpoczętych w okresie (katalog wad Kontroli Jakości). Procent — udział w sumie wszystkich wad; wada bez ilości liczy się jako 1 szt.' },
-    terminowosc_dzialy: { nazwa: 'Zlecenia w terminie — działy',
-      tekst: 'Zlecenia w terminie (jak w kafelku) osobno dla każdego działu, a niżej dla osób wskazanych w zleceniu. Zielony pasek od 80 %.' },
-    wyniki_terminowosc: { nazwa: 'Terminowość',
-      tekst: 'Ze zleceń, których termin wypada w okresie (bez terminu — zlecone w okresie): procent wykonanych do terminu. Po terminie = wykonane po terminie, niezrobione po minionym terminie, przepadłe i zamknięte z niewykonanymi pozycjami. „Dział nie może wykonać”, przepadłe z braku łączności i jeszcze niezapadłe się nie liczą. W Wskaźnikach → „Zlecenia w terminie” okres to chwila zlecenia, więc liczby mogą się tam różnić.' },
+    // P02 (audyt 10.12): koło z PEŁNEJ listy wad — cztery największe osobno, „Inne” to naprawdę reszta, w środku suma wszystkich.
+    wady: { nazwa: 'Wady w próbach',
+      tekst: 'Wszystkie wady z prób rozpoczętych w okresie (katalog wad Kontroli Jakości), w sztukach. Cztery największe osobno, pozostałe razem jako „Inne” (rozwiń listę pod kołem); w środku koła — suma sztuk wszystkich wad. Procent — udział w tej sumie; wada bez ilości liczy się jako 1 szt.' },
+    terminowosc_dzialy: { nazwa: 'Zadania w terminie — działy',
+      tekst: 'Zadania w terminie (jak w kafelku) osobno dla każdego działu, a niżej dla osób wskazanych w zadaniu. Zielony pasek od 80 %.' },
+    // Właściciel 2026-12-10: jedna nazwa i jedna reguła „Zadania w terminie” (wskaźnik premiowy kadry) — zakład, działy, osoby, CSV.
+    wyniki_terminowosc: { nazwa: 'Zadania w terminie',
+      tekst: 'Z zadań, których TERMIN wypada w wybranym okresie: procent wykonanych do terminu. Po terminie = wykonane po terminie, niezrobione po minionym terminie, przepadłe i zamknięte z niewykonanymi pozycjami. Nie liczą się: zadania bez terminu, otwarte przed terminem, „Dział nie może wykonać” i przepadłe z braku łączności. Zadanie rozdzielone liczy się jako całość. Ta sama liczba w zakładzie, działach, osobach i w pliku „Do Excela”.' },
     wyniki_wykonane: { nazwa: 'Wykonane',
-      tekst: 'Zlecenia zrobione w całości ÷ zlecenia z terminem w okresie (dział albo osoba; bez terminu — zlecone w okresie). Zlecenie rozdzielone liczy się jako całość u tego, kto je rozdzielał, i w dziale; wykonawcy jego części nie mają go w swoich wynikach. Zlecenie z terminem w dniu urlopu osoby liczy się działowi, nie jej.' },
+      tekst: 'Zadania zrobione w całości ÷ zadania z terminem w okresie (dział albo osoba; bez terminu — zlecone w okresie). Zadanie rozdzielone liczy się jako całość u tego, kto je rozdzielał, i w dziale; wykonawcy jego części nie mają go w swoich wynikach. Zadanie z terminem w dniu urlopu osoby liczy się działowi, nie jej.' },
     wyniki_po_terminie: { nazwa: 'Po terminie',
-      tekst: 'Zlecenia zrobione w całości, ale po terminie. Obniżają terminowość.' },
+      tekst: 'Zadania zrobione w całości, ale po terminie. Obniżają terminowość.' },
     wyniki_niewykonane: { nazwa: 'Niewykonane',
-      tekst: 'Zlecenia nie zrobione: przepadłe z końcem zmiany, „Dział nie może wykonać”, zamknięte z niewykonanymi pozycjami i otwarte po minionym terminie. Oprócz „nie może wykonać” obniżają terminowość.' },
+      tekst: 'Zadania nie zrobione: przepadłe z końcem zmiany, „Dział nie może wykonać”, zamknięte z niewykonanymi pozycjami i otwarte po minionym terminie. Oprócz „nie może wykonać” obniżają terminowość.' },
     wyniki_w_toku: { nazwa: 'W toku',
-      tekst: 'Zlecenia z terminem w okresie, które jeszcze trwają i mają przed sobą termin (albo nie mają terminu).' },
+      tekst: 'Zadania z terminem w okresie, które jeszcze trwają i mają przed sobą termin (albo nie mają terminu).' },
     wyniki_srednio: { nazwa: 'Średnio dziennie',
-      tekst: 'Zlecenia z terminem już minionym w okresie ÷ liczba dni. Dni robocze liczymy wg planu zmian zakładu (do dziś); bez planu — dni, w których były takie zlecenia.' },
+      tekst: 'Zadania z terminem już minionym w okresie ÷ liczba dni. Dni robocze liczymy wg planu zmian zakładu (do dziś); bez planu — dni, w których były takie zadania.' },
     wyniki_miesiac: { nazwa: 'W tym miesiącu',
-      tekst: 'Wszystkie zlecenia z terminem w bieżącym miesiącu kalendarzowym — niezależnie od wybranego okresu.' },
+      tekst: 'Wszystkie zadania z terminem w bieżącym miesiącu kalendarzowym — niezależnie od wybranego okresu.' },
     wyniki_wziete: { nazwa: 'Wzięte bez przypisania',
-      tekst: 'Zlecenia dla działu bez wskazanej osoby, które ta osoba wzięła na siebie („Przyjmuję”) albo od razu zrobiła.' },
-    wyniki_odrzucone: { nazwa: 'Odrzucone przez kierownika',
-      tekst: 'Stan na dziś: zlecenia ze śladem zwrotu („Zwróć” kierownika albo Menedżera). Zlecenie zwrócone kilka razy liczy się raz, a po zwrocie należy do osoby, która pracuje nad nim teraz. Pod spodem pozycje checklist zwrócone osobno.' },
+      tekst: 'Zadania dla działu bez wskazanej osoby, które ta osoba wzięła na siebie („Przyjmuję”) albo od razu zrobiła.' },
+    wyniki_odrzucone: { nazwa: 'Zwrócone',
+      tekst: 'Stan na dziś: zadania ze śladem zwrotu („Zwróć” kierownika albo Menedżera). Zadanie zwrócone kilka razy liczy się raz, a po zwrocie należy do osoby, która pracuje nad nim teraz. Pod spodem pozycje zadań cyklicznych zwrócone osobno.' },
+    // Decyzja właściciela 10.12 — „Moje wyniki” pracownika (GK Produkcja, GK Magazyn, UR, KJ): kafelek na pierwszym ekranie i porównanie z działem.
+    wyniki_moje: { nazwa: 'Moje zadania w terminie',
+      tekst: 'Twoje „Zadania w terminie” w bieżącym miesiącu — ta sama reguła co w Panelu → Wyniki (zadania z TERMINEM w miesiącu, procent wykonanych do terminu). Dotknij, żeby zobaczyć Moje wyniki: kafelki, listę zadań i średnią działu. Widzisz tylko swoje wyniki.' },
+    wyniki_dzial: { nazwa: 'Średnia działu',
+      tekst: '„Zadania w terminie” całego Twojego działu w wybranym okresie — liczy serwer tą samą regułą co Panel → Wyniki. Sam procent: bez nazwisk i bez wyników innych osób.' },
     plan_przegladow: { nazwa: 'Plan przeglądów',
       tekst: 'Przeglądy z terminem w okresie: zrobione w terminie ÷ rozliczone (zrobione w terminie i po terminie, opóźnione — termin minął, a nie zrobione — i usunięte z planu po terminie). Przeglądy z przyszłym terminem się nie liczą.' },
 
     // Pulpity (właściciel 2026-12-07: „i” przy każdym kafelku, także na Pulpitach). Stan na teraz, bez okresu. Kolor liczby: czerwony = trzeba
     // działać teraz, bursztyn = robota w toku albo zbliża się termin, zwykła = ile czegoś jest (słownik kolorów GK, STYL-GK).
-    pulpit_czeka: { nazwa: 'Do decyzji',
-      tekst: 'Zgłoszenia, narzędzia i BHP, przy których masz przyciski decyzji, oraz zlecenia od Prezesa do wykonania przez Ciebie — te same wiersze co w „Czeka na Ciebie”. Czerwona liczba, gdy któreś jest oznaczone „Pilne”.' },
+    pulpit_czeka: { nazwa: 'Czeka na Ciebie',          // P11 (audyt 10.12): ta sama nazwa co sekcja, do której prowadzi kafelek
+      tekst: 'Zgłoszenia, narzędzia i BHP, przy których masz przyciski decyzji, oraz zadania od Prezesa do wykonania przez Ciebie — te same wiersze co w „Czeka na Ciebie”. Czerwona liczba, gdy któreś jest oznaczone „Pilne”.' },
     pulpit_stoi: { nazwa: 'Stoi linii',
       tekst: 'Linie, na których trwa teraz awaria z priorytetem zatrzymującym linię. Kilka zatrzymanych maszyn na jednej linii liczy się jako jedna linia. Linia przestaje się liczyć, gdy lider potwierdzi, że ruszyła.' },
     pulpit_stoi_maszyny: { nazwa: 'Maszyna stoi',
       tekst: 'Maszyny, na których trwa teraz awaria z priorytetem „Maszyna stoi”. Każda maszyna liczy się raz. Przestaje się liczyć, gdy lider potwierdzi, że ruszyła.' },
     pulpit_awarie: { nazwa: 'Aktywne awarie',
       tekst: 'Awarie, które jeszcze trwają — od zgłoszenia do potwierdzenia przez lidera, że maszyna ruszyła. Odwołane się nie liczą. Czerwona liczba, gdy któraś zatrzymuje linię albo maszynę; inaczej bursztynowa.' },
-    pulpit_obchody: { nazwa: 'Opóźnione checklisty',
-      tekst: 'Karty w sekcji „Aktualna zmiana” (według filtrów Pulpitu), które są czerwone: checklista bieżącej zmiany ma pozycję po terminie (nie zrobioną i nie pominiętą).' },
-    pulpit_zlecenia: { nazwa: 'Zlecenia',
-      tekst: 'Zlecenia w toku (nowe, przyjęte, rozdzielone) i oddane do odbioru — według filtrów Pulpitu (dział, osoba, „tylko spóźnione”). Zlecenie rozdzielone liczy się raz. Dopisek — ile czeka na odbiór.' },
-    pulpit_po_terminie: { nazwa: 'Zlecenia po terminie',
-      tekst: 'Zlecenia z tej samej listy co kafelek „Zlecenia”, których termin już minął, a nie są zrobione. Klik — Zlecenia → W toku (spóźnione na górze).' },
+    pulpit_obchody: { nazwa: 'Opóźnione zadania cykliczne',
+      tekst: 'Karty w sekcji „Aktualna zmiana” (według filtrów Pulpitu), które są czerwone: zadanie cykliczne bieżącej zmiany ma pozycję po terminie (nie zrobioną i nie pominiętą).' },
+    pulpit_zlecenia: { nazwa: 'Zadania',
+      tekst: 'Zadania w toku (nowe, przyjęte, rozdzielone) i oddane do odbioru — według filtrów Pulpitu (dział, osoba, „tylko spóźnione”). Zadanie rozdzielone liczy się raz. Dopisek — ile czeka na odbiór.' },
+    pulpit_po_terminie: { nazwa: 'Zadania po terminie',
+      tekst: 'Zadania z tej samej listy co kafelek „Zadania”, których termin już minął, a nie są zrobione. Klik — Zadania → W toku (spóźnione na górze).' },
     pulpit_bez_raportu: { nazwa: 'Zmiany bez raportu',
       tekst: 'Zakończone zmiany z ostatnich dwóch dób, które lider otworzył, a nie wysłał raportu zmiany. Klik — Raporty.' },
     pulpit_urzadzenia: { nazwa: 'Urządzenia z niewysłanymi zapisami',
       tekst: 'Telefony, które meldują zapisy czekające na wysłanie do serwera (np. osoba się nie loguje). Dopisek — ile zapisów razem. Klik pokazuje, które to urządzenia i czyje zapisy.' },
-    zlecenia_do_wykonania: { nazwa: 'Zlecenia do wykonania',
-      tekst: 'Zlecenia dla Twojego działu, które czekają na zrobienie (nowe albo przyjęte, nie oddane) — ta sama liczba co plakietka przy „Zlecenia”.' },
+    zlecenia_do_wykonania: { nazwa: 'Zadania do wykonania',
+      tekst: 'Zadania dla Twojego działu, które czekają na zrobienie (nowe albo przyjęte, nie oddane) — ta sama liczba co plakietka przy „Zadania”.' },
     ur_awarie_nowe: { nazwa: 'Awarie do przyjęcia',
       tekst: 'Awarie zgłoszone, których nikt z Utrzymania Ruchu jeszcze nie przyjął (status „Zgłoszona”). Trzeba je przyjąć teraz.' },
     ur_awarie: { nazwa: 'Awarie otwarte',
@@ -275,6 +286,14 @@
     </form>`;
   }
 
-  global.HalaMiary = { DEFINICJE, title, przycisk, podlacz, zamknij, zakres, dataPl, dzien, domyslnyZakres, pamiecZakresu, poleZakresu, MAKS_DNI };
+  /* Czas wskaźnika do pokazania (P25, audyt 10.12): „—” bez wartości, „< 1 min”, gdy było, ale krócej niż minuta (MTTR 20 s pokazywał
+     „0 min” i wyglądał jak brak danych), dalej jak wszędzie (Hala.formatCzasu). Dokładnie 0 (np. przestój bez awarii) zostaje „0 min”. */
+  function czas(ms) {
+    if (ms === null || ms === undefined || typeof ms !== 'number' || isNaN(ms)) return '—';
+    if (ms > 0 && ms < 60000) return '< 1 min';
+    return global.Hala.formatCzasu(ms);
+  }
+
+  global.HalaMiary = { DEFINICJE, title, przycisk, podlacz, zamknij, zakres, dataPl, dzien, domyslnyZakres, pamiecZakresu, poleZakresu, MAKS_DNI, czas };
   if (typeof module !== 'undefined' && module.exports) module.exports = global.HalaMiary;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -460,40 +460,15 @@
 
   // ------------------------------------------------------------ menu
 
-  /* „Moje konto” (ikona osoby w nagłówku, STYL-GK §3): wspólne okno z ../wspolne/konto.js — imię i nazwisko, Wygląd, Zmień hasło,
-     dane w tym urządzeniu (z „Ostatnią synchronizacją”), wersja, Wyloguj — jak w UR, KJ, Panelu i GK Trasy. Rzeczy Lidera (linia, zespół,
-     powiadomienia) dorysowują się w środku (dodatki). Okno to <dialog> w warstwie górnej — przed oknem Lidera
-     (Zmień linię, Odrzucone) zamykamy je, inaczej przykryłoby tamto. */
+  /* „Konto i personalizacja” (ikona osoby z podpisem „Konto” w nagłówku, decyzja właściciela 2026-12-10): wspólne okno z ../wspolne/konto.js —
+     imię i nazwisko, Wygląd, Zmień hasło, Wyloguj; nic więcej. Linię zmienia się przyciskiem linii w nagłówku, „Mój zespół” i „Kody QR aplikacji” są
+     w „Więcej”, powiadomienia i dźwięki — w oknie dzwonka (HalaNaglowek.zamontuj → powiadomienia), „Czeka na wysłanie” — w żółtym pasku
+     pod nagłówkiem, Instrukcja i wersja — na dole menu (komputer) i „Więcej” (telefon). */
   $('menu').addEventListener('click', () => {
-    HalaKonto.mojeKonto(hala, {
-      aplikacja: 'lider', komunikat: Lider.komunikat, wyloguj, odrzucone: pokazOdrzucone, instrukcja: 'instrukcja.html',
-      dodatki: el => {
-        // D49: kierownik zakładu prowadzi tu konta swoich ludzi (wspolne/zespol.js). D76: mistrz nie jest przełożonym lidera —
-        // nie ma zespołu (stale.zespoly), więc „Mój zespół” go nie dotyczy (HalaZespol.rolaZespolu).
-        const zespol = HalaZespol.rolaZespolu((hala.pracownik || {}).role, (hala.kontrakt || {}).stale);
-        // Jedna linia (D51): bez „Zmień linię” i bez „przypisz linie” — nie ma czego zmieniać ani przypisywać.
-        const wiele = W.wieleLinii(hala.slowniki) && !Lider.magazyn();      // D92: Magazyn bez linii
-        el.innerHTML = `${wiele ? `<fieldset><legend>Linia</legend>
-            <p class="hala-konto-drobne">${esc(W.nazwaLinii(hala.slowniki, Lider.stan.linia))}</p>
-            <button type="button" data-a="linia">Zmień linię</button></fieldset>` : ''}
-          ${zespol ? `<fieldset><legend>Mój zespół</legend>
-            <p class="hala-konto-drobne">${wiele ? 'Dodaj lidera, przypisz linie albo zresetuj hasło.' : 'Dodaj lidera albo zresetuj hasło.'}</p>
-            <button type="button" data-a="zespol">Mój zespół</button></fieldset>` : ''}
-          <div data-powiadomienia></div>`;
-        const zmienLinie = el.querySelector('[data-a=linia]');
-        if (zmienLinie) zmienLinie.addEventListener('click', () => { el.closest('dialog').close(); wyborLinii(); });
-        if (zespol) el.querySelector('[data-a=zespol]').addEventListener('click', () => {
-          el.closest('dialog').close();
-          HalaZespol.otworz(hala, { komunikat: Lider.komunikat });
-        });
-        /* Jeden przycisk na powiadomienia: zgoda przeglądarki i push przy zamkniętej aplikacji (D28) naraz — wspólna
-           sekcja z Panelem (konto.js → powiadomienia). lokalne: Lider sam pokazuje powiadomienia przy otwartej karcie. */
-        HalaKonto.powiadomienia(el.querySelector('[data-powiadomienia]'), hala, {
-          opis: Lider.magazyn() ? 'Zlecenia i checklisty Magazynu od kierownika.' : 'Przypomnienia z checklisty, alerty jakości i zlecenia od kierownika.',
-          lokalne: true, komunikat: Lider.komunikat });
-      },
-    });
+    HalaKonto.mojeKonto(hala, { aplikacja: 'lider', komunikat: Lider.komunikat, wyloguj });
   });
+  HalaKonto.pasekCzeka(hala, { komunikat: Lider.komunikat, odrzucone: () => pokazOdrzucone() });
+  HalaKonto.stopkaMenu(hala, { aplikacja: 'lider', instrukcja: 'instrukcja.html' });
   // Jedno wylogowanie dla okna menu i dla stopki menu na komputerze (jak „Wyloguj” w GK Trasy).
   async function wyloguj() {
     const k = Lider.stan.kolejka;
@@ -669,6 +644,8 @@
   document.querySelector('.ekrany').addEventListener('click', ev => {
     const a = ev.target.closest('a.wstecz[href="#wiecej"]');
     if (a) { ev.preventDefault(); Lider.pokazEkran('wiecej'); }
+    // Kafelek „Moje zadania w terminie” na ekranie Zmiana (wyniki.js → kafelekMoich) prowadzi do Moich wyników.
+    if (ev.target.closest('a[data-moje-wyniki]')) { ev.preventDefault(); Lider.pokazEkran('wyniki'); }
   });
   const EKRAN_STARTOWY = Lider.stan.ekran;
   window.addEventListener('popstate', ev => {
@@ -707,7 +684,7 @@
     if (!pr.zablokowane) return null;
     if (k.klucz) { Lider.stan.przyjecie.dotkniecia[k.klucz] = (Lider.stan.przyjecie.dotkniecia[k.klucz] || 0) + 1; Lider.narysuj(); }
     const drugi = (Lider.stan.przyjecie.dotkniecia[k.klucz] || 0) >= 2 ? '. Jeśli to nie działa: „Pracuję bez przyjęcia” na ekranie Moja zmiana' : '';
-    return (pr.odrzucone ? `Serwer nie przyjął zleceń: ${pr.odrzucone}. Dotknij „Przyjmuję zlecenia” jeszcze raz` : W.NAJPIERW_PRZYJMIJ) + drugi;
+    return (pr.odrzucone ? `Serwer nie przyjął zadań: ${pr.odrzucone}. Dotknij „Przyjmuję zadania” jeszcze raz` : W.NAJPIERW_PRZYJMIJ) + drugi;
   };
   Lider.pracujBezPrzyjecia = () => {
     const k = Lider.kontekst();
@@ -728,19 +705,17 @@
   };
   Lider.opcjeZlecen = () => Object.assign({ komunikat: t => Lider.komunikat(t, 'ok'), czynnosc: Lider.czynnoscPozycji, najpierwPrzyjmij: Lider.najpierwPrzyjmij, przyjmijChecklisty: Lider.przyjmijChecklisteMagazynu }, Lider.dzialZlecen());
   Lider.ekrany.zlecenia = { rysuj: el => HalaZlecenia.rysuj(el, hala, Lider.opcjeZlecen()) };
-  /* D74 „Więcej” — jak w UR i KJ: rzadziej używane rzeczy Lidera; ustawienia, linia i zespół są w Moim koncie. */
+  /* D74 „Więcej” — jak w UR i KJ: rzadziej używane rzeczy Lidera (od 2026-12-10 także Mój zespół, Kody QR, Instrukcja i wersja). */
   /* K-H10 (wybór właściciela 2026-12-07): wszystkie pozycje z jednakową ramką („Raport zmiany” nie jest już wypełniony jak przycisk
      główny) i małą ikoną z lewej — te same ikony dla tych samych pozycji co w GK Utrzymanie Ruchu i GK Kontrola Jakości
      (Moje zgłoszenia, Moje wyniki, Nie wysłane, Administracja). Ikona wg pozycji (data-a), link do Panelu = Administracja. */
-  const IKONY_WIECEJ = { koniec: 'raporty', rcp: 'konta', moje: 'awaria', wyniki: 'trend', niewyslane: 'poczta' };
+  const IKONY_WIECEJ = { koniec: 'raporty', rcp: 'konta', moje: 'awaria', wyniki: 'trend', niewyslane: 'poczta', zespol: 'osoba' };
   Lider.ekrany.wiecej = {
     rysuj(el) {
       const k = Lider.stan.kolejka || {};
-      // Lista tego, co jest w Moim koncie, tylko z rzeczy, które ta osoba naprawdę tam ma (linia — przy kilku liniach, Mój zespół — kierownik zakładu).
       const mag = Lider.magazyn();       // D92: Magazyn — bez linii i bez Raportu zmiany
-      const wMoimKoncie = [W.wieleLinii(hala.slowniki) && !mag ? 'linia' : '', HalaZespol.rolaZespolu((hala.pracownik || {}).role, (hala.kontrakt || {}).stale) ? 'Mój zespół' : '',
-        'powiadomienia', 'dźwięki', 'wersja', 'wylogowanie'].filter(Boolean);
-      const opisKonta = wMoimKoncie.slice(0, -1).join(', ') + ' i ' + wMoimKoncie[wMoimKoncie.length - 1];
+      // D49: kierownik zakładu prowadzi konta swoich ludzi (wspolne/zespol.js) — od 2026-12-10 tutaj, nie w koncie. D76: mistrz nie ma zespołu.
+      const zespol = HalaZespol.rolaZespolu((hala.pracownik || {}).role, (hala.kontrakt || {}).stale);
       el.innerHTML = `<h1>Więcej</h1>
         <nav class="menu-wiecej">
           ${mag ? '' : '<button type="button" data-a="koniec">Raport zmiany</button>'}
@@ -749,8 +724,13 @@
           <button type="button" data-a="moje">Moje zgłoszenia</button>
           <button type="button" data-a="wyniki">Moje wyniki</button>
           <button type="button" data-a="niewyslane">Nie wysłane${k.odrzucone ? ` (${k.odrzucone})` : ''}</button>
+          ${zespol ? '<button type="button" data-a="zespol">Mój zespół</button>' : ''}
         </nav>
-        <p class="slaby">${esc(opisKonta.charAt(0).toUpperCase() + opisKonta.slice(1))} — w Moim koncie (ikona osoby u góry).</p>`;
+        <div data-stopka></div>`;
+      // 2026-12-10: Kody QR aplikacji, Instrukcja i wersja (dawniej w koncie) — na dole „Więcej”.
+      HalaKonto.stopkaWiecej(el.querySelector('[data-stopka]'), hala, { aplikacja: 'lider', instrukcja: 'instrukcja.html', kody: true });
+      const bz = el.querySelector('[data-a=zespol]');
+      if (bz) bz.addEventListener('click', () => HalaZespol.otworz(hala, { komunikat: Lider.komunikat }));
       for (const p of el.querySelectorAll('.menu-wiecej > *')) p.insertAdjacentHTML('afterbegin', Lider.ik(IKONY_WIECEJ[p.dataset.a] || 'administracja', 20));
       const koniec = el.querySelector('[data-a=koniec]');
       if (koniec) koniec.addEventListener('click', () => Lider.pokazEkran('koniec'));
@@ -781,7 +761,7 @@
     // Zwrócone przez kierownika (klient 0.16.0) to nie nowe zlecenie — mówimy, że wróciło, i z jaką uwagą.
     const tytul = HalaZlecenia.opisPowiadomienia(z, o);
     Lider.komunikat(tytul, 'info', 'zlecenie-' + z.id);
-    Lider.powiadom(o && o.zwrot ? 'Zlecenie wróciło od kierownika' : 'Nowe zlecenie od kierownika', (z.dane || {}).tytul || '', { tag: 'zlecenie-' + z.id, adres: '#zlecenia' });
+    Lider.powiadom(o && o.zwrot ? 'Zadanie wróciło od kierownika' : 'Nowe zadanie od kierownika', (z.dane || {}).tytul || '', { tag: 'zlecenie-' + z.id, adres: '#zlecenia' });
   });
 
   Lider.plakietka = (nazwa, liczba) => {
@@ -893,12 +873,17 @@
     if (fabSkanu) fabSkanu.hidden = !hala.zalogowany();
     // R-5 (2026-12-07): bez paska dźwięku — stan dźwięku mówi dzwonek w nagłówku (HalaNaglowek).
     HalaNaglowek.zamontuj(hala, { zrodla: () => [
-      ...HalaZlecenia.wierszeDla(hala, Lider.dzialZlecen()).map(z => ({ grupa: 'Zlecenia', tytul: `${z.numer} · ${z.tytul}`,
+      ...HalaZlecenia.wierszeDla(hala, Lider.dzialZlecen()).map(z => ({ grupa: 'Zadania', tytul: `${z.numer} · ${z.tytul}`,
         opis: [z.maszyna, z.dlaKogo, z.zlecil].filter(Boolean).join(' · '), znacznik: z.etykieta, szukaj: z.opis,
         otworz: () => { Lider.pokazEkran('zlecenia'); HalaNaglowek.zaznacz(z.id); } })),
       ...Lider.awarieDoSzukania().map(a => ({ grupa: 'Awarie', tytul: `${a.numer} · ${a.maszynaNazwa}`, opis: [a.priorytetNazwa, a.mechanik].filter(Boolean).join(' · '),
         znacznik: a.etykieta, szukaj: a.opis, otworz: () => Lider.pokazEkran('awarie') })),
-    ] });
+    ],
+    // 2026-12-10: dzwonek „Powiadomienia” — lista i ustawienia (dawniej w oknie konta). lokalne: Lider sam pokazuje powiadomienia przy otwartej karcie.
+    powiadomienia: {
+      opis: Lider.magazyn() ? 'Zadania (także cykliczne) Magazynu od kierownika.' : 'Przypomnienia z zadań cyklicznych, alerty jakości i zadania od kierownika.',
+      lokalne: true, komunikat: Lider.komunikat, idz: w => otworzZAdresu('#' + (w.adres || 'zlecenia')),
+    } });
     setTimeout(rysujPasek, LASKA_MS + 500);   // po okresie łaski pasek mówi prawdę
     // Nowa wersja: odświeża sama, ale nie przy otwartym oknie (formularz, okno awarii) — aktualizacja.js.
     HalaAktualizacja.pilnuj({ komunikat: Lider.komunikat, zajety: () => Lider.oknoOtwarte() });

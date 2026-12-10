@@ -55,7 +55,7 @@
     if (jest) { const l = el.querySelector('.lista-urlopow'); const h = wiersze(lista, klasa); if (l.innerHTML !== h) l.innerHTML = h; return; }
     const dzis = H.dzienZakladu(hala.teraz());
     el.innerHTML = `${o.tytul ? `<h1>${esc(o.tytul)}</h1>` : ''}<section class="urlopy hala-urlopy">
-      <p class="slaby opis-widoku">W czasie urlopu serwer nie zleca osobie zapisanych zleceń, jej zlecenia widzi cały dział,
+      <p class="slaby opis-widoku">W czasie urlopu serwer nie zleca osobie zapisanych zadań, jej zadania widzi cały dział,
         a statystyki osoby pomijają te dni.${H.dzialyKierownika(hala.pracownik && hala.pracownik.role, dzialy) !== null ? ' Wpisujesz urlopy osób ze swojego działu; pozostałym wpisuje je Kierownik.' : ''}</p>
       <form id="formularz-urlopu" class="urlop-formularz" autocomplete="off" novalidate>
         <label>Osoba<select name="osoba" required><option value="">— wybierz —</option>${osoby.map(p => `<option value="${esc(p.id)}">${esc(p.nazwa)}</option>`).join('')}</select></label>
@@ -85,7 +85,7 @@
       const b = ev.target.closest('[data-akcja="usun"]');
       if (!b) return;
       const kod = b.closest('[data-kod]').dataset.kod;
-      if (o.potwierdz && !(await o.potwierdz('Usunąć urlop?', 'Zlecenia tej osoby wrócą od razu.', 'Usuń'))) return;
+      if (o.potwierdz && !(await o.potwierdz('Usunąć urlop?', 'Zadania tej osoby wrócą od razu.', 'Usuń'))) return;
       try {
         await hala.zapisz('slownik.usuniety', `urlopy/${kod}`, { slownik: 'urlopy', klucz: kod });
         if (o.komunikat) o.komunikat('Usunięto', 'ok');

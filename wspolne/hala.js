@@ -1054,7 +1054,7 @@
         if (x.status === 'anulowana' && d.powod_anulowania) czesci.push(d.powod_anulowania);
       } else {
         if (x.status === 'odrzucone' && d.powod_odrzucenia) czesci.push(d.powod_odrzucenia);
-        if (x.status === 'przyjete') czesci.push(d.zlecenie ? 'zrobiono z tego zlecenie' : (d.uwagi_przyjecia || ''));
+        if (x.status === 'przyjete') czesci.push(d.zlecenie ? 'zrobiono z tego zadanie' : (d.uwagi_przyjecia || ''));
       }
       const wiersz = { rodzaj, id: x.id, numer: x.numer || '', status: slowo, statusKod: x.status, klasa, aktywny: !!x.aktywny,
                        tytul: rodzaj === 'awaria' ? `Awaria${m ? ' — ' + m : ''}` : (d.tytul || 'Nieprawidłowość'), maszyna: d.maszyna || '',
@@ -1897,9 +1897,17 @@
     h.mojeZgloszenia = async dni => (await api('GET', `/api/v1/ja/zgloszenia${dni ? `?dni=${encodeURIComponent(dni)}` : ''}`)).zgloszenia || [];
     /* D98: „Moje wyniki” — zlecenia tej osoby od `od` (ISO) z serwera: {zlecenia, ucieto, razem, pokazano}. Serwer oddaje wyłącznie
        zlecenia, nad którymi pracowała zalogowana osoba, i tylko pola potrzebne do liczenia (HalaWyniki). Tylko z siecią. */
-    h.mojeZlecenia = od => api('GET', `/api/v1/ja/zlecenia?od=${encodeURIComponent(od)}`);
+    h.mojeZlecenia = (od, opcje) => api('GET', `/api/v1/ja/zlecenia?od=${encodeURIComponent(od)}${opcje && opcje.tytuly ? '&tytuly=1' : ''}`);
+    /* Decyzja właściciela 10.12: „Moje wyniki” — sam procent „Zadania w terminie” działów zalogowanej osoby za [od, do) (ISO), liczony na
+       serwerze (bez nazwisk; cudzych zadań pracownik nie dostaje): {dzialy: [{kod, nazwa, proc}]}. Starszy serwer — 404. Tylko z siecią. */
+    h.wynikiDzialu = (od, do_) => api('GET', `/api/v1/ja/wyniki-dzialu?od=${encodeURIComponent(od)}&do=${encodeURIComponent(do_)}`);
     /* D57: aplikacje osoby z adresami do kodów QR (Moje konto → 📱 Aplikacje na telefon). */
     h.aplikacje = () => api('GET', '/api/v1/aplikacje');
+    /* Konto i personalizacja (2026-12-10): wygląd Panelu na komputerze zapisany na koncie zalogowanej osoby — {tlo, akcent, tekst}
+       albo null (konto jeszcze nic nie zapisało). Serwer zawsze bierze konto z sesji, więc cudzego wyglądu nie da się ruszyć. */
+    h.wygladKonta = async () => (await api('GET', '/api/v1/konto/wyglad')).wyglad || null;
+    h.zapiszWygladKonta = async w => (await api('PUT', '/api/v1/konto/wyglad',
+      { motyw: w && w.motyw, tryb: w && w.tryb, tekst: w && w.tekst })).wyglad;
     /* Trasy administracji huba (/api/v1/admin/…: pracownicy, odblokowanie konta) — ekran administracji w Panelu.
        Uprawnienie sprawdza hub (tylko rola admin); tu pilnujemy tylko, żeby metoda nie była furtką do innych tras. */
     h.admin = (metoda, sciezka, cialo) => {
@@ -1919,7 +1927,9 @@
     /* Zestawienie CSV z huba (GET /api/v1/eksport/<rodzaj>.csv?od=&do=) jako plik w urządzeniu. Plik idzie z tokenem
        w nagłówku (nie w adresie — adres zostaje w historii i dziennikach), więc fetch → blob → link „download”.
        Tylko z siecią: bez niej rzuca błąd jak każde zapytanie (aplikacja mówi „potrzebne połączenie z hubem”). */
-    h.pobierz = async (sciezka, nazwaPliku) => {
+    /* opcje.tylkoDane (2026-12-10, decyzja 4): bez zapisu pliku — oddaje { nazwa, tekst }, z którego Panel robi Excel, PDF albo Word
+       (GKPliki); ten sam adres, ten sam token w nagłówku i te same błędy co zwykłe pobranie CSV. */
+    h.pobierz = async (sciezka, nazwaPliku, opcje) => {
       if (typeof sciezka !== 'string' || !sciezka.startsWith('/api/v1/eksport/') || /\/\.\.?(\/|$|\?)|\/\//.test(sciezka))
         throw new Error('hala.pobierz: tylko zestawienia /api/v1/eksport/…');
       const nag = { 'X-Hala-Urzadzenie': urzadzenie() };
@@ -1944,6 +1954,7 @@
       const plik = await r.blob();
       const z = /filename="([^"]+)"/.exec(r.headers && r.headers.get ? r.headers.get('Content-Disposition') || '' : '');
       const nazwa = nazwaPliku || (z && z[1]) || 'gk-zestawienie.csv';
+      if (opcje && opcje.tylkoDane) return { nazwa, tekst: await plik.text(), rozmiar: plik.size };
       if (typeof document !== 'undefined' && document.createElement && typeof URL !== 'undefined' && URL.createObjectURL) {
         const adres = URL.createObjectURL(plik);
         const a = document.createElement('a');

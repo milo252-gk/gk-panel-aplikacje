@@ -17,8 +17,8 @@
   // razie przepuszcza też liderów UR i kierowników KJ — tylko z ostrzeżeniem w dzienniku (starsze telefony); aplikacje ich już nie pytają.
   const RODZAJE = {
     awarie: { nazwa: 'Awarie', role: ['kierownik'] },
-    zlecenia: { nazwa: 'Zlecenia', role: ['kierownik'] },
-    zmiany: { nazwa: 'Zmiany i checklisty', role: ['kierownik'] },
+    zlecenia: { nazwa: 'Zadania', role: ['kierownik'] },
+    zmiany: { nazwa: 'Zmiany i zadania cykliczne', role: ['kierownik'] },
     proby: { nazwa: 'Próby KJ', role: ['kierownik'] },
     partie: { nazwa: 'Partie brakowe', role: ['kierownik'] },
     bhp: { nazwa: 'Zgłoszenia BHP', role: ['kierownik'] },      // D59 — hub miał ten rodzaj, pasek „Do Excela” go nie pokazywał
@@ -81,7 +81,11 @@
           : `<span>${esc(RODZAJE[moje[0]].nazwa)}</span>`}
         <label>od <input type="date" name="od" value="${esc(s.od)}"></label>
         <label>do <input type="date" name="do" value="${esc(s.do)}"></label>
-        <button type="submit" class="glowny">${global.GKIkony ? `<span class="ik">${global.GKIkony.html('pobierz', 16)}</span>` : ''}Pobierz CSV</button>
+        ${global.GKPliki
+          // Właściciel 2026-12-10 (decyzja 4): jedno menu „Pobierz ▾” — Excel, PDF, Word i dotychczasowy CSV (ten sam plik co „Pobierz CSV”).
+          // Excel/PDF/Word robi przeglądarka z tego samego CSV z serwera (hala.pobierz … tylkoDane) — dane i uprawnienia te same.
+          ? global.GKPliki.menu({ grupy: [{ co: 'zestawienie', formaty: ['xlsx', 'pdf', 'docx', 'csv'] }] })
+          : `<button type="submit" class="glowny">${global.GKIkony ? `<span class="ik">${global.GKIkony.html('pobierz', 16)}</span>` : ''}Pobierz CSV</button>`}
         <span class="hala-eksport-uwaga">${hala.polaczenie && hala.polaczenie.online === false ? 'Brak sieci — pobieranie wymaga połączenia z serwerem.' : 'Wymaga połączenia z serwerem.'}</span>
       </form>`;
     const f = el.querySelector('form');
@@ -91,25 +95,41 @@
       if (pole === 'od' || pole === 'do') wpisane[pole] = true;      // od teraz ta data nie idzie za „dziś”
       stan.set(klucz, { rodzaj: f.rodzaj ? f.rodzaj.value : moje[0], od: f.od.value, do: f.do.value, wpisane });
     });
-    f.addEventListener('submit', async ev => {
-      ev.preventDefault();
+    const powiedz = (t, r) => (o.komunikat ? o.komunikat(t, r) : null);
+    /* format: 'csv' (plik z serwera bez zmian) albo 'xlsx' / 'pdf' / 'docx' (GKPliki z tego samego CSV). */
+    async function pobierzFormat(format) {
       const w = stan.get(klucz);
       const a = adres(w.rodzaj, w.od, w.do);
-      const powiedz = (t, r) => (o.komunikat ? o.komunikat(t, r) : null);
       if (a.blad) { powiedz(a.blad, 'blad'); return; }
-      const b = f.querySelector('button');
-      b.disabled = true;
+      let r;
       try {
-        await hala.pobierz(a.sciezka, a.plik);
-        powiedz(`Pobrano: ${a.plik}`, 'ok');
-      } catch (e) {
-        powiedz(tekstBledu(e), 'blad');
-      } finally {
-        b.disabled = false;
-      }
+        if (format === 'csv') { await hala.pobierz(a.sciezka, a.plik); powiedz(`Pobrano: ${a.plik}`, 'ok'); return; }
+        r = await hala.pobierz(a.sciezka, a.plik, { tylkoDane: true });
+      } catch (e) { powiedz(tekstBledu(e), 'blad'); return; }
+      try {
+        const z = await global.GKPliki.zapisz(format, dokument(w.rodzaj, w.od, w.do, r.tekst), a.plik.replace(/\.csv$/, ''));
+        if (!z.druk) powiedz(`Pobrano: ${z.nazwa}`, 'ok');
+      } catch (e) { powiedz((e && e.message) || 'Nie udało się zapisać pliku.', 'blad'); }
+    }
+    f.addEventListener('submit', async ev => {
+      ev.preventDefault();
+      const b = f.querySelector('button[type="submit"]');
+      if (b) b.disabled = true;
+      try { await pobierzFormat('csv'); } finally { if (b) b.disabled = false; }
     });
+    if (global.GKPliki) global.GKPliki.podepnij(el, x => pobierzFormat(x.format));
   }
 
-  global.HalaEksport = { RODZAJE, dlaRol, okres, wybor, adres, rysuj, tekstBledu };
+  /* Dokument (GKPliki) z CSV zestawienia: tytuł „Awarie — 01.12.2026–10.12.2026”, jedna tabela z typami kolumn zgadniętymi z wartości
+     (liczby, daty). Czysta funkcja — testy: wspolne/testy/pliki-testy.js. */
+  function dokument(rodzaj, od, do_, tekstCsv, kiedy) {
+    const P = global.GKPliki;
+    const nazwa = (RODZAJE[rodzaj] || { nazwa: rodzaj }).nazwa;
+    const t = P.tabelaZCsv(tekstCsv, { nazwa });
+    t.pusto = 'Brak pozycji w tym okresie.';
+    return { tytul: `${nazwa} — ${P.dataPl(od)}–${P.dataPl(do_)}`, podtytul: P.podpis('Panel Zarządczy GK', kiedy), bloki: [t] };
+  }
+
+  global.HalaEksport = { RODZAJE, dlaRol, okres, wybor, adres, rysuj, tekstBledu, dokument };
   if (typeof module !== 'undefined' && module.exports) module.exports = global.HalaEksport;
 })(typeof window !== 'undefined' ? window : globalThis);

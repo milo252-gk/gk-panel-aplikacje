@@ -149,7 +149,7 @@
         polecenie('potwierdz', async () => {
           const w = await api('POST', 'potwierdz', { zmiana: S.stan.zmiana, notatka: S.notatka });
           if (w.ostrzezenie) L.komunikat(w.ostrzezenie, 'blad');
-          else L.komunikat(w.pozycje ? 'Zmiana potwierdzona — pozycja checklisty odhaczona.' : 'Zmiana potwierdzona.', 'ok');
+          else L.komunikat(w.pozycje ? 'Zmiana potwierdzona — pozycja zadania cyklicznego odhaczona.' : 'Zmiana potwierdzona.', 'ok');
         });
       }
     });

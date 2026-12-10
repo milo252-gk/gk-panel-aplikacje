@@ -12,7 +12,8 @@
    - Maszyny (bez linii i stanowisk — 2026-10-12): słownik przez zdarzenia slownik.zapisany / slownik.usuniety.
      „🖨 Drukuj etykiety” drukuje naklejki QR (dawny chip „Etykiety QR” — te same opcje i ten sam druk).
    Nazwy chipów od 2026-11-10 (właściciel: jedna nazwa „Ustawienia” w całej rodzinie); kody części w kodzie bez zmian:
-   - „Progi i godziny” (kod 'ustawienia'): progi alarmów i sieć zakładu (hub sprawdza zakresy przy zapisie), godziny zmian.
+   - „Progi alarmów” (kod 'ustawienia'): progi alarmów i sieć zakładu (hub sprawdza zakresy przy zapisie). Godziny zmian od P21
+     (audyt 10.12) — w „Plan zmian” (dodajGodzinyZmian).
    - „Plan zmian” (kod 'plan', D95; Menedżer i Kierownik zakładu): siatka dzień × zmiana, własne godziny zmiany w dniu, dni inne niż
      zwykle (daty), podgląd „co się zmieni” w zleceniach stałych. Zapis: słownik plan_zmian.
    - „Ustawienia” (kod 'serwis', dawny Serwis) — dwie zwijane części, nad nimi niezwinięty alarm „Sieć zakładu”, pod nimi formularze
@@ -101,6 +102,7 @@
     if (czesc === 'serwis' && nowa !== 'serwis') nowyKlucz = null;   // klucz programu znika z ekranu
     czesc = nowa;
     naLiscie = false;   // K-P11: wejście w część (z listy, chipem, „Pokaż” przy alarmie, z powiadomienia) — telefon pokazuje część, nie listę
+    if (P.zapamietajEkran) P.zapamietajEkran();     // P29
     const el = $('admin-tresc');
     el.innerHTML = ''; delete el.dataset.odcisk;
     // Wejście w Serwis — od razu świeży stan tunelu i nowa próba Połączeń GK.
@@ -192,6 +194,7 @@
   $('admin-wstecz').addEventListener('click', () => {
     const skad = czesc;
     naLiscie = true; rysuj(); naGore();
+    if (P.zapamietajEkran) P.zapamietajEkran();     // P29
     const b = $('admin-wybor').querySelector(`[data-czesc="${skad}"]`);
     if (b) b.focus({ preventScroll: true });
   });
@@ -200,7 +203,7 @@
 
   /* 1.44.0: Prezes ma tu same drzwi (Wskaźniki, Wyniki, Raporty, RCP) — chipy u góry otwierają ekrany, a treść to te same przyciski
      w kolumnie (większe pola dotyku na telefonie). Nic nie jest wczytywane z /api/v1/admin (Prezes tam nie ma dostępu). */
-  const NAZWY_DRZWI = { wskazniki: ['wskazniki', 'Wskaźniki'], wyniki: ['trend', 'Wyniki'], raporty: ['raporty', 'Raporty'], rcp: ['zegar', 'RCP — godziny pracy'] };
+  const NAZWY_DRZWI = { wyniki: ['wskazniki', 'Wyniki'], raporty: ['raporty', 'Raporty'], rcp: ['zegar', 'RCP — godziny pracy'] };
   function rysujDrzwi(el, dostepne) {
     const kody = dostepne.filter(c => NAZWY_DRZWI[c]);
     const odcisk = kody.join();
@@ -249,6 +252,9 @@
       if (filtrLogowan.wynik) q.set('wynik', filtrLogowan.wynik);
       if (filtrLogowan.zrodlo) q.set('zrodlo', filtrLogowan.zrodlo);
       dziennikLogowan = await hala.admin('GET', `/api/v1/admin/logowania?${q}`); bladLogowan = '';
+      // P19 (audyt 10.12): PIN-ów nie ma od 26.11 — „zły PIN” w filtrze tylko, gdy taki wpis jest w dzienniku (lista bez filtra wyniku).
+      const zp = document.querySelector('#logowania-wynik option[value="zly_pin"]');
+      if (zp && !filtrLogowan.wynik) zp.hidden = !W.maWynikLogowania(dziennikLogowan, 'zly_pin');
     } catch (e) { bladLogowan = P.komunikatBledu(e); }
     finally { wczytujeLogowania = false; rysujListeLogowan(); }
   }
@@ -428,7 +434,7 @@
     if (!u.haslo) fp.haslo.value = '';
     $('osoba-reset').hidden = ekran || !u.resetHasla;
     $('osoba-o-hasle').textContent = ekran ? 'Konto ekranu (monitor w biurze) ma jedno hasło — wpisuje je Menedżer tutaj.'
-      : edytowany ? 'Hasło zmienia sama osoba (Moje konto). Zapomniane — „Resetuj hasło” niżej albo na liście.'
+      : edytowany ? 'Hasło zmienia sama osoba (Konto → Zmień hasło). Zapomniane — „Resetuj hasło” niżej albo na liście.'
         : u.haslo ? 'Puste hasło startowe = haslo123. Przy pierwszym logowaniu osoba ustawi własne hasło (raz na 16 godzin na urządzeniu).'
           : 'Hasło startowe: haslo123. Przy pierwszym logowaniu osoba ustawi własne hasło (raz na 16 godzin na urządzeniu).';
   }
@@ -489,7 +495,7 @@
     const ostrz = W.ostrzezenieAutora(hala.slowniki, o, Object.assign({}, o, { aktywny: false }),
                                       ((hala.kontrakt.zdarzenia['zlecenie.utworzone'] || {}).role) || []);
     $('usun-osobe-tresc').textContent = `${o.nazwa} zniknie z list, logowania i programów Panel Zarządczy SP i GK Flota. Historia `
-      + `(awarie, zlecenia, raporty) zostaje z dopiskiem „(usunięty)”. Tego nie da się cofnąć — tę samą osobę można później `
+      + `(awarie, zadania, raporty) zostaje z dopiskiem „(usunięty)”. Tego nie da się cofnąć — tę samą osobę można później `
       + `założyć od nowa.${ostrz ? ' ' + ostrz : ''}`;
     fu.reset();
     fu.querySelector('.blad').hidden = true;
@@ -539,7 +545,7 @@
           w.dane.aktywny === false ? 'Wyłącz' : 'Odbierz'))) return;
     // Etap 3: osoba zleca zlecenia stałe — po wyłączeniu (albo bez roli kierownika) hub przestanie je zlecać.
     const ostrz = W.ostrzezenieAutora(hala.slowniki, edytowany, w.dane, ((hala.kontrakt.zdarzenia['zlecenie.utworzone'] || {}).role) || []);
-    if (ostrz && !(await P.potwierdz('Zapisane zlecenia tej osoby', ostrz, 'Zapisz mimo to'))) return;
+    if (ostrz && !(await P.potwierdz('Zapisane zadania tej osoby', ostrz, 'Zapisz mimo to'))) return;
     try {
       await hala.admin('POST', '/api/v1/admin/pracownik', w.dane);
       $('okno-osoby').close();
@@ -572,7 +578,7 @@
         <div id="etykiety-opcje" hidden></div>
         <section class="admin-linia" id="lista-maszyn"></section>
         <p class="slaby">Kod jest zapisany w kodzie QR na etykiecie — po wydrukowaniu etykiet go nie zmieniaj, bo skan przestanie działać.
-          Wózki widłowe i inne urządzenia UR serwisuje jak maszyny (przeglądy, zlecenia, awarie), ale nie ma ich na liniach w GK Produkcja.</p>`;
+          Wózki widłowe i inne urządzenia UR serwisuje jak maszyny (przeglądy, zadania, awarie), ale nie ma ich na liniach w GK Produkcja.</p>`;
     }
     const nowy = el.querySelector('[data-akcja="nowa-maszyna"]');
     if (nowy) nowy.textContent = NOWE_URZADZENIE[rodzajMaszyn] || NOWE_URZADZENIE.maszyna;
@@ -664,7 +670,7 @@
      ich nie zmienia, a od D43 o logowaniu i tak decyduje hasło raz na 16 godzin na urządzeniu. Hub trzyma swoje wartości
      (zapisane albo domyślne 14 h / 90 dni) — formularz ich nie wysyła, więc niczego nie nadpisze. */
   const USTAWIENIA = [
-    ['prog_zolty_min', 'Kafelek żółknie tyle minut przed terminem pozycji checklisty', 30],
+    ['prog_zolty_min', 'Kafelek żółknie tyle minut przed terminem pozycji zadania cyklicznego', 30],
     ['alarm_potwierdzenia_min', 'Alarm, gdy lider nie potwierdza naprawy dłużej niż (min)', 30],
     // P3 z tabeli „Domyślne” w DECYZJE — wskazane jako ustawienie, a pola w Panelu nie było (audyt 2026-10-16).
     ['prog_brakow_proc', 'Podpowiedź partii brakowej od tylu % braków w próbie', 5],
@@ -688,9 +694,33 @@
             (192.168…, 10…) liczą się zawsze. Najprościej: Ustawienia → „Wpisz mój adres”.</p></details>
         <p class="blad" role="alert" hidden></p>
         <div class="przyciski"><button class="glowny" type="submit">Zapisz progi</button></div>
-      </form>
+      </form>`;
+    if (lista === null) wczytajPracownikow();      // twoj_adres przychodzi z listą pracowników
+    $('formularz-ustawien').addEventListener('submit', async ev => {
+      ev.preventDefault();
+      const f = ev.target, blad = f.querySelector('p[role=alert]');
+      const u2 = (hala.slowniki && hala.slowniki.ustawienia) || {};
+      // Etap 3: puste pole albo liczba spoza zakresu huba — błąd przy polu (wcześniej Number('') = 0 szło do huba).
+      const w = W.ustawieniaZFormularza(Object.assign({ siec_zakladu: f.siec_zakladu.value },
+        Object.fromEntries(USTAWIENIA.map(([k]) => [k, f[k].value]))), u2);
+      for (const el of f.querySelectorAll('[data-blad]')) { el.hidden = !w.bledy[el.dataset.blad]; el.textContent = w.bledy[el.dataset.blad] || ''; }
+      if (Object.keys(w.bledy).length) { blad.hidden = false; blad.className = 'blad'; blad.textContent = 'Popraw pola zaznaczone na czerwono.'; return; }
+      try {
+        blad.hidden = false; blad.className = 'slaby'; blad.textContent = 'Zapisuję…';
+        // „Zapisane.” dopiero, gdy hub przyjął (Panel.zapiszWHubie) — hub sprawdza zakresy i format sieci zakładu.
+        const wynik = W.wynikZapisu(await P.zapiszWHubie(w.zmiany.map(([k, v]) =>
+          ['slownik.zapisany', `ustawienia/${k}`, { slownik: 'ustawienia', klucz: k, wartosc: { wartosc: v } }])));
+        blad.className = wynik.klasa; blad.textContent = wynik.tekst;
+      } catch (e) { blad.hidden = false; blad.className = 'blad'; blad.textContent = P.komunikatBledu(e); }
+    });
+  }
+
+  /* P21 (audyt 10.12, decyzja właściciela): godziny zmian zakładu i Magazynu stoją w „Plan zmian” (dawniej w „Progi i godziny”, a dni
+     pracy i „Inne godziny” — tu). Tylko Menedżer (kontrakt: slowniki.zmiany/zmiany_magazyn.zapis = admin); id formularzy i pól bez zmian. */
+  function dodajGodzinyZmian(el) {
+    el.insertAdjacentHTML('beforeend', `
       <form id="formularz-zmian" class="admin-ustawienia">
-        <h3>Godziny zmian</h3>
+        <h3>Godziny zmian zakładu</h3>
         <p class="slaby">Obchody, raporty i „ta zmiana” w Panelu liczą się od tych godzin; nocna kończy się następnego dnia (np. 22:00–06:00).</p>
         <div class="naglowek-zmian" aria-hidden="true"><span>Nr</span><span>Nazwa</span><span>Od</span><span>Do</span><span></span></div>
         <div id="wiersze-zmian"></div>
@@ -700,16 +730,16 @@
       </form>
       <form id="formularz-zmian-mag" class="admin-ustawienia">
         <h3>Godziny zmian Magazynu</h3>
-        <p class="slaby">Magazyn pracuje we własnych godzinach; reszta zakładu wg „Godziny zmian” wyżej.</p>
+        <p class="slaby">Magazyn pracuje we własnych godzinach; reszta zakładu wg „Godziny zmian zakładu” wyżej.</p>
         <details class="wiecej-opcji jak-dziala"><summary>Jak to działa</summary>
-          <p class="slaby">Domyślnie 07:00–15:00, 15:00–22:00, 22:00–06:00. Zlecenia stałe i checklisty Magazynu, ich termin, przepadanie i odbiór liczą się
-            od tych godzin. Numery zmian (I, II, III) są te same co w zakładzie. „Wróć do zmian zakładu” usuwa własne godziny Magazynu.</p></details>
+          <p class="slaby">Domyślnie 07:00–15:00, 15:00–22:00, 22:00–06:00. Zadania powtarzające się i cykliczne Magazynu, ich termin, przepadanie i odbiór liczą się
+            od tych godzin. Numery zmian (I, II, III) są te same co w zakładzie. „Usuń godziny Magazynu” wraca do godzin zakładu.</p></details>
         <div class="naglowek-zmian" aria-hidden="true"><span>Nr</span><span>Nazwa</span><span>Od</span><span>Do</span><span></span></div>
         <div id="wiersze-zmian-mag"></div>
         <p class="blad" role="alert" hidden></p>
-        <div class="przyciski"><button type="button" id="zmiany-mag-zaklad">Wróć do zmian zakładu</button>
+        <div class="przyciski"><button type="button" id="zmiany-mag-zaklad">Usuń godziny Magazynu (licz jak zakład)</button>
           <button class="glowny" type="submit">Zapisz godziny Magazynu</button></div>
-      </form>`;
+      </form>`);
     const wierszZmiany = (nr, z) => `<div class="wiersz-zmiany"><input name="nr" value="${esc(nr)}" aria-label="Numer zmiany" maxlength="4">
       <input name="nazwa" value="${esc((z && z.nazwa) || '')}" placeholder="Nazwa" aria-label="Nazwa zmiany">
       <input name="od" value="${esc((z && z.od) || '')}" placeholder="06:00" aria-label="Od">
@@ -728,8 +758,8 @@
       if (wynik.bledy.length) { blad.hidden = false; blad.className = 'blad'; blad.textContent = wynik.bledy.join(' '); return; }
       // Etap 3: numer zmiany, który znika, a jest w szablonach checklist albo zleceniach stałych — tam przestanie pasować.
       const uzycia = W.uzyciaZmian(hala.slowniki, wynik.zmiany.map(z => z.nr));
-      if (uzycia.length && !(await P.potwierdz('Zmienić numery zmian?', `${uzycia.join(' ')} Po zapisie popraw je w Checklistach `
-        + 'i w Zleceniach → Zapisane — inaczej przestaną działać.', 'Zapisz mimo to'))) return;
+      if (uzycia.length && !(await P.potwierdz('Zmienić numery zmian?', `${uzycia.join(' ')} Po zapisie popraw je w zadaniach cyklicznych `
+        + 'i w Zadaniach → Zapisane — inaczej przestaną działać.', 'Zapisz mimo to'))) return;
       try {
         const obecne = (hala.slowniki && hala.slowniki.zmiany) || {};
         const zapisy = wynik.zmiany.filter(z => JSON.stringify(obecne[z.nr]) !== JSON.stringify(z.wartosc))
@@ -767,28 +797,11 @@
       const blad = $('formularz-zmian-mag').querySelector('p[role=alert]');
       const obecne = Object.keys((hala.slowniki && hala.slowniki.zmiany_magazyn) || {});
       if (!obecne.length) { blad.hidden = false; blad.className = 'slaby'; blad.textContent = 'Magazyn już pracuje wg zmian zakładu.'; return; }
-      if (!(await P.potwierdz('Wrócić do zmian zakładu?', 'Magazyn przestanie mieć własne godziny — nowe zlecenia i checklisty Magazynu będą liczone wg zmian zakładu (6–14, 14–22, 22–6). Istniejące zlecenia zostają bez zmian.', 'Wróć do zmian zakładu'))) return;
+      // P22 (audyt 10.12): godziny zakładu ze słownika, nie wpisane na sztywno (po zmianie godzin zakładu okno mówiło nieprawdę).
+      if (!(await P.potwierdz('Usunąć godziny Magazynu?', `Magazyn przestanie mieć własne godziny — nowe zadania (także cykliczne) Magazynu będą liczone wg zmian zakładu (${W.godzinyZmianOpis(zm)}). Istniejące zadania zostają bez zmian.`, 'Usuń godziny Magazynu'))) return;
       try {
         const w = W.wynikZapisu(await P.zapiszWHubie(obecne.map(nr => ['slownik.usuniety', `zmiany_magazyn/${nr}`, { slownik: 'zmiany_magazyn', klucz: nr }])));
         blad.hidden = false; blad.className = w.klasa; blad.textContent = w.tekst;
-      } catch (e) { blad.hidden = false; blad.className = 'blad'; blad.textContent = P.komunikatBledu(e); }
-    });
-    if (lista === null) wczytajPracownikow();      // twoj_adres przychodzi z listą pracowników
-    $('formularz-ustawien').addEventListener('submit', async ev => {
-      ev.preventDefault();
-      const f = ev.target, blad = f.querySelector('p[role=alert]');
-      const u2 = (hala.slowniki && hala.slowniki.ustawienia) || {};
-      // Etap 3: puste pole albo liczba spoza zakresu huba — błąd przy polu (wcześniej Number('') = 0 szło do huba).
-      const w = W.ustawieniaZFormularza(Object.assign({ siec_zakladu: f.siec_zakladu.value },
-        Object.fromEntries(USTAWIENIA.map(([k]) => [k, f[k].value]))), u2);
-      for (const el of f.querySelectorAll('[data-blad]')) { el.hidden = !w.bledy[el.dataset.blad]; el.textContent = w.bledy[el.dataset.blad] || ''; }
-      if (Object.keys(w.bledy).length) { blad.hidden = false; blad.className = 'blad'; blad.textContent = 'Popraw pola zaznaczone na czerwono.'; return; }
-      try {
-        blad.hidden = false; blad.className = 'slaby'; blad.textContent = 'Zapisuję…';
-        // „Zapisane.” dopiero, gdy hub przyjął (Panel.zapiszWHubie) — hub sprawdza zakresy i format sieci zakładu.
-        const wynik = W.wynikZapisu(await P.zapiszWHubie(w.zmiany.map(([k, v]) =>
-          ['slownik.zapisany', `ustawienia/${k}`, { slownik: 'ustawienia', klucz: k, wartosc: { wartosc: v } }])));
-        blad.className = wynik.klasa; blad.textContent = wynik.tekst;
       } catch (e) { blad.hidden = false; blad.className = 'blad'; blad.textContent = P.komunikatBledu(e); }
     });
   }
@@ -805,6 +818,10 @@
      (Pn | I | II | III), godziny pod nim. Pola i zapis bez zmian: blok dnia .plan-dzien[data-dzien], pole wyboru i godziny z data-nr. */
   function rysujPlan(el) {
     const zmiany = (hala.slowniki && hala.slowniki.zmiany) || {};
+    // P21: tu stoją też formularze godzin zmian — nie przerysowujemy (i nie kasujemy wpisywanego), dopóki słowniki są te same.
+    const odcisk = 'plan:' + JSON.stringify([zmiany, (hala.slowniki || {}).plan_zmian || {}, (hala.slowniki || {}).zmiany_magazyn || {}, jestAdmin()]);
+    if (el.dataset.odcisk === odcisk && el.querySelector('#formularz-planu')) return;
+    el.dataset.odcisk = odcisk;
     const nry = Object.keys(zmiany);
     const obecny = (hala.slowniki && hala.slowniki.plan_zmian) || {};
     const stan0 = W.planDoFormularza(obecny, zmiany);
@@ -833,8 +850,8 @@
         <p class="slaby">Zaznacz zmiany, które pracują w dany dzień — dzień bez zaznaczenia oznacza, że zakład nie pracuje.</p>
         <details class="wiecej-opcji jak-dziala"><summary>Jak to działa</summary>
           <p class="slaby">Zapis ustawia wszystkie siedem dni. Zmiana należy do dnia, w którym się
-            zaczyna: nocna z piątku trwa w sobotę do 6:00. Inne godziny zmiany w danym dniu wpiszesz po „Inne godziny” przy dniu (puste = godziny z „Progi i godziny”).</p>
-          <p class="slaby">Plan nie blokuje pracy: zapisy poza planem dalej działają, tylko są oznaczone „Poza planem zakładu”. Zapisane zlecenia i checklisty
+            zaczyna: nocna z piątku trwa w sobotę do 6:00. Inne godziny zmiany w danym dniu wpiszesz po „Inne godziny” przy dniu (puste = godziny z „Godziny zmian zakładu” niżej).</p>
+          <p class="slaby">Plan nie blokuje pracy: zapisy poza planem dalej działają, tylko są oznaczone „Poza planem zakładu”. Zapisane zadania (także cykliczne)
             nie powstają na zmiany spoza planu; „Zleć teraz” działa zawsze. Bez ustawień wszystko działa jak dotąd.</p></details>
         <div class="plan-siatka">
           <div class="plan-wiersze" aria-hidden="true"><span class="plan-rog"></span>${nry.map(nr => `<span class="plan-wiersz-zmiany"><b>${esc(zmiany[nr].nazwa || nr)}</b>
@@ -845,7 +862,7 @@
         <h4>Dni inne niż zwykle</h4>
         <p class="slaby">Dzień z datą (np. Wigilia albo praca w święto) ma pierwszeństwo przed dniem tygodnia.</p>
         <details class="wiecej-opcji jak-dziala"><summary>Jak to działa</summary>
-          <p class="slaby">Gdy plan ma jakikolwiek dzień tygodnia, święta ustawowe są wolne (nie dotyczy zapisanych zleceń z jawnymi datami albo bez pomijania świąt).
+          <p class="slaby">Gdy plan ma jakikolwiek dzień tygodnia, święta ustawowe są wolne (nie dotyczy zapisanych zadań z jawnymi datami albo bez pomijania świąt).
             Pracę w święto dopisz tu, z zaznaczoną zmianą.</p></details>
         <div id="plan-wyjatki">${stan0.wyjatki.map(wyjatek).join('')}</div>
         <button type="button" id="plan-dodaj-wyjatek">+ Dodaj dzień</button>
@@ -881,8 +898,8 @@
         ? `<p class="blad">Zapisany plan nie ma wpisu dla: ${esc(s.bezWpisu.join(', ').toLowerCase())}. W te dni zakład pracuje na wszystkich zmianach. Zapis planu ustawi wpis dla każdego dnia.</p>` : '';
       pole.innerHTML = ostrzezenie + (w.zapisy.length
         ? `<h4>Co się zmieni</h4>${lista('Plan po zapisie', s.opis)}${s.swieta ? '<p class="slaby">Święta ustawowe: zakład nie pracuje (poza dniami dopisanymi wyżej).</p>' : ''}
-           ${lista('Najbliższe 14 dni — zapisane zlecenia i checklisty', s.ubytki.concat(s.przybytki)) || '<p class="slaby">Żadne zapisane zlecenie nie zmieni terminów w najbliższych 14 dniach.</p>'}
-           <p class="slaby">Zlecenia już utworzone zostają bez zmian.</p>`
+           ${lista('Najbliższe 14 dni — zapisane zadania (także cykliczne)', s.ubytki.concat(s.przybytki)) || '<p class="slaby">Żadne zapisane zadanie nie zmieni terminów w najbliższych 14 dniach.</p>'}
+           <p class="slaby">Zadania już utworzone zostają bez zmian.</p>`
         : '<p class="slaby">Plan jest taki sam jak zapisany.</p>');
     };
     // Przegląd 2026-12-05: nasłuch na formularzu planu, nie na wspólnym #admin-tresc — tamten zostawał po przejściu do Urlopów,
@@ -912,6 +929,7 @@
       } catch (e) { blad.hidden = false; blad.className = 'blad'; blad.textContent = P.komunikatBledu(e); }
     });
     odswiez();
+    if (jestAdmin()) dodajGodzinyZmian(el);      // P21: godziny zmian zakładu i Magazynu pod planem (tylko Menedżer)
   }
 
   // ------------------------------------------------------------ ustawienia techniczne: kopie i tunel (2026-11-10)
@@ -936,15 +954,15 @@
         <ul id="kopie-lista" class="slaby"></ul>
         <p class="blad" role="alert" hidden></p>
         <div class="przyciski"><button type="button" data-akcja="kopia-teraz">Zrób kopię teraz</button>
-          <button class="glowny" type="submit">Zapisz kopie</button></div>
+          <button class="glowny" type="submit">Zapisz ustawienia kopii</button></div>
       </form>
       <form id="formularz-dostepu" class="admin-ustawienia" autocomplete="off">
-        <h3>Tunel i GitHub</h3>
+        <h3>Dostęp z telefonów (tunel i GitHub)</h3>
         <p class="slaby">Tunel łączy telefony spoza sieci firmowej z serwerem w biurze.</p>
         <details class="wiecej-opcji jak-dziala"><summary>Jak to działa</summary>
           <p class="slaby">Telefony otwierają aplikacje ze stałego adresu (GitHub Pages), a dane idą tunelem Cloudflare do serwera. „Szybki” tunel ma
             adres losowy — serwer sam wpisuje go na stały adres i telefony znajdują go same; „Stały” wymaga własnej domeny w Cloudflare. Stan, adresy
-            i kody QR: Ustawienia → Dostęp z telefonów. Token GitHub robi się raz — Instrukcja biura, punkt 2.</p></details>
+            i kody QR — wyżej, po rozwinięciu „Dostęp z telefonów”. Token GitHub robi się raz — Instrukcja biura, punkt 2.</p></details>
         <div id="pola-dostepu"><p class="slaby">Wczytuję…</p></div>
       </form>`;
 
@@ -958,7 +976,7 @@
       if (w.bledy.length) { blad.hidden = false; blad.className = 'blad'; blad.textContent = w.bledy.join(' '); return; }
       if (w.dane.retencja_zdjec_mies && w.dane.retencja_zdjec_mies !== ((kopieStan || {}).ustawienia || {}).retencja_zdjec_mies
           && !(await P.potwierdz('Kasować stare zdjęcia?', `Zdjęcia starsze niż ${w.dane.retencja_zdjec_mies} mies. znikną z serwera i z kopii `
-            + 'poza komputerem — na zawsze. Zdarzenia (awarie, zlecenia) zostają.', 'Kasuj stare'))) return;
+            + 'poza komputerem — na zawsze. Zdarzenia (awarie, zadania) zostają.', 'Kasuj stare'))) return;
       try {
         kopieStan = await hala.admin('POST', '/api/v1/admin/kopie', w.dane);
         rysujStanKopii();
@@ -1018,7 +1036,9 @@
     $('kopie-znacznik').innerHTML = `<span class="znacznik ${s.kolor}">${esc(s.stan)}</span>`;
     $('kopie-opis').textContent = s.opis;
     // Czytelność 2 (pkt 10): ostrzeżenie chroniące dane (brak kopii poza komputerem, folder niedostępny, stara kopia, błąd) — wstęga na wierzchu.
-    $('kopie-opis').className = s.kolor === 'alarm' ? 'wstega-alarm' : 'slaby';
+    // P23 (audyt 10.12): gdy ten sam alarm stoi już banerem u góry Administracji, w sekcji zwykłe (czerwone) zdanie — nie drugi baner.
+    const naGorze = (alarmy || []).some(a => a.kod === 'kopia');
+    $('kopie-opis').className = s.kolor === 'alarm' ? (naGorze ? 'tekst-alarm' : 'wstega-alarm') : 'slaby';
     $('kopie-lista').innerHTML = [s.lokalna, ...s.kopie.map(k => 'Poza komputerem: ' + k)].filter(Boolean)
       .map(t => `<li>${esc(t)}</li>`).join('');
   }
@@ -1080,7 +1100,7 @@
           <div class="serwis-czesc-tresc" id="serwis-zegary-tresc"></div>
         </details>
         <div id="serwis-formularze">${FORMULARZE_KOPII_I_TUNELU}</div>
-        <p class="slaby">Czyszczenie zleceń (usuwanie historii) jest w <b>Zlecenia → Czyszczenie</b> — tylko dla Menedżera.</p>`;
+        <p class="slaby">Czyszczenie zadań (usuwanie historii) jest w <b>Zadania → Czyszczenie</b> — tylko dla Menedżera.</p>`;
       podlaczKopieITunel();
     }
     rysujDostep($('serwis-dostep-tresc'));
@@ -1438,7 +1458,8 @@
      było w „Więcej” — Wskaźniki, Wyniki, Raporty i RCP (zakładki menu; na telefonie schowane, klik programowy działa). Zaznaczona zostaje
      poprzednia część. K-P12 (2026-12-07): „Role i uprawnienia” to już zwykła część (role.js rysuje ją w #admin-tresc), nie okno. */
   const DRZWI = {
-    wskazniki: () => { const z = document.querySelector('.zakladki [data-widok="wskazniki"]'); if (z) z.click(); },
+    // Właściciel 2026-12-10: Wskaźniki są w sekcji „Wyniki” — stary kod drzwi prowadzi tam (część Zakład).
+    wskazniki: () => { const z = document.querySelector('.zakladki [data-widok="wyniki"]'); if (z) z.click(); },
     wyniki: () => { const z = document.querySelector('.zakladki [data-widok="wyniki"]'); if (z) z.click(); },
     raporty: () => { const z = document.querySelector('.zakladki [data-widok="raporty"]'); if (z) z.click(); },
     rcp: () => { const z = document.querySelector('.zakladki [data-widok="rcp"]'); if (z) z.click(); },
@@ -1533,5 +1554,5 @@
     $('admin-zespol').hidden = true; $('admin-zespol').textContent = '';
   });
 
-  P.widoki.administracja = { rysuj, przejdz };
+  P.widoki.administracja = { rysuj, przejdz, stanEkranu: () => ({ czesc, naLiscie }) };   // stanEkranu: P29 (pamięć ekranu po F5)
 })();

@@ -36,8 +36,12 @@
   function rysuj(d) {
     ostatnieD = d;
     // 1.44.0: Prezes widzi i zmienia tylko swoje zapisane (hub odrzuca cudze) — W.zapisaneDlaOsoby.
-    const lista = W.zleceniaStale({ slowniki: W.zapisaneDlaOsoby(d.slowniki, hala.pracownik), pracownicy: d.pracownicy, stale: d.stale, teraz: d.teraz,
+    const wszystkie = W.zleceniaStale({ slowniki: W.zapisaneDlaOsoby(d.slowniki, hala.pracownik), pracownicy: d.pracownicy, stale: d.stale, teraz: d.teraz,
                                     roleZlecajacych: ((hala.kontrakt.zdarzenia['zlecenie.utworzone'] || {}).role) || [] });
+    // P28 (audyt 10.12): filtry Dział i Szukaj nad listą; opcje działu z kontraktu (raz, wybór zostaje).
+    const ff = $('filtry-stalych');
+    if (ff.dzial.options.length < 2) ff.dzial.insertAdjacentHTML('beforeend', ((d.stale || {}).dzialy || []).map(x => `<option value="${esc(x.kod)}">${esc(x.nazwa)}</option>`).join(''));
+    const lista = W.filtrujZapisane(wszystkie, { dzial: ff.dzial.value, szukaj: ff.szukaj.value });
     const pisze = P.mozeZapisacStale();
     const zlecaj = pisze && (hala.pracownik.role || []).some(r => r === 'admin'
       || ((hala.kontrakt.zdarzenia['zlecenie.utworzone'] || {}).role || []).includes(r));
@@ -50,7 +54,7 @@
     $('lista-stalych').innerHTML = lista.map(s => `
       <article class="staly ${s.aktywny ? '' : 'wstrzymany'}" data-kod="${esc(s.kod)}">
         <div class="opis">
-          ${s.checklista ? `<div class="slaby">${P.ik('lista', 14)}Checklista · ${esc(ile(s.pozycji, 'pozycja', 'pozycje', 'pozycji'))}</div>` : ''}
+          ${s.checklista ? `<div class="slaby">${P.ik('lista', 14)}Zadanie cykliczne · ${esc(ile(s.pozycji, 'pozycja', 'pozycje', 'pozycji'))}</div>` : ''}
           <div><b>${esc(s.tytul)}</b> ${s.wymagajZdjecia ? '<span title="Wymagane zdjęcie">' + P.ik('aparat') + '</span>' : ''}${s.wymagajNotatki ? '<span title="Wymagana notatka">' + P.ik('notatka') + '</span>' : ''}${s.wymagajSkanu ? '<span title="Wymagany skan QR maszyny">' + P.ik('skan') + '</span>' : ''}</div>
           <div class="szczegoly">
             <span class="znacznik ${s.aktywny ? 'ok' : ''}">${!s.aktywny ? 'Wstrzymane' : s.reczny ? 'Ręczne' : 'Powtarza się'}</span>
@@ -61,15 +65,16 @@
           </div>
           <div class="slaby">${esc(s.harmonogram)}</div>
           ${/* K-P9: „Zmień” jest teraz pod „Więcej” (gdy na wierzchu stoi „Zleć teraz”) — podpowiedź prowadzi tam, gdzie przycisk naprawdę jest. */
-            s.nieZleca ? `<div class="ostrzezenie-stalego">Nie zleca — ${esc(s.nieZleca)}, kliknij ${zlecaj ? '„Więcej” → „Zmień”' : '„Zmień”'}</div>` : ''}
-          ${s.nieAutomat ? `<div class="ostrzezenie-stalego">${P.ik('ostrzezenie', 16)}Nie zleca się sama — zlecasz ją przyciskiem „Zleć teraz”.${pisze ? ' <button type="button" class="maly glowny" data-akcja="automat">Włącz automat</button>' : ''}</div>` : ''}
-          ${s.aktywny && !s.reczny ? `<div class="nastepne">${s.nastepne ? `Następne: ${esc(s.nastepne)}` : 'Brak wystąpień w najbliższych dwóch miesiącach'}</div>` : ''}
+            s.nieZleca ? `<div class="ostrzezenie-stalego">${esc(W.opisNieZleca(s.nieZleca, zlecaj ? '„Więcej” → „Zmień”' : '„Zmień”'))}</div>` : ''}
+          ${s.nieAutomat ? `<div class="ostrzezenie-stalego">${P.ik('ostrzezenie', 16)}Nie zleca się samo — zlecasz je przyciskiem „Zleć teraz”.${pisze ? ' <button type="button" class="maly glowny" data-akcja="automat">Włącz automat</button>' : ''}</div>` : ''}
+          ${/* P07: „Następne” obiecywało zlecenie, które nie wyjdzie — bez niego, dopóki nie zleca. */ s.aktywny && !s.reczny && !s.nieZleca ? `<div class="nastepne">${s.nastepne ? `Następne: ${esc(s.nastepne)}` : 'Brak wystąpień w najbliższych dwóch miesiącach'}</div>` : ''}
         </div>
         <div class="akcje">${akcjeStalego(s, { zlecaj, pisze, qr: punkty.get(s.kod), pomin: pisze ? W.pominDzisiajAkcja(((d.slowniki || {}).zlecenia_stale || {})[s.kod], dzis()) : null })}</div>
-      </article>`).join('') || `<p class="pusto">Nie ma jeszcze zapisanych zleceń.${pisze ? ' Dodaj pierwsze: „+ Nowe” albo „Do zapisanych” przy zleceniu.' : ''}</p>`;
+      </article>`).join('') || (wszystkie.length ? '<p class="pusto">Żadne zapisane zadanie nie pasuje do filtrów.</p>'
+        : `<p class="pusto">Nie ma jeszcze zapisanych zadań.${pisze ? ' Dodaj pierwsze: „+ Nowe” albo „Do zapisanych” przy zadaniu.' : ''}</p>`);
     const brak = pisze ? W.brakujaceZestawu(d.slowniki, hala.pracownik.id) : [];
     $('zestaw-stalych').hidden = !brak.length;
-    $('zestaw-stalych').textContent = `+ Zlecenia mistrza i lidera (${brak.length})`;
+    $('zestaw-stalych').textContent = `+ Zadania mistrza i lidera (${brak.length})`;
     $('sobota-narzedzie').hidden = !(pisze && wgDniDostepne() && W.doDodaniaSoboty(d.slowniki).length);
     $('zapisane-wiecej').hidden = ['kody-punktow', 'zestaw-stalych', 'sobota-narzedzie'].every(id => $(id).hidden);
   }
@@ -84,9 +89,9 @@
   $('zestaw-stalych').addEventListener('click', async () => {
     const brak = W.brakujaceZestawu(hala.slowniki, hala.pracownik.id);
     if (!brak.length) return;
-    if (!(await P.potwierdz('Dodać zlecenia mistrza i lidera?', `${brak.map(z => z.wartosc.tytul).join(', ')}. `
-      + 'Każde potem zmienisz albo wstrzymasz. Zlecenia mistrza zobaczą osoby z rolą „mistrz”. Zlecenia lidera przepadają '
-      + 'z końcem swojej zmiany; obsadę („Ustaw ludzi na maszyny”) lider ma w checkliście.', 'Dodaj'))) return;
+    if (!(await P.potwierdz('Dodać zadania mistrza i lidera?', `${brak.map(z => z.wartosc.tytul).join(', ')}. `
+      + 'Każde potem zmienisz albo wstrzymasz. Zadania mistrza zobaczą osoby z rolą „mistrz”. Zadania lidera przepadają '
+      + 'z końcem swojej zmiany; obsadę („Ustaw ludzi na maszyny”) lider ma w zadaniu cyklicznym.', 'Dodaj'))) return;
     try {
       for (const z of brak) await hala.zapisz('slownik.zapisany', `zlecenia_stale/${z.kod}`, { slownik: 'zlecenia_stale', klucz: z.kod, wartosc: z.wartosc });
       P.komunikat(`Dodano ${brak.length} — serwer sam zleci je według harmonogramu`, 'ok');
@@ -101,6 +106,9 @@
   // Przegląd 2026-12-05: okno otwarte z Kalendarza zleceń („Zmień”, „+ Zlecenie na ten dzień”) wraca po zapisie do Kalendarza,
   // nie do listy Zapisanych — kierownik widzi od razu dzień, który zmieniał.
   let powrotTryb = null;
+  // Tytuł okna (2026-12-10): bez własnego tytułu liczy go W.tytulOknaStalego i odświeża przy zmianie rodzaju („Nie powtarzaj”
+  // ↔ dni tygodnia) — funkcja dostaje policzony tytuł (np. dopisek „(kopia)”).
+  let tytulWlasny = null, tytulNazwa = '';
   // D71: stan kalendarza okna — dni wybrane („w dni wybrane w kalendarzu”), pominięte dni i oglądany miesiąc.
   const kal = { daty: [], pomin: [], rok: 0, miesiac: 0 };
   // Przełącznik „Różne zmiany w różne dni”: macierz { dzień: [zmiany] } zamiast jednej listy zmian dla wszystkich dni.
@@ -128,7 +136,7 @@
       return chip('zmiany', k, `${esc(zm.nazwa || k)} <small>${esc(godz)}</small>`, (zaznaczone || []).includes(k));
     }).join('');
     $('stale-zmiany-opis').textContent = (tylkoMag ? `Zmiany Magazynu: ${Object.entries(zak).map(([k, zm]) => godzinyZmiany(mag[k] || zm)).join(' / ')}. ` : '')
-      + 'Każda zaznaczona zmiana dostaje własne zlecenie. Bez zaznaczenia: jedno dziennie, na start pierwszej zmiany.';
+      + 'Każda zaznaczona zmiana dostaje własne zadanie. Bez zaznaczenia: jedno dziennie, na start pierwszej zmiany.';
   }
   // Trwające zlecenie otwarte do poprawienia (Zlecenia → ✎ Zmień): { id, kod, d }. Null — zwykłe okno zapisanego.
   let instancja = null;
@@ -147,7 +155,7 @@
       const im = document.createElement('img'); im.alt = ''; im.dataset.plik = id;
       hala.adresPliku(id).then(u => { im.src = u; }).catch(() => {});
       const x = document.createElement('button'); x.type = 'button'; x.className = 'maly'; x.innerHTML = P.ik('zamknij');
-      x.setAttribute('aria-label', 'Zdejmij zdjęcie ze zlecenia');
+      x.setAttribute('aria-label', 'Zdejmij zdjęcie z zadania');
       x.addEventListener('click', () => { zdjeciaZostaja = zdjeciaZostaja.filter(z => z !== id); rysujZdjeciaZlecenia(); pokazNowe(); });
       poz.append(im, x); lista.appendChild(poz);
     });
@@ -221,8 +229,8 @@
     // Myszą się klika, palcem dotyka — ten sam podział co legenda kalendarza i GK Trasy (przegląd 2026-12-05).
     const dotyk = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
     $('stale-kal-opis').textContent = r === 'reczny' ? 'Ręczne zlecasz sam — kalendarz nie dotyczy.'
-      : r === 'daty' ? (dotyk ? 'Dotknij dni, w które ma być zlecenie (dotknij jeszcze raz, żeby zabrać).'
-        : 'Kliknij dni, w które ma być zlecenie (kliknij jeszcze raz, żeby zabrać).')
+      : r === 'daty' ? (dotyk ? 'Dotknij dni, w które ma być zadanie (dotknij jeszcze raz, żeby zabrać).'
+        : 'Kliknij dni, w które ma być zadanie (kliknij jeszcze raz, żeby zabrać).')
         : dotyk ? 'Dotknij dnia, żeby go pominąć (np. przestój) — dotknij jeszcze raz, żeby przywrócić.'
           : 'Kliknij dzień, żeby go pominąć (np. przestój) — kliknij jeszcze raz, żeby przywrócić.';
     $('stale-kalendarz').classList.toggle('wylaczony', r === 'reczny');
@@ -243,7 +251,7 @@
       return;
     }
     pole.dataset.dni = dni.join();
-    pole.innerHTML = `<p class="slaby konto-drobne">Zmiany w każdy dzień (każda zaznaczona dostaje własne zlecenie):</p>`
+    pole.innerHTML = `<p class="slaby konto-drobne">Zmiany w każdy dzień (każda zaznaczona dostaje własne zadanie):</p>`
       + dni.map(d => `<div class="stale-wiersz-dnia"><b title="${esc(W.DNI_NAZWY[d - 1])}">${SKROTY_DNI[d - 1]}</b><div class="stale-chipy">${
         Object.entries(zmianySlownik()).map(([k, z]) => chip('zmiana_dnia', `${d}:${k}`, esc(z.nazwa || k), wgDni.macierz[d].includes(k))).join('')}</div></div>`).join('');
   }
@@ -259,17 +267,21 @@
 
   /* Opis tego, co robi okno, nad formularzem: dwie drogi „Zmień” mają różny skutek. */
   function opisTrybu() {
-    if (instancja) return 'Zmieniasz dzisiejsze zlecenie — zmiana zapisze się też w zapisanym zleceniu, więc kolejne zlecenia będą już ze zmianą.';
-    if (edytowanyKod) return 'Zmieniasz wzorzec — dotyczy kolejnych zleceń. Trwające dostaną nową treść i pozycje, a dni i godziny dopiero od następnych.';
+    // Uwaga 2 audytu 10.12: bez drugiego zdania — czy zmiana trafi do zapisanego, mówi (tylko wtedy, gdy trafi) #inst-wzorzec w „To zadanie trwa”.
+    if (instancja) return 'Zmieniasz dzisiejsze zadanie.';
+    if (edytowanyKod) return 'Zmieniasz wzorzec — dotyczy kolejnych zadań. Trwające dostaną nową treść i pozycje, a dni i godziny dopiero od następnych.';
     return '';
   }
 
   /* Pokaż tylko pola pasujące do wyborów, podgląd dni i „Trafi do …” — kierownik od razu widzi, kiedy i komu hub zleci. */
   function odswiez() {
     const lista = f.jako_checklista.checked;
+    const tytulRodzaju = W.tytulOknaStalego({ checklista: lista, rodzaj: f.rodzaj.value, edycja: !!edytowanyKod, tytul: tytulNazwa });
+    $('t-okno-stalego').textContent = typeof tytulWlasny === 'function' ? tytulWlasny(tytulRodzaju, { checklista: lista, rodzaj: f.rodzaj.value }) : tytulWlasny || tytulRodzaju;
     $('stale-pozycje-pole').hidden = !lista;
     $('stale-wymagania').hidden = $('stale-maszyny').hidden = lista;
     $('stale-instancja').hidden = !instancja;
+    $('stale-inst-zdjecia').hidden = !instancja;
     for (const id of ['stale-dla', 'stale-kiedy', 'stale-zaawansowane']) $(id).hidden = !!instancja;
     $('stale-jako-checklista').hidden = !!instancja || !edytowanyKod;
     $('stale-tryb').textContent = opisTrybu();
@@ -342,7 +354,7 @@
   function pokazBlad(tekst) { const b = f.querySelector('.blad'); b.textContent = tekst; b.hidden = !tekst; }
   /* „Dalej” nie przepuszcza pustej nazwy i checklisty bez pozycji — reszta błędów wychodzi przy zapisie, jak na komputerze. */
   function dalej() {
-    if (krok === 1 && !f.tytul.value.trim()) { pokazBlad(f.jako_checklista.checked ? 'Nazwij checklistę.' : 'Napisz, co zrobić.'); f.tytul.focus(); return; }
+    if (krok === 1 && !f.tytul.value.trim()) { pokazBlad(f.jako_checklista.checked ? 'Nazwij zadanie cykliczne.' : 'Napisz, co zrobić.'); f.tytul.focus(); return; }
     if (krok === 3 && f.jako_checklista.checked && !ped.odczytaj().some(p => String(p.nazwa || '').trim())) { pokazBlad('Dodaj co najmniej jedną pozycję — co trzeba zrobić.'); return; }
     pokazBlad('');
     ustawKrok(Math.min(krok + 1, KROKI.length));
@@ -364,8 +376,8 @@
     f.reset();
     f.querySelector('.blad').hidden = true;
     f.jako_checklista.checked = !!wartosci.checklista;
-    $('t-okno-stalego').textContent = tytulOkna || (wartosci.checklista ? (edytowanyKod ? `Checklista: ${wartosci.tytul}` : 'Nowa checklista')
-      : edytowanyKod ? `Zapisane zlecenie: ${wartosci.tytul}` : 'Nowe zapisane zlecenie');
+    tytulWlasny = tytulOkna || null;
+    tytulNazwa = wartosci.tytul || '';
     const zapisane = W.zadaniaDoChecklisty(hala.slowniki, edytowanyKod ? [edytowanyKod] : []);
     const z = f.querySelector('[data-z-zapisanych]');
     z.innerHTML = `<option value="">${zapisane.length ? '+ Z zapisanych…' : '+ Z zapisanych — brak'}</option>`
@@ -612,13 +624,13 @@
         reszta = await przepiszDoTrwajacych(instancja.kod, nowy, wzorzec, instancja.id);
       } catch (e) {
         $('okno-stalego').close(); instancja = null;
-        P.komunikat(`Zlecenie poprawione, ale zapisanego zlecenia nie udało się poprawić: ${P.komunikatBledu(e)}`, 'uwaga');
+        P.komunikat(`Zadanie poprawione, ale zapisanego zadania nie udało się poprawić: ${P.komunikatBledu(e)}`, 'uwaga');
         return;
       }
     }
     $('okno-stalego').close();
     instancja = null;
-    P.komunikat(`Zlecenie poprawione${dowzorca ? ' — także w zapisanym zleceniu' : ''}${reszta.ile ? ` i w ${ile(reszta.ile, 'innym trwającym', 'innych trwających', 'innych trwających')}` : ''}${
+    P.komunikat(`Zadanie poprawione${dowzorca ? ' — także w zapisanym zadaniu' : ''}${reszta.ile ? ` i w ${ile(reszta.ile, 'innym trwającym', 'innych trwających', 'innych trwających')}` : ''}${
       reszta.bledy.length ? `. Nie udało się: ${reszta.bledy.join('; ')}` : ''}`, reszta.bledy.length ? 'uwaga' : 'ok');
   }
 
@@ -650,18 +662,12 @@
     } catch (e) { blad.textContent = P.komunikatBledu(e); blad.hidden = false; }
   });
 
-  /* „+ Nowe”: jedno wejście, wybór — checklista albo zwykłe zapisane zlecenie. */
-  const menuNowe = otwarte => { $('nowe-menu-lista').hidden = !otwarte; $('nowe-stale').setAttribute('aria-expanded', String(otwarte)); };
-  $('nowe-stale').addEventListener('click', ev => {
-    ev.stopPropagation();
-    menuNowe($('nowe-menu-lista').hidden);
-    if (!$('nowe-menu-lista').hidden) $('nowa-checklista-zlecen').focus();
-  });
-  document.addEventListener('click', () => menuNowe(false));
-  $('nowe-menu').addEventListener('keydown', ev => { if (ev.key === 'Escape') { menuNowe(false); $('nowe-stale').focus(); } });
-  $('nowe-zapisane-zlecenie').addEventListener('click', () => otworz({ dzial: (dzialyKontraktu()[0] || {}).kod || 'produkcja', rodzaj: 'reczny', dni: [1, 2, 3, 4, 5], zmiany: [],
-                                                                       termin_rodzaj: 'koniec_zmiany', wymagaj_zdjecia: true, wymagaj_notatki: true,
-                                                                       bez_swiat: true, aktywny: true }));
+  /* „+ Nowe” (menu w panel.js, wspólne z Pulpitem): Zadanie zapisane — bez harmonogramu, zleca się je „Zleć teraz”;
+     Zadanie powtarzające się — to samo okno z harmonogramem (pn–pt, pierwsza zmiana; serwer zleca je sam). */
+  const noweZapisane = rodzaj => otworz({ dzial: (dzialyKontraktu()[0] || {}).kod || 'produkcja', rodzaj, dni: [1, 2, 3, 4, 5],
+                                          zmiany: rodzaj === 'reczny' ? [] : Object.keys(zmianySlownik()).slice(0, 1),
+                                          termin_rodzaj: 'koniec_zmiany', wymagaj_zdjecia: true, wymagaj_notatki: true,
+                                          bez_swiat: true, aktywny: true });
 
   $('lista-stalych').addEventListener('click', async ev => {
     const b = ev.target.closest('[data-akcja]');
@@ -682,15 +688,16 @@
       if (b.dataset.akcja === 'automat') {
         if (!(await P.potwierdz('Włączyć automat?', `„${s.tytul}” będzie się zlecać codziennie na każdą zmianę, bez klikania. Dni i zmiany zawęzisz przyciskiem „Zmień”.`, 'Włącz'))) return;
         await hala.zapisz('slownik.zapisany', `zlecenia_stale/${kod}`, { slownik: 'zlecenia_stale', klucz: kod, wartosc: W.automatDlaStalego(s, hala.slowniki, hala.pracownik.id) });
-        P.komunikat('Automat włączony — serwer sam zleci ją na każdą zmianę', 'ok');
+        P.komunikat('Automat włączony — serwer sam zleci je na każdą zmianę', 'ok');
         return;
       }
       // D104: „Zleć teraz” dla działu z własnymi zmianami (Magazyn) — bieżąca zmiana wg jego godzin, nie zakładu.
       const zmianaStalego = st => (st.dzial && Hala.zmianyDzialu(hala.slowniki, st.dzial) && Hala.zmianaDzialu(hala.teraz(), hala.slowniki, st.dzial)) || hala.zmianaTeraz();
       if (b.dataset.akcja === 'zlec') {
         // „Zleć teraz” robi nowe zlecenie obok tego, które zlecił automat — pytamy, zanim je podwoi.
-        const juz = W.juzZleconeNaZmianie(kod, hala.obiekty('zlecenie'), zmianaStalego(s), hala.teraz());
-        if (juz && !(await P.potwierdz('Już zlecone na tej zmianie', `„${s.tytul}” jest już zlecone (${juz.numer || 'w toku'}). Zlecić jeszcze raz?`, 'Zleć jeszcze raz'))) return;
+        // P01 (audyt 10.12): także gdy na tej zmianie już było zrobione albo odebrane — drugi komplet psuł Pulpit.
+        const pyt = W.pytanieZlecTeraz(W.juzZleconeNaZmianie(kod, hala.obiekty('zlecenie'), zmianaStalego(s), hala.teraz()), s.tytul);
+        if (pyt && !(await P.potwierdz(pyt.tytul, pyt.tekst, pyt.przycisk))) return;
       }
       if (b.dataset.akcja === 'zmien') otworz(W.stalyDoFormularza(s), kod);
       if (b.dataset.akcja === 'duplikuj') otworzDuplikat(kod, s, lista);
@@ -698,29 +705,32 @@
         const h = W.przelaczDzien(Object.assign({}, s.harmonogram), dzis());
         // Autor = kto zapisuje: od teraz hub zleca w imieniu tej osoby (kontrakt — hub to sprawdza), jak „Wstrzymaj”.
         await hala.zapisz('slownik.zapisany', `zlecenia_stale/${kod}`, { slownik: 'zlecenia_stale', klucz: kod, wartosc: Object.assign({}, s, { harmonogram: h, autor: hala.pracownik.id }) });
-        P.komunikat((h.pomin || []).includes(dzis()) ? `„${s.tytul}” pominięta dzisiaj — już zlecone dziś zlecenia zostają, kolejne dni bez zmian` : `„${s.tytul}” znowu zleci się dzisiaj`, 'ok');
+        P.komunikat((h.pomin || []).includes(dzis()) ? `„${s.tytul}” pominięte dzisiaj — już zlecone dziś zadania zostają, kolejne dni bez zmian` : `„${s.tytul}” znowu zleci się dzisiaj`, 'ok');
       }
       if (b.dataset.akcja === 'zlec' && W.wieluAdresatow(s)) {
         // D71: wiele adresatów — każdy dostaje własne zlecenie od razu (jak w harmonogramie), po potwierdzeniu liczby.
         const cele = Hala.celeStalego(s, (hala.kontrakt.stale || {}).dzialy || [], hala.pracownicy || [], hala.slowniki || {}, dzis());
-        if (!cele.length) { P.komunikat('Nikt nie dostanie tego zlecenia — zaznacz osoby albo sprawdź urlopy.', 'blad'); return; }
+        if (!cele.length) { P.komunikat('Nikt nie dostanie tego zadania — zaznacz osoby albo sprawdź urlopy.', 'blad'); return; }
         const n = cele.length;
-        if (!(await P.potwierdz('Zlecić teraz?', `„${s.tytul}” — ${ile(n, 'zlecenie', 'zlecenia', 'zleceń')}, każdy adresat dostaje własne.`, 'Zleć'))) return;
+        if (!(await P.potwierdz('Zlecić teraz?', `„${s.tytul}” — ${ile(n, 'zadanie', 'zadania', 'zadań')}, każdy adresat dostaje własne.`, 'Zleć'))) return;
         const zmiana = zmianaStalego(s), teraz = hala.teraz();
-        for (const dane of W.zleceniaTeraz(kod, s, cele, zmiana, teraz, W.terminTeraz(s, zmiana, teraz))) {
+        for (const dane0 of W.zleceniaTeraz(kod, s, cele, zmiana, teraz, W.terminTeraz(s, zmiana, teraz))) {
+          const dane = W.bezMinionychPozycji(dane0, teraz).dane;      // P01: bez pozycji, których czas już minął
           // D76: „Zleć teraz” kierownika zakładu dla UR/KJ bez osoby — jak „Nowe zlecenie”: do kierownika działu.
           if (Hala.doKierownika(dane, hala.pracownik.role, (hala.kontrakt.stale || {}).dzialy || [])) dane.do_kierownika = true;
           await hala.zapisz('zlecenie.utworzone', hala.nowyId(), dane);
         }
-        P.komunikat(`Zlecone: ${s.tytul} — ${ile(n, 'zlecenie', 'zlecenia', 'zleceń')}`, 'ok');
+        P.komunikat(`Zlecone: ${s.tytul} — ${ile(n, 'zadanie', 'zadania', 'zadań')}`, 'ok');
       } else if (b.dataset.akcja === 'zlec' && lista) {
         // Zlecenie z pozycjami od razu — okno „Nowe zlecenie” nie ma pozycji.
-        const dane = W.checklistaTeraz(kod, s, zmianaStalego(s), hala.teraz(), W.terminTeraz(s, zmianaStalego(s), hala.teraz()));
+        const bez = W.bezMinionychPozycji(W.checklistaTeraz(kod, s, zmianaStalego(s), hala.teraz(), W.terminTeraz(s, zmianaStalego(s), hala.teraz())), hala.teraz());
+        const dane = bez.dane;                                         // P01: pozycje z minionym terminem pominięte (byłyby od razu czerwone)
         // D76 / P18: checklista od kierownika zakładu dla UR/KJ bez osoby — jak harmonogram huba: do kierownika działu.
         const doKier = Hala.doKierownika(dane, hala.pracownik.role, (hala.kontrakt.stale || {}).dzialy || []);
         if (doKier) dane.do_kierownika = true;
         await hala.zapisz('zlecenie.utworzone', hala.nowyId(), dane);
-        P.komunikat(`Zlecone: ${s.tytul} — ${doKier ? 'kierownik działu dostał checklistę' : 'dział dostał checklistę'}`, 'ok');
+        P.komunikat(`Zlecone: ${s.tytul} — ${doKier ? 'kierownik działu dostał zadanie cykliczne' : 'dział dostał zadanie cykliczne'}`
+          + (bez.pominiete ? ` · pominięte pozycje z minionym terminem: ${bez.pominiete}` : bez.wszystkieMinione ? ' · uwaga: terminy wszystkich pozycji już minęły' : ''), 'ok');
       } else if (b.dataset.akcja === 'zlec') {
         P.noweZlecenie(W.zlecenieZeStalego(kod, s, W.terminTeraz(s, zmianaStalego(s), hala.teraz())));
       }
@@ -731,7 +741,7 @@
         P.komunikat(wartosc.aktywny ? 'Wznowione' : 'Wstrzymane — serwer nie będzie go zlecał', 'ok');
       }
       if (b.dataset.akcja === 'usun') {
-        if (!(await P.potwierdz('Usunąć zapisane zlecenie?', `„${s.tytul}”. Zlecenia zrobione z niego zostają nietknięte.`, 'Usuń'))) return;
+        if (!(await P.potwierdz('Usunąć zapisane zadanie?', `„${s.tytul}”. Zadania zrobione z niego zostają nietknięte.`, 'Usuń'))) return;
         await hala.zapisz('slownik.usuniety', `zlecenia_stale/${kod}`, { slownik: 'zlecenia_stale', klucz: kod });
         P.komunikat('Usunięto', 'ok');
       }
@@ -741,7 +751,7 @@
   /* „Zapisz jako stałe” przy zwykłym zleceniu (jak „Zapisz jako szablon” w GK Trasy). */
   function zZlecenia(z) {
     if (!z) return;
-    otworz(W.stalyZZlecenia(z), null, 'Zapisz zlecenie');
+    otworz(W.stalyZZlecenia(z), null, 'Zapisz zadanie');
   }
 
   // Nowa checklista: domyślnie sama zleca się od poniedziałku do soboty na wszystkie zmiany (właściciel 2026-10-27: „nie chcę
@@ -751,11 +761,13 @@
   // 1.44.0: Prezes nie zleca Liderom ani Mistrzom — domyślnym działem jest wtedy pierwszy dostępny (Kierownik zakładu).
   const dzialyNowejChecklisty = () => { const dom = W.DZIALY_NOWEJ_CHECKLISTY.filter(k => dzialyKontraktu().some(d => d.kod === k));
     return dom.length ? dom : dzialyKontraktu().slice(0, 1).map(d => d.kod); };
-  $('nowa-checklista-zlecen').addEventListener('click', () => otworz({
+  const noweCykliczne = () => otworz({
     checklista: true, dzial: (dzialyKontraktu()[0] || {}).kod || 'produkcja',
     dzialy: dzialyNowejChecklisty(), kto: 'dzial', linia: W.LINIA_KAZDA, rodzaj: 'dni_tygodnia', dni: [1, 2, 3, 4, 5, 6],
     zmiany: Object.keys(zmianySlownik()), termin_rodzaj: 'koniec_zmiany', wymagaj_zdjecia: false, wymagaj_notatki: false, bez_swiat: false,
-    aktywny: true, pozycje: [{ godzina: '0:30' }, {}] }, null, 'Nowa checklista'));
+    aktywny: true, pozycje: [{ godzina: '0:30' }, {}] }, null);
+  const NOWE = { cykliczne: noweCykliczne, powtarzajace: () => noweZapisane('dni_tygodnia'), zapisane: () => noweZapisane('reczny') };
+  const nowe = kod => { if (NOWE[kod]) NOWE[kod](); };
 
   /* D71: „Zmień” z kalendarza Zleceń — to samo okno co na liście (checklista — swoje). */
   function otworzKod(kod, powrot) {
@@ -767,7 +779,7 @@
   /* Trwające zlecenie albo checklista do poprawienia (Zlecenia → ✎ Zmień): to samo okno bez harmonogramu i adresatów;
      „Zapisz też w wzorcu” przepisuje zmianę do zapisanego, z którego zlecenie powstało. z = obiekt zlecenia z huba. */
   function otworzInstancje(z) {
-    if (!z) { P.komunikat('Tego zlecenia już nie ma na liście — odśwież.', 'uwaga'); return; }
+    if (!z) { P.komunikat('Tego zadania już nie ma na liście — odśwież.', 'uwaga'); return; }
     const d = z.dane || {};
     const lista = Array.isArray(d.pozycje) && d.pozycje.length > 0;
     const maszyny = Array.isArray(d.maszyny) && d.maszyny.length ? d.maszyny : (d.maszyna ? [d.maszyna] : []);
@@ -775,7 +787,7 @@
              wymagaj_zdjecia: d.wymagaj_zdjecia === true, wymagaj_notatki: d.wymagaj_notatki === true, wymagaj_skanu: d.wymagaj_skanu === true,
              checklista: lista, rodzaj: 'reczny', zmiany: [], termin_rodzaj: 'koniec_zmiany', aktywny: true,
              pozycje: (d.pozycje || []).map(p => Object.assign(W.stalyDoFormularza({ pozycje: [p] }).pozycje[0], { godzina: '', od: '', termin_iso: p.termin || '', od_iso: p.od || '' })) },
-          null, `${lista ? 'Checklista' : 'Zlecenie'} (trwa): ${d.tytul || ''}`, null,
+          null, `${lista ? 'Zadanie cykliczne' : 'Zadanie'} (trwa): ${d.tytul || ''}`, null,
           { id: z.id, kod: d.stale || null, d, terminPole: d.termin ? W.poleCzasu(Date.parse(d.termin)) : '', odPole: d.od ? W.poleCzasu(Date.parse(d.od)) : '' });
     f.inst_termin.value = instancja.terminPole;
     f.inst_od.value = instancja.odPole;
@@ -810,7 +822,7 @@
     if (!reczny && !zmiany.length) { blad.textContent = 'Zaznacz zmianę.'; blad.hidden = false; return; }
     if (!dzialy.length) { blad.textContent = 'Zaznacz dział.'; blad.hidden = false; return; }
     $('okno-duplikatu').close();
-    otworz(W.duplikatStalego(s, { zmiany, dzialy }), null, fd.dataset.lista ? 'Nowa checklista (kopia)' : 'Nowe zapisane (kopia)');
+    otworz(W.duplikatStalego(s, { zmiany, dzialy }), null, t => `${t} (kopia)`);
   });
 
   /* „Dodaj sobotę (zmiana I) do wybranych checklist”: lista z podglądem przed → po; zapis każdej osobno, błąd jednej nie przerywa reszty. */
@@ -818,7 +830,7 @@
   $('sobota-narzedzie').addEventListener('click', () => {
     const lista = W.doDodaniaSoboty(hala.slowniki);
     const pierwsza = Object.values(zmianySlownik())[0] || {};
-    $('sobota-opis').textContent = `Wybrane checklisty dostaną sobotę z jedną zmianą: ${pierwsza.nazwa || 'pierwszą'}. Pozostałe dni, zmiany i ustawienia zostają bez zmian.`;
+    $('sobota-opis').textContent = `Wybrane zadania cykliczne dostaną sobotę z jedną zmianą: ${pierwsza.nazwa || 'pierwszą'}. Pozostałe dni, zmiany i ustawienia zostają bez zmian.`;
     $('sobota-lista').innerHTML = lista.map(x => `<label class="zaznacz"><input type="checkbox" name="sobota" value="${esc(x.kod)}" checked>
       <span><b>${esc(x.tytul)}</b><br><span class="slaby">${esc(x.przed)} → ${esc(x.po)}</span></span></label>`).join('');
     fs.querySelector('.blad').hidden = true;
@@ -828,7 +840,7 @@
     ev.preventDefault();
     const wybrane0 = new Set([...fs.querySelectorAll('input[name="sobota"]:checked')].map(x => x.value));
     const blad = fs.querySelector('.blad');
-    if (!wybrane0.size) { blad.textContent = 'Zaznacz co najmniej jedną checklistę.'; blad.hidden = false; return; }
+    if (!wybrane0.size) { blad.textContent = 'Zaznacz co najmniej jedno zadanie cykliczne.'; blad.hidden = false; return; }
     const bledy = [];
     let ok = 0;
     for (const x of W.doDodaniaSoboty(hala.slowniki).filter(y => wybrane0.has(y.kod))) {
@@ -838,10 +850,14 @@
       } catch (e) { bledy.push(`${x.tytul}: ${P.komunikatBledu(e)}`); }
     }
     $('okno-soboty').close();
-    P.komunikat(`Sobota dodana do ${ile(ok, 'checklisty', 'checklist', 'checklist')} — serwer zleci je w sobotę na zmianie I${bledy.length ? `. Nie udało się: ${bledy.join('; ')}` : ''}`, bledy.length ? 'uwaga' : 'ok');
+    P.komunikat(`Sobota dodana do ${ile(ok, 'zadania cyklicznego', 'zadań cyklicznych', 'zadań cyklicznych')} — serwer zleci je w sobotę na zmianie I${bledy.length ? `. Nie udało się: ${bledy.join('; ')}` : ''}`, bledy.length ? 'uwaga' : 'ok');
   });
 
 
-  P.widoki.stale = { rysuj, zZlecenia, otworzKod, otworzInstancje, otworz: (wartosci, kod, tytul, fn) => otworz(wartosci, kod, tytul, fn),
+  // P28: filtry Zapisanych przerysowują listę od razu (bez czekania na zdarzenie z serwera); Enter nie wysyła formularza.
+  $('filtry-stalych').addEventListener('input', () => { if (ostatnieD) rysuj(ostatnieD); });
+  $('filtry-stalych').addEventListener('change', () => { if (ostatnieD) rysuj(ostatnieD); });
+  $('filtry-stalych').addEventListener('submit', ev => ev.preventDefault());
+  P.widoki.stale = { rysuj, zZlecenia, otworzKod, otworzInstancje, nowe, otworz: (wartosci, kod, tytul, fn) => otworz(wartosci, kod, tytul, fn),
                      otworzZ: (wartosci, tytul, fn, powrot) => otworz(wartosci, null, tytul, fn, undefined, powrot) };
 })();

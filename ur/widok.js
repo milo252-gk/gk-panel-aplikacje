@@ -674,7 +674,7 @@
       { kod: 'awarie', etykieta: 'Awarie otwarte', liczba: aktywne.length, klasa: stoi ? 'pilne' : 'uwaga', adres: '#awarie', info: 'ur_awarie' },
       { kod: 'po-terminie', etykieta: 'Przeglądy po terminie', liczba: g.opoznione.length, klasa: 'pilne', adres: '#przeglady', info: 'ur_przeglady_po_terminie' },
       { kod: 'dzis', etykieta: 'Przeglądy na dziś', liczba: g.dzis.length + g.wTrakcie.length, klasa: 'uwaga', adres: '#przeglady', info: 'ur_przeglady_dzis' },
-      { kod: 'zlecenia', etykieta: 'Zlecenia do wykonania', liczba: Number(zlecenia) || 0, klasa: '', adres: '#zlecenia', info: 'zlecenia_do_wykonania' },
+      { kod: 'zlecenia', etykieta: 'Zadania do wykonania', liczba: Number(zlecenia) || 0, klasa: '', adres: '#zlecenia', info: 'zlecenia_do_wykonania' },
     ].filter(k => k.liczba > 0);
     return { kafelki, spokoj: !kafelki.length };
   }
@@ -696,7 +696,7 @@
     const p = [[g.opoznione, 'alarm'], [g.wTrakcie, 'info'], [g.dzis, 'uwaga']].flatMap(([lista, klasa]) => lista.filter(moj).map(w => ({
       rodzaj: 'przeglad', id: w.id, tytul: w.maszynaNazwa, znacznik: w.etykieta, klasa, opis: [w.kartaNazwa, bezKreski(w.numer)].filter(Boolean).join(' · '),
       adres: '#przeglad/' + encodeURIComponent(w.id), pilne: klasa === 'alarm' })));
-    const z = (zlecenia || []).map(w => ({ rodzaj: 'zlecenie', id: w.id, tytul: w.tytul || 'Zlecenie', znacznik: w.pilne ? 'Pilne' : w.zalegle ? 'Po terminie' : '',
+    const z = (zlecenia || []).map(w => ({ rodzaj: 'zlecenie', id: w.id, tytul: w.tytul || 'Zadanie', znacznik: w.pilne ? 'Pilne' : w.zalegle ? 'Po terminie' : '',
       klasa: 'alarm', opis: w.terminOpis || '', adres: '#zlecenia', pilne: !!(w.pilne || w.zalegle) }));
     z.sort((x, y) => Number(y.pilne) - Number(x.pilne));       // sortowanie stabilne: w grupie zostaje kolejność ekranu Zleceń
     const wiersze = [], reszta = [];

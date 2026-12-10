@@ -182,8 +182,11 @@
         reklamacje: W.listaReklamacji({ reklamacje: hala.obiekty('reklamacja'), slowniki: hala.slowniki, pracownicy: hala.pracownicy }),
         zlecenia: global.HalaZlecenia.doZrobienia(hala, { dzial: 'kj' }),
       });
-      el.innerHTML = `<h1>Pulpit</h1>` + (p.spokoj ? `<p class="spokoj pusto ok">${KJ.ik('haczyk', 18)}Wszystko w porządku — nic nie czeka</p>`
-        : `<div class="gk-kafelki hala-kafelki pulpit-kafelki">${p.kafelki.map(x => `<div class="gk-kafelek${x.klasa ? ' ' + esc(x.klasa) : ''}" data-kafel="${esc(x.kod)}" title="${esc(global.HalaMiary.title(x.info))}"><a class="gk-kafelek-cel" href="${esc(x.adres)}"><span class="etykieta">${esc(x.etykieta)}</span><b>${x.liczba}</b></a>${global.HalaMiary.przycisk(x.info)}</div>`).join('')}</div>`);
+      // Decyzja właściciela 10.12: kafelek „Moje zadania w terminie” (wyniki.js → kafelekMoich) — zawsze, także gdy nic nie czeka; dotknięcie
+      // otwiera Moje wyniki. Po pobraniu z serwera przerysowuje Pulpit, tylko gdy nadal jest na ekranie.
+      const moje = global.HalaWyniki ? global.HalaWyniki.kafelekMoich(hala, { adres: '#wyniki', powtorz: () => { if (KJ.biezacy && KJ.biezacy.nazwa === 'pulpit') pokazEkran(); } }) : '';
+      el.innerHTML = `<h1>Pulpit</h1>` + (p.spokoj ? `<p class="spokoj pusto ok">${KJ.ik('haczyk', 18)}Wszystko w porządku — nic nie czeka</p>${moje ? `<div class="gk-kafelki hala-kafelki pulpit-kafelki">${moje}</div>` : ''}`
+        : `<div class="gk-kafelki hala-kafelki pulpit-kafelki">${p.kafelki.map(x => `<div class="gk-kafelek${x.klasa ? ' ' + esc(x.klasa) : ''}" data-kafel="${esc(x.kod)}" title="${esc(global.HalaMiary.title(x.info))}"><a class="gk-kafelek-cel" href="${esc(x.adres)}"><span class="etykieta">${esc(x.etykieta)}</span><b>${x.liczba}</b></a>${global.HalaMiary.przycisk(x.info)}</div>`).join('')}${moje}</div>`);
       global.HalaMiary.podlacz(el);
     },
   });
@@ -345,13 +348,12 @@
     pokazSesje();
   }
   $('menu-wyloguj').addEventListener('click', wyloguj);   // stopka menu na komputerze, jak w GK Trasy
-  /* „Moje konto” (ikona osoby w nagłówku, STYL-GK §3): wspólne okno z ../wspolne/konto.js — imię i nazwisko, Wygląd, Zmień hasło,
-     dane w tym urządzeniu, wersja, Wyloguj. Wcześniej goły „Wyloguj” w nagłówku, a Motyw pod „Więcej”. */
-  /* D64: powiadomienia w Moim koncie — to samo miejsce co w Panelu, Liderze i UR (wcześniej „Więcej”). */
-  $('konto').addEventListener('click', () => global.HalaKonto.mojeKonto(hala, {
-    aplikacja: 'kj', komunikat: (t, r) => KJ.komunikat(t, r), wyloguj, odrzucone: () => KJ.idz('odrzucone'), instrukcja: 'instrukcja.html',
-    dodatki: el => global.HalaKonto.powiadomienia(el, hala, {
-      opis: 'Zlecenia od kierownika i alerty jakości — także przy zamkniętej aplikacji.', komunikat: (t, r) => KJ.komunikat(t, r) }) }));
+  /* „Konto i personalizacja” (ikona osoby z podpisem „Konto”, decyzja właściciela 2026-12-10): wspólne okno z ../wspolne/konto.js —
+     imię i nazwisko, Wygląd, Zmień hasło, Wyloguj. Powiadomienia — okno dzwonka (HalaNaglowek.zamontuj → powiadomienia), „Czeka na
+     wysłanie” — żółty pasek pod nagłówkiem, Kody QR, Instrukcja i wersja — dół „Więcej” (komputer: Instrukcja i wersja w menu). */
+  $('konto').addEventListener('click', () => global.HalaKonto.mojeKonto(hala, { aplikacja: 'kj', komunikat: (t, r) => KJ.komunikat(t, r), wyloguj }));
+  global.HalaKonto.pasekCzeka(hala, { komunikat: (t, r) => KJ.komunikat(t, r), odrzucone: () => KJ.idz('odrzucone') });
+  global.HalaKonto.stopkaMenu(hala, { aplikacja: 'kj', instrukcja: 'instrukcja.html' });
 
   function pokazSesje() {
     const z = hala.zalogowany();
@@ -430,7 +432,9 @@
           <a class="przycisk" href="#wyniki">Moje wyniki</a>
           <a class="przycisk" href="#odrzucone">Nie wysłane${kolejka.odrzucone ? ` (${kolejka.odrzucone})` : ''}</a>
         </nav>
-        <p class="slaby">Powiadomienia, dźwięki, wersja i wylogowanie — w Moim koncie (ikona osoby u góry).</p>`;
+        <div data-stopka></div>`;
+      // 2026-12-10: Kody QR aplikacji, Instrukcja i wersja (dawniej w koncie) — na dole „Więcej”.
+      global.HalaKonto.stopkaWiecej(el.querySelector('[data-stopka]'), hala, { aplikacja: 'kj', instrukcja: 'instrukcja.html', kody: true });
       for (const a of el.querySelectorAll('.menu .przycisk')) a.insertAdjacentHTML('afterbegin', KJ.ik(IKONY_WIECEJ[(a.getAttribute('href') || '').split('#')[1]] || 'wiecej', 20));
     },
   });
@@ -476,7 +480,7 @@
     if (fabSkanu) fabSkanu.hidden = !hala.zalogowany();
     // R-5 (2026-12-07): bez paska dźwięku — stan dźwięku mówi dzwonek w nagłówku (HalaNaglowek).
     global.HalaNaglowek.zamontuj(hala, { zrodla: () => [
-      ...global.HalaZlecenia.wierszeDla(hala, { dzial: 'kj' }).map(z => ({ grupa: 'Zlecenia', tytul: `${z.numer} · ${z.tytul}`,
+      ...global.HalaZlecenia.wierszeDla(hala, { dzial: 'kj' }).map(z => ({ grupa: 'Zadania', tytul: `${z.numer} · ${z.tytul}`,
         opis: [z.maszyna, z.dlaKogo, z.zlecil].filter(Boolean).join(' · '), znacznik: z.etykieta, szukaj: z.opis,
         otworz: () => { KJ.idz('zlecenia'); global.HalaNaglowek.zaznacz(z.id); } })),
       ...W.listaAlertow({ alerty: hala.obiekty('alert'), slowniki: hala.slowniki, pracownicy: hala.pracownicy, teraz: hala.teraz() })
@@ -484,7 +488,10 @@
       ...W.listaReklamacji({ reklamacje: hala.obiekty('reklamacja'), slowniki: hala.slowniki, pracownicy: hala.pracownicy })
         .map(r => ({ grupa: 'Reklamacje', tytul: `${r.numer} · ${r.wyrobNazwa || r.wyrob}`, opis: [r.klient, r.liniaNazwa].filter(Boolean).join(' · '),
           znacznik: r.etykieta, otworz: () => KJ.idz('reklamacje') })),
-    ], podpowiedz: 'Wpisz numer, tytuł, wyrób, klienta albo osobę.', znak: 'numer, tytuł, wyrób, klient' });
+    ], podpowiedz: 'Wpisz numer, tytuł, wyrób, klienta albo osobę.', znak: 'numer, tytuł, wyrób, klient',
+    // 2026-12-10: dzwonek „Powiadomienia” — lista i ustawienia (dawniej w oknie konta).
+    powiadomienia: { opis: 'Zadania od kierownika i alerty jakości — także przy zamkniętej aplikacji.', lokalne: false,
+                     komunikat: (t, r) => KJ.komunikat(t, r), idz: w => KJ.idz(String(w.adres || 'zlecenia').replace(/^#/, '')) } });
     setTimeout(rysujPasek, LASKA_MS + 500);
     // Zegar zmiany i kolory planu zmieniają się z upływem czasu, nie tylko po zdarzeniu.
     setInterval(() => { rysujNaglowek(); if (KJ.biezacy && !KJ.biezacy.def.formularz) KJ.odswiez(); }, 60000);

@@ -3,7 +3,8 @@
    (właściciel: „całkowicie usunąć PIN z logowania — nikt z PIN-ów nie korzysta, hasła są bezpieczniejsze”, kontrakt 1.45.0)
    PIN-ów nie ma: bez okna „Zmień PIN”, bez pól PIN-u i bez przełącznika „Zaloguj PIN-em”.
 
-   Jedno okno dla Panelu, Lidera, UR i KJ (wszędzie z „Moje konto” — ikona osoby w nagłówku, niżej mojeKonto) — ten sam wygląd i te same
+   Jedno okno dla Panelu, Lidera, UR i KJ (wszędzie z „Konto i personalizacja” — ikona osoby z podpisem „Konto” w nagłówku, niżej mojeKonto; od 2026-12-10 także
+   okno dzwonka „Powiadomienia”, żółty pasek „Czeka na wysłanie” oraz Instrukcja i wersja na dole menu) — ten sam wygląd i te same
    słowa, jak Wygląd (motyw.js). Aplikacja woła:
        HalaKonto.zaloguj(hala, { identyfikator, pin }, { komunikat })   // jak hala.zaloguj („pin” = hasło); hasło startowe → okno „Ustaw hasło”
        HalaKonto.poleLogowania({ hala, ident, sekret, etykieta })   // zawsze „Hasło”
@@ -217,16 +218,17 @@
      i ikona dla ekranu, który rysowałby nagłówek w JS. */
   const IKONA_KONTA = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="currentColor"/><path d="M4 20c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5" fill="currentColor"/></svg>';
 
-  /* ---------------------------------------------------------------- „Moje konto” (STYL-GK §3, 2026-10-06)
+  /* ---------------------------------------------------------------- „Konto i personalizacja” (STYL-GK §3; od 2026-12-10)
 
-     Jedno okno konta dla Panelu, Lidera, UR i KJ: ikona osoby w nagłówku → imię i nazwisko
-     (i rola), Wygląd, Zmień hasło (D43; od 2026-11-26 bez „Zmień PIN”), rzeczy tej aplikacji (dodatki), Dane w tym urządzeniu, wersja, Wyloguj. Jak „Moje konto”
-     w GK Trasy i GK Flota — osoba z kilkoma programami szuka tego samego w tym samym miejscu.
-       HalaKonto.mojeKonto(hala, { aplikacja: 'ur', komunikat, wyloguj: async () => …, odrzucone: () => …,
-                                   dodatki: el => … })
-     wyloguj — wylogowanie aplikacji (pyta o kolejkę, rysuje ekran logowania); odrzucone — otwiera listę odrzuconych
-     (przycisk widać, gdy coś jest); dodatki(el) — dorysowuje części tej aplikacji (Lider: linia, powiadomienia);
-     instrukcja — adres krótkiej instrukcji obok aplikacji (`instrukcja.html`): przycisk „Instrukcja” pod częściami aplikacji. */
+     Jedno okno konta dla Panelu, Lidera, UR i KJ: ikona osoby z podpisem „Konto” w nagłówku → imię i nazwisko (i rola), Wygląd,
+     Zmień hasło, Wyloguj — i NIC więcej (decyzja właściciela 2026-12-10). Reszta dawnego „Moje konto” ma swoje miejsca:
+     powiadomienia i dźwięki — okno dzwonka (oknoPowiadomien), „Czeka na wysłanie” i zapisy innych osób — żółty pasek pod nagłówkiem
+     (pasekCzeka), Instrukcja i wersja — dół menu (stopkaMenu; telefon — dół „Więcej”).
+       HalaKonto.mojeKonto(hala, { aplikacja: 'ur', komunikat, wyloguj: async () => … })
+     wyloguj — wylogowanie aplikacji (pyta o kolejkę, rysuje ekran logowania). Dawne opcje dodatki/odrzucone/instrukcja są ignorowane.
+     Personalizacja (tylko Panel na komputerze — HalaMotyw.personalizacja()): motyw firmowy (karty z miniaturą logo), tryb (Jak w
+     systemie / Jasny / Ciemny) i wielkość tekstu zapisane NA KONCIE (hub /api/v1/konto/wyglad — synchronizujWyglad, wyslijWyglad).
+     Listy i miniatury — wspolne/klient/gk-motywy.js (jedno źródło z Panelem SP); telefon i pozostałe aplikacje mają trzy wybory. */
 
   /* Wygląd: brak wyboru = jak urządzenie. Jedna etykieta „Jak w systemie” na telefonie i na komputerze (audyt 2026-11-21: ten sam
      ekran na dwóch urządzeniach miał dwa różne napisy). */
@@ -236,15 +238,11 @@
   // Imię i nazwisko / rola / nazwa aplikacji — te same trzy linie co w nagłówku menu na komputerze (2026-11-24; stała nazwa programu).
   const NAZWY_PROGRAMOW = { panel: 'Panel Zarządczy GK', lider: 'GK Produkcja', ur: 'GK Utrzymanie Ruchu', kj: 'GK Kontrola Jakości' };
   const WYGLADY = [['auto', 'Jak w systemie'], ['jasny', 'Jasny'], ['ciemny', 'Ciemny']];
+  // Personalizacja Panelu (właściciel 2026-12-10): listy z gk-motywy.js (GKMotywy — jedno źródło z Panelem SP, hub WYGLAD_*).
+  const motywy = () => global.GKMotywy || { MOTYWY: [], TRYBY: [], TEKSTY: [] };
 
-  /* Treść okna (czysta funkcja — testy: reduktor-testy.js). dane: {nazwa, role: [nazwy], wyglad, komputer, czeka, cudze,
-     odrzucone, zOdrzuconymi, pin} → HTML. komputer — szerokość komputera (naKomputerze()); bez niego słowa telefonu. */
-  /* D78 (właściciel 2026-10-19: „po odzyskaniu internetu dane trafiają w docelowe miejsca”): zapisy innych osób, które
-     zostały na wspólnym telefonie (ta osoba się nie loguje). „Wyślij” — tylko gdy zalogowana osoba może je przekazać
-     (kierownik zakładu, administrator, kierownik działu tej osoby — hala.cudzeZapisy → mozna; decyduje hub). Czysta
-     funkcja (testy: reduktor-testy.js). lista: [{autor, nazwa, ile, mozna}]. */
-  /* „Ostatnia synchronizacja” w Moje konto — jedna dla wszystkich aplikacji (przegląd 2026-12-05, runda 2; dawniej tylko GK Produkcja):
-     dziś „15:38”, inny dzień „4.12 15:38”, jeszcze nigdy — „—”. Czas zakładu (Hala.lokalny), jak reszta godzin w aplikacjach. */
+  /* „Ostatnio odświeżone” (do 2026-12-10 „Ostatnia synchronizacja” — żargon, P26): dziś „15:38”, inny dzień „4.12 15:38”, jeszcze nigdy —
+     „—”. Czas zakładu (Hala.lokalny), jak reszta godzin w aplikacjach. Od 2026-12-10 w żółtym pasku „Czeka na wysłanie” i przy powiadomieniach. */
   function opisSynchronizacji(iso, teraz) {
     const ms = typeof iso === 'number' ? iso : Date.parse(iso || '');
     if (!isFinite(ms)) return '—';
@@ -255,45 +253,94 @@
     return t && l.rok === t.rok && l.miesiac === t.miesiac && l.dzien === t.dzien ? g : `${l.dzien}.${String(l.miesiac).padStart(2, '0')} ${g}`;
   }
 
+  /* D78 (właściciel 2026-10-19: „po odzyskaniu internetu dane trafiają w docelowe miejsca”): zapisy innych osób, które
+     zostały na wspólnym telefonie (ta osoba się nie loguje). „Wyślij” — tylko gdy zalogowana osoba może je przekazać
+     (kierownik zakładu, administrator, kierownik działu tej osoby — hala.cudzeZapisy → mozna; decyduje hub). Czysta
+     funkcja (testy: reduktor-testy.js). lista: [{autor, nazwa, ile, mozna}]. Od 2026-12-10 w żółtym pasku. */
   function trescCudzych(lista, komputer) {
     const l = (lista || []).filter(c => c && c.ile > 0);
     if (!l.length) return '';
-    const suma = l.reduce((s, c) => s + c.ile, 0);
-    return `<div class="hala-konto-cudze" data-cudze>
-        <p><b>Zapisy innych osób na tym ${komputer ? 'urządzeniu' : 'telefonie'}: ${suma}</b></p>
-        ${l.map(c => `<p class="hala-konto-cudzy"><span>${esc(c.nazwa || c.autor)}: ${Number(c.ile)}</span>${c.mozna
-          ? ` <button type="button" class="maly" data-wyslij-cudze="${esc(c.autor)}">Wyślij</button>` : ''}</p>`).join('')}
-        ${l.some(c => !c.mozna) ? '<p class="hala-konto-drobne">Wyślą się, gdy ta osoba zaloguje się tutaj — albo wyśle je kierownik jej działu lub Menedżer.</p>' : ''}
-      </div>`;
+    return `<span class="hala-czeka-cudze" data-cudze>Zapisy innych osób na tym ${komputer ? 'urządzeniu' : 'telefonie'}:
+        ${l.map(c => `<span class="hala-czeka-cudzy">${esc(c.nazwa || c.autor)}: ${Number(c.ile)}${c.mozna
+          ? ` <button type="button" class="maly" data-wyslij-cudze="${esc(c.autor)}">Wyślij</button>` : ''}</span>`).join(' ')}
+        ${l.some(c => !c.mozna) ? '<span class="hala-czeka-drobne">— wyślą się, gdy ta osoba zaloguje się tutaj (albo wyśle je kierownik jej działu lub Menedżer).</span>' : ''}
+      </span>`;
   }
 
+  /* Karta motywu firmowego: miniatura logo (tylko tutaj — w aplikacji logo zostaje GK Factory), nazwa i plakietka stanu. */
+  const kartaMotywu = wybrany => m =>
+    `<button type="button" class="gk-motyw-karta" data-motyw="${esc(m.kod)}" aria-pressed="${wybrany === m.kod}">
+      <span class="gk-motyw-logo" style="background:${esc(m.plytka)}" aria-hidden="true"><img src="../wspolne/${esc(m.logo)}" alt=""></span>
+      <span class="gk-motyw-nazwa">${esc(m.nazwa)}</span><span class="gk-motyw-stan ${m.stan === 'aktualny' ? 'aktualny' : ''}">${esc(m.stan)}</span>
+    </button>`;
+
+  /* Treść okna (czysta funkcja — testy: reduktor-testy.js). dane: {nazwa, role: [nazwy], program, wyglad, pin (= nie konto ekranu),
+     personalizacja: {motyw, tryb, tekst} albo nic} → HTML. Tylko: kto, Wygląd, Zmień hasło, Zamknij + Wyloguj. */
   function trescKonta(dane) {
     const d = dane || {};
-    return `<form method="dialog" autocomplete="off">
-        <h2 id="hala-okno-konta-tytul">Moje konto</h2>
-        <p class="hala-konto-kto"><b>${esc(d.nazwa || '—')}</b>${(d.role || []).length ? `<span>${esc(d.role.join(', '))}</span>` : ''}${d.program ? `<span class="hala-konto-program">${esc(d.program)}</span>` : ''}</p>
-        <fieldset><legend>Wygląd</legend>
+    const p = d.personalizacja;
+    const GM = motywy();
+    const pigulki = (atr, lista, wybrany) => lista.map(([k, n]) => `<button type="button" data-${atr}="${k}" aria-pressed="${wybrany === k}">${n}</button>`).join('');
+    const wyglad = p
+      ? `<fieldset class="hala-konto-wyglad"><legend>Wygląd</legend>
+          <p class="hala-wyglad-podpis" id="hala-wyglad-motyw">Motywy firmowe</p>
+          <div class="gk-motywy-karty" role="group" aria-labelledby="hala-wyglad-motyw">${GM.MOTYWY.map(kartaMotywu(p.motyw)).join('')}</div>
+          <div class="hala-wybor" role="group" aria-label="Jasny czy ciemny">${pigulki('tryb', GM.TRYBY, p.tryb)}</div>
+          <p class="hala-wyglad-podpis" id="hala-wyglad-tekst">Wielkość tekstu</p>
+          <div class="hala-wybor" role="group" aria-labelledby="hala-wyglad-tekst">${pigulki('tekst', GM.TEKSTY, p.tekst)}</div>
+          <p class="hala-konto-drobne">Zapisane na Twoim koncie — wraca na każdym komputerze. Na telefonie zostaje Jak w systemie / Jasny / Ciemny.</p>
+        </fieldset>`
+      : `<fieldset class="hala-konto-wyglad"><legend>Wygląd</legend>
           <div class="hala-wybor" role="group" aria-label="Wygląd">${WYGLADY.map(([k, n]) =>
             `<button type="button" data-wyglad="${k}" aria-pressed="${d.wyglad === k}">${n}</button>`).join('')}</div>
           <p class="hala-konto-drobne">Dotyczy tego urządzenia, nie konta — zostaje po wylogowaniu.</p>
-        </fieldset>
+        </fieldset>`;
+    return `<form method="dialog" autocomplete="off">
+        <h2 id="hala-okno-konta-tytul">Konto i personalizacja</h2>
+        <p class="hala-konto-kto"><b>${esc(d.nazwa || '—')}</b>${(d.role || []).length ? `<span>${esc(d.role.join(', '))}</span>` : ''}${d.program ? `<span class="hala-konto-program">${esc(d.program)}</span>` : ''}</p>
+        ${wyglad}
         ${d.pin ? '<div data-pin></div>' : ''}
-        ${d.pin ? `<button type="button" class="hala-konto-aplikacje" data-aplikacje>${ikonaKonta('telefon', 18)}Kody QR aplikacji</button>` : ''}
-        <div data-dodatki></div>
-        ${d.instrukcja ? `<a class="przycisk hala-konto-aplikacje" id="konto-instrukcja" href="${esc(d.instrukcja)}" target="_blank" rel="noopener">${ikonaKonta('notatka', 18)}Instrukcja</a>` : ''}
-        <fieldset><legend>Dane w tym urządzeniu</legend>
-          <p class="hala-konto-drobne" data-kolejka>Czeka na wysłanie: ${Number(d.czeka) || 0}${d.cudze ? ` (+${d.cudze} od innych osób)` : ''}</p>
-          ${trescCudzych(d.cudzeLista, d.komputer)}
-          ${d.odrzucone && d.zOdrzuconymi ? `<button type="button" data-odrzucone>Nie wysłane: ${Number(d.odrzucone)}</button>` : ''}
-          ${d.synchronizacja ? `<p class="hala-konto-drobne" data-synchronizacja>Ostatnia synchronizacja: ${esc(d.synchronizacja)}</p>` : ''}
-        </fieldset>
-        <p class="hala-konto-drobne" data-wersja></p>
         <div class="hala-okno-przyciski"><button type="button" data-zamknij>Zamknij</button><button type="button" class="glowny" data-wyloguj>Wyloguj</button></div>
       </form>`;
   }
 
+  /* Wysyła wygląd z pamięci komputera na konto, gdy czeka (doWyslania) i należy do zalogowanej osoby. Bez sieci zostaje
+     w pamięci z doWyslania — pilnujWygladu wyśle go po powrocie połączenia. Zwraca true, gdy serwer przyjął. */
+  async function wyslijWyglad(hala) {
+    const M = global.HalaMotyw, ja = hala && hala.pracownik && hala.pracownik.id;
+    const p = M && M.pamiecWygladu ? M.pamiecWygladu() : null;
+    if (!p || !p.doWyslania || !ja || p.kto !== ja || !hala.zapiszWygladKonta) return false;
+    try { await hala.zapiszWygladKonta(p); } catch (e) { return false; }
+    const teraz = M.pamiecWygladu();
+    // W trakcie wysyłki ktoś mógł kliknąć coś innego — wtedy zostaje „do wysłania” i pójdzie następnym razem.
+    if (teraz && teraz.kto === ja && teraz.motyw === p.motyw && teraz.tryb === p.tryb && teraz.tekst === p.tekst) {
+      M.ustawWyglad({}, { kto: ja, doWyslania: false });
+    }
+    return true;
+  }
+
+  /* Po zalogowaniu (Panel): wygląd z konta wygrywa z pamięcią komputera; własny niewysłany wybór idzie na konto; wygląd innej
+     osoby bez zapisu na koncie znika (komputer wraca do domyślnego). Bez sieci zostaje ostatni wygląd z komputera. */
+  async function synchronizujWyglad(hala) {
+    const M = global.HalaMotyw, ja = hala && hala.pracownik && hala.pracownik.id;
+    if (!M || !M.ustawWyglad || !ja || !hala.wygladKonta) return;
+    const lok = M.pamiecWygladu();
+    if (lok && lok.kto === ja && lok.doWyslania) { await wyslijWyglad(hala); return; }
+    let w;
+    try { w = await hala.wygladKonta(); } catch (e) { return; }
+    if (w) M.ustawWyglad(w, { kto: ja, doWyslania: false });
+    else if (lok && lok.kto !== ja) M.wyczyscWyglad();
+  }
+
+  /* Panel: wygląd konta po każdym zalogowaniu i dosłanie niewysłanego po powrocie sieci. */
+  function pilnujWygladu(hala) {
+    if (!hala || !hala.na) return;
+    hala.na('sesja', s => { if (s && s.zalogowany) synchronizujWyglad(hala); });
+    hala.na('polaczenie', p => { if (p && p.online && hala.zalogowany && hala.zalogowany()) wyslijWyglad(hala); });
+  }
+
   async function mojeKonto(hala, opcje) {
-    const o = Object.assign({ aplikacja: hala.aplikacja, komunikat: null, wyloguj: null, odrzucone: null, dodatki: null, instrukcja: null }, opcje || {});
+    const o = Object.assign({ aplikacja: hala.aplikacja, komunikat: null, wyloguj: null }, opcje || {});
     let d = document.getElementById('hala-okno-konta');
     if (!d) {
       d = document.createElement('dialog');
@@ -304,45 +351,28 @@
     }
     const p = hala.pracownik || {};
     const nazwyRol = ((hala.kontrakt && hala.kontrakt.stale && hala.kontrakt.stale.role) || {});
-    const k = hala.stanKolejki ? hala.stanKolejki() : { oczekuje: 0, moje: 0 };
-    let odrzucone = 0;
-    try { odrzucone = (await hala.odrzucone()).length; } catch (e) { /* bez IndexedDB — nic nie pokazujemy */ }
     const ekran = (p.role || []).length === 1 && p.role[0] === 'ekran';
     const motyw = global.HalaMotyw;
-    d.innerHTML = trescKonta({ nazwa: p.nazwa, program: NAZWY_PROGRAMOW[o.aplikacja] || '', role: (p.role || []).map(r => String(nazwyRol[r] || r).split(' (')[0]),   /* H29 (27.11): bez nawiasu z kontraktu, jak menu */ wyglad: motyw ? motyw.odczytaj() : 'auto',
-                               komputer: naKomputerze(), czeka: k.moje || 0, cudze: Math.max(0, (k.oczekuje || 0) - (k.moje || 0)), odrzucone,
-                               zOdrzuconymi: typeof o.odrzucone === 'function', pin: !ekran, instrukcja: o.instrukcja,
-                               cudzeLista: hala.cudzeZapisy ? hala.cudzeZapisy() : [],
-                               synchronizacja: opisSynchronizacji((hala.polaczenie || {}).ostatniaSynchronizacja, hala.teraz ? hala.teraz() : Date.now()) });
-    // D78: „Wyślij” zapisy innej osoby (w jej imieniu — hub zapisze, kto przekazał).
-    for (const b of d.querySelectorAll('[data-wyslij-cudze]')) b.addEventListener('click', async () => {
-      b.disabled = true;
-      try {
-        const w = await hala.wyslijCudze(b.dataset.wyslijCudze);
-        if (o.komunikat) o.komunikat(`Wysłane: ${w.wyslane}${w.odrzucone ? ` · nie przyjęte: ${w.odrzucone}` : ''}`, w.odrzucone ? 'uwaga' : 'ok');
-        mojeKonto(hala, opcje);
-      } catch (e) {
-        b.disabled = false;
-        if (o.komunikat) o.komunikat(e && e.kod ? e.message : 'Brak połączenia z serwerem — spróbuj, gdy wróci sieć.', 'blad');
-      }
-    });
+    const personalizacja = !!(motyw && motyw.personalizacja && motyw.personalizacja());
+    d.classList.toggle('hala-konto-personalizacja', personalizacja);
+    d.innerHTML = trescKonta({ nazwa: p.nazwa, program: NAZWY_PROGRAMOW[o.aplikacja] || '', role: (p.role || []).map(r => String(nazwyRol[r] || r).split(' (')[0]),   /* H29 (27.11): bez nawiasu z kontraktu, jak menu */
+                               wyglad: motyw ? motyw.odczytaj() : 'auto', pin: !ekran, personalizacja: personalizacja ? motyw.wyglad() : null });
     if (!ekran) przycisk(d.querySelector('[data-pin]'), hala, { komunikat: o.komunikat });
-    if (typeof o.dodatki === 'function') o.dodatki(d.querySelector('[data-dodatki]'));
-    // Aplikacja, która w dodatkach pisze jeszcze własną „Ostatnią synchronizację” (GK Produkcja sprzed 2026-12-05) — bez powtórzenia.
-    const dod = d.querySelector('[data-dodatki]'), syn = d.querySelector('[data-synchronizacja]');
-    if (syn && dod && /Ostatnia synchronizacja/.test(dod.textContent || '')) syn.remove();
-    if (global.HalaAktualizacja) global.HalaAktualizacja.wpiszWersje(d.querySelector('[data-wersja]'), o.aplikacja);
-    d.querySelector('.hala-wybor').addEventListener('click', ev => {
-      const b = ev.target.closest('[data-wyglad]');
+    const prywatny = () => { if (o.komunikat) o.komunikat('Urządzenie nie zapamięta wyboru (tryb prywatny?) — działa do zamknięcia karty.', 'uwaga'); };
+    d.querySelector('.hala-konto-wyglad').addEventListener('click', ev => {
+      const b = ev.target.closest('[data-wyglad], [data-motyw], [data-tryb], [data-tekst]');
       if (!b || !motyw) return;
-      if (!motyw.ustaw(b.dataset.wyglad) && o.komunikat) o.komunikat('Urządzenie nie zapamięta wyboru (tryb prywatny?) — działa do zamknięcia karty.', 'uwaga');
-      for (const x of d.querySelectorAll('[data-wyglad]')) x.setAttribute('aria-pressed', String(x === b));
+      const pole = ['wyglad', 'motyw', 'tryb', 'tekst'].find(k => b.hasAttribute('data-' + k));
+      if (pole === 'wyglad') {
+        if (!motyw.ustaw(b.dataset.wyglad)) prywatny();
+      } else {
+        // Personalizacja: najpierw rysujemy i zapamiętujemy na komputerze, potem wysyłamy na konto (bez sieci — później).
+        if (!motyw.ustawWyglad({ [pole]: b.dataset[pole] }, { kto: p.id || null, doWyslania: true })) prywatny();
+        wyslijWyglad(hala);
+      }
+      for (const x of d.querySelectorAll(`[data-${pole}]`)) x.setAttribute('aria-pressed', String(x === b));
     });
     d.querySelector('[data-zamknij]').addEventListener('click', () => d.close());
-    const ba = d.querySelector('[data-aplikacje]');
-    if (ba) ba.addEventListener('click', () => { d.close(); aplikacjeNaTelefon(hala, o); });
-    const bo = d.querySelector('[data-odrzucone]');
-    if (bo) bo.addEventListener('click', () => { d.close(); o.odrzucone(); });
     d.querySelector('[data-wyloguj]').addEventListener('click', () => { d.close(); if (o.wyloguj) o.wyloguj(); });
     if (!d.open) d.showModal();
     return d;
@@ -521,33 +551,24 @@
      tylko w bezpiecznym kontekście (pod http://192.168… przeglądarka zgłasza „denied”, choć nikt niczego nie zablokował). */
   function trescPowiadomien({ stan, zgoda, lokalne }) {
     const ok = t => `<p class="hala-push-ok">${t}</p>`;
-    const przycisk = (co, t, glowny) => `<button type="button"${glowny ? ' class="glowny"' : ''} data-push="${co}">${t}</button>`;
+    // P26 (audyt Panelu 2026-12-10): przyciski powiadomień obrysowane — w Moje konto jedynym głównym (wypełnionym) jest „Wyloguj”.
+    const przycisk = (co, t) => `<button type="button" data-push="${co}">${t}</button>`;
     const zablokowane = '<p class="hala-push-uwaga">Zablokowane — zezwól na powiadomienia w ustawieniach przeglądarki dla tej strony.</p>';
     const https = 'potrzebny adres https, a na iPhonie aplikacja dodana do ekranu początkowego (iOS 16.4+).';
     if (stan === 'wlaczone') return ok('Włączone — także przy zamkniętej aplikacji') + przycisk('wylacz', 'Wyłącz');
     if (stan === 'zablokowane' || (lokalne && zgoda === 'denied')) return zablokowane;
     if (stan === 'wylaczone') return lokalne && zgoda === 'granted'
-      ? ok('Włączone, gdy aplikacja jest otwarta') + przycisk('wlacz', 'Włącz też przy zamkniętej aplikacji', true)
-      : przycisk('wlacz', 'Włącz powiadomienia', true);
+      ? ok('Włączone, gdy aplikacja jest otwarta') + przycisk('wlacz', 'Włącz też przy zamkniętej aplikacji')
+      : przycisk('wlacz', 'Włącz powiadomienia');
     if (!lokalne) return `<p class="hala-konto-drobne">Niedostępne tutaj: ${https}</p>`;
-    return (zgoda === 'granted' ? ok('Włączone, gdy aplikacja jest otwarta') : zgoda === 'default' ? przycisk('zgoda', 'Włącz powiadomienia', true) : '')
+    return (zgoda === 'granted' ? ok('Włączone, gdy aplikacja jest otwarta') : zgoda === 'default' ? przycisk('zgoda', 'Włącz powiadomienia') : '')
       + `<p class="hala-konto-drobne">Przy zamkniętej aplikacji: ${https}</p>`;
   }
 
-  async function powiadomienia(el, hala, opcje) {
-    if (!el) return;
-    const o = Object.assign({ opis: '', lokalne: false, komunikat: null }, opcje || {});
+  /* Stan i przycisk powiadomień systemowych w miejscu `miejsce` ([data-push-stan]) — okno dzwonka i dawna sekcja. */
+  async function podlaczPush(miejsce, hala, o) {
+    if (!miejsce) return;
     const powiedz = (t, r) => { if (o.komunikat) o.komunikat(t, r); };
-    // „Sprawdź dźwięki” (2026-10-16, jeden zestaw dźwięków GK): w tym samym miejscu w każdej aplikacji — Moje konto →
-    // Powiadomienia. Gra kolejno cały zestaw — od 2026-10-19 także „reakcja” kierownika (HalaDzwieki.sprawdz), więc człowiek
-    // wie, jak brzmi każdy sygnał.
-    const dzwieki = o.dzwieki !== false && !!(global.HalaDzwieki && global.HalaDzwieki.sprawdz);
-    el.innerHTML = `<fieldset class="hala-konto-push"><legend>Powiadomienia</legend>
-        ${o.opis ? `<p class="hala-konto-drobne">${esc(o.opis)}</p>` : ''}<div data-push-stan></div>
-        ${dzwieki ? `<button type="button" data-test-dzwieku>${ikonaKonta('glos')}Sprawdź dźwięki</button>` : ''}</fieldset>`;
-    const miejsce = el.querySelector('[data-push-stan]');
-    const test = el.querySelector('[data-test-dzwieku]');
-    if (test) test.addEventListener('click', () => global.HalaDzwieki.sprawdz());
     const rysuj = async () => {
       let stan = 'niedostepne';
       try { stan = await hala.push.stan(); } catch (e) { /* stara przeglądarka — jak niedostępne */ }
@@ -569,7 +590,279 @@
     await rysuj();
   }
 
+  /* Dawna sekcja „Powiadomienia” (do 2026-12-10 w „Moje konto”) — zostaje dla zgodności; aplikacje hali używają oknoPowiadomien. */
+  async function powiadomienia(el, hala, opcje) {
+    if (!el) return;
+    const o = Object.assign({ opis: '', lokalne: false, komunikat: null }, opcje || {});
+    const dzwieki = o.dzwieki !== false && !!(global.HalaDzwieki && global.HalaDzwieki.sprawdz);
+    el.innerHTML = `<fieldset class="hala-konto-push"><legend>Powiadomienia</legend>
+        ${o.opis ? `<p class="hala-konto-drobne">${esc(o.opis)}</p>` : ''}<div data-push-stan></div>
+        ${dzwieki ? `<button type="button" data-test-dzwieku>${ikonaKonta('glos')}Sprawdź dźwięki</button>` : ''}</fieldset>`;
+    const test = el.querySelector('[data-test-dzwieku]');
+    if (test) test.addEventListener('click', () => global.HalaDzwieki.sprawdz());
+    await podlaczPush(el.querySelector('[data-push-stan]'), hala, o);
+  }
+
+  /* ---------------------------------------------------------------- Okno dzwonka „Powiadomienia” (właściciel 2026-12-10)
+
+     Dzwonek w nagłówku (podpis „Powiadomienia”) otwiera okno: na górze lista powiadomień z ostatnich 3 dni (to, co aplikacja
+     pokazała jako komunikat albo powiadomienie systemowe: nowa awaria, pilne i nowe zadanie, zwrot, pilne BHP), na dole ustawienia —
+     włączenie powiadomień, powiadomienia przy zamkniętej aplikacji (push) i dźwięki. Dawniej to wszystko było w „Moje konto”.
+     Lista leży w pamięci tej przeglądarki, osobno dla każdej osoby (NOWY klucz hala.<app>.powiadomienia.<id osoby>; nic na serwerze).
+       HalaKonto.dodajPowiadomienie(hala, { klucz, rodzaj: 'awaria'|'zlecenie'|'bhp', tytul, tresc, adres, pilne })
+       HalaKonto.oknoPowiadomien(hala, { opis, lokalne, push, dzwiek: { wlaczony(), ustaw(bool) } | null, komunikat, idz(wpis) })
+       HalaKonto.dzwonek(przycisk, hala)   // podpis „Powiadomienia” i liczba nowych na dzwonku */
+  const DNI_POWIADOMIEN = 3, MAKS_POWIADOMIEN = 30;
+  const IKONY_POWIADOMIEN = { awaria: 'awaria', zlecenie: 'zlecenia', bhp: 'ratunek' };
+
+  // Klucz „hala.<app>.powiadomienia.<osoba>” (D33: na Pages tylko klucze hala.…) — przedrostek stoi jawnie przy getItem/setItem (t_dostep).
+  const kluczPowiadomien = hala => ((hala && hala.aplikacja) || 'x') + '.powiadomienia.' + ((hala && hala.pracownik && hala.pracownik.id) || '-');
+  function czytajPowiadomienia(hala) { try { return global.localStorage.getItem('hala.' + kluczPowiadomien(hala)); } catch (e) { return null; } }
+  function zapiszPowiadomienia(hala, w) { try { global.localStorage.setItem('hala.' + kluczPowiadomien(hala), w); return true; } catch (e) { return false; } }
+
+  /* Czyste funkcje dziennika (testy: reduktor-testy.js). stan = {lista: [{klucz, rodzaj, tytul, tresc, adres, pilne, czas}], przeczytane: ms}.
+     Nowy wpis na górę; ten sam klucz drugi raz nic nie dopisuje; starsze niż 3 dni i ponad 30 wypadają. */
+  function dopiszPowiadomienie(stan, wpis, teraz) {
+    const s = stan && Array.isArray(stan.lista) ? stan : { lista: [], przeczytane: 0 };
+    const granica = teraz - DNI_POWIADOMIEN * 86400000;
+    const lista = s.lista.filter(w => w && w.czas >= granica);
+    if (!wpis || !wpis.tytul || (wpis.klucz && lista.some(w => w.klucz === wpis.klucz))) return { lista, przeczytane: s.przeczytane || 0 };
+    const nowy = { klucz: String(wpis.klucz || `${wpis.rodzaj || ''}|${wpis.tytul}|${teraz}`), rodzaj: wpis.rodzaj || 'info',
+                   tytul: String(wpis.tytul), tresc: wpis.tresc ? String(wpis.tresc) : '', adres: wpis.adres || '', pilne: !!wpis.pilne, czas: teraz };
+    return { lista: [nowy, ...lista].slice(0, MAKS_POWIADOMIEN), przeczytane: s.przeczytane || 0 };
+  }
+  function nowychPowiadomien(stan, teraz) {
+    const granica = teraz - DNI_POWIADOMIEN * 86400000, od = (stan && stan.przeczytane) || 0;
+    return ((stan && stan.lista) || []).filter(w => w && w.czas >= granica && w.czas > od).length;
+  }
+  function trescListyPowiadomien(stan, teraz) {
+    const granica = teraz - DNI_POWIADOMIEN * 86400000, od = (stan && stan.przeczytane) || 0;
+    const lista = ((stan && stan.lista) || []).filter(w => w && w.czas >= granica);
+    if (!lista.length) return '<p class="hala-konto-drobne hala-powiadomienia-pusto">Brak powiadomień z ostatnich 3 dni.</p>';
+    return `<ul class="hala-powiadomienia">${lista.map((w, i) => `<li><button type="button" class="hala-powiadomienie${w.czas > od ? ' nowe' : ''}${w.pilne ? ' pilne' : ''}" data-wpis="${i}">
+        ${ikonaKonta(IKONY_POWIADOMIEN[w.rodzaj] || 'info', 18)}<span class="hala-powiadomienie-tekst"><b>${esc(w.tytul)}</b>${w.tresc ? `<span>${esc(w.tresc)}</span>` : ''}</span>
+        <time>${esc(opisSynchronizacji(w.czas, teraz))}</time></button></li>`).join('')}</ul>`;
+  }
+
+  function stanPowiadomien(hala) {
+    try { return JSON.parse(czytajPowiadomienia(hala) || 'null') || { lista: [], przeczytane: 0 }; } catch (e) { return { lista: [], przeczytane: 0 }; }
+  }
+  const teraz = hala => (hala && hala.teraz ? hala.teraz() : Date.now());
+  const odswiezDzwonki = () => { try { global.dispatchEvent(new global.Event('hala-powiadomienia')); } catch (e) { /* stara przeglądarka */ } };
+
+  function dodajPowiadomienie(hala, wpis) {
+    if (!hala || !hala.pracownik) return;
+    // Monitor w biurze (samo konto ekranu) nie ma okna powiadomień — dzwonek tylko przełącza dźwięk; listy mu nie zbieramy.
+    const role = hala.pracownik.role || [];
+    if (role.length === 1 && role[0] === 'ekran') return;
+    const przed = stanPowiadomien(hala);
+    const po = dopiszPowiadomienie(przed, wpis, teraz(hala));
+    zapiszPowiadomienia(hala, JSON.stringify(po));
+    if (po.lista.length !== przed.lista.length || (po.lista[0] || {}).klucz !== (przed.lista[0] || {}).klucz) odswiezDzwonki();
+  }
+  function oznaczPrzeczytane(hala) {
+    const s = stanPowiadomien(hala);
+    s.przeczytane = teraz(hala);
+    zapiszPowiadomienia(hala, JSON.stringify(s));
+    odswiezDzwonki();
+  }
+
+  /* Dzwonek w nagłówku: ikona (rysuje ją aplikacja albo naglowek.js w .nag-ikona), podpis „Powiadomienia” i liczba nowych. */
+  function dzwonek(b, hala) {
+    if (!b) return;
+    if (!b.querySelector('.nag-ikona')) {
+      const ik = document.createElement('span');
+      ik.className = 'nag-ikona';
+      while (b.firstChild) ik.appendChild(b.firstChild);
+      b.appendChild(ik);
+    }
+    if (!b.querySelector('.nag-podpis')) b.insertAdjacentHTML('beforeend', '<span class="nag-podpis">Powiadomienia</span><span class="nag-liczba" hidden></span>');
+    b.classList.add('nag-z-podpisem');
+    const liczba = b.querySelector('.nag-liczba');
+    const rysuj = () => {
+      const n = hala && hala.pracownik ? nowychPowiadomien(stanPowiadomien(hala), teraz(hala)) : 0;
+      liczba.textContent = n > 9 ? '9+' : String(n);
+      liczba.hidden = !n;
+    };
+    if (!b.dataset.dzwonekPodpiety) {
+      b.dataset.dzwonekPodpiety = '1';
+      global.addEventListener('hala-powiadomienia', rysuj);
+      global.addEventListener('storage', ev => { if (!ev.key || ev.key === 'hala.' + kluczPowiadomien(hala)) rysuj(); });
+      if (hala && hala.na) hala.na('sesja', rysuj);
+    }
+    rysuj();
+  }
+
+  /* Okno dzwonka. o.push — sekcja powiadomień systemowych (nie dla konta ekranu); o.lokalne — aplikacja sama pokazuje
+     powiadomienia przy otwartej karcie (Lider, UR); o.dzwiek — przełącznik dźwięku (tylko Panel; Lider, UR i KJ słyszą
+     zawsze — D55); o.idz(wpis) — przejście do ekranu wpisu (domyślnie location.hash = wpis.adres). */
+  async function oknoPowiadomien(hala, opcje) {
+    const o = Object.assign({ opis: '', lokalne: false, push: true, dzwiek: null, komunikat: null, idz: null }, opcje || {});
+    const p = hala.pracownik || {};
+    if ((p.role || []).length === 1 && p.role[0] === 'ekran') o.push = false;
+    let d = document.getElementById('hala-okno-powiadomien');
+    if (!d) {
+      d = document.createElement('dialog');
+      d.id = 'hala-okno-powiadomien';
+      d.className = 'hala-okno hala-moje-konto hala-okno-powiadomien';
+      d.setAttribute('aria-labelledby', 'hala-okno-powiadomien-tytul');
+      document.body.appendChild(d);
+    }
+    const stan = stanPowiadomien(hala), t = teraz(hala);
+    const dzwieki = !!(global.HalaDzwieki && global.HalaDzwieki.sprawdz);
+    d.innerHTML = `<form method="dialog">
+        <h2 id="hala-okno-powiadomien-tytul">Powiadomienia</h2>
+        <div class="hala-powiadomienia-lista" data-lista>${trescListyPowiadomien(stan, t)}</div>
+        <fieldset class="hala-konto-push"><legend>Ustawienia</legend>
+          ${o.push ? `<div class="hala-ustawienie"><b>Powiadomienia</b>${o.opis ? `<p class="hala-konto-drobne">${esc(o.opis)}</p>` : ''}<div data-push-stan></div></div>` : ''}
+          <div class="hala-ustawienie" data-dzwieki><b>Dźwięki</b><div data-dzwiek-stan></div>
+            ${dzwieki ? `<button type="button" data-test-dzwieku>${ikonaKonta('glos')}Sprawdź dźwięki</button>` : ''}</div>
+        </fieldset>
+        <div class="hala-okno-przyciski"><button type="button" data-zamknij>Zamknij</button></div>
+      </form>`;
+    const lista = (stan.lista || []).filter(w => w && w.czas >= t - DNI_POWIADOMIEN * 86400000);
+    d.querySelector('[data-lista]').addEventListener('click', ev => {
+      const b = ev.target.closest('[data-wpis]');
+      const w = b && lista[+b.dataset.wpis];
+      if (!w) return;
+      d.close();
+      if (typeof o.idz === 'function') o.idz(w);
+      else if (w.adres) global.location.hash = w.adres;
+    });
+    const rysujDzwiek = () => {
+      const el = d.querySelector('[data-dzwiek-stan]');
+      if (o.dzwiek) {
+        const wl = !!o.dzwiek.wlaczony();
+        el.innerHTML = `<p class="${wl ? 'hala-push-ok' : 'hala-push-uwaga'}">${wl ? 'Włączone — awaria, pilne zadanie, alert jakości' : 'Wyłączone — nie usłyszysz awarii ani pilnych zadań'}</p>
+          <button type="button" data-dzwiek-przelacz>${wl ? 'Wyłącz dźwięki' : 'Włącz dźwięki'}</button>`;
+        el.querySelector('[data-dzwiek-przelacz]').addEventListener('click', () => { o.dzwiek.ustaw(!wl); rysujDzwiek(); });
+      } else {
+        el.innerHTML = '<p class="hala-konto-drobne">Zawsze włączone w tej aplikacji — awarie i pilne zadania słychać i czuć (wibracja).</p>';
+      }
+    };
+    rysujDzwiek();
+    const test = d.querySelector('[data-test-dzwieku]');
+    if (test) test.addEventListener('click', () => global.HalaDzwieki.sprawdz());
+    d.querySelector('[data-zamknij]').addEventListener('click', () => d.close());
+    if (!d.open) d.showModal();
+    // Otwarcie okna = przeczytane (liczba na dzwonku znika; wpisy zostają do wglądu przez 3 dni).
+    oznaczPrzeczytane(hala);
+    if (o.push) await podlaczPush(d.querySelector('[data-push-stan]'), hala, o);
+    return d;
+  }
+
+  /* ---------------------------------------------------------------- Żółty pasek „Czeka na wysłanie” (właściciel 2026-12-10)
+
+     Zamiast „Dane w tym urządzeniu” w koncie: pod nagłówkiem, TYLKO gdy coś czeka — liczba moich zapisów z „Wyślij”, zapisy innych
+     osób na tym urządzeniu (D78, z „Wyślij” dla uprawnionych), niewysłane (odrzucone) i kiedy ostatnio odświeżono. Przy zerze nic.
+       HalaKonto.pasekCzeka(hala, { komunikat, odrzucone: () => … })   // raz po starcie aplikacji */
+  function trescPaskaCzeka(dane) {
+    const d = dane || {};
+    const moje = Number(d.czeka) || 0, odrz = d.zOdrzuconymi ? Number(d.odrzucone) || 0 : 0;
+    const cudze = trescCudzych(d.cudzeLista, d.komputer);
+    if (!moje && !cudze && !odrz) return '';
+    return `${ikonaKonta('klepsydra', 18)}<span class="hala-czeka-tekst">${moje ? `<b data-kolejka>Czeka na wysłanie: ${moje}</b>` : ''}
+        ${d.synchronizacja ? `<span class="hala-czeka-drobne" data-synchronizacja>ostatnio odświeżone ${esc(d.synchronizacja)}</span>` : ''}</span>
+      ${moje ? '<button type="button" class="maly" data-wyslij>Wyślij</button>' : ''}
+      ${odrz ? `<button type="button" class="maly" data-odrzucone>Nie wysłane: ${odrz}</button>` : ''}
+      ${cudze}`;
+  }
+
+  function pasekCzeka(hala, opcje) {
+    const o = Object.assign({ komunikat: null, odrzucone: null }, opcje || {});
+    const naglowek = document.querySelector('.hala-uklad > .naglowek');
+    if (!naglowek || document.getElementById('hala-czeka')) return null;
+    const el = document.createElement('div');
+    el.id = 'hala-czeka';
+    el.className = 'hala-czeka';
+    el.setAttribute('role', 'status');
+    el.hidden = true;
+    naglowek.after(el);
+    const powiedz = (t, r) => { if (o.komunikat) o.komunikat(t, r); };
+    let odrzucone = 0, wToku = false;
+    const rysuj = () => {
+      if (!hala.zalogowany || !hala.zalogowany()) { el.hidden = true; el.innerHTML = ''; return; }
+      const k = hala.stanKolejki ? hala.stanKolejki() : { moje: 0 };
+      const html = trescPaskaCzeka({ czeka: k.moje || 0, cudzeLista: hala.cudzeZapisy ? hala.cudzeZapisy() : [], odrzucone,
+                                     zOdrzuconymi: typeof o.odrzucone === 'function', komputer: naKomputerze(),
+                                     synchronizacja: opisSynchronizacji((hala.polaczenie || {}).ostatniaSynchronizacja, teraz(hala)) });
+      if (el.dataset.tresc !== html) { el.innerHTML = html; el.dataset.tresc = html; }
+      el.hidden = !html;
+    };
+    const liczOdrzucone = async () => {
+      try { odrzucone = hala.odrzucone ? (await hala.odrzucone()).length : 0; } catch (e) { odrzucone = 0; }
+      rysuj();
+    };
+    el.addEventListener('click', async ev => {
+      const b = ev.target.closest('button');
+      if (!b || wToku) return;
+      if (b.hasAttribute('data-odrzucone')) { o.odrzucone(); return; }
+      wToku = true; b.disabled = true;
+      try {
+        if (b.hasAttribute('data-wyslij')) {
+          await hala.synchronizuj();
+          const zostalo = (hala.stanKolejki().moje || 0);
+          powiedz(zostalo ? `Jeszcze czeka: ${zostalo} — wyśle się, gdy wróci połączenie.` : 'Wysłane.', zostalo ? 'uwaga' : 'ok');
+        } else if (b.dataset.wyslijCudze) {
+          // D78: „Wyślij” zapisy innej osoby (w jej imieniu — hub zapisze, kto przekazał).
+          const w = await hala.wyslijCudze(b.dataset.wyslijCudze);
+          powiedz(`Wysłane: ${w.wyslane}${w.odrzucone ? ` · nie przyjęte: ${w.odrzucone}` : ''}`, w.odrzucone ? 'uwaga' : 'ok');
+        }
+      } catch (e) {
+        powiedz(e && e.kod ? e.message : 'Brak połączenia z serwerem — spróbuj, gdy wróci sieć.', 'blad');
+      } finally {
+        wToku = false;
+        el.dataset.tresc = '';
+        rysuj();
+      }
+    });
+    for (const zd of ['kolejka', 'polaczenie', 'sesja']) hala.na(zd, rysuj);
+    hala.na('odrzucone', liczOdrzucone);
+    hala.na('sesja', liczOdrzucone);
+    liczOdrzucone();
+    return { odswiez: () => { liczOdrzucone(); } };
+  }
+
+  /* ---------------------------------------------------------------- Instrukcja i wersja (właściciel 2026-12-10)
+
+     Komputer: dół menu bocznego — „Instrukcja” nad „Wyloguj”, pod nim wersja małym szarym tekstem (pełna w podpowiedzi).
+     Telefon: ten sam blok na dole „Więcej” (Lider, UR, KJ) albo listy Administracji (Panel nie ma „Więcej”).
+       HalaKonto.stopkaMenu(hala, { aplikacja, instrukcja: 'instrukcja.html' })
+       HalaKonto.stopkaWiecej(el, hala, { aplikacja, instrukcja, kody: true })   // kody — „Kody QR aplikacji” (dawniej w koncie) */
+  function stopkaMenu(hala, opcje) {
+    const o = Object.assign({ aplikacja: hala && hala.aplikacja, instrukcja: null }, opcje || {});
+    const stopka = document.querySelector('.hala-menu-stopka');
+    if (!stopka || stopka.querySelector('.hala-menu-wersja')) return;
+    if (o.instrukcja) {
+      const a = document.createElement('a');
+      a.className = 'hala-menu-instrukcja';
+      a.id = 'menu-instrukcja';
+      a.href = o.instrukcja; a.target = '_blank'; a.rel = 'noopener';
+      a.innerHTML = `<span class="ikona" aria-hidden="true">${global.GKIkony ? global.GKIkony.html('notatka', 20) : ''}</span><span>Instrukcja</span>`;
+      stopka.prepend(a);
+    }
+    const w = document.createElement('p');
+    w.className = 'hala-menu-wersja';
+    stopka.append(w);
+    if (global.HalaAktualizacja) global.HalaAktualizacja.wpiszWersje(w, o.aplikacja);
+  }
+
+  function stopkaWiecej(el, hala, opcje) {
+    if (!el) return;
+    const o = Object.assign({ aplikacja: hala && hala.aplikacja, instrukcja: null, kody: false }, opcje || {});
+    el.classList.add('hala-wiecej-stopka');
+    el.innerHTML = `${o.kody ? `<button type="button" class="hala-konto-aplikacje" data-aplikacje>${ikonaKonta('telefon', 18)}Kody QR aplikacji</button>` : ''}
+      ${o.instrukcja ? `<a class="przycisk hala-konto-aplikacje" href="${esc(o.instrukcja)}" target="_blank" rel="noopener">${ikonaKonta('notatka', 18)}Instrukcja</a>` : ''}
+      <p class="hala-menu-wersja" data-wersja></p>`;
+    const b = el.querySelector('[data-aplikacje]');
+    if (b) b.addEventListener('click', () => aplikacjeNaTelefon(hala, o));
+    if (global.HalaAktualizacja) global.HalaAktualizacja.wpiszWersje(el.querySelector('[data-wersja]'), o.aplikacja);
+  }
+
   global.HalaKonto = { aplikacjeNaTelefon, wierszeAplikacji, arkuszKodow, bezKodu, drukujKodyAplikacji, drukujKody, drukujArkusz, wczytajZXing, svgQR, zmienHaslo, ustawKonto, zaloguj, poleLogowania, przycisk, bledyHasla, trescUstawienia,
-                       bezSieci, mojeKonto, trescKonta, opisSynchronizacji, trescCudzych, IKONA_KONTA, powiadomienia, trescPowiadomien, ETYKIETY };
+                       bezSieci, mojeKonto, trescKonta, opisSynchronizacji, trescCudzych, IKONA_KONTA, powiadomienia, trescPowiadomien, ETYKIETY,
+                       synchronizujWyglad, wyslijWyglad, pilnujWygladu,
+                       oknoPowiadomien, dzwonek, dodajPowiadomienie, oznaczPrzeczytane, dopiszPowiadomienie, nowychPowiadomien, trescListyPowiadomien,
+                       pasekCzeka, trescPaskaCzeka, stopkaMenu, stopkaWiecej };
   if (typeof module !== 'undefined' && module.exports) module.exports = global.HalaKonto;
 })(typeof window !== 'undefined' ? window : globalThis);

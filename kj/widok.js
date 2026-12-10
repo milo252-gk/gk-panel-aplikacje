@@ -721,7 +721,7 @@
       { kod: 'partie', etykieta: 'Partie brakowe', liczba: (partie || []).filter(x => x && x.aktywna).length, klasa: 'pilne', adres: '#partie', info: 'kj_partie' },
       { kod: 'proby', etykieta: 'Próby do zrobienia', liczba: doZrobienia, klasa: 'uwaga', adres: '#plan', info: 'kj_proby' },
       { kod: 'reklamacje', etykieta: 'Reklamacje otwarte', liczba: (reklamacje || []).filter(r => r && r.otwarta).length, klasa: 'uwaga', adres: '#reklamacje', info: 'kj_reklamacje' },
-      { kod: 'zlecenia', etykieta: 'Zlecenia do wykonania', liczba: Number(zlecenia) || 0, klasa: '', adres: '#zlecenia', info: 'zlecenia_do_wykonania' },
+      { kod: 'zlecenia', etykieta: 'Zadania do wykonania', liczba: Number(zlecenia) || 0, klasa: '', adres: '#zlecenia', info: 'zlecenia_do_wykonania' },
     ].filter(k => k.liczba > 0);
     return { kafelki, spokoj: !kafelki.length };
   }

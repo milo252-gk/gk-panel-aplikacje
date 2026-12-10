@@ -1,5 +1,9 @@
 /* Panel Zarządczy GK — zakładka RCP (rejestracja czasu pracy). Tylko kierownik zakładu i admin (serwer też odmawia: 403).
 
+   10.12 (właściciel): pierwszy ekran to „Dziś” (kto w pracy, kto wyszedł, kogo brakuje, dzisiejsze odbicia); w RCP są wszystkie osoby
+   z kontem GK oprócz Prezesa (lista osób z serwera — GET karty → `osoby`); biuro, kierowcy i kadra pracują bez zmian (odniesienie: godziny
+   biura); czas kadry zatwierdza tylko Menedżer.
+
    Odbicia robi terminal na hali (terminal.html, konto „ekran”); tu kierownik widzi dni, zatwierdza je albo poprawia, przypisuje
    breloki i pobiera plik dla płac. Godziny liczy SERWER (gk_rcp.py) — Panel nic nie liczy, tylko pokazuje i woła
    /api/v1/panel/rcp/…. Surowe odbicia nigdy się nie zmieniają: korekta to nowy wpis z powodem, anulowanie zostawia ślad.
@@ -12,7 +16,7 @@
   const P = window.Panel;
   const { hala, W, esc } = P;
 
-  const S = { czesc: 'dni', od: '', do: '', filtr: 'do_zatwierdzenia', szukaj: '', dni: null, potwierdzenia: [], karty: null, wnioski: null, nieznane: null, pule: null, brak: null, lista: null, grafik: null, tydzien: '', blad: '', otwarte: new Set(),
+  const S = { czesc: 'dzis', dzis: null, osoby: null, od: '', do: '', filtr: 'do_zatwierdzenia', szukaj: '', dni: null, potwierdzenia: [], karty: null, wnioski: null, nieznane: null, pule: null, brak: null, lista: null, grafik: null, tydzien: '', blad: '', otwarte: new Set(),
               eksport: { format: 'csv', wszystkie: false },
               // czytelność 2 — RCP: dzień Grafiku na telefonie (W.rcpDzienGrafiku) i rozwinięte „Jak to działa” (przetrwa odświeżenie co minutę)
               dzienGrafiku: '', jakOtwarte: new Set() };
@@ -23,6 +27,8 @@
   // 1.44.0 (właściciel 2026-11-26): Prezes — RCP tylko do podglądu: lista dni (godziny, spóźnienia, braki odbić) bez zatwierdzania,
   // korekt, grafiku, breloków, wniosków i pliku dla płac. Serwer i tak odmawia mu każdego POST i GET poza dniami i brakami odbić.
   const podglad = () => !!(hala.pracownik && Hala.jestPrezesem(hala.pracownik.role));
+  // 10.12: Menedżer (rola admin) — jedyny, kto zatwierdza czas kadry i zmienia godziny biura (serwer: 403 dla innych).
+  const menedzer = () => !!(hala.pracownik && (hala.pracownik.role || []).includes('admin'));
   const tekstBledu = e => (e && e.odHuba && e.message) ? e.message : P.komunikatBledu(e);
 
   // ---- daty (dni zakładu jako „RRRR-MM-DD”; rachunek w UTC, żeby strefa przeglądarki nie przesuwała dnia)
@@ -36,6 +42,7 @@
     wczytuje = true;
     try {
       if (!S.od) Object.assign(S, W.rcpOkres(hala.teraz()));
+      if (S.czesc === 'dzis') S.dzis = await api('GET', 'dzis');
       if (S.czesc === 'dni' || S.dni === null) {
         const r = await api('GET', `dni?od=${S.od}&do=${S.do}`);
         S.dni = r.dni; S.potwierdzenia = r.potwierdzenia || [];
@@ -43,6 +50,7 @@
       if (!podglad() && (S.czesc === 'karty' || S.czesc === 'grafik' || S.karty === null)) {
         const r = await api('GET', 'karty');
         S.karty = r.karty;
+        if (r.osoby) S.osoby = r.osoby;        // 10.12: pełna lista osób RCP z serwera (starszy hub bez pola — lista z /slowniki)
       }
       if (!podglad() && (S.czesc === 'wnioski' || S.wnioski === null)) S.wnioski = (await api('GET', 'wnioski')).wnioski;
       if (S.czesc === 'wnioski' && !podglad()) S.pule = await api('GET', 'pule');
@@ -74,7 +82,7 @@
     const otwarty = S.otwarte.has(w.klucz);
     const zat = w.status === 'zatwierdzony', wPracy = w.status === 'w_pracy';
     // Przegląd 5.12 (R5): własny wiersz zalogowanej osoby bez Zatwierdź/Wycofaj/korekty/Anuluj — tylko napis (W.rcpAkcjeDnia).
-    const a = W.rcpAkcjeDnia(w, { ja: hala.pracownik && hala.pracownik.id, podglad: podglad() });
+    const a = W.rcpAkcjeDnia(w, { ja: hala.pracownik && hala.pracownik.id, podglad: podglad(), menedzer: menedzer() });
     const nad = [w.ponadNorme && `ponad 8 h: ${w.ponadNorme}`, w.wDzienWolny && `${w.dzienWolny || 'dzień wolny'}: ${w.wDzienWolny}`, w.nocne && `nocne: ${w.nocne}`]
       .filter(Boolean).map(t => `<span>${esc(t)}</span>`).join('');
     const odbicia = w.odbicia.map(o => `<li>${esc(W.godzina(o.czas))} — ${esc(nazwaRodzaju(o.rodzaj))}
@@ -84,7 +92,7 @@
       <div class="opis">
         <div class="tytul"><b>${esc(w.nazwa)}</b> <span class="slaby">${esc(w.dzienOpis)}</span></div>
         <div class="szczegoly"><span>${esc(w.godziny || '—')}</span><span><b>${esc(w.czas)}</b></span>${nad}
-          ${zat ? znacznik(`Zatwierdzone (${w.zatwierdzil})`, 'ok') : ''}${w.zmiana ? znacznik('Zmiana ' + w.zmiana) : ''}${w.spoznienie ? znacznik(`Spóźnienie ${w.spoznienie} min`, 'uwaga') : ''}${wPracy ? znacznik('W pracy', 'uwaga') : ''}${w.uwagi.map(u => znacznik(u, 'uwaga')).join('')}${w.poPolnocy ? `<span class="slaby">${esc(w.poPolnocy)}</span>` : ''}</div>
+          ${zat ? znacznik(`Zatwierdzone (${w.zatwierdzil})`, 'ok') : ''}${w.zmiana ? znacznik('Zmiana ' + w.zmiana) : ''}${w.spoznienie ? znacznik(`Spóźnienie ${w.spoznienie} min`, 'uwaga') : ''}${wPracy ? znacznik('W pracy', 'uwaga') : ''}${w.uwagi.map(u => znacznik(u, 'uwaga')).join('')}${(w.biuro || []).map(u => `<span class="slaby">${esc(u)}</span>`).join('')}${w.poPolnocy ? `<span class="slaby">${esc(w.poPolnocy)}</span>` : ''}</div>
         ${sprawdzone(w)}
         ${otwarty ? `<div class="rcp-popraw">
           <ul class="rcp-odbicia">${odbicia}</ul>
@@ -115,6 +123,83 @@
   const godzinaLok = iso => { const d = new Date(iso); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
 
   function trescDni() { return brakOdbic() + trescDniLista(); }
+
+  // ---- widok „Dziś” (właściciel 2026-12-10: „gdzie zobaczę, kto kiedy się odbił?”) — pierwszy ekran RCP, tylko odczyt.
+  // Odbicia przychodzą z terminala (terminal.html z kontem ekranu) — czytnik przy komputerze bez otwartego terminala niczego nie zapisuje.
+  function trescDzis() {
+    if (!S.dzis) return '<p class="pusto">Wczytuję…</p>';
+    const d = W.rcpDzis(S.dzis);
+    const osoba = o => `<li><b>${esc(o.nazwa)}</b> <span class="slaby">${esc(o.odniesienie)}</span>
+        ${o.wejscie ? `<span>${esc(o.wejscie)}${o.wyjscie ? '–' + esc(o.wyjscie) : ''}</span>` : (o.start ? `<span class="slaby">od ${esc(o.start)}</span>` : '')}
+        ${o.dzis ? `<span>dziś ${esc(o.dzis)}</span>` : ''}<span class="slaby">miesiąc ${esc(o.miesiac)}</span>
+        ${o.spoznienie ? znacznik(`Spóźnienie ${o.spoznienie} min`, 'uwaga') : ''}${o.uwagi.map(u => `<span class="slaby">${esc(u)}</span>`).join('')}</li>`;
+    const grupa = (tytul, lista, klasa) => `<section class="rcp-dzis-grupa${klasa ? ' ' + klasa : ''}"><h3>${esc(tytul)} · ${lista.length}</h3>
+        ${lista.length ? `<ul class="rcp-dzis-osoby">${lista.map(osoba).join('')}</ul>` : '<p class="slaby">Nikogo.</p>'}</section>`;
+    const odbicia = d.odbicia.map(o => `<li><b>${esc(o.godzina)}</b> ${esc(o.nazwa)} — ${esc(o.rodzaj)} <span class="slaby">· ${esc(o.skad)}</span></li>`).join('');
+    return `<div class="rcp-pasek"><b>${esc(String(S.dzis.dzien || '').split('-').reverse().join('.'))}</b>
+        <button type="button" class="maly" data-akcja="odswiez">Odśwież</button>
+        ${podglad() ? '' : `<button type="button" class="maly${trybCzytnika() ? ' glowny' : ''}" data-akcja="tryb-czytnika" aria-pressed="${trybCzytnika()}">Tryb czytnika: ${trybCzytnika() ? 'włączony' : 'wyłączony'}</button>`}
+        <a class="przycisk maly" href="terminal.html" target="_blank" rel="noopener">Otwórz terminal (czytnik)</a></div>
+      ${trescPotwierdzenia()}
+      ${jakDziala('dzis', `<p class="slaby"><b>Tryb czytnika</b> (włączony): przyłóż brelok do czytnika przy tym komputerze — odbicie zapisze się jak na terminalu
+        (wejście albo wyjście), z Twoim nazwiskiem w dzienniku. Działa, gdy ten ekran jest otwarty i kursor nie stoi w polu tekstowym.
+        Wyłącz go, jeśli wpisujesz tu liczby. Zamiast tego możesz otworzyć osobny terminal (konto ekranu).</p>
+        <p class="slaby">Biuro, kierowcy i kadra pracują bez zmian (godziny biura ${esc(d.godzinyBiura)} — tylko odniesienie); pozostali według grafiku zmian.
+        „Brakuje” — osoby z planem na dziś (albo bez zmian z brelokiem, w dzień roboczy), które jeszcze nie weszły.</p>`)}
+      <div class="rcp-dzis">${grupa('W pracy', d.wPracy)}${grupa('Brakuje', d.brakuje, d.brakuje.length ? 'alarm' : '')}${grupa('Wyszli', d.wyszli)}
+        ${d.pozniej.length ? grupa('Zaczynają później', d.pozniej) : ''}</div>
+      <h3>Odbicia dziś · ${d.odbicia.length}</h3>
+      ${odbicia ? `<ul class="rcp-odbicia rcp-dzis-odbicia">${odbicia}</ul>` : '<p class="pusto">Dziś nikt się jeszcze nie odbił.</p>'}`;
+  }
+  // ---- „Tryb czytnika” na ekranie Dziś (właściciel 2026-12-10: odbicia w otwartym Panelu zamiast osobnego konta ekranu w biurze).
+  // Pamiętany w urządzeniu (klucz hala.panel.…); domyślnie włączony na komputerze (mysz), wyłączony na telefonie. Prezes — bez trybu.
+  const KLUCZ_CZYTNIKA = 'hala.panel.rcp.trybCzytnika';
+  function trybCzytnika() {
+    if (podglad()) return false;
+    try { const v = localStorage.getItem(KLUCZ_CZYTNIKA); if (v === '1' || v === '0') return v === '1'; } catch (e) { /* bez pamięci — domyślnie */ }
+    return !!(window.matchMedia && window.matchMedia('(pointer: fine)').matches);
+  }
+  function ustawTrybCzytnika(wlaczony) { try { localStorage.setItem(KLUCZ_CZYTNIKA, wlaczony ? '1' : '0'); } catch (e) { /* tylko na tę wizytę */ } }
+  let potwierdzenie = null;            // ostatnie odbicie z czytnika: { ok, opis | tekst, kiedy }
+  function trescPotwierdzenia() {
+    if (!potwierdzenie || Date.now() - potwierdzenie.kiedy > 15000) return '';
+    if (!potwierdzenie.ok) return `<div class="rcp-czytnik-wynik blad" role="status"><b>${esc(potwierdzenie.tekst)}</b></div>`;
+    const o = potwierdzenie.opis;
+    return `<div class="rcp-czytnik-wynik${o.powtorzone ? '' : ' ok'}" role="status"><b>${esc(o.nazwa)}</b> — ${esc(o.rodzaj)} <b>${esc(o.godzina)}</b>
+      ${o.dodatkowo ? `<span class="slaby">${esc(o.dodatkowo)}</span>` : ''}</div>`;
+  }
+  const zagraj = rodzaj => { try { if (window.GKDzwieki) window.GKDzwieki.zagraj(rodzaj); } catch (e) { /* bez dźwięku też działa */ } };
+  async function odbijZCzytnika(karta) {
+    try {
+      const w = await api('POST', 'odbicie-biuro', { karta });
+      potwierdzenie = { ok: true, opis: W.rcpOdbicieOpis(w), kiedy: Date.now() };
+      zagraj(w.spoznienie_min > 0 ? 'blad' : 'sukces');            // jak terminal: spóźnienie innym dźwiękiem
+      await wczytaj();
+    } catch (e) {
+      potwierdzenie = { ok: false, tekst: tekstBledu(e), kiedy: Date.now() };
+      zagraj('blad');
+      rysujTresc();
+    }
+  }
+  // Czytnik udaje klawiaturę (logika jak terminal.html: W.rcpCzytnikKrok). Odbicie tylko, gdy: ekran RCP → Dziś jest widoczny, tryb włączony,
+  // kursor NIE stoi w polu tekstowym ani w oknie, karta przeglądarki na wierzchu.
+  let czytnik = { bufor: '', ostatni: 0 }, czytnikCisza = null;
+  const wPolu = a => !!a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || !!a.closest('dialog[open]'));
+  function czytnikAktywny() {
+    return !!korzen && S.czesc === 'dzis' && trybCzytnika() && document.visibilityState !== 'hidden' && document.body.contains(korzen)
+      && korzen.offsetParent !== null && !document.querySelector('dialog[open]') && !wPolu(document.activeElement);
+  }
+  document.addEventListener('keydown', ev => {
+    // ev.repeat: przytrzymana cyfra daje szybką serię jak czytnik — to nie brelok (recenzja 10.12: seria „nieznanych” blokowała odbicia na 5 min).
+    if (ev.repeat || ev.ctrlKey || ev.altKey || ev.metaKey || !czytnikAktywny()) { czytnik = { bufor: '', ostatni: 0 }; return; }
+    const k = W.rcpCzytnikKrok(czytnik, ev.key, Date.now());
+    czytnik = k.stan;
+    clearTimeout(czytnikCisza);
+    if (/^[0-9]$/.test(ev.key) || (ev.key === 'Enter' && k.odczyt)) ev.preventDefault();
+    if (k.odczyt) { odbijZCzytnika(k.odczyt); return; }
+    if (czytnik.bufor) czytnikCisza = setTimeout(() => { const o = W.rcpCzytnikKoniec(czytnik); czytnik = { bufor: '', ostatni: 0 }; if (o) odbijZCzytnika(o); }, W.RCP_CZYTNIK_CISZA_MS);
+  });
+
   function trescDniLista() {
     const l = W.rcpLiczby(S.dni || []);
     const licznik = { do_zatwierdzenia: l.doZatwierdzenia, z_uwagami: l.zUwagami, spoznienia: l.spoznienia, zatwierdzone: l.zatwierdzone, wszystkie: l.razem };
@@ -124,14 +209,33 @@
         <label>Do<input type="date" data-pole="do" value="${esc(S.do)}"></label>
         <label class="rcp-szukaj">Szukaj<input type="search" data-pole="szukaj" value="${esc(S.szukaj)}" placeholder="nazwisko"></label>
         <button type="button" class="maly" data-akcja="odswiez">Odśwież</button>
+        ${menuPobierz()}
       </div>
       <div class="chipy karta-chipy" role="group" aria-label="Filtr dni">${W.RCP_FILTRY.map(([k, nazwa]) =>
         `<button type="button" class="chip${(k === 'z_uwagami' || k === 'spoznienia') && licznik[k] ? ' spoznione' : ''}" data-filtr="${k}" aria-pressed="${S.filtr === k}">${esc(nazwa)}${licznik[k] ? ` · ${licznik[k]}` : ''}</button>`).join('')}</div>
       <div class="lista">${wiersze.map(wierszDnia).join('') || `<p class="pusto${S.dni && S.filtr === 'do_zatwierdzenia' && !l.razem ? '' : ''}">${S.dni === null ? 'Wczytuję…' : (l.razem ? 'Nic w tym filtrze.' : 'Brak odbić w tym okresie.')}</p>`}</div>`;
   }
 
-  // ---- osoby: konta GK z hali (od D97 także „Pracownik produkcji” — bez dostępu do aplikacji, tylko brelok)
-  const osobyRcp = () => (hala.pracownicy || []).filter(p => p.aktywny !== false && !(p.role || []).includes('ekran'));
+  /* Właściciel 2026-12-10 (decyzja 4): lista dni do Excela i PDF — dokładnie to, co widać (okres, filtr, szukaj). Prezes (podgląd) bez pobierania,
+     jak bez zestawień CSV (t_prezes). „Plik dla płac” zostaje osobną częścią, bez zmian. */
+  function menuPobierz() {
+    if (podglad() || !window.GKPliki || !window.PanelPliki) return '';
+    return window.GKPliki.menu({ grupy: [{ co: 'rcp-dni', formaty: ['xlsx', 'pdf'] }], otwarte: S.pobierzOtwarte, klasa: 'rcp-pobierz' });
+  }
+  async function pobierzDni(w) {
+    const widoczne = W.rcpWiersze(S.dni || [], { filtr: S.filtr, szukaj: S.szukaj });
+    const filtr = (W.RCP_FILTRY.find(([k]) => k === S.filtr) || [])[1] || '';
+    const dok = window.PanelPliki.dokumentRcpDni(S.dni || [], widoczne, { od: S.od, do: S.do, filtr, szukaj: S.szukaj });
+    try { const r = await window.GKPliki.zapisz(w.format, dok, `gk-rcp-dni-${S.od}-${S.do}`); if (!r.druk) P.komunikat(`Pobrano: ${r.nazwa}`, 'ok'); }
+    catch (e) { P.komunikat((e && e.message) || 'Nie udało się zapisać pliku.', 'blad'); }
+  }
+
+  // ---- osoby RCP. 10.12 (właściciel: „jedyną osobą, której nie ma być w RCP, jest Prezes”): lista z serwera (GET karty → `osoby`) —
+  // wszystkie aktywne konta GK oprócz Prezesa i ekranów, także kierowcy, biuro i Szef Sprzedaży, których /slowniki (lista dla telefonów
+  // hali) celowo nie zawiera. Zanim przyjdzie (albo starszy hub) — /slowniki bez ekranu i Prezesa.
+  const osobyRcp = () => (S.osoby ? S.osoby.slice()
+    : (hala.pracownicy || []).filter(p => p.aktywny !== false && !(p.role || []).some(r => r === 'ekran' || r === 'prezes')));
+  const bezZmian = p => !!(p && p.bez_zmian);
   const linieSlownika = () => Object.entries((hala.slowniki && hala.slowniki.linie) || {}).map(([k, v]) => [k, (v && v.nazwa) || k]);
   const nazwaLinii = kod => (linieSlownika().find(([k]) => k === kod) || [kod, kod])[1];
 
@@ -152,7 +256,7 @@
     const linie = linieSlownika();
     return `<h3>Pracownicy produkcji</h3>
       <p class="slaby opis-widoku">Każdy pracownik ma konto GK. Wklej listę — powstaną konta z funkcją „Pracownik produkcji” (bez dostępu do aplikacji: tylko terminal RCP,
-        własne dane i wnioski urlopowe) i przypisane breloki. Hasło i PIN startowy ustawia osoba przy pierwszym użyciu. Linia decyduje, którego Lidera lub Mistrza osoba jest „do sprawdzenia”.</p>
+        własne dane i wnioski urlopowe) i przypisane breloki. Na terminalu osoba odbija się brelokiem. Linia decyduje, którego Lidera lub Mistrza osoba jest „do sprawdzenia”.</p>
       <details class="rcp-lista"${S.listaOtwarta ? ' open' : ''}><summary>Wklej listę pracowników</summary>
         <form class="rcp-lista-formularz" autocomplete="off">
           <label>Jedna osoba w wierszu: <span class="slaby">Imię Nazwisko; linia; brelok (średnik, tabulator albo przecinek; brelok można pominąć)</span>
@@ -200,7 +304,7 @@
           <div class="szczegoly"><span>${o.pula === null ? 'pula nie ustawiona' : `wykorzystano ${o.wykorzystano}, zostało ${o.zostalo}`}</span></div></div>
         <div class="akcje"><label>Dni<input name="dni" type="number" min="0" max="60" step="1" required value="${o.pula === null ? '' : esc(String(o.pula))}"></label>
           <input type="hidden" name="rok" value="${esc(String(p.rok))}"><button type="submit" class="maly">Zapisz</button></div></form>`).join('')
-        || '<p class="pusto">Brak osób z funkcją „Pracownik produkcji”.</p>'}</div>`;
+        || '<p class="pusto">Brak osób w RCP.</p>'}</div>`;
   }
 
   // ---- widok „Karty”
@@ -268,6 +372,9 @@
     const godziny = g.godziny || {};
     const nazwaOsoby = p => `${esc(p.nazwa)}${godziny[p.id] ? `<br><span class="slaby">${esc(W.rcpGodzinyOpis(godziny[p.id]))}</span>` : ''}`;
     const PUSTO = 'Brak osób z brelokiem — przypisz je w części „Breloki”.';
+    // 10.12 (właściciel): biuro, kierowcy i kadra nie dostają zmian — w wierszu tylko ich odniesienie (godziny biura albo własne godziny).
+    const biuro = g.godziny_biura || { od: '08:00', do: '16:00' };
+    const bezZmianOpis = p => `Bez zmian · ${esc(W.rcpGodzinyOpis(godziny[p.id] || biuro))}`;
     return `<div class="rcp-pasek">
         <button type="button" class="maly" data-akcja="tydzien-wstecz">${P.ik('strzalka-lewo', 14)}Poprzedni</button>
         <b>${esc(S.tydzien.split('-').reverse().join('.'))} – ${esc(dni[6].split('-').reverse().join('.'))}</b>
@@ -279,19 +386,21 @@
         <p class="slaby">Tu są osoby z brelokiem (przypisujesz je w części „Breloki”) i każdy, kto ma plan w tym tygodniu. Zmiana wyszarzona
           nie pracuje tego dnia według planu zakładu — wybrać ją można.</p>`)}
       <div class="rcp-siatka-pudlo"><table class="rcp-siatka"><thead><tr><th>Osoba</th>${dni.map((d, i) => `<th>${DNI_TYG[i]} ${esc(d.slice(8))}.${esc(d.slice(5, 7))}</th>`).join('')}</tr></thead>
-        <tbody>${osoby.map(p => `<tr><th scope="row">${nazwaOsoby(p)}</th>${dni.map(d => komorka(p, d)).join('')}</tr>`).join('')
+        <tbody>${osoby.map(p => `<tr><th scope="row">${nazwaOsoby(p)}</th>${bezZmian(p) ? `<td colspan="7" class="slaby rcp-bez-zmian">${bezZmianOpis(p)}</td>` : dni.map(d => komorka(p, d)).join('')}</tr>`).join('')
           || `<tr><td colspan="8" class="pusto">${PUSTO}</td></tr>`}</tbody></table></div>
-      ${grafikJednegoDnia(osoby, plan, g, nazwaOsoby, planoweDnia, PUSTO)}
+      ${grafikJednegoDnia(osoby, plan, g, nazwaOsoby, planoweDnia, PUSTO, bezZmianOpis)}
+      ${trescGodzinBiura(biuro)}
       ${trescGodzin(godziny)}`;
   }
 
   // czytelność 2 — RCP: telefon — jeden dzień. Strzałki chodzą po dniach, na krańcach tygodnia przechodzą na sąsiedni (wczytanie grafiku).
-  function grafikJednegoDnia(osoby, plan, g, nazwaOsoby, planoweDnia, pusto) {
+  function grafikJednegoDnia(osoby, plan, g, nazwaOsoby, planoweDnia, pusto, bezZmianOpis) {
     const dzis = W.dzienZakladu(hala.teraz());
     const dzien = W.rcpDzienGrafiku(S.tydzien, S.dzienGrafiku, dzis);
     const n = W.rcpNaglowekDnia(dzien, dzis);
     const planowe = planoweDnia(dzien);
     const wiersz = p => {
+      if (bezZmian(p)) return `<div class="rcp-osoba-dnia"><div class="rcp-osoba-nazwa">${nazwaOsoby(p)}</div><p class="slaby rcp-bez-zmian">${bezZmianOpis(p)}</p></div>`;
       const segmenty = W.rcpSegmenty(g.zmiany, plan.get(p.id + '|' + dzien), planowe);
       return `<div class="rcp-osoba-dnia"><div class="rcp-osoba-nazwa">${nazwaOsoby(p)}</div>
         <div class="rcp-segmenty" role="group" aria-label="${esc(p.nazwa)} — ${esc(n.tytul)}">${segmenty.map(s =>
@@ -306,6 +415,20 @@
         </div>
         <div class="rcp-dzien-osoby">${osoby.map(wiersz).join('') || `<p class="pusto">${pusto}</p>`}</div>
       </div>`;
+  }
+
+  // 10.12 (właściciel): „Godziny biura” — odniesienie (nie spóźnienie) dla osób bez zmian: biuro, kierowcy, kadra. Zmienia tylko Menedżer.
+  function trescGodzinBiura(b) {
+    const opis = esc(W.rcpGodzinyOpis(b));
+    return `<h3>Godziny biura · ${opis}</h3>
+      <p class="slaby">Biuro, kierowcy i kadra pracują bez zmian: liczymy wejście, wyjście i sumę godzin. Wejście po początku albo wyjście
+        przed końcem tych godzin widać na szaro — to informacja, nie spóźnienie.</p>
+      ${menedzer() ? `<form class="rcp-godziny-biura-formularz" autocomplete="off">
+        <label>Od<input name="od" type="time" required value="${esc(b.od)}"></label>
+        <label>Do<input name="do" type="time" required value="${esc(b.do)}"></label>
+        <button type="submit" class="maly">Zapisz godziny biura</button>
+        <p class="blad" role="alert" hidden></p>
+      </form>` : ''}`;
   }
 
   // Własne godziny pracy (właściciel 2026-11-30): osoba, która zaczyna i kończy inaczej niż zmiana (np. 7:00–15:00 przy zmianie I 6:00–14:00).
@@ -333,8 +456,8 @@
 
   // ---- widok „Plik dla płac”
   function trescEksportu() {
-    return `<p class="slaby opis-widoku">Plik zawiera tylko dni ZATWIERDZONE (płace nie dostają niesprawdzonych godzin). Układ kolumn jest tymczasowy —
-        dostosujemy go do wzoru z IMAG/Wapro, gdy go dostarczysz.</p>
+    // P20 (audyt 10.12): bez notatki o tymczasowym układzie kolumn (zostaje w dokumentach: wzór z IMAG/Wapro czeka na właściciela).
+    return `<p class="slaby opis-widoku">Plik zawiera tylko zatwierdzone dni (płace nie dostają niesprawdzonych godzin).</p>
       <form class="rcp-eksport" autocomplete="off">
         <label>Od<input type="date" name="od" value="${esc(S.od)}" required></label>
         <label>Do<input type="date" name="do" value="${esc(S.do)}" required></label>
@@ -346,8 +469,8 @@
   }
 
   // ---- szkielet i rysowanie
-  const CZESCI_PELNE = [['dni', 'Dni'], ['grafik', 'Grafik'], ['karty', 'Breloki'], ['wnioski', 'Wnioski urlopowe'], ['eksport', 'Plik dla płac']];
-  const czesci = () => (podglad() ? CZESCI_PELNE.filter(([k]) => k === 'dni') : CZESCI_PELNE);
+  const CZESCI_PELNE = [['dzis', 'Dziś'], ['dni', 'Dni'], ['grafik', 'Grafik'], ['karty', 'Breloki'], ['wnioski', 'Wnioski urlopowe'], ['eksport', 'Plik dla płac']];
+  const czesci = () => (podglad() ? CZESCI_PELNE.filter(([k]) => k === 'dzis' || k === 'dni') : CZESCI_PELNE);
 
   function rysujTresc() {
     if (!korzen) return;
@@ -355,7 +478,7 @@
     const aktywny = document.activeElement;
     const zapamietaj = aktywny && t.contains(aktywny) && aktywny.dataset ? aktywny.dataset.pole : null;
     const html = S.blad ? `<p class="blad" role="alert">${esc(S.blad)}</p>${S.czesc === 'dni' ? trescDni() : ''}`
-      : (S.czesc === 'dni' ? trescDni() : S.czesc === 'grafik' ? trescGrafiku() : S.czesc === 'karty' ? trescKart() : S.czesc === 'wnioski' ? trescWnioskow() : trescEksportu());
+      : (S.czesc === 'dzis' ? trescDzis() : S.czesc === 'dni' ? trescDni() : S.czesc === 'grafik' ? trescGrafiku() : S.czesc === 'karty' ? trescKart() : S.czesc === 'wnioski' ? trescWnioskow() : trescEksportu());
     if (t.innerHTML !== html) {
       t.innerHTML = html;
       if (zapamietaj) { const el = t.querySelector(`[data-pole="${zapamietaj}"]`); if (el) { el.focus(); if (el.setSelectionRange && el.type === 'search') el.setSelectionRange(el.value.length, el.value.length); } }
@@ -374,12 +497,16 @@
   function zbudujSzkielet(el) {
     el.innerHTML = `<section class="rcp" aria-labelledby="t-rcp">
       <h2 id="t-rcp">RCP — godziny pracy</h2>
-      <div class="chipy" role="group" aria-label="Część RCP"${czesci().length < 2 ? ' hidden' : ''}>${czesci().map(([k, n]) => `<button type="button" class="chip" data-rcp-czesc="${k}" aria-pressed="${k === S.czesc}">${esc(n)}</button>`).join('')}</div>
-      ${podglad() ? '<p class="slaby opis-widoku">Tylko podgląd: godziny pracy, spóźnienia i braki odbić. Dni zatwierdza i poprawia Kierownik zakładu.</p>' : ''}
+      ${/* P27 (audyt 10.12): części RCP to zakładki z podkreśleniem jak w Zadaniach (K-P3) — owalne pigułki zostają dla filtrów stanu dni. */ ''}
+      <div class="tryb-zlecen rcp-zakladki" role="group" aria-label="Część RCP"${czesci().length < 2 ? ' hidden' : ''}>${czesci().map(([k, n]) => `<button type="button" class="zakladka-trybu" data-rcp-czesc="${k}" aria-pressed="${k === S.czesc}">${esc(n)}</button>`).join('')}</div>
+      ${podglad() ? '<p class="slaby opis-widoku">Tylko podgląd: godziny pracy, spóźnienia i braki odbić. Dni zatwierdza i poprawia Kierownik zakładu, a dni kadry — Menedżer.</p>' : ''}
       <div class="rcp-tresc"></div></section>`;
     korzen = el.querySelector('.rcp');
     korzen.dataset.podglad = String(podglad());
 
+    if (window.GKPliki) window.GKPliki.podepnij(korzen, pobierzDni);
+    // Menu „Pobierz” zostaje otwarte po przerysowaniu listy (wczytanie, filtr) — inaczej zamykałoby się pod palcem.
+    korzen.addEventListener('toggle', ev => { if (ev.target.classList && ev.target.classList.contains('rcp-pobierz')) S.pobierzOtwarte = ev.target.open; }, true);
     korzen.addEventListener('click', async ev => {
       const cz = ev.target.closest('[data-rcp-czesc]');
       if (cz) { S.czesc = cz.dataset.rcpCzesc; S.blad = ''; rysujTresc(); if (S.czesc !== 'eksport') { if (S.czesc === 'grafik') S.grafik = null; wczytaj(); } return; }
@@ -400,6 +527,7 @@
       const pracownik = wiersz && wiersz.dataset.pracownik, dzien = wiersz && wiersz.dataset.dzien;
       switch (b.dataset.akcja) {
         case 'odswiez': await wczytaj(); break;
+        case 'tryb-czytnika': ustawTrybCzytnika(!trybCzytnika()); b.blur(); rysujTresc(); break;
         case 'tydzien-wstecz': S.tydzien = dodajDni(S.tydzien, -7); S.grafik = null; rysujTresc(); await wczytaj(); break;
         case 'tydzien-dalej': S.tydzien = dodajDni(S.tydzien, 7); S.grafik = null; rysujTresc(); await wczytaj(); break;
         case 'dzien-wstecz': case 'dzien-dalej': {
@@ -499,6 +627,11 @@
         } catch (e) { pokazBlad(tekstBledu(e)); }
       } else if (f.classList.contains('rcp-pula-formularz')) {
         await wykonaj(() => api('POST', 'pule', { pracownik: f.dataset.pracownik, rok: f.rok.value, dni: f.dni.value }), 'Pula urlopu zapisana');
+      } else if (f.classList.contains('rcp-godziny-biura-formularz')) {
+        try {
+          const w = await api('POST', 'godziny-biura', { od: f.od.value, do: f.do.value });
+          P.komunikat('Godziny biura: ' + W.rcpGodzinyOpis(w.godziny_biura), 'ok'); await wczytaj();
+        } catch (e) { pokazBlad(tekstBledu(e)); }
       } else if (f.classList.contains('rcp-godziny-formularz')) {
         try {
           const w = await api('POST', 'godziny', { pracownik: f.pracownik.value, od: f.od.value, do: f.do.value });
@@ -527,14 +660,24 @@
   }
 
   function rysuj(el) {
-    // Inna osoba na tym samym ekranie (Prezes ↔ kierownik) — szkielet i dane od nowa, Prezes zawsze na „Dni”.
+    // Inna osoba na tym samym ekranie (Prezes ↔ kierownik) — szkielet i dane od nowa, Prezes na „Dziś” albo „Dni”.
     if (!korzen || !el.contains(korzen) || korzen.dataset.podglad !== String(podglad())) {
-      if (podglad()) { S.czesc = 'dni'; S.karty = null; S.wnioski = null; }
+      if (podglad()) { if (!czesci().some(([k]) => k === S.czesc)) S.czesc = 'dzis'; S.karty = null; S.wnioski = null; S.osoby = null; }
       korzen = null; zbudujSzkielet(el); rysujTresc(); wczytaj(); return;
     }
     // Panel woła rysuj() przy każdym zdarzeniu z huba — dane odświeżamy tylko co minutę i tylko na liście dni.
-    if ((S.czesc === 'dni' || S.czesc === 'wnioski') && Date.now() - ostatnieOdswiezenie > ODSWIEZ_MS) wczytaj();
+    if ((S.czesc === 'dzis' || S.czesc === 'dni' || S.czesc === 'wnioski') && Date.now() - ostatnieOdswiezenie > ODSWIEZ_MS) wczytaj();
   }
 
-  P.widoki.rcp = { rysuj };
+  /* P21 (audyt 10.12): wejście w RCP od razu na wybranej części (np. z Administracja → Urlopy na „Wnioski urlopowe”). */
+  function otworz(cz) {
+    if (!czesci().some(([k]) => k === cz)) return;
+    S.czesc = cz; S.blad = '';
+    const byl = !!korzen;                      // bez szkieletu klik w zakładkę zbuduje go i wczyta dane sam
+    const t = document.querySelector('.zakladki [data-widok="rcp"]');
+    if (t) t.click();                          // na telefonie zakładka jest schowana (chip w Administracji) — klik programowy działa
+    if (byl && korzen) { rysujTresc(); wczytaj(); }
+  }
+
+  P.widoki.rcp = { rysuj, otworz };
 })();

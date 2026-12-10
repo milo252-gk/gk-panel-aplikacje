@@ -195,6 +195,15 @@
       const miejsce = document.createElement('div');
       el.prepend(miejsce);
       HalaZlecenia.rysujZalegle(miejsce, hala, L.dzialZlecen(), () => L.pokazEkran('zlecenia'));
+      // Decyzja właściciela 10.12: kafelek „Moje zadania w terminie” na pierwszym ekranie (także GK Magazyn) — pod zaległymi (te są pilniejsze),
+      // nad checklistą; dotknięcie otwiera Moje wyniki (Lider nie chodzi po adresach — obsługa kliknięcia w app.js, data-moje-wyniki).
+      if (window.HalaWyniki) {
+        const kafel = document.createElement('div');
+        kafel.className = 'gk-kafelki hala-kafelki moje-wyniki-kafel';
+        kafel.innerHTML = HalaWyniki.kafelekMoich(hala, { adres: '#wyniki', powtorz: () => { if (L.stan.ekran === 'zmiana') L.narysuj(); } });
+        miejsce.after(kafel);
+        if (window.HalaMiary) HalaMiary.podlacz(el);
+      }
     },
   };
 
@@ -265,8 +274,8 @@
         <article class="karta otwarcie">
           <h2>${esc(nazwaMiejsca)}</h2>
           ${mag ? '' : `<p>${esc(k.zmiana.nazwa)} ${esc(W.godzina(k.zmiana.od))}–${esc(W.godzina(k.zmiana.do))}</p>`}
-          <p class="slaby">Na tę zmianę nie ma checklisty. Kierownik zakładu układa ją w Panelu → Zlecenia → <span class="razem">${window.GKIkony ? window.GKIkony.html('zapisane', 16) + ' ' : ''}Zapisane</span> → „+ Nowe” → „Checklista”
-            (${esc(opisDzialuListy(hala.pracownik))}) — pojawi się tu sama na początku zmiany.</p>
+          <p class="slaby">Na tę zmianę nie ma zadania cyklicznego. Kierownik zakładu układa je w Panelu → Zadania → „+ Nowe” → „Zadanie cykliczne”
+            (${esc(opisDzialuListy(hala.pracownik))}) — pojawi się tu samo na początku zmiany.</p>
         </article>
         ${przyciskiZmiany([])}
         ${koniecZmiany(false)}`;
@@ -278,8 +287,8 @@
     // Jedna czynność przejęcia całej checklisty działu na tę zmianę; potem — kto i o której (kierownik i admin widzą to samo).
     const przyjecie = !pr.stan ? '' : pr.moze && pr.doPrzyjecia.length
       ? `<article class="karta przyjecie"><p><b>${esc(pr.tekst)}</b></p>
-          ${pr.odrzucone ? `<p class="tekst-alarm" role="alert">Serwer nie przyjął zleceń: ${esc(pr.odrzucone)}</p>` : ''}
-          <button type="button" class="glowny duzy szeroki" data-a="przyjmuje">Przyjmuję zlecenia</button>
+          ${pr.odrzucone ? `<p class="tekst-alarm" role="alert">Serwer nie przyjął zadań: ${esc(pr.odrzucone)}</p>` : ''}
+          <button type="button" class="glowny duzy szeroki" data-a="przyjmuje">Przyjmuję zadania</button>
           ${pr.awaryjne ? '<button type="button" class="maly szeroki" data-a="bez-przyjecia">Pracuję bez przyjęcia</button>' : ''}</article>`
       : `<p class="slaby przyjecie" role="status">${esc(pr.tekst)}${pr.bezPrzyjecia ? ' · pracujesz bez przyjęcia' : ''}</p>`;
     const komplet = W.stanKonca(k.lista).komplet || mag;      // Magazyn nie ma „Raportu zmiany” — ostatniego kroku listy nie rysujemy
@@ -334,11 +343,11 @@
       const zd = await L.zapisz('zlecenie.przyjete', id, {});
       if (!zd) {
         przycisk.disabled = false;
-        L.komunikat('Nie udało się przyjąć zleceń. Dotknij jeszcze raz.', 'blad');
+        L.komunikat('Nie udało się przyjąć zadań. Dotknij jeszcze raz.', 'blad');
         return;
       }
     }
-    L.poZapisie('Zlecenia przyjęte');
+    L.poZapisie('Zadania przyjęte');
     // Właściciel 2026-12-09: poprzednia taka sama checklista tej osoby nie była cała zrobiona → duże okno z „Ok” (wspolne/zlecenia.js).
     if (window.HalaZlecenia && window.HalaZlecenia.ostrzezPoprzednia) window.HalaZlecenia.ostrzezPoprzednia(hala, pr.doPrzyjecia);
   }

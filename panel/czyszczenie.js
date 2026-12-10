@@ -48,15 +48,17 @@
     b.textContent = n ? `Usuń zaznaczone (${n})` : 'Usuń zaznaczone';
   }
 
+  // P17 (audyt 10.12): nazwa działu z kontraktu („Lider Produkcji GK”), nie surowy kod („produkcja”).
+  const nazwaDzialu = kod => ((((hala.kontrakt || {}).stale || {}).dzialy || []).find(d => d.kod === kod) || {}).nazwa || kod;
   function rysujListe() {
     const el = $('czysc-lista');
     if (!stan.pozycje.length) {
-      el.innerHTML = '<p class="slaby" style="padding:10px 12px">Nie ma takich zleceń — nic do usunięcia.</p>';
+      el.innerHTML = '<p class="slaby" style="padding:10px 12px">Nie ma takich zadań — nic do usunięcia.</p>';
     } else {
       el.innerHTML = stan.pozycje.map(z => `<label class="czysc-wiersz">
         <input type="checkbox" data-zlecenie="${esc(z.id)}">
-        <span class="czysc-tekst"><b>${esc(z.tytul || '(bez nazwy)')}</b>${z.czesc ? ' <span class="slaby">(część większego zlecenia)</span>' : ''}
-          <span class="slaby">${esc(STATUSY[z.status] || z.status || '')} · ${esc(W.dataKrotka(z.czas))} ${esc(W.godzina(z.czas))}${z.dzial ? ' · ' + esc(z.dzial) : ''}</span></span>
+        <span class="czysc-tekst"><b>${esc(z.tytul || '(bez nazwy)')}</b>${z.czesc ? ' <span class="slaby">(część większego zadania)</span>' : ''}
+          <span class="slaby">${esc(STATUSY[z.status] || z.status || '')} · ${esc(W.dataKrotka(z.czas))} ${esc(W.godzina(z.czas))}${z.dzial ? ' · ' + esc(nazwaDzialu(z.dzial)) : ''}</span></span>
         <span class="czysc-znacznik ${KONCOWE.has(z.status) ? '' : 'w-toku'}">${KONCOWE.has(z.status) ? 'zakończone' : 'w toku'}</span></label>`).join('');
     }
     $('czysc-ucieto').hidden = !stan.ucieto;
@@ -78,12 +80,12 @@
     const ids = zaznaczone();
     if (!ids.length) return;
     const wToku = stan.pozycje.filter(z => ids.includes(z.id) && !KONCOWE.has(z.status)).length;
-    const opis = `${ids.length} zleceń zniknie z Panelu i telefonów, razem z historią. Serwer najpierw robi pełną kopię bazy i zostawia ją na swoim dysku w folderze Odlozone (5 ostatnich, najwyżej 90 dni) — to cała baza, także klucze i skróty haseł, więc nie wysyłaj jej nikomu.`
+    const opis = `${ids.length} zadań zniknie z Panelu i telefonów, razem z historią. Serwer najpierw robi pełną kopię bazy i zostawia ją na swoim dysku w folderze Odlozone (5 ostatnich, najwyżej 90 dni) — to cała baza, także klucze i skróty haseł, więc nie wysyłaj jej nikomu.`
       + (wToku ? ` Uwaga: ${wToku} z nich dział jeszcze robi.` : '');
-    if (!(await P.potwierdz('Usunąć zaznaczone zlecenia?', opis, 'Usuń'))) return;
+    if (!(await P.potwierdz('Usunąć zaznaczone zadania?', opis, 'Usuń'))) return;
     try {
       const d = await hala.admin('POST', '/api/v1/admin/zlecenia/wyczysc', { ids, potwierdz: true });
-      P.komunikat(`Usunięto ${d.liczba} zleceń. Kopia bazy: ${d.kopia}`, 'ok');
+      P.komunikat(`Usunięto ${d.liczba} zadań. Kopia bazy: ${d.kopia}`, 'ok');
       P.pokazZlecenia(null, 'biezace');
       await wczytaj();
     } catch (e) { P.komunikat(P.komunikatBledu(e), 'blad'); }

@@ -325,8 +325,8 @@
     el.hidden = !lista.length;
     if (!lista.length) { el.innerHTML = ''; return 0; }
     const z = lista[0];
-    el.innerHTML = `<button type="button" class="hala-zalegle" aria-label="Zaległe zlecenia: ${lista.length}. Otwórz zlecenia">
-      <span class="hala-zalegle-naglowek">${ikona('awaria', 16)}${lista.length > 1 ? 'Zaległe zlecenia' : 'Zaległe zlecenie'} — zrób najpierw</span>
+    el.innerHTML = `<button type="button" class="hala-zalegle" aria-label="Zaległe zadania: ${lista.length}. Otwórz zadania">
+      <span class="hala-zalegle-naglowek">${ikona('awaria', 16)}${lista.length > 1 ? 'Zaległe zadania' : 'Zaległe zadanie'} — zrób najpierw</span>
       <span class="hala-zalegle-pozycja">${numerZaleglego(0, lista.length) ? '<span class="hala-zlecenie-nr" aria-hidden="true">1</span>' : ''}<b>${esc(z.tytul)}</b></span>
       <span class="hala-zalegle-opis">${esc(z.zalegleOpis)}${z.wymagajZdjecia ? ' · zdjęcie' : ''}${z.wymagajNotatki ? ' · notatka' : ''}${z.wymagajSkanu ? ' · QR' : ''}</span>
       ${lista.length > 1 ? `<span class="hala-zalegle-wiecej">+${lista.length - 1} więcej${ikona('szewron-prawo', 16, 'po')}</span>` : `<span class="hala-zalegle-wiecej">Otwórz${ikona('szewron-prawo', 16, 'po')}</span>`}
@@ -381,15 +381,17 @@
     if (zegar && typeof zegar.unref === 'function') zegar.unref();   // Node (testy): odliczanie nie trzyma procesu przy życiu
   }
 
-  /* D55: „Zaznacz wyraźniej statusy wykonywania zadań” — pasek kroków Zlecone → Przyjęte → Zrobione → Odebrane
+  /* D55: „Zaznacz wyraźniej statusy wykonywania zadań” — pasek kroków Nowe → Przyjęte → Do odbioru → Odebrane
      (odebrane = kierownik odebrał wykonanie). „Nie mogę” i „po czasie” na czerwono.
      R-4 (2026-12-07): na liście stan mówi SAMA plakietka (słowo i kolor); pasek kroków jest o jedno dotknięcie dalej — po „Więcej”
      na karcie (akcjeKarty) i w oknie Historii (dotknięcie tytułu; dzialania.js → historia). Tak samo w Panelu. */
-  const KROKI = ['Zlecone', 'Przyjęte', 'Zrobione', 'Odebrane'];
+  // P16 (audyt Panelu 2026-12-10): kroki mówią słowami plakietek (etykietaStatusu, kontrakt) — „Nowe”, „Do odbioru” — a nie
+  // „Zlecone”/„Zrobione”, które na liście nigdzie nie stoją. Stany i klasy bez zmian.
+  const KROKI = ['Nowe', 'Przyjęte', 'Do odbioru', 'Odebrane'];
   function krokiStatusu(status) {
     const nr = { nowe: 0, przepadlo: 0, przyjete: 1, wykonane: 2, odrzucone: 2, zamkniete: 3 }[status];
     if (nr === undefined) return '';
-    return `<ol class="hala-kroki" aria-label="Postęp zlecenia">${KROKI.map((n, i) => {
+    return `<ol class="hala-kroki" aria-label="Postęp zadania">${KROKI.map((n, i) => {
       const odmowa = i === 2 && status === 'odrzucone';
       return `<li class="${i < nr ? 'zrobiony' : i === nr ? 'teraz' : ''}${odmowa || (i === 0 && status === 'przepadlo') ? ' odmowa' : ''}">${odmowa ? 'Nie mogę' : n}</li>`;
     }).join('')}</ol>`;
@@ -660,7 +662,7 @@
     const maszyny = (hala.slowniki && hala.slowniki.maszyny) || {};
     const wiersz = (z, nr) => `
       <article class="hala-zlecenie status-${esc(z.status)} ${z.pilne ? 'pilne' : ''} ${z.poTerminie ? 'po-terminie' : ''} ${z.zalegle ? 'zalegle' : ''} ${z.wyslane ? 'wyslane' : ''}" data-id="${esc(z.id)}">
-        <div class="hala-zlecenie-gora">${nr ? `<span class="hala-zlecenie-nr" aria-label="Kolejność ${nr}">${nr}</span>` : ''}<button type="button" class="hala-zlecenie-tytul" data-akcja="historia" title="Historia: kto, kiedy, notatki i zdjęcia">${esc(z.tytul)}</button><span class="slaby">${z.stale ? `<span title="Zlecenie stałe">${ikona('powtarzaj', 14)}</span>` : ''}${esc(z.numer)}</span></div>
+        <div class="hala-zlecenie-gora">${nr ? `<span class="hala-zlecenie-nr" aria-label="Kolejność ${nr}">${nr}</span>` : ''}<button type="button" class="hala-zlecenie-tytul" data-akcja="historia" title="Historia: kto, kiedy, notatki i zdjęcia">${esc(z.tytul)}</button><span class="slaby">${z.stale ? `<span title="Zadanie powtarzające się">${ikona('powtarzaj', 14)}</span>` : ''}${esc(z.numer)}</span></div>
         <div class="hala-zlecenie-szczegoly">
           <span class="znacznik ${KLASA_STATUSU[z.status] || 'uwaga'}">${esc(z.poCzasie ? 'Po czasie' : z.etykieta)}</span>
           ${z.pilne ? '<span class="znacznik alarm">Pilne</span>' : ''}
@@ -689,7 +691,7 @@
           ${z.postepPozycji && z.postepPozycji.pelne ? '<button type="button" class="zielony" data-akcja="wykonane">Zrobione</button>' : ''}
           ${z.zamkniecieZmiany ? '<button type="button" class="glowny" data-akcja="zamknij-zmiane">Zamknij z tym, co jest</button>' : ''}
           <button type="button" data-akcja="nie-moge">Nie mogę</button></div>
-          ${z.doKierownika && z.dzialania.przekaz && z.status === 'nowe' ? '<p class="slaby hala-zlecenie-podpowiedz">Zrobisz ją sam („Przyjmuję”) albo przekażesz jednej osobie — checklisty nie da się rozdzielić na kilka osób.</p>' : ''}`)
+          ${z.doKierownika && z.dzialania.przekaz && z.status === 'nowe' ? '<p class="slaby hala-zlecenie-podpowiedz">Zrobisz je sam („Przyjmuję”) albo przekażesz jednej osobie — zadania cyklicznego nie da się rozdzielić na kilka osób.</p>' : ''}`)
         : z.doZrobienia ? (s.formularz && s.formularz.id === z.id ? formularz(s.formularz) : akcjeKarty(z, s)) : z.rozdzielone ? `<div class="hala-zlecenie-akcje">${z.dzialania.rozdziel ? '<button type="button" data-akcja="rozdziel">Rozdziel</button>' : ''}</div>`
         : `${z.zdjeciaWykonania.length ? `<div class="hala-zlecenie-zdjecia">${miniatury(z.zdjeciaWykonania)}</div>` : ''}<div class="hala-zlecenie-kiedy slaby">Wysłane do kierownika</div>`}
       </article>`;
@@ -701,8 +703,8 @@
     const ileNaFiltrze = opcje.tylko ? null : { wszystkie: ileKart(s.moje ? listaFiltra(false) : lista), moje: ileKart(s.moje ? lista : listaFiltra(true)) };
     const liczbaFiltra = kod => ` <span class="hala-filtr-ile">${ileNaFiltrze[kod]}</span>`;
     // Pusty ekran mówi, co dalej (audyt 2026-11-09): nowe zlecenia pojawiają się same, a „Moje” da się przełączyć na całość.
-    const pusto = s.moje ? 'Nie masz przypisanych zleceń. Dotknij „Wszystkie”, żeby zobaczyć zlecenia działu.'
-      : 'Brak zleceń do zrobienia. Nowe pojawią się tu same.';
+    const pusto = s.moje ? 'Nie masz przypisanych zadań. Dotknij „Wszystkie”, żeby zobaczyć zadania działu.'
+      : 'Brak zadań do zrobienia. Nowe pojawią się tu same.';
     // Kursor w polu tekstowym — przerysowanie nie może go zabrać (tekst i tak jest w stanie).
     const wPolu = document.activeElement && el.contains(document.activeElement) && document.activeElement.matches('[data-pole], [data-postep-pole], [data-pozycja-pole]');
     const poleZFocusem = wPolu ? ['[data-pole]', '[data-postep-pole]', '[data-pozycja-pole]'].find(x => document.activeElement.matches(x)) : null;
@@ -717,8 +719,8 @@
     // D60: opcje.tylko — jedno zlecenie (okno „▶ Wykonaj” w Panelu): bez nagłówka, filtra i zgłoszeń osoby.
     el.innerHTML = `<div class="hala-zlecenia">
       ${narzedziaGory}
-      ${opcje.tylko ? '' : `<div class="hala-zlecenia-naglowek"><h2>${esc(opcje.naglowek || 'Zlecenia od kierownika')}</h2>
-        <div class="hala-zlecenia-filtr" role="group" aria-label="Które zlecenia">
+      ${opcje.tylko ? '' : `<div class="hala-zlecenia-naglowek"><h2>${esc(opcje.naglowek || 'Zadania od kierownika')}</h2>
+        <div class="hala-zlecenia-filtr" role="group" aria-label="Które zadania">
           <button type="button" data-filtr="wszystkie" aria-pressed="${!s.moje}">Wszystkie${liczbaFiltra('wszystkie')}</button>
           <button type="button" data-filtr="moje" aria-pressed="${s.moje}">Moje${liczbaFiltra('moje')}</button></div></div>`}
       ${zal.length ? `<h3 class="hala-zlecenia-zalegle">Zaległe — zrób najpierw <span class="hala-zlecenia-ile">${zal.length}</span></h3>
@@ -822,7 +824,7 @@
         if (tekst === null || tekst === undefined) return;
         const w = skanMaszyny(tekst, z.maszyny, hala.slowniki, global.Hala.odczytajKod);
         if (w.kod) await dopiszPostep(hala, id, { skan: w.kod });
-        if (w.kod) s.info = `Zeskanowano ${((((hala.slowniki || {}).maszyny || {})[w.kod] || {}).nazwa || w.kod)} — zapisane w zleceniu`;
+        if (w.kod) s.info = `Zeskanowano ${((((hala.slowniki || {}).maszyny || {})[w.kod] || {}).nazwa || w.kod)} — zapisane w zadaniu`;
         else uwaga(s, w.blad);
         return rysuj(el, hala, o);
       }
@@ -955,9 +957,9 @@
     // W oknie jednego zlecenia („▶ Wykonaj”, opcje.tylko) checklista jest jedyną treścią — tam zawsze rozwinięta.
     const dluga = z.pozycje.length > 3 && !(opcje && opcje.tylko);
     const rozwinieta = !dluga || s.rozw.has(z.id) || !!otwarta;
-    return `<div class="hala-checklista" aria-label="Checklista">
-      ${dluga ? `<button type="button" class="hala-checklista-naglowek hala-checklista-przelacz" data-akcja="checklista-przelacz" aria-expanded="${rozwinieta}">${ikona('lista', 16)}Checklista: <b>${p.gotowe} z ${p.wszystkie}</b>${ikona(rozwinieta ? 'szewron-gora' : 'szewron-dol', 16, 'po')}</button>`
-        : `<div class="hala-checklista-naglowek">${ikona('lista', 16)}Checklista: <b>${p.gotowe} z ${p.wszystkie}</b></div>`}
+    return `<div class="hala-checklista" aria-label="Zadanie cykliczne">
+      ${dluga ? `<button type="button" class="hala-checklista-naglowek hala-checklista-przelacz" data-akcja="checklista-przelacz" aria-expanded="${rozwinieta}">${ikona('lista', 16)}Zadanie cykliczne: <b>${p.gotowe} z ${p.wszystkie}</b>${ikona(rozwinieta ? 'szewron-gora' : 'szewron-dol', 16, 'po')}</button>`
+        : `<div class="hala-checklista-naglowek">${ikona('lista', 16)}Zadanie cykliczne: <b>${p.gotowe} z ${p.wszystkie}</b></div>`}
       ${!rozwinieta ? '' : z.pozycje.map(q => `<button type="button" class="hala-pozycja stan-${esc(q.stan)}" data-akcja="pozycja" data-pozycja="${esc(q.id)}" aria-expanded="${!!(otwarta && otwarta.pozycja === q.id)}" ${z.doZrobienia && !z.przed && q.stan !== 'przed' ? '' : 'disabled'}>
           <span class="hala-pozycja-znak" aria-hidden="true">${znakHtml(ZNAK_POZYCJI[q.stan], 16)}</span>
           ${q.odGodz || q.godz ? `<span class="hala-pozycja-godz">${esc(q.odGodz ? (q.godz ? `${q.odGodz}–${q.godz}` : `od ${q.odGodz}`) : q.godz)}</span>` : ''}
@@ -1142,7 +1144,7 @@
       if (!powod) { f.blad = 'Napisz w notatce, dlaczego pomijasz — kierownik to zobaczy.'; return rysuj(el, hala, o); }
       await hala.zapisz('zlecenie.pozycja_pominieta', id, { pozycja: q.id, powod });
       zwolnij(f); s.poz = null;
-      s.info = (await zakonczJesliGotowe(hala, id)) ? 'Checklista skończona — wysłana do kierownika' : `Pominięto: ${q.nazwa}`;
+      s.info = (await zakonczJesliGotowe(hala, id)) ? 'Zadanie cykliczne skończone — wysłane do kierownika' : `Pominięto: ${q.nazwa}`;
       return rysuj(el, hala, o);
     }
     if (a === 'pozycja-odhacz') {
@@ -1161,7 +1163,7 @@
         if (f.skan) dane.skan = f.skan;
         const w = await odhaczPozycje(hala, id, q.id, dane);
         zwolnij(f); s.poz = null;
-        s.info = w.koniec ? 'Checklista skończona — wysłana do kierownika' : `Odhaczone: ${q.nazwa}`;
+        s.info = w.koniec ? 'Zadanie cykliczne skończone — wysłane do kierownika' : `Odhaczone: ${q.nazwa}`;
       } catch (e) { f.wysyla = false; f.blad = (e && e.message) || 'Nie udało się zapisać. Spróbuj jeszcze raz.'; }
       return rysuj(el, hala, o);
     }
@@ -1170,10 +1172,10 @@
   /* D56: skan maszyny z przycisku „▣ Skanuj” (menu → Wykonaj zadanie) zapisany od razu jako krok zlecenia. */
   async function zaliczSkan(hala, id, maszyna) {
     const z = hala.obiekt('zlecenie', id);
-    if (!z) return 'Tego zlecenia już nie ma.';
+    if (!z) return 'Tego zadania już nie ma.';
     const d = z.dane || {};
     const teraz = hala.teraz();
-    if (Date.parse(d.od) > teraz) return `To zlecenie zaczyna się o ${godzinaLok(d.od)} — skan nie został zapisany.`;
+    if (Date.parse(d.od) > teraz) return `To zadanie zaczyna się o ${godzinaLok(d.od)} — skan nie został zapisany.`;
     if (maszynyZlecenia(d).includes(maszyna) && !(juzZrobione(d).skany || []).includes(maszyna)) await dopiszPostep(hala, id, { skan: maszyna });
     // Checklista (2026-10-26): skan zalicza tę maszynę w każdej niezrobionej pozycji, która jej wymaga — hub odhaczy
     // pozycję sam, gdy zeskanowano wszystkie jej maszyny.
@@ -1185,8 +1187,8 @@
       await dopiszPostep(hala, id, { skan: maszyna, pozycja: p.id });
       pozycji += 1;
     }
-    return pozycji ? `Zeskanowano maszynę w ${pozycji === 1 ? 'pozycji' : 'pozycjach'} checklisty „${d.tytul || ''}” — serwer odhaczy je, gdy będą wszystkie maszyny`
-      : `Zapisane w zleceniu „${d.tytul || ''}” — dokończ je na ekranie Zleceń`;
+    return pozycji ? `Zeskanowano maszynę w ${pozycji === 1 ? 'pozycji' : 'pozycjach'} zadania cyklicznego „${d.tytul || ''}” — serwer odhaczy je, gdy będą wszystkie maszyny`
+      : `Zapisane w zadaniu „${d.tytul || ''}” — dokończ je na ekranie Zadań`;
   }
 
   /* D55: moje zgłoszenia nieprawidłowości i odłożone narzędzia z ostatnich 7 dni — z odpowiedzią kierownika. */
@@ -1262,7 +1264,7 @@
     if (dlg.open) dlg.close();
     dlg.innerHTML = `<form method="dialog">
       <h2>Zamknąć zmianę?</h2>
-      <p class="hala-zamkniecie-tytul"><b>${esc(d.tytul || 'Checklista')}</b>: ${wszystkie - brak.length}/${wszystkie} — nie skończona</p>
+      <p class="hala-zamkniecie-tytul"><b>${esc(d.tytul || 'Zadanie cykliczne')}</b>: ${wszystkie - brak.length}/${wszystkie} — nie skończone</p>
       <p class="hala-okno-opis">${godzina ? `Zmiana kończy się o ${esc(godzina)}. ` : ''}Niewykonane pozycje nie przejdą na następną zmianę — kierownik zobaczy, ile zrobiono i czego brakuje.</p>
       <ul class="hala-zamkniecie-lista">${nazwy.slice(0, 5).map(n => `<li>${esc(n)}</li>`).join('')}${nazwy.length > 5 ? `<li class="slaby">+${nazwy.length - 5} więcej</li>` : ''}</ul>
       <p class="hala-okno-blad" data-blad hidden></p>
@@ -1350,8 +1352,15 @@
       if (przekazane && !zwrocone && d.wykonawca !== (hala.pracownik && hala.pracownik.id)) return;   // komuś innemu
       if (obiekt.status === 'nowe' && !obiekt._oczekuje && !przepadlo(obiekt, hala.teraz()) && d.dzial === o.dzial
           && naLinii(d, o) && widoczneDla(d, kontekst(hala, {}))) {
-        fn(obiekt, zwrocone ? { zwrot: true, uwagi: d.uwagi_zwrotu || '' }
-          : przekazane ? { zwrot: false, przekazane: true, uwagi: d.uwagi_przekazania || '' } : { zwrot: false });
+        const info = zwrocone ? { zwrot: true, uwagi: d.uwagi_zwrotu || '' }
+          : przekazane ? { zwrot: false, przekazane: true, uwagi: d.uwagi_przekazania || '' } : { zwrot: false };
+        // Okno dzwonka „Powiadomienia” (2026-12-10): to samo, co aplikacja pokazuje komunikatem, zostaje na liście przez 3 dni.
+        if (global.HalaKonto && global.HalaKonto.dodajPowiadomienie) {
+          global.HalaKonto.dodajPowiadomienie(hala, { klucz: `zlecenie|${id}|${teraz.zwrot || ''}|${teraz.przekazanie || ''}`, rodzaj: 'zlecenie',
+            tytul: zwrocone ? 'Zadanie wróciło od kierownika' : przekazane ? 'Przekazano Ci zadanie' : 'Nowe zadanie', tresc: d.tytul || '',
+            adres: 'zlecenia', id, pilne: d.priorytet === 'pilne' });
+        }
+        fn(obiekt, info);
       }
     });
     zapamietaj();
@@ -1361,9 +1370,9 @@
      „nowe” — dział ma wiedzieć, że wróciło, i dostać uwagę kierownika. */
   function opisPowiadomienia(z, o) {
     const tytul = ((z && z.dane) || {}).tytul || '';
-    if (o && o.przekazane) return `Przekazano Ci zlecenie: ${tytul}` + (o.uwagi ? ` — ${o.uwagi}` : '');
-    if (!(o && o.zwrot)) return `Nowe zlecenie od kierownika: ${tytul}`;
-    return `Zlecenie wróciło od kierownika: ${tytul}` + (o.uwagi ? ` — ${o.uwagi}` : '');
+    if (o && o.przekazane) return `Przekazano Ci zadanie: ${tytul}` + (o.uwagi ? ` — ${o.uwagi}` : '');
+    if (!(o && o.zwrot)) return `Nowe zadanie od kierownika: ${tytul}`;
+    return `Zadanie wróciło od kierownika: ${tytul}` + (o.uwagi ? ` — ${o.uwagi}` : '');
   }
 
   /* Właściciel 2026-12-09: kto przyjmuje checklistę, a poprzednią TAKĄ SAMĄ (ten sam tytuł i dział), którą sam przyjął, zostawił
@@ -1431,7 +1440,7 @@
       }
       d.innerHTML = `<form method="dialog"><h2 id="hala-dobre-konto-tytul">Czy na pewno jesteś zalogowany na dobrym koncie?</h2>
         <p class="hala-dobre-konto-kto">${ikona('osoba', 28)}<span>${esc(kto)}</span></p>
-        <p class="hala-okno-opis">Checklista zostanie przyjęta na to konto. Jeśli to nie Ty — zmień konto.</p>
+        <p class="hala-okno-opis">Zadanie cykliczne zostanie przyjęte na to konto. Jeśli to nie Ty — zmień konto.</p>
         <div class="hala-okno-przyciski"><button type="submit" value="nie">Nie — zmień konto</button><button type="submit" class="glowny" value="tak">Tak, to ja</button></div></form>`;
       d.addEventListener('close', () => {
         const wynik = d.returnValue;

@@ -71,13 +71,19 @@ body.z-oknem, body.z-blokada { overflow: hidden; }
 .naglowek .kontekst-kropka { flex: none; font-size: 16px; opacity: .75; }
 /* Magazyn (bez linii) i „Poza zmianą”: sama zmiana — bez kropki. */
 .naglowek .naglowek-kontekst > .linia[hidden] + .kontekst-kropka { display: none; }
-/* Telefon węższy niż 360 px (np. 320): trzy przyciski nagłówka zostawiają za mało miejsca na jeden wiersz — zmiana schodzi pod linię,
-   jak przed 2026-12-07, tym samym większym pismem. */
-@media (max-width: 359px) {
+/* Telefon węższy niż 400 px: od 2026-12-10 dzwonek ma podpis „Powiadomienia” (właściciel: podpisy widoczne też na telefonie), więc
+   przyciski nagłówka zajmują ~180 px i „L1 · Zmiana III 22:00–06:00” nie mieści się w jednym wierszu — zamiast ucinać, zmiana schodzi pod
+   linię (dwa wiersze, jak przed 2026-12-07 na 320 px). Od 400 px (np. 412) zostaje jeden wiersz K-H9. */
+@media (max-width: 399px) {
   .naglowek .naglowek-kontekst { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; }
   .naglowek .naglowek-kontekst > .kontekst-kropka { display: none; }
   .naglowek .naglowek-kontekst > .linia:not([hidden]) ~ .opis-zmiany { font-size: 14px; }
   .naglowek .naglowek-kontekst > .linia:not([hidden]) ~ .opis-zmiany span { font-size: 13px; }
+}
+/* Poniżej 360 px (np. 320) nawet drugi wiersz jest za wąski na „Zmiana III 22:00–06:00” — godziny schodzą pod nazwę zmiany (bez ucinania). */
+@media (max-width: 359px) {
+  .naglowek .naglowek-kontekst .opis-zmiany { white-space: normal; text-overflow: clip; line-height: 1.1; }
+  .naglowek .naglowek-kontekst .opis-zmiany span { display: inline-block; }
 }
 
 /* ---------------------------------------------------------------- wezwania (na każdym ekranie) */

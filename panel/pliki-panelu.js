@@ -1,0 +1,82 @@
+/* Panel Zarządczy GK — co trafia do Excela, PDF i Worda (właściciel 2026-12-10, decyzja 4).
+
+   Czyste funkcje: z tych samych danych co ekran (Wyniki — HalaWyniki.wiersze, RCP — dni z serwera, Raporty zmian — PanelWidok.raporty)
+   robią dokument wspólnego modułu plików GK (../wspolne/gk-pliki.js: tytul, podtytul, bloki z tabelami). Nic nie liczą od nowa —
+   ten sam plik CSV, ekran i Excel mają te same liczby. Testy: wspolne/testy/pliki-testy.js (Node i Edge). */
+(function (global) {
+  'use strict';
+  const P = () => global.GKPliki;
+  const dwa = n => String(n).padStart(2, '0');
+  /* Dzień zakładu „RRRR-MM-DD” z chwili w ms (strefa zakładu, nie telefonu) — jak nazwy plików CSV Wyników. */
+  const dzienZakladu = ms => { const l = global.Hala.lokalny(ms); return `${l.rok}-${dwa(l.miesiac)}-${dwa(l.dzien)}`; };
+
+  // ------------------------------------------------------------ Wyniki: te same kolumny i wiersze co „Do Excela (CSV)”
+  const TYPY_WYNIKOW = ['tekst', 'tekst', 'tekst', 'liczba', 'liczba', 'procent', 'liczba', 'liczba', 'liczba', 'liczba', 'procent', 'liczba', 'liczba',
+    'liczba', 'liczba', 'liczba'];
+  function dokumentWynikow(wiersze, okno, naglowki, kiedy) {
+    const kol = (naglowki || []).map((n, i) => ({ nazwa: n, typ: TYPY_WYNIKOW[i] || 'tekst' }));
+    const w = (wiersze || []).map(x => [x.rodzaj, x.nazwa, x.dzial, x.zadane, x.zrobione, x.procZrobionych, x.wTerminie, x.poTerminie, x.niewykonane,
+      x.wToku, x.proc, x.srednio, x.wMiesiacu, x.wziete, x.zwrocone, x.zwroconePozycje]);
+    return { tytul: `Wyniki — ${(okno && okno.nazwa) || ''}`.replace(/ — $/, ''), podtytul: P().podpis('Panel Zarządczy GK', kiedy),
+             bloki: [{ typ: 'tabela', nazwa: 'Wyniki', kolumny: kol, wiersze: w, pusto: 'Brak zadań w tym okresie.' }] };
+  }
+
+  // ------------------------------------------------------------ RCP: dni z serwera (godziny jako liczby — płace liczą w arkuszu)
+  const godzinyZMin = m => (typeof m === 'number' && isFinite(m) ? Math.round(m / 60 * 100) / 100 : '');
+  const STATUS_RCP = { zatwierdzony: 'Zatwierdzony', w_pracy: 'W pracy', uwagi: 'Z uwagami', do_zatwierdzenia: 'Do zatwierdzenia' };
+  /* dni — surowe dni z GET /api/v1/panel/rcp/dni; widoczne — wiersze W.rcpWiersze (filtr i szukaj jak na ekranie; ta sama kolejność). */
+  function dokumentRcpDni(dni, widoczne, o) {
+    const opcje = o || {};
+    const wgKlucza = new Map((dni || []).map(d => [`${d.pracownik}|${d.dzien}`, d]));
+    const wiersze = (widoczne || []).map(w => {
+      const d = wgKlucza.get(w.klucz) || {};
+      return [w.dzien, w.nazwa, w.zmiana, w.godziny, godzinyZMin(d.czas_pracy_min), w.spoznienie || '', godzinyZMin(d.nad50_min || 0) || '',
+        godzinyZMin(d.nad100_min || 0) || '', godzinyZMin(d.godziny_nocne_min || 0) || '',
+        (STATUS_RCP[w.status] || w.status) + (w.zatwierdzil ? ` (${w.zatwierdzil})` : ''), (w.uwagi || []).join(', ')];
+    });
+    const kol = [{ nazwa: 'Dzień', typ: 'data' }, { nazwa: 'Osoba' }, { nazwa: 'Zmiana' }, { nazwa: 'Odbicia' }, { nazwa: 'Czas pracy (h)', typ: 'liczba' },
+      { nazwa: 'Spóźnienie (min)', typ: 'liczba' }, { nazwa: 'Nadgodziny 50% (h)', typ: 'liczba' }, { nazwa: 'Nadgodziny 100% (h)', typ: 'liczba' },
+      { nazwa: 'Godziny nocne (h)', typ: 'liczba' }, { nazwa: 'Stan' }, { nazwa: 'Uwagi' }];
+    const okres = opcje.od && opcje.do ? `${P().dataPl(opcje.od)}–${P().dataPl(opcje.do)}` : '';
+    return { tytul: `RCP — godziny pracy${okres ? ' · ' + okres : ''}`,
+             podtytul: P().podpis(['Panel Zarządczy GK', opcje.filtr ? `filtr: ${opcje.filtr}` : '', opcje.szukaj ? `szukaj: ${opcje.szukaj}` : ''].filter(Boolean).join(' · '), opcje.kiedy),
+             bloki: [{ typ: 'tabela', nazwa: 'RCP', kolumny: kol, wiersze, pusto: 'Brak dni w tym filtrze.' }] };
+  }
+
+  // ------------------------------------------------------------ Raporty zmian: zestawienie + szczegóły każdej zmiany
+  const minuty = m => (+m > 0 ? `${Math.round(+m)} min` : '< 1 min');
+  function dokumentRaportow(lista, slowniki, kiedy) {
+    const maszyny = (slowniki && slowniki.maszyny) || {};
+    const nazwaMaszyny = k => ((maszyny[k] || {}).nazwa || k);
+    const r = lista || [];
+    const zestawienie = {
+      typ: 'tabela', nazwa: 'Raporty zmian', pokazNazwe: false, pusto: 'Brak raportów z ostatnich dwóch dni.',
+      kolumny: [{ nazwa: 'Zmiana' }, { nazwa: 'Linia' }, { nazwa: 'Lider' }, { nazwa: 'Obsada' }, { nazwa: 'Zadanie cykliczne' }, { nazwa: 'Awarie', typ: 'liczba' },
+        { nazwa: 'Przestój (min)', typ: 'liczba' }, { nazwa: 'Próby (braki)' }, { nazwa: 'BHP', typ: 'liczba' }, { nazwa: 'Zamknięta' }],
+      wiersze: r.map(x => [x.zmianaOpis, x.liniaNazwa || '', x.lider || '', x.obsada ? `${x.obsada.obecna ?? '—'} z ${x.obsada.planowana ?? '—'}` : '',
+        x.checklista && x.checklista.wszystkie !== null ? `${x.checklista.zrobione}/${x.checklista.wszystkie}${x.checklista.opoznione ? `, po czasie ${x.checklista.opoznione}` : ''}` : '',
+        x.awarie || 0, x.awarie ? Math.round(+x.przestojMin || 0) : '', x.proby && x.proby.liczba ? `${x.proby.braki}/${x.proby.sprawdzone}` : '', x.bhp || '',
+        x.czas ? P().dataCzasPl(x.czas) : '']),
+    };
+    const bloki = [zestawienie];
+    for (const x of r) {
+      bloki.push({ typ: 'naglowek', tekst: [x.zmianaOpis, x.liniaNazwa, x.lider].filter(Boolean).join(' · ') });
+      const linie = [];
+      if (x.obsada) linie.push(`Obsada: ${x.obsada.obecna ?? '—'} z ${x.obsada.planowana ?? '—'}`);
+      linie.push(`Zadanie cykliczne: ${x.checklista && x.checklista.wszystkie !== null ? `${x.checklista.zrobione}/${x.checklista.wszystkie}, opóźnione: ${x.checklista.opoznione}, pominięte: ${x.checklista.pominiete}` : '—'}`);
+      linie.push(`Próby: ${x.proby && x.proby.liczba ? `${x.proby.liczba}, sprawdzone ${x.proby.sprawdzone}, braki ${x.proby.braki}` : 'brak'}`);
+      if (x.bhp) linie.push(`BHP: ${x.bhp}`);
+      if (x.czas) linie.push(`Zamknięta: ${P().dataCzasPl(x.czas)}`);
+      bloki.push({ typ: 'akapit', tekst: linie.join('\n') });
+      bloki.push((x.awarieLista || []).length
+        ? { typ: 'lista', pozycje: x.awarieLista.map(a => `Awaria: ${nazwaMaszyny(a.maszyna)} · ${minuty(a.przestojMin)}${a.numer ? ` (${a.numer})` : ''}`) }
+        : { typ: 'akapit', tekst: 'Awarie: brak' });
+      if (x.uwagi) bloki.push({ typ: 'akapit', tekst: `Uwagi lidera: ${x.uwagi}` });
+    }
+    return { tytul: 'Raporty zmian', podtytul: P().podpis('Panel Zarządczy GK · ostatnie dwa dni', kiedy), poziomo: true, bloki };
+  }
+
+  const PanelPliki = { dzienZakladu, dokumentWynikow, dokumentRcpDni, dokumentRaportow };
+  global.PanelPliki = PanelPliki;
+  if (typeof module !== 'undefined' && module.exports) module.exports = PanelPliki;
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -487,7 +487,7 @@
     const brak = r.checklista.opoznione.filter(id => !wyk[id]), pozno = r.checklista.opoznione.filter(id => wyk[id]);
     return `<dl class="dane raport">
       <dt>Obsada</dt><dd>${r.obsada.obecna ?? '—'} z ${r.obsada.planowana ?? '—'}${r.obsada.zdarzenia ? ` · zdarzeń: ${r.obsada.zdarzenia}` : ''}</dd>
-      <dt>Checklista</dt><dd>${r.checklista.zrobione}/${r.checklista.wszystkie}${brak.length ? ` · <span class="tekst-alarm">niezrobione: ${n(brak)}</span>` : ''}${pozno.length ? ` · zrobione po terminie: ${n(pozno)}` : ''}${r.checklista.pominiete.length ? ` · pominięte: ${n(r.checklista.pominiete)}` : ''}</dd>
+      <dt>Zadanie cykliczne</dt><dd>${r.checklista.zrobione}/${r.checklista.wszystkie}${brak.length ? ` · <span class="tekst-alarm">niezrobione: ${n(brak)}</span>` : ''}${pozno.length ? ` · zrobione po terminie: ${n(pozno)}` : ''}${r.checklista.pominiete.length ? ` · pominięte: ${n(r.checklista.pominiete)}` : ''}</dd>
       <dt>Awarie</dt><dd>${r.awarie.map(a => `${esc(a.maszyna)} ${esc(a.numer || '—')} · ${esc(hala.etykieta('awaria', a.status))} · ${esc(Hala.formatCzasu(a.przestoj_min * 60000))}`).join('<br>') || 'brak'}</dd>
       <dt>Próby</dt><dd>${r.proby.liczba ? `${r.proby.liczba} · sprawdzone ${r.proby.sprawdzone} · braki ${r.proby.braki}` : 'brak'}</dd>
       <dt>Alerty potwierdzone</dt><dd>${r.alerty_potwierdzone.length}</dd>
@@ -556,7 +556,7 @@
       <h2>${esc(tytul)}</h2>
       <p class="slaby">${esc(W.opisZmiany(k.zmiana.id, hala.slowniki))} · ${esc(W.nazwaLinii(hala.slowniki, k.linia))}${otworzyl ? ` · otworzył ${esc(otworzyl)}` : ''}</p>
       <ul class="lista">
-        <li class="wiersz"><span class="tresc">Checklista</span><span class="znacznik ${r.checklista.zrobione === r.checklista.wszystkie && r.checklista.wszystkie ? 'ok' : 'uwaga'}">${r.checklista.zrobione}/${r.checklista.wszystkie}</span></li>
+        <li class="wiersz"><span class="tresc">Zadanie cykliczne</span><span class="znacznik ${r.checklista.zrobione === r.checklista.wszystkie && r.checklista.wszystkie ? 'ok' : 'uwaga'}">${r.checklista.zrobione}/${r.checklista.wszystkie}</span></li>
         <li class="wiersz"><span class="tresc">Awarie</span><span class="znacznik ${r.awarie.length ? 'alarm' : 'ok'}">${r.awarie.length}</span></li>
         <li class="wiersz"><span class="tresc">Próby</span><span class="znacznik neutral">${r.proby.liczba}</span></li>
         <li class="wiersz"><span class="tresc">Przekazanie</span>${d.przekazanie ? `<span class="znacznik ok">wysłane ${esc(W.godzina(d.czas_przekazania))}</span>` : '<span class="znacznik uwaga">brak</span>'}</li>

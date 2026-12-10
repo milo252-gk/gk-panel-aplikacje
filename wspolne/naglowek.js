@@ -5,7 +5,9 @@
 
    „Szukaj” przeszukuje tylko to, co aplikacja już ma i pokazuje tej roli — pozycje budują te same listy co ekrany (zlecenia
    działu, awarie linii…), nic nie idzie do serwera, więc nie ma nowych uprawnień. Okno wygląda jak „Szukaj” w Panelu (hala.css).
-   Dzwonek pokazuje, czy dźwięk działa (R-5, 2026-12-07: zamiast baneru „Dźwięk wyłączony”); dotknięcie włącza i gra próbkę. */
+   Dzwonek pokazuje, czy dźwięk działa (R-5, 2026-12-07: zamiast baneru „Dźwięk wyłączony”), ma podpis „Powiadomienia” i liczbę nowych;
+   od 2026-12-10 dotknięcie otwiera okno powiadomień (konto.js → oknoPowiadomien: lista z 3 dni, a na dole powiadomienia, dźwięki,
+   „Sprawdź dźwięki”) — opcje okna podaje aplikacja: zamontuj(hala, { …, powiadomienia: { opis, lokalne, komunikat, idz } }). */
 (function (global) {
   'use strict';
 
@@ -95,21 +97,27 @@
   }
 
   /* Dzwonek Lidera, UR i KJ: zwykły dzwonek (`alerty`) przed pierwszym dotknięciem, dzwoniący (`dzwonek-dzwoni`), gdy dźwięk działa.
-     Dotknięcie odblokowuje dźwięk i gra próbkę „pilne” (wyłączania tu nie ma — D55; wyłącza się go tylko w Panelu). */
-  function dzwonek(hala, przycisk) {
+     Od 2026-12-10 (właściciel) dzwonek ma podpis „Powiadomienia” i otwiera okno powiadomień (lista + ustawienia: powiadomienia, dźwięki —
+     HalaKonto.oknoPowiadomien z opcje.powiadomienia); dotknięcie przy okazji odblokowuje dźwięk (wyłączania tu nie ma — D55). Ikona stoi
+     w .nag-ikona — podpis i liczba nowych (HalaKonto.dzwonek) zostają przy przerysowaniu. Bez konto.js — dawne zachowanie (próbka „pilne”). */
+  function dzwonek(hala, przycisk, opcje) {
     const GD = () => global.GKDzwieki;
+    const K = () => global.HalaKonto;
+    if (K() && K().dzwonek) K().dzwonek(przycisk, hala);
     const rysuj = () => {
       const a = GD() && GD().kontekst ? GD().kontekst() : null;
       const stan = stanDzwonka(true, a ? a.state : '');
-      if (przycisk.dataset.stan !== stan) przycisk.innerHTML = ik(stan === 'dzwoni' ? 'dzwonek-dzwoni' : 'alerty', 18);
+      const miejsce = przycisk.querySelector('.nag-ikona') || przycisk;
+      if (przycisk.dataset.stan !== stan) miejsce.innerHTML = ik(stan === 'dzwoni' ? 'dzwonek-dzwoni' : 'alerty', 18);
       przycisk.dataset.stan = stan;
-      przycisk.title = stan === 'dzwoni' ? 'Dźwięk włączony — dotknij, żeby sprawdzić'
-        : 'Dźwięk jeszcze nie działa — dotknij, aby włączyć';
+      przycisk.title = K() && K().oknoPowiadomien ? (stan === 'dzwoni' ? 'Powiadomienia (dźwięk włączony)' : 'Powiadomienia (dźwięk zadziała po pierwszym dotknięciu)')
+        : stan === 'dzwoni' ? 'Dźwięk włączony — dotknij, żeby sprawdzić' : 'Dźwięk jeszcze nie działa — dotknij, aby włączyć';
       przycisk.setAttribute('aria-label', przycisk.title);
       if (a && !a.naglowekSledzi) { a.naglowekSledzi = true; a.addEventListener('statechange', rysuj); }
     };
     przycisk.addEventListener('click', () => {
       if (GD()) GD().odblokuj();
+      if (K() && K().oknoPowiadomien) { if (hala.zalogowany()) K().oknoPowiadomien(hala, Object.assign({ lokalne: true }, (opcje && opcje.powiadomienia) || {})); setTimeout(rysuj, 150); return; }
       setTimeout(() => { if (global.HalaDzwieki) global.HalaDzwieki.zagraj('pilne'); rysuj(); }, 150);
     });
     hala.na('sesja', rysuj);
@@ -187,7 +195,7 @@
         if (hala.zalogowany() && !(stale && stale.fokus())) otworz();
       }
     });
-    dzwonek(hala, d);
+    dzwonek(hala, d, o);
   }
 
   /* Po przejściu na ekran z wyniku: zlecenie z listy dostaje ramkę i przewija się na ekran (jak w Panelu). */

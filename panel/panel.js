@@ -98,10 +98,8 @@
     if ($('menu-rola').textContent !== rola) $('menu-rola').textContent = rola;
     // Zapis tylko tam, gdzie kontrakt pozwala roli (konto ekranu i kierownik KJ nie zgłaszają awarii).
     $('menu-awaria').hidden = !(z && mozeWyslac('awaria.zgloszona'));
-    $('nowe-zlecenie').hidden = !(z && mozeWyslac('zlecenie.utworzone'));
-    // Ten sam warunek co „+ Nowe zlecenie” w Zleceniach (kierownik zakładu i admin; lider UR i kierownik KJ nie), ale liczony wprost: przycisk
-    // w Zleceniach bywa ukryty zależnie od zakładki (Zapisane, Kalendarz) i nie może zabierać skrótu z Pulpitu.
-    $('pulpit-nowe-zlecenie').hidden = !(z && mozeWyslac('zlecenie.utworzone'));
+    // „+ Nowe” (2026-12-10): to samo menu w Zadaniach (każda zakładka) i na Pulpicie — wybory wg dzisiejszych praw (ustawNowe).
+    ustawNowe(z);
     // D49: kierownik zakładu, lider UR i kierownik KJ też — ale tylko „Pracownicy” ze swoim zespołem (administracja.js).
     // UI etap 3: Checklisty są częścią Administracji — menu widać też samemu edytującemu szablony.
     const czesciAdm = z ? W.czesciAdministracji(Panel.dostepAdministracji()) : [];
@@ -135,9 +133,12 @@
     // Raporty → „Do Excela” (D32): rysowany raz na sesję, nie co 20 s — inaczej zamykałby kalendarz w trakcie wyboru daty.
     if (z) HalaEksport.rysuj($('eksport-raporty'), hala, { komunikat });
     else $('eksport-raporty').innerHTML = '';
-    if (z) { pokazAnalityke(); narysuj(); trzymajEkranWlaczony(ekran); rysujDzwiek(); obsluzAdres(); }
+    rysujPobieranieRaportow(z);
+    if (z) { pokazAnalityke(); przywrocEkran(); narysuj(); trzymajEkranWlaczony(ekran); rysujDzwiek(); obsluzAdres(); HalaKonto.synchronizujWyglad(hala); }
     else {
       znaneAlarmy = null;
+      // P29: po wylogowaniu (i przy ekranie logowania) zapamiętany ekran znika — następne logowanie zaczyna od Pulpitu, jak dotąd.
+      try { sessionStorage.removeItem(KLUCZ_EKRANU); } catch (e) { /* bez pamięci */ }
       // Fokus tylko z myszą (czytnik kart przy komputerze) — na telefonie wyskoczyłaby klawiatura na pół ekranu.
       if (window.matchMedia && window.matchMedia('(pointer: fine)').matches) setTimeout(() => $('identyfikator').focus(), 0);
     }
@@ -201,10 +202,10 @@
   // ------------------------------------------------------------ „Moje konto” (ikona osoby w pasku)
 
   const NAZWY_TYPOW = {
-    'awaria.zgloszona': 'Zgłoszenie awarii', 'zlecenie.utworzone': 'Nowe zlecenie', 'zlecenie.zamkniete': 'Odbiór zlecenia',
-    'zlecenie.zwrocone': 'Zwrot zlecenia', 'zlecenie.anulowane': 'Odwołanie zlecenia', 'zlecenie.wykonane': 'Wykonanie zlecenia',
-    'zlecenie.cofniete': 'Cofnięcie czynności na zleceniu',
-    'zlecenie.zatwierdzone_automatycznie': 'Zatwierdzenie automatyczne', 'zlecenie.pozycja_odebrana': 'Odbiór pozycji checklisty', 'zlecenie.pozycja_zwrocona': 'Zwrot pozycji checklisty',
+    'awaria.zgloszona': 'Zgłoszenie awarii', 'zlecenie.utworzone': 'Nowe zadanie', 'zlecenie.zamkniete': 'Odbiór zadania',
+    'zlecenie.zwrocone': 'Zwrot zadania', 'zlecenie.anulowane': 'Odwołanie zadania', 'zlecenie.wykonane': 'Wykonanie zadania',
+    'zlecenie.cofniete': 'Cofnięcie czynności na zadaniu',
+    'zlecenie.zatwierdzone_automatycznie': 'Zatwierdzenie automatyczne', 'zlecenie.pozycja_odebrana': 'Odbiór pozycji zadania cyklicznego', 'zlecenie.pozycja_zwrocona': 'Zwrot pozycji zadania cyklicznego',
     'slownik.zapisany': 'Zmiana w administracji', 'slownik.usuniety': 'Usunięcie w administracji',
   };
   function nazwaTypu(typ) {
@@ -214,24 +215,20 @@
   }
   Panel.nazwaTypu = nazwaTypu;
 
-  /* „Moje konto” — JEDNO okno z Liderem, UR i KJ (../wspolne/konto.js → HalaKonto.mojeKonto, STYL-GK §3 runda 2):
-     ten sam wygląd, szerokość 440 px, Wygląd, Zmień hasło, Dane w tym urządzeniu, „wersja X”, Zamknij + Wyloguj.
-     Rzecz Panelu (dodatki): Powiadomienia — push, gdy zlecenie tej osoby jest po terminie (wspólna sekcja z Liderem).
-     Monitor w biurze (konto ekranu) nikomu nic nie zleca — nie ma czego mu przypominać, nie ma też Zmień hasło (hasło monitora zmienia Menedżer w Administracji). */
+  /* „Konto i personalizacja” — JEDNO okno z Liderem, UR i KJ (../wspolne/konto.js → HalaKonto.mojeKonto, decyzja właściciela 2026-12-10):
+     Wygląd, Zmień hasło, Wyloguj — nic więcej. Na komputerze Panel ma personalizację (motyw firmowy, Jak w systemie / Jasny / Ciemny, wielkość tekstu) zapisaną na koncie
+     (motyw.js z data-personalizacja="panel", hub /api/v1/konto/wyglad). Powiadomienia i dźwięki — okno dzwonka (otworzPowiadomienia),
+     „Czeka na wysłanie” — żółty pasek pod nagłówkiem, Instrukcja i wersja — dół menu (komputer) i dół Administracji (telefon).
+     Monitor w biurze (konto ekranu) nie ma Zmień hasło (hasło monitora zmienia Menedżer w Administracji). */
   function otworzKonto() {
-    const ekran = (hala.pracownik && hala.pracownik.role || []).includes('ekran');
-    HalaKonto.mojeKonto(hala, {
-      aplikacja: 'panel', komunikat, wyloguj, odrzucone: pokazOdrzucone,
-      // Instrukcja: krótka strona obok Panelu (instrukcja.html) — telefon z Pages nie ma Instrukcja.pdf z folderu programu. Dla każdej roli, też ekranu.
-      instrukcja: 'instrukcja.html',
-      dodatki: el => {
-        if (ekran) return;
-        el.innerHTML = '<div id="konto-powiadomienia"></div>';
-        HalaKonto.powiadomienia(el.firstChild, hala, { opis: 'Gdy Twoje zlecenie jest po terminie — także przy zamkniętym Panelu.', komunikat });
-      },
-    });
+    HalaKonto.mojeKonto(hala, { aplikacja: 'panel', komunikat, wyloguj });
   }
   $('konto').addEventListener('click', otworzKonto);
+  HalaKonto.pilnujWygladu(hala);
+  HalaKonto.pasekCzeka(hala, { komunikat, odrzucone: pokazOdrzucone });
+  // Instrukcja: krótka strona obok Panelu (instrukcja.html) — telefon z Pages nie ma Instrukcja.pdf z folderu programu. Dla każdej roli, też ekranu.
+  HalaKonto.stopkaMenu(hala, { aplikacja: 'panel', instrukcja: 'instrukcja.html' });
+  HalaKonto.stopkaWiecej($('admin-stopka'), hala, { aplikacja: 'panel', instrukcja: 'instrukcja.html', kody: true });
 
   /* Odrzucone przez hub: nic nie znika samo — kierownik czyta powód i sam usuwa z listy (KONTRAKT §5.2). Osobne okno
      (jak „Odrzucone” w Liderze) — „Moje konto” ma tylko przycisk „Odrzucone przez hub: N”. */
@@ -297,15 +294,19 @@
              podglad: Hala.jestPrezesem(role) };
   };
 
-  const WIDOKI = ['na-zywo', 'zlecenia', 'wskazniki', 'wyniki', 'raporty', 'rcp', 'administracja'];
+  // Właściciel 2026-12-10: Wskaźniki i Wyniki to jedna sekcja „Wyniki” (wyniki-widok.js) — widoku „wskazniki” już nie ma.
+  const WIDOKI = ['na-zywo', 'zlecenia', 'wyniki', 'raporty', 'rcp', 'administracja'];
   for (const b of document.querySelectorAll('.zakladki button[data-widok]')) {
     b.addEventListener('click', () => {
       widokAktywny = b.dataset.widok;
       for (const x of document.querySelectorAll('.zakladki button[data-widok]')) x.setAttribute('aria-selected', String(x === b));
       for (const w of WIDOKI) $(w).hidden = widokAktywny !== w;
+      Panel.zapamietajEkran();                                                    // P29
+      $('powrot-z-raportow').hidden = !W.zPowrotemDoAdministracji(widokAktywny);   // P15: „‹ Administracja” (tylko telefon — CSS)
       narysuj();
     });
   }
+  $('powrot-z-raportow-przycisk').addEventListener('click', () => $('menu-administracja').click());
 
   // Właściciel 2026-11-17: Panel nie ma „☰ Więcej”. Chipy Administracji (administracja.js) otwierają te same widoki i okna co dawniej
   // „Więcej”: Wskaźniki i Raporty — zakładki menu (na telefonie schowane, ale klik programowy działa), Nie wysłane — to samo okno co pasek.
@@ -315,16 +316,16 @@
   function pokazAnalityke() {
     // 1.44.0: Prezes też (wgląd); RCP ma u niego tylko podgląd (rcp.js), serwer odmawia zapisów.
     const ok = !!(hala.pracownik && ((hala.pracownik.role || []).some(r => r === 'kierownik' || r === 'admin') || Hala.jestPrezesem(hala.pracownik.role)));
-    for (const w of ['wskazniki', 'raporty', 'rcp']) {       // RCP: ta sama grupa ról (serwer: /api/v1/panel/rcp/… tylko kierownik i admin)
+    for (const w of ['raporty', 'rcp']) {       // RCP: ta sama grupa ról (serwer: /api/v1/panel/rcp/… tylko kierownik i admin)
       const t = document.querySelector(`.zakladki [data-widok="${w}"]`);
       if (t) t.hidden = !ok;
     }
-    // Wyniki (D98): także kierownik działu (swój dział) — zakres liczy HalaWyniki.dostep, tak samo jak chip w Administracji.
-    const wyniki = !!hala.pracownik && HalaWyniki.dostep(hala.pracownik.role, (hala.kontrakt || {}).stale).tryb === 'zarzad';
+    // Wyniki (D98, od 2026-12-10 z dawnymi Wskaźnikami): ta grupa ról + kierownik działu (swój dział, bez Jakości i Awarii) — HalaWyniki.dostep.
+    const wyniki = ok || (!!hala.pracownik && HalaWyniki.dostep(hala.pracownik.role, (hala.kontrakt || {}).stale).tryb === 'zarzad');
     const tw = document.querySelector('.zakladki [data-widok="wyniki"]');
     if (tw) tw.hidden = !wyniki;
     if (!wyniki && widokAktywny === 'wyniki') { const n = document.querySelector('.zakladki [data-widok="na-zywo"]'); if (n) n.click(); }
-    if (!ok && (widokAktywny === 'wskazniki' || widokAktywny === 'raporty' || widokAktywny === 'rcp')) { const n = document.querySelector('.zakladki [data-widok="na-zywo"]'); if (n) n.click(); }
+    if (!ok && (widokAktywny === 'raporty' || widokAktywny === 'rcp')) { const n = document.querySelector('.zakladki [data-widok="na-zywo"]'); if (n) n.click(); }
   }
   /* Właściciel 2026-11-26: chipu „Nie wysłane” w Administracji (i plakietki z liczbą na jej pozycji w pasku) już nie ma — niewysłane zapisy
      pokazuje pasek połączenia („Odrzucone: N — dotknij”, to samo okno: Panel.pokazOdrzucone) i Moje konto. Zostaje sam pokazAnalityke
@@ -434,7 +435,7 @@
         for (const z of w) {
           if (widziane.has(z.id)) continue;
           widziane.add(z.id);
-          kartyKarencji.push({ klucz: `karencja/${karencja.zmiana.id}/${z.id}`, naglowek: z.tytul || 'Checklista', podpis: k.podpis, napis: karencja.napis, wiersze: [z] });
+          kartyKarencji.push({ klucz: `karencja/${karencja.zmiana.id}/${z.id}`, naglowek: z.tytul || 'Zadanie cykliczne', podpis: k.podpis, napis: karencja.napis, wiersze: [z] });
         }
       }
     }
@@ -475,7 +476,7 @@
         ${k.podpis ? `<div class="podpis-karty slaby">${esc(k.podpis)}</div>` : ''}
         <div class="stan-zmiany ${W.stanKafelkaCzerwony(k) ? 'nieotwarta' : ''}">${esc(stan)}</div>
         <div class="postep" role="progressbar" aria-valuemin="0" aria-valuemax="${k.wszystkie}" aria-valuenow="${k.zrobione}"><span style="width:${proc}%"></span></div>
-        <div class="liczby"><b>${k.zrobione}/${k.wszystkie}</b>${k.najblizsza ? ` <span title="${esc(`Następne ${k.najblizsza.godz} · ${k.najblizsza.nazwa}`)}">Następne ${esc(k.najblizsza.godz)} · ${esc(k.najblizsza.nazwa)}</span>` : k.wszystkie ? ' <span>Wszystko zrobione</span>' : ' <span>Brak planu</span>'}</div>
+        <div class="liczby"><b>${k.zrobione}/${k.wszystkie}</b>${k.najblizsza ? ` <span class="najblizsza" title="${esc(`Następne ${k.najblizsza.godz} · ${k.najblizsza.nazwa}`)}">Następne ${esc(k.najblizsza.godz)} · ${esc(k.najblizsza.nazwa)}</span>` : k.wszystkie ? ' <span>Wszystko zrobione</span>' : ' <span>Brak planu</span>'}</div>
         ${k.opoznione.length ? `<ul class="opoznione" aria-label="Opóźnione">${opoz}</ul>` : ''}
         ${pod.length ? `<button type="button" class="maly karta-pozycje-przycisk" data-karta-pozycje aria-expanded="${podOtwarty}" aria-controls="pk-${esc(k.klucz)}">Wszystkie pozycje · ${podZrobione}/${podWszystkie} <span aria-hidden="true">${ik(podOtwarty ? 'szewron-gora' : 'szewron-dol', 14)}</span></button>` : ''}
         ${podOtwarty ? `<div class="karta-pozycje" id="pk-${esc(k.klucz)}">${chipyPozycji(pod, filtrPozycjiKarty.get(k.klucz) || 'wszystkie')}${pod.map(z => podgladPozycji(z, pod.length > 1, filtrPozycjiKarty.get(k.klucz) || 'wszystkie', mozeOdbierac)).join('')}</div>` : ''}
@@ -507,11 +508,14 @@
   }
 
   function rysujAwarie(wiersze) {
-    const stoi = wiersze.filter(w => w.zatrzymuje).length;
+    // P11 (audyt 10.12): kafelek „Stoi linii” liczy linie, a tu były maszyny („Zatrzymane: 5” obok „Stoi linii 3”) — teraz oba wprost.
+    const stoja = wiersze.filter(w => w.zatrzymuje);
+    const stoiMaszyn = new Set(stoja.map(w => w.maszyna)).size, stoiLinii = new Set(stoja.map(w => w.linia)).size;
+    const stoi = !stoja.length ? '' : W.wieleLinii(hala.slowniki) ? `Stoi linii: ${stoiLinii} · maszyn: ${stoiMaszyn}` : `Stoi maszyn: ${stoiMaszyn}`;
     najnowszeNaPulpicie.awarie = wiersze.reduce((m, w) => Math.max(m, Date.parse(w.czasZgloszenia) || 0), 0);   // nowa awaria odsłania ukryte „Awarie”
     idyNaPulpicie.awarie = wiersze.map(w => String(w.id));   // … także ze starszym czasem z telefonu (recenzja 7/8.12)
     $('licznik-awarii').innerHTML = wiersze.length
-      ? `${stoi ? `<span class="znacznik alarm">Zatrzymane: ${stoi}</span> ` : ''}<span class="znacznik info">Aktywne: ${wiersze.length}</span>` : '';
+      ? `${stoi ? `<span class="znacznik alarm">${esc(stoi)}</span> ` : ''}<span class="znacznik info">Aktywne: ${wiersze.length}</span>` : '';
     // Zwarty pasek (właściciel 2026-11-18): bez awarii jedna cienka linia, przy awariach zwarte wiersze (maszyna, licznik, status, mechanik, miniatura).
     $('lista-awarii').closest('section').classList.toggle('bez-awarii', !wiersze.length);
     $('lista-awarii').innerHTML = wiersze.map(w => `
@@ -568,7 +572,7 @@
     $('lista-pilnych').innerHTML = wiersze.map(w => {
       const podpis = [w.nazwaPozycji, w.tytul].filter(Boolean).join(' · ');
       return `<article class="pilne-wpis" data-id="${esc(w.id)}">
-        <div class="opis"><div><b>${esc(w.nazwaPozycji || w.tytul || 'Zlecenie')}</b>${w.nazwaPozycji && w.tytul ? ` <span class="slaby">${esc(w.tytul)}</span>` : ''}</div>
+        <div class="opis"><div><b>${esc(w.nazwaPozycji || w.tytul || 'Zadanie')}</b>${w.nazwaPozycji && w.tytul ? ` <span class="slaby">${esc(w.tytul)}</span>` : ''}</div>
           <div class="slaby">${esc(w.kto)} · ${esc(W.godzina(w.czas))}</div>
           ${w.uwagi ? `<div class="tekst-opisu">${esc(w.uwagi)}</div>` : ''}</div>${pilneWpisy().przycisk(w)}
         ${w.zdjecia.length ? `<div class="zdjecia">${w.zdjecia.map(id => `<button type="button" class="miniatura" data-zdjecie="${esc(id)}" data-podpis="${esc(podpis)}" aria-label="Powiększ zdjęcie"><img data-plik="${esc(id)}" alt=""></button>`).join('')}</div>` : ''}
@@ -661,7 +665,7 @@
     $('bez-raportu').innerHTML = !brak.length ? '' : `
       ${otw.length ? `<h3>Zmiany bez raportu <span class="znacznik uwaga">${otw.length}</span></h3>
         <ul class="lista-bez-raportu">${otw.map(wiersz).join('')}</ul>` : ''}
-      ${nieotw.length ? `<details class="nieotwarte" ${nieotwarteRozwiniete ? 'open' : ''}><summary>Nieotwarte (z checklistą): ${nieotw.length}</summary>
+      ${nieotw.length ? `<details class="nieotwarte" ${nieotwarteRozwiniete ? 'open' : ''}><summary>Nieotwarte (z zadaniem cyklicznym): ${nieotw.length}</summary>
         <ul class="lista-bez-raportu">${nieotw.map(wiersz).join('')}</ul></details>` : ''}`;
     const lista = W.raporty({ zmianyLinii: hala.obiekty('zmiana_linii'), slowniki: d.slowniki, pracownicy: d.pracownicy });
     $('lista-raportow').innerHTML = lista.map(r => `
@@ -671,22 +675,47 @@
           ${r.liniaNazwa ? `<b>${esc(r.liniaNazwa)}</b>` : ''}
           <span class="slaby">${esc(r.lider || '')}</span>
           <span class="skrot">
-            ${r.checklista.wszystkie !== null ? `<span class="znacznik ${r.checklista.opoznione ? 'uwaga' : 'ok'}">Checklista ${esc(r.checklista.zrobione)}/${esc(r.checklista.wszystkie)}${r.checklista.opoznione ? ` · ${esc(r.checklista.opoznione)} po czasie` : ''}</span>` : ''}
-            ${r.awarie ? `<span class="znacznik alarm">Awarie ${r.awarie} · ${esc(Hala.formatCzasu(r.przestojMin * 60000))}</span>` : '<span class="znacznik ok">Bez awarii</span>'}
+            ${r.checklista.wszystkie !== null ? `<span class="znacznik ${r.checklista.opoznione ? 'uwaga' : 'ok'}">Zadanie cykliczne ${esc(r.checklista.zrobione)}/${esc(r.checklista.wszystkie)}${r.checklista.opoznione ? ` · ${esc(r.checklista.opoznione)} po czasie` : ''}</span>` : ''}
+            ${r.awarie ? `<span class="znacznik alarm">Awarie ${r.awarie} · ${esc(minutyAwarii(r.przestojMin))}</span>` : '<span class="znacznik ok">Bez awarii</span>'}
             ${r.proby.liczba ? `<span class="znacznik ${r.proby.braki ? 'uwaga' : 'ok'}">Braki ${esc(r.proby.braki)}/${esc(r.proby.sprawdzone)}</span>` : ''}
             ${r.bhp ? `<span class="znacznik alarm">BHP ${esc(r.bhp)}</span>` : ''}
           </span>
         </summary>
         <dl>
           ${r.obsada ? `<dt>Obsada</dt><dd>${esc(r.obsada.obecna ?? '—')} z ${esc(r.obsada.planowana ?? '—')}</dd>` : ''}
-          <dt>Checklista</dt><dd>${r.checklista.wszystkie !== null ? `${esc(r.checklista.zrobione)}/${esc(r.checklista.wszystkie)}, opóźnione: ${esc(r.checklista.opoznione)}, pominięte: ${esc(r.checklista.pominiete)}` : '—'}</dd>
-          <dt>Awarie</dt><dd>${r.awarieLista.map(a => `${esc(a.numer)} ${esc(a.maszyna)} (${esc(Hala.formatCzasu(a.przestojMin * 60000))})`).join(', ') || 'brak'}</dd>
+          <dt>Zadanie cykliczne</dt><dd>${r.checklista.wszystkie !== null ? `${esc(r.checklista.zrobione)}/${esc(r.checklista.wszystkie)}, opóźnione: ${esc(r.checklista.opoznione)}, pominięte: ${esc(r.checklista.pominiete)}` : '—'}</dd>
+          <dt>Awarie</dt><dd>${awarieRaportu(r.awarieLista, d.slowniki)}</dd>
           <dt>Próby</dt><dd>${r.proby.liczba ? `${esc(r.proby.liczba)}, sprawdzone ${esc(r.proby.sprawdzone)}, braki ${esc(r.proby.braki)}${r.proby.proc !== null ? ` (${esc(W.procent(r.proby.proc))} %)` : ''}` : 'brak'}</dd>
           ${r.bhp ? `<dt>BHP</dt><dd>${esc(r.bhp)} ${r.bhp === 1 ? 'zgłoszenie' : r.bhp < 5 ? 'zgłoszenia' : 'zgłoszeń'} <button type="button" class="maly" data-bhp-raport>Zobacz zgłoszenia BHP</button></dd>` : ''}
           ${r.uwagi ? `<dt>Uwagi lidera</dt><dd>${esc(r.uwagi)}</dd>` : ''}
           <dt>Zamknięta</dt><dd>${esc(W.dataKrotka(r.czas))} ${esc(W.godzina(r.czas))}</dd>
         </dl>
       </details>`).join('') || '<p class="pusto">Brak raportów z ostatnich dwóch dni</p>';
+  }
+
+  /* Właściciel 2026-12-10 (decyzja 4): Raporty zmian do PDF i Worda — te same raporty co lista (W.raporty, dwa dni). Pobierają te role, które
+     mają zestawienia „Do Excela” (HalaEksport.dlaRol): konto ekranu i Prezes nie (jak bez zestawień CSV). Rysowane raz na sesję. */
+  function rysujPobieranieRaportow(zalogowany) {
+    const el = $('raporty-pobierz');
+    if (!el) return;
+    const moze = zalogowany && window.GKPliki && window.PanelPliki && HalaEksport.dlaRol((hala.pracownik && hala.pracownik.role) || []).length > 0;
+    el.innerHTML = moze ? GKPliki.menu({ grupy: [{ co: 'raporty-zmian', formaty: ['pdf', 'docx'] }], klasa: 'do-prawej' }) : '';
+    if (moze) GKPliki.podepnij(el, async w => {
+      const lista = W.raporty({ zmianyLinii: hala.obiekty('zmiana_linii'), slowniki: hala.slowniki, pracownicy: hala.pracownicy });
+      const dok = PanelPliki.dokumentRaportow(lista, hala.slowniki);
+      try { const r = await GKPliki.zapisz(w.format, dok, `gk-raporty-zmian-${PanelPliki.dzienZakladu(hala.teraz())}`); if (!r.druk) komunikat(`Pobrano: ${r.nazwa}`, 'ok'); }
+      catch (e) { komunikat((e && e.message) || 'Nie udało się zapisać pliku.', 'blad'); }
+    });
+  }
+
+  /* P25 (audyt 10.12): raport zmiany — przestój awarii w pełnych minutach z raportu lidera; przy awarii „0 min” to krócej niż minuta,
+     więc „< 1 min”. Awarie jako lista „Wtryskarka Engel 1 · 3 min” (nazwa maszyny ze słownika, numer awarii szarym dopiskiem), nie ciąg kodów. */
+  const minutyAwarii = min => (+min > 0 ? Hala.formatCzasu(+min * 60000) : '< 1 min');
+  function awarieRaportu(lista, slowniki) {
+    if (!(lista || []).length) return 'brak';
+    const maszyny = (slowniki && slowniki.maszyny) || {};
+    return `<ul class="raport-awarie">${lista.map(a => `<li><b>${esc((maszyny[a.maszyna] || {}).nazwa || a.maszyna)}</b> · ${esc(minutyAwarii(a.przestojMin))}
+      <span class="slaby">${esc(a.numer)}${(maszyny[a.maszyna] || {}).nazwa ? ` · ${esc(a.maszyna)}` : ''}</span></li>`).join('')}</ul>`;
   }
 
   /* Sygnał bez rysowania. Schowana karta (Panel pod innym oknem, zminimalizowany) nie dostaje klatek
@@ -719,6 +748,32 @@
   let zaplanowane = false;
   // Etap 3: osłona „palec na ekranie” (wspolne/palec.js, wzór: UR) — przerysowanie spod palca (tablet kierownika) podmieniało przycisk i połykało dotknięcie.
   const palec = window.HalaPalec.zainstaluj(() => narysuj());
+  /* P29 (audyt 10.12, decyzja właściciela): ekran i zakładka w sessionStorage (nowy klucz, W.ekranDoPamieci/ekranZPamieci) — po F5
+     i po aktualizacji Panel wraca tam, gdzie osoba była. Raz na załadowanie strony, przed obsługą adresu (#zlecenia z powiadomienia wygrywa). */
+  const KLUCZ_EKRANU = 'hala.panel.ekran';
+  let ekranPrzywrocony = false;
+  Panel.zapamietajEkran = () => {
+    if (!ekranPrzywrocony || !hala.pracownik) return;       // zanim przywrócimy, nie nadpisujemy zapisu Pulpitem startowym
+    const a = Panel.widoki.administracja && Panel.widoki.administracja.stanEkranu ? Panel.widoki.administracja.stanEkranu() : {};
+    try { sessionStorage.setItem(KLUCZ_EKRANU, W.ekranDoPamieci(hala.pracownik.id, { widok: widokAktywny, tryb: trybZlecen, filtr: filtrZlecen, czesc: a.czesc, naLiscie: a.naLiscie })); }
+    catch (e) { /* tryb prywatny bez pamięci — bez szkody */ }
+  };
+  function przywrocEkran() {
+    if (ekranPrzywrocony) return;
+    let e = null;
+    try { e = W.ekranZPamieci(sessionStorage.getItem(KLUCZ_EKRANU), hala.pracownik && hala.pracownik.id); } catch (x) { /* bez pamięci */ }
+    ekranPrzywrocony = true;
+    if (!e) return;
+    trybZlecen = e.tryb; filtrZlecen = e.filtr;
+    const t = document.querySelector(`.zakladki [data-widok="${e.widok}"]`);
+    if (!t || t.hidden || e.widok === 'na-zywo') return;            // bez prawa do ekranu (zmiana roli) — zostaje Pulpit
+    t.click();
+    if (e.widok !== 'administracja' || e.naLiscie || !e.czesc) return;
+    // administracja.js ładuje się po panel.js — przy starcie strony część przywracamy, gdy jest już gotowy.
+    const przejdz = () => { if (Panel.widoki.administracja && widokAktywny === 'administracja') Panel.widoki.administracja.przejdz(e.czesc); };
+    if (Panel.widoki.administracja) przejdz(); else window.addEventListener('load', przejdz, { once: true });
+  }
+
   function narysuj() {
     if (document.hidden) sygnalWTle();
     if (palec.zajety()) return;
@@ -763,10 +818,8 @@
       } else if (widokAktywny === 'zlecenia') {
         rysujZlecenia(d, zlecenia);
         if ($('okno-wykonania').open && Panel.widoki.zgloszenia) Panel.widoki.zgloszenia.odswiezWykonanie();
-      } else if (widokAktywny === 'wskazniki') {
-        if (Panel.widoki.wskazniki) Panel.widoki.wskazniki.rysuj(d);
       } else if (widokAktywny === 'wyniki') {
-        if (Panel.widoki.wyniki) Panel.widoki.wyniki.rysuj();
+        if (Panel.widoki.wyniki) Panel.widoki.wyniki.rysuj(d);
       } else if (widokAktywny === 'rcp') {
         if (Panel.widoki.rcp) Panel.widoki.rcp.rysuj($('rcp'));
       } else if (widokAktywny === 'administracja') {
@@ -810,7 +863,7 @@
 
   /* D78: „Urządzenia z niewysłanymi zapisami” — telefony meldują swoją kolejkę (hala.js → /api/v1/urzadzenie/kolejka),
      Panel pyta hub co minutę. Same liczby: kto i ile; wysyła ta osoba po zalogowaniu albo kierownik z tego telefonu
-     (Moje konto → „Zapisy innych osób… Wyślij”). Bez sieci — ostatnia znana lista. */
+     (żółty pasek „Czeka na wysłanie” → „Zapisy innych osób… Wyślij”). Bez sieci — ostatnia znana lista. */
   let urzadzenia = [];
   async function wczytajUrzadzenia() {
     if (!hala.zalogowany() || (hala.trybOffline && hala.trybOffline())) return;
@@ -832,7 +885,7 @@
     const lista = W.opisUrzadzen(urzadzenia, hala.teraz());
     d.innerHTML = `<form method="dialog"><h2>Urządzenia z niewysłanymi zapisami</h2>
       ${lista.map(u => `<p><b>${esc(u.tytul)}</b><br>${esc(u.osoby)}<br><span class="slaby">${esc(u.opis)}</span></p>`).join('') || '<p>Nic nie czeka.</p>'}
-      <p class="slaby">Zapisy wyślą się, gdy ta osoba zaloguje się na swoim telefonie. Na wspólnym telefonie wyśle je też kierownik albo Menedżer: Moje konto → „Zapisy innych osób” → Wyślij.</p>
+      <p class="slaby">Zapisy wyślą się, gdy ta osoba zaloguje się na swoim telefonie. Na wspólnym telefonie wyśle je też kierownik albo Menedżer: żółty pasek „Czeka na wysłanie” u góry → Wyślij przy tej osobie.</p>
       <div class="hala-okno-przyciski"><button type="submit" class="glowny">Zamknij</button></div></form>`;
     if (!d.open) d.showModal();
   }
@@ -899,11 +952,11 @@
   });
   $('filtr-zlecen').addEventListener('click', ev => {
     const b = ev.target.closest('[data-filtr]');
-    if (b) { filtrZlecen = b.dataset.filtr; narysuj(); }
+    if (b) { filtrZlecen = b.dataset.filtr; Panel.zapamietajEkran(); narysuj(); }
   });
   $('tryb-zlecen').addEventListener('click', ev => {
     const b = ev.target.closest('[data-tryb]');
-    if (b) { trybZlecen = b.dataset.tryb; narysuj(); }
+    if (b) { trybZlecen = b.dataset.tryb; Panel.zapamietajEkran(); narysuj(); }
   });
 
   // ------------------------------------------------------------ D4: jedno globalne „Szukaj” (przycisk w nagłówku)
@@ -926,13 +979,13 @@
   function rysujWynikiSzukania(fraza, lista) {
     const { d, wiersze } = wierszeDoSzukania();
     szukajWyniki = W.szukaj({ fraza, zlecenia: wiersze, slowniki: d.slowniki, pracownicy: d.pracownicy, stale: d.stale, ja: hala.pracownik });
-    if (!fraza.trim()) { lista.innerHTML = '<p class="slaby">Wpisz numer zlecenia (ZL-…), tytuł, zapisane, osobę, maszynę, linię albo dział.</p>'; return; }
-    if (!szukajWyniki.length) { lista.innerHTML = `<p class="pusto">${zaKrotkaFraza(fraza) ? 'Wpisz co najmniej 2 znaki.' : 'Nic nie znaleziono. Sprawdź pisownię albo wpisz numer zlecenia.'}</p>`; return; }
+    if (!fraza.trim()) { lista.innerHTML = '<p class="slaby">Wpisz numer zadania (ZL-…), tytuł, zapisane, osobę, maszynę, linię albo dział.</p>'; return; }
+    if (!szukajWyniki.length) { lista.innerHTML = `<p class="pusto">${zaKrotkaFraza(fraza) ? 'Wpisz co najmniej 2 znaki.' : 'Nic nie znaleziono. Sprawdź pisownię albo wpisz numer zadania.'}</p>`; return; }
     let rodzaj = '';
     lista.innerHTML = szukajWyniki.map((w, i) => {
       const naglowek = w.rodzaj !== rodzaj ? `<h3 class="szukaj-grupa">${esc(W.NAZWY_WYNIKOW[w.rodzaj])}</h3>` : '';
       rodzaj = w.rodzaj;
-      const znacznik = w.rodzaj !== 'zlecenie' && w.rodzaj !== 'zapisane' ? `<span class="znacznik neutral">${w.liczba} ${w.liczba === 1 ? 'zlecenie' : 'zleceń'}</span>` : (w.znacznik ? `<span class="znacznik neutral">${esc(w.znacznik)}</span>` : '');
+      const znacznik = w.rodzaj !== 'zlecenie' && w.rodzaj !== 'zapisane' ? `<span class="znacznik neutral">${w.liczba} ${w.liczba === 1 ? 'zadanie' : 'zadań'}</span>` : (w.znacznik ? `<span class="znacznik neutral">${esc(w.znacznik)}</span>` : '');
       return `${naglowek}<button type="button" class="szukaj-wynik" data-n="${i}"><span class="szukaj-tekst"><b title="${esc(w.tytul)}">${esc(w.tytul)}</b>${w.opis ? `<span class="slaby">${esc(w.opis)}</span>` : ''}</span>${znacznik}</button>`;
     }).join('');
   }
@@ -945,7 +998,7 @@
       o.className = 'hala-okno okno-szukaj';
       o.setAttribute('aria-label', 'Szukaj');
       o.innerHTML = `<form method="dialog"><h2>Szukaj</h2>
-        <input id="szukaj-pole" type="search" autocomplete="off" enterkeyhint="search" aria-label="Szukaj: zlecenie, osoba, maszyna, linia, dział" placeholder="ZL-…, tytuł, osoba, maszyna, dział">
+        <input id="szukaj-pole" type="search" autocomplete="off" enterkeyhint="search" aria-label="Szukaj: zadanie, osoba, maszyna, linia, dział" placeholder="ZL-…, tytuł, osoba, maszyna, dział">
         <div id="szukaj-wyniki" class="szukaj-wyniki" aria-live="polite"></div>
         <div class="hala-okno-przyciski"><button type="submit">Zamknij</button></div></form>`;
       document.body.appendChild(o);
@@ -1003,7 +1056,7 @@
   $('szukaj').addEventListener('click', otworzSzukanie);
   // E5: na komputerze stałe pole w nagłówku (wyniki w panelu pod nim, te same co w oknie); lupa i okno zostają na telefonie.
   const szukajStale = window.HalaNaglowek ? window.HalaNaglowek.stalePole(document.querySelector('.naglowek .kto'), {
-    znak: 'Szukaj: zlecenie, osoba, maszyna, dział', aria: 'Szukaj: zlecenie, osoba, maszyna, linia, dział',
+    znak: 'Szukaj: zadanie, osoba, maszyna, dział', aria: 'Szukaj: zadanie, osoba, maszyna, linia, dział',
     rysuj: rysujWynikiSzukania, wybierz: b => przejdzDoWyniku(szukajWyniki[+b.dataset.n]) }) : null;
   document.addEventListener('keydown', ev => {
     if (ev.key === '/' && !/^(INPUT|TEXTAREA|SELECT)$/.test((ev.target || {}).tagName || '') && !document.querySelector('dialog[open]')) {
@@ -1018,11 +1071,19 @@
   }
 
 
-  const mozeZapisacStale = () => {
+  function mozeZapisacStale() {
     const role = (hala.pracownik && hala.pracownik.role) || [];
     const zapis = (((hala.kontrakt || {}).slowniki || {}).zlecenia_stale || {}).zapis || [];
     return role.some(r => r === 'admin' || zapis.includes(r));
-  };
+  }
+  /* „+ Nowe” (2026-12-10): pozycje menu wg dzisiejszych praw — Zadanie = mozeWyslac('zlecenie.utworzone'), trzy zapisane
+     (cykliczne, powtarzające się, zapisane) = mozeZapisacStale(). Bez żadnego wyboru menu znika (konto ekranu, KJ bez zapisu). */
+  function ustawNowe(zalogowany) {
+    const wybory = zalogowany ? W.wyboryNowego({ zleca: mozeWyslac('zlecenie.utworzone'), zapisuje: mozeZapisacStale() }) : [];
+    for (const b of document.querySelectorAll('.nowe-menu-lista [data-nowe]')) b.hidden = !wybory.includes(b.dataset.nowe);
+    $('nowe-menu').hidden = $('pulpit-nowe-menu').hidden = !wybory.length;
+    return wybory;
+  }
   Panel.mozeZapisacStale = mozeZapisacStale;
   // D59: lista BHP (zgloszenia.js) — kto może zamknąć zgłoszenie i dane do nazw (linie, stanowiska, osoby, stałe).
   Panel.mozeWyslac = typ => mozeWyslac(typ);
@@ -1078,7 +1139,7 @@
     rysujZleceniaZmiany(naZmiane);
     if (!$('kafelki').children.length && !naZmiane.length) {
       const filtrAktywny = !$('biezace-czysc').hidden;
-      $('kafelki').innerHTML = `<p class="pusto">${filtrAktywny ? 'Nic nie pasuje do filtrów — wyczyść je.' : esc($('kafelki').dataset.pustyTekst || 'Żadne zlecenie nie jest w toku ani nie czeka na odbiór.')}${!filtrAktywny && mozeWyslac('zlecenie.utworzone') ? ' Dodasz je przyciskiem „Nowe zlecenie”.' : ''}</p>`;
+      $('kafelki').innerHTML = `<p class="pusto">${filtrAktywny ? 'Nic nie pasuje do filtrów — wyczyść je.' : esc($('kafelki').dataset.pustyTekst || 'Żadne zadanie nie jest w toku ani nie czeka na odbiór.')}${!filtrAktywny && mozeWyslac('zlecenie.utworzone') ? ' Dodasz je przyciskiem „+ Nowe”.' : ''}</p>`;
     }
     zlecBufor = new Map([...zlecBufor, ...naZmiane.map(z => [z.id, z])]);      // okno szczegółów pozycji czyta stąd
     if (okPoz.open) rysujPozycje();
@@ -1145,8 +1206,8 @@
       const w = await hala.pobierzStan('zlecenie', { aktywne: 0, od, limit: 5000 });
       starsze = { od, lista: w.obiekty || [], wczytuje: false };
       const uciete = W.komunikatUciecia(w);
-      if (uciete) komunikat('Odebrane zlecenia: ' + uciete, 'uwaga');
-    } catch (e) { starsze.wczytuje = false; komunikat('Starszych zleceń nie wczytano — ' + komunikatBledu(e), 'uwaga'); }
+      if (uciete) komunikat('Odebrane zadania: ' + uciete, 'uwaga');
+    } catch (e) { starsze.wczytuje = false; komunikat('Starszych zadań nie wczytano — ' + komunikatBledu(e), 'uwaga'); }
     narysuj();
   }
   function listaZOkresem(lista) {
@@ -1176,6 +1237,11 @@
     // Osoba ustawiona z zewnątrz (wynik „Szukaj”) — pole ma pokazać to samo, co filtruje; nieznana na liście wraca do „wszyscy”.
     if (f.osoba.value !== filtry.osoba) { f.osoba.value = filtry.osoba; if (f.osoba.value !== filtry.osoba) filtry.osoba = ''; }
     $('filtr-okres').hidden = !wZamknietych();
+    // P28 (audyt 10.12): daty „Od dnia / Do dnia” wygrywają z Okresem — pole wyszarzone z dopiskiem „wg dat”.
+    const wgDat = !!(filtry.od || filtry.doDnia);
+    f.okres.disabled = wgDat;
+    $('filtr-okres-wg-dat').hidden = !wgDat;
+    $('filtr-okres').title = wgDat ? 'Liczą się wpisane daty — wyczyść „Od dnia” i „Do dnia”, żeby wybrać okres' : '';
     const noweR = '<option value="">wszystkie</option>' + W.RODZAJE_ZADAN.map(([k, n]) => `<option value="${esc(k)}">${esc(n)}</option>`).join('');
     if (f.rodzaj.dataset.html !== noweR) { f.rodzaj.innerHTML = noweR; f.rodzaj.dataset.html = noweR; }
     f.rodzaj.value = filtry.rodzaj;
@@ -1270,7 +1336,7 @@
     const filtryAktywne = !!(filtry.dzial || filtry.osoba || filtry.rodzaj || filtry.spoznione || filtry.status || filtry.linia || filtry.maszyna || filtry.od || filtry.doDnia);
     const tekst = W.pustaListaZlecen(filtrZlecen, chipy, filtryAktywne, stanListy.opis, stanListy.wszystkich);
     return filtrZlecen === 'otwarte' && !filtryAktywne && mozeWyslac('zlecenie.utworzone')
-      ? `${tekst}. Dodasz je przyciskiem „Nowe zlecenie”.` : tekst;
+      ? `${tekst}. Dodasz je przyciskiem „+ Nowe”.` : tekst;
   }
   /* Rozwinięcia sekcji <details> w wierszach listy Zleceń (Pozycje, Części, Nie mogę): klucz = id zlecenia + klasa sekcji. Zapisuje tylko to,
      co zrobiła osoba (klik w summary); domyślne otwarcie („Do odbioru” ma pozycje rozwinięte) działa jak dotąd, dopóki osoba nie zmieni. */
@@ -1298,8 +1364,7 @@
     // checklisty lidera, wcześniej w Administracji). Zgłoszenia, narzędzia i BHP — wiersze z zgloszenia.js.
     const ZG = Panel.widoki.zgloszenia;
     for (const t of ['biezace', 'stale', 'kalendarz']) $(`zlecenia-${t}`).hidden = trybZlecen !== t;
-    $('nowe-zlecenie').hidden = !(trybZlecen === 'biezace' && mozeWyslac('zlecenie.utworzone'));
-    $('nowe-menu').hidden = !(trybZlecen === 'stale' && mozeZapisacStale());
+    ustawNowe(true);
     $('zlecenia-czysc').hidden = !(trybZlecen === 'biezace' && Panel.widoki.czyszczenie && Panel.widoki.czyszczenie.dostepne());
     // D71: 📅 Kalendarz — miesiąc zleceń stałych i zaplanowanych (kalendarz.js).
     if (trybZlecen === 'kalendarz') {
@@ -1392,7 +1457,7 @@
      pojawia się pod tym samym warunkiem co dotąd (serwer i tak je egzekwuje). */
   const wiecejOtwarte = new Set();
   const krokiZlecenia = status => (window.HalaZlecenia && window.HalaZlecenia.krokiStatusu ? window.HalaZlecenia.krokiStatusu(status) : '');
-  /* Okno Historia (wspólne, dzialania.js) + pasek kroków Zlecone → Przyjęte → Zrobione → Odebrane pod numerem zlecenia (R-4: paska nie ma
+  /* Okno Historia (wspólne, dzialania.js) + pasek kroków Nowe → Przyjęte → Do odbioru → Odebrane pod numerem zlecenia (R-4: paska nie ma
      już na liście, więc jest tu). Okno otwiera się od razu (wpisy dochodzą po chwili), dlatego pasek można wstawić zaraz po wywołaniu. */
   function pokazHistorie(id) {
     if (!window.HalaDzialania) return;
@@ -1414,14 +1479,14 @@
     const rozdziel = z.dzialania.rozdziel ? p('rozdziel', 'Rozdziel') : '';
     if (z.doKierownika && przekaz) { glowne.push(przekaz); if (rozdziel) obok.push(rozdziel); } else reszta.push(przekaz, rozdziel);
     const edytuj = kier && z.moznaEdytowac && mozeWyslac('zlecenie.edytowane')
-      ? p('edytuj', 'Zmień', '', 'Popraw treść, opis, pozycje, godziny — także w zapisanym zleceniu') : '';
+      ? p('edytuj', 'Zmień', '', 'Popraw treść, opis, pozycje, godziny — także w zapisanym zadaniu') : '';
     if (z.moznaZmienic) { glowne.push(p('zlec-teraz', 'Zleć teraz', 'glowny', 'Zleć od razu — dział dostanie powiadomienie')); reszta.push(p('zmien-plan', 'Zmień')); }
     if (kier && z.doZamkniecia && z.moznaOdebrac) {
       // D87: checklista oddana pozycja po pozycji — „Odbierz całą” (albo resztę, gdy część już odebrana) i „Zwróć całą”.
       const lista = z.status === 'wykonane' && z.mozeOdbieracPozycje;
       // K-P8 (wybór właściciela 2026-12-07): przy zleceniu odrzuconym „Nie mogę” przycisk nazywa się „Zakończ zlecenie” — samo „Zamknij”
       // brzmiało jak zamknięcie okna, a kończy zlecenie (zdarzenie to samo: zlecenie.zamkniete).
-      glowne.push(p('zamknij', z.status !== 'wykonane' ? 'Zakończ zlecenie' : lista ? (z.odbior && z.odbior.odebrane > 0 ? 'Odbierz resztę' : 'Odbierz całą') : 'Odbierz', 'glowny'));
+      glowne.push(p('zamknij', z.status !== 'wykonane' ? 'Zakończ zadanie' : lista ? (z.odbior && z.odbior.odebrane > 0 ? 'Odbierz resztę' : 'Odbierz całą') : 'Odbierz', 'glowny'));
       if (z.zwrotDozwolony !== false) obok.push(p('zwroc', lista ? 'Zwróć całą' : 'Zwróć'));
     }
     // Audyt ról 2026-11-09 (D80): „Odwołaj” tylko tam, gdzie kontrakt pozwala roli (zlecenie.anulowane — kierownik zakładu
@@ -1435,7 +1500,7 @@
     // „Historia” (właściciel 2026-11-18, wzór: „Przebieg” w GK Trasy): oś zdarzeń zlecenia — kto i kiedy zlecił, przyjął, zrobił, odebrał,
     // zwrócił, pozycje, zatwierdzenie automatyczne, odwołanie. Dla tych, którzy odbierają (kierownik zakładu, admin, kierownik działu swój).
     // Na zamkniętych i odwołanych — od razu na wierzchu; przy zleceniach z własnymi przyciskami — pod „Więcej”. Okno to samo co klik w tytuł.
-    const historia = kier && z.prawoWgladu && !z.zaplanowane ? p('historia', 'Historia', '', 'Przebieg zlecenia: kto i kiedy, notatki i zdjęcia') : '';
+    const historia = kier && z.prawoWgladu && !z.zaplanowane ? p('historia', 'Historia', '', 'Przebieg zadania: kto i kiedy, notatki i zdjęcia') : '';
     if (historia && !z.otwarte && !z.doZamkniecia) widoczne.push(historia); else reszta.push(historia);
     if (!widoczne.length && edytuj) widoczne.push(edytuj); else reszta.push(edytuj);
     const ukryte = reszta.concat(anuluj, zapisz).filter(Boolean);
@@ -1494,7 +1559,7 @@
     const ja = hala.pracownik && hala.pracownik.id;
     const zrob = z.rodzaj === 'kierownik' && z.otwarte && ((hala.pracownik && hala.pracownik.role) || []).some(r => r === 'kierownik' || r === 'admin')
       && (!z.wykonawcaId || z.wykonawcaId === ja);
-    const rodzajNapis = (z.checklista ? `${ik('lista', 14)}Checklista ${z.checklista.gotowe}/${z.checklista.wszystkie}` : W.nazwaRodzaju(z.rodzaj));
+    const rodzajNapis = (z.checklista ? `${ik('lista', 14)}Zadanie cykliczne ${z.checklista.gotowe}/${z.checklista.wszystkie}` : W.nazwaRodzaju(z.rodzaj));
     // 2026-10-27: postęp maszyn „▣ 2/7 maszyn” z paskiem — kierownik widzi, ile maszyn jest już sprawdzonych.
     const maszynyPasek = z.maszynyPostep ? `<span class="postep-maszyn${z.maszynyPostep.gotowe === z.maszynyPostep.wszystkie ? ' pelny' : ''}" style="--p:${z.maszynyPostep.proc}%"
       title="Zeskanowane maszyny">${ik('skan', 14)}${z.maszynyPostep.gotowe}/${z.maszynyPostep.wszystkie} maszyn</span>` : '';
@@ -1514,10 +1579,17 @@
     const liPozycji = p => `<li class="stan-${esc(p.stan)}${p.odebrana ? ' odebrana' : ''}${p.niewykonana ? ' niewykonana' : ''}"><div class="poz-wiersz">${klik ? `<button type="button" class="pozycja-otworz" data-akcja="pozycja" data-pozycja="${esc(p.id)}" title="Szczegóły pozycji: zdjęcie, notatka, kto i kiedy">` : ''}<span aria-hidden="true">${p.odebrana ? ik('ok-kolo', 16) : znakIk(ZNAK[p.stan])}</span> ${p.godz || p.od ? `<span class="slaby">${esc(p.od ? (p.godz ? `${p.od}–${p.godz}` : `od ${p.od}`) : p.godz)}</span> ` : ''}${esc(p.nazwa)}${p.maszynyPostep ? ` <span class="postep-maszyn mala${p.maszynyPostep.gotowe === p.maszynyPostep.wszystkie ? ' pelny' : ''}">${ik('skan', 12)}${p.maszynyPostep.gotowe}/${p.maszynyPostep.wszystkie}</span>` : ''}${p.poprawiona && !p.odebrana ? ' <span class="znacznik info" title="Dział poprawił pozycję po zwrocie">poprawiona</span>' : ''}${p.niewykonana ? ' <span class="znacznik alarm" title="Zmiana zamknięta bez tej pozycji">niewykonana</span>' : ''}${klik ? `${p.szczegoly.zdjecia.length ? ` <span class="pozycja-znacznik" title="Jest zdjęcie">${ik('aparat', 14)}${p.szczegoly.zdjecia.length > 1 ? p.szczegoly.zdjecia.length : ''}</span>` : ''}${p.szczegoly.notatka ? ` <span class="pozycja-znacznik" title="Jest notatka">${ik('notatka', 14)}</span>` : ''}<span class="pozycja-strzalka" aria-hidden="true">${ik('szewron-prawo', 14)}</span></button>` : ''}${przyciskiPozycji(p)}</div>${p.opis ? `<div class="slaby opis-pozycji">${esc(p.opis)}</div>` : ''}${pokazDowody(p) ? dowody(p) : p.powod ? ` <span class="slaby">— pominięte: ${esc(p.powod)}</span>` : ''}${p.uwagi && !pokazDowody(p) ? ` <span class="slaby">— ${esc(p.uwagi)}</span>` : ''}${p.zwrot ? `<div class="poz-zwrot tekst-alarm">${ik('powtarzaj', 14)} Zwrócona do działu${p.zwrot.kto ? ` (${esc(p.zwrot.kto)}${p.zwrot.godz ? `, ${esc(p.zwrot.godz)}` : ''})` : ''}: ${esc(p.zwrot.uwagi)}</div>` : ''}</li>`;
     const naglowekPozycji = z.odbior && z.doZamkniecia && z.status === 'wykonane'
       ? `Pozycje (${z.odbior.odebrane}/${z.odbior.wszystkie} odebrane)` : `Pozycje (${z.checklista ? z.checklista.gotowe : 0}/${z.checklista ? z.checklista.wszystkie : 0})${wglad ? ' — kto, kiedy, notatki i zdjęcia' : ''}`;
-    const pozycje = z.pozycje.length ? `<details class="pozycje-zlecenia"${z.doZamkniecia ? ' open' : ''}><summary>${naglowekPozycji}</summary>
+    /* P14 (audyt 10.12, decyzja właściciela): na telefonie odbiór zadania cyklicznego zaczyna się od „Odbierz całą / Zwróć całą” NAD
+       pozycjami (dawniej ~2 ekrany przewijania pod 7 × Odbierz/Zwróć), pozycje są zwinięte pod „Pozycje (…)”, a „Zrobiona przez …” stoi
+       w wierszu pozycji nad jej przyciskami (CSS .odbior-u-gory). Te same przyciski (data-akcja), na komputerze bez zmian. */
+    const telefon = !!(window.matchMedia && window.matchMedia('(max-width: 820px)').matches);
+    const odbiorListy = kier && z.doZamkniecia && z.moznaOdebrac && z.status === 'wykonane' && z.mozeOdbieracPozycje && z.pozycje.length > 0;
+    const odbiorGora = odbiorListy && telefon
+      ? `<div class="odbior-calej">${z.zwrotDozwolony !== false ? '<button type="button" class="maly" data-akcja="zwroc">Zwróć całą</button>' : ''}<button type="button" class="maly glowny" data-akcja="zamknij">${z.odbior && z.odbior.odebrane > 0 ? 'Odbierz resztę' : 'Odbierz całą'}</button></div>` : '';
+    const pozycje = z.pozycje.length ? `<details class="pozycje-zlecenia"${z.doZamkniecia && !telefon ? ' open' : ''}><summary>${naglowekPozycji}</summary>
       <ul>${z.pozycje.map(liPozycji).join('')}</ul></details>` : '';
     return `
-      <article class="zlecenie ${z.pilne ? 'pilne' : ''} ${z.poTerminie ? 'po-terminie' : ''}" data-rodzaj="zlecenie" data-id="${esc(z.id)}">
+      <article class="zlecenie ${z.pilne ? 'pilne' : ''} ${z.poTerminie ? 'po-terminie' : ''}${odbiorGora ? ' odbior-u-gory' : ''}" data-rodzaj="zlecenie" data-id="${esc(z.id)}">
         <div class="opis">
           <div class="tytul"><button type="button" class="tytul-historii" data-akcja="historia" title="Historia: kto, kiedy, notatki i zdjęcia">${esc(z.tytul)}</button> <span class="slaby">${esc(z.numer)}</span>${z.naZmiane ? ` <span class="znacznik neutral">${esc(z.naZmiane)}</span>` : ''}</div>
           ${/* R-4 (wybór właściciela 2026-12-07): na liście stan mówi sama plakietka (słowo i kolor) — pasek kroków powtarzał to samo
@@ -1535,11 +1607,11 @@
             <span class="znacznik neutral">${esc(z.dzialNazwa)}</span>
             ${miejsceIWymagania(z)}
             ${z.doKierownika ? '<span class="znacznik uwaga" title="Kierownik działu je przekaże albo rozdzieli">Do rozdzielenia</span>' : ''}
-            ${z.zatwierdzoneAuto ? '<span class="znacznik neutral" title="Zmiana się skończyła — serwer zatwierdził zlecenie sam, bez odbioru kierownika">Zatwierdzone automatycznie</span>' : ''}
-            ${z.odbiorZakonczony ? `<span class="znacznik neutral" title="Odbiór zleceń zmianowych jest do końca zmiany + ${Hala.karencjaOdbioru(hala.kontrakt && hala.kontrakt.stale)} min">Tylko do wglądu</span>` : ''}
+            ${z.zatwierdzoneAuto ? '<span class="znacznik neutral" title="Zmiana się skończyła — serwer zatwierdził zadanie sam, bez odbioru kierownika">Zatwierdzone automatycznie</span>' : ''}
+            ${z.odbiorZakonczony ? `<span class="znacznik neutral" title="Odbiór zadań zmianowych jest do końca zmiany + ${Hala.karencjaOdbioru(hala.kontrakt && hala.kontrakt.stale)} min">Tylko do wglądu</span>` : ''}
           </div>
           ${z.opis ? `<div class="slaby tekst-opisu">${esc(z.opis)}</div>` : ''}
-          ${pozycje}
+          ${odbiorGora}${pozycje}
           ${/* D76: komu kierownik działu rozdzielił zlecenie i ile już zrobione (✓ zrobione, ▶ w robocie, ✗ nie może, ○ czeka). */
             z.rozdzial ? `<div class="postep-zlecenia">Rozdzielone: <b>${esc(z.rozdzial.tekst)}</b> — ${z.rozdzial.osoby.map(o =>
               `<span class="${o.znak === '✓' ? 'tekst-ok' : o.znak === '✗' ? 'tekst-alarm' : ''}">${znakIk(o.znak)} ${esc(o.kto)}</span>`).join(', ')}</div>` : ''}
@@ -1556,7 +1628,7 @@
           ${z.odpowiedz ? `<div class="odpowiedz">${esc(z.odpowiedz)}</div>` : ''}
           ${z.notatka ? `<div class="odpowiedz">${ik('notatka')}${esc(z.notatka)}</div>` : ''}
           ${z.uwagiZwrotu && (z.otwarte || (kier && z.prawoWgladu)) ? `<div class="slaby">Zwrócone${z.zwrotKiedy && !z.otwarte ? ` (${esc(z.zwrotKiedy)})` : ''}: ${esc(z.uwagiZwrotu)}</div>` : ''}
-          ${zdjecia(z.zdjecia, 'Od działu:', [z.tytul, z.kto, z.notatka].filter(Boolean).join(' · '))}${zdjecia(z.zdjeciaKierownika, 'Do zlecenia:', z.tytul)}
+          ${zdjecia(z.zdjecia, 'Od działu:', [z.tytul, z.kto, z.notatka].filter(Boolean).join(' · '))}${zdjecia(z.zdjeciaKierownika, 'Do zadania:', z.tytul)}
         </div>
         ${z.zaplanowane ? `<div class="numer slaby">zleci się<br><b class="tekst-planu">${esc(z.zaplanowaneNa || '—')}</b><br>${esc(z.terminPlanu)}${z.zlecil ? `<br>${esc(z.zlecil)}` : ''}</div>`
           : `<div class="numer slaby">${esc(z.zleconoDzien)} ${esc(z.zlecono)}${z.zlecil ? `<br>${esc(z.zlecil)}` : ''}${z.termin ? `<br><span class="${z.poTerminie ? 'tekst-alarm' : ''}">termin ${esc(z.termin)}</span>` : ''}</div>`}
@@ -1584,7 +1656,7 @@
     const poz = kier && z.mozeOdbieracPozycje && mozeWyslac('zlecenie.pozycja_odebrana');
     $('t-okno-pozycji-zlecenia').textContent = p.nazwa || 'Pozycja';
     $('pozycja-zlecenia-tresc').innerHTML = `
-      <p class="slaby">Zlecenie: ${esc(z.tytul)} · ${esc(z.numer)} · pozycja ${z.pozycje.indexOf(p) + 1} z ${z.pozycje.length}</p>
+      <p class="slaby">Zadanie: ${esc(z.tytul)} · ${esc(z.numer)} · pozycja ${z.pozycje.indexOf(p) + 1} z ${z.pozycje.length}</p>
       <p class="pozycja-kto"><span aria-hidden="true">${znakIk(ZNAK_POZ[p.stan])}</span> ${ktoKiedy}</p>
       ${p.odebrana ? `<p class="pozycja-kto tekst-ok">Odebrana${p.odebranaPrzez ? ` przez ${esc(p.odebranaPrzez)}` : ''}${p.odebranaGodz ? `, ${esc(p.odebranaGodz)}` : ''}</p>` : ''}
       ${p.opis ? `<p class="slaby opis-pozycji">${esc(p.opis)}</p>` : ''}
@@ -1593,13 +1665,13 @@
         ? zdjeciaWiersza(sz.zdjecia, '', [p.nazwa, z.tytul, sz.kto].filter(Boolean).join(' · ')) : '<p class="slaby">Brak zdjęcia</p>'}</div>
       <div class="pozycja-pole"><b>${ik('notatka')} Opis od wykonawcy</b>${sz.notatka ? `<p class="pozycja-notatka">${esc(sz.notatka)}</p>` : '<p class="slaby">Bez opisu</p>'}</div>
       <p class="slaby pozycja-uwaga">${poz ? 'Odbierasz pozycję po pozycji albo całą listę naraz. Zwrot pozycji wraca do działu tylko ją — reszta zostaje odebrana.'
-        : 'Odbiór i zwrot dotyczą całego zlecenia.'}</p>`;
+        : 'Odbiór i zwrot dotyczą całego zadania.'}</p>`;
     const b = (akcja, napis, klasa) => `<button type="button"${klasa ? ` class="${klasa}"` : ''} data-pozycja-akcja="${akcja}">${napis}</button>`;
     const cala = z.status === 'wykonane' && z.mozeOdbieracPozycje;
     $('pozycja-zlecenia-akcje').innerHTML = !kier ? ''
       : poz ? (p.stan !== 'czeka' && !p.odebrana ? (z.zwrotDozwolony === false ? '' : b('poz-zwroc', 'Zwróć pozycję')) + b('poz-odbierz', 'Odbierz pozycję', 'glowny') : '')
           + (z.zwrotDozwolony === false ? '' : b('zwroc', 'Zwróć całą')) + b('zamknij', z.odbior && z.odbior.odebrane > 0 ? 'Odbierz resztę' : 'Odbierz całą', p.odebrana || p.stan === 'czeka' ? 'glowny' : '')
-      : (z.zwrotDozwolony === false ? '' : b('zwroc', cala ? 'Zwróć całą' : 'Zwróć zlecenie')) + b('zamknij', z.status === 'wykonane' ? 'Odbierz zlecenie' : 'Zamknij zlecenie', 'glowny');
+      : (z.zwrotDozwolony === false ? '' : b('zwroc', cala ? 'Zwróć całą' : 'Zwróć zadanie')) + b('zamknij', z.status === 'wykonane' ? 'Odbierz zadanie' : 'Zamknij zadanie', 'glowny');
     for (const e of $('pozycja-zlecenia-tresc').querySelectorAll('img[data-plik]'))
       zaladujZdjecie(e);
   }
@@ -1716,14 +1788,14 @@
     // Checklista jeszcze nie oddana (nowe/przyjęte): zlecenie zostaje u osoby, wraca tylko pozycja — nie „do działu”.
     const otwarta = !!z && z.status !== 'wykonane';
     const uwagi = await Panel.zapytajTekst({ tytul: otwarta ? 'Zwrócić pozycję do poprawy?' : 'Zwrócić pozycję do działu?',
-                                             etykieta: `„${(p && p.nazwa) || 'Pozycja'}” — co trzeba poprawić? Wróci tylko ta pozycja${otwarta ? ', zlecenie zostaje u osoby' : ''}.`,
+                                             etykieta: `„${(p && p.nazwa) || 'Pozycja'}” — co trzeba poprawić? Wróci tylko ta pozycja${otwarta ? ', zadanie zostaje u osoby' : ''}.`,
                                              wymagany: true, przycisk: 'Zwróć pozycję' });
     if (!uwagi) return;
     if (uwagi.length > 2000) { komunikat(`Powód za długi: ${uwagi.length} znaków, najwyżej 2000. Skróć opis.`, 'blad'); return; }
     await hala.zapisz('zlecenie.pozycja_zwrocona', id, { pozycja, uwagi });
     const po = hala.obiekt('zlecenie', id);
     if (!((Hala.odbiorPozycji((po && po.dane) || {}).pozycje[pozycja] || {}).zwrocona)) return;       // odrzucone przez regułę — bez toastu sukcesu
-    komunikat(otwarta ? 'Pozycja wraca do poprawy — zlecenie zostaje u osoby' : 'Pozycja wróciła do działu — pozostałe zostają odebrane', 'ok');
+    komunikat(otwarta ? 'Pozycja wraca do poprawy — zadanie zostaje u osoby' : 'Pozycja wróciła do działu — pozostałe zostają odebrane', 'ok');
   }
 
   async function akcjaZlecenia(b, id) {
@@ -1744,11 +1816,11 @@
         if (!pasek) komunikat('Odebrane', 'ok');
       }
       if (b.dataset.akcja === 'anuluj') {
-        const powod = await Panel.zapytajTekst({ tytul: 'Odwołać zlecenie?', etykieta: 'Dlaczego? (można zostawić puste)', przycisk: 'Odwołaj zlecenie', wstecz: 'Nie' });
+        const powod = await Panel.zapytajTekst({ tytul: 'Odwołać zadanie?', etykieta: 'Dlaczego? (można zostawić puste)', przycisk: 'Odwołaj zadanie', wstecz: 'Nie' });
         if (powod === null) return;
         const { pasek } = await window.HalaDzialania.zapiszZCofnieciem(hala, 'zlecenie.anulowane', id, powod ? { powod } : {},
-          { tekst: 'Zlecenie odwołane.', komunikat, cofnieto: t => komunikat(t, 'ok') });
-        if (!pasek) komunikat('Zlecenie odwołane', 'ok');
+          { tekst: 'Zadanie odwołane.', komunikat, cofnieto: t => komunikat(t, 'ok') });
+        if (!pasek) komunikat('Zadanie odwołane', 'ok');
       }
       if (b.dataset.akcja === 'zmien-plan') Panel.noweZlecenie(null, hala.obiekt('zlecenie', id));
       if (b.dataset.akcja === 'edytuj') Panel.widoki.stale.otworzInstancje(hala.obiekt('zlecenie', id));
@@ -1777,7 +1849,7 @@
   const linieLista = () => Object.entries(hala.slowniki.linie || {})
     .sort(([, a], [, b]) => ((a || {}).kolejnosc || 999) - ((b || {}).kolejnosc || 999))
     .map(([k, v]) => [k, (v && v.nazwa) || k]);
-  const maszynyLinii = linia => Object.entries(hala.slowniki.maszyny || {}).filter(([, m]) => !linia || (m || {}).linia === linia)
+  const maszynyLinii = linia => Object.entries(hala.slowniki.maszyny || {}).filter(([, m]) => W.maszynaPasujeDoLinii(m, linia))
     .map(([k, m]) => [k, `${(m && m.nazwa) || k} (${k})`])
     .sort(([, a], [, b]) => a.localeCompare(b, 'pl', { numeric: true }));
   /* 2026-10-12: w zakładzie z jedną linią (właściciel wyznacza tylko maszyny) pola linii w oknach są zbędne — chowamy
@@ -1836,7 +1908,7 @@
     $('zlecenie-od').hidden = plan;
     $('zlecenie-termin-po').hidden = !(naPozniej && (plan || fz.plan_dzien.value));
     const w = W.planZFormularza({ dzien: fz.plan_dzien.value, godzina: fz.plan_godzina.value, zmiany: hala.slowniki.zmiany, teraz: hala.teraz() });
-    $('zlecenie-plan-opis').textContent = !naPozniej ? '' : !fz.plan_dzien.value ? (plan ? 'Wybierz dzień startu.' : 'Puste = zlecenie idzie do działu od razu.')
+    $('zlecenie-plan-opis').textContent = !naPozniej ? '' : !fz.plan_dzien.value ? (plan ? 'Wybierz dzień startu.' : 'Puste = zadanie idzie do działu od razu.')
       : w.blad ? w.blad : `Dział zobaczy je ${w.opis} i wtedy dostanie powiadomienie.`;
     fz.querySelector('button[type="submit"]').textContent = plan ? 'Zapisz' : fz.plan_dzien.value ? 'Zaplanuj' : 'Zleć';
   }
@@ -1919,7 +1991,7 @@
     const z = fz.na_zmiane.value ? W.naZmiane(fz.na_zmiane.value, hala.slowniki, hala.teraz(), fz.dzial.value) : null;
     const p = $('zlecenie-zmiana-opis');
     p.hidden = !z;
-    if (z) p.textContent = z.biezaca ? `Zlecenie od razu, termin — koniec zmiany (${W.godzina(z.koniec)}), chyba że wpiszesz inny.`
+    if (z) p.textContent = z.biezaca ? `Zadanie od razu, termin — koniec zmiany (${W.godzina(z.koniec)}), chyba że wpiszesz inny.`
       : `Dział zobaczy je o ${W.godzina(z.start)} (start zmiany) i dostanie powiadomienie; termin — koniec zmiany, chyba że wpiszesz inny.`;
   }
   let poZapisieZlecenia = null, wstepneZgloszenie = null;
@@ -1981,8 +2053,8 @@
     for (const pole of ['dzial', 'linia', 'maszyna']) fz[pole].disabled = !!edycja;
     $('zlecenie-zdjecie').hidden = !!edycja;
     $('zlecenie-ze-stalego').hidden = !w.stale || !!edycja;
-    $('zlecenie-ze-stalego').textContent = w.stale ? 'Z zapisanego zlecenia — termin dla bieżącej zmiany, możesz go zmienić. Zlecisz je tak ile razy trzeba.' : '';
-    $('t-okno-zlecenia').textContent = edycja ? 'Zmień zaplanowane zlecenie' : w.stale ? 'Zleć teraz' : 'Nowe zlecenie';
+    $('zlecenie-ze-stalego').textContent = w.stale ? 'Z zapisanego zadania — termin dla bieżącej zmiany, możesz go zmienić. Zlecisz je tak ile razy trzeba.' : '';
+    $('t-okno-zlecenia').textContent = edycja ? 'Zmień zaplanowane zadanie' : w.stale ? 'Zleć teraz' : 'Nowe zadanie';
     pokazPlan();
     otworzOkno($('okno-zlecenia'));
   };
@@ -1998,8 +2070,41 @@
     $('podpowiedzi-czynnosci').innerHTML = W.podpowiedziCzynnosci(hala.slowniki)
       .map(c => `<option value="${esc(c.nazwa)}">${esc([c.zdjecie ? 'zdjęcie' : '', c.notatka ? 'notatka' : ''].filter(Boolean).join(', '))}</option>`).join('');
   };
-  $('nowe-zlecenie').addEventListener('click', () => Panel.noweZlecenie(null));
-  $('pulpit-nowe-zlecenie').addEventListener('click', () => Panel.noweZlecenie(null));
+  /* „+ Nowe” (2026-12-10, słownik „Zadania”): jedno wejście w Zadaniach i na Pulpicie — Zadanie, Zadanie cykliczne, Zadanie
+     powtarzające się, Zadanie zapisane. Jeden dostępny wybór = przycisk otwiera go od razu, bez listy. */
+  const listaNowe = menu => menu.querySelector('.nowe-menu-lista');
+  const zamknijNowe = (wyjatek) => {
+    for (const m of document.querySelectorAll('.nowe-menu')) if (m !== wyjatek) {
+      listaNowe(m).hidden = true;
+      m.querySelector(':scope > button').setAttribute('aria-expanded', 'false');
+    }
+  };
+  for (const menu of document.querySelectorAll('.nowe-menu')) {
+    const przycisk = menu.querySelector(':scope > button');
+    przycisk.addEventListener('click', ev => {
+      ev.stopPropagation();
+      const widoczne = [...listaNowe(menu).querySelectorAll('[data-nowe]')].filter(b => !b.hidden);
+      if (widoczne.length === 1) { zamknijNowe(null); nowe(widoczne[0].dataset.nowe); return; }
+      const otworz = listaNowe(menu).hidden;
+      zamknijNowe(menu);
+      listaNowe(menu).hidden = !otworz;
+      przycisk.setAttribute('aria-expanded', String(otworz));
+      if (otworz && widoczne[0]) widoczne[0].focus();
+    });
+    listaNowe(menu).addEventListener('click', ev => {
+      const b = ev.target.closest('[data-nowe]');
+      if (!b) return;
+      ev.stopPropagation();
+      zamknijNowe(null);
+      nowe(b.dataset.nowe);
+    });
+    menu.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !listaNowe(menu).hidden) { zamknijNowe(null); przycisk.focus(); } });
+  }
+  document.addEventListener('click', () => zamknijNowe(null));
+  function nowe(rodzaj) {
+    if (rodzaj === 'zadanie') Panel.noweZlecenie(null);
+    else if (Panel.widoki.stale) Panel.widoki.stale.nowe(rodzaj);
+  }
   // D72: podpowiedź z zapisanych uzupełnia pusty opis — kierownik opisuje po swojemu, jeśli chce inaczej.
   // Właściciel 2026-10-15: „opisuję (jeśli chcę inaczej niż jak są zapisane) i wybieram, co wymagam” — podpowiedź ustawia
   // swoje domyślne wymagania (📷 📝), kierownik je potem zmienia; tak samo w checkliście i w „Nowe zapisane”.
@@ -2213,13 +2318,14 @@
     const wiele = pokazPolaLinii(fa);
     // Schowane pole nie może być wymagane: przeglądarka nie pokaże przy nim błędu, tylko po cichu wstrzyma „Zgłoś do UR”.
     fa.linia.required = wiele;
-    fa.linia.innerHTML = opcje(linieLista());
+    fa.linia.innerHTML = opcje(W.liniePolaAwarii(linieLista(), hala.slowniki));      // P09: + „Bez linii (Magazyn, wózki, inne)”
     // Szlif UI 2026-10-12: maszyna NIE jest wybrana z góry — pierwsza z listy po cichu szła do UR, gdy kierownik
     // zapomniał zmienić pole. „— wybierz —” ma pustą wartość, więc required każe wybrać.
     fa.maszyna.innerHTML = opcje(maszynyLinii(wiele ? fa.linia.value : ''), MASZYNA_WYBIERZ);
     pokazDuplikatAwarii();
     // Jedna linia (D51): zatrzymujący priorytet nazywa się „Maszyna stoi” (W.priorytetyDoWyboru).
-    fa.priorytet.innerHTML = opcje(W.priorytetyDoWyboru(hala.kontrakt.stale, hala.slowniki));
+    // P10 (decyzja właściciela 10.12): priorytet też „— wybierz —” (wymagany) — dawniej z góry „Zatrzymanie linii” (alarm, dźwięk).
+    fa.priorytet.innerHTML = opcje(W.priorytetyDoWyboru(hala.kontrakt.stale, hala.slowniki), '— wybierz —');
     otworzOkno($('okno-awarii'));
   });
   fa.linia.addEventListener('change', () => { fa.maszyna.innerHTML = opcje(maszynyLinii(fa.linia.value), MASZYNA_WYBIERZ); pokazDuplikatAwarii(); });
@@ -2251,6 +2357,7 @@
   fa.addEventListener('submit', W.przyWysylce(async ev => {
     ev.preventDefault();
     if (!fa.maszyna.value) { const b = fa.querySelector('.blad'); b.textContent = 'Wybierz maszynę.'; b.hidden = false; fa.maszyna.focus(); return; }
+    if (!fa.priorytet.value) { const b = fa.querySelector('.blad'); b.textContent = 'Wybierz priorytet.'; b.hidden = false; fa.priorytet.focus(); return; }
     try {
       // D47: zdjęcie i notatka nieobowiązkowe — bez nich zgłoszenie idzie tak samo (przestój liczy się od „Zgłoś”).
       // Pole linii schowane (jedna linia) — awaria idzie na linię maszyny; wózek — do Magazynu (W.miejsceAwarii, test 1–9.12).
@@ -2309,14 +2416,24 @@
     const ekranKonto = !!(hala.pracownik && (hala.pracownik.role || []).includes('ekran'));
     // Audyt kodu 2026-11-30 (P7): rysujDzwiek woła się przy KAŻDYM dotknięciu strony (odblokujDzwiek) — treść przycisku podmieniamy tylko przy
     // zmianie stanu; inaczej ikona pod palcem znikała między pointerdown a click i przełącznik bywał „głuchy”.
-    const tresc = stan === 'dzwoni' ? ik('dzwonek-dzwoni', 18) : ik('alerty', 18) + (czeka && ekranKonto ? '<span class="dz-napis">Włącz dźwięk</span>' : '');
-    if (tresc !== ostatniaTrescDzwieku) { b.innerHTML = tresc; ostatniaTrescDzwieku = tresc; }
+    // 2026-12-10: ikona w .nag-ikona, pod nią podpis „Powiadomienia” i liczba nowych (HalaKonto.dzwonek) — zostają przy przerysowaniu.
+    // Konto ekranu: podpis mówi o dźwięku („Włącz dźwięk”, gdy przeglądarka go trzyma), bo tam dzwonek dalej tylko przełącza dźwięk.
+    const tresc = stan === 'dzwoni' ? ik('dzwonek-dzwoni', 18) : ik('alerty', 18);
+    const miejsce = b.querySelector('.nag-ikona') || b;
+    if (tresc !== ostatniaTrescDzwieku) { miejsce.innerHTML = tresc; ostatniaTrescDzwieku = tresc; }
+    const podpis = b.querySelector('.nag-podpis');
+    const napis = ekranKonto ? (czeka ? 'Włącz dźwięk' : 'Dźwięk') : 'Powiadomienia';
+    if (podpis && podpis.textContent !== napis) podpis.textContent = napis;
+    b.classList.toggle('dz-czeka', czeka && ekranKonto);
     b.dataset.stan = stan;
     const co = W.wieleLinii(hala.slowniki) ? 'zatrzymaniu linii' : 'zatrzymaniu maszyny';
-    b.title = stan === 'dzwoni' ? `Dźwięk włączony (awaria, ${co} — mocniej, pilne zlecenie, alert jakości) — kliknij, aby wyłączyć`
+    b.title = !ekranKonto ? `Powiadomienia — dźwięk ${stan === 'dzwoni' ? 'włączony' : czeka ? 'jeszcze nie działa (kliknij, aby włączyć)' : 'wyłączony'}`
+      : stan === 'dzwoni' ? `Dźwięk włączony (awaria, ${co} — mocniej, pilne zadanie, alert jakości) — kliknij, aby wyłączyć`
       : (czeka ? 'Dźwięk jeszcze nie działa — kliknij, aby włączyć' : 'Dźwięk wyłączony — kliknij, aby włączyć');
     b.setAttribute('aria-label', b.title);
-    b.setAttribute('aria-pressed', String(stan === 'dzwoni'));
+    // Przełącznik (aria-pressed) tylko u konta ekranu; u reszty dzwonek otwiera okno „Powiadomienia”.
+    if (ekranKonto) { b.setAttribute('aria-pressed', String(stan === 'dzwoni')); b.removeAttribute('aria-haspopup'); }
+    else { b.removeAttribute('aria-pressed'); b.setAttribute('aria-haspopup', 'dialog'); }
   }
 
   /* Kliknięcie przełącza to, co człowiek WIDZI: dzwoniący → wyłącz; zwykły → włącz (ten sam klucz hala.panel.dzwiek co dotąd), odblokuj
@@ -2326,12 +2443,29 @@
   $('dzwiek').addEventListener('pointerdown', () => { stanPrzyDotknieciu = $('dzwiek').dataset.stan; });
   // Recenzja 7.12 (nr 6): palec zjechał z dzwonka (bez „click”) — zapamiętany stan nie może przejść na następne kliknięcie (np. klawiaturą).
   for (const typ of ['pointercancel', 'pointerleave']) $('dzwiek').addEventListener(typ, () => { stanPrzyDotknieciu = null; });
+  /* Od 2026-12-10 (właściciel) dzwonek z podpisem „Powiadomienia” otwiera okno: lista powiadomień, a na dole ustawienia — powiadomienia
+     (także przy zamkniętym Panelu) i dźwięki z tym samym przełącznikiem co dotąd (klucz hala.panel.dzwiek). Konto ekranu (monitor bez
+     myszy i bez powiadomień) — dzwonek dalej tylko przełącza dźwięk, jak przed zmianą. */
+  const ustawDzwiek = wl => {
+    pamiec.zapisz(KLUCZ_DZWIEKU, wl ? '1' : '0');
+    odblokujDzwiek();
+    if (dzwiekWlaczony()) setTimeout(() => { if (GD()) GD().zagraj('pilne'); rysujDzwiek(); }, 150);
+  };
+  // Wpis z listy powiadomień → ten sam ekran co dotknięte powiadomienie (obsluzAdres): awaria — Pulpit, BHP — lista BHP, reszta — Zadania.
+  const ADRESY_POWIADOMIEN = { awaria: '#pilne', bhp: '#bhp', zlecenie: '#zlecenia' };
+  function otworzPowiadomienia() {
+    HalaKonto.oknoPowiadomien(hala, {
+      opis: 'Gdy Twoje zadanie jest po terminie — także przy zamkniętym Panelu.', lokalne: false, komunikat,
+      dzwiek: { wlaczony: dzwiekWlaczony, ustaw: ustawDzwiek },
+      idz: w => { location.hash = ADRESY_POWIADOMIEN[w.rodzaj] || '#zlecenia'; obsluzAdres(); },
+    });
+  }
+  HalaKonto.dzwonek($('dzwiek'), hala);
   $('dzwiek').addEventListener('click', () => {
     const widac = stanPrzyDotknieciu || $('dzwiek').dataset.stan;
     stanPrzyDotknieciu = null;
-    pamiec.zapisz(KLUCZ_DZWIEKU, widac === 'dzwoni' ? '0' : '1');
-    odblokujDzwiek();
-    if (dzwiekWlaczony()) setTimeout(() => { if (GD()) GD().zagraj('pilne'); rysujDzwiek(); }, 150);
+    if (!document.body.classList.contains('tryb-ekran')) { odblokujDzwiek(); otworzPowiadomienia(); return; }
+    ustawDzwiek(widac !== 'dzwoni');
   });
 
   // D55: awarie (każda, zatrzymanie — mocniej) i pilne zadania kierownika — dwa różne dźwięki ze wspólnego dzialania.js.

@@ -61,12 +61,24 @@
       const klucz = `${typ}|${id}|${obiekt.status}`;
       if (znane.has(klucz)) return;
       znane.add(klucz);
-      if (obiekt._oczekuje || (o.wlaczony && !o.wlaczony())) return;            // własny zapis z tego telefonu
+      if (obiekt._oczekuje) return;            // własny zapis z tego telefonu
       const d = obiekt.dane || {};
+      // Okno dzwonka (2026-12-10): każde zdarzenie, które daje sygnał, trafia też na listę „Powiadomienia” — także przy wyciszonym
+      // dźwięku w Panelu (wyciszenie dotyczy dźwięku, nie listy).
+      const wpis = (rodzaj, tytul, pilne) => {
+        if (global.HalaKonto && global.HalaKonto.dodajPowiadomienie) {
+          // Zadanie: ten sam klucz co w HalaZlecenia.sledz (zlecenia.js) — jedno zadanie to jeden wpis, nie dwa.
+          const kluczWpisu = rodzaj === 'zlecenie' ? `zlecenie|${id}|${d.czas_zwrotu || ''}|${d.czas_przekazania || ''}` : klucz;
+          global.HalaKonto.dodajPowiadomienie(hala, { klucz: kluczWpisu, rodzaj, tytul, tresc: rodzaj === 'awaria' ? nazwaMaszyny(hala.slowniki, d.maszyna) : (d.tytul || ''),
+                                                      adres: rodzaj === 'awaria' ? 'awarie' : rodzaj === 'bhp' ? 'bhp' : 'zlecenia', id, pilne });
+        }
+      };
+      const gra = () => !(o.wlaczony && !o.wlaczony());
       if (typ === 'awaria' && o.awarie !== false && obiekt.status === 'zgloszona' && obiekt.aktywny !== false
           && d.zglosil !== (hala.pracownik && hala.pracownik.id)) {
         const stoi = ((hala.kontrakt && hala.kontrakt.stale && hala.kontrakt.stale.priorytety) || []).some(p => p.kod === d.priorytet && p.zatrzymuje);
-        zagraj('awaria', stoi);
+        wpis('awaria', stoi ? 'Awaria — maszyna stoi' : 'Nowa awaria', stoi);
+        if (gra()) zagraj('awaria', stoi);
       }
       if (typ === 'zlecenie' && obiekt.status === 'nowe' && d.priorytet === 'pilne' && o.zlecenia) {
         const z = o.zlecenia();
@@ -74,10 +86,16 @@
         // D76: zlecenie „do kierownika działu” słyszy tylko kierownik — reszta działu go nie widzi.
         const kierownik = ((hala.pracownik && hala.pracownik.role) || []).some(r => ['kierownik', 'kierownik_ur', 'kierownik_kj', 'kierownik_mag', 'admin'].includes(r));
         const tylkoKierownik = d.do_kierownika === true && !d.wykonawca && !kierownik;
-        if (z && !tylkoKierownik && (d.wykonawca === ja || (d.dzial === z.dzial && (!d.wykonawca || d.wykonawca === ja)))) zagraj('pilne');
+        if (z && !tylkoKierownik && (d.wykonawca === ja || (d.dzial === z.dzial && (!d.wykonawca || d.wykonawca === ja)))) {
+          wpis('zlecenie', 'Pilne zadanie', true);
+          if (gra()) zagraj('pilne');
+        }
       }
       if (typ === 'bhp_zgloszenie' && o.bhp && obiekt.status === 'otwarte' && d.zglosil !== (hala.pracownik && hala.pracownik.id)
-          && bhpPilne(hala.kontrakt, d.rodzaj)) zagraj('pilne');
+          && bhpPilne(hala.kontrakt, d.rodzaj)) {
+        wpis('bhp', 'Pilne zgłoszenie BHP', true);
+        if (gra()) zagraj('pilne');
+      }
     });
     dopisz();
   }
@@ -250,7 +268,7 @@
   function zglos(hala, opcje) {
     const o = opcje || {};
     okno(`<form method="dialog"><h2>Zgłoś nieprawidłowość</h2>
-      <p class="hala-okno-opis">Trafi do Kierownika zakładu — przyjmie je (i zrobi zlecenie) albo odrzuci z powodem.</p>
+      <p class="hala-okno-opis">Trafi do Kierownika zakładu — przyjmie je (i zrobi zadanie) albo odrzuci z powodem.</p>
       <label>Co jest nie tak?<input name="tytul" required maxlength="200" placeholder="np. Cieknie olej spod osłony"></label>
       <label>Maszyna (opcjonalnie)<select name="maszyna">${opcjeMaszyn(hala.slowniki, o.maszyna)}</select></label>
       <label>Szczegóły (opcjonalnie)<textarea name="opis" rows="3" maxlength="4000"></textarea></label>
@@ -353,13 +371,13 @@
     const osoby = osobyDzialu(hala, d.dzial).filter(x => x.id !== d.wykonawca);
     const stareZdjecia = [].concat(d.zdjecia || []).filter(x => typeof x === 'string');
     const wolneZdjecia = Math.max(0, MAKS_ZDJEC_ZLECENIA - stareZdjecia.length);
-    okno(`<form method="dialog"><h2>Przekaż zlecenie</h2>
+    okno(`<form method="dialog"><h2>Przekaż zadanie</h2>
       <p class="hala-okno-opis">${esc(d.tytul || '')}${d.wykonawca ? ` · teraz: ${esc(nazwaOsoby(hala, d.wykonawca))}` : ''}</p>
       <fieldset><legend>Komu</legend>${osoby.map(x => `<label class="hala-zespol-zaznacz"><input type="radio" name="osoba" value="${esc(x.id)}" required>
         ${esc(x.nazwa)}${dopiskiOsoby(x) ? ` <span class="slaby">(${esc(dopiskiOsoby(x))})</span>` : ''}</label>`).join('') || '<p class="hala-okno-opis">Nikt inny w dziale nie ma konta.</p>'}</fieldset>
       <label>Uwagi (opcjonalnie)<textarea name="uwagi" rows="2" maxlength="2000"></textarea></label>
-      <div class="hala-zlecenie-pole"><span class="hala-zlecenie-etykieta">Zdjęcia${stareZdjecia.length ? ` <span class="slaby">— już ${stareZdjecia.length} przy zleceniu</span>` : ''}</span>
-        ${wolneZdjecia ? '<div class="hala-zlecenie-miniatury" data-zdjecia></div>' : `<p class="hala-okno-opis">Zlecenie ma już ${MAKS_ZDJEC_ZLECENIA} zdjęć.</p>`}</div>
+      <div class="hala-zlecenie-pole"><span class="hala-zlecenie-etykieta">Zdjęcia${stareZdjecia.length ? ` <span class="slaby">— już ${stareZdjecia.length} przy zadaniu</span>` : ''}</span>
+        ${wolneZdjecia ? '<div class="hala-zlecenie-miniatury" data-zdjecia></div>' : `<p class="hala-okno-opis">Zadanie ma już ${MAKS_ZDJEC_ZLECENIA} zdjęć.</p>`}</div>
       <p class="hala-okno-blad" hidden></p>
       <div class="hala-okno-przyciski"><button type="button" data-zamknij>Anuluj</button><button type="submit" class="glowny">Przekaż</button></div></form>`,
     (dlg, zamknij) => {
@@ -396,7 +414,7 @@
     const d = z.dane || {};
     const juz = new Set(((H() && H().postepRozdzialu && H().postepRozdzialu(z, hala.obiekty('zlecenie'))) || { czesci: [] }).czesci.map(c => c.wykonawca));
     const osoby = osobyDzialu(hala, d.dzial);
-    okno(`<form method="dialog"><h2>Rozdziel zlecenie</h2>
+    okno(`<form method="dialog"><h2>Rozdziel zadanie</h2>
       <p class="hala-okno-opis">${esc(d.tytul || '')} — każda zaznaczona osoba dostaje swoją część. Całość będzie zrobiona, gdy zrobią wszyscy.</p>
       <fieldset><legend>Komu</legend>${osoby.map(x => `<label class="hala-zespol-zaznacz"><input type="checkbox" name="osoby" value="${esc(x.id)}" ${juz.has(x.id) ? 'disabled' : ''}>
         ${esc(x.nazwa)}${dopiskiOsoby(x) || juz.has(x.id) ? ` <span class="slaby">(${esc([dopiskiOsoby(x), juz.has(x.id) ? 'już ma część' : ''].filter(Boolean).join(', '))})</span>` : ''}</label>
@@ -713,10 +731,10 @@
     } catch (e) { awariaMoja = null; }
     const ikAwaria = global.GKIkony ? `<span class="hala-ikona">${global.GKIkony.html('awaria', 18)}</span>` : '';
     okno(`<form method="dialog"><h2>${esc(nazwaMaszyny(sl, maszyna))}</h2>
-      <p class="hala-okno-opis">Kod ${esc(maszyna)} — co chcesz zrobić?${zadania.length || awariaMoja ? '' : ' Brak zleceń do wykonania przy tej maszynie.'}</p>
+      <p class="hala-okno-opis">Kod ${esc(maszyna)} — co chcesz zrobić?${zadania.length || awariaMoja ? '' : ' Brak zadań do wykonania przy tej maszynie.'}</p>
       <div class="hala-menu-maszyny">
         ${awariaMoja ? '<button type="button" class="glowny" data-co="na-miejscu">Jestem na miejscu — zacznij naprawę</button>' : ''}
-        ${zadania.length ? `<button type="button" ${awariaMoja ? '' : 'class="glowny" '}data-co="zadanie">Wykonaj zlecenie (${zadania.length})</button>` : ''}
+        ${zadania.length ? `<button type="button" ${awariaMoja ? '' : 'class="glowny" '}data-co="zadanie">Wykonaj zadanie (${zadania.length})</button>` : ''}
         <div data-zadania hidden>${zadania.map(z => `<button type="button" data-zlecenie="${esc(z.id)}">${esc(z.tytul)}<span class="hala-okno-opis"> ${esc(z.numer)}${z.terminOpis ? ` · ${esc(z.terminOpis)}` : ''}</span></button>`).join('')}</div>
         ${mozeAwarie ? `<button type="button" class="${awariaMoja || zadania.length ? 'czerwony-kontur' : 'czerwony'}" data-co="awaria">${ikAwaria}Zgłoś awarię</button>` : ''}
         <button type="button" data-co="zgloszenie">Zgłoś nieprawidłowość</button>

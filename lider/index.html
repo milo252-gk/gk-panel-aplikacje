@@ -45,7 +45,7 @@
       <button class="glowny" type="submit" id="zaloguj-haslem">Zaloguj</button>
     </form>
     <p id="blad-logowania" class="blad" role="alert" hidden></p>
-    <p class="hala-konto-skad">Konto zakłada Menedżer w Panelu Zarządczym GK&nbsp;→ Administracja albo Kierownik zakładu (GK&nbsp;Produkcja&nbsp;→ Moje konto&nbsp;→ Mój zespół).</p>
+    <p class="hala-konto-skad">Konto zakłada Menedżer w Panelu Zarządczym GK&nbsp;→ Administracja albo Kierownik zakładu (GK&nbsp;Produkcja&nbsp;→ Więcej&nbsp;→ Mój zespół).</p>
     <p id="czeka-na" class="pod czeka-na" hidden></p>
   </div>
 </main>
@@ -60,7 +60,7 @@
       <span class="kontekst-kropka" aria-hidden="true">·</span>
       <div id="opis-zmiany" class="opis-zmiany"></div>
     </div>
-    <div class="kto"><button id="menu" class="hala-konto-przycisk" type="button" aria-label="Moje konto" title="Moje konto"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="currentColor"/><path d="M4 20c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5" fill="currentColor"/></svg></button></div>
+    <div class="kto"><button id="menu" class="hala-konto-przycisk" type="button" aria-label="Konto i personalizacja" title="Konto i personalizacja"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="currentColor"/><path d="M4 20c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5" fill="currentColor"/></svg><span class="nag-podpis">Konto</span></button></div>
   </header>
 
   <div id="wezwania" class="wezwania" aria-live="assertive"></div>
@@ -74,7 +74,7 @@
     <section id="ekran-rcp" class="ekran" aria-label="RCP — ludzie ze zmiany" hidden></section>
     <section id="ekran-moje" class="ekran" aria-label="Moje zgłoszenia" hidden></section>
     <section id="ekran-wyniki" class="ekran" aria-label="Moje wyniki" hidden></section>
-    <section id="ekran-zlecenia" class="ekran" aria-label="Zlecenia od kierownika" hidden></section>
+    <section id="ekran-zlecenia" class="ekran" aria-label="Zadania od kierownika" hidden></section>
     <section id="ekran-odrzucone" class="ekran" aria-label="Nie wysłane" hidden></section>
   </main>
 
@@ -93,7 +93,7 @@
     <!-- Ikona awaria = awarie (zgłoszenie i lista) w GK Produkcja i GK Utrzymanie Ruchu; ikona przeglady to w UR przeglądy — jedna ikona, jedna rzecz.
          UI etap 2: jedna czerwona zakładka zamiast przycisku AWARIA i zakładki „Awarie” — zgłoszenie na górze, pod nim lista. -->
     <button type="button" data-ekran="awarie" class="awaria"><span class="ikona" data-ikona="awaria" aria-hidden="true"></span>Awarie<span class="plakietka" data-plakietka="awarie" hidden></span></button>
-    <button type="button" data-ekran="zlecenia"><span class="ikona" data-ikona="zlecenia" aria-hidden="true"></span>Zlecenia<span class="plakietka" data-plakietka="zlecenia" hidden></span></button>
+    <button type="button" data-ekran="zlecenia"><span class="ikona" data-ikona="zlecenia" aria-hidden="true"></span>Zadania<span class="plakietka" data-plakietka="zlecenia" hidden></span></button>
     <!-- D74 (właściciel 2026-10-16): menu kończy się „Zlecenia” i „Więcej”, jak w UR i KJ (D64) — „Koniec zmiany” jest w Więcej. -->
     <button type="button" data-ekran="wiecej"><span class="ikona" data-ikona="wiecej" aria-hidden="true"></span>Więcej<span class="plakietka" data-plakietka="wiecej" hidden></span></button>
     <div class="hala-menu-stopka"><button type="button" id="menu-wyloguj"><span class="ikona" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 20H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h3"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg></span><span>Wyloguj</span></button></div>
@@ -111,7 +111,7 @@
   </div>
 </div>
 
-<!-- popover="manual": Lider.komunikat wnosi dymki nad okna <dialog> (Moje konto, Mój zespół) — jak UR i KJ (hala.css). -->
+<!-- popover="manual": Lider.komunikat wnosi dymki nad okna <dialog> (Konto, Mój zespół) — jak UR i KJ (hala.css). -->
 <div id="komunikaty" class="komunikaty" popover="manual" role="status" aria-live="polite"></div>
 
 <script src="../wspolne/hala.js"></script>

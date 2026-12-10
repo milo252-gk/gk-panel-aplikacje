@@ -18,7 +18,7 @@
   let ostatnie = null;                          // ostatnie dane rysowania — dotknięcie dnia rysuje bez czekania na hub
   // E7 (decyzja właściciela 8.12): podpowiedź (title) wpisu — pełny tytuł, godzina, dla kogo. Jedna dla Miesiąca i Tygodnia:
   // długie tytuły są tam ucięte wielokropkiem, a w Tygodniu podpowiedź nie miała godziny. Układ bez zmian.
-  const podpowiedzWpisu = p => `${p.tytul}${p.godziny.length ? ` · ${p.godziny.join(', ')}` : ''}${p.dla ? ` · ${p.dla}` : ''}${p.nieZleca ? ` · nie zleci — ${p.nieZleca}` : ''}`;
+  const podpowiedzWpisu = p => `${p.tytul}${p.godziny.length ? ` · ${p.godziny.join(', ')}` : ''}${p.dla ? ` · ${p.dla}` : ''}${p.nieZleca ? ` · ${W.opisNieZleca(p.nieZleca)}` : ''}`;
   // Role, którym serwer pozwala zlecać — zapisane z autorem bez nich serwer pomija (ta sama reguła co lista Zapisanych, stale.js).
   const roleZlecajacych = () => ((((hala.kontrakt || {}).zdarzenia || {})['zlecenie.utworzone'] || {}).role) || [];
   const kalendarz = () => W.kalendarzZlecen({ slowniki: ostatnie.d.slowniki, pracownicy: ostatnie.d.pracownicy, stale: ostatnie.d.stale,
@@ -46,7 +46,7 @@
       <section class="kal-agenda-dzien${c.swieto ? ' swieto' : ''}">
         <h3><button type="button" class="kal-dzien-link" data-dzien="${c.data}" title="Szczegóły dnia">${esc(nazwaDnia(c))}${P.ik('szewron-prawo', 14).replace('class="ik"', 'class="ik po"')}</button>${c.swieto ? ` <span class="znacznik alarm">${esc(c.swieto)}</span>` : ''}</h3>
         ${c.pozycje.map(p => `<article class="kal-pozycja">
-          <div class="opis"><div><b>${p.checklista ? P.ik('lista', 14) : ''}${esc(p.tytul)}</b> ${p.zaplanowane ? '<span class="znacznik neutral">Zaplanowane</span>' : ''}${p.nieZleca ? ` <span class="znacznik alarm" title="${esc(p.nieZleca)}">Nie zleca</span>` : ''}</div>
+          <div class="opis"><div><b>${p.checklista ? P.ik('lista', 14) : ''}${esc(p.tytul)}</b> ${p.zaplanowane ? '<span class="znacznik neutral">Zaplanowane</span>' : ''}${p.nieZleca ? ` <span class="znacznik alarm" title="${esc(W.opisNieZleca(p.nieZleca))}">Nie zleci się</span>` : ''}</div>
             <div class="slaby">${p.godziny.length ? `${esc(p.godziny.join(', '))} · ` : ''}${esc(p.dla || '')}</div></div></article>`).join('')}
       </section>`).join('') || `<p class="pusto">Nic nie jest zaplanowane na najbliższe ${stan.dniAgendy} dni.</p>`)
       + (stan.dniAgendy < 90 ? '<div class="przyciski"><button type="button" class="maly" data-agenda-wiecej>Pokaż dalej (+14 dni)</button></div>' : '');
@@ -135,7 +135,7 @@
           ${p.godziny.length ? `<span class="kal-blok-godz">${esc(p.godziny.join(', '))}</span>` : ''}
           <span class="kal-blok-tytul">${p.checklista ? P.ik('lista', 14) : ''}${esc(p.tytul)}</span>
           ${p.dla ? `<span class="kal-blok-dla">${esc(p.dla)}</span>` : ''}
-          ${p.zaplanowane ? '<span class="znacznik neutral">Zaplanowane</span>' : ''}${p.nieZleca ? '<span class="znacznik alarm">Nie zleca</span>' : ''}</button>`).join('');
+          ${p.zaplanowane ? '<span class="znacznik neutral">Zaplanowane</span>' : ''}${p.nieZleca ? '<span class="znacznik alarm">Nie zleci się</span>' : ''}</button>`).join('');
       return `<section class="kal-kolumna${c.dzis ? ' dzis' : ''}${c.przeszly ? ' przeszly' : ''}${c.swieto ? ' swieto' : ''}${c.weekend || i >= 5 ? ' weekend' : ''}" data-data="${c.data}"${c.dzis ? ' aria-current="date"' : ''}>
         <button type="button" class="kal-kolumna-naglowek" data-dzien="${c.data}" aria-label="${esc(opis)}" title="${esc(opis)}">
           <span class="kal-kolumna-dzien">${esc(W.DNI_NAZWY[i])}</span>
@@ -143,7 +143,7 @@
           ${c.swieto ? `<span class="kal-kolumna-swieto">${esc(c.swieto)}</span>` : ''}
           <span class="kal-kolumna-licznik">${c.liczba ? `${c.liczba} ${W.slowoZlecen(c.liczba)}` : 'nic zaplanowanego'}</span>${znakiWyjatkow(c, 'swieto')}</button>
         <div class="kal-kolumna-wpisy">${bloki}</div>
-        ${pisze && !c.przeszly ? `<button type="button" class="maly kal-dodaj" data-dodaj="${c.data}" aria-label="${esc(`Dodaj zlecenie: ${opis.split(':')[0]}`)}">+ Dodaj</button>` : ''}
+        ${pisze && !c.przeszly ? `<button type="button" class="maly kal-dodaj" data-dodaj="${c.data}" aria-label="${esc(`Dodaj zadanie: ${opis.split(':')[0]}`)}">+ Dodaj</button>` : ''}
       </section>`;
     }).join('');
   }
@@ -185,7 +185,7 @@
   function szczegolyHtml(p) {
     const s = p.szczegoly;
     if (!s) return '';
-    const wyst = s.wystapienia.map(x => `<li><b>${esc(x.zmiana || 'Zlecenie')}</b> ${esc(x.start)}${x.termin ? `–${esc(x.termin)}` : ''}${x.od ? ` <span class="slaby">(do zrobienia od ${esc(x.od)})</span>` : ''}${
+    const wyst = s.wystapienia.map(x => `<li><b>${esc(x.zmiana || 'Zadanie')}</b> ${esc(x.start)}${x.termin ? `–${esc(x.termin)}` : ''}${x.od ? ` <span class="slaby">(do zrobienia od ${esc(x.od)})</span>` : ''}${
       x.pozycje.length ? `<ol class="kal-pozycje">${x.pozycje.map(q => `<li><span class="slaby">${esc(q.od ? `${q.od}–${q.godz}` : q.godz)}</span> <b>${esc(q.nazwa)}</b>${
         q.maszyny.length ? ` <span class="slaby">· ${q.maszyny.length > 3 ? `${q.maszyny.length} maszyn` : esc(q.maszyny.join(', '))}${q.skan ? ' · ' + P.ik('skan', 14) + 'skan każdej' : ''}</span>` : ''}${
         q.zdjecie ? ' ' + P.ik('aparat') : ''}${q.notatka ? ' ' + P.ik('notatka') : ''}${q.opis ? `<div class="slaby kal-opis">${esc(q.opis)}</div>` : ''}</li>`).join('')}</ol>` : ''}</li>`).join('');
@@ -207,7 +207,7 @@
         <div class="opis">
           <div><b>${p.checklista ? P.ik('lista', 14) : ''}${esc(p.tytul)}</b> ${p.zaplanowane ? '<span class="znacznik neutral">Zaplanowane</span>' : ''}
             ${p.pominiety ? `<span class="znacznik">${esc(p.pominiety === 'pominięty' ? 'Pominięte' : `Pominięte — ${p.pominiety}`)}</span>` : ''}</div>
-          ${p.nieZleca ? `<div class="ostrzezenie-stalego">Nie zleca — ${esc(p.nieZleca)}, kliknij „Zmień”</div>` : ''}
+          ${p.nieZleca ? `<div class="ostrzezenie-stalego">${esc(W.opisNieZleca(p.nieZleca, pisze && p.kod && !c.przeszly ? '„Zmień”' : ''))}</div>` : ''}
           <div class="slaby">${p.godziny.length ? esc(p.godziny.join(', ')) + ' · ' : ''}${esc(p.dla || '')}</div>
           ${szczegolyHtml(p)}
         </div>
@@ -221,7 +221,7 @@
       z.postep ? ` · ${P.ik('lista', 14)}${z.postep.gotowe}/${z.postep.wszystkie}` : ''}${z.stale ? ' · ' + P.ik('powtarzaj') : ''}</span></li>`).join('');
     $('dzien-dodaj').hidden = !(pisze && !c.przeszly);
     el.innerHTML = `<h3>${c.przeszly ? 'Było zaplanowane' : 'Zaplanowane'}</h3>`
-      + (wiersze || `<p class="pusto">${c.przeszly ? 'Tego dnia nic nie było zaplanowane.' : 'Nic zaplanowanego.'}${pisze && !c.przeszly ? ' Dodasz je przyciskiem „+ Zlecenie na ten dzień”.' : ''}</p>`)
+      + (wiersze || `<p class="pusto">${c.przeszly ? 'Tego dnia nic nie było zaplanowane.' : 'Nic zaplanowanego.'}${pisze && !c.przeszly ? ' Dodasz je przyciskiem „+ Zadanie na ten dzień”.' : ''}</p>`)
       + (zlecone ? `<h3>Zlecone tego dnia (${c.zlecone.length})</h3><ul class="kal-zlecone">${zlecone}</ul>` : '');
   }
 
@@ -301,7 +301,7 @@
         await zapiszHarmonogram(kod, h => W.przelaczDzien(h, data),
                                 b.dataset.akcja === 'pomin' ? `Pominięte ${+data.slice(8)}.${data.slice(5, 7)} — pozostałe dni bez zmian` : 'Przywrócone');
       if (b.dataset.akcja === 'zakoncz') {
-        if (!(await P.potwierdz('Zakończyć to zapisane zlecenie?', `„${s.tytul}” — ostatni raz ${data}. Później serwer już go nie zleci; wcześniejsze zlecenia zostają.`, 'Zakończ'))) return;
+        if (!(await P.potwierdz('Zakończyć to zapisane zadanie?', `„${s.tytul}” — ostatni raz ${data}. Później serwer już go nie zleci; wcześniejsze zadania zostają.`, 'Zakończ'))) return;
         await zapiszHarmonogram(kod, h => Object.assign(h, { do: data }), 'Zakończone po tym dniu');
       }
     } catch (e) { P.komunikat(P.komunikatBledu(e), 'blad'); }

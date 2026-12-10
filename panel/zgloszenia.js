@@ -36,7 +36,7 @@
             ${pilne ? '<span class="znacznik alarm">Pilne</span>' : ''}
             <span class="znacznik ${pilne ? 'alarm' : g.status === 'przyjete' ? 'ok' : 'neutral'}">${esc(g.etykieta)}</span>
             ${g.dzialNazwa ? `<span class="znacznik neutral">${esc(g.dzialNazwa)}</span>` : ''}
-            ${g.maszynaNazwa ? `<span>${esc(g.maszynaNazwa)}</span>` : ''}${g.kto ? `<span>· ${esc(g.kto)}</span>` : ''}
+            ${g.miejsce ? `<span>${esc(g.miejsce)}</span>` : ''}
           </div>
           ${g.opis ? `<div class="slaby tekst-opisu">${esc(g.opis)}</div>` : ''}
           ${g.odpowiedz ? `<div class="odpowiedz">${esc(g.odpowiedz)}</div>` : ''}
@@ -47,10 +47,10 @@
              „Przyjmij” i „Odrzuć”, w drugim „Utwórz zlecenie” i „Utwórz zapisane” (było: cztery w kolumnie). Bez „Utwórz zapisane”
              (osoba nie zapisuje zleceń) „Utwórz zlecenie” zajmuje cały drugi rząd. */ ''}
         <div class="akcje${g.nowe && kier ? ' akcje-siatka' : ''}">${g.nowe && kier ? `
-          <button type="button" class="maly" data-akcja="przyjmij">Przyjmij</button>
-          <button type="button" class="maly" data-akcja="odrzuc">Odrzuć</button>
-          <button type="button" class="maly glowny" data-akcja="zlecenie">Utwórz zlecenie</button>
-          ${P.mozeZapisacStale() ? '<button type="button" class="maly" data-akcja="stale">Utwórz zapisane</button>' : ''}` : ''}
+          <button type="button" class="maly" data-akcja="przyjmij" title="Przyjmij — bez zadania (zgłaszający dostanie odpowiedź)">Przyjmij</button>
+          <button type="button" class="maly" data-akcja="odrzuc" title="Odrzuć z powodem">Odrzuć</button>
+          <button type="button" class="maly glowny" data-akcja="zlecenie" title="Utwórz zadanie — przyjmuje zgłoszenie i od razu zleca zadanie">Utwórz zadanie</button>
+          ${P.mozeZapisacStale() ? '<button type="button" class="maly" data-akcja="stale" title="Utwórz zapisane — przyjmuje zgłoszenie i zapisuje zadanie na później">Utwórz zapisane</button>' : ''}` : ''}
         </div>
       </article>`;
   }
@@ -88,7 +88,7 @@
         <div class="numer slaby">${esc(b.kiedyOpis)}</div>
         <div class="akcje">${b.otwarte && moze ? `
           <button type="button" class="maly glowny" data-akcja="zamknij">Zamknij</button>
-          ${P.mozeWyslac && P.mozeWyslac('zlecenie.utworzone') ? '<button type="button" class="maly" data-akcja="zlecenie">Utwórz zlecenie</button>' : ''}` : ''}
+          ${P.mozeWyslac && P.mozeWyslac('zlecenie.utworzone') ? '<button type="button" class="maly" data-akcja="zlecenie">Utwórz zadanie</button>' : ''}` : ''}
         </div>
       </article>`;
   }
@@ -138,15 +138,15 @@
     if (nazwa === 'historia') return DZ().historia(hala, 'zgloszenie', id);
     if (nazwa === 'zlecenie') {
       P.noweZlecenie(Object.assign(W.zlecenieZeZgloszenia(g), { zgloszenie: id }), null, async zid => {
-        await hala.zapisz('zgloszenie.przyjete', id, { zlecenie: zid, uwagi: 'Utworzono z tego zlecenie' });
+        await hala.zapisz('zgloszenie.przyjete', id, { zlecenie: zid, uwagi: 'Utworzono z tego zadanie' });
       });
     }
     if (nazwa === 'stale') {
       const w = W.zlecenieZeZgloszenia(g);
       P.widoki.stale.otworzZ(Object.assign(W.stalyDoFormularza({ tytul: w.tytul, opis: w.opis, dzial: w.dzial, linia: w.linia,
         maszyna: w.maszyna, wymagaj_zdjecia: true, wymagaj_notatki: true, harmonogram: { rodzaj: 'codziennie', zmiany: [] },
-        termin: { rodzaj: 'koniec_zmiany' } })), 'Zapisane zlecenie ze zgłoszenia', async kod => {
-        await hala.zapisz('zgloszenie.przyjete', id, { stale: kod, uwagi: 'Utworzono z tego zapisane zlecenie' });
+        termin: { rodzaj: 'koniec_zmiany' } })), (t, o) => W.tytulZeZgloszenia(o.rodzaj), async kod => {
+        await hala.zapisz('zgloszenie.przyjete', id, { stale: kod, uwagi: 'Utworzono z tego zapisane zadanie' });
       });
     }
     if (nazwa === 'przyjmij') {

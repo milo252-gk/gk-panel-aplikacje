@@ -77,13 +77,16 @@ body.tryb-ekran .pulpit-gora > .kafelki-liczb { flex: 1 1 320px; grid-auto-flow:
   .pulpit-gora > .filtry-biezace { flex: 1 1 100%; }
   .pulpit-gora { padding: 8px; }
 }
-/* Grafika 2026-12-06 (P-19): „+ Nowe zlecenie” stoi w formularzu filtrów (index.html), więc zawsze w rzędzie filtrów po prawej —
-   dawniej przy 1–2 kafelkach stał w rzędzie liczb, a przy 3 i więcej spadał niżej (miejsce zależało od danych). */
-.filtry-biezace > #pulpit-nowe-zlecenie { flex: 0 0 auto; margin-left: auto; }
+/* Grafika 2026-12-06 (P-19): „+ Nowe” stoi w formularzu filtrów (index.html), więc zawsze w rzędzie filtrów po prawej —
+   dawniej przy 1–2 kafelkach stał w rzędzie liczb, a przy 3 i więcej spadał niżej (miejsce zależało od danych).
+   2026-12-10: przycisk siedzi w menu #pulpit-nowe-menu (te same cztery wybory co w Zadaniach). */
+.filtry-biezace > #pulpit-nowe-menu { flex: 0 0 auto; margin-left: auto; }
 /* Telefon: główne działanie Pulpitu na całą szerokość; kolor grafitowy jak każdy przycisk główny (STYL §1; decyzja właściciela 2026-11-23 — pomarańcz tylko akcent; w ciemnym motywie jaśniejszy grafit z hala.css). */
 @media (max-width: 820px) { .pulpit-gora > .kafelki-liczb { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) {
-  .filtry-biezace > #pulpit-nowe-zlecenie { flex: 1 1 100%; margin-left: 0; }
+  .filtry-biezace > #pulpit-nowe-menu { flex: 1 1 100%; margin-left: 0; }
+  #pulpit-nowe-menu > #pulpit-nowe-zlecenie { width: 100%; }
+  #pulpit-nowe-menu > .nowe-menu-lista { left: 0; right: 0; min-width: 0; }
 }
 /* Same zera — jedno spokojne zdanie zamiast kafelków. */
 .kafelki-liczb > .spokoj { grid-column: 1 / -1; margin: 0; background: none; padding: 4px 8px; text-align: left;
@@ -95,13 +98,19 @@ body.tryb-ekran .pulpit-gora > .kafelki-liczb { flex: 1 1 320px; grid-auto-flow:
 .filtry-biezace label { display: grid; gap: 4px; font-size: 13px; font-weight: 700; color: var(--tekst-slaby); }
 .filtry-biezace label.zaznacz { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 400; color: var(--tekst); min-height: var(--dotyk); white-space: nowrap; }
 .filtry-biezace select { min-width: 0; width: 132px; }
-/* Recenzja 25.11 (W1): w przewijanym rzędzie „tylko spóźnione” wychodziło za prawą krawędź karty (375 i 360 px) i nie było widać, że rząd
-   się przewija. Na Pulpicie są tylko trzy pola, więc na telefonie: Dział i Osoba obok siebie, „tylko spóźnione” pod nimi — wszystko na widoku. */
+/* P30 (audyt 10.12, decyzja właściciela): na telefonie filtry Pulpitu w JEDNYM poziomo przewijanym rzędzie, jak w Zadaniach (zasada z CLAUDE.md §4;
+   wcześniej — Recenzja 25.11 W1 — trzy rzędy). Przewijanie widać: prawa krawędź blednie, a odstęp na końcu odsłania ostatnie pole (W1: „tylko
+   spóźnione” chowało się bez śladu). „+ Nowe” zostaje pod rzędem na całą szerokość (lista wyborów nie może być ucięta przewijaniem). */
+.filtry-biezace-pola { display: contents; }
 @media (max-width: 600px) {
   .filtry-biezace { flex-wrap: wrap; overflow: visible; }
-  .filtry-biezace > label { flex: 1 1 0; min-width: 0; }
-  .filtry-biezace > label.zaznacz { flex: 1 1 100%; }
-  .filtry-biezace select { width: 100%; }
+  .pulpit-gora > .filtry-biezace { min-width: 0; max-width: 100%; flex-basis: 100%; }   /* rząd przewija się w karcie, nie wystaje poza nią */
+  .filtry-biezace > .filtry-biezace-pola { display: flex; flex: 1 1 100%; min-width: 0; flex-wrap: nowrap; gap: 8px; align-items: end; overflow-x: auto;
+    scrollbar-width: none; -webkit-overflow-scrolling: touch; padding: 0 28px 2px 0;
+    -webkit-mask-image: linear-gradient(to right, black calc(100% - 36px), transparent); mask-image: linear-gradient(to right, black calc(100% - 36px), transparent); }
+  .filtry-biezace-pola::-webkit-scrollbar { display: none; }
+  .filtry-biezace-pola > :is(label, button) { flex: none; }
+  .filtry-biezace-pola select { width: 140px; }
 }
 .awarie { grid-area: awarie; }
 /* „Czeka na Ciebie” (właściciel 2026-11-26): na samej górze Pulpitu, nad „Aktualna zmiana”. Wiersz siatki istnieje tylko, gdy sekcja jest
@@ -126,10 +135,15 @@ section h2 .licznik button { font-size: 14px; }   /* P-32: przycisk w nagłówku
 .pusto.ok { color: var(--zielony); font-weight: 600; }
 
 /* RCP (rcp.js) — tylko tokeny GK; wiersze dni to zwykłe karty .zlecenie, więc dodajemy tylko pasek, formularze i listę odbić. */
-.rcp-widok { padding: 12px; }   /* P-42: jak .zlecenia-widok — karta zaczyna się w tej samej linii co na innych ekranach */
-.rcp-pasek, .rcp-korekta, .rcp-eksport, .rcp-karta-formularz, .rcp-godziny-formularz { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin: 0 0 8px; }
-.rcp-pasek label, .rcp-korekta label, .rcp-eksport label, .rcp-karta-formularz label, .rcp-godziny-formularz label, .rcp-lista-formularz label { display: grid; gap: 4px; font-size: 13px; font-weight: 700; color: var(--tekst-slaby); }
-:is(.rcp-pasek, .rcp-korekta, .rcp-eksport, .rcp-karta-formularz, .rcp-godziny-formularz, .rcp-lista-formularz) label :is(input, select) { font-weight: 400; }
+.rcp-widok { padding: 12px; }
+/* P27 (audyt 10.12): zakładki RCP (Dni, Grafik, …) jak w Zadaniach; na telefonie jeden przewijany rząd. Filtry stanu dni — 44 px (było 36). */
+.rcp-zakladki[hidden] { display: none; }
+.rcp-zakladki { overflow-x: auto; scrollbar-width: none; }
+.rcp-zakladki .zakladka-trybu { flex: none; white-space: nowrap; }
+.rcp .karta-chipy .chip { min-height: var(--dotyk); }   /* P-42: jak .zlecenia-widok — karta zaczyna się w tej samej linii co na innych ekranach */
+.rcp-pasek, .rcp-korekta, .rcp-eksport, .rcp-karta-formularz, .rcp-godziny-formularz, .rcp-godziny-biura-formularz { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin: 0 0 8px; }
+.rcp-pasek label, .rcp-korekta label, .rcp-eksport label, .rcp-karta-formularz label, .rcp-godziny-formularz label, .rcp-godziny-biura-formularz label, .rcp-lista-formularz label { display: grid; gap: 4px; font-size: 13px; font-weight: 700; color: var(--tekst-slaby); }
+:is(.rcp-pasek, .rcp-korekta, .rcp-eksport, .rcp-karta-formularz, .rcp-godziny-formularz, .rcp-godziny-biura-formularz, .rcp-lista-formularz) label :is(input, select) { font-weight: 400; }
 /* P-42/P-52: „Odśwież” obok pól ma wysokość pola (było 36 px przy polach 44 px). */
 .rcp-pasek > button.maly { min-height: var(--dotyk); }
 .rcp-szukaj { flex: 1 1 180px; }
@@ -780,6 +794,8 @@ button.tytul-historii:focus-visible { outline: 2px solid var(--akcent); outline-
 .filtry-zlecen label { display: grid; gap: 4px; font-size: 13px; font-weight: 700; color: var(--tekst-slaby); }
 .filtry-zlecen label.zaznacz { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 400; color: var(--tekst); min-height: 52px; }
 .filtry-zlecen select { min-width: 150px; }
+.okres-wg-dat { font-weight: 400; }
+#filtr-okres select:disabled { opacity: .55; }
 /* Telefon: filtry i sortowanie NA WIERZCHU w jednym poziomo przewijanym rzędzie (właściciel 2026-11-18) — lista startuje tuż pod
    nim; „N z M”, plakietka aktywnych i „Wyczyść” w wierszu pod spodem. Pola mają stałą szerokość, żeby dalsze było widać „wystające”. */
 @media (max-width: 600px) {
@@ -919,6 +935,7 @@ button.tytul-historii:focus-visible { outline: 2px solid var(--akcent); outline-
 /* D56: postęp zlecenia na żywo i próby jakościowe w Raportach. */
 .postep-zlecenia { margin-top: 4px; font-weight: 700; color: var(--niebieski); }
 .sekcja-prob { margin-top: 24px; }
+.raporty .sekcja-eksportu { flex: none; margin-top: 24px; }   /* P24: karta „Do Excela” pod raportami, nie rozciąga się jak lista */
 
 /* ------------------------------------------------------------ D71: kalendarz zleceń i „dla kogo” (2026-10-15) */
 /* Przegląd 2026-12-05 (właściciel: „nieczytelne oznaczenia, za ciasno, trudno przechodzić”): rząd nawigacji się zawija — na telefonie
@@ -1042,6 +1059,8 @@ dialog.okno .mies-tryb label.zaznacz input[type="radio"] { flex: 0 0 auto; }
 /* K-P11 (2026-12-07): telefon — lista części Administracji jeden pod drugim, po wyborze część z powrotem do listy (administracja.js).
    Na komputerze i u osób bez listy (sam zestaw „Urlopy”) zostają chipy. */
 #admin-wybor, .admin-powrot { display: none; }
+/* P15 (audyt 10.12): „‹ Administracja” nad Wskaźnikami, Wynikami, Raportami i RCP na telefonie (pokazuje panel.js). */
+@media (max-width: 820px) { .powrot-z-raportow:not([hidden]) { display: flex; flex: none; padding: 12px 12px 0; margin: 0; } }
 @media (max-width: 820px) {
   #administracja.z-lista #admin-chipy { display: none; }
   #administracja.z-lista.na-liscie #admin-wybor { display: grid; max-width: none; }
@@ -1245,7 +1264,10 @@ dialog .czysc-lista label.czysc-wiersz { display: flex; flex-direction: row; ali
 .naglowek #szukaj .szukaj-napis { font-size: 14px; }
 
 /* Instrukcja w Moje konto: odnosnik wyglada jak pozostale przyciski okna. */
-#konto-instrukcja { display: flex; align-items: center; justify-content: center; width: 100%; box-sizing: border-box; text-decoration: none; margin-top: 8px; }
+/* 2026-12-10: dół Administracji (HalaKonto.stopkaWiecej) — Kody QR aplikacji; Instrukcja i wersja tylko na telefonie (komputer ma je w menu). */
+#admin-stopka { max-width: 420px; }
+@media (min-width: 821px) { #admin-stopka :is(a.hala-konto-aplikacje, .hala-menu-wersja) { display: none; } }
+@media (max-width: 820px) { #administracja.z-lista:not(.na-liscie) #admin-stopka { display: none; } }   /* telefon: tylko pod listą części */
 
 /* ---------------------------------------------------------------- Awarie: zwarty pasek (właściciel 2026-11-18) */
 /* P-20 (2026-12-06): odstęp boczny 16 px i nagłówek 19 px jak w pozostałych sekcjach Pulpitu — nagłówki stoją w jednej linii. */
@@ -1309,10 +1331,33 @@ body.tryb-ekran .awarie #lista-awarii { max-height: 30vh; overflow-y: auto; }
 /* ---------------------------------------------------------------- okno zapisanego zlecenia i checklisty (2026-11-21)
    Jeden ekran na komputerze: dni, zmiany i działy to chipy (pola wyboru wyglądające jak przyciski), reszta w „Zaawansowane”.
    Na telefonie (≤ 600 px) przy nowym wzorcu ten sam formularz idzie krok po kroku (.kreator, data-krok) — stale.js. */
+/* P13 (audyt 10.12): „Następne 09:00 · nazwa” w jednym wierszu z wielokropkiem (pełna w title) — w dwóch wierszach „Próba jakościowa 1”
+   łamała się na cyfrze i „1” wisiało samo. Zasada z 30.11 zostaje: gdy obok liczby nie ma 11em, napis schodzi pod nią (flex-basis). */
+.kafelek .liczby > span.najblizsza { display: block; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; -webkit-line-clamp: none; line-clamp: none; }
+/* P14 (audyt 10.12): telefon — odbiór zadania cyklicznego: „Zwróć całą / Odbierz całą” nad zwiniętymi pozycjami (te z kolumny
+   przycisków chowamy, żeby nie było dwóch kompletów), w pozycji „Zrobiona przez …” nad jej przyciskami (kolejność w kolumnie). */
+.odbior-calej { display: none; }
+@media (max-width: 820px) {
+  .zlecenie.odbior-u-gory .odbior-calej { display: flex; gap: 8px; margin: 6px 0; }
+  .zlecenie.odbior-u-gory .odbior-calej > button { flex: 1 1 0; }
+  .zlecenie.odbior-u-gory > .akcje > :is([data-akcja="zamknij"], [data-akcja="zwroc"]) { display: none; }
+  .zlecenie.odbior-u-gory .pozycje-zlecenia li { display: flex; flex-direction: column; }
+  .zlecenie.odbior-u-gory .pozycje-zlecenia li > .poz-wiersz { display: contents; }
+  .zlecenie.odbior-u-gory .pozycje-zlecenia li .pozycja-otworz { order: 1; flex: none; }
+  .zlecenie.odbior-u-gory .pozycje-zlecenia li > .opis-pozycji { order: 2; }
+  .zlecenie.odbior-u-gory .pozycje-zlecenia li > .poz-dowody { order: 3; margin-bottom: 2px; }
+  .zlecenie.odbior-u-gory .pozycje-zlecenia li :is(.poz-przyciski, .poz-odebrana) { order: 4; align-self: flex-end; margin: 0 0 6px; }
+  .zlecenie.odbior-u-gory .pozycje-zlecenia li > .poz-zwrot { order: 5; }
+}
 .nowe-menu { position: relative; display: inline-block; }
 .nowe-menu-lista { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; display: grid; gap: 4px; min-width: 210px; padding: 8px;
                    background: var(--karta); border: 1px solid var(--ramka-mocna); border-radius: var(--promien); box-shadow: var(--cien-mocny); }
-.nowe-menu-lista button { justify-content: flex-start; text-align: left; }
+/* Pozycja „+ Nowe”: nazwa, pod nią krótka podpowiedź (selektor z .nowe-menu i [data-nowe] — mocniejszy od wspólnego stylu przycisków). */
+.nowe-menu .nowe-menu-lista > button[data-nowe] { display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
+                          gap: 2px; text-align: left; font-weight: 700; white-space: normal; height: auto; padding-top: 8px; padding-bottom: 8px; }
+.nowe-menu .nowe-menu-lista > button[data-nowe][hidden] { display: none; }
+.nowe-menu-lista button small { display: block; font-size: 13px; font-weight: 400; color: var(--tekst-slaby); }
+.nowe-menu-lista { min-width: 260px; }
 .zapisane-wiecej { margin-bottom: 8px; }
 .zapisane-wiecej summary { cursor: pointer; font-weight: 700; min-height: var(--dotyk); display: flex; align-items: center; gap: 8px; list-style: none; }
 .zapisane-narzedzia { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -1352,6 +1397,22 @@ dialog.okno .sobota-lista { grid-template-columns: 1fr; }
 .rcp-brak p { margin: 4px 0 0; }
 .rcp-pula-formularz .akcje { display: flex; gap: 8px; align-items: flex-end; }
 .rcp-pula-formularz input[name=dni] { width: 5em; }
+/* RCP → „Dziś” (właściciel 2026-12-10): grupy W pracy / Brakuje / Wyszli obok siebie na komputerze, jedna pod drugą na telefonie. */
+.rcp-dzis { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin: 0 0 12px; }
+.rcp-dzis-grupa { border: 1px solid var(--ramka); border-radius: 10px; padding: 8px 12px; background: var(--karta); }
+.rcp-dzis-grupa h3 { margin: 0 0 6px; font-size: 15px; }
+.rcp-dzis-grupa.alarm { border-left: 4px solid var(--czerwony); }
+.rcp-dzis-osoby { list-style: none; margin: 0; padding: 0; }
+.rcp-dzis-osoby li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--ramka); }
+.rcp-dzis-osoby li:last-child { border-bottom: 0; }
+.rcp-dzis-osoby .slaby, .rcp-bez-zmian { font-size: 13px; }
+.rcp-pasek a.przycisk { display: inline-flex; align-items: center; text-decoration: none; }
+/* RCP → Dziś, tryb czytnika (2026-12-10): potwierdzenie odbicia z czytnika — duże, widoczne z odległości, jak na terminalu. */
+.rcp-czytnik-wynik { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; margin: 0 0 12px; padding: 12px 16px; border-radius: 10px;
+  border: 1px solid var(--ramka); border-left: 6px solid var(--ramka-mocna); background: var(--karta); font-size: 20px; }
+.rcp-czytnik-wynik.ok { border-left-color: var(--zielony); }
+.rcp-czytnik-wynik.blad { border-left-color: var(--czerwony); }
+.rcp-czytnik-wynik .slaby { font-size: 15px; }
 
 /* „Pilne od zespołu” (2026-11-25): blok nad kartami obchodów; ramka w kolorze ostrzeżenia, wpis = tytuł pozycji, kto i kiedy, notatka, miniatury. */
 /* :not(:where(.gk-kafelek)) — kafelek liczb z klasą stanu .pilne to sama czerwona liczba (właściciel 2026-12-07), ta ramka go nie dotyczy.
@@ -1486,3 +1547,55 @@ body.tryb-ekran :is(.awaria.zwarta .licznik-przestoju) { font-size: 22px; }
 .rcp-segmenty > button[aria-pressed="true"] { background: var(--granat); color: var(--na-marce); }
 .rcp-segmenty > button.poza-planem:not([aria-pressed="true"]) { color: var(--tekst-slaby); font-weight: 400; }
 .rcp-segmenty > button:focus-visible { outline: 3px solid var(--akcent); outline-offset: -3px; }
+/* ---------------------------------------------------------------- Wyniki — jedna sekcja z dawnymi Wskaźnikami (właściciel 2026-12-10)
+   Jeden okres na górze, filtr Dział/Osoba, skróty do części (przyklejone przy przewijaniu), po jednym bloku na temat. Kafelki — reguły
+   K-P10 wyżej (#wyniki-tresc .gk-kafelki); tu tylko układ części, tabele działów i osób, koło wad i lista przestoju. */
+.sekcja-wynikow .wyniki-okresy { margin-bottom: 8px; }
+.sekcja-wynikow .wyniki-filtry-panel { margin-bottom: 4px; }
+.wyniki-kotwice { position: sticky; top: 0; z-index: 3; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none;
+  margin: 0 0 4px; padding: 6px 0; background: var(--karta); border-bottom: 1px solid var(--ramka); }
+.wyniki-kotwice > button { flex: none; }
+.wyniki-kotwice > button[hidden] { display: none; }
+#wyniki-tresc section.wyniki-czesc { flex: none; overflow: visible; background: none; border: 0; box-shadow: none; padding: 0; margin: 0 0 20px; scroll-margin-top: 64px; }
+.wyniki-naglowek { margin: 0 0 10px; padding-top: 12px; font-size: 17px; }
+.wyniki-naglowek .slaby { font-size: 14px; font-weight: 400; }
+#wyniki-tresc section.wykres-karta { flex: none; overflow: visible; }
+#wyniki-tresc .wykres-karta h4 { margin: 0 0 8px; font-size: 14px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+/* Jakość: dwa kafelki obok koła wad (telefon — kafelki w rzędzie po dwa, koło pod spodem). */
+.wyniki-uklad-jakosc { display: grid; grid-template-columns: minmax(200px, 1fr) minmax(0, 2fr); gap: 12px; align-items: start; }
+#wyniki-tresc .gk-kafelki.wyniki-kafle-boczne { grid-template-columns: minmax(0, 1fr); margin-bottom: 0; }
+@media (max-width: 820px) {
+  .wyniki-uklad-jakosc { grid-template-columns: minmax(0, 1fr); }
+  #wyniki-tresc .gk-kafelki.wyniki-kafle-boczne { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* Awarie: sześć kafelków w jednym rzędzie na szerokim ekranie (pięć zostawiało jeden sam w drugim rzędzie). */
+@media (min-width: 1200px) { #wyniki-tresc .gk-kafelki.wyniki-kafle-awarii { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+#wyniki-tresc .wyniki-przestoj { margin-top: 12px; }
+.wyniki-inne { margin-top: 8px; }
+.wyniki-inne > summary { cursor: pointer; min-height: var(--dotyk); display: flex; align-items: center; }
+.wyniki-inne ul { list-style: none; margin: 4px 0 0; padding: 0; }
+.wyniki-inne li { display: flex; gap: 8px; align-items: baseline; padding: 4px 0; border-bottom: 1px solid var(--ramka); }
+.wyniki-inne li > span:first-child { flex: 1; }
+/* Działy i osoby: ta sama tabela (kolumny w kolejności kafelków). Na telefonie — karty z .tabela-osob niżej (data-et, zera schowane). */
+/* Tabela działów nie ma kolumny „Dział” — druga kolumna to już liczba (.tabela-osob wyrównuje dwie pierwsze do lewej). */
+.tabela-wynikow.bez-dzialu th:nth-child(2), .tabela-wynikow.bez-dzialu td:nth-child(2) { text-align: right; }
+.tabela-wynikow td.termin { text-align: right; font-weight: 700; }
+.tabela-wynikow td.termin .wyniki-pasek { display: inline-block; width: 56px; height: 8px; margin-left: 8px; vertical-align: middle; }
+.tabela-wynikow td.zero { color: var(--tekst-slaby); }
+.tabela-wynikow tr.wybrana td { background: var(--info-tlo); }
+/* 10.12: kolumny „Średnio dziennie” i „Urlop” — długie nagłówki w dwóch wierszach, żeby tabela mieściła się na 1366 px bez przewijania w bok. */
+.tabela-wynikow th { white-space: normal; vertical-align: bottom; line-height: 1.25; }
+@media (max-width: 820px) {
+  /* Telefon: okresy w jednym poziomo przewijanym rzędzie (CLAUDE.md §4: filtry zawsze widoczne, jeden rząd). */
+  .sekcja-wynikow .wyniki-okresy { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .sekcja-wynikow .wyniki-okresy > .chip { flex: none; }
+  .wyniki-czesc .tabela-przewijana { overflow: visible; }
+  .tabela-wynikow td.termin .wyniki-pasek { display: none; }
+  .wyniki-kotwice { margin-left: -12px; margin-right: -12px; padding-left: 12px; padding-right: 12px; }
+}
+/* P25: awarie w raporcie zmiany — lista „maszyna · czas”, numer szarym dopiskiem (było: kody jednym ciągiem). */
+.raport-awarie { list-style: none; margin: 0; padding: 0; }
+.raport-awarie li { padding: 2px 0; }
+/* Decyzja 4 (2026-12-10): „Pobierz” (Excel, PDF, Word — wspólny moduł gk-pliki.js) w nagłówku Raportów zmian, po prawej. */
+.naglowek-raportow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.naglowek-raportow h2 { margin-right: auto; }

@@ -163,7 +163,7 @@
     const wiele = Object.keys(sl.linie || {}).length > 1;
     const proste = (rodzaj, podpis) => pozycje(sl, { linie: [], rodzaje: [rodzaj] })
       .map(p => ({ klucz: `${rodzaj}/${p.kod}`, nazwa: p.nazwa, podpis: podpis(p), etykiety: [p] }));
-    const apl = { kod: 'aplikacje', nazwa: 'Aplikacje na telefon', gdzie: 'Karta A4: kod 55 mm i jak wejść. Też: Moje konto → Kody QR aplikacji',
+    const apl = { kod: 'aplikacje', nazwa: 'Aplikacje na telefon', gdzie: 'Karta A4: kod 55 mm i jak wejść. Też: Administracja / Więcej → Kody QR aplikacji',
       blad: bladAplikacji || '', wczytuje: !bladAplikacji && (aplikacje === null || aplikacje === undefined),
       elementy: (aplikacje || []).map(a => ({ klucz: `aplikacje/${a.kod}`, nazwa: a.nazwa, aplikacja: a.adres ? a.kod : null,
         podpis: a.adres ? [a.staly ? '' : 'adres tymczasowy', a.opis].filter(Boolean).join(' · ') || a.adres
@@ -172,7 +172,7 @@
       apl,
       { kod: 'maszyny', nazwa: 'Maszyny i urządzenia', gdzie: 'Też: Administracja → Maszyny i urządzenia',
         elementy: proste('maszyny', p => [p.kod, wiele ? p.liniaNazwa : ''].filter(Boolean).join(' · ')) },
-      { kod: 'punkty', nazwa: 'Punkty skanu w zleceniach i obchodach', gdzie: 'Naklejki maszyn, które trzeba zeskanować. Też: Zlecenia → Zapisane',
+      { kod: 'punkty', nazwa: 'Punkty skanu w zadaniach i obchodach', gdzie: 'Naklejki maszyn, które trzeba zeskanować. Też: Zadania → Zapisane',
         elementy: punktySkanu(sl).map(p => ({ klucz: p.klucz, nazwa: p.zrodlo === 'ur' ? `Utrzymanie Ruchu: ${p.nazwa}` : p.nazwa,
           podpis: `${p.etykiety.map(e => e.kod).join(', ')}${p.aktywny ? '' : ' · wstrzymane'}`, etykiety: p.etykiety })) },
       { kod: 'linie', nazwa: 'Linie', gdzie: '', elementy: wiele ? proste('linie', p => p.kod) : [] },

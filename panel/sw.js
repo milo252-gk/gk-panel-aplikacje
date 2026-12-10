@@ -11,7 +11,7 @@
    TA LISTA MUSI WYMIENIAĆ KAŻDY PLIK Z web/ (pilnuje tego test). Pominięty plik
    działa przy sieci, a bez niej Panel nie wstaje wcale.                        */
 
-const WERSJA = 'panel-28d300dc3cfe';
+const WERSJA = 'panel-462f272a54f2';
 
 // Powiadomienia przy zamkniętym Panelu (2026-10-02): kierownik, który zlecił, dowiaduje się, że zlecenie jest po
 // terminie (wspólna część z Liderem, UR i KJ — D28). Panel nie ma własnej obsługi dotknięcia: robi to wspólny plik
@@ -25,10 +25,12 @@ importScripts('../wspolne/hala-sync-sw.js');
 importScripts('../wspolne/hala-siec-sw.js');
 
 const ZASOBY = [
-  './', './index.html', './panel.css', './panel.js', './widok.js', './administracja.js', './checklisty.js', './etykiety.js', './kody.js', './role.js', './czyszczenie.js', './wskazniki.js', './wyniki-widok.js', './wykresy.js', './stale.js', './kalendarz.js', './zgloszenia.js', './urlopy.js', './pilne.js', './proby.js', './instrukcja.html', './terminal.html', './terminal.js', './rcp.js',
+  './', './index.html', './panel.css', './panel.js', './widok.js', './administracja.js', './checklisty.js', './etykiety.js', './kody.js', './role.js', './czyszczenie.js', './wskazniki.js', './wyniki-widok.js', './pliki-panelu.js', './wykresy.js', './stale.js', './kalendarz.js', './zgloszenia.js', './urlopy.js', './pilne.js', './proby.js', './instrukcja.html', './terminal.html', './terminal.js', './rcp.js',
   './manifest.webmanifest', './ikona.svg', './ikona-192.png', './ikona-512.png', './ikona-maskable-512.png', './apple-touch-icon.png',
-  '../wspolne/hala.js', '../wspolne/motyw.js', '../wspolne/aktualizacja.js', '../wspolne/konto.js', '../wspolne/eksport.js', '../wspolne/miary.js', '../wspolne/wyniki.js', '../wspolne/zespol.js', '../wspolne/gk-dzwieki.js', '../wspolne/gk-ikony.js', '../wspolne/reakcje.js', '../wspolne/okna-x.js', '../wspolne/naglowek.js', '../wspolne/urlopy.js', '../wspolne/dzialania.js', '../wspolne/zlecenia.js', '../wspolne/hala-push-sw.js', '../wspolne/hala-sync-sw.js', '../wspolne/hala-siec-sw.js', '../wspolne/kolejka-ui.js', '../wspolne/palec.js', '../wspolne/skaner-zxing.js', '../wspolne/hala.css', '../wspolne/logo-gkf.png',
+  '../wspolne/hala.js', '../wspolne/gk-motywy.js', '../wspolne/motyw.js', '../wspolne/aktualizacja.js', '../wspolne/konto.js', '../wspolne/eksport.js', '../wspolne/miary.js', '../wspolne/wyniki.js', '../wspolne/zespol.js', '../wspolne/gk-dzwieki.js', '../wspolne/gk-ikony.js', '../wspolne/reakcje.js', '../wspolne/okna-x.js', '../wspolne/naglowek.js', '../wspolne/urlopy.js', '../wspolne/dzialania.js', '../wspolne/zlecenia.js', '../wspolne/hala-push-sw.js', '../wspolne/hala-sync-sw.js', '../wspolne/hala-siec-sw.js', '../wspolne/kolejka-ui.js', '../wspolne/palec.js', '../wspolne/skaner-zxing.js', '../wspolne/hala.css', '../wspolne/gk-motywy.css', '../wspolne/logo-gkf.png', '../wspolne/logo-strefa.svg',
+  '../wspolne/logo-grzeskowiak-sp.svg', '../wspolne/logo-grzeskowiak-gk.svg',
   '../wspolne/skaner.js',
+  '../wspolne/gk-pliki.js',
 ];
 
 /* Plik po pliku (allSettled), nie addAll: jedno mrugnięcie wifi przy addAll

@@ -251,6 +251,9 @@
       // Rodzaj dźwięku z powiadomienia (widok.js): nowa awaria / zatrzymanie — alarm, przekazanie — „ding-dong”.
       const alarm = lista.filter(x => x.dzwiek !== 'pilne');
       if (alarm.length) UR.brzeczyk.awaria(alarm.some(x => x.pilna && !x.dzwiek)); else UR.brzeczyk.pilne();
+      // 2026-12-10: każde powiadomienie także na liście okna dzwonka (3 dni) — mechanik zobaczy, co przyszło, gdy telefon był w kieszeni.
+      for (const x of lista) global.HalaKonto.dodajPowiadomienie(hala, { klucz: `ur|${x.obiekt || ''}|${x.tytul}`, rodzaj: 'awaria', tytul: x.tytul,
+        tresc: x.tresc, adres: W.adresPowiadomienia(x), pilne: !!x.pilna });
       if (lista.length === 1) { UR.powiadomienia.pokaz(lista[0]); UR.komunikat(lista[0].tytul, pilna ? 'alarm' : 'uwaga'); }
       else {
         UR.powiadomienia.pokaz({ tytul: `Nowe awarie: ${lista.length}`, tresc: lista.map(x => x.tytul).join(' · '), pilna, obiekt: '' });
@@ -308,8 +311,11 @@
               <span class="czeka-dalej" aria-hidden="true">${UR.ik('szewron-prawo', 16)}</span></a>`).join('')}
             ${cz.reszta.map(r => `<a class="czeka-reszta" href="${esc(r.adres)}">Jeszcze ${r.ile} — ${esc(r.nazwa)}${UR.ik('szewron-prawo', 16)}</a>`).join('')}</div>
         </section>`;
-      el.innerHTML = `<h1>Pulpit</h1>` + (p.spokoj ? `<p class="spokoj pusto ok">${UR.ik('haczyk', 18)}Wszystko w porządku — nic nie czeka</p>`
-        : `<div class="gk-kafelki hala-kafelki pulpit-kafelki">${p.kafelki.map(x => `<div class="gk-kafelek${x.klasa ? ' ' + esc(x.klasa) : ''}" data-kafel="${esc(x.kod)}" title="${esc(global.HalaMiary.title(x.info))}"><a class="gk-kafelek-cel" href="${esc(x.adres)}"><span class="etykieta">${esc(x.etykieta)}</span><b>${x.liczba}</b></a>${global.HalaMiary.przycisk(x.info)}</div>`).join('')}</div>${czeka}`);
+      // Decyzja właściciela 10.12: kafelek „Moje zadania w terminie” (wyniki.js → kafelekMoich) — zawsze, także gdy nic nie czeka; dotknięcie
+      // otwiera Moje wyniki. Po pobraniu z serwera przerysowuje Pulpit, tylko gdy nadal jest na ekranie.
+      const moje = global.HalaWyniki ? global.HalaWyniki.kafelekMoich(hala, { adres: '#wyniki', powtorz: () => { if (UR.biezacy && UR.biezacy.nazwa === 'pulpit') pokazEkran(); } }) : '';
+      el.innerHTML = `<h1>Pulpit</h1>` + (p.spokoj ? `<p class="spokoj pusto ok">${UR.ik('haczyk', 18)}Wszystko w porządku — nic nie czeka</p>${moje ? `<div class="gk-kafelki hala-kafelki pulpit-kafelki">${moje}</div>` : ''}`
+        : `<div class="gk-kafelki hala-kafelki pulpit-kafelki">${p.kafelki.map(x => `<div class="gk-kafelek${x.klasa ? ' ' + esc(x.klasa) : ''}" data-kafel="${esc(x.kod)}" title="${esc(global.HalaMiary.title(x.info))}"><a class="gk-kafelek-cel" href="${esc(x.adres)}"><span class="etykieta">${esc(x.etykieta)}</span><b>${x.liczba}</b></a>${global.HalaMiary.przycisk(x.info)}</div>`).join('')}${moje}</div>${czeka}`);
       global.HalaMiary.podlacz(el);
     },
   });
@@ -458,18 +464,12 @@
     pokazSesje();
   }
   $('menu-wyloguj').addEventListener('click', wyloguj);   // stopka menu na komputerze, jak w GK Trasy
-  /* „Moje konto” (ikona osoby w nagłówku, STYL-GK §3): wspólne okno z ../wspolne/konto.js — imię i nazwisko, Wygląd, Zmień hasło,
-     dane w tym urządzeniu, wersja, Wyloguj. Wcześniej goły „Wyloguj” w nagłówku, a Motyw pod „Więcej”. */
-  /* D64: powiadomienia i „Sprawdź dźwięk” w Moim koncie — to samo miejsce co w Panelu i Liderze (wcześniej „Więcej”). */
-  $('konto').addEventListener('click', () => global.HalaKonto.mojeKonto(hala, {
-    aplikacja: 'ur', komunikat: (t, r) => UR.komunikat(t, r), wyloguj, odrzucone: () => UR.idz('odrzucone'), instrukcja: 'instrukcja.html',
-    dodatki: el => {
-      // „Sprawdź dźwięki” jest teraz we wspólnej sekcji Powiadomienia (konto.js) — ten sam przycisk w każdej aplikacji.
-      el.innerHTML = '<div data-powiadomienia></div>';
-      global.HalaKonto.powiadomienia(el.querySelector('[data-powiadomienia]'), hala, {
-        opis: 'Awarie (dzwonek alarmowy) i zlecenia od kierownika — dźwięk i wibracja także przy aplikacji w tle.', lokalne: true,
-        komunikat: (t, r) => UR.komunikat(t, r) });
-    } }));
+  /* „Konto i personalizacja” (ikona osoby z podpisem „Konto”, decyzja właściciela 2026-12-10): wspólne okno z ../wspolne/konto.js —
+     imię i nazwisko, Wygląd, Zmień hasło, Wyloguj. Powiadomienia i „Sprawdź dźwięki” — okno dzwonka (HalaNaglowek.zamontuj → powiadomienia),
+     „Czeka na wysłanie” — żółty pasek pod nagłówkiem, Kody QR, Instrukcja i wersja — dół „Więcej” (komputer: Instrukcja i wersja w menu). */
+  $('konto').addEventListener('click', () => global.HalaKonto.mojeKonto(hala, { aplikacja: 'ur', komunikat: (t, r) => UR.komunikat(t, r), wyloguj }));
+  global.HalaKonto.pasekCzeka(hala, { komunikat: (t, r) => UR.komunikat(t, r), odrzucone: () => UR.idz('odrzucone') });
+  global.HalaKonto.stopkaMenu(hala, { aplikacja: 'ur', instrukcja: 'instrukcja.html' });
 
   function pokazSesje() {
     const z = hala.zalogowany();
@@ -548,7 +548,9 @@
           <a class="przycisk" href="#wyniki">Moje wyniki</a>
           <a class="przycisk" href="#odrzucone">Nie wysłane${kolejka.odrzucone ? ` (${kolejka.odrzucone})` : ''}</a>
         </nav>
-        <p class="slaby">Powiadomienia, dźwięki, wersja i wylogowanie — w Moim koncie (ikona osoby u góry).</p>`;
+        <div data-stopka></div>`;
+      // 2026-12-10: Kody QR aplikacji, Instrukcja i wersja (dawniej w koncie) — na dole „Więcej”.
+      global.HalaKonto.stopkaWiecej(el.querySelector('[data-stopka]'), hala, { aplikacja: 'ur', instrukcja: 'instrukcja.html', kody: true });
       for (const a of el.querySelectorAll('.menu .przycisk')) a.insertAdjacentHTML('afterbegin', UR.ik(IKONY_WIECEJ[(a.getAttribute('href') || '').split('#')[1]] || 'wiecej', 20));
     },
   });
@@ -615,7 +617,7 @@
       const k = UR.kontekst();
       const przeglady = W.listaPrzegladow(Object.assign({ przeglady: hala.obiekty('przeglad'), filtr: 'wszystkie' }, k));
       return [
-        ...global.HalaZlecenia.wierszeDla(hala, { dzial: 'ur' }).map(z => ({ grupa: 'Zlecenia', tytul: `${z.numer} · ${z.tytul}`,
+        ...global.HalaZlecenia.wierszeDla(hala, { dzial: 'ur' }).map(z => ({ grupa: 'Zadania', tytul: `${z.numer} · ${z.tytul}`,
           opis: [z.maszyna, z.dlaKogo, z.zlecil].filter(Boolean).join(' · '), znacznik: z.etykieta, szukaj: z.opis,
           otworz: () => { UR.idz('zlecenia'); global.HalaNaglowek.zaznacz(z.id); } })),
         ...W.listaAwarii(Object.assign({ awarie: hala.obiekty('awaria') }, k)).map(a => ({ grupa: 'Awarie', tytul: `${a.numer} · ${a.maszynaNazwa}`,
@@ -623,7 +625,10 @@
         ...Object.values(przeglady).flat().map(p => ({ grupa: 'Przeglądy', tytul: `${p.numer} · ${p.maszynaNazwa}`,
           opis: [p.kartaNazwa, p.mechanikNazwa].filter(Boolean).join(' · '), znacznik: p.etykieta, otworz: () => UR.idz('przeglady') })),
       ];
-    } });
+    },
+    // 2026-12-10: dzwonek „Powiadomienia” — lista i ustawienia (dawniej w oknie konta).
+    powiadomienia: { opis: 'Awarie (dzwonek alarmowy) i zadania od kierownika — dźwięk i wibracja także przy aplikacji w tle.', lokalne: true,
+                     komunikat: (t, r) => UR.komunikat(t, r), idz: w => UR.idz(String(w.adres || 'zlecenia').replace(/^#/, '')) } });
     setTimeout(rysujPasek, LASKA_MS + 500);
     // Liczniki przestoju co sekundę (tylko liczby), pełne przerysowanie co minutę (opóźnienia przeglądów).
     setInterval(() => {

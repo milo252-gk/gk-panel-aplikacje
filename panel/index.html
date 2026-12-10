@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#4E4E4E">
 <!-- Motyw przed arkuszami — inaczej wybrany ciemny motyw mignie bielą przy każdym otwarciu. -->
-<script src="../wspolne/motyw.js"></script>
+<script src="../wspolne/gk-motywy.js"></script>
+<script src="../wspolne/motyw.js" data-personalizacja="panel"></script>
 <title>Panel Zarządczy GK</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="ikona.svg" type="image/svg+xml">
@@ -19,6 +20,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="stylesheet" href="../wspolne/hala.css">
 <link rel="stylesheet" href="panel.css">
+<!-- Motywy firmowe (wspólne z Panelem SP) — PO arkuszach aplikacji, żeby barwy motywu wygrywały. -->
+<link rel="stylesheet" href="../wspolne/gk-motywy.css">
 </head>
 <body>
 <button id="pasek" class="hala-polaczenie ok" type="button" aria-live="polite"></button>
@@ -53,11 +56,11 @@
       <div class="hala-menu-rola" id="menu-rola"></div>
       <div class="hala-menu-kto" id="menu-aplikacja">Panel Zarządczy GK</div>
     </div>
-    <button type="button" role="tab" data-widok="na-zywo" aria-selected="true"><span class="ikona" data-ikona="pulpit" aria-hidden="true"></span><span>Pulpit</span><span id="plakietka-zlecen" class="plakietka" hidden title="Zlecenia do odbioru"></span></button>
-    <button type="button" role="tab" data-widok="zlecenia" aria-selected="false"><span class="ikona" data-ikona="zlecenia" aria-hidden="true"></span><span>Zlecenia</span></button>
-    <button type="button" role="tab" data-widok="wskazniki" class="w-wiecej" aria-selected="false"><span class="ikona" data-ikona="wskazniki" aria-hidden="true"></span><span>Wskaźniki</span></button>
-    <!-- Wyniki (D98): kierownik zakładu, Menedżer i kierownik działu (swój dział) — panel.js: pokazAnalityke. -->
-    <button type="button" role="tab" data-widok="wyniki" class="w-wiecej" aria-selected="false" hidden><span class="ikona" data-ikona="trend" aria-hidden="true"></span><span>Wyniki</span></button>
+    <button type="button" role="tab" data-widok="na-zywo" aria-selected="true"><span class="ikona" data-ikona="pulpit" aria-hidden="true"></span><span>Pulpit</span><span id="plakietka-zlecen" class="plakietka" hidden title="Zadania do odbioru"></span></button>
+    <button type="button" role="tab" data-widok="zlecenia" aria-selected="false"><span class="ikona" data-ikona="zlecenia" aria-hidden="true"></span><span>Zadania</span></button>
+    <!-- Wyniki (D98; właściciel 2026-12-10: jedna sekcja z dawnymi Wskaźnikami): kierownik zakładu, Menedżer, Prezes i kierownik działu
+         (swój dział, bez Jakości i Awarii) — panel.js: pokazAnalityke. -->
+    <button type="button" role="tab" data-widok="wyniki" class="w-wiecej" aria-selected="false" hidden><span class="ikona" data-ikona="wskazniki" aria-hidden="true"></span><span>Wyniki</span></button>
     <button type="button" role="tab" data-widok="raporty" class="w-wiecej" aria-selected="false"><span class="ikona" data-ikona="raporty" aria-hidden="true"></span><span>Raporty</span></button>
     <!-- RCP (2026-11-19): tylko kierownik zakładu i admin (panel.js: pokazAnalityke); jak Wskaźniki i Raporty — `.w-wiecej`, na telefonie schowane
          (zatwierdzanie godzin robi się przy komputerze; terminal na hali to osobna strona terminal.html). -->
@@ -73,21 +76,37 @@
   <header class="naglowek">
     <div class="zmiana" id="zmiana"></div>
     <div class="zegar" id="zegar">--:--</div>
-    <div class="kto"><button id="szukaj" class="maly" type="button" aria-label="Szukaj" title="Szukaj: zlecenie (ZL-…), osoba, maszyna, linia, dział (klawisz /)"><span class="ik" data-ikona="szukaj" data-rozmiar="18"></span><span class="szukaj-napis">Szukaj</span></button><button id="dzwiek" class="maly" type="button" aria-pressed="false"><span class="ik" data-ikona="alerty" data-rozmiar="18"></span></button><button id="konto" class="maly hala-konto-przycisk" type="button" aria-label="Moje konto" title="Moje konto"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="currentColor"/><path d="M4 20c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5" fill="currentColor"/></svg></button></div>
+    <div class="kto"><button id="szukaj" class="maly" type="button" aria-label="Szukaj" title="Szukaj: zadanie (ZL-…), osoba, maszyna, linia, dział (klawisz /)"><span class="ik" data-ikona="szukaj" data-rozmiar="18"></span><span class="szukaj-napis">Szukaj</span></button><button id="dzwiek" class="maly" type="button" aria-pressed="false"><span class="ik" data-ikona="alerty" data-rozmiar="18"></span></button><button id="konto" class="maly hala-konto-przycisk" type="button" aria-label="Konto i personalizacja" title="Konto i personalizacja"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="currentColor"/><path d="M4 20c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5" fill="currentColor"/></svg><span class="nag-podpis">Konto</span></button></div>
   </header>
+
+  <!-- P15 (audyt 10.12): telefon — Wskaźniki, Wyniki, Raporty i RCP otwiera się z listy Administracji, a nie miały do niej powrotu
+       (podekrany Administracji mają „‹ Administracja”). Ten sam przycisk nad tymi ekranami; pokazuje panel.js, tylko na telefonie (CSS). -->
+  <div class="admin-powrot powrot-z-raportow" id="powrot-z-raportow" hidden><button type="button" class="maly" id="powrot-z-raportow-przycisk"><span class="ik" data-ikona="szewron-lewo" data-rozmiar="18"></span>Administracja</button></div>
 
   <div id="na-zywo" class="na-zywo">
     <div class="pulpit-gora">
       <div id="kafelki-liczb" class="gk-kafelki hala-kafelki kafelki-liczb" aria-label="Najważniejsze liczby"></div>
       <!-- Właściciel 2026-11-23: filtry sekcji „Aktualna zmiana” w wolnym miejscu rzędu liczb (jeden zwarty rząd; telefon — jeden przewijany). -->
       <form class="filtry-biezace" id="filtry-biezace" autocomplete="off">
+        <!-- P30 (audyt 10.12, decyzja właściciela): pola w jednym bloku — na telefonie jeden poziomo przewijany rząd jak w Zadaniach
+             („+ Nowe” pod nim na całą szerokość); na komputerze blok nie istnieje dla układu (display: contents). -->
+        <div class="filtry-biezace-pola">
         <label>Dział<select name="dzial"><option value="">wszystkie</option></select></label>
         <label>Osoba<select name="osoba"><option value="">wszyscy</option></select></label>
         <label class="zaznacz"><input type="checkbox" name="spoznione"> <span class="ik" data-ikona="zegar" data-rozmiar="16"></span>tylko spóźnione</label>
         <button type="button" id="biezace-czysc" class="maly" hidden>Wyczyść filtry</button>
+        </div>
         <!-- Właściciel 2026-11-10: to samo okno co „+ Nowe zlecenie” w Zleceniach i pod tym samym warunkiem (kierownik zakładu, admin).
              Przegląd graficzny 2026-12-06 (P-19): przycisk stoi W formularzu filtrów — zawsze w rzędzie filtrów po prawej (type="button", nie wysyła formularza). -->
-        <button type="button" id="pulpit-nowe-zlecenie" class="glowny" hidden>+ Nowe zlecenie</button>
+        <span class="nowe-menu" id="pulpit-nowe-menu" hidden>
+          <button type="button" id="pulpit-nowe-zlecenie" class="glowny" aria-expanded="false" aria-haspopup="true" aria-controls="pulpit-nowe-lista">+ Nowe</button>
+          <span class="nowe-menu-lista" id="pulpit-nowe-lista" hidden>
+            <button type="button" data-nowe="zadanie" hidden>Zadanie<small>jednorazowe, z terminem</small></button>
+            <button type="button" data-nowe="cykliczne" hidden>Zadanie cykliczne<small>lista pozycji do odhaczenia na zmianie</small></button>
+            <button type="button" data-nowe="powtarzajace" hidden>Zadanie powtarzające się<small>serwer zleca je sam w wybrane dni</small></button>
+            <button type="button" data-nowe="zapisane" hidden>Zadanie zapisane<small>zlecasz je sam, „Zleć teraz”</small></button>
+          </span>
+        </span>
       </form>
     </div>
     <!-- Właściciel 2026-11-26: „Czeka na Ciebie” — zgłoszenia (i inne wiersze z Zleceń → Do odbioru), przy których TA osoba ma przyciski decyzji:
@@ -117,7 +136,7 @@
       <!-- Właściciel 2026-11-25: pojedyncze zlecenia (bez checklist) zlecone na bieżącą zmianę albo zaplanowane / z terminem na dziś — W.zleceniaNaZmiane,
            panel.js: rysujZleceniaZmiany. Wiersze jak na ekranie Zlecenia; blok chowa się, gdy nic nie ma; konto „ekran” go nie ma. -->
       <div class="zlecenia-zmiany" id="pulpit-zlecenia-zmiany" hidden>
-        <h3 id="t-zlecenia-zmiany"><span id="t-zlecenia-zmiany-nazwa">Zlecenia na tę zmianę</span> <span id="licznik-zlecen-zmiany" class="licznik"></span><button type="button" class="maly przelacz-sekcje" data-przelacz="zlecenia" aria-expanded="true" aria-controls="lista-zlecen-zmiany">Ukryj</button></h3>
+        <h3 id="t-zlecenia-zmiany"><span id="t-zlecenia-zmiany-nazwa">Zadania na tę zmianę</span> <span id="licznik-zlecen-zmiany" class="licznik"></span><button type="button" class="maly przelacz-sekcje" data-przelacz="zlecenia" aria-expanded="true" aria-controls="lista-zlecen-zmiany">Ukryj</button></h3>
         <div id="lista-zlecen-zmiany" class="lista-zmiany" data-tresc-sekcji></div>
       </div>
     </section>
@@ -130,32 +149,35 @@
 
   <div id="zlecenia" class="zlecenia-widok" hidden>
     <section aria-labelledby="t-zlecenia">
-      <h2 id="t-zlecenia">Zlecenia dla działów
-        <span class="licznik"><button type="button" id="nowe-zlecenie" class="glowny" hidden>+ Nowe zlecenie</button>
-          <span class="nowe-menu" id="nowe-menu" hidden>
-            <button type="button" id="nowe-stale" class="glowny" aria-expanded="false">+ Nowe</button>
+      <h2 id="t-zlecenia">Zadania dla działów
+        <!-- 2026-12-10 (słownik „Zadania”): jeden przycisk „+ Nowe” we wszystkich zakładkach i na Pulpicie — cztery wybory, widać tylko
+             te, na które osoba ma prawo (W.wyboryNowego). Stare id zostają na pozycjach menu (testy, uprawnienia). -->
+        <span class="licznik"><span class="nowe-menu" id="nowe-menu" hidden>
+            <button type="button" id="nowe-stale" class="glowny" aria-expanded="false" aria-haspopup="true" aria-controls="nowe-menu-lista">+ Nowe</button>
             <span class="nowe-menu-lista" id="nowe-menu-lista" hidden>
-              <button type="button" id="nowa-checklista-zlecen">Checklista</button>
-              <button type="button" id="nowe-zapisane-zlecenie">Zlecenie zapisane</button>
+              <button type="button" id="nowe-zlecenie" data-nowe="zadanie" hidden>Zadanie<small>jednorazowe, z terminem</small></button>
+              <button type="button" id="nowa-checklista-zlecen" data-nowe="cykliczne" hidden>Zadanie cykliczne<small>lista pozycji do odhaczenia na zmianie</small></button>
+              <button type="button" id="nowe-powtarzajace" data-nowe="powtarzajace" hidden>Zadanie powtarzające się<small>serwer zleca je sam w wybrane dni</small></button>
+              <button type="button" id="nowe-zapisane-zlecenie" data-nowe="zapisane" hidden>Zadanie zapisane<small>zlecasz je sam, „Zleć teraz”</small></button>
             </span>
           </span>
-          <button type="button" id="zlecenia-czysc" hidden title="Usuń historię zleceń (tylko Menedżer)">Czyszczenie</button></span></h2>
+          <button type="button" id="zlecenia-czysc" hidden title="Usuń historię zadań (tylko Menedżer)">Czyszczenie</button></span></h2>
       <!-- Jak w GK Trasy: zlecenia i zapisane (szablony). Zapisane POJEDYNCZE zleca kierownik „Zleć teraz” ile razy chce,
            STAŁE (z harmonogramem) hub zleca sam — D31; właściciel 2026-10-13: zapis nie tylko stałych. -->
       <!-- D60 (właściciel 2026-10-14): jedna lista zadań — zlecenia, zapisane/stałe, checklisty zadań, zadania kierownika,
            zgłoszenia, narzędzia i BHP razem, ze znacznikiem rodzaju i filtrem „Rodzaj”; obok wszystkie wzory (Zapisane). -->
       <!-- K-P3 (wybór właściciela 2026-12-07): pierwszy rząd to zakładki z podkreśleniem i krótkie nazwy (były dwa rzędy takich samych
            owalnych przycisków jeden pod drugim); owalne przyciski zostają tylko dla stanu (W toku / Odebrane / Przepadło). -->
-      <div class="tryb-zlecen" id="tryb-zlecen" role="group" aria-label="Zlecenia, zapisane albo kalendarz">
-        <button type="button" class="zakladka-trybu" data-tryb="biezace" aria-pressed="true">Zlecenia</button>
-        <button type="button" class="zakladka-trybu" data-tryb="stale" aria-pressed="false" title="Zlecenia zapisane"><span class="ik" data-ikona="zapisane" data-rozmiar="16"></span>Zapisane</button>
-        <button type="button" class="zakladka-trybu" data-tryb="kalendarz" aria-pressed="false" title="Kalendarz zleceń"><span class="ik" data-ikona="kalendarz" data-rozmiar="16"></span>Kalendarz</button>
+      <div class="tryb-zlecen" id="tryb-zlecen" role="group" aria-label="Zadania, zapisane albo kalendarz">
+        <button type="button" class="zakladka-trybu" data-tryb="biezace" aria-pressed="true">Zadania</button>
+        <button type="button" class="zakladka-trybu" data-tryb="stale" aria-pressed="false" title="Zadania zapisane"><span class="ik" data-ikona="zapisane" data-rozmiar="16"></span>Zapisane</button>
+        <button type="button" class="zakladka-trybu" data-tryb="kalendarz" aria-pressed="false" title="Kalendarz zadań"><span class="ik" data-ikona="kalendarz" data-rozmiar="16"></span>Kalendarz</button>
       </div>
       <div id="zlecenia-biezace" class="zlecenia-czesc">
         <!-- UI etap 2 (właściciel 2026-10-12): trzy filtry. Po terminie (⏰), zaplanowane i przepadłe to znaczniki na
              wierszach — „W toku” ma spóźnione na górze i zaplanowane na dole, „Zamknięte” ma przepadłe (W.chipyZlecen). -->
         <!-- Wariant B (2026-11-24): zlecenia nie-checklistowe (zlecenia, zgłoszenia, narzędzia, BHP) są w jednym miejscu — Zlecenia → W toku / Do odbioru / Odebrane, z pełnymi akcjami; Pulpit pokazuje tylko karty checklist. -->
-        <div class="chipy" id="filtr-zlecen" role="group" aria-label="Które zlecenia">
+        <div class="chipy" id="filtr-zlecen" role="group" aria-label="Które zadania">
           <button type="button" class="chip" data-filtr="otwarte" aria-pressed="true">W toku</button>
           <button type="button" class="chip" data-filtr="zamkniete" aria-pressed="false">Odebrane</button>
           <button type="button" class="chip" data-filtr="przepadlo" aria-pressed="false">Przepadło</button>
@@ -176,7 +198,8 @@
                daty) za małym „Więcej” w tym samym rzędzie (na telefonie wszystko w jednym przewijanym rzędzie, bez „Więcej”). -->
           <button type="button" id="filtry-wiecej" class="maly filtry-wiecej" aria-expanded="false" aria-controls="filtry-rzadkie">Więcej <span class="ik" data-ikona="szewron-dol" data-rozmiar="14"></span></button>
           <span class="filtry-rzadkie" id="filtry-rzadkie">
-            <label id="filtr-okres">Okres<select name="okres">
+            <!-- P28 (audyt 10.12): przy wpisanych datach „Okres” jest wyszarzony z dopiskiem „wg dat” — nie wiadomo było, które wygrywa. -->
+            <label id="filtr-okres"><span>Okres<span class="okres-wg-dat" id="filtr-okres-wg-dat" hidden> · wg dat</span></span><select name="okres">
               <option value="2">2 dni</option><option value="7">7 dni</option><option value="30">30 dni</option><option value="90">90 dni</option>
             </select></label>
             <label id="filtr-linia">Linia<select name="linia"><option value="">wszystkie</option></select></label>
@@ -196,12 +219,18 @@
       </div>
       <div id="zlecenia-stale" class="zlecenia-czesc" hidden>
         <!-- K-P9 (wybór właściciela 2026-12-07): objaśnienie skrócone z trzech linii do jednego zdania. -->
-        <p class="slaby opis-widoku">Zapisane zlecenie zlecasz ponownie przyciskiem „Zleć teraz” albo zleca się samo według harmonogramu; nowe najprościej dodać tak: przy gotowym zleceniu użyj „Do zapisanych”.</p>
+        <!-- Uwaga 3 audytu 10.12: zdanie nie kłóci się z „+ Nowe” obok — nowe dodaje się nim albo „Do zapisanych” przy gotowym zadaniu. -->
+        <p class="slaby opis-widoku">Zapisane zadanie zlecasz ponownie przyciskiem „Zleć teraz” albo zleca się samo według harmonogramu; nowe dodasz przyciskiem „+ Nowe” albo „Do zapisanych” przy gotowym zadaniu.</p>
+        <!-- P28 (audyt 10.12): przy kilkudziesięciu zapisanych lista była długa bez żadnego filtra — Dział i Szukaj (pamięć do odświeżenia strony). -->
+        <form class="filtry-zlecen filtry-stalych" id="filtry-stalych" autocomplete="off" role="search">
+          <label>Dział<select name="dzial"><option value="">wszystkie</option></select></label>
+          <label class="filtry-szukaj">Szukaj<input name="szukaj" type="search" placeholder="nazwa, maszyna, dział…"></label>
+        </form>
         <details class="zapisane-wiecej" id="zapisane-wiecej" hidden>
           <summary>Więcej narzędzi</summary>
           <div class="zapisane-narzedzia">
-            <button type="button" id="sobota-narzedzie" hidden>Dodaj sobotę (zmiana I) do checklist</button>
-            <button type="button" id="zestaw-stalych" hidden>+ Zlecenia mistrza i lidera</button>
+            <button type="button" id="sobota-narzedzie" hidden>Dodaj sobotę (zmiana I) do zadań cyklicznych</button>
+            <button type="button" id="zestaw-stalych" hidden>+ Zadania mistrza i lidera</button>
             <!-- Właściciel 2026-10-20: naklejki maszyn, które zapisane każą zeskanować (▣, obchód) — wszystkie naraz; 🖨 QR przy wpisie. -->
             <button type="button" id="kody-punktow" hidden>Kody QR punktów</button>
           </div>
@@ -225,9 +254,9 @@
              znakiem co w komórce dnia — liczba, wyjątki (pominięte / poza planem / nie zleci / święto) i „dziś” (kalendarz.js: znakiWyjatkow). -->
         <div class="kal-legenda" id="kal-podpowiedz">
           <div class="kal-chipy">
-          <span class="kal-chip"><span class="kal-licznik">3</span>zlecenia tego dnia</span>
-          <span class="kal-chip" title="Zapisane, które tego dnia nie pójdzie (Pomiń ten dzień, święto, poza okresem)"><span class="kal-kropka pominiete"></span>pominięte</span>
-          <span class="kal-chip" title="Zlecenie zaplanowane raz, spoza zapisanych"><span class="kal-kropka poza"></span>poza planem (zaplanowane raz)</span>
+          <span class="kal-chip"><span class="kal-licznik">3</span>zadania tego dnia</span>
+          <span class="kal-chip" title="Zapisane zadanie, które tego dnia nie pójdzie (Pomiń ten dzień, święto, poza okresem)"><span class="kal-kropka pominiete"></span>pominięte</span>
+          <span class="kal-chip" title="Zadanie zaplanowane raz, spoza zapisanych"><span class="kal-kropka poza"></span>poza planem (zaplanowane raz)</span>
           <span class="kal-chip" title="Serwer nie zleci tego zapisanego — kliknij dzień i „Zmień”"><span class="kal-znak-wyj nie-zleca"><span class="ik" data-ikona="ostrzezenie" data-rozmiar="14"></span></span>nie zleci</span>
           <span class="kal-chip"><span class="kal-kropka swieto"></span>święto</span>
           <span class="kal-chip"><span class="kal-nr-liczba kal-wzor-dzis">5</span>dziś</span>
@@ -235,41 +264,43 @@
           <span class="slaby tylko-mysz">Kliknij dzień: szczegóły, pomiń, zmień, dodaj.</span>
           <span class="slaby tylko-dotyk">Dotknij dnia: szczegóły, pomiń, zmień, dodaj.</span>
         </div>
-        <div class="kal-siatka" id="kal-siatka" role="grid" aria-label="Kalendarz zleceń"></div>
+        <div class="kal-siatka" id="kal-siatka" role="grid" aria-label="Kalendarz zadań"></div>
         <!-- Tydzień (właściciel 2026-12-05, wariant A): 7 kolumn z pełnymi tytułami, „+ Dodaj” przy każdym dniu; telefon — dni jeden pod drugim. -->
-        <div class="kal-tydzien" id="kal-tydzien" aria-label="Tydzień zleceń" hidden></div>
+        <div class="kal-tydzien" id="kal-tydzien" aria-label="Tydzień zadań" hidden></div>
         <div class="kal-agenda" id="kal-agenda" aria-live="polite" hidden></div>
       </div>
     </section>
   </div>
 
-  <div id="wskazniki" class="administracja-widok" hidden>
-    <section aria-labelledby="t-wskazniki">
-      <h2 id="t-wskazniki">Wskaźniki</h2>
-      <div class="chipy" role="group" aria-label="Okres">
-        <button type="button" class="chip" data-okres="zmiana" aria-pressed="true">Ta zmiana</button>
+  <!-- Właściciel 2026-12-10: „Wskaźniki i Wyniki chyba powinny być w jednej rozbudowanej i przebudowanej sekcji” — jedna sekcja „Wyniki”
+       (wyniki-widok.js): JEDEN okres na górze dla całej sekcji (Ta zmiana / Dziś / Tydzień / Miesiąc / Zakres), filtr Dział i Osoba
+       (dotyczy zadań), skróty do części Zakład · Działy · Osoby · Jakość · Awarie i po jednym bloku na temat (bez powtórzeń). Zadania liczy
+       tylko HalaWyniki (jedna reguła „Zadania w terminie” — wg TERMINU w okresie), jakość i awarie — Hala.wskaznikiOkresu (dłuższe okresy
+       serwer, GET /api/v1/panel/wskazniki). Kierownik działu widzi tylko zadania swojego działu. -->
+  <div id="wyniki" class="administracja-widok" hidden>
+    <section aria-labelledby="t-wyniki" class="sekcja-wynikow">
+      <h2 id="t-wyniki">Wyniki</h2>
+      <div class="chipy wyniki-okresy" id="wyniki-okresy" role="group" aria-label="Okres">
+        <button type="button" class="chip" data-okres="zmiana" aria-pressed="false">Ta zmiana</button>
         <button type="button" class="chip" data-okres="dzis" aria-pressed="false">Dziś</button>
-        <button type="button" class="chip" data-okres="wczoraj" aria-pressed="false">Wczoraj</button>
+        <button type="button" class="chip" data-okres="tydzien" aria-pressed="false">Tydzień</button>
+        <button type="button" class="chip" data-okres="miesiac" aria-pressed="true">Miesiąc</button>
         <button type="button" class="chip" data-okres="zakres" aria-pressed="false">Zakres</button>
       </div>
-      <!-- D47: „Zakres” — od/do (dni zakładu, włącznie, najwyżej 366); dłuższy niż 2 doby liczy hub tą samą regułą. -->
-      <div id="wskazniki-zakres" hidden></div>
-      <div id="wskazniki-tresc"></div>
-      <!-- D55: statystyki na osobę w wybranym okresie, filtr działu i osoby (zlecenia z terminem w dniach urlopu się nie liczą). -->
-      <section id="wskazniki-osoby" class="wskazniki-osoby">
-        <h3>Zlecenia na osobę</h3>
-        <form class="filtry-zlecen" id="filtry-osob" autocomplete="off">
-          <label>Dział<select name="dzial"><option value="">wszystkie</option></select></label>
-          <label>Osoba<select name="osoba"><option value="">wszyscy</option></select></label>
-        </form>
-        <div id="tabela-osob"></div>
-      </section>
-    </section>
-  </div>
-
-  <div id="wyniki" class="administracja-widok" hidden>
-    <section aria-labelledby="t-wyniki">
-      <h2 id="t-wyniki">Wyniki</h2>
+      <!-- D47: „Zakres” — od/do (dni zakładu, włącznie, najwyżej 366). -->
+      <div id="wyniki-zakres" hidden></div>
+      <form class="filtry-zlecen wyniki-filtry-panel" id="wyniki-filtry" autocomplete="off">
+        <label>Dział<select name="dzial"><option value="">wszystkie</option></select></label>
+        <label>Osoba<select name="osoba"><option value="">wszyscy</option></select></label>
+      </form>
+      <p class="slaby okres-opis" id="wyniki-opis"></p>
+      <nav class="wyniki-kotwice" id="wyniki-kotwice" aria-label="Części wyników">
+        <button type="button" class="maly" data-kotwica="zaklad">Zakład</button>
+        <button type="button" class="maly" data-kotwica="dzialy">Działy</button>
+        <button type="button" class="maly" data-kotwica="osoby">Osoby</button>
+        <button type="button" class="maly" data-kotwica="jakosc">Jakość</button>
+        <button type="button" class="maly" data-kotwica="awarie">Awarie</button>
+      </nav>
       <div id="wyniki-tresc"></div>
     </section>
   </div>
@@ -285,7 +316,7 @@
       <p id="admin-zespol" class="slaby opis-widoku" hidden></p>
       <!-- UI etap 2: cztery części. Rzadkie rzeczy techniczne (dostęp z telefonów, logowanie z internetu, sieć zakładu,
            Połączenia GK, od 2026-11-10 także kopie i tunel) są razem w „Ustawienia” (kod części: serwis); progi alarmów i godziny
-           zmian to „Progi i godziny” (kod: ustawienia). Etykiety QR drukuje przycisk w Maszynach. STYL-GK §8: „Kody QR” to wejście do okna kodów QR (kody.js).
+           zmian to „Progi i godziny” (kod: ustawienia) — od P21 (audyt 10.12) „Progi alarmów”, a godziny zmian są w „Plan zmian”. Etykiety QR drukuje przycisk w Maszynach. STYL-GK §8: „Kody QR” to wejście do okna kodów QR (kody.js).
            Właściciel 2026-11-26: bez chipów „Dane” (czyszczenie tylko w Zlecenia → Czyszczenie) i „Nie wysłane” (pasek połączenia, Moje konto). -->
       <div class="chipy" id="admin-chipy" role="group" aria-label="Część administracji">
         <!-- Czytelność 2 (właściciel 2026-12-09, pkt 13): części w trzech grupach z małym nagłówkiem — Ludzie · Zakład · Serwer, na telefonie
@@ -302,14 +333,13 @@
         <button type="button" class="chip" data-czesc="maszyny" aria-pressed="false"><span class="ik" data-ikona="fabryka" data-rozmiar="16"></span>Maszyny i urządzenia</button>
         <button type="button" class="chip" data-czesc="kody" aria-pressed="false"><span class="ik" data-ikona="kody" data-rozmiar="16"></span>Kody QR</button>
         <button type="button" class="chip" data-czesc="plan" aria-pressed="false"><span class="ik" data-ikona="kalendarz" data-rozmiar="16"></span>Plan zmian</button>
-        <button type="button" class="chip" data-czesc="ustawienia" aria-pressed="false"><span class="ik" data-ikona="licznik" data-rozmiar="16"></span>Progi i godziny</button>
+        <button type="button" class="chip" data-czesc="ustawienia" aria-pressed="false"><span class="ik" data-ikona="licznik" data-rozmiar="16"></span>Progi alarmów</button>
         </div>
         <div class="admin-grupa" data-grupa="serwer" role="group" aria-label="Serwer"><span class="admin-grupa-nazwa" aria-hidden="true">Serwer</span>
         <button type="button" class="chip" data-czesc="serwis" aria-pressed="false"><span class="ik" data-ikona="ustawienia" data-rozmiar="16"></span>Ustawienia</button>
         </div>
         <div class="admin-grupa chip-telefon" data-grupa="raporty" role="group" aria-label="Raporty"><span class="admin-grupa-nazwa" aria-hidden="true">Raporty</span>
-        <button type="button" class="chip chip-telefon" data-czesc="wskazniki" aria-pressed="false"><span class="ik" data-ikona="wskazniki" data-rozmiar="16"></span>Wskaźniki</button>
-        <button type="button" class="chip chip-telefon" data-czesc="wyniki" aria-pressed="false"><span class="ik" data-ikona="trend" data-rozmiar="16"></span>Wyniki</button>
+        <button type="button" class="chip chip-telefon" data-czesc="wyniki" aria-pressed="false"><span class="ik" data-ikona="wskazniki" data-rozmiar="16"></span>Wyniki</button>
         <button type="button" class="chip chip-telefon" data-czesc="raporty" aria-pressed="false"><span class="ik" data-ikona="raporty" data-rozmiar="16"></span>Raporty</button>
         <button type="button" class="chip chip-telefon" data-czesc="rcp" aria-pressed="false"><span class="ik" data-ikona="zegar" data-rozmiar="16"></span>RCP</button>
         </div>
@@ -317,6 +347,8 @@
       <!-- K-P11: telefon — lista części jeden pod drugim zamiast rzędu chipów (te same kody części; rysuje administracja.js z chipów wyżej). -->
       <div id="admin-wybor" class="admin-drzwi" role="group" aria-label="Części administracji"></div>
       <div id="admin-tresc" class="admin-tresc"></div>
+      <!-- 2026-12-10: Kody QR aplikacji (dawniej w koncie), a na telefonie także Instrukcja i wersja (Panel nie ma „Więcej”) — HalaKonto.stopkaWiecej. -->
+      <div id="admin-stopka"></div>
     </section>
   </div>
 
@@ -324,12 +356,13 @@
 
   <div id="raporty" class="raporty" hidden>
     <section aria-labelledby="t-raporty">
-      <h2 id="t-raporty">Raporty zmian</h2>
-      <!-- Zestawienia CSV do Excela (D32) — rodzaje według roli (HalaEksport.dlaRol); konto ekranu nic nie pobiera. -->
-      <div id="eksport-raporty"></div>
+      <div class="naglowek-raportow"><h2 id="t-raporty">Raporty zmian</h2><div id="raporty-pobierz"></div></div>
       <div id="bez-raportu" class="bez-raportu" hidden></div>
       <div id="lista-raportow" class="lista"></div>
     </section>
+    <!-- Zestawienia CSV do Excela (D32) — rodzaje według roli (HalaEksport.dlaRol); konto ekranu nic nie pobiera.
+         P24 (audyt 10.12): osobna karta pod raportami (awarie, zadania, próby, BHP to nie raporty zmian) — dawniej na górze „Raportów zmian”. -->
+    <section class="sekcja-eksportu" aria-label="Do Excela"><div id="eksport-raporty"></div></section>
     <!-- D56: próby jakościowe (Lider i KJ) widoczne dla kierownika zakładu i administratora. -->
     <section aria-labelledby="t-proby" class="sekcja-prob">
       <h2 id="t-proby">Próby jakościowe</h2>
@@ -345,7 +378,7 @@
 <!-- Okna (kierownik): nowe zlecenie dla działu i zgłoszenie awarii do UR. -->
 <dialog id="okno-zlecenia" class="okno" aria-labelledby="t-okno-zlecenia">
   <form method="dialog" id="formularz-zlecenia">
-    <h2 id="t-okno-zlecenia">Nowe zlecenie</h2>
+    <h2 id="t-okno-zlecenia">Nowe zadanie</h2>
     <!-- UI etap 2 (właściciel 2026-10-12): na wierzchu tylko to, co wpisuje się prawie zawsze — co, dział, kto, termin.
          Reszta w zwiniętym „Więcej opcji” (rozwija się sama, gdy coś w nim jest wypełnione — W.wiecejOpcjiZlecenia). -->
     <label>Co zrobić<input name="tytul" list="podpowiedzi-czynnosci" required maxlength="200" placeholder="np. Wymienić lampę nad WT-01"></label>
@@ -397,7 +430,7 @@
         <fieldset class="grupa-opcji" id="zlecenie-kiedy"><legend>Kiedy</legend>
           <!-- „Od kiedy” (dział widzi zlecenie od razu, ale zrobi je dopiero od tej chwili) przeniesione z wierzchu: rzadko używane i łatwo
                pomylić je z „Zleć dopiero później” — na wierzchu zostaje termin, a reszta czasu tutaj. -->
-          <label id="zlecenie-od" title="Dział widzi zlecenie od razu, ale zrobi je dopiero od tej chwili">Od kiedy można zrobić (opcjonalnie)<input name="od" type="datetime-local"></label>
+          <label id="zlecenie-od" title="Dział widzi zadanie od razu, ale zrobi je dopiero od tej chwili">Od kiedy można zrobić (opcjonalnie)<input name="od" type="datetime-local"></label>
           <!-- Audyt 2026-11-09: „Zleć dopiero później” przeniesione z wierzchu do „Więcej opcji” (rzadkie, a zajmowało pół okna). D47: zmiana już zaplanowanego zlecenia (tylko „Zmień” przy nim). Nowych planów to okno nie robi — powtarzalne
                zadania na później zakłada się jako Zlecenia stałe. -->
           <fieldset id="zlecenie-plan" hidden><legend>Zaplanuj na</legend>
@@ -417,13 +450,13 @@
           <div class="zaznaczenia">
             <label class="zaznacz"><input type="checkbox" name="wymagaj_zdjecia" checked> <span class="ik" data-ikona="aparat" data-rozmiar="16"></span>Wymagaj zdjęcia</label>
             <label class="zaznacz"><input type="checkbox" name="wymagaj_notatki" checked> <span class="ik" data-ikona="notatka" data-rozmiar="16"></span>Wymagaj notatki</label>
-            <label class="zaznacz" title="Dział zamknie zlecenie dopiero po zeskanowaniu naklejki QR tej maszyny"><input type="checkbox" name="wymagaj_skanu"> <span class="ik" data-ikona="skan" data-rozmiar="16"></span>Wymagaj skanu QR maszyny</label>
+            <label class="zaznacz" title="Dział zamknie zadanie dopiero po zeskanowaniu naklejki QR tej maszyny"><input type="checkbox" name="wymagaj_skanu"> <span class="ik" data-ikona="skan" data-rozmiar="16"></span>Wymagaj skanu QR maszyny</label>
           </div>
           <p class="slaby konto-drobne" data-bez-maszyny>Skan QR — najpierw wybierz maszynę (Gdzie).</p>
           <!-- D72: przy tworzeniu nie wybiera się typu czynności (jedna kategoria) — pole zostaje tylko dla zlecenia z zapisanego,
                które ma czynność z D56 (wtedy widać, że zaliczy się samo). -->
-          <label id="zlecenie-czynnosc" hidden>Czynność, która zaliczy zlecenie sama<select name="czynnosc">
-            <option value="">— zwykłe zlecenie (dział klika „Zrobione”) —</option>
+          <label id="zlecenie-czynnosc" hidden>Czynność, która zaliczy zadanie sama<select name="czynnosc">
+            <option value="">— zwykłe zadanie (dział klika „Zrobione”) —</option>
             <option value="proba">Próba jakościowa — zaliczy się po zapisaniu próby</option>
             <option value="przeglad">Przegląd Utrzymania Ruchu — zaliczy się po zakończeniu przeglądu</option>
           </select></label>
@@ -445,7 +478,7 @@
      (stale.js, klasa .kreator). Jedno okno, te same pola i dane w obu układach. -->
 <dialog id="okno-stalego" class="okno okno-szerokie" aria-labelledby="t-okno-stalego">
   <form method="dialog" id="formularz-stalego" autocomplete="off">
-    <h2 id="t-okno-stalego">Nowe zapisane zlecenie</h2>
+    <h2 id="t-okno-stalego">Nowe zadanie zapisane</h2>
     <p class="stale-tryb" id="stale-tryb" hidden></p>
     <p class="stale-krok-naglowek" id="stale-krok-naglowek" aria-live="polite" hidden></p>
     <div class="stale-sekcja" data-krok="1">
@@ -454,26 +487,29 @@
       <div class="stale-wiersz">
         <label class="zaznacz"><input type="checkbox" name="pilne"> Pilne</label>
         <!-- Nowy wzorzec wybiera „+ Nowe” (zlecenie albo checklista); przełącznik zostaje przy zmianie istniejącego. -->
-        <label class="zaznacz" id="stale-jako-checklista"><input type="checkbox" name="jako_checklista"> <span class="ik" data-ikona="lista" data-rozmiar="16"></span>Checklista (lista pozycji do odhaczenia)</label>
+        <label class="zaznacz" id="stale-jako-checklista"><input type="checkbox" name="jako_checklista"> <span class="ik" data-ikona="lista" data-rozmiar="16"></span>Zadanie cykliczne (lista pozycji do odhaczenia)</label>
       </div>
     </div>
     <!-- Trwające zlecenie (Zlecenia → Zmień): termin i „od” zamiast harmonogramu; zmiana może trafić też do wzorca. -->
-    <fieldset id="stale-instancja" hidden><legend>To zlecenie trwa</legend>
+    <fieldset id="stale-instancja" hidden><legend>To zadanie trwa</legend>
       <div class="dwie">
         <label>Od kiedy (opcjonalnie)<input name="inst_od" type="datetime-local"></label>
         <label>Termin (opcjonalnie)<input name="inst_termin" type="datetime-local"></label>
       </div>
-      <!-- D91: zdjęcia do zlecenia — dołączone wcześniej (✕ zdejmuje z listy zlecenia, plik zostaje na serwerze) i nowe
-           (aparat albo galeria, razem najwyżej 9; stale.js → P.poleZdjecia). -->
+      <p class="slaby" id="inst-wzorzec">Zmiana zapisze się też w zapisanym zadaniu — kolejne zadania będą już ze zmianą.</p>
+    </fieldset>
+    <!-- D91: zdjęcia do zlecenia — dołączone wcześniej (✕ zdejmuje z listy zlecenia, plik zostaje na serwerze) i nowe
+         (aparat albo galeria, razem najwyżej 9; stale.js → P.poleZdjecia). Uwaga 2 audytu 10.12: osobna ramka — „Dołącz zdjęcie”
+         stało w ramce z datami. Id pól bez zmian; pokazuje ją stale.js razem z „To zadanie trwa”. -->
+    <fieldset id="stale-inst-zdjecia" hidden><legend>Zdjęcia do zadania</legend>
       <div id="inst-zdjecia">
-        <p class="slaby konto-drobne" id="inst-zdjecia-opis" hidden>Dołączone do zlecenia:</p>
+        <p class="slaby konto-drobne" id="inst-zdjecia-opis" hidden>Dołączone do zadania:</p>
         <div class="hala-zdjecie-lista" id="inst-zdjecia-lista"></div>
         <div class="hala-zdjecie">
-          <label class="hala-zdjecie-przycisk"><input name="inst_zdjecie" type="file" accept="image/*" multiple aria-label="Dołącz zdjęcia do zlecenia"><span data-zdjecie-napis><span class="ik" data-ikona="aparat" data-rozmiar="16"></span>Dołącz zdjęcie</span></label>
+          <label class="hala-zdjecie-przycisk"><input name="inst_zdjecie" type="file" accept="image/*" multiple aria-label="Dołącz zdjęcia do zadania"><span data-zdjecie-napis><span class="ik" data-ikona="aparat" data-rozmiar="16"></span>Dołącz zdjęcie</span></label>
           <img class="hala-zdjecie-miniatura" alt="" hidden><span class="hala-zdjecie-nazwa">(opcjonalnie)</span>
         </div>
       </div>
-      <p class="slaby" id="inst-wzorzec">Zmiana zapisze się też w zapisanym zleceniu — kolejne zlecenia będą już ze zmianą.</p>
     </fieldset>
     <fieldset id="stale-kiedy" data-krok="2"><legend>Kiedy</legend>
       <label class="stale-rytm">Powtarzaj<select name="rodzaj">
@@ -481,7 +517,7 @@
         <option value="co_dni">Co kilka dni</option>
         <option value="miesiecznie">Raz w miesiącu</option>
         <option value="daty">W dni wybrane w kalendarzu</option>
-        <option value="reczny">Ręczne — zlecam sam („Zleć teraz”)</option>
+        <option value="reczny">Nie powtarzaj — zlecam sam („Zleć teraz”)</option>
       </select></label>
       <div class="dwie">
         <label id="stale-dzien">Dzień miesiąca<input name="dzien_miesiaca" type="number" min="1" max="31" inputmode="numeric"></label>
@@ -501,7 +537,7 @@
         <div class="stale-skroty"><button type="button" class="chip maly" data-dni-gotowe="robocze">Dni robocze</button>
           <button type="button" class="chip maly" data-dni-gotowe="codziennie">Codziennie</button></div>
       </div>
-      <p class="slaby konto-drobne" id="stale-zmiany-opis">Każda zaznaczona zmiana dostaje własne zlecenie. Bez zaznaczenia: jedno dziennie, na start pierwszej zmiany.</p>
+      <p class="slaby konto-drobne" id="stale-zmiany-opis">Każda zaznaczona zmiana dostaje własne zadanie. Bez zaznaczenia: jedno dziennie, na start pierwszej zmiany.</p>
       <div class="stale-chipy" id="stale-zmiany" role="group" aria-label="Zmiany"></div>
       <!-- Różne zmiany w różne dni (harmonogram.zmiany_wg_dni, kontrakt od 1.34.0): wiersz na każdy zaznaczony dzień. -->
       <div class="stale-skroty" id="stale-wg-dni-pole" hidden>
@@ -510,6 +546,16 @@
       </div>
       <div class="stale-macierz" id="stale-zmiany-dni" hidden></div>
       <div id="stale-kal-kiedy"></div>
+      <!-- 2026-12-10: „Do kiedy” stoi w „Kiedy” (dawniej schowane w Zaawansowane) — termin widać od razu, także w kreatorze (krok 2). -->
+      <div class="dwie" id="stale-termin">
+        <label>Do kiedy<select name="termin_rodzaj">
+          <option value="koniec_zmiany">Do końca zmiany</option>
+          <option value="godzina">Do godziny</option>
+          <option value="minuty">Minut od startu zmiany</option>
+        </select></label>
+        <label id="stale-godzina">Godzina<input name="godzina" type="time"></label>
+        <label id="stale-minuty">Minut<input name="minuty" type="number" min="1" max="10080" inputmode="numeric"></label>
+      </div>
       <p class="najblizsze" id="stale-najblizsze" aria-live="polite"></p>
     </fieldset>
     <fieldset id="stale-pozycje-pole" data-krok="3" hidden><legend>Pozycje — godzina od startu zmiany i co zrobić</legend>
@@ -517,7 +563,7 @@
       <div class="dodaj-pozycje">
         <button type="button" data-dodaj-pozycje>+ Dodaj pozycję</button>
         <button type="button" data-wklej-liste aria-expanded="false">Wklej listę</button>
-        <select data-z-zapisanych aria-label="Dodaj pozycję z zapisanych zleceń"><option value="">+ Z zapisanych…</option></select>
+        <select data-z-zapisanych aria-label="Dodaj pozycję z zapisanych zadań"><option value="">+ Z zapisanych…</option></select>
       </div>
       <div class="wklej-liste" id="stale-wklej" hidden>
         <label>Jedna pozycja w wierszu, opcjonalnie „g:mm nazwa” (np. „2:00 Obchód BHP”)
@@ -528,16 +574,16 @@
     </fieldset>
     <!-- Właściciel 2026-10-26: „wyznaczać kilka maszyn do sprawdzenia” — jak w oknie „Nowe zlecenie” (D56): pola wyboru,
          ukryte pole „maszyna” = pierwsza zaznaczona (skan, wymagania). Zwykłe zapisane (bez pozycji). -->
-    <fieldset id="stale-maszyny" data-krok="3"><legend>Maszyny (zaznacz jedną albo kilka)</legend>
+    <fieldset id="stale-maszyny" data-krok="3"><legend>Gdzie — maszyny (jedna albo kilka)</legend>
       <div class="maszyny-akcje"><button type="button" class="maly" data-maszyny-stale="wszystkie">Wszystkie</button>
         <button type="button" class="maly" data-maszyny-stale="zadna">Żadna</button></div>
       <!-- Czytelność 2: ta sama lista co w „Nowe zlecenie” — maszyny wybranej linii, bez linii pogrupowane po liniach (W.maszynyWgLinii). -->
       <div class="maszyny-grupy" data-maszyny-stalego></div></fieldset>
-    <fieldset id="stale-wymagania" data-krok="3"><legend>Do zakończenia potrzebne</legend>
+    <fieldset id="stale-wymagania" data-krok="3"><legend>Co ma oddać dział</legend>
       <div class="zaznaczenia">
         <label class="zaznacz"><input type="checkbox" name="wymagaj_zdjecia"> <span class="ik" data-ikona="aparat" data-rozmiar="16"></span>Wymagaj zdjęcia</label>
         <label class="zaznacz"><input type="checkbox" name="wymagaj_notatki"> <span class="ik" data-ikona="notatka" data-rozmiar="16"></span>Wymagaj notatki</label>
-        <label class="zaznacz" title="Dział zamknie zlecenie dopiero po zeskanowaniu naklejki QR tej maszyny"><input type="checkbox" name="wymagaj_skanu"> <span class="ik" data-ikona="skan" data-rozmiar="16"></span>Wymagaj skanu QR maszyny</label>
+        <label class="zaznacz" title="Dział zamknie zadanie dopiero po zeskanowaniu naklejki QR tej maszyny"><input type="checkbox" name="wymagaj_skanu"> <span class="ik" data-ikona="skan" data-rozmiar="16"></span>Wymagaj skanu QR maszyny</label>
       </div>
       <p class="slaby konto-drobne" data-bez-maszyny>Skan QR — najpierw wybierz maszynę.</p>
     </fieldset>
@@ -554,7 +600,7 @@
       <p class="slaby konto-drobne" id="stale-adresaci" aria-live="polite"></p>
     </fieldset>
     <details id="stale-zaawansowane" class="stale-zaawansowane" data-krok="5">
-      <summary>Zaawansowane <span class="slaby">linia, maszyny, powtarzanie w ciągu zmiany, daty i święta, termin, wstrzymanie</span></summary>
+      <summary>Zaawansowane <span class="slaby">linia, okres i święta, od której godziny, wstrzymanie</span></summary>
       <div class="stale-zaaw-tresc">
         <div class="dwie">
           <label class="pole-linii">Linia<select name="linia"><option value="">— każda —</option></select></label>
@@ -583,20 +629,11 @@
         <div id="stale-kal-zaaw"><div class="mini-kalendarz" id="stale-kalendarz">
           <div class="kal-nawigacja"><button type="button" class="maly" data-mkal="-1" aria-label="Poprzedni miesiąc"><span class="ik" data-ikona="szewron-lewo" data-rozmiar="18"></span></button>
             <b id="stale-kal-tytul"></b><button type="button" class="maly" data-mkal="1" aria-label="Następny miesiąc"><span class="ik" data-ikona="szewron-prawo" data-rozmiar="18"></span></button></div>
-          <div class="kal-siatka mala" id="stale-kal-siatka" role="grid" aria-label="Dni zlecenia"></div>
+          <div class="kal-siatka mala" id="stale-kal-siatka" role="grid" aria-label="Dni zadania"></div>
           <p class="slaby konto-drobne" id="stale-kal-opis"></p>
         </div></div>
-        <fieldset id="stale-termin"><legend>Termin</legend>
-          <div class="dwie">
-            <label>Do kiedy<select name="termin_rodzaj">
-              <option value="koniec_zmiany">Do końca zmiany</option>
-              <option value="godzina">Do godziny</option>
-              <option value="minuty">Minut od startu zmiany</option>
-            </select></label>
-            <label id="stale-godzina">Godzina<input name="godzina" type="time"></label>
-            <label id="stale-minuty">Minut<input name="minuty" type="number" min="1" max="10080" inputmode="numeric"></label>
-          </div>
-          <!-- Okno od–do (2026-10-26): przed tą godziną zlecenie jest widoczne, ale nie da się go zrobić. -->
+        <!-- Okno od–do (2026-10-26): przed tą godziną zlecenie jest widoczne, ale nie da się go zrobić. „Do kiedy” — w „Kiedy”. -->
+        <fieldset id="stale-okno"><legend>Od kiedy można zacząć</legend>
           <div class="dwie">
             <label>Od kiedy<select name="okno_rodzaj">
               <option value="">Od startu zmiany</option>
@@ -637,7 +674,7 @@
 <!-- „Dodaj sobotę (zmiana I) do wybranych checklist” (Zapisane): lista z podglądem przed i po, potwierdzenie przyciskiem. -->
 <dialog id="okno-soboty" class="okno okno-szerokie" aria-labelledby="t-okno-soboty">
   <form method="dialog" id="formularz-soboty" autocomplete="off">
-    <h2 id="t-okno-soboty">Dodaj sobotę do checklist</h2>
+    <h2 id="t-okno-soboty">Dodaj sobotę do zadań cyklicznych</h2>
     <p class="slaby" id="sobota-opis"></p>
     <div id="sobota-lista" class="zaznaczenia sobota-lista"></div>
     <p class="blad" role="alert" hidden></p>
@@ -647,7 +684,7 @@
 
 <!-- Powód (Zwróć, Anuluj) — w oknie aplikacji zamiast prompt() przeglądarki (D30). -->
 <!-- D60: zadanie dla kierownika zakładu (dział „kierownik”) z jednej listy — wspólny ekran wykonania (zlecenia.js). -->
-<dialog id="okno-wykonania" class="okno okno-szerokie" aria-label="Wykonanie zlecenia">
+<dialog id="okno-wykonania" class="okno okno-szerokie" aria-label="Wykonanie zadania">
   <div id="wykonanie-zadania"></div>
   <div class="przyciski"><button type="button" data-zamknij>Zamknij</button></div>
 </dialog>
@@ -794,14 +831,14 @@
 <!-- Czyszczenie zleceń (Zlecenia → 🧹 Czyszczenie; tylko administrator) — czyszczenie.js. -->
 <dialog id="okno-czyszczenia" class="okno" aria-labelledby="t-okno-czyszczenia">
   <form method="dialog">
-    <h2 id="t-okno-czyszczenia">Czyszczenie zleceń</h2>
-    <p class="slaby">Zaznacz zlecenia, które mają zniknąć <b>na stałe</b> (razem z historią). Zapisane zlecenia oraz zaplanowane na później
+    <h2 id="t-okno-czyszczenia">Czyszczenie zadań</h2>
+    <p class="slaby">Zaznacz zadania, które mają zniknąć <b>na stałe</b> (razem z historią). Zapisane zadania oraz zaplanowane na później
       zostają. Przed usunięciem serwer robi pełną kopię bazy i zostawia ją na swoim dysku w folderze Odlozone (5 ostatnich, najwyżej 90 dni). To cała baza, także klucze i skróty haseł — nie wysyłaj jej nikomu.</p>
     <div class="czysc-krok">
       <b>1. Które pokazać?</b>
-      <div class="chipy" id="czysc-grupy" role="group" aria-label="Które zlecenia pokazać"></div>
+      <div class="chipy" id="czysc-grupy" role="group" aria-label="Które zadania pokazać"></div>
       <label>Zlecone <select id="czysc-wiek"></select></label>
-      <p class="slaby" id="czysc-ostrzezenie" hidden>To zlecenia, które dział jeszcze robi albo które czekają na odbiór — usuwaj tylko pomyłki.</p>
+      <p class="slaby" id="czysc-ostrzezenie" hidden>To zadania, które dział jeszcze robi albo które czekają na odbiór — usuwaj tylko pomyłki.</p>
     </div>
     <div class="czysc-krok">
       <b>2. Zaznacz, co usunąć</b> <span class="slaby" id="czysc-licznik" aria-live="polite">Zaznaczono 0 z 0</span>
@@ -838,7 +875,7 @@
     <div class="dzien-nawigacja">
       <button type="button" data-dzien-krok="-1" aria-label="Poprzedni dzień"><span class="ik" data-ikona="szewron-lewo" data-rozmiar="18"></span>Poprzedni</button>
       <button type="button" data-dzien-krok="1" aria-label="Następny dzień">Następny<span class="ik" data-ikona="szewron-prawo" data-rozmiar="18"></span></button>
-      <button type="button" id="dzien-dodaj" class="glowny" hidden>+ Zlecenie na ten dzień</button>
+      <button type="button" id="dzien-dodaj" class="glowny" hidden>+ Zadanie na ten dzień</button>
     </div>
     <div id="dzien-tresc"></div>
     <div class="przyciski"><button type="button" data-zamknij>Zamknij</button></div>
@@ -858,6 +895,8 @@
 <script src="../wspolne/aktualizacja.js"></script>
 <script src="../wspolne/konto.js"></script>
 <script src="../wspolne/eksport.js"></script>
+<!-- Excel, PDF i Word (właściciel 2026-12-10, decyzja 4): wspólny moduł plików GK — ten sam w GK Trasy i GK Flota. -->
+<script src="../wspolne/gk-pliki.js"></script>
 <script src="../wspolne/miary.js"></script>
 <script src="../wspolne/wyniki.js"></script>
 <script src="../wspolne/zespol.js"></script>
@@ -882,6 +921,7 @@
 <script src="czyszczenie.js"></script>
 <script src="wykresy.js"></script>
 <script src="wskazniki.js"></script>
+<script src="pliki-panelu.js"></script>
 <script src="wyniki-widok.js"></script>
 <script src="administracja.js"></script>
 <script src="checklisty.js"></script>

@@ -1,14 +1,20 @@
 /* Panel Zarządczy GK — wyniki pracy: terminowość, wykonane do zadanych, średnia dzienna, zlecenia bez przypisania wzięte na siebie
    i odrzucone przez kierownika (właściciel 2026-11-23: „Raport pracy, brakuje mi…”, D98).
 
-   JEDEN komponent dla Panelu (Wyniki: zakład, działy, osoby — kierownik zakładu, Menedżer i kierownik działu swój dział) i dla
-   GK Produkcja, UR i KJ („Moje wyniki” w Więcej — osoba widzi tylko siebie). Te same liczby, nazwy i układ na telefonie i komputerze:
+   JEDNA reguła liczenia zadań dla Panelu (Wyniki — od 2026-12-10 jedna sekcja z dawnymi Wskaźnikami: zakład, działy, osoby,
+   jakość, awarie; panel/web/wyniki-widok.js rysuje ją z licz, wiersze, kafelki i zadaniaOkresu) i dla GK Produkcja, UR i KJ
+   („Moje wyniki” w Więcej — osoba widzi tylko siebie, ekran rysuje rysuj). Te same liczby i nazwy na telefonie i komputerze:
        HalaWyniki.licz(zlecenia, opcje)        // czysta funkcja: miary zakładu, działów i osób (testy na obiektach)
        HalaWyniki.okno('miesiac', teraz)       // {od, do, nazwa} w czasie zakładu; dzien | tydzien | miesiac
        HalaWyniki.dostep(role, stale)          // {tryb: 'zarzad', dzialy: null | [kody]} albo {tryb: 'moje'}
        HalaWyniki.wiersze(wynik, slowniki...)  // wiersze z nazwami — ekran i CSV z tych samych liczb
        HalaWyniki.csv(wiersze)                 // „Do Excela”: UTF-8 z BOM, średnik, CRLF, = + - @ z apostrofem
        HalaWyniki.rysuj(el, hala, { tryb, klucz, tytul, komunikat })
+       HalaWyniki.mojeZadania(zlecenia, opcje)  // lista „Moje zadania” z okresu — te same zadania i ta sama reguła co licz (klasyfikuj)
+       HalaWyniki.kafelekMoich(hala, { adres, powtorz })   // kafelek „Moje zadania w terminie” (Miesiąc) na pierwszym ekranie
+   „Moje wyniki” (decyzja właściciela 10.12): okresy Ta zmiana / Dziś / Tydzień / Miesiąc (domyślnie) / Zakres jak w Panelu, kafelki jak
+   w Panelu, porównanie ze średnią działu (sam procent, liczy serwer: GET /ja/wyniki-dzialu → hala_kpi.wyniki_dzialu, bliźniak pola `proc`
+   z licz — wspólne wektory wyniki_dzialu) i lista moich zadań z oznaczeniem W terminie / Po terminie / Niewykonane / W toku.
    Definicje („i” przy kafelkach): miary.js → wyniki_*. Zasady liczenia — komentarz przy licz. Dane: zlecenia z pamięci aplikacji
    i z serwera (hala.pobierzStan, jak „Zlecenia na osobę” w Wskaźnikach, z zapasem ZAPAS_DNI na zlecenia zlecone wcześniej niż termin) — bez własnego adresu, więc nic nie zmienia w serwerze.
    Wygląd: hala.css → .wyniki. */
@@ -28,8 +34,8 @@
   const MS_DOBY = 86400000;
   const TTL_MS = 5 * 60000;
   // Hub filtruje po `zmieniono`, a okres liczymy po terminie: zlecenie zlecone wcześniej i nietknięte od tego czasu miałoby starszą
-  // zmianę niż początek okresu. Zapas: 14 dni dla dnia i tygodnia, 60 dla miesiąca i zakresu.
-  const ZAPAS_DNI = { dzien: 14, tydzien: 14, miesiac: 60, zakres: 60 };
+  // zmianę niż początek okresu. Zapas: 14 dni dla zmiany, dnia i tygodnia, 60 dla miesiąca i zakresu.
+  const ZAPAS_DNI = { zmiana: 14, dzien: 14, tydzien: 14, miesiac: 60, zakres: 60 };
 
   // ------------------------------------------------------------ okna czasu (doba zakładu, nie telefonu)
 
@@ -62,6 +68,19 @@
     return n;
   }
 
+  /* Dni urlopu osoby w okresie [od, do) — dni kalendarzowe zakładu, w których Hala.naUrlopie (słownik urlopy, „do” włącznie).
+     Właściciel 2026-12-10: kolumna „Urlop” w tabeli Osób w Panelu → Wyniki (tylko informacja; do CSV nie wchodzi — format pliku zostaje). */
+  function dniUrlopu(slowniki, osoba, od, do_) {
+    if (!osoba || !Object.keys((slowniki && slowniki.urlopy) || {}).length) return 0;
+    const a = H().lokalny(od), b = H().lokalny(do_ - 1);
+    let n = 0;
+    for (let t = Date.UTC(a.rok, a.miesiac - 1, a.dzien); t <= Date.UTC(b.rok, b.miesiac - 1, b.dzien); t += MS_DOBY) {
+      const x = new Date(t);
+      if (H().naUrlopie(slowniki, osoba, `${x.getUTCFullYear()}-${dwa(x.getUTCMonth() + 1)}-${dwa(x.getUTCDate())}`)) n++;
+    }
+    return n;
+  }
+
   // ------------------------------------------------------------ liczenie
 
   const zero = () => ({ zadane: 0, zrobione: 0, wTerminie: 0, poTerminie: 0, niewykonane: 0, wToku: 0, ocenione: 0,
@@ -70,44 +89,59 @@
   /* Miary zakładu (`razem`), działów (`dzialy`) i osób (`osoby`) za okres [od, do) i za bieżący miesiąc kalendarzowy.
      opcje: { od, do, teraz, miesiac: {od, do}, slowniki, dzialy (tylko te działy: kierownik działu), dzial (jeden dział),
               osoba (tylko zlecenia tej osoby — „Moje wyniki”) }.
-     Zasady (spójne z Wskaźnikami — D37 „jedne liczby”):
+     Zasady (właściciel 2026-12-10: „Jedna reguła »Zadania w terminie«” — Panel → Wyniki liczy zadania WYŁĄCZNIE tą funkcją, także
+     kafelek zakładu, działy, osoby i CSV; dawne Wskaźniki liczyły po chwili zlecenia i już ich nie ma):
        * zadane — zlecenia Z TERMINEM w okresie (bez terminu: zlecone w okresie, `czas_zlecenia`); bez anulowanych, zaplanowanych i części rozdzielonych (D76: liczy
          się całość). Osoba — Hala.ktoPracowal; zlecenie z terminem w dniu jej urlopu nie liczy się osobie (dziale i zakładowi tak);
        * zrobione — wykonane albo zamknięte z czasem wykonania i bez niewykonanych pozycji; w terminie / po terminie wg
-         Hala.terminowoscZlecenia (ta sama reguła co kafelek „Zlecenia w terminie”);
+         Hala.terminowoscZlecenia (ocena jednego zadania — ta sama w zestawieniu CSV huba „Zlecenia”, kolumna „W terminie”);
        * niewykonane — przepadłe, „Nie mogę”, zamknięte z niewykonanymi pozycjami i otwarte po terminie; w toku — reszta;
-       * terminowość — w terminie ÷ ocenione (zlecenia z terminem, które się liczą w kafelku „Zlecenia w terminie”);
+       * „Zadania w terminie” (pole proc) — w terminie ÷ ocenione (zadania z terminem w okresie, którym Hala.terminowoscZlecenia daje ocenę);
        * średnio dziennie — zlecenia z terminem już minionym ÷ dni robocze wg planu zmian (do dziś), bez planu — dni, w których zakres miał zlecenia (wg terminu);
        * wMiesiacu — zadane w bieżącym miesiącu, zawsze (obok wybranego okresu);
        * wziete — zlecenie bez wskazanej osoby (brak `wykonawca`), które osoba wzięła na siebie;
        * zwrocone — zlecenia, które kierownik albo Menedżer zwrócił („Zwróć”: `czas_zwrotu`); zwroconePozycje — pozycje checklist
          zwrócone osobno (D87: `pozycje_zwrocone`). */
+  /* Jedno zadanie wg reguły licz — null: nie liczy się w tym okresie ani w bieżącym miesiącu (status, część, dział, osoba). Z tej samej
+     funkcji korzystają licz (kafelki, działy, osoby, CSV) i mojeZadania (lista „Moje zadania” w Moich wynikach) — jedna reguła. */
+  function klasyfikuj(z, o, teraz, dzialyDozwolone) {
+    const h = H();
+    if (!z || BEZ_LICZENIA.includes(z.status)) return null;
+    const d = z.dane || {};
+    if (d.nadrzedne || (dzialyDozwolone && !dzialyDozwolone.has(d.dzial)) || (o.dzial && d.dzial !== o.dzial)) return null;
+    // Okres liczymy po TERMINIE zlecenia (decyzja właściciela 2026-11-23); bez terminu — po czasie zlecenia.
+    const termin = Date.parse(d.termin);
+    const t = !isNaN(termin) ? termin : Date.parse(d.czas_zlecenia || z.utworzono);
+    const wOkresie = t >= o.od && t < o.do, wMiesiacu = t >= o.miesiac.od && t < o.miesiac.do;
+    if (!wOkresie && !wMiesiacu) return null;
+    let kto = h.ktoPracowal(d);
+    if (kto && !isNaN(termin) && h.naUrlopie(o.slowniki, kto, dzienZakladu(termin))) kto = null;
+    if (o.osoba && kto !== o.osoba) return null;
+    const wykonano = Date.parse(d.czas_wykonania);
+    const gotowe = (z.status === 'wykonane' || z.status === 'zamkniete') && !isNaN(wykonano);
+    const zrobione = gotowe && !(Array.isArray(d.niewykonane) && d.niewykonane.length);
+    const ocena = h.terminowoscZlecenia(z, teraz);
+    const otwarte = !gotowe && ['nowe', 'przyjete', 'rozdzielone'].includes(z.status);
+    const niewykonane = !zrobione && !(otwarte && ocena !== false);
+    return { d, t, termin: isNaN(termin) ? null : termin, wykonano: isNaN(wykonano) ? null : wykonano, wOkresie, wMiesiacu, kto, zrobione, ocena, niewykonane };
+  }
+
+  /* Słowo stanu jednego zadania w „Moje zadania” — te same przegródki co kafelki: Wykonane (w terminie / po terminie / bez terminu),
+     Niewykonane, W toku. */
+  const stanZadania = x => (x.zrobione ? (x.ocena === true ? 'w-terminie' : x.ocena === false ? 'po-terminie' : 'wykonane')
+    : x.niewykonane ? 'niewykonane' : 'w-toku');
+
   function licz(lista, opcje) {
-    const o = opcje || {}, h = H();
+    const o = opcje || {};
     const teraz = typeof o.teraz === 'number' ? o.teraz : Date.parse(o.teraz);
-    const od = o.od, do_ = o.do, mOd = o.miesiac.od, mDo = o.miesiac.do;
+    const od = o.od, do_ = o.do;
     const dzialyDozwolone = o.dzialy ? new Set(o.dzialy) : null;
     const razem = zero(), dzialy = new Map(), osoby = new Map();
     const agg = (mapa, klucz) => mapa.get(klucz) || mapa.set(klucz, Object.assign(zero(), { dzialyKody: new Set() })).get(klucz);
     for (const z of lista || []) {
-      if (!z || BEZ_LICZENIA.includes(z.status)) continue;
-      const d = z.dane || {};
-      if (d.nadrzedne || (dzialyDozwolone && !dzialyDozwolone.has(d.dzial)) || (o.dzial && d.dzial !== o.dzial)) continue;
-      // Okres liczymy po TERMINIE zlecenia (decyzja właściciela 2026-11-23); bez terminu — po czasie zlecenia.
-      const termin = Date.parse(d.termin);
-      const t = !isNaN(termin) ? termin : Date.parse(d.czas_zlecenia || z.utworzono);
-      const wOkresie = t >= od && t < do_, wMiesiacu = t >= mOd && t < mDo;
-      if (!wOkresie && !wMiesiacu) continue;
-      let kto = h.ktoPracowal(d);
-      if (kto && !isNaN(termin) && h.naUrlopie(o.slowniki, kto, dzienZakladu(termin))) kto = null;
-      if (o.osoba && kto !== o.osoba) continue;
-
-      const wykonano = Date.parse(d.czas_wykonania);
-      const gotowe = (z.status === 'wykonane' || z.status === 'zamkniete') && !isNaN(wykonano);
-      const zrobione = gotowe && !(Array.isArray(d.niewykonane) && d.niewykonane.length);
-      const ocena = h.terminowoscZlecenia(z, teraz);
-      const otwarte = !gotowe && ['nowe', 'przyjete', 'rozdzielone'].includes(z.status);
-      const niewykonane = !zrobione && !(otwarte && ocena !== false);
+      const x = klasyfikuj(z, o, teraz, dzialyDozwolone);
+      if (!x) continue;
+      const { d, t, wOkresie, wMiesiacu, kto, zrobione, ocena, niewykonane } = x;
       const pozycje = d.pozycje_zwrocone && typeof d.pozycje_zwrocone === 'object' ? Object.keys(d.pozycje_zwrocone).length : 0;
       const dzien = dzienZakladu(t);
 
@@ -145,6 +179,23 @@
     return { razem: koncowe(razem, null), dzialy: lista2(dzialy), osoby: lista2(osoby) };
   }
 
+  /* „Moje zadania” (decyzja właściciela 10.12): zadania osoby z okresu [od, do) wg TERMINU — dokładnie te, które liczy licz(…, {osoba}),
+     z oznaczeniem stanu (stanZadania). Najpierw niewykonane i po terminie, potem w toku, potem reszta; w grupie — najpóźniejszy termin
+     pierwszy. Tytuł: z pamięci aplikacji albo z serwera (/ja/zlecenia?tytuly=1); bez tytułu (starszy serwer) — „Zadanie nr …”. */
+  const KOLEJNOSC_STANU = { niewykonane: 0, 'po-terminie': 1, 'w-toku': 2, 'w-terminie': 3, wykonane: 4 };
+  function mojeZadania(lista, opcje) {
+    const o = opcje || {};
+    const teraz = typeof o.teraz === 'number' ? o.teraz : Date.parse(o.teraz);
+    const wynik = [];
+    for (const z of lista || []) {
+      const x = klasyfikuj(z, o, teraz, o.dzialy ? new Set(o.dzialy) : null);
+      if (!x || !x.wOkresie) continue;
+      wynik.push({ id: z.id, numer: z.numer || null, tytul: x.d.tytul || '', t: x.t, termin: x.termin, wykonano: x.wykonano,
+                   stan: stanZadania(x), zwrocone: !!x.d.czas_zwrotu });
+    }
+    return wynik.sort((a, b) => KOLEJNOSC_STANU[a.stan] - KOLEJNOSC_STANU[b.stan] || b.t - a.t || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  }
+
   /* Kto co widzi: kierownik zakładu i Menedżer — wszystko; kierownik działu (UR, KJ…) — swój dział; reszta — tylko siebie. */
   function dostep(role, stale) {
     // 1.44.0: Prezes ma wgląd jak Kierownik zakładu — wyniki całego zakładu (tylko odczyt; dane i tak z /stan).
@@ -156,8 +207,12 @@
 
   // ------------------------------------------------------------ wiersze i CSV
 
-  const NAGLOWKI = ['Rodzaj', 'Nazwa', 'Dział', 'Zlecone', 'Wykonane', 'Wykonane %', 'W terminie', 'Po terminie', 'Niewykonane', 'W toku',
-    'Terminowość %', 'Średnio dziennie', 'Zlecone w miesiącu', 'Wzięte bez przypisania', 'Odrzucone przez kierownika', 'Zwrócone pozycje'];
+  /* Nagłówki pliku „Do Excela” (właściciel 2026-12-10: „Te same słowa” — Zadania / Wykonane / Po terminie / Niewykonane / Zwrócone /
+     „Zadania w terminie”). Zmienione są TYLKO napisy nagłówków: liczba, kolejność i treść kolumn, średnik, BOM i CRLF bez zmian
+     (ktoś mógł zrobić arkusz, który bierze kolumny po pozycji). Dawne nagłówki: Zlecone, Terminowość %, Zlecone w miesiącu,
+     Odrzucone przez kierownika. */
+  const NAGLOWKI = ['Rodzaj', 'Nazwa', 'Dział', 'Zadania', 'Wykonane', 'Wykonane %', 'W terminie', 'Po terminie', 'Niewykonane', 'W toku',
+    'Zadania w terminie %', 'Średnio dziennie', 'Zadania w miesiącu', 'Wzięte bez przypisania', 'Zwrócone', 'Zwrócone pozycje'];
 
   /* Wiersze z nazwami: zakład / dział (albo „Wybrany dział”) i osoby — ekran i CSV liczą z tego samego. */
   function wiersze(wynik, o) {
@@ -186,8 +241,8 @@
   const liczba = v => (v === null || v === undefined ? '—' : String(v).replace('.', ','));
 
   /* Kafelki jednego zestawu miar (kolejność i nazwy te same w Panelu i w „Moje wyniki”). */
-  /* Przegląd graficzny 2026-12-06 (W20): „1 dzień ze zleceniami”, nie „1 dni…”. */
-  const dniSlownie = (n, zPlanu) => `${n} ${n === 1 ? 'dzień' : 'dni'} ${zPlanu ? 'rob.' : 'ze zleceniami'}`;
+  /* Przegląd graficzny 2026-12-06 (W20): „1 dzień z zadaniami”, nie „1 dni…”. */
+  const dniSlownie = (n, zPlanu) => `${n} ${n === 1 ? 'dzień' : 'dni'} ${zPlanu ? 'rob.' : 'z zadaniami'}`;
   /* Kafelek GK (blok GK-KAFELKI w hala.css): podpis, liczba, opcjonalny <small>, „i” w prawym górnym rogu. Kolor liczby (K-P10, właściciel
      2026-12-07): w Wynikach tylko czerwony (źle) i zielony (dobrze), reszta zwykła liczba, zero szare — dawne „uwaga” (bursztyn) to tu
      zwykła liczba w Panelu, Liderze, UR i KJ jednakowo. Same liczby bez zmian. */
@@ -216,7 +271,7 @@
       <dl>${wiersz('Wykonane', `${x.zrobione}/${x.zadane}${x.procZrobionych === null ? '' : ` (${x.procZrobionych} %)`}`)}
         ${wiersz('Po terminie', x.poTerminie)}${wiersz('Niewykonane', x.niewykonane)}${wiersz('W toku', x.wToku)}
         ${wiersz('Średnio dziennie', liczba(x.srednio))}${wiersz('W tym miesiącu', x.wMiesiacu)}
-        ${wiersz('Wzięte bez przypisania', x.wziete)}${wiersz('Odrzucone przez kierownika', x.zwrocone + (x.zwroconePozycje ? ` (+${x.zwroconePozycje} poz.)` : ''))}</dl>
+        ${wiersz('Wzięte bez przypisania', x.wziete)}${wiersz('Zwrócone', x.zwrocone + (x.zwroconePozycje ? ` (+${x.zwroconePozycje} poz.)` : ''))}</dl>
     </article>`;
   }
 
@@ -229,8 +284,9 @@
     if (wToku.has(klucz)) return;
     wToku.add(klucz);
     try {
-      // „Moje wyniki”: serwer oddaje tylko zlecenia tej osoby (GET /ja/zlecenia); Panel — całość (kierownik ma do niej prawo).
-      const w = tryb === 'moje' ? await hala.mojeZlecenia(odIso) : await hala.pobierzStan('zlecenie', { od: odIso, limit: 5000 });
+      // „Moje wyniki”: serwer oddaje tylko zadania tej osoby (GET /ja/zlecenia); Panel — całość (kierownik ma do niej prawo).
+      // tytuly: lista „Moje zadania” pokazuje tytuły własnych zadań (starszy serwer parametr pomija — wtedy „Zadanie nr …”).
+      const w = tryb === 'moje' ? await hala.mojeZlecenia(odIso, { tytuly: true }) : await hala.pobierzStan('zlecenie', { od: odIso, limit: 5000 });
       zSerwera.set(klucz, { lista: w.zlecenia || w.obiekty || [], ucieto: !!w.ucieto, razem: w.razem, pokazano: w.pokazano, kiedy: Date.now() });
     } catch (e) {
       zSerwera.set(klucz, { lista: null, brakTrasy: !!(e && e.kod === 404), kiedy: Date.now() - TTL_MS + 60000 });      // bez sieci: następna próba za minutę
@@ -240,13 +296,125 @@
     }
   }
 
+  /* Zadania do liczenia za okres `czas` ({od, do}): pamięć aplikacji + serwer (hala.pobierzStan — Panel; GET /ja/zlecenia — „Moje
+     wyniki”), z zapasem ZAPAS_DNI[okres] przed początkiem okresu i bieżącego miesiąca. null — pierwsze pobranie jeszcze trwa (po nim
+     powtorz()); inaczej { lista, ostrzezenia } (ostrzeżenia po polsku: brak sieci, ucięta lista). Jedno źródło dla „Moich wyników”
+     i Panelu → Wyniki (tam sekcja liczy tą samą funkcją licz kafelki zakładu, działy, osoby i CSV). */
+  function zadaniaOkresu(hala, tryb, czas, okres, powtorz) {
+    const miesiac = okno('miesiac', hala.teraz());
+    const odIso = new Date(Math.min(czas.od, miesiac.od) - (ZAPAS_DNI[okres] || ZAPAS_DNI.zakres) * MS_DOBY).toISOString();
+    const klucz = `${tryb}|${odIso}`, c = zSerwera.get(klucz);
+    if (!c || Date.now() - c.kiedy > TTL_MS) pobierz(hala, tryb, odIso, powtorz);
+    if (!c) return null;
+    const pamieciowe = hala.obiekty('zlecenie') || [];
+    const jest = new Set(pamieciowe.map(x => x.id));
+    const lista = c.lista ? pamieciowe.concat(c.lista.filter(x => !jest.has(x.id))) : pamieciowe;
+    const ostrzezenia = [!c.lista ? (c.brakTrasy ? 'Serwer nie ma jeszcze „Moich wyników” — poczekaj na jego aktualizację. Liczby tylko z ostatnich dni zapamiętanych w aplikacji.' : 'Brak połączenia z serwerem — liczby tylko z ostatnich dni zapamiętanych w aplikacji.') : '',
+      c.ucieto ? `Pokazano ${c.pokazano} z ${c.razem} zadań — zawęź okres, bo liczby mogą być niepełne.` : ''].filter(Boolean);
+    return { lista, ostrzezenia };
+  }
+
+  /* Średnia działu do porównania w „Moich wynikach” (decyzja właściciela 10.12): sam procent „Zadania w terminie” działów osoby, liczony na
+     serwerze (GET /ja/wyniki-dzialu — pracownik nie dostaje cudzych zadań, więc sam by tego nie policzył). null — pierwsze pobranie trwa;
+     { dzialy: [{kod, nazwa, proc}] } albo { dzialy: null, brakTrasy } (starszy serwer: 404 — porównanie się nie pokazuje). */
+  const zDzialu = new Map(), wTokuDzialu = new Set();
+  function sredniaDzialu(hala, czas, powtorz) {
+    if (typeof hala.wynikiDzialu !== 'function') return { dzialy: null, brakTrasy: true };
+    const od = new Date(czas.od).toISOString(), do_ = new Date(czas.do).toISOString(), klucz = `${od}|${do_}`;
+    const c = zDzialu.get(klucz);
+    if ((!c || Date.now() - c.kiedy > TTL_MS) && !wTokuDzialu.has(klucz)) {
+      wTokuDzialu.add(klucz);
+      hala.wynikiDzialu(od, do_)
+        .then(w => zDzialu.set(klucz, { dzialy: Array.isArray(w && w.dzialy) ? w.dzialy : [], kiedy: Date.now() }))
+        .catch(e => zDzialu.set(klucz, { dzialy: null, brakTrasy: !!(e && e.kod === 404), kiedy: Date.now() - TTL_MS + 60000 }))
+        .then(() => { wTokuDzialu.delete(klucz); powtorz(); });
+    }
+    return c || null;
+  }
+
+  const godzinaDnia = ms => { const l = H().lokalny(ms); return `${dwa(l.dzien)}.${dwa(l.miesiac)} ${dwa(l.godz)}:${dwa(l.min)}`; };
+  const pasekProc = v => `<span class="wyniki-pasek" aria-hidden="true"><i class="${v !== null && v >= 80 ? 'dobrze' : ''}" style="width:${v === null ? 0 : v}%"></i></span>`;
+  const klasaProc = v => (v === null || v === undefined ? '' : v >= 80 ? 'dobrze' : 'zle');
+
+  /* Porównanie ze średnią działu: „Ty” i dział(y) osoby — sam procent, bez nazwisk i bez liczb innych osób. */
+  function porownanie(m, sr) {
+    if (sr && sr.brakTrasy) return '';
+    const glowa = '<h3 class="wyniki-tytul">Porównanie z działem</h3>';
+    if (!sr) return `<section class="wyniki-porownanie" data-w-porownanie>${glowa}<p class="pusto">Liczę średnią działu…</p></section>`;
+    if (!sr.dzialy) return `<section class="wyniki-porownanie" data-w-porownanie>${glowa}<p class="slaby">Średnia działu — potrzebne połączenie z serwerem.</p></section>`;
+    if (!sr.dzialy.length) return '';
+    const wiersz = (nazwa, v, ja) => `<div class="wyniki-porownanie-wiersz${ja ? ' ja' : ''}"><span class="nazwa">${esc(nazwa)}</span>
+        <b class="wyniki-proc ${klasaProc(v)}">${esc(procent(v))}</b>${pasekProc(v)}</div>`;
+    const jeden = sr.dzialy.length === 1 ? sr.dzialy[0] : null;
+    const roznica = jeden && typeof m.proc === 'number' && typeof jeden.proc === 'number' ? m.proc - jeden.proc : null;
+    const opis = roznica === null ? '' : roznica > 0 ? `Powyżej średniej działu o ${roznica} pkt` : roznica < 0 ? `Poniżej średniej działu o ${-roznica} pkt` : 'Tyle samo co średnia działu';
+    return `<section class="wyniki-porownanie" data-w-porownanie>${glowa}
+      <div class="wyniki-porownanie-karta" title="${esc(M().title('wyniki_dzial'))}">
+        ${wiersz('Ty', m.proc, true)}${sr.dzialy.map(d => wiersz(`Średnia działu: ${d.nazwa}`, typeof d.proc === 'number' ? d.proc : null)).join('')}
+        ${opis ? `<p class="wyniki-porownanie-opis">${esc(opis)}</p>` : ''}
+      </div>
+      <p class="slaby">Zadania w terminie — Twój wynik i średnia działu (sam procent, bez nazwisk).</p></section>`;
+  }
+
+  /* Lista „Moje zadania” z okresu (mojeZadania): tytuł, termin, kiedy wykonane, oznaczenie stanu tymi słowami co kafelki. Kolory jak w
+     Wynikach (K-P10): tylko czerwony (obniża wynik: po terminie, niewykonane) i zielony (w terminie), reszta zwykła. */
+  const STANY = { 'w-terminie': ['W terminie', 'ok'], 'po-terminie': ['Po terminie', 'alarm'], niewykonane: ['Niewykonane', 'alarm'],
+                  'w-toku': ['W toku', 'neutral'], wykonane: ['Wykonane', 'info'] };
+  const NA_START = 20;
+  function listaZadan(zadania, wszystkie) {
+    if (!zadania.length) return '';
+    const widoczne = wszystkie ? zadania : zadania.slice(0, NA_START);
+    const wiersz = x => {
+      const [slowo, klasa] = STANY[x.stan];
+      const szczegoly = [x.termin !== null ? `Termin ${godzinaDnia(x.termin)}` : 'Bez terminu',
+        x.wykonano !== null && (x.stan === 'w-terminie' || x.stan === 'po-terminie' || x.stan === 'wykonane') ? `wykonane ${godzinaDnia(x.wykonano)}` : '',
+        x.zwrocone ? 'zwrócone przez kierownika' : ''].filter(Boolean).join(' · ');
+      return `<li class="hala-moje-wiersz" data-stan="${esc(x.stan)}"><div class="gora"><b>${esc(x.tytul || (x.numer ? `Zadanie nr ${x.numer}` : 'Zadanie'))}</b>
+          <span class="znacznik ${klasa}">${esc(slowo)}</span></div><span class="slaby">${esc(szczegoly)}</span></li>`;
+    };
+    return `<section class="wyniki-moje-zadania" data-w-zadania><h3 class="wyniki-tytul">Moje zadania <span class="slaby">${zadania.length}</span></h3>
+      <ul class="hala-moje">${widoczne.map(wiersz).join('')}</ul>
+      ${zadania.length > widoczne.length ? `<button type="button" class="szeroki" data-w-wszystkie>Pokaż wszystkie (${zadania.length})</button>` : ''}</section>`;
+  }
+
+  /* Kafelek „Moje zadania w terminie” na pierwszym ekranie GK Produkcja (także GK Magazyn), UR i KJ (decyzja właściciela 10.12): ta sama liczba
+     co kafelek „Zadania w terminie” w Moich wynikach za Miesiąc (domyślny okres — premie liczy się za miesiąc), dotknięcie otwiera Moje
+     wyniki. Dane — te same co ekranu (zadaniaOkresu, jedno pobranie na 5 min); `powtorz` przerysowuje ekran po pobraniu. Kafelek GK
+     (blok GK-KAFELKI): link = <a class="gk-kafelek-cel">, „i” obok. Zwraca sam <div class="gk-kafelek"> — siatkę daje ekran. */
+  function kafelekMoich(hala, opcje) {
+    const o = Object.assign({ adres: '#wyniki', powtorz: () => {} }, opcje || {});
+    if (!hala || !hala.pracownik) return '';
+    const teraz = hala.teraz(), czas = okno('miesiac', teraz), nazwaMies = MIESIACE[H().lokalny(teraz).miesiac - 1];
+    const dane = zadaniaOkresu(hala, 'moje', czas, 'miesiac', o.powtorz);
+    const m = dane ? licz(dane.lista, { od: czas.od, do: czas.do, teraz, miesiac: czas, slowniki: hala.slowniki, osoba: hala.pracownik.id }).razem : null;
+    return kafelMoich(m, nazwaMies, o.adres);
+  }
+  /* Sam kafelek z policzonych miar (m = licz(…).razem; null — liczby jeszcze z serwera nie przyszły). Czysta funkcja (testy). */
+  function kafelMoich(m, nazwaMies, adres) {
+    const wartosc = m ? procent(m.proc) : '…';
+    const podpis = !m ? 'liczę…' : m.ocenione ? `${m.wTerminie} z ${m.ocenione} · ${nazwaMies}` : `brak zadań z terminem · ${nazwaMies}`;
+    const klasa = !m || m.proc === null ? 'zero' : m.proc >= 80 ? 'dobrze' : 'pilne';
+    return `<div class="gk-kafelek ${klasa}" data-kafel="moje-wyniki" title="${esc(M().title('wyniki_moje'))}"><a class="gk-kafelek-cel" href="${esc(adres)}" data-moje-wyniki><span class="etykieta">${esc(M().DEFINICJE.wyniki_moje.nazwa)}</span><b>${esc(wartosc)}</b><small>${esc(podpis)}</small></a>${M().przycisk('wyniki_moje')}</div>`;
+  }
+
+  /* Plik „Do Excela (CSV)” z wierszy wyniku — Panel → Wyniki i dawny ekran Wyników (ta sama nazwa pliku gk-wyniki-<od>-<do>.csv). */
+  function pobierzCsv(wierszeWyniku, czas, komunikat) {
+    const plik = `gk-wyniki-${dzienZakladu(czas.od)}-${dzienZakladu(czas.do - 1)}.csv`;
+    const blob = new Blob([csv(wierszeWyniku)], { type: 'text/csv;charset=utf-8' });
+    const a = global.document.createElement('a');
+    a.href = global.URL.createObjectURL(blob); a.download = plik;
+    global.document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => global.URL.revokeObjectURL(a.href), 1000);
+    if (komunikat) komunikat(`Pobrano: ${plik}`, 'ok');
+  }
+
   function rysuj(el, hala, opcje) {
     if (!el || !hala.pracownik) return;
     const o = Object.assign({ tryb: 'moje', klucz: 'wyniki', komunikat: null }, opcje || {});
     const stale = (hala.kontrakt && hala.kontrakt.stale) || {};
     const dost = o.tryb === 'zarzad' ? dostep(hala.pracownik.role, stale) : { tryb: 'moje' };
     if (o.tryb === 'zarzad' && dost.tryb !== 'zarzad') { el.innerHTML = '<p class="pusto">Ten ekran widzą Kierownik zakładu, Menedżer i kierownicy działów. Twoje wyniki są w „Moje wyniki”.</p>'; return; }
-    const st = stan.get(o.klucz) || stan.set(o.klucz, { okres: 'miesiac', zakres: null, dzial: '', osoba: '', blad: '' }).get(o.klucz);
+    const st = stan.get(o.klucz) || stan.set(o.klucz, { okres: 'miesiac', zakres: null, dzial: '', osoba: '', blad: '', wszystkie: false }).get(o.klucz);
     const teraz = hala.teraz();
     const pamiec = M().pamiecZakresu(o.klucz, () => hala.teraz());
     if (!st.zakres) st.zakres = pamiec.czytaj();
@@ -255,7 +423,7 @@
       el.innerHTML = `<section class="wyniki" data-wyniki>
         ${o.tytul ? `<h1>${esc(o.tytul)}</h1>` : ''}
         <div class="wyniki-chipy" role="group" aria-label="Okres">
-          <button type="button" data-okres="dzien">Dziś</button><button type="button" data-okres="tydzien">Tydzień</button>
+          <button type="button" data-okres="zmiana">Ta zmiana</button><button type="button" data-okres="dzien">Dziś</button><button type="button" data-okres="tydzien">Tydzień</button>
           <button type="button" data-okres="miesiac">Miesiąc</button><button type="button" data-okres="zakres">Zakres</button>
         </div>
         <div data-w-zakres hidden></div>
@@ -267,7 +435,7 @@
       el.querySelector('.wyniki-chipy').addEventListener('click', ev => {
         const b = ev.target.closest('[data-okres]');
         if (!b) return;
-        st.okres = b.dataset.okres; st.blad = '';
+        st.okres = b.dataset.okres; st.blad = ''; st.wszystkie = false;
         el.querySelector('[data-w-zakres]').innerHTML = '';
         ponow();
       });
@@ -296,6 +464,13 @@
       const z = M().zakres(st.zakres.od, st.zakres.do);
       if (z.blad) { opis.textContent = ''; tresc.innerHTML = ''; return; }
       czas = { od: z.od, do: z.do, nazwa: `Zakres · ${z.opis}` };
+    } else if (st.okres === 'zmiana') {
+      // „Ta zmiana” jak w Panelu → Wyniki: bieżąca zmiana tej osoby (Magazyn — swoja, D104), poza zmianą — podpowiedź „Dziś”.
+      const zm = typeof hala.zmianaTeraz === 'function' ? hala.zmianaTeraz() : null;
+      const ms = v => (typeof v === 'number' ? v : Date.parse(v));
+      if (!zm || isNaN(ms(zm.od)) || isNaN(ms(zm.do))) { opis.textContent = ''; tresc.innerHTML = '<p class="pusto">Teraz nie trwa żadna zmiana — wybierz „Dziś”.</p>'; return; }
+      const g = v => { const l = H().lokalny(ms(v)); return `${dwa(l.godz)}:${dwa(l.min)}`; };
+      czas = { od: ms(zm.od), do: ms(zm.do), nazwa: `${zm.nazwa || 'Ta zmiana'} · ${g(zm.od)} – ${g(zm.do)}` };
     } else czas = okno(st.okres, teraz);
 
     // Filtry (tylko Panel): działy w zakresie kierownika, osoby wybranego działu.
@@ -316,29 +491,29 @@
       nazwaRazem = dz ? dz.nazwa : dost.dzialy ? 'Moje działy' : 'Cały zakład';
     }
 
-    // Dane: pamięć aplikacji + serwer (pamięć trzyma tylko ostatnie doby; miesiąc i zakres — z serwera, jak „Zlecenia na osobę”).
-    const odIso = new Date(Math.min(czas.od, miesiac.od) - ZAPAS_DNI[st.okres] * MS_DOBY).toISOString();
-    const klucz = `${o.tryb}|${odIso}`, c = zSerwera.get(klucz);
-    if (!c || Date.now() - c.kiedy > TTL_MS) pobierz(hala, o.tryb, odIso, () => { if (el.isConnected && el.querySelector('[data-wyniki]')) rysuj(el, hala, opcje); });
-    if (!c) { opis.textContent = czas.nazwa; tresc.innerHTML = '<p class="pusto">Liczę na serwerze…</p>'; return; }
-    const pamieciowe = hala.obiekty('zlecenie') || [];
-    const jest = new Set(pamieciowe.map(x => x.id));
-    const lista = c.lista ? pamieciowe.concat(c.lista.filter(x => !jest.has(x.id))) : pamieciowe;
+    // Dane: pamięć aplikacji + serwer (pamięć trzyma tylko ostatnie doby; miesiąc i zakres — z serwera) — zadaniaOkresu.
+    const dane = zadaniaOkresu(hala, o.tryb, czas, st.okres, () => { if (el.isConnected && el.querySelector('[data-wyniki]')) rysuj(el, hala, opcje); });
+    if (!dane) { opis.textContent = czas.nazwa; tresc.innerHTML = '<p class="pusto">Liczę na serwerze…</p>'; return; }
+    const { lista, ostrzezenia } = dane;
 
     const wynik = licz(lista, { od: czas.od, do: czas.do, teraz, miesiac, slowniki: hala.slowniki, dzialy: dost.dzialy,
       dzial: st.dzial || '', osoba: o.tryb === 'moje' ? hala.pracownik.id : '' });
     const wierszeWyniku = wiersze(wynik, { stale, pracownicy: hala.pracownicy, nazwaRazem });
-    const ostrzezenia = [!c.lista ? (c.brakTrasy ? 'Serwer nie ma jeszcze „Moich wyników” — poczekaj na jego aktualizację. Liczby tylko z ostatnich dni zapamiętanych w aplikacji.' : 'Brak połączenia z serwerem — liczby tylko z ostatnich dni zapamiętanych w aplikacji.') : '',
-      c.ucieto ? `Pokazano ${c.pokazano} z ${c.razem} zleceń — zawęź okres, bo liczby mogą być niepełne.` : ''].filter(Boolean);
     opis.textContent = czas.nazwa;
 
     const wybrana = o.tryb === 'zarzad' && st.osoba ? wierszeWyniku.find(x => x.rodzaj === 'Osoba' && x.kod === st.osoba) : null;
     const glowne = wybrana || wierszeWyniku[0];
     let html = ostrzezenia.map(t => `<p class="wyniki-uwaga">${esc(t)}</p>`).join('');
-    if (o.tryb === 'zarzad' && st.osoba && !wybrana) html += '<p class="pusto">Ta osoba nie ma zleceń w tym okresie.</p>';
+    if (o.tryb === 'zarzad' && st.osoba && !wybrana) html += '<p class="pusto">Ta osoba nie ma zadań w tym okresie.</p>';
     html += `<h3 class="wyniki-tytul">${esc(wybrana ? wybrana.nazwa : nazwaRazem)}${wybrana && wybrana.dzial ? ` <span class="slaby">${esc(wybrana.dzial)}</span>` : ''}</h3>`;
     html += glowne.zadane || glowne.wMiesiacu ? kafelki(glowne, MIESIACE[H().lokalny(teraz).miesiac - 1])
-      : `<p class="pusto">${o.tryb === 'moje' ? 'Nie miałeś zleceń w tym okresie.' : 'Brak zleceń w tym okresie.'}</p>`;
+      : `<p class="pusto">${o.tryb === 'moje' ? 'Nie miałeś zadań w tym okresie.' : 'Brak zadań w tym okresie.'}</p>`;
+    if (o.tryb === 'moje') {
+      // Decyzja właściciela 10.12: porównanie ze średnią działu (serwer) i lista moich zadań z okresu z oznaczeniem stanu.
+      const ponow = () => { if (el.isConnected && el.querySelector('[data-wyniki]')) rysuj(el, hala, opcje); };
+      html += porownanie(glowne, sredniaDzialu(hala, czas, ponow));
+      html += listaZadan(mojeZadania(lista, { od: czas.od, do: czas.do, teraz, miesiac, slowniki: hala.slowniki, osoba: hala.pracownik.id }), st.wszystkie);
+    }
     if (o.tryb === 'zarzad') {
       const dzialy = wierszeWyniku.filter(x => x.rodzaj === 'Dział'), osoby = wierszeWyniku.filter(x => x.rodzaj === 'Osoba');
       const lista2 = wybrana ? [] : osoby;
@@ -349,17 +524,12 @@
     }
     tresc.innerHTML = html;
     const przycisk = tresc.querySelector('[data-w-csv]');
-    if (przycisk) przycisk.addEventListener('click', () => {
-      const plik = `gk-wyniki-${dzienZakladu(czas.od)}-${dzienZakladu(czas.do - 1)}.csv`;
-      const blob = new Blob([csv(wierszeWyniku)], { type: 'text/csv;charset=utf-8' });
-      const a = global.document.createElement('a');
-      a.href = global.URL.createObjectURL(blob); a.download = plik;
-      global.document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => global.URL.revokeObjectURL(a.href), 1000);
-      if (o.komunikat) o.komunikat(`Pobrano: ${plik}`, 'ok');
-    });
+    if (przycisk) przycisk.addEventListener('click', () => pobierzCsv(wierszeWyniku, czas, o.komunikat));
+    const wszystkie = tresc.querySelector('[data-w-wszystkie]');
+    if (wszystkie) wszystkie.addEventListener('click', () => { st.wszystkie = true; rysuj(el, hala, opcje); });
   }
 
-  global.HalaWyniki = { licz, okno, dostep, wiersze, csv, rysuj, kafelki, dniSlownie, NAGLOWKI, dniRobocze, mozeEksport };
+  global.HalaWyniki = { licz, okno, dostep, wiersze, csv, rysuj, kafelki, dniSlownie, NAGLOWKI, dniRobocze, dniUrlopu, mozeEksport, zadaniaOkresu, pobierzCsv, MIESIACE,
+    mojeZadania, stanZadania, kafelekMoich, kafelMoich, porownanie, listaZadan };
   if (typeof module !== 'undefined' && module.exports) module.exports = global.HalaWyniki;
 })(typeof window !== 'undefined' ? window : globalThis);

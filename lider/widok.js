@@ -239,8 +239,8 @@
     const stan = doPrzyjecia.length && !przyjete.length ? 'brak' : doPrzyjecia.length ? 'czesc' : przyjete.length ? 'przyjete' : null;
     const d = przyjete.length ? przyjete[0].dane : null;
     const kto = d ? nazwaPracownika(pracownicy, d.przyjal) : null, godz = d && d.czas_przyjecia ? godzina(d.czas_przyjecia) : null;
-    const tekst = stan === 'brak' ? 'Nikt jeszcze nie przyjął zleceń'
-      : stan ? `Przyjął: ${kto}${godz ? ' · ' + godz : ''}${stan === 'czesc' ? ' (część zleceń czeka)' : ''}` : '';
+    const tekst = stan === 'brak' ? 'Nikt jeszcze nie przyjął zadań'
+      : stan ? `Przyjął: ${kto}${godz ? ' · ' + godz : ''}${stan === 'czesc' ? ' (część zadań czeka)' : ''}` : '';
     const odrz = o.odrzucone || {};
     const powod = zl.map(z => odrz[z.id]).find(Boolean) || null;
     // Magazyn przyjmuje, ale odhaczanie nie czeka na przyjęcie (decyzja D92 zostaje: Magazyn pracuje jak dotąd).
@@ -249,7 +249,7 @@
              awaryjne: zablokowane && (!!powod || (o.dotkniecia || 0) >= 2), bezPrzyjecia: !!o.bezPrzyjecia && moze && !mag && doPrzyjecia.length > 0,
              podpis: zablokowane ? PODPIS_BLOKADY : '' };
   }
-  const PODPIS_BLOKADY = 'Najpierw przyjmij zlecenia, potem odhaczaj';
+  const PODPIS_BLOKADY = 'Najpierw przyjmij zadania, potem odhaczaj';
 
   /* Czy MÓJ raport zmiany jest już wysłany (właściciel 2026-11-17: lider i mistrz wysyłają po raporcie; rozróżnienie po roli autora
      TYLKO w kliencie). Obiekt zmiana_linii ma jedno pole raport (późniejszy raport zastępuje treść — hub ich nie rozdziela),
@@ -275,7 +275,7 @@
   }
 
   /* Jedno zdanie, gdy ktoś chce odhaczyć pozycję przed „Przyjmuję zlecenia” (ekran Zmiana i karta zlecenia). */
-  const NAJPIERW_PRZYJMIJ = 'Najpierw dotknij „Przyjmuję zlecenia” na ekranie Moja zmiana';
+  const NAJPIERW_PRZYJMIJ = 'Najpierw dotknij „Przyjmuję zadania” na ekranie Moja zmiana';
 
   /* Linia na starcie: zapamiętana (przesunięcie), inaczej pierwsza z przypisanych, inaczej pierwsza w zakładzie.
      Mistrz z liniami: zapamiętana spoza nich się nie liczy (np. zostało z czasu, gdy jeszcze nie miał linii). */
@@ -691,7 +691,7 @@
      niż w kontrakcie; inne typy (awaria.komentarz, zgloszenie.utworzone, narzedzia.*, zlecenie.przekazane — wysyłają je wspólne moduły)
      biorą opis z kontraktu jak UR i KJ (opisTypu), a nie surowy kod „awaria.komentarz” (audyt 2026-11-30). */
   const NAZWY_TYPOW = {
-    'zlecenie.postep': 'Skan maszyny', 'zlecenie.wykonane': 'Zrobione (zlecenie)', 'zlecenie.przyjete': 'Przyjmuję', 'zlecenie.odrzucone': 'Nie mogę',
+    'zlecenie.postep': 'Skan maszyny', 'zlecenie.wykonane': 'Zrobione (zadanie)', 'zlecenie.przyjete': 'Przyjmuję', 'zlecenie.odrzucone': 'Nie mogę',
     'zlecenie.cofniete': 'Cofnięcie czynności',
     'awaria.zgloszona': 'Zgłoszenie awarii', 'awaria.potwierdzona': 'Potwierdzenie naprawy',
     'awaria.potwierdzenie_odrzucone': 'Odrzucenie naprawy', 'awaria.anulowana': 'Odwołanie awarii', 'awaria.komentarz': 'Notatka do awarii',

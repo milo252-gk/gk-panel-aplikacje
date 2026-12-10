@@ -13,6 +13,15 @@
     if (!window.HalaUrlopy) { el.innerHTML = '<p class="slaby">Odśwież stronę, żeby zobaczyć urlopy.</p>'; return; }
     window.HalaUrlopy.rysuj(el, P.hala, { klasaWiersza: 'zlecenie', komunikat: (t, r) => P.komunikat(t, r), potwierdz: (...a) => P.potwierdz(...a),
                                          komunikatBledu: e => P.komunikatBledu(e), odswiez: () => P.narysuj() });
+    /* P21 (audyt 10.12, decyzja właściciela): wnioski urlopowe z terminala i pula urlopu są w RCP → Wnioski urlopowe — tu tylko droga do nich
+       (dla tych, którzy widzą RCP: kierownik zakładu, Menedżer). Ekran urlopów jest wspólny (HalaUrlopy) — link dokłada Panel. */
+    const rcp = document.querySelector('.zakladki [data-widok="rcp"]');
+    const opis = el.querySelector('.hala-urlopy > .opis-widoku');
+    if (rcp && !rcp.hidden && opis && !el.querySelector('.urlopy-wnioski-rcp') && P.widoki.rcp && P.widoki.rcp.otworz) {
+      opis.insertAdjacentHTML('afterend', '<p class="slaby urlopy-wnioski-rcp">Wnioski urlopowe z terminala i pula urlopu: '
+        + '<button type="button" class="link-przycisk" data-wnioski-rcp>RCP → Wnioski urlopowe</button>. Zatwierdzony wniosek wpisze się tu sam.</p>');
+      el.querySelector('[data-wnioski-rcp]').addEventListener('click', () => P.widoki.rcp.otworz('wnioski'));
+    }
   }
 
   P.widoki.urlopy = { rysuj };
