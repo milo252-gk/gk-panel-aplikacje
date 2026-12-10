@@ -249,8 +249,10 @@ EKRANY.zaladunek = {
       // `plyty_wymagane`): wtedy czeka na „Sprawdziłem brak uszkodzeń” (okno pozycji: numer i zaznaczenie jeszcze raz).
       const wymPlyt = !!trasa.plyty_wymagane;
       const gotowe = pozycje.filter(p => !brakiZaladunku(p, wymPlyt).length).length;
-      const bezNumeru = pozycje.filter(p => !p.zaladowano_o).length;
-      const bezZabrane = pozycje.filter(p => brakiZaladunku(p).includes('zabrane')).length;
+      // „Załaduję później” (10.12): odłożona pozycja nie jest gotowa („1 z 3” zostaje), ale nie liczy się do braków wyjazdu.
+      const pozniej = pozycje.filter(odlozonaNaPozniej).length;
+      const bezNumeru = pozycje.filter(p => !p.zaladowano_o && !odlozonaNaPozniej(p)).length;
+      const bezZabrane = pozycje.filter(p => !odlozonaNaPozniej(p) && brakiZaladunku(p).includes('zabrane')).length;
       const bezPlyt = pozycje.filter(p => brakiZaladunku(p, wymPlyt).includes('płyty')).length;
       const niezgodne = pozycje.filter(p => p.zaladowano_o && p.zaladunek_zgodny === 0
                                             && p.dokument_podany).length;
@@ -262,9 +264,11 @@ EKRANY.zaladunek = {
               ${gotowe} z ${pozycje.length}</span></div>
           <div class="postep"><i class="ok" style="width:${
             pozycje.length ? gotowe / pozycje.length * 100 : 0}%"></i></div>
-          ${trasa.status === 'planowana' && trasa.start_o && gotowe < pozycje.length ? `
+          ${trasa.status === 'planowana' && trasa.start_o && gotowe < pozycje.length && (bezNumeru || bezZabrane || bezPlyt) ? `
             <div class="male zaladunek-stan${bezNumeru && bezZabrane ? ' dwa-braki' : ''}" id="z-stan"><span>${ikonka('zegar')}Pracuję od <b>${escHtml(samaGodzina(trasa.start_o))}</b></span>
               ${htmlBrakowZaladunku(bezNumeru, bezZabrane, bezPlyt)}</div>` : ''}
+          ${pozniej ? `<div class="male zaladunek-stan" id="z-pozniej-stan"><span>${ikonka('paczka')}Załadujesz później: <b>${escHtml(pozniej)}</b></span>
+              <span>numer wpiszesz przy kolejnym ładowaniu</span></div>` : ''}
           ${niezgodne ? `<div class="wstega blad" style="margin-top:10px">
               ${niezgodne === 1 ? 'Jedna pozycja ma'
                 : `${niezgodne} ${odmiana(niezgodne, 'pozycja ma', 'pozycje mają', 'pozycji ma')}`}
@@ -282,6 +286,7 @@ EKRANY.zaladunek = {
           const czekaZabrane = brakiZaladunku(p).includes('zabrane');
           const czekaPlyty = brakiZaladunku(p, wymPlyt).includes('płyty');
           const gotowa = zrobione && !czekaZabrane && !czekaPlyty;
+          const naPozniej = odlozonaNaPozniej(p);
           return `
           <button class="przystanek ${zle ? 's-nieudane' : gotowa ? 's-dostarczone' : 's-oczekuje'}"
                   data-poz="${p.id}">
@@ -296,6 +301,8 @@ EKRANY.zaladunek = {
               ${jestCoZabrac(p) ? `<span class="dopisek${czekaZabrane ? ' do-zabrania-czeka' : ''}">${ikonka('paczka')}do zabrania dodatkowo${
                   czekaZabrane ? ' — zaznacz „Zabrane”' : p.zabrane_o ? ' — zabrane' : ''}</span>` : ''}
               ${p.z_dnia ? `<span class="dopisek">${ikonka('zegar')}zaległe z ${escHtml(polskaData(p.z_dnia))}</span>` : ''}
+              ${naPozniej ? `<span class="dopisek do-zabrania-czeka">${ikonka('zegar')}załadujesz później</span>` : ''}
+              ${p.notatka_zaladunku ? `<span class="dopisek">${ikonka('notatka')}${escHtml(p.notatka_zaladunku)}</span>` : ''}
             </span>
           </button>`;
         }).join('')}
@@ -327,6 +334,8 @@ function oknoZaladunku(p, trasa, odswiez, pelne) {
     return oknoSamegoZabrane(p, trasa, odswiez);
   }
   const zdjecia = [];
+  // „Załaduję później” (decyzja właściciela 10.12): tylko przy pozycji bez numeru, której dostawa jeszcze czeka.
+  const moznaOdlozyc = !p.zaladowano_o && p.status === 'oczekuje' && !odlozonaNaPozniej(p);
   okno({
     tytul: p.klient_nazwa,              // tytuł idzie przez textContent — bez escHtml (inaczej „&amp;” w nazwie)
     tresc: `
@@ -334,14 +343,24 @@ function oknoZaladunku(p, trasa, odswiez, pelne) {
       ${p.zaladowano_o ? `<div class="wstega ${p.zaladunek_zgodny ? 'ok' : 'blad'}">
           Ta pozycja jest już potwierdzona${p.zaladunek_zgodny ? '' : ', ale numer się nie zgadzał'}.
           Możesz potwierdzić jeszcze raz.</div>` : ''}
+      ${odlozonaNaPozniej(p) ? `<div class="wstega info" id="z-odlozona">${ikonka('zegar')}Odłożone na później${
+          escHtml(samaGodzina(p.zaladuje_pozniej_o) ? ' (' + samaGodzina(p.zaladuje_pozniej_o) + ')' : '')}. Gdy załadujesz,
+          wpisz numer i potwierdź — bez tego tej dostawy nie zakończysz.</div>` : ''}
       <label>Numer zamówienia
         <span class="slaby">(przepisz z dokumentu przy towarze)</span>
         <input id="z-numer" autocapitalize="characters" autocomplete="off"
                inputmode="text" placeholder="np. WZ 12/34"></label>
       ${p.dokument_podany === false ? `<div class="male slaby">
           Biuro nie podało numeru dla tej pozycji — zapiszemy to, co wpiszesz.</div>` : ''}
+      ${moznaOdlozyc ? `<div class="zaladuj-pozniej">
+          <button type="button" id="z-pozniej" style="width:100%">${ikonka('zegar')}Załaduję później</button>
+          <div class="male slaby" style="margin-top:4px">Ładujesz to w trakcie trasy? Ruszysz bez tej pozycji, a numer wpiszesz
+            przy kolejnym ładowaniu.</div></div>` : ''}
       <label class="plaska pole-plyt"><input type="checkbox" id="z-plyty"><span>${TEKST_PLYT}</span></label>
       ${jestCoZabrac(p) ? htmlDoZabrania(p, true) : ''}
+      <label style="margin-top:12px">Notatka <span class="slaby">(nieobowiązkowa — zobaczy ją biuro)</span>
+        <textarea id="z-notatka" maxlength="300" rows="2"
+                  placeholder="np. brak 2 paczek">${escHtml(p.notatka_zaladunku || '')}</textarea></label>
       <label style="margin-top:12px">Zdjęcie <span class="slaby">(nieobowiązkowe — np. gdy coś
         jest nie tak z paletą)</span></label>
       ${przyciskAparatu('z-zdjecie')}
@@ -351,6 +370,13 @@ function oknoZaladunku(p, trasa, odswiez, pelne) {
       const miniatury = document.getElementById('z-miniatury');
       wejscie.onchange = () => dodajZdjecia(wejscie.files, zdjecia, miniatury, wejscie);
       wstawZdjeciaDoZabrania(pole, p);
+      const pozniej = pole.querySelector('#z-pozniej');
+      if (pozniej) pozniej.onclick = async () => {
+        const notatka = (document.getElementById('z-notatka') || {}).value;
+        zamknijOkno();
+        await zapiszZaladujePozniej(p, trasa, notatka);
+        odswiez();
+      };
     },
     przyciski: [
       { napis: 'Anuluj', klik: z => z() },
@@ -375,12 +401,14 @@ function oknoZaladunku(p, trasa, odswiez, pelne) {
             { tak: 'Zgłoś niezgodność', nie: 'Popraw numer', groznie: true, html: true });
           if (!mimo) return;
         }
+        const poleNotatki = document.getElementById('z-notatka');
         z();
         // Wysyłamy WSZYSTKIE zdjęcia. Wcześniej szło tylko pierwsze, mimo że
         // ekran pokazywał wszystkie miniatury — kierowca robił drugie, lepsze
         // zdjęcie, widział je i zapisywał to rozmazane.
         await zapiszZaladunek(p, trasa, { numer, zdjecia: zdjecia.slice(), zgodny: pasuje,
-          plyty: polePlyt ? 1 : undefined, zabrane: !!(poleZabrane && poleZabrane.checked) });
+          plyty: polePlyt ? 1 : undefined, zabrane: !!(poleZabrane && poleZabrane.checked),
+          notatka: poleNotatki ? poleNotatki.value : undefined });
         odswiez();
       } },
     ],
@@ -394,6 +422,12 @@ async function zapiszZaladunek(p, trasa, dane) {
   const dodatki = {};
   if (dane.plyty === 1 || dane.plyty === 0) dodatki.plyty_sprawdzone = dane.plyty;
   if (dane.zabrane) Object.assign(dodatki, { zabrane: true, zabrac_odcisk: odciskDoZabrania(p) });
+  // Notatka pozycji (10.12): pole opcjonalne jak płyty — program sprzed zmiany je pominie.
+  // Wysyłana tylko, gdy kierowca ją zmienił — zwykły zapis ma dalej dokładnie te same pola co przed zmianą.
+  if (typeof dane.notatka === 'string') {
+    const notatka = dane.notatka.trim().slice(0, MAKS_NOTATKA_ZALADUNKU);
+    if (notatka !== String(p.notatka_zaladunku || '')) dodatki.notatka_zaladunku = notatka;
+  }
   await doKolejki(Object.assign({
     typ: 'zaladunek', przystanek: p.id, numer: dane.numer,
     zdjecia: zdjecia, czas: czasTeraz(),
@@ -407,6 +441,33 @@ async function zapiszZaladunek(p, trasa, dane) {
   });
   if ('plyty_sprawdzone' in dodatki) Object.assign(p, { plyty_sprawdzone: dodatki.plyty_sprawdzone, plyty_sprawdzone_o: czasTeraz() });
   if (dodatki.zabrane && !p.zabrane_o) p.zabrane_o = czasTeraz();
+  if ('notatka_zaladunku' in dodatki) p.notatka_zaladunku = dodatki.notatka_zaladunku;
+  if (trasa) await Kolejka.zapamietaj('moja-trasa-' + trasa.data, trasa);
+}
+
+/* ============================ „Załaduję później” i notatka pozycji (decyzja właściciela 2026-12-10) ============================
+
+   Kierowca (SMS do właściciela): „jak mam kilka miejsc, to nie mogę zakończyć pierwszego miejsca, jak dowiozłem towar (np. Karpicko),
+   bo nie mam odhaczone załadowano dwóch kolejnych, a ładuję je później”. Przy pozycji Załadunku jest teraz „Załaduję później”:
+   pozycja przestaje trzymać wyjazd (telefon i program — pilnuj_zaladunku), ale NIE jest załadowana: „X z Y” jej nie liczy,
+   a jej dostawy nie zamkniesz jako „Dostarczone”, dopóki nie wpiszesz numeru przy kolejnym ładowaniu (program odpowiada 409).
+   Zapis to nowa operacja kolejki `zaladunek_pozniej` (przystanek, czas, opcjonalnie notatka_zaladunku) — działa bez zasięgu
+   jak każdy inny. Notatka przy pozycji (np. „brak 2 paczek”) jedzie opcjonalnym polem `notatka_zaladunku` w `zaladunek`. */
+const MAKS_NOTATKA_ZALADUNKU = 300;
+
+/* Pozycja odłożona „na później”, jeszcze bez numeru, której dostawa czeka. Czysta funkcja. */
+function odlozonaNaPozniej(p) {
+  return !!p && typeof p === 'object' && !p.nasze && p.status === 'oczekuje' && !!p.zaladuje_pozniej_o && !p.zaladowano_o;
+}
+
+async function zapiszZaladujePozniej(p, trasa, notatka) {
+  const op = { typ: 'zaladunek_pozniej', przystanek: p.id, czas: czasTeraz() };
+  if (typeof notatka === 'string' && notatka.trim().slice(0, MAKS_NOTATKA_ZALADUNKU) !== String(p.notatka_zaladunku || '')) {
+    op.notatka_zaladunku = notatka.trim().slice(0, MAKS_NOTATKA_ZALADUNKU);
+  }
+  await doKolejki(op, 'Odłożone — załadujesz później');
+  if (!p.zaladuje_pozniej_o) p.zaladuje_pozniej_o = op.czas;
+  if ('notatka_zaladunku' in op) p.notatka_zaladunku = op.notatka_zaladunku;
   if (trasa) await Kolejka.zapamietaj('moja-trasa-' + trasa.data, trasa);
 }
 
@@ -522,6 +583,7 @@ function brakiZaladunku(p, plytyWymagane) {
    z niej liczy się „X z Y”, przycisk „Rozpocznij trasę” i podpowiedź „do wyjazdu brakuje…”. */
 function brakiPozycji(p, plytyWymagane) {
   if (!p || typeof p !== 'object' || p.nasze || p.status !== 'oczekuje') return [];
+  if (odlozonaNaPozniej(p)) return [];       // „Załaduję później” (10.12) — nie trzyma wyjazdu
   return brakiZaladunku(p, plytyWymagane);
 }
 

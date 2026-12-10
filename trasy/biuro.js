@@ -573,6 +573,7 @@ EKRANY.trasy = {
         <label class="pole-dnia">Dzień<input type="date" id="t-data" value="${data}"></label>
         ${nawigacjaOkresu({ wstecz: 't-wczoraj', srodek: 't-dzis', dalej: 't-jutro' }, 'dzień', 'Dziś', data === dzisiaj())}
         <button type="button" class="glowny" id="t-nowa">+ Nowa trasa</button>
+        ${menuPobierz(['trasy', 'dostawy'], { okres: { od: data, do: data }, tylkoIkona: true })}
         ${menuWiecejTras([`<button type="button" id="t-import">${ikonka('raporty')}Wczytaj z Excela</button>`,
           kontoBiura() ? `<button type="button" id="t-powtorz" title="Kopiuje trasy ostatniego dnia, w którym były, na ${polskaData(data)}">${ikonka('powtarzaj')}Powtórz wczoraj</button>` : '',
           przyciskCzyszczeniaTras()])}
@@ -597,6 +598,7 @@ EKRANY.trasy = {
     pole.querySelector('#t-nowa').onclick = () => oknoNowejTrasy(data, kierowcy);
     podepnijImportTras(pole);
     podepnijCzyszczenieTras(pole);
+    podepnijPobieranieTras(pole);
     const powtorz = pole.querySelector('#t-powtorz');
     if (powtorz) powtorz.onclick = async () => {
       powtorz.disabled = true;
@@ -997,6 +999,7 @@ async function rysujListeTras(pole, data, kierowcy) {
     <div class="pasek-narzedzi">
       ${przelacznikWidokuTras('lista')}
       <button type="button" class="glowny" id="t-nowa">+ Nowa trasa</button>
+      ${menuPobierz(['trasy', 'dostawy'], { okres: { od, do: doDnia } })}
       ${menuWiecejTras([`<button type="button" id="t-import">${ikonka('raporty')}Wczytaj z Excela</button>`, przyciskCzyszczeniaTras()])}
     </div>
     ${htmlFiltrow(f, def, widoczne.length, trasy.length)}
@@ -1020,6 +1023,7 @@ async function rysujListeTras(pole, data, kierowcy) {
   pole.querySelector('#t-nowa').onclick = () => oknoNowejTrasy(data, kierowcy);
   podepnijImportTras(pole);
   podepnijCzyszczenieTras(pole);
+  podepnijPobieranieTras(pole);
   pole.querySelectorAll('[data-trasa]').forEach(b =>
     b.onclick = () => pokazEkran('trasa', { id: Number(b.dataset.trasa) }));
 }
@@ -1467,6 +1471,43 @@ function stanZabraniaBiura(p, statusTrasy) {
   const czerwone = p.status === 'dostarczone' || p.status === 'nieudane'
     || (!!statusTrasy && statusTrasy !== 'planowana');
   return { kolor: czerwone ? 'blad' : 'uwaga', krotko: czerwone ? '„Zabrane” nie zaznaczone' : 'czeka na „Zabrane”', opis, kto: '' };
+}
+
+/* „Załaduję później” i notatka pozycji załadunku (kierowca, decyzja właściciela 10.12) albo null.
+   { kolor, krotko, pelny }: „załaduje później” (żółte) — kierowca odłożył pozycję i jeszcze nie wpisał numeru; „załadowane
+   później” — numer wpisany po odłożeniu. Nasze miejsce i punkt zdjęty z trasy — null. Brak pól (starszy serwer) — null. */
+function stanZaladunkuPozniejBiura(p) {
+  if (!p || typeof p !== 'object' || p.nasze || p.status === 'odwolany' || !p.zaladuje_pozniej_o) return null;
+  const kiedy = samaGodzina(p.zaladuje_pozniej_o);
+  if (!p.zaladowano_o) {
+    return p.status === 'oczekuje'
+      ? { kolor: 'uwaga', krotko: 'załaduje później', pelny: 'Kierowca załaduje później — ruszył bez tej pozycji' + (kiedy ? ' (odłożył o ' + kiedy + ')' : '') }
+      : { kolor: 'uwaga', krotko: 'odłożone, nie załadowane', pelny: 'Pozycja odłożona „na później” i nie załadowana' + (kiedy ? ' (odłożył o ' + kiedy + ')' : '') };
+  }
+  return { kolor: 'ok', krotko: 'załadowane później', pelny: 'Załadowane później (odłożone o ' + (kiedy || '—') + ', numer o ' + (samaGodzina(p.zaladowano_o) || '—') + ')' };
+}
+
+/* Dopiski wiersza punktu i „Trasy dziś”: stan „na później” i notatka kierowcy z załadunku. */
+function dopiskiZaladunkuPozniej(p) {
+  const wynik = [];
+  const s = stanZaladunkuPozniejBiura(p);
+  if (s) wynik.push(`<span class="dopis-pozniej" title="${escHtml(s.pelny)}">${s.kolor === 'uwaga'
+    ? `<span style="color:var(--zolty)">${ikonka('klepsydra')}${escHtml(s.krotko)}</span>` : ikonka('haczyk') + escHtml(s.krotko)}</span>`);
+  if (p && !p.nasze && p.notatka_zaladunku && p.status !== 'odwolany') {
+    wynik.push(`${ikonka('notatka')}załadunek: ${escHtml(String(p.notatka_zaladunku).length > 90
+      ? String(p.notatka_zaladunku).slice(0, 90) + '…' : p.notatka_zaladunku)}`);
+  }
+  return wynik;
+}
+
+/* Te same informacje w pełnych zdaniach — karta punktu (`zId`: z id „sp-zaladunek-pozniej”) i rozwinięte „Trasy dziś”. */
+function htmlZaladunkuPozniej(p, zId) {
+  const s = stanZaladunkuPozniejBiura(p);
+  const notatka = p && !p.nasze && p.status !== 'odwolany' ? String(p.notatka_zaladunku || '').trim() : '';
+  if (!s && !notatka) return '';
+  return `<div class="male"${zId ? ' id="sp-zaladunek-pozniej"' : ''} style="margin:0 0 10px">${s ? (s.kolor === 'uwaga'
+      ? `<div style="color:var(--zolty)">${ikonka('klepsydra')}${escHtml(s.pelny)}</div>` : `<div>${ikonka('haczyk')}${escHtml(s.pelny)}</div>`) : ''}${
+    notatka ? `<div>${ikonka('notatka')}<b>Notatka kierowcy z załadunku:</b> ${escHtml(notatka)}</div>` : ''}</div>`;
 }
 
 /* Kolor napisu w dopiskach wiersza (te same kolory co „załadunek OK” / „WYJAZD WSTRZYMANY”). */
@@ -2466,7 +2507,8 @@ EKRANY.trasa = {
    „Sprawdziłem płyty” i „Zabrane” z telefonu też przerysowują ekran trasy (recenzja 7.12). */
 function odciskPostepuTrasy(t) {
   return [t.status, t.start_o, t.koniec_o].concat((t.przystanki || []).map(p =>
-    [p.id, p.status, p.zamkniete_o, p.do_przyjecia, p.przyjeto_o, p.zaladowano_o, p.plyty_sprawdzone, p.zabrane_o].join('|'))).join(';');
+    [p.id, p.status, p.zamkniete_o, p.do_przyjecia, p.przyjeto_o, p.zaladowano_o, p.plyty_sprawdzone, p.zabrane_o,
+      p.zaladuje_pozniej_o, p.notatka_zaladunku].join('|'))).join(';');
 }
 let zegarTrasyBiura = null;
 async function odswiezTraseZProgramu() {
@@ -2521,6 +2563,7 @@ function wierszPrzystanku(p, indeks, ile, admin, statusTrasy) {
         : ('<span style="color:var(--czerwony)">' + ikonka('stop') + 'WYJAZD WSTRZYMANY: kierowca wpisał ')
           + escHtml(p.numer_kierowcy || '—') + ', a zamówienie ma inny numer</span>');
   }
+  dopiski.push(...dopiskiZaladunkuPozniej(p));             // „Załaduję później” i notatka z załadunku (10.12)
   // Płyty i „Do zabrania” (7.12): w wierszu tylko to, co wiadomo (sprawdzone / nic nie zabierał / NIE potwierdzone);
   // „bez potwierdzenia” (starsza wersja telefonu) jest w karcie punktu. Kto i kiedy — w podpowiedzi i w karcie.
   const plyty = stanPlytBiura(p, false);
@@ -2845,9 +2888,11 @@ function stanPunktu(t, p) {
   if (p.status === 'odwolany') return ['', 'Zdjęte z trasy'];
   if (t.status === 'zakonczona') return ['ostrzezenie', 'Trasa zamknięta, a ten punkt został otwarty'];
   if (t.status === 'w_toku') {
+    if (p.zaladuje_pozniej_o && !p.zaladowano_o && !p.nasze) return ['klepsydra', 'Kierowca w trasie — ten towar załaduje później'];
     return ['ciezarowka', p.eta ? 'Kierowca w trasie — u klienta ok. ' + p.eta : 'Kierowca w trasie'];
   }
   if (p.zaladowano_o) return ['paczka', 'Załadowane, czeka na wyjazd'];
+  if (p.zaladuje_pozniej_o && !p.nasze) return ['klepsydra', 'Kierowca załaduje później — ruszy bez tego towaru'];
   return ['zegar', 'Zaplanowane' + (t.data ? ' na ' + polskaData(t.data) : '')];
 }
 
@@ -3165,6 +3210,7 @@ function oknoSzczegolowPunktu(t, id) {
           ${p.zwrocono_o ? ' · ' + escHtml(p.zwrocono_o) : ''}</div>` : ''}
       ${!zamkniety && stanPlytBiura(p, true) ? `<div class="male" id="sp-plyty" style="margin:0 0 10px">${(pl => kolorStanu(pl,
           escHtml(pl.pelny + (pl.kto ? ' — ' + pl.kto : ''))))(stanPlytBiura(p, true))}</div>` : ''}
+      ${htmlZaladunkuPozniej(p, true)}
       <div id="sp-os">${osCzasuPunktu(t, p, null)}</div>
       <div id="sp-postep"></div>
       <div class="przyciski" style="margin:0 0 14px">
@@ -3517,6 +3563,7 @@ function htmlPunktuZywo(x, token, podglad) {
       <div class="male slaby">${zamkniety && x.zamkniete_o ? escHtml(samaGodzina(x.zamkniete_o)) : ''}${
         x.odebral && !podglad ? ' · odebrał: ' + escHtml(x.odebral) : ''}</div>
       ${x.notatka && !podglad ? `<div class="male">${escHtml(x.notatka)}</div>` : ''}
+      ${!podglad ? htmlZaladunkuPozniej(x) : ''}
       ${zamkniety && !podglad ? htmlDowodow(x, token, true) : ''}
       ${czeka && !podglad ? `<div class="przyciski" style="margin-top:6px">
         <button class="maly glowny" data-zywo-przyjmij="${x.id}">${ikonka('haczyk')}Zatwierdź</button>
@@ -3673,7 +3720,8 @@ EKRANY.klienci = {
         <label style="flex:1">Szukaj<input id="k-szukaj" value="${escHtml(param.szukaj || '')}"
           placeholder="nazwa, miasto, ulica, telefon" autocomplete="off"></label>
         ${admin ? `<button class="glowny" id="k-nowy">+ Nowy klient</button>
-                   <button id="k-plik">${ikonka('raporty')}Wczytaj z pliku</button>` : ''}
+                   <button id="k-plik">${ikonka('raporty')}Wczytaj z pliku</button>
+                   ${menuPobierz(['klienci'], { klasa: 'do-prawej' })}` : ''}
       </div>
       <div class="chipy" id="k-braki" role="group" aria-label="Pokaż klientów">${przyciskiBrakowKlientow(stan.klienci, brak)}</div>
       <div class="male slaby" style="margin-bottom:10px">
@@ -3715,6 +3763,9 @@ EKRANY.klienci = {
     if (admin) {
       pole.querySelector('#k-nowy').onclick = () => oknoKlienta(null);
       pole.querySelector('#k-plik').onclick = oknoImportuPliku;
+      // Decyzja 4 (2026-12-10): kartoteka do Excela/PDF/CSV — z ukrytymi, gdy są pokazane.
+      pole.querySelectorAll('.gk-pobierz [data-eksport]').forEach(b => b.onclick = () => pobierzCsv('klienci', '', '', '', zUkrytymi ? '&wszyscy=1' : ''));
+      if (typeof GKPliki !== 'undefined') GKPliki.podepnij(pole, w => pobierzZestawienie('klienci', w.format, '', '', zUkrytymi ? '&wszyscy=1' : ''));
     }
   },
 };
@@ -4106,17 +4157,51 @@ async function rysujRaportyBiura(pole, param) {
 
 /* Adres pobrania trafia do historii przeglądarki, więc nie wkładamy w niego tokenu sesji — bierzemy osobny, ważny
    pięć minut i tylko do pobierania. adresDanych(): z GitHub Pages plik CSV wydaje program w biurze, nie Pages. */
-async function pobierzCsv(nazwa, od, doDnia, kierowcaId) {
+async function pobierzCsv(nazwa, od, doDnia, kierowcaId, dodatki) {
   const w = await sprobuj(() => API.post('/api/eksport/token', { zakres: 'eksport' }));
   if (!w) return;
   const link = document.createElement('a');
   link.href = adresDanych(`/api/eksport/${nazwa}.csv?od=${od}&do=${doDnia}`
-    + (nazwa === 'raport-pracy-pelny' && kierowcaId ? '&kierowca=' + kierowcaId : '')
+    + (nazwa === 'raport-pracy-pelny' && kierowcaId ? '&kierowca=' + kierowcaId : '') + (dodatki || '')
     + `&t=${encodeURIComponent(w.token)}`);
   link.download = '';
   document.body.appendChild(link);
   link.click();
   link.remove();
+}
+
+/* Właściciel 2026-12-10 (decyzja 4): jedno menu „Pobierz ▾” — Excel, PDF i dotychczasowy CSV (ten sam wzór w Panelu i GK Flota,
+   wspólny moduł gk-pliki.js). Excel i PDF robi przeglądarka z TEGO SAMEGO pliku CSV z serwera (ten sam token, te same uprawnienia:
+   tylko biuro), więc w każdym formacie są te same wiersze. CSV — bez zmian (pobierzCsv). */
+const NAZWY_ZESTAWIEN = { dostawy: 'Dostawy', trasy: 'Trasy', klienci: 'Klienci', raporty: 'Raporty kierowców', 'raport-pracy-pelny': 'Raport pracy' };
+function menuPobierz(grupy, opcje) {
+  if (typeof GKPliki === 'undefined' || jestPodgladem()) return '';
+  return GKPliki.menu(Object.assign({ grupy: grupy.map(g => (typeof g === 'string'
+    ? { co: g, nazwa: grupy.length > 1 ? NAZWY_ZESTAWIEN[g] : '', formaty: ['xlsx', 'pdf', 'csv'], atrybuty: { csv: `data-eksport="${g}"` } } : g)) }, opcje || {}));
+}
+/* od/doDnia puste — zestawienie bez dat (klienci). dodatki — dopisane parametry adresu (np. „&wszyscy=1”). */
+async function pobierzZestawienie(nazwa, format, od, doDnia, dodatki) {
+  if (format === 'csv' || typeof GKPliki === 'undefined') return;
+  const tekst = await sprobuj(async () => {
+    const t = await API.post('/api/eksport/token', { zakres: 'eksport' });
+    const odp = await pobierz(`/api/eksport/${nazwa}.csv?od=${od || ''}&do=${doDnia || ''}${dodatki || ''}&t=${encodeURIComponent(t.token)}`, { cache: 'no-store' });
+    if (!odp.ok) {
+      let opis = '';
+      try { opis = (await odp.json()).blad || ''; } catch (e) { /* nie JSON */ }
+      throw new Error(opis || `Serwer nie oddał zestawienia (${odp.status}). Spróbuj jeszcze raz.`);
+    }
+    return new TextDecoder('utf-8').decode(await odp.arrayBuffer());
+  });
+  if (tekst == null) return;
+  const tabela = GKPliki.tabelaZCsv(tekst, { nazwa: NAZWY_ZESTAWIEN[nazwa] || nazwa });
+  tabela.pusto = 'Brak pozycji w tym okresie.';
+  const okres = od ? ` — ${polskaData(od)}${doDnia && doDnia !== od ? '–' + polskaData(doDnia) : ''}` : '';
+  const dok = { tytul: (NAZWY_ZESTAWIEN[nazwa] || nazwa) + okres, podtytul: GKPliki.podpis(document.title || 'Panel Zarządczy SP'),
+                poziomo: tabela.kolumny.length > 6, bloki: [tabela] };
+  try {
+    const w = await GKPliki.zapisz(format, dok, `${nazwa}-${od || dzisiaj()}${doDnia && doDnia !== od ? '-' + doDnia : ''}`);
+    if (!w.druk) komunikat('Pobrano: ' + w.nazwa, 'ok');
+  } catch (e) { komunikat((e && e.message) || 'Nie udało się zapisać pliku.', 'blad'); }
 }
 
 async function rysujDoSprawdzenia(pole, param) {
@@ -4128,12 +4213,13 @@ async function rysujDoSprawdzenia(pole, param) {
       <label>Do<input type="date" id="rb-do" value="${doDnia}"></label>
       <button id="rb-14">Ostatnie 14 dni</button>
       <button id="rb-miesiac">Ten miesiąc</button>
-      <button data-eksport="dostawy">${ikonka('pobierz')}Dostawy do Excela</button>
+      ${menuPobierz(['dostawy'], { napis: 'Pobierz dostawy' }) || `<button data-eksport="dostawy">${ikonka('pobierz')}Dostawy do Excela</button>`}
     </div>
     <div class="wstega info" style="margin-bottom:12px">Godziny, kilometry i paliwo wszystkich kierowców oglądają
       Szef Sprzedaży i Menedżer.</div>
     <div id="rb-braki"></div>`;
   pole.querySelector('[data-eksport]').onclick = () => pobierzCsv('dostawy', od, doDnia);
+  if (typeof GKPliki !== 'undefined') GKPliki.podepnij(pole, w => pobierzZestawienie(w.co, w.format, od, doDnia));
   rysujBraki(pole.querySelector('#rb-braki'), od, doDnia);
   const odswiez = (o, d) => pokazEkran('raporty', { od: o, do: d });
   pole.querySelector('#rb-od').onchange = () => odswiez(pole.querySelector('#rb-od').value, pole.querySelector('#rb-do').value);
@@ -4170,9 +4256,9 @@ async function rysujPraceKierowcow(pole, param) {
           escHtml(k.imie)}</option>`).join('')}</select></label>` : ''}
       <button id="rb-14">Ostatnie 14 dni</button>
       <button id="rb-miesiac">Ten miesiąc</button>
-      <button class="glowny" data-eksport="raport-pracy-pelny">${ikonka('pobierz')}Raport pracy do Excela</button>
+      ${menuPobierz(['raport-pracy-pelny', 'raporty', 'dostawy']) || `<button class="glowny" data-eksport="raport-pracy-pelny">${ikonka('pobierz')}Raport pracy do Excela</button>
       <button data-eksport="raporty">${ikonka('pobierz')}Same raporty kierowców</button>
-      <button data-eksport="dostawy">${ikonka('pobierz')}Dostawy do Excela</button>
+      <button data-eksport="dostawy">${ikonka('pobierz')}Dostawy do Excela</button>`}
     </div>
 
     <!-- T-39 (7.12): JEDNA informacja o tym, skąd jest raport (dotąd to samo mówiły trzy miejsca: wstęga zakresu,
@@ -4217,6 +4303,8 @@ async function rysujPraceKierowcow(pole, param) {
 
   pole.querySelectorAll('[data-eksport]').forEach(przycisk =>
     przycisk.onclick = () => pobierzCsv(przycisk.dataset.eksport, od, doDnia, kierowcaId));
+  if (typeof GKPliki !== 'undefined') GKPliki.podepnij(pole, w => pobierzZestawienie(w.co, w.format, od, doDnia,
+    w.co === 'raport-pracy-pelny' && kierowcaId ? '&kierowca=' + kierowcaId : ''));
 
   rysujBraki(pole.querySelector('#rb-braki'), od, doDnia);
 
@@ -5029,7 +5117,7 @@ function kartaKodowQRAdmina() {
   return `<div class="karta" id="a-kody-qr-karta">
     <h2>Kody QR aplikacji</h2>
     <p class="male slaby">Kody do zeskanowania aparatem telefonu: aplikacje hali, Panel Zarządczy SP i GK Flota, z drukiem arkusza A4.
-      To samo okno co w „Moje konto” — tu jest na wierzchu.</p>
+      To samo okno co w menu (Kody QR aplikacji).</p>
     ${maKodyQR()
       ? `<div class="przyciski"><button class="glowny" id="a-kody-qr">${napisKodowQR()}</button></div>`
       : `<div class="wstega info">Kody QR są dla kont z Panelu Zarządczego GK. Zalogowano kontem awaryjnym tego programu —
@@ -5513,6 +5601,20 @@ function przyciskCzyszczeniaTras() {
   return jestAdministratorem()
     ? `<button type="button" id="t-czyszczenie" title="Usuń wybrane trasy na stałe (tylko Szef Sprzedaży i Menedżer)">${ikonka('czyszczenie')}Czyszczenie</button>`
     : '';
+}
+
+/* „Pobierz ▾” w Trasach: okres z pól menu (domyślnie dzień albo zakres listy); trasy i dostawy z serwera (pobierzZestawienie). */
+function podepnijPobieranieTras(pole) {
+  if (typeof GKPliki === 'undefined') return;
+  pole.querySelectorAll('.gk-pobierz [data-eksport]').forEach(b => b.onclick = () => {
+    const m = b.closest('.gk-pobierz');
+    const od = m.querySelector('[data-gk-od]').value, doDnia = m.querySelector('[data-gk-do]').value;
+    if (od && doDnia && od <= doDnia) pobierzCsv(b.dataset.eksport, od, doDnia);
+  });
+  GKPliki.podepnij(pole, w => {
+    if (!w.od || !w.do || w.od > w.do) { komunikat('Wybierz daty „od” i „do” (od nie później niż do).', 'blad'); return; }
+    return pobierzZestawienie(w.co, w.format, w.od, w.do);
+  });
 }
 
 function podepnijCzyszczenieTras(pole) {

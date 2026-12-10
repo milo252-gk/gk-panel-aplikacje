@@ -92,12 +92,21 @@ async function nalozKolejke(trasa) {
       czas_serwera: (o.czas || '').replace('T', ' '), czeka_na_wyslanie: true,
     })));
   }
-  const czekajace = wszystkie.filter(o => o.typ === 'dostawa' || o.typ === 'zaladunek');
+  const czekajace = wszystkie.filter(o => o.typ === 'dostawa' || o.typ === 'zaladunek' || o.typ === 'zaladunek_pozniej');
   if (!czekajace.length) return trasa;
   const wgId = Object.fromEntries(trasa.przystanki.map(p => [p.id, p]));
   for (const o of czekajace) {
     const p = wgId[o.przystanek];
     if (!p) continue;
+    // „Załaduję później” (10.12) zrobione bez zasięgu: pozycja ma być odłożona także po odświeżeniu listy — inaczej wracałaby
+    // na „bez numeru” i blokowała wyjazd. Pozycja już załadowana (zapis załadunku był wcześniej w kolejce) zostaje załadowana.
+    if (o.typ === 'zaladunek_pozniej') {
+      if (!p.zaladowano_o && p.status === 'oczekuje') {
+        Object.assign(p, { zaladuje_pozniej_o: p.zaladuje_pozniej_o || o.czas, czeka_na_wyslanie: true });
+      }
+      if (typeof o.notatka_zaladunku === 'string') p.notatka_zaladunku = o.notatka_zaladunku;
+      continue;
+    }
     if (o.typ === 'zaladunek') {
       // G2 (9.12): „Zabrane” zaznaczone przy innej treści „Do zabrania”, niż jest teraz (biuro ją zmieniło) — program go nie
       // przyjmie, więc ekran też nie udaje zaznaczenia. Zapis bez odcisku (sprzed 9.12) — jak dotąd.
@@ -114,6 +123,7 @@ async function nalozKolejke(trasa) {
         Object.assign(p, { plyty_sprawdzone: o.plyty_sprawdzone, plyty_sprawdzone_o: o.czas });
       }
       if (zabraneAktualne && !p.zabrane_o) p.zabrane_o = o.czas;
+      if (typeof o.notatka_zaladunku === 'string') p.notatka_zaladunku = o.notatka_zaladunku;     // notatka pozycji (10.12)
       Object.assign(p, {
         zaladowano_o: o.czas,
         numer_kierowcy: o.numer || '',
@@ -217,6 +227,11 @@ function kartaPrzystanku(p, numer, klikalny, nastepny) {
       escHtml(opisZabrania ? (opisZabrania.length > 90 ? opisZabrania.slice(0, 90) + '…' : opisZabrania) : 'patrz zdjęcie')}${
       p.zabrane_o ? ' — zabrane' : ''}</span>`);
   }
+  // „Załaduję później” i notatka pozycji (10.12): widać od razu, której dostawy jeszcze nie ma w aucie.
+  if (!nasze && typeof odlozonaNaPozniej === 'function' && odlozonaNaPozniej(p)) {
+    dopiski.push('<span class="do-zabrania-czeka">' + ikonka('zegar') + 'załadujesz później</span>');
+  }
+  if (!nasze && p.notatka_zaladunku && p.status !== 'odwolany') dopiski.push(ikonka('notatka') + 'załadunek: ' + escHtml(p.notatka_zaladunku));
   if (p.status === 'oczekuje' && p.zwrot_powod) dopiski.push(('<span style="color:var(--czerwony)">' + ikonka('cofnij') + 'biuro zwróciło: ') + escHtml(p.zwrot_powod) + '</span>');
   if (p.status === 'nieudane' && p.powod) dopiski.push(ikonka('ostrzezenie') + escHtml(p.powod));
   if (p.status !== 'oczekuje' && p.zamkniete_o) dopiski.push(ikonka('zegar') + samaGodzina(p.zamkniete_o));
@@ -343,6 +358,7 @@ EKRANY.moja = {
               `${escHtml(u.powod_nazwa || nazwaPowoduUwagi(u.powod))} ${escHtml(samaGodzina(u.czas_serwera))}${
                 u.czeka_na_wyslanie ? ' (wyślę, gdy wróci zasięg)' : ''}`).join(', ')}${
             mojaTrasa.uwagi_trasy.length > 3 ? '…' : ''}</div>` : ''}
+        ${htmlPrzypomnieniaPozniej(mojaTrasa)}
         ${(mojaTrasa.inne_trasy_dnia || []).length ? `<div class="wstega uwaga" style="margin-top:10px">
             Masz dziś jeszcze ${mojaTrasa.inne_trasy_dnia.length}
             ${odmiana(mojaTrasa.inne_trasy_dnia.length, 'trasę', 'trasy', 'tras')}:
@@ -409,6 +425,8 @@ EKRANY.moja = {
     };
     const btnUwaga = pole.querySelector('#btn-uwaga');
     if (btnUwaga) btnUwaga.onclick = () => oknoUwagiTrasy(mojaTrasa, nastepny);
+    const btnPozniej = pole.querySelector('#btn-zaladunek-pozniej');
+    if (btnPozniej) btnPozniej.onclick = () => pokazEkran('zaladunek', { data });
     const wstegaOdrzuconych = pole.querySelector('#w-odrzucone');
     if (wstegaOdrzuconych) wstegaOdrzuconych.onclick = oknoKonta;
     pole.querySelector('#btn-mapa-link').onclick = () => oknoLinkuDoMap(mojaTrasa.id, true);
@@ -547,6 +565,10 @@ function oknoPrzystanku(id) {
       ${p.towar ? `<p><b>Towar:</b> ${escHtml(p.towar)}</p>` : ''}
       ${p.dokument && !p.nasze ? `<p><b>Numer zamówienia:</b> ${escHtml(p.dokument)}</p>` : ''}
       ${p.uwagi ? `<p><b>Uwagi do dostawy:</b> ${escHtml(p.uwagi)}</p>` : ''}
+      ${!p.nasze && !zamkniety && typeof odlozonaNaPozniej === 'function' && odlozonaNaPozniej(p)
+        ? `<div class="wstega uwaga" id="info-pozniej">${ikonka('zegar')}Tego towaru jeszcze nie załadowałeś („Załaduję później”).
+            Zanim tu dojedziesz, wpisz numer zamówienia na ekranie Załadunek.</div>` : ''}
+      ${!p.nasze && p.notatka_zaladunku ? `<p><b>Notatka z załadunku:</b> ${escHtml(p.notatka_zaladunku)}</p>` : ''}
       ${doZabrania ? htmlDoZabrania(p, false)
         + (czekaZabrane ? (p.numer_kierowcy
           ? `<button type="button" class="zielony duzy" id="btn-zabrane" style="margin:8px 0 12px">${ikonka('haczyk')}Zabrane</button>`
@@ -588,6 +610,13 @@ function oknoPrzystanku(id) {
               pokazEkran('zaladunek', { data: mojaTrasa.data });
               return;
             }
+          }
+          // „Załaduję później” (10.12): odłożona pozycja nie jest załadowana — dostawę zamyka się po wpisaniu numeru
+          // (program i tak by jej nie przyjął). „Nie udało się” zostaje dostępne.
+          if (!p.nasze && typeof odlozonaNaPozniej === 'function' && odlozonaNaPozniej(p)) {
+            komunikat('Najpierw załaduj tę dostawę — wpisz numer zamówienia na ekranie Załadunek.', 'uwaga');
+            pokazEkran('zaladunek', { data: mojaTrasa.data });
+            return;
           }
           oknoDostarczone(p);
         } },
@@ -791,6 +820,19 @@ function opisZaladowanegoWczesniej(pp, dataTrasy) {
       + 'Jeśli ładunek jest ten sam, nie rób zdjęcia drugi raz.',
     przycisk: 'Załadowane ' + (wczoraj ? 'wczoraj' : polskaData(dzien).slice(0, 5)) + ' — zapisz postój',
   };
+}
+
+/* „Załaduję później” (10.12): na Mojej trasie, dopóki są odłożone pozycje — kierowca wraca do Załadunku, zanim dojedzie do
+   tych dostaw. Lista nazw z trasy (z kopii w telefonie — działa bez zasięgu). */
+function htmlPrzypomnieniaPozniej(trasa) {
+  if (!trasa || trasa.status === 'odwolana' || typeof odlozonaNaPozniej !== 'function') return '';
+  const lista = (Array.isArray(trasa.przystanki) ? trasa.przystanki : []).filter(odlozonaNaPozniej);
+  if (!lista.length) return '';
+  return `<div class="wstega uwaga" id="przypomnienie-pozniej" style="margin-top:10px">${ikonka('paczka')}Do załadowania później:
+      <b>${escHtml(lista.map(x => x.klient_nazwa).join(', '))}</b>. Wpisz ${escHtml(lista.length === 1 ? 'numer' : 'numery')} na ekranie
+      Załadunek, zanim tam dojedziesz.
+      <div class="przyciski" style="margin-top:8px"><button type="button" id="btn-zaladunek-pozniej">${ikonka('paczka')}Załadunek</button></div>
+    </div>`;
 }
 
 /* Przy postoju w naszym miejscu: lista „Do zabrania dodatkowo” z dostaw tej trasy, przy których nie ma jeszcze „Zabrane”

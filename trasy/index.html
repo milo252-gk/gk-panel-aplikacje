@@ -54,27 +54,79 @@
   if (pasek) pasek.setAttribute('content', motyw === 'ciemny' ? '#191817' : '#4E4E4E');
 })();
 </script>
+<!-- Motywy wyglądu rodziny GK (gk-motywy.js — kopia 1:1 z huba wspolne/klient) — przed pierwszym obrazem personalizacji. -->
+<script src="gk-motywy.js?v=trasex-217ec8d58021"></script>
+<script>
+/* Personalizacja Panelu SP na komputerze (decyzja właściciela 10.12.2026): motyw firmowy, Jak w systemie / Jasny / Ciemny,
+   wielkość tekstu. Zapisana na KONCIE (program w biurze, /api/personalizacja), a w tym urządzeniu kopia pod NOWYM kluczem
+   „gk-trasy.personalizacja” — z niej rysujemy pierwszy obraz, zanim serwer odpowie (i bez sieci). Tylko szeroki ekran (komputer,
+   ten sam próg 821 px co menu): na telefonie wygląd zostaje jak dotąd („gk.motyw”). Listy: gk-motywy.js (window.GKMotywy);
+   ta sama reguła co Personalizacja.zastosuj w app.js — pilnuje jej test t_personalizacja.py. */
+(function () {
+  try {
+    if (!(window.matchMedia && window.matchMedia('(min-width:821px)').matches)) return;
+    var M = window.GKMotywy;
+    var p = JSON.parse(localStorage.getItem('gk-trasy.personalizacja') || 'null');
+    if (!M || !p || typeof p !== 'object' || !M.motyw(p.motyw)) return;
+    var korzen = document.documentElement;
+    var baza = (p.tryb === 'jasny' || p.tryb === 'ciemny') ? p.tryb
+      : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'ciemny' : 'jasny');
+    if (p.motyw !== M.DOMYSLNY) korzen.setAttribute('data-gk-motyw', p.motyw);
+    korzen.setAttribute('data-motyw', baza);
+    korzen.style.colorScheme = baza === 'ciemny' ? 'dark' : 'light';
+    var m = document.querySelector('meta[name=theme-color]');
+    if (m) m.setAttribute('content', M.pasek(p.motyw, baza === 'ciemny'));
+    if (p.tekst === 'mniejszy' || p.tekst === 'wiekszy') korzen.setAttribute('data-tekst', p.tekst);
+  } catch (e) { /* tryb prywatny albo zepsuty zapis — wygląd domyślny */ }
+})();
+</script>
 <title>Panel Zarządczy SP</title>
-<link rel="manifest" href="manifest.webmanifest?v=trasex-3e2cc32902b3">
-<link rel="icon" href="ikona.svg?v=trasex-3e2cc32902b3">
+<link rel="manifest" href="manifest.webmanifest?v=trasex-217ec8d58021">
+<link rel="icon" href="ikona.svg?v=trasex-217ec8d58021">
 <!-- iPhone nie bierze ikony z manifestu ani z SVG — na ekranie poczatkowym
      pokazywal zrzut strony. Potrzebny jest PNG 180x180. -->
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=trasex-3e2cc32902b3">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=trasex-217ec8d58021">
+<!-- Dwie ikony jednej aplikacji (właściciel 10.12.2026): ciężarówka tylko u kierowcy na telefonie,
+     na komputerze w biurze ikona Panelu SP (monitor ze stosem płyt). Wybór raz, przy wczytaniu strony,
+     bez przełączania po zalogowaniu: główny wskaźnik to myszka (pointer: fine, hover) i ekran szerszy
+     niż 900 px = komputer. manifest.webmanifest kierowcy zostaje bez zmian (ten sam adres, start_url
+     i scope) — telefony mają już aplikację zainstalowaną z tego pliku. Podmieniamy tylko nazwę pliku
+     w adresie; stempel ?v= zostaje. Kopia reguły w teście t_ikony_urzadzenia.py. -->
+<script>
+(function () {
+  try {
+    /* window.matchMedia wołane przez window — oderwane od niego rzuca „Illegal invocation”. */
+    var pasuje = function (q) { return window.matchMedia(q).matches; };
+    var ekran = Math.max(window.screen && screen.width || 0, window.screen && screen.height || 0);
+    var komputer = typeof window.matchMedia === 'function' && pasuje('(pointer: fine)')
+      && pasuje('(hover: hover)') && ekran > 900;
+    if (!komputer) return;
+    var zamien = function (wybor, z, na) {
+      var l = document.querySelector(wybor);
+      if (l) l.setAttribute('href', String(l.getAttribute('href') || '').replace(z, na));
+    };
+    zamien('link[rel=manifest]', 'manifest.webmanifest', 'manifest-biuro.webmanifest');
+    zamien('link[rel=icon]', 'ikona.svg', 'ikona-sp.svg');
+    zamien('link[rel=apple-touch-icon]', 'apple-touch-icon.png', 'apple-touch-icon-sp.png');
+  } catch (e) { /* starsza przeglądarka: zostaje ikona telefonu */ }
+})();
+</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Panel SP">
 <!-- Ciemny pasek z bialym tekstem — jak naglowek aplikacji (theme-color). -->
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<link rel="stylesheet" href="vendor/leaflet.css?v=trasex-3e2cc32902b3">
-<link rel="stylesheet" href="style.css?v=trasex-3e2cc32902b3">
-<link rel="stylesheet" href="wskazniki.css?v=trasex-3e2cc32902b3">
+<link rel="stylesheet" href="vendor/leaflet.css?v=trasex-217ec8d58021">
+<link rel="stylesheet" href="style.css?v=trasex-217ec8d58021">
+<link rel="stylesheet" href="gk-motywy.css?v=trasex-217ec8d58021">
+<link rel="stylesheet" href="wskazniki.css?v=trasex-217ec8d58021">
 </head>
 <body>
 
 <!-- ===================================================== EKRAN LOGOWANIA -->
 <div id="ekran-logowania" class="logowanie ukryty">
   <form class="karta-logowania" id="form-logowania">
-    <img class="znak-logo" src="logo-gkf.png?v=trasex-3e2cc32902b3"
+    <img class="znak-logo" src="logo-gkf.png?v=trasex-217ec8d58021"
          alt="GK Factory" width="666" height="374">
     <h1>Panel Zarządczy SP</h1>
     <p class="pod">Zaloguj się imieniem i&nbsp;nazwiskiem i&nbsp;<span class="bez-lamania">hasłem</span></p>
@@ -113,23 +165,32 @@
       <button class="ikona-btn stan-sieci-btn" id="stan-sieci-btn" aria-label="Stan połączenia">
         <span class="stan-sieci" id="stan-sieci"></span></button>
       <button class="ikona-btn tylko-biuro" id="btn-szukaj" aria-label="Szukaj" aria-expanded="false"><span data-ikona="szukaj" data-rozmiar="22"></span></button>
-      <!-- R-5 (właściciel 2026-12-07): dzwonek zamiast paska dźwięku — zwykły = wyłączony albo czeka na pierwsze dotknięcie,
-           dzwoniący = dźwięk działa; klik przełącza (ten sam klucz co Moje konto). app.js → startPaskaDzwieku / odswiezPasekDzwieku. -->
-      <button class="ikona-btn" id="btn-dzwonek" type="button" aria-label="Dźwięk jeszcze nie działa — dotknij, aby włączyć"
-              aria-pressed="false"><span data-ikona="alerty" data-rozmiar="22"></span></button>
+      <!-- Decyzja właściciela 10.12.2026: dzwonek z podpisem „Powiadomienia” otwiera okno powiadomień (u góry lista, na dole
+           ustawienia: powiadomienia, przy zamkniętej aplikacji, dźwięki). Ikona dalej mówi stan dźwięku (R-5): zwykły = wyłączony
+           albo czeka na pierwsze dotknięcie, dzwoniący = działa. app.js → oknoPowiadomien / odswiezPasekDzwieku. -->
+      <button class="ikona-btn z-podpisem" id="btn-dzwonek" type="button" aria-haspopup="dialog" aria-label="Powiadomienia"
+              title="Powiadomienia"><span class="ik-dzwonka"><span data-ikona="alerty" data-rozmiar="22"></span></span><span
+              class="podpis-ikony">Powiadomienia</span></button>
       <!-- Ikona osoby w SVG, nie emoji 👤: Windows rysuje emoji na fioletowo i ginie ono
-           na grafitowym pasku. currentColor = biel paska (STYL-GK §3). -->
-      <button class="ikona-btn" id="btn-konto" aria-label="Moje konto" title="Moje konto"><svg
+           na grafitowym pasku. currentColor = biel paska (STYL-GK §3). Od 10.12.2026 z podpisem „Konto”;
+           okno nazywa się „Konto i personalizacja”. -->
+      <button class="ikona-btn z-podpisem" id="btn-konto" aria-haspopup="dialog" aria-label="Konto i personalizacja"
+              title="Konto i personalizacja"><svg
         viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4"
-        fill="currentColor"/><path d="M4 20c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5" fill="currentColor"/></svg></button>
+        fill="currentColor"/><path d="M4 20c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5" fill="currentColor"/></svg><span
+        class="podpis-ikony">Konto</span></button>
     </div>
   </header>
   <!-- D65: pasek połączenia z tekstem, jak w aplikacjach hali (app.js → odswiezPasekPolaczenia). -->
   <button type="button" class="pasek-polaczenia ok" id="pasek-polaczenia" hidden></button>
+  <!-- 10.12.2026: „Dane w tym urządzeniu” zniknęły z okna konta — gdy coś czeka na wysłanie, żółty pasek z liczbą
+       i „Wyślij” (przy zerze go nie ma). Tekst otwiera okno „Dane w tym urządzeniu”. app.js → odswiezPasekCzeka. -->
+  <div class="pasek-czeka" id="pasek-czeka" role="status" hidden><button type="button" class="pasek-czeka-tekst"
+       id="pasek-czeka-tekst"></button><button type="button" class="pasek-czeka-wyslij" id="pasek-czeka-wyslij">Wyślij</button></div>
 
   <nav class="menu" id="menu">
     <div class="menu-naglowek">
-      <img class="menu-logo" src="logo-gkf.png?v=trasex-3e2cc32902b3" alt="GK Factory"
+      <img class="menu-logo" src="logo-gkf.png?v=trasex-217ec8d58021" alt="GK Factory"
            width="666" height="374">
       <div class="menu-imie" id="menu-imie"></div>
       <!-- 2026-11-23: trzy linie jak w aplikacjach hali — imię i nazwisko, NAZWA ROLI osoby (app.js → wejdzDoAplikacji), STAŁA nazwa programu. -->
@@ -154,12 +215,19 @@
          Biuro zachowuje swoje „Ustawienia firmy” (menuDlaRoli: tylko-ustawienia-firmy). -->
     <button data-ekran="administracja" class="tylko-administrator"><span class="ikona-menu" data-ikona="administracja"></span> <span>Administracja</span></button>
     <button data-ekran="ustawienia" class="tylko-ustawienia-firmy"><span class="ikona-menu" data-ikona="administracja"></span> <span>Ustawienia</span></button>
-    <button id="btn-menu-konto" class="tylko-podglad"><span class="ikona-menu" data-ikona="osoba"></span> <span>Moje konto</span></button>
-    <button id="btn-menu-instrukcja" class="tylko-podglad"><span class="ikona-menu" data-ikona="dokument"></span> <span>Instrukcja</span></button>
+    <button id="btn-menu-konto" class="tylko-podglad"><span class="ikona-menu" data-ikona="osoba"></span> <span>Konto</span></button>
+    <!-- 10.12.2026: z okna konta przeniesione do menu — „Kody QR aplikacji” (konto z Panelu; administrator ma je też
+         w Administracji) i „Moje uprawnienia” (biuro; Szef i Menedżer mają „Role i uprawnienia” w Administracji). -->
+    <button id="btn-menu-kody" class="ukryty"><span class="ikona-menu" data-ikona="kody"></span> <span>Kody QR aplikacji</span></button>
+    <button id="btn-menu-role" class="ukryty"><span class="ikona-menu" data-ikona="zamek"></span> <span>Moje uprawnienia</span></button>
     <div class="menu-stopka">
+      <!-- 10.12.2026 (wszystkie aplikacje GK): „Instrukcja” na dole menu, nad „Wyloguj” i wersją — dla każdej roli. -->
+      <button id="btn-menu-instrukcja"><span class="ikona-menu" data-ikona="dokument"></span> <span>Instrukcja</span></button>
       <!-- Ikona „wyjście” w SVG, ta sama co #menu-wyloguj w aplikacjach hali
            (STYL-GK §3): currentColor = biel menu, nie brązowe emoji drzwi. -->
       <button id="btn-wyloguj"><span class="ikona-menu" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 20H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h3"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg></span> <span>Wyloguj</span></button>
+      <!-- Wersja: mały szary napis na samym dole menu (10.12.2026; dawniej w oknie konta). app.js → wpiszWersjeWMenu. -->
+      <div class="menu-wersja" id="menu-wersja"></div>
     </div>
   </nav>
   <div class="zaslona" id="zaslona"></div>
@@ -196,37 +264,39 @@
 <div id="komunikaty" class="komunikaty" role="status" aria-live="polite"></div>
 <div id="zajetosc" class="zajetosc ukryty"><div class="kolo"></div></div>
 
-<script src="vendor/leaflet.js?v=trasex-3e2cc32902b3"></script>
+<script src="vendor/leaflet.js?v=trasex-217ec8d58021"></script>
 <!-- app.js pierwszy: to on zaklada wspolny 'stan' i rejestr EKRANY,
      z ktorych korzystaja biuro.js i kierowca.js. -->
 <!-- Wspólne dźwięki GK (kopia 1:1 z huba, .github/spojnosc.py) — przed app.js, który je podpina. -->
-<script src="gk-dzwieki.js?v=trasex-3e2cc32902b3"></script>
+<script src="gk-dzwieki.js?v=trasex-217ec8d58021"></script>
 <!-- Reakcje (kopia 1:1 z huba) i ich reguły dla Tras (reakcje-trasy.js) — używane dopiero w kierowca.js i biuro.js. -->
-<script src="gk-reakcje.js?v=trasex-3e2cc32902b3"></script>
-<script src="reakcje-trasy.js?v=trasex-3e2cc32902b3"></script>
+<script src="gk-reakcje.js?v=trasex-217ec8d58021"></script>
+<script src="reakcje-trasy.js?v=trasex-217ec8d58021"></script>
 <!-- Wspólny zestaw ikon liniowych menu (kopia 1:1 z huba, .github/spojnosc.py) — przed app.js (menuDlaRoli). -->
-<script src="gk-ikony.js?v=trasex-3e2cc32902b3"></script>
-<script src="kolejka.js?v=trasex-3e2cc32902b3"></script>
-<script src="gk-offline.js?v=trasex-3e2cc32902b3"></script>
-<script src="mapa.js?v=trasex-3e2cc32902b3"></script>
-<script src="podpis.js?v=trasex-3e2cc32902b3"></script>
-<script src="skrot.js?v=trasex-3e2cc32902b3"></script>
-<script src="app.js?v=trasex-3e2cc32902b3"></script>
-<script src="eta.js?v=trasex-3e2cc32902b3"></script>
-<script src="dowody.js?v=trasex-3e2cc32902b3"></script>
-<script src="biuro.js?v=trasex-3e2cc32902b3"></script>
-<script src="import.js?v=trasex-3e2cc32902b3"></script>
-<script src="firma.js?v=trasex-3e2cc32902b3"></script>
-<script src="szablony.js?v=trasex-3e2cc32902b3"></script>
-<script src="zaproszenie.js?v=trasex-3e2cc32902b3"></script>
+<script src="gk-ikony.js?v=trasex-217ec8d58021"></script>
+<!-- Excel i PDF (właściciel 2026-12-10, decyzja 4): wspólny moduł plików GK (kopia 1:1 z huba, .github/spojnosc.py). -->
+<script src="gk-pliki.js?v=trasex-217ec8d58021"></script>
+<script src="kolejka.js?v=trasex-217ec8d58021"></script>
+<script src="gk-offline.js?v=trasex-217ec8d58021"></script>
+<script src="mapa.js?v=trasex-217ec8d58021"></script>
+<script src="podpis.js?v=trasex-217ec8d58021"></script>
+<script src="skrot.js?v=trasex-217ec8d58021"></script>
+<script src="app.js?v=trasex-217ec8d58021"></script>
+<script src="eta.js?v=trasex-217ec8d58021"></script>
+<script src="dowody.js?v=trasex-217ec8d58021"></script>
+<script src="biuro.js?v=trasex-217ec8d58021"></script>
+<script src="import.js?v=trasex-217ec8d58021"></script>
+<script src="firma.js?v=trasex-217ec8d58021"></script>
+<script src="szablony.js?v=trasex-217ec8d58021"></script>
+<script src="zaproszenie.js?v=trasex-217ec8d58021"></script>
 <!-- 2026-11-18: wskaźniki dostaw, kalendarz miesiąca, role i uprawnienia, „i” z definicjami (nowe pliki, tylko odczyt). -->
-<script src="miary.js?v=trasex-3e2cc32902b3"></script>
-<script src="wskazniki.js?v=trasex-3e2cc32902b3"></script>
+<script src="miary.js?v=trasex-217ec8d58021"></script>
+<script src="wskazniki.js?v=trasex-217ec8d58021"></script>
 <!-- 2026-11-19: raport „Planowanie tras” (wynik biura: trasy zaplanowane przed terminem; tylko odczyt + CSV). -->
-<script src="planowanie.js?v=trasex-3e2cc32902b3"></script>
-<script src="miesiac.js?v=trasex-3e2cc32902b3"></script>
-<script src="role.js?v=trasex-3e2cc32902b3"></script>
-<script src="kierowca.js?v=trasex-3e2cc32902b3"></script>
-<script src="rcp.js?v=trasex-3e2cc32902b3"></script>
+<script src="planowanie.js?v=trasex-217ec8d58021"></script>
+<script src="miesiac.js?v=trasex-217ec8d58021"></script>
+<script src="role.js?v=trasex-217ec8d58021"></script>
+<script src="kierowca.js?v=trasex-217ec8d58021"></script>
+<script src="rcp.js?v=trasex-217ec8d58021"></script>
 </body>
 </html>

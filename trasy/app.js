@@ -1,7 +1,7 @@
 /* Rdzen aplikacji: logowanie, przelaczanie ekranow, rozmowa z serwerem
    i wysylanie kolejki offline.                                              */
 
-const WERSJA_SKRYPTU = 'trasex-3e2cc32902b3';   // stempluje zbuduj.py
+const WERSJA_SKRYPTU = 'trasex-217ec8d58021';   // stempluje zbuduj.py
 
 /* Pamięć przeglądarki (localStorage) — wyłącznie przez Pamiec i ZAWSZE
    z przedrostkiem „gk-trasy.”.
@@ -209,12 +209,16 @@ const Motyw = {
   },
   zastosuj() {
     const wybor = this.odczytaj();
-    const motyw = this.policz(wybor === 'auto' ? '' : wybor, this.systemCiemny());
+    let motyw = this.policz(wybor === 'auto' ? '' : wybor, this.systemCiemny());
+    // Personalizacja Panelu SP (10.12.2026): tryb Jasny/Ciemny z okna konta (bez wyboru — według systemu) bez względu
+    // na „gk.motyw”. Bez personalizacji (telefon, kierowca) — jak dotąd.
+    const wym = Personalizacja.wymuszony();
+    if (wym) motyw = wym.baza;
     const korzen = document.documentElement;
     korzen.setAttribute('data-motyw', motyw);
     korzen.style.colorScheme = motyw === 'ciemny' ? 'dark' : 'light';
     const pasek = document.querySelector('meta[name=theme-color]');
-    if (pasek) pasek.setAttribute('content', motyw === 'ciemny' ? '#191817' : '#4E4E4E');
+    if (pasek) pasek.setAttribute('content', wym && wym.pasek ? wym.pasek : (motyw === 'ciemny' ? '#191817' : '#4E4E4E'));
     return motyw;
   },
   ustaw(wybor) {
@@ -233,6 +237,117 @@ const Motyw = {
   },
 };
 Motyw.przejmij();
+
+/* ------------------------------------------- personalizacja Panelu SP (10.12.2026)
+
+   Decyzja właściciela (korekta 10.12.2026, ten sam układ w Panelu Zarządczym GK i Panelu SP): tylko komputer, rola biura (biuro,
+   Szef Sprzedaży/Menedżer, Podgląd); na telefonie i u kierowcy wygląd jak dotąd (Jak w systemie / Jasny / Ciemny z „gk.motyw”).
+   Okno konta: karty „Motywy firmowe” (GK Factory — domyślny, Strefa Płyt, Firma Grześkowiak (SP), Firma Grześkowiak (GK)),
+   pod nimi Jak w systemie / Jasny / Ciemny i wielkość tekstu. Motyw zmienia TYLKO barwy — logo w aplikacji zawsze GK Factory
+   (miniatura logo firmy jest tylko na karcie wyboru). LISTY I BARWY NIE STOJĄ TU: wspólny plik rodziny GK gk-motywy.js
+   (window.GKMotywy) i gk-motywy.css — kopie 1:1 z huba (wspolne/klient). Tu tylko zapis i atrybuty <html>: data-gk-motyw
+   (motyw inny niż GK Factory), data-motyw (jasny/ciemny — „Jak w systemie” rozstrzygamy tu), data-tekst.
+   Zapis NA KONCIE (program w biurze: GET/POST /api/personalizacja, każdy tylko swój wiersz: motyw, tryb, tekst — te same kody co
+   hub). Kopia w urządzeniu pod NOWYM kluczem Pamiec 'personalizacja' („gk-trasy.personalizacja”): z niej rysuje się pierwszy
+   obraz (skrypt w <head> index.html) i z niej pracujemy bez sieci; zmiana bez połączenia czeka (`doWyslania`) i idzie przy
+   następnym wejściu. Nic nie wybrane — GK Factory w trybie z „gk.motyw” (dzisiejszy wygląd), jak w hali. */
+const MOTYWY_GK = window.GKMotywy || {
+  // Bez gk-motywy.js (nie powinno się zdarzyć — jest w paczce i w sw.js): sam dzisiejszy wygląd.
+  MOTYWY: [{ kod: 'gk', nazwa: 'GK Factory', stan: 'aktualny', logo: 'logo-gkf.png', plytka: '#FFFFFF',
+    pasek: { jasny: '#4E4E4E', ciemny: '#191817' } }],
+  TRYBY: [['system', 'Jak w systemie'], ['jasny', 'Jasny'], ['ciemny', 'Ciemny']],
+  TEKSTY: [['zwykly', 'Zwykły']],
+  DOMYSLNY: 'gk',
+  motyw(kod) { return this.MOTYWY.find(m => m.kod === kod) || null; },
+  pasek(kod, ciemny) { const m = this.motyw(kod) || this.MOTYWY[0]; return ciemny ? m.pasek.ciemny : m.pasek.jasny; },
+};
+const Personalizacja = {
+  KLUCZ: 'personalizacja',
+  /* Kopia z urządzenia: { uz, motyw, tryb, tekst, doWyslania }. Zepsuty zapis = brak. */
+  czytaj() {
+    try {
+      const p = JSON.parse(Pamiec.czytaj(this.KLUCZ) || 'null');
+      return p && typeof p === 'object' && !Array.isArray(p) ? p : null;
+    } catch (e) { return null; }
+  },
+  /* Personalizacja działa tylko na komputerze i tylko dla roli biura; przed zalogowaniem — kopia z urządzenia (ekran logowania). */
+  aktywna() {
+    return naKomputerze() && (!stan.uz || jestBiuro());
+  },
+  /* Tryb urządzenia („gk.motyw”: auto → system) — gdy osoba nic nie wybrała. */
+  trybUrzadzenia() {
+    const w = Motyw.odczytaj();
+    return w === 'jasny' || w === 'ciemny' ? w : 'system';
+  },
+  /* Bieżące wartości: nieznany motyw → domyślny (GK Factory). */
+  obecne() {
+    const p = this.czytaj() || {};
+    const jest = (lista, k) => lista.some(x => x[0] === k);
+    return {
+      motyw: MOTYWY_GK.motyw(p.motyw) ? p.motyw : MOTYWY_GK.DOMYSLNY,
+      tryb: jest(MOTYWY_GK.TRYBY, p.tryb) ? p.tryb : this.trybUrzadzenia(),
+      tekst: jest(MOTYWY_GK.TEKSTY, p.tekst) ? p.tekst : 'zwykly',
+    };
+  },
+  /* Ustalone personalizacją: { motyw, firmowy, baza, pasek, tekst } albo null (nieaktywna — wygląd z „gk.motyw” jak dotąd). */
+  wymuszony() {
+    try {
+      if (!this.aktywna()) return null;
+      const o = this.obecne();
+      const baza = o.tryb === 'jasny' || o.tryb === 'ciemny' ? o.tryb : (Motyw.systemCiemny() ? 'ciemny' : 'jasny');
+      return { motyw: o.motyw, firmowy: o.motyw !== MOTYWY_GK.DOMYSLNY, baza, tekst: o.tekst,
+               pasek: MOTYWY_GK.pasek(o.motyw, baza === 'ciemny') };
+    } catch (e) { return null; }   // przed startem aplikacji (stan jeszcze nie gotowy) — motyw jak dotąd
+  },
+  zastosuj() {
+    const korzen = document.documentElement;
+    const w = this.wymuszony();
+    if (w && w.firmowy) korzen.setAttribute('data-gk-motyw', w.motyw); else korzen.removeAttribute('data-gk-motyw');
+    if (w && w.tekst !== 'zwykly') korzen.setAttribute('data-tekst', w.tekst); else korzen.removeAttribute('data-tekst');
+    return Motyw.zastosuj();
+  },
+  /* Zmiana z okna konta. Zapis od razu w urządzeniu (obraz się zmienia), potem na koncie; bez połączenia — czeka. */
+  ustaw(zmiana, bezZapisuNaKoncie) {
+    const p = Object.assign({}, this.obecne(), this.czytaj() || {}, zmiana || {});
+    if (stan.uz) p.uz = stan.uz.id;
+    if (!bezZapisuNaKoncie && stan.uz) p.doWyslania = true;
+    Pamiec.zapisz(this.KLUCZ, JSON.stringify(p));
+    this.zastosuj();
+    if (!bezZapisuNaKoncie && stan.uz) this.wyslij();
+  },
+  /* Na konto idzie komplet — inny komputer odtworzy to samo. */
+  async wyslij() {
+    const o = this.obecne();
+    try {
+      await API.post('/api/personalizacja', { motyw: o.motyw, tryb: o.tryb, tekst: o.tekst });
+      const p = this.czytaj() || {};
+      delete p.doWyslania;
+      Pamiec.zapisz(this.KLUCZ, JSON.stringify(p));
+      return true;
+    } catch (e) {
+      komunikat('Wygląd zapisany w tym komputerze — na koncie zapisze się po powrocie połączenia', '');
+      return false;
+    }
+  },
+  /* Po zalogowaniu (komputer, rola biura): ustawienia z konta. Zmiana zrobiona bez połączenia (doWyslania tej samej
+     osoby) wygrywa i idzie na konto. Bez połączenia — kopia z urządzenia, ale tylko tej osoby (wspólny komputer);
+     konto bez zapisu — nic nie wymuszamy (GK Factory, tryb z „gk.motyw”), nie wybór poprzedniej osoby. */
+  async pobierz() {
+    if (!stan.uz || !this.aktywna()) { this.zastosuj(); return; }
+    const p = this.czytaj();
+    const moja = p && p.uz === stan.uz.id;
+    if (moja && p.doWyslania) { this.zastosuj(); await this.wyslij(); return; }
+    try {
+      const w = await API.get('/api/personalizacja');
+      const z = (w && w.personalizacja) || {};
+      if (w && w.zapisana) Pamiec.zapisz(this.KLUCZ, JSON.stringify(Object.assign({ uz: stan.uz.id }, z)));
+      else if (!moja) Pamiec.usun(this.KLUCZ);
+    } catch (e) {
+      if (!moja) Pamiec.usun(this.KLUCZ);
+    }
+    this.zastosuj();
+  },
+};
 
 /* Dymek — jeden wzór wszystkich aplikacji GK (2026-10-16, jak hala.css → .komunikat):
    '' informacja (grafit) · 'ok' zielony · 'uwaga' żółty · 'blad' czerwony. 4 s, błąd 7 s:
@@ -1076,7 +1191,9 @@ const POLA_POSTEPU_PUNKTU = ['status', 'powod', 'notatka', 'odebral', 'zamkniete
   'zaladowano_o', 'zaladunek_zgodny', 'zaladunek_prob', 'zamknal', 'do_przyjecia', 'przyjal', 'przyjeto_o', 'zwrot_powod',
   'zwrocono_o', 'eta', 'spoznienie', 'za_wczesnie', 'przerwa_przed', 'eta_dni',
   // sprawdzanie płyt i „Zabrane” (2026-12-07): zaznaczenie w telefonie to postęp kierowcy, nie zmiana planu
-  'plyty_sprawdzone', 'plyty_sprawdzone_o', 'plyty_sprawdzil', 'zabrane_o', 'zabral', 'plyty_sprawdzil_imie', 'zabral_imie'];
+  'plyty_sprawdzone', 'plyty_sprawdzone_o', 'plyty_sprawdzil', 'zabrane_o', 'zabral', 'plyty_sprawdzil_imie', 'zabral_imie',
+  // „Załaduję później” i notatka pozycji (2026-12-10) — też postęp kierowcy
+  'zaladuje_pozniej_o', 'notatka_zaladunku'];
 function planTrasy(dane) {
   if (!dane || typeof dane !== 'object' || Array.isArray(dane)) return dane;
   const bez = (obiekt, pola) => {
@@ -1299,6 +1416,9 @@ async function pokazZapisyBiura() {
   const lista = await zapisyBiuraOsoby().catch(() => []);
   zapisyBiura.lista = lista;
   zapisyBiura.ile = lista.filter(op => !op.blad).length;
+  // Żółty pasek „czeka na wysłanie” (10.12.2026). typeof: ten blok (API i zapisy biura) działa też sam, bez reszty
+  // aplikacji — w stronach testów pracy bez programu (t_bez_programu.kod_api).
+  if (typeof odswiezPasekCzeka === 'function') odswiezPasekCzeka();
   if (bezProgramu.od) pokazWstegeBezProgramu(false);
   const tresc = document.getElementById('tresc');
   let wstega = document.getElementById('wstega-zapisy-biura');
@@ -1718,6 +1838,7 @@ async function odswiezStanSieci(lista) {
   const znacznik = document.getElementById('znacznik-kolejki');
   if (znacznik) znacznik.innerHTML = stan.wKolejce ? `${ikonka('klepsydra')}${stan.wKolejce}` : '';
   odswiezPasekPolaczenia();
+  if (typeof odswiezPasekCzeka === 'function') odswiezPasekCzeka();   // jak wyżej: blok działa też sam w testach
 }
 
 /* ------------------------------------------------------------- logowanie */
@@ -1992,9 +2113,15 @@ async function wyloguj(cicho) {
     try { const sub = await Powiadomienia.subskrypcja(); endpoint = sub ? sub.endpoint : ''; } catch (e) { /* bez push */ }
     try { await API.post('/api/wyloguj', endpoint ? { endpoint } : {}); } catch (e) { /* trudno, i tak wychodzimy */ }
   }
+  const ktoWyszedl = stan.uz ? stan.uz.id : null;
   stan.token = ''; stan.uz = null;
   Pamiec.usun('token');
   zakonczTrybDoOdczytu();
+  // 10.12.2026: żółty pasek i kropka „nowe” należą do osoby — po wylogowaniu znikają; kopia listy powiadomień też
+  // (jej treść to sprawy firmy, jak kartoteka klientów niżej). Personalizacja zostaje w urządzeniu (to tylko wygląd).
+  odswiezPasekCzeka();
+  pokazNoweNaDzwonku(false);
+  if (ktoWyszedl != null) Kolejka.zapomnij(PAMIEC_POWIADOMIEN + ':' + ktoWyszedl).catch(() => {});
   if (stan.trybOffline) { stan.trybOffline = null; hasloBezSieci = ''; Kolejka.zapomnij('sesja-offline').catch(() => {}); }
   // Kartoteka klientow i profil zostawaly w telefonie po wylogowaniu —
   // bezterminowo, bo nic ich nigdy nie kasowalo. Zgubiony albo oddany telefon
@@ -2246,6 +2373,16 @@ function menuDlaRoli() {
   const mojeAuto = !biuro && !!(stan.uz && stan.uz.flotex);
   const przyciskAuta = document.getElementById('btn-moje-auto');
   if (przyciskAuta) przyciskAuta.classList.toggle('ukryty', !mojeAuto);
+  // 10.12.2026: dawne przyciski z okna konta — Kody QR aplikacji (konto z Panelu) i uprawnienia (konta biura).
+  const kody = document.getElementById('btn-menu-kody');
+  if (kody) kody.classList.toggle('ukryty', !maKodyQR());
+  const role = document.getElementById('btn-menu-role');
+  if (role) {
+    role.classList.toggle('ukryty', !kontoBiura());
+    const napis = role.lastElementChild;
+    if (napis) napis.textContent = jestAdministratorem() ? 'Role i uprawnienia' : 'Moje uprawnienia';
+  }
+  wpiszWersjeWMenu();
 
   // D65: najwyżej cztery ekrany + „☰ Więcej” (jak w hali). Kierowca z GK Flota
   // ma „Moje auto” zamiast „Klientów” — Klienci są w menu „Więcej”.
@@ -2535,7 +2672,7 @@ async function sprawdzSpojnoscWersji() {
   if (juzProbowano) {
     // Druga próba nic nie da — mówimy wprost zamiast kręcić się w kółko.
     komunikat('Przeglądarka chodzi na mieszance wersji programu. '
-      + 'Otwórz Moje konto (ikona osoby u góry) i pokaż tę ramkę serwisantowi.', 'blad');
+      + 'Dotknij kropki połączenia u góry („Dane w tym urządzeniu”) i pokaż tę ramkę serwisantowi.', 'blad');
     return;
   }
   try { sessionStorage.setItem(klucz, proba); } catch (e) { /* trudno */ }
@@ -2709,10 +2846,10 @@ function slowoUrzadzenia(przypadek, komputer) {
    dawniej „2 zapisy czeka” i „telefon” na komputerze). */
 function tytulKropkiSieci({ online, wKolejce, odrzucone, bezPamieci, komputer }) {
   const n = wKolejce || 0;
-  if (bezPamieci) return `Pamięć ${slowoUrzadzenia('dopelniacz', komputer)} nie odpowiada — dotknij ikony konta`;
+  if (bezPamieci) return `Pamięć ${slowoUrzadzenia('dopelniacz', komputer)} nie odpowiada — dotknij kropki`;
   if (odrzucone) {
     return `${odrzucone} ${odmiana(odrzucone, 'zapis nie przeszedł', 'zapisy nie przeszły',
-      'zapisów nie przeszło')} — dotknij ikony konta`;
+      'zapisów nie przeszło')} — dotknij kropki`;
   }
   if (!online) {
     return n ? `Brak sieci — ${n} ${odmiana(n, 'zapis czeka', 'zapisy czekają', 'zapisów czeka')} na wysłanie`
@@ -2758,70 +2895,195 @@ function odswiezPasekPolaczenia() {
   // a w style.css tło ostrzeżenia — wcześniej pasek zlewał się z nagłówkiem. Tekst i pozostałe stany paska bez zmian.
   if (p.klasa === 'offline' && p.tekst) el.innerHTML = ikonka('ostrzezenie', 20) + escHtml(p.tekst);
   else el.textContent = p.tekst;
-  el.hidden = !p.tekst;
+  // 10.12.2026: zwykłą kolejkę („Wysyłanie: N”) pokazuje żółty pasek „czeka na wysłanie” z przyciskiem „Wyślij” — dwa paski
+  // o tym samym byłyby szumem. Brak sieci, brak serwera i odrzucone zostają na tym pasku jak dotąd.
+  const zoltyPasek = !!document.getElementById('pasek-czeka') && !!stan.uz;
+  el.hidden = !p.tekst || (p.klasa === 'kolejka' && zoltyPasek);
 }
 
 function otworzInstrukcje() {
   window.open(`instrukcja.html?v=${typeof WERSJA_SKRYPTU === 'string' ? WERSJA_SKRYPTU : ''}`, '_blank', 'noopener');
 }
 
-/* „Moje konto” w układzie okna konta aplikacji hali (konto.js → HalaKonto.mojeKonto):
-   osoba i rola → Wygląd → Zmień hasło (formularz rozwija się w oknie) →
-   Powiadomienia → Dane w tym urządzeniu → wersja → Zamknij + Wyloguj na dole. */
+/* „Konto i personalizacja” (decyzja właściciela 10.12.2026, wszystkie aplikacje GK) — w oknie konta zostaje TYLKO:
+   osoba i rola → Wygląd (na komputerze w roli biura pełna personalizacja: tło, akcent, wielkość tekstu — na koncie;
+   na telefonie i u kierowcy Jak w systemie / Jasny / Ciemny jak dotąd) → Zmień hasło → Zamknij + Wyloguj.
+   Reszta dawnego „Mojego konta” ma swoje miejsca (nic nie zniknęło):
+   - Powiadomienia i dźwięki → okno pod dzwonkiem (oknoPowiadomien);
+   - Dane w tym urządzeniu (czeka na wysłanie, nie wysłane, „Zapisy bez połączenia”, stemple wersji) → żółty pasek
+     u góry, gdy coś czeka (odswiezPasekCzeka), i okno „Dane w tym urządzeniu” (kropka połączenia, pasek połączenia);
+   - Instrukcja, Kody QR aplikacji, Moje uprawnienia → menu boczne; wersja — mały szary napis na dole menu. */
 function oknoKonta() {
   const zmien = 'Zmień hasło';
+  const pelna = Personalizacja.aktywna() && !!stan.uz;
   okno({
-    tytul: 'Moje konto',
+    tytul: 'Konto i personalizacja',
     konto: true,
     tresc: `
       <p class="konto-kto"><b>${escHtml(stan.uz.imie)}</b><span>${escHtml(etykietaRoli(stan.uz))}</span><span class="konto-program">Panel Zarządczy SP</span></p>
       <fieldset><legend>Wygląd</legend>
-        <div class="wybor-wygladu" role="group" aria-label="Wygląd">${wyborWygladu()}</div>
-        <p class="konto-drobne">Dotyczy tego urządzenia, nie konta — zostaje po wylogowaniu.</p>
+        ${pelna ? wyborPersonalizacji() : `<div class="wybor-wygladu" role="group" aria-label="Wygląd">${wyborWygladu()}</div>
+        <p class="konto-drobne">Dotyczy tego urządzenia, nie konta — zostaje po wylogowaniu.</p>`}
       </fieldset>
-      ${trescZmianySekretu(zmien)}
-      ${maKodyQR() ? `<button type="button" class="konto-aplikacje" id="btn-kody-qr">${napisKodowQR()}</button>` : ''}
-      <fieldset><legend>Powiadomienia</legend>
-        <p class="konto-drobne">${jestBiuro()
-          ? 'Nieudana dostawa i raport z usterkami — od razu, także przy zamkniętej aplikacji.'
-          : 'Nowa albo zmieniona trasa na dziś i jutro oraz uwagi od biura — także przy zamkniętej aplikacji.'}</p>
-        <div id="push-konto" class="konto-push"><p class="konto-drobne">Sprawdzam…</p></div>
-        ${poleDzwieku()}
-      </fieldset>
-      <!-- Przegląd UI 2026-11-27: Instrukcja (i Role i uprawnienia) pod Powiadomieniami — ta sama kolejność co w Panelu Zarządczym GK. -->
-      <div class="przyciski-konta konto-pomoc">
-        <button type="button" id="btn-instrukcja">${ikonka('dokument')}Instrukcja</button>
-        ${kontoBiura() ? `<button type="button" id="btn-role">${ikonka('zamek')}${jestAdministratorem() ? 'Role i uprawnienia' : 'Moje uprawnienia'}</button>` : ''}
-      </div>
-      <fieldset><legend>Dane w tym urządzeniu</legend>
-        ${kontoBiura() ? `<p class="konto-drobne">Gdy program w biurze nie odpowiada (np. trwa aktualizacja serwera), zmiany i niezapisane
-            formularze czekają w tym komputerze, a po powrocie połączenia wysyłają się same. Nowych tras, punktów, klientów, aut
-            i importu z Excela to nie dotyczy — tych bez programu nie zapiszesz.</p>
-          <div class="przyciski-konta">
-            <button type="button" id="btn-zapis-bez-polaczenia" aria-pressed="${kolejkowanieBiuraWlaczone()}">${napisZapisuBezPolaczenia()}</button>
-          </div>` : ''}
-        <p class="konto-drobne">Czeka na wysłanie: <span id="ile-w-kolejce">…</span></p>
-        <p class="konto-drobne ${stan.obceWKolejce ? '' : 'ukryty'}" id="obce-w-kolejce"></p>
-        <div id="odrzucone-zapisy"></div>
-        <p class="konto-drobne">${escHtml(trybOffline().wyjasnienie)}</p>
-        <div class="ukryty"><button type="button" id="btn-wyslij-teraz">Wyślij teraz</button></div>
-      </fieldset>
-      ${stopkaWersji()}
-      ${stempelWersji()}`,
+      ${trescZmianySekretu(zmien)}`,
     przyciski: [
       { napis: 'Zamknij', klik: z => z() },
       { napis: 'Wyloguj', klasa: 'glowny', klik: z => { z(); wyloguj(); } },
     ],
     poOtwarciu: pole => {
-      // Przełącza się od razu, bez zamykania okna: cały wygląd wisi na jednym
-      // atrybucie <html>, więc nie ma czego przerysowywać.
+      // Przełącza się od razu, bez zamykania okna: cały wygląd wisi na atrybutach <html>, więc nie ma czego przerysowywać.
       const pigulki = pole.querySelectorAll('[data-wyglad]');
       pigulki.forEach(b => b.onclick = () => {
         Motyw.ustaw(b.dataset.wyglad);
         pigulki.forEach(x => x.setAttribute('aria-pressed', String(x === b)));
       });
-      const kodyQR = pole.querySelector('#btn-kody-qr');
-      if (kodyQR) kodyQR.onclick = oknoKodowAplikacji;
+      podepnijPersonalizacje(pole);
+      podepnijZmianeSekretu(pole);
+    },
+  });
+}
+
+/* Pełna personalizacja (komputer, rola biura; korekta właściciela 10.12.2026): karty „Motywy firmowe” (miniatura logo — tylko
+   tutaj, nazwa, plakietka „aktualny” / „historyczny”; ten sam wzór i klasy co okno konta Panelu Zarządczego GK, wygląd
+   w gk-motywy.css), pod nimi Jak w systemie / Jasny / Ciemny i wielkość tekstu. Wybór zapisuje się od razu (Personalizacja.ustaw),
+   okno przerysowuje swoją część. */
+function wyborPersonalizacji() {
+  const o = Personalizacja.obecne();
+  const pigulki = (pole, lista, wybrany) => lista.map(([kod, nazwa]) => `<button type="button" data-personalizacja="${pole}"
+    data-wartosc="${escHtml(kod)}" aria-pressed="${wybrany === kod}">${escHtml(nazwa)}</button>`).join('');
+  const karta = m => `<button type="button" class="gk-motyw-karta" data-personalizacja="motyw" data-wartosc="${escHtml(m.kod)}"
+    aria-pressed="${o.motyw === m.kod}"><span class="gk-motyw-logo" style="background:${escHtml(m.plytka)}" aria-hidden="true"><img
+    src="${escHtml(m.logo)}" alt=""></span><span class="gk-motyw-nazwa">${escHtml(m.nazwa)}</span><span
+    class="gk-motyw-stan ${m.stan === 'aktualny' ? 'aktualny' : ''}">${escHtml(m.stan)}</span></button>`;
+  return `<div class="wybor-personalizacji">
+    <p class="konto-podtytul" id="wyglad-motyw">Motywy firmowe</p>
+    <div class="gk-motywy-karty" role="group" aria-labelledby="wyglad-motyw">${MOTYWY_GK.MOTYWY.map(karta).join('')}</div>
+    <div class="wybor-wygladu" role="group" aria-label="Jak w systemie, jasny albo ciemny">${pigulki('tryb', MOTYWY_GK.TRYBY, o.tryb)}</div>
+    <p class="konto-podtytul" id="wyglad-tekst">Wielkość tekstu</p>
+    <div class="wybor-wygladu" role="group" aria-labelledby="wyglad-tekst">${pigulki('tekst', MOTYWY_GK.TEKSTY, o.tekst)}</div>
+    <p class="konto-drobne">Motyw zmienia barwy, logo zostaje. Zapisane na Twoim koncie — wraca na każdym komputerze.
+      Na telefonie: Jak w systemie, Jasny albo Ciemny.</p></div>`;
+}
+
+function podepnijPersonalizacje(pole) {
+  const miejsce = pole.querySelector('.wybor-personalizacji');
+  if (!miejsce) return;
+  miejsce.querySelectorAll('[data-personalizacja]').forEach(b => b.onclick = () => {
+    const rodzaj = b.dataset.personalizacja;
+    Personalizacja.ustaw({ [rodzaj]: b.dataset.wartosc });
+    const nowe = document.createElement('div');
+    nowe.innerHTML = wyborPersonalizacji();
+    miejsce.replaceWith(nowe.firstElementChild);
+    podepnijPersonalizacje(pole);
+    const ten = pole.querySelector(`.wybor-personalizacji [data-personalizacja="${rodzaj}"][data-wartosc="${b.dataset.wartosc}"]`);
+    if (ten) ten.focus();
+  });
+}
+
+/* Okno pod dzwonkiem (decyzja właściciela 10.12.2026): u góry lista powiadomień tej osoby (program w biurze, 14 dni;
+   bez sieci — ostatnia kopia z urządzenia), na dole ustawienia: powiadomienia także przy zamkniętej aplikacji
+   (rysujPowiadomienia) i dźwięki (poleDzwieku — przełącznik i „Sprawdź dźwięki”). Dotknięcie powiadomienia otwiera
+   jego ekran (ten sam adres co z pushu). Otwarcie okna gasi kropkę „nowe” na dzwonku. */
+function oknoPowiadomien() {
+  okno({
+    tytul: 'Powiadomienia',
+    konto: true,
+    tresc: `
+      <div class="lista-powiadomien" id="lista-powiadomien"><p class="konto-drobne">Wczytuję…</p></div>
+      <fieldset><legend>Ustawienia</legend>
+        <p class="konto-drobne">${jestBiuro()
+          ? 'Nieudana dostawa i raport z usterkami — od razu, także przy zamkniętej aplikacji.'
+          : 'Nowa albo zmieniona trasa na dziś i jutro oraz uwagi od biura — także przy zamkniętej aplikacji.'}</p>
+        <div id="push-konto" class="konto-push"><p class="konto-drobne">Sprawdzam…</p></div>
+        ${poleDzwieku()}
+      </fieldset>`,
+    przyciski: [{ napis: 'Zamknij', klik: z => z() }],
+    poOtwarciu: pole => {
+      rysujPowiadomienia(pole.querySelector('#push-konto'));
+      podepnijDzwiek(pole);
+      return rysujListePowiadomien(pole.querySelector('#lista-powiadomien'));
+    },
+  });
+}
+
+const PAMIEC_POWIADOMIEN = 'powiadomienia-lista';   // Kolejka (IndexedDB) — kopia listy na drogę bez sieci
+async function rysujListePowiadomien(el) {
+  if (!el) return;
+  let lista = null;
+  let zKopii = false;
+  try {
+    const w = await API.get('/api/powiadomienia');
+    lista = (w && w.powiadomienia) || [];
+    Kolejka.zapamietaj(PAMIEC_POWIADOMIEN + ':' + stan.uz.id, lista).catch(() => {});
+  } catch (e) {
+    lista = await Kolejka.przypomnij(PAMIEC_POWIADOMIEN + ':' + stan.uz.id).catch(() => null);
+    zKopii = true;
+  }
+  if (!el.isConnected) return;
+  oznaczPowiadomieniaWidziane(lista || []);
+  if (!lista || !lista.length) {
+    el.innerHTML = `<p class="konto-drobne pusto-powiadomien">${zKopii && !lista ? 'Brak połączenia — listy powiadomień nie ma jeszcze w tym urządzeniu.'
+      : 'Brak powiadomień z ostatnich 14 dni.'}</p>`;
+    return;
+  }
+  el.innerHTML = (zKopii ? '<p class="konto-drobne">Brak połączenia — lista z ostatniego odświeżenia.</p>' : '')
+    + `<ul class="powiadomienia">${lista.map((p, i) => `<li><button type="button" class="powiadomienie${p.pilne ? ' pilne' : ''}" data-nr="${i}"${p.adres ? '' : ' disabled'}>
+        ${p.pilne ? ikonka('ostrzezenie') : ikonka('alerty')}<span class="powiadomienie-tresc"><b>${escHtml(p.tytul || 'Powiadomienie')}</b>
+        ${p.tresc ? `<span>${escHtml(p.tresc)}</span>` : ''}<span class="powiadomienie-czas">${escHtml(czasNaEkran(p.czas))}</span></span></button></li>`).join('')}</ul>`;
+  el.querySelectorAll('[data-nr]').forEach(b => b.onclick = () => {
+    const p = lista[+b.dataset.nr];
+    if (!p || !p.adres) return;
+    zamknijOkno();
+    otworzAdres(p.adres);
+  });
+}
+
+/* Kropka „nowe” na dzwonku: najwyższy numer powiadomienia, które ta osoba już widziała w oknie (Pamiec, nowy klucz
+   „gk-trasy.powiadomienia-widziane.<id>”). Nowe zdarzenie w otwartej aplikacji (sprawdzZdarzenia) zapala ją od razu. */
+function kluczWidzianych() { return 'powiadomienia-widziane.' + (stan.uz ? stan.uz.id : 0); }
+function oznaczPowiadomieniaWidziane(lista) {
+  const max = (lista || []).reduce((m, p) => Math.max(m, Number(p.id) || 0), 0);
+  if (max > (Number(Pamiec.czytaj(kluczWidzianych())) || 0)) Pamiec.zapisz(kluczWidzianych(), String(max));
+  pokazNoweNaDzwonku(false);
+}
+function pokazNoweNaDzwonku(sa) {
+  const b = document.getElementById('btn-dzwonek');
+  if (b) b.classList.toggle('ma-nowe', !!sa);
+}
+async function sprawdzNowePowiadomienia() {
+  if (!stan.uz || !stan.token) return;
+  try {
+    const w = await API.get('/api/powiadomienia');
+    const lista = (w && w.powiadomienia) || [];
+    const widziane = Number(Pamiec.czytaj(kluczWidzianych())) || 0;
+    pokazNoweNaDzwonku(lista.some(p => (Number(p.id) || 0) > widziane));
+  } catch (e) { /* bez programu — kropka zostaje, jaka była */ }
+}
+
+/* „Dane w tym urządzeniu” (10.12.2026: osobne okno zamiast sekcji w koncie). Otwiera je kropka połączenia, pasek
+   połączenia i tekst żółtego paska „czeka na wysłanie”. Ta sama treść i te same przyciski co dawniej w Moim koncie. */
+function oknoDanychUrzadzenia() {
+  okno({
+    tytul: 'Dane w tym urządzeniu',
+    konto: true,
+    tresc: `
+      <p class="konto-drobne" id="stan-polaczenia-opis">${escHtml(tytulKropkiSieci({ online: stan.online, wKolejce: stan.wKolejce,
+        odrzucone: stan.odrzucone, bezPamieci: stan.bezPamieci, komputer: naKomputerze() }))}</p>
+      ${kontoBiura() ? `<p class="konto-drobne">Gdy program w biurze nie odpowiada (np. trwa aktualizacja serwera), zmiany i niezapisane
+          formularze czekają w tym komputerze, a po powrocie połączenia wysyłają się same. Nowych tras, punktów, klientów, aut
+          i importu z Excela to nie dotyczy — tych bez programu nie zapiszesz.</p>
+        <div class="przyciski-konta">
+          <button type="button" id="btn-zapis-bez-polaczenia" aria-pressed="${kolejkowanieBiuraWlaczone()}">${napisZapisuBezPolaczenia()}</button>
+        </div>` : ''}
+      <p class="konto-drobne">Czeka na wysłanie: <span id="ile-w-kolejce">…</span></p>
+      <p class="konto-drobne ${stan.obceWKolejce ? '' : 'ukryty'}" id="obce-w-kolejce"></p>
+      <div id="odrzucone-zapisy"></div>
+      <p class="konto-drobne">${escHtml(trybOffline().wyjasnienie)}</p>
+      <div class="ukryty"><button type="button" id="btn-wyslij-teraz">Wyślij teraz</button></div>
+      ${stopkaWersji()}
+      ${stempelWersji()}`,
+    przyciski: [{ napis: 'Zamknij', klik: z => z() }],
+    poOtwarciu: pole => {
       const bezPolaczenia = pole.querySelector('#btn-zapis-bez-polaczenia');
       if (bezPolaczenia) bezPolaczenia.onclick = () => {
         // Wyłączenie wraca do komunikatu „nie zapisano” przy braku programu; zapisy już czekające i tak się wyślą.
@@ -2830,17 +3092,6 @@ function oknoKonta() {
         bezPolaczenia.innerHTML = napisZapisuBezPolaczenia();
         bezPolaczenia.setAttribute('aria-pressed', String(kolejkowanieBiuraWlaczone()));
       };
-      // Instrukcja jest zwykłą stroną z web/ (instrukcja.html): działa z telefonu także z GitHub Pages (adres względny,
-      // z tym samym stemplem wersji co reszta — tak ma ją kopia offline z sw.js) i otwiera się w nowej karcie.
-      pole.querySelector('#btn-instrukcja').onclick = otworzInstrukcje;
-      const przyciskRol = pole.querySelector('#btn-role');
-      if (przyciskRol) przyciskRol.onclick = () => {
-        zamknijOkno();
-        otworzRole(oknoKonta).catch(e => { komunikat(poLudzku(e), 'blad'); oknoKonta(); });
-      };
-      podepnijZmianeSekretu(pole);
-      rysujPowiadomienia(pole.querySelector('#push-konto'));
-      podepnijDzwiek(pole);
       pokazKolejkeWKoncie(pole);
       if (stan.obceWKolejce) {
         pole.querySelector('#obce-w-kolejce').innerHTML =
@@ -2868,6 +3119,52 @@ function oknoKonta() {
       }
     },
   });
+}
+
+/* Żółty pasek u góry (10.12.2026): „N zapisów czeka na wysłanie” i „Wyślij” — tylko gdy coś czeka (przy zerze go nie
+   ma). Liczy zapisy tej osoby z kolejki telefonu, zapisy biura czekające w komputerze i zapisy innej osoby z tego
+   urządzenia (te wyślą się dopiero po jej zalogowaniu — „Wyślij” wysyła własne). */
+function tekstPaskaCzeka(moje, obce) {
+  if (!(moje > 0) && !(obce > 0)) return '';
+  const czesci = [];
+  if (moje > 0) czesci.push(`${moje} ${odmiana(moje, 'zapis czeka', 'zapisy czekają', 'zapisów czeka')} na wysłanie`);
+  if (obce > 0) {
+    czesci.push(moje > 0 ? `i ${obce} ${odmiana(obce, 'zapis innej osoby', 'zapisy innej osoby', 'zapisów innej osoby')}`
+      : `${obce} ${odmiana(obce, 'zapis innej osoby czeka', 'zapisy innej osoby czekają', 'zapisów innej osoby czeka')} na wysłanie`);
+  }
+  return czesci.join(' ');
+}
+function odswiezPasekCzeka() {
+  const pasek = document.getElementById('pasek-czeka');
+  if (!pasek) return;
+  const moje = (stan.uz ? (stan.wKolejce || 0) + (zapisyBiura.ile || 0) : 0);
+  const obce = stan.uz ? (stan.obceWKolejce || 0) : 0;
+  const tekst = tekstPaskaCzeka(moje, obce);
+  pasek.hidden = !tekst;
+  const t = document.getElementById('pasek-czeka-tekst');
+  if (t) t.innerHTML = tekst ? ikonka('klepsydra', 20) + escHtml(tekst) : '';
+  const w = document.getElementById('pasek-czeka-wyslij');
+  if (w) w.hidden = !(moje > 0);
+}
+async function wyslijZPaskaCzeka() {
+  const w = document.getElementById('pasek-czeka-wyslij');
+  if (w) w.disabled = true;
+  try {
+    await wyslijZapisyBiura();
+    await synchronizuj(false);
+  } finally {
+    if (w) w.disabled = false;
+    odswiezPasekCzeka();
+  }
+}
+
+/* Wersja w menu bocznym (10.12.2026): mały szary napis na samym dole; pełna wersja techniczna w podpowiedzi. */
+function wpiszWersjeWMenu() {
+  const el = document.getElementById('menu-wersja');
+  if (!el || !stan.uz) return;
+  const skrypt = (typeof WERSJA_SKRYPTU === 'string') ? WERSJA_SKRYPTU : stan.uz.wersja;
+  el.textContent = 'wersja ' + wersjaDlaLudzi(skrypt);
+  el.title = `program ${stan.uz.wersja || '?'} · aplikacja ${skrypt}`;
 }
 
 function napisZapisuBezPolaczenia() {
@@ -2928,37 +3225,31 @@ function odswiezPasekDzwieku() {
   const powod = stanPaskaDzwieku();
   const stanD = powod ? 'cicho' : 'dzwoni';
   if (b.dataset.powod === powod && b.dataset.stan === stanD) return;
-  if (b.dataset.stan !== stanD) b.innerHTML = ikonka(stanD === 'dzwoni' ? 'dzwonek-dzwoni' : 'alerty', 22);
+  // 10.12.2026: przycisk ma podpis „Powiadomienia” — zmienia się tylko ikona (.ik-dzwonka), nie cały przycisk.
+  const ik = b.querySelector('.ik-dzwonka') || b;
+  if (b.dataset.stan !== stanD) ik.innerHTML = ikonka(stanD === 'dzwoni' ? 'dzwonek-dzwoni' : 'alerty', 22);
   b.dataset.stan = stanD;
   b.dataset.powod = powod;
   const dotyk = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
-  b.title = stanD === 'dzwoni' ? `Dźwięk włączony — ${dotyk ? 'dotknij' : 'kliknij'}, aby wyłączyć`
-    : (powod === 'czeka' ? `Dźwięk jeszcze nie działa — ${dotyk ? 'dotknij' : 'kliknij'}, aby włączyć`
-      : `Dźwięk wyłączony — ${dotyk ? 'dotknij' : 'kliknij'}, aby włączyć`);
+  // Dzwonek otwiera okno powiadomień (10.12.2026); podpowiedź mówi, co z dźwiękiem w tym urządzeniu.
+  b.title = stanD === 'dzwoni' ? 'Powiadomienia — dźwięk włączony'
+    : (powod === 'czeka' ? `Powiadomienia — dźwięk jeszcze nie działa (ruszy po pierwszym ${dotyk ? 'dotknięciu' : 'kliknięciu'})`
+      : 'Powiadomienia — dźwięk wyłączony');
   b.setAttribute('aria-label', b.title);
-  b.setAttribute('aria-pressed', String(stanD === 'dzwoni'));
+  b.removeAttribute('aria-pressed');
 }
 
 let zegarPaskaDzwieku = 0;
 function startPaskaDzwieku() {
   const b = document.getElementById('btn-dzwonek');
   if (b && !b.onclick) {
-    // Kliknięcie przełącza to, co WIDAĆ (stan z chwili dotknięcia: to samo dotknięcie odblokowuje dźwięk w całej stronie i dzwonek
-    // zdążyłby zmienić się na dzwoniący przed „click”). Zwykły → włącz, odblokuj, zagraj; dzwoniący → wyłącz.
-    let przyDotknieciu = null;
-    b.onpointerdown = () => { przyDotknieciu = b.dataset.stan; };
+    // Decyzja właściciela 10.12.2026: dzwonek „Powiadomienia” otwiera okno — u góry lista, na dole ustawienia (powiadomienia,
+    // przy zamkniętej aplikacji, dźwięki). Dawne przełączanie dźwięku jednym kliknięciem jest w tym oknie (#btn-dzwiek).
+    // Samo kliknięcie i tak odblokowuje dźwięk w przeglądarce (gk-dzwieki.js), więc ikona zmienia się chwilę później.
     b.onclick = () => {
-      const widac = przyDotknieciu || b.dataset.stan;
-      przyDotknieciu = null;
-      if (widac === 'dzwoni') Dzwiek.ustaw(false);
-      else {
-        Dzwiek.ustaw(true);
-        try { window.GKDzwieki && window.GKDzwieki.odblokuj(); } catch (e) { /* bez dźwięku w tej przeglądarce */ }
-        Dzwiek.zagraj('info');
-      }
-      const przelacz = document.getElementById('btn-dzwiek');
-      if (przelacz) { przelacz.innerHTML = napisDzwieku(); przelacz.setAttribute('aria-pressed', String(Dzwiek.wlaczony())); }
-      odswiezPasekDzwieku();
+      if (!stan.uz) return;
+      try { window.GKDzwieki && window.GKDzwieki.odblokuj(); } catch (e) { /* bez dźwięku w tej przeglądarce */ }
+      oknoPowiadomien();
       setTimeout(odswiezPasekDzwieku, 200);
     };
     // Pierwsze dotknięcie gdziekolwiek odblokowuje dźwięk (gk-dzwieki.js) — dzwonek zmienia się od razu, nie po 2 s.
@@ -3082,6 +3373,7 @@ async function rysujOdrzucone(pole) {
     if (o.typ === 'pozycje') return 'Ślad GPS';
     if (o.typ === 'stan_trasy') return 'Rozpoczęcie/zakończenie trasy';
     if (o.typ === 'zaladunek') return `Załadunek (punkt ${o.przystanek})`;
+    if (o.typ === 'zaladunek_pozniej') return `Załaduję później (punkt ${o.przystanek})`;
     if (o.typ === 'zdjecie_ladunku') return 'Zdjęcie ładunku';
     return o.typ;
   };
@@ -3162,7 +3454,10 @@ async function uruchom() {
   };
 
   // D65: ☰ już nie w nagłówku, tylko „Więcej” na dolnym pasku (menuDlaRoli).
-  document.getElementById('pasek-polaczenia').onclick = oknoKonta;
+  // 10.12.2026: pasek połączenia, kropka i żółty pasek „czeka na wysłanie” otwierają „Dane w tym urządzeniu” (nie konto).
+  document.getElementById('pasek-polaczenia').onclick = oknoDanychUrzadzenia;
+  document.getElementById('pasek-czeka-tekst').onclick = oknoDanychUrzadzenia;
+  document.getElementById('pasek-czeka-wyslij').onclick = wyslijZPaskaCzeka;
   document.getElementById('zaslona').onclick = zamknijMenu;
   document.getElementById('okno-zamknij').onclick = zamknijZPytaniem;
   document.getElementById('okno-tlo').onclick = e => {
@@ -3171,11 +3466,17 @@ async function uruchom() {
   document.getElementById('btn-konto').onclick = oknoKonta;
   // Podpowiedź w atrybucie title jest na telefonie niewidzialna, a to właśnie
   // kierowca ma się dowiedzieć, że coś nie przeszło. Kropka musi być klikalna.
-  document.getElementById('stan-sieci-btn').onclick = oknoKonta;
+  document.getElementById('stan-sieci-btn').onclick = oknoDanychUrzadzenia;
   podepnijSzukajke();       // dowody.js: pole „Szukaj” w nagłówku (na telefonie rozwija je lupa)
   document.getElementById('btn-wyloguj').onclick = () => wyloguj();
   document.getElementById('btn-menu-konto').onclick = () => { zamknijMenu(); oknoKonta(); };
+  // 10.12.2026: Instrukcja (każda rola), Kody QR aplikacji i Moje uprawnienia — w menu bocznym, nie w oknie konta.
   document.getElementById('btn-menu-instrukcja').onclick = () => { zamknijMenu(); otworzInstrukcje(); };
+  document.getElementById('btn-menu-kody').onclick = () => { zamknijMenu(); oknoKodowAplikacji(); };
+  document.getElementById('btn-menu-role').onclick = () => {
+    zamknijMenu();
+    otworzRole(null).catch(e => komunikat(poLudzku(e), 'blad'));
+  };
   document.querySelectorAll('.menu button[data-ekran]').forEach(b =>
     b.onclick = () => pokazEkran(b.dataset.ekran));
   document.addEventListener('keydown', e => { if (e.key === 'Escape') zamknijZPytaniem(); });
@@ -3187,6 +3488,14 @@ async function uruchom() {
     if (czujnik.addEventListener) czujnik.addEventListener('change', () => Motyw.zastosuj());
     else if (czujnik.addListener) czujnik.addListener(() => Motyw.zastosuj());
   } catch (e) { /* bez tego motyw po prostu nie zmieni się w locie */ }
+  // Personalizacja Panelu SP (10.12.2026): logo „Strefa Płyt” w menu i powrót do zwykłego wyglądu, gdy okno zwęży się
+  // poniżej progu komputera (821 px) — i z powrotem.
+  Personalizacja.zastosuj();
+  try {
+    const szeroki = window.matchMedia('(min-width:821px)');
+    if (szeroki.addEventListener) szeroki.addEventListener('change', () => Personalizacja.zastosuj());
+    else if (szeroki.addListener) szeroki.addListener(() => Personalizacja.zastosuj());
+  } catch (e) { /* bez tego wygląd zmieni się dopiero po odświeżeniu */ }
 
   window.addEventListener('online', () => { odswiezStanSieci(); synchronizuj(); });
   // Bez argumentu: zdarzenie „offline” jako `lista` wywracało odswiezStanSieci i kierowca przy KAŻDEJ utracie zasięgu
@@ -3312,6 +3621,7 @@ async function sprawdzZdarzenia() {
     const nowe = pierwsze ? [] : (odp.zdarzenia || []);
     const glowne = najwazniejszeZdarzenie(nowe);
     if (!glowne) return;
+    pokazNoweNaDzwonku(true);       // 10.12.2026: kropka „nowe” na dzwonku do otwarcia okna powiadomień
     Dzwiek.zagraj(WAGA_DZWIEKU[glowne.dzwiek] ? glowne.dzwiek : 'info');
     komunikat((glowne.tytul || 'Nowe powiadomienie') + (nowe.length > 1 ? ` (+${nowe.length - 1})` : ''),
       glowne.dzwiek === 'info' ? '' : 'uwaga');
@@ -3361,6 +3671,9 @@ async function wejdzDoAplikacji() {
   await sprawdzSpojnoscWersji();
   await wczytajSlowniki();
   startPaskaDzwieku();
+  // 10.12.2026: wygląd z konta (Panel SP na komputerze) i kropka „nowe” na dzwonku — dodatki, nie wstrzymują wejścia.
+  Personalizacja.pobierz().catch(() => {});
+  sprawdzNowePowiadomienia();
   synchronizuj();
   ponowOdrzuconePoAktualizacji();
   wyslijZapisyBiura();

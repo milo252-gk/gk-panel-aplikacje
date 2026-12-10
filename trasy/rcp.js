@@ -17,7 +17,14 @@ EKRANY.rcp = {
                     poza_grafikiem: 'Poza grafikiem', brak_odbic_w_grafiku: 'Brak odbić w grafiku' };
     const FILTRY = [['do_zatwierdzenia', 'Do zatwierdzenia'], ['z_uwagami', 'Z uwagami'], ['spoznienia', 'Spóźnienia'],
                     ['zatwierdzone', 'Zatwierdzone'], ['wszystkie', 'Wszystkie']];
-    const CZESCI = [['dni', 'Dni'], ['grafik', 'Grafik'], ['karty', 'Breloki'], ['plik', 'Plik dla płac']];
+    // 10.12 (właściciel): pierwszy ekran „Dziś” — kto w pracy, kto wyszedł, kogo brakuje i dzisiejsze odbicia (jak Panel GK → RCP).
+    const CZESCI = [['dzis', 'Dziś'], ['dni', 'Dni'], ['grafik', 'Grafik'], ['karty', 'Breloki'], ['plik', 'Plik dla płac']];
+    const WLASNY_CZAS = 'Twój czas zatwierdza Menedżer w Panelu Zarządczym GK.';
+    const CZAS_KADRY = 'Czas kadry zatwierdza Menedżer.';
+    const krotko = t => String(t || '').replace(/^0(\d)/, '$1');
+    // Osoby bez zmian (kierowcy, biuro, kadra): odniesienie do godzin biura — szara informacja, nie spóźnienie.
+    const uwagiBiura = b => (!b ? [] : [b.wejscie_po_min > 0 && 'wejście po ' + krotko(b.od) + ' (+' + b.wejscie_po_min + ' min)',
+                                       b.wyjscie_przed_min > 0 && 'wyjście przed ' + krotko(b.do) + ' (-' + b.wyjscie_przed_min + ' min)'].filter(Boolean));
     const dniTyg = ['pn', 'wt', 'śr', 'cz', 'pt', 'sb', 'nd'];
     const dwie = x => String(x).padStart(2, '0');
     const dodajDni = (iso, n) => {
@@ -67,7 +74,7 @@ EKRANY.rcp = {
     };
 
     // ------------------------------------------------------------ stan
-    const S = { czesc: 'dni', od: dodajDni(dzisiaj(), -6), do: dzisiaj(), filtr: 'do_zatwierdzenia', szukaj: '', dni: null, karty: null,
+    const S = { czesc: 'dzis', dzis: null, od: dodajDni(dzisiaj(), -6), do: dzisiaj(), filtr: 'do_zatwierdzenia', szukaj: '', dni: null, karty: null,
                 osoby: [], grafik: null, tydzien: poniedzialek(dzisiaj()), otwarte: new Set(), eksport: { format: 'csv', wszystkie: false }, blad: '' };
 
     const el = (tag, klasa, tekst, atrybuty) => {
@@ -95,6 +102,7 @@ EKRANY.rcp = {
     // ------------------------------------------------------------ dane
     const api = {
       dni: () => API.get('/api/rcp/dni?od=' + S.od + '&do=' + S.do),
+      dzis: () => API.get('/api/rcp/dzis'),
       karty: () => API.get('/api/rcp/karty'),
       grafik: () => API.get('/api/rcp/grafik?od=' + S.tydzien + '&do=' + dodajDni(S.tydzien, 6)),
       post: (akcja, dane) => API.post('/api/rcp/' + akcja, dane),
@@ -109,7 +117,8 @@ EKRANY.rcp = {
       }
       tresc.appendChild(el('div', 'pusto', 'Wczytuję…'));
       try {
-        if (S.czesc === 'dni') { const d = await api.dni(); S.dni = d.dni; S.ja = d.ja_pracownik || ''; }
+        if (S.czesc === 'dzis') S.dzis = await api.dzis();
+        if (S.czesc === 'dni') { const d = await api.dni(); S.dni = d.dni; S.ja = d.ja_pracownik || ''; S.jaMenedzer = !!d.ja_menedzer; }
         if (S.czesc === 'karty' || S.czesc === 'grafik') { const k = await api.karty(); S.karty = k.karty; S.osoby = k.osoby || []; }
         if (S.czesc === 'grafik') S.grafik = await api.grafik();
         S.blad = '';
@@ -162,12 +171,15 @@ EKRANY.rcp = {
       if (wPracy) info.appendChild(plakietka('W pracy', 'p-w_toku'));
       if (zat) info.appendChild(plakietka('Zatwierdzone (' + (w.zatwierdzono.kto || '') + ')', 'p-dostarczone'));
       for (const a of w.anomalie || []) info.appendChild(plakietka(UWAGI[a] || a, 'p-w_toku'));
+      for (const u of uwagiBiura(w.biuro)) info.appendChild(el('span', 'slaby', u));
       opis.append(tytul, info);
       const akcje = el('div', 'rcp-akcje');
       // Przegląd 5.12 (właściciel, R5 huba): własnego czasu pracy nie zatwierdzasz ani nie poprawiasz — hub i tak odmówi (403).
       // Przy WŁASNYM wierszu bez Zatwierdź / Wycofaj / Anuluj odbicie / korekty, tylko zdanie, kto to robi; odbicia widać dalej.
+      // 10.12 (właściciel): czas kadry (Szef Sprzedaży — `w.kadra`) zatwierdza tylko Menedżer; Szef Sprzedaży widzi takie dni bez przycisków.
       const wlasny = !!S.ja && String(w.pracownik) === String(S.ja);
-      if (wlasny) akcje.appendChild(el('span', 'slaby rcp-wlasny', 'Twój czas zatwierdza Kierownik zakładu albo Menedżer.'));
+      const kadra = !wlasny && !!w.kadra && !S.jaMenedzer;
+      if (wlasny || kadra) akcje.appendChild(el('span', 'slaby rcp-wlasny', wlasny ? WLASNY_CZAS : CZAS_KADRY));
       else if (zat) akcje.appendChild(przycisk('Wycofaj', 'maly', 'wycofaj'));
       else if (!wPracy && (w.odbicia || []).length) akcje.appendChild(przycisk((w.anomalie || []).length ? 'Zatwierdź mimo uwag' : 'Zatwierdź', (w.anomalie || []).length ? 'maly' : 'glowny maly', 'zatwierdz'));
       akcje.appendChild(przycisk(otwarty ? 'Zwiń' : 'Odbicia', 'maly', 'popraw'));
@@ -178,12 +190,12 @@ EKRANY.rcp = {
         for (const o of sortCzasu(w.odbicia)) {
           const li = el('li', '', godz(o.czas) + ' — ' + (o.rodzaj === 'wyjscie' ? 'wyjście' : 'wejście') + ' ');
           li.appendChild(el('span', 'slaby', o.zrodlo === 'korekta' ? '· ręcznie: ' + (o.powod || '') : '· terminal'));
-          if (!zat && !wlasny && o.id) li.appendChild(przycisk('Anuluj odbicie', 'maly', 'anuluj', { odbicie: o.id }));
+          if (!zat && !wlasny && !kadra && o.id) li.appendChild(przycisk('Anuluj odbicie', 'maly', 'anuluj', { odbicie: o.id }));
           lista.appendChild(li);
         }
         const blok = el('div', 'rcp-popraw');
         blok.appendChild(lista);
-        if (wlasny) { /* zdanie „Twój czas zatwierdza…” stoi już przy nazwisku — bez formularza korekty */ }
+        if (wlasny || kadra) { /* zdanie „…zatwierdza Menedżer” stoi już przy nazwisku — bez formularza korekty */ }
         else if (zat) blok.appendChild(el('p', 'slaby', 'Dzień jest zatwierdzony — najpierw wycofaj zatwierdzenie, żeby go poprawić.'));
         else {
           const f = el('form', 'rcp-korekta', '', { autocomplete: 'off' });
@@ -230,6 +242,109 @@ EKRANY.rcp = {
       tresc.append(pasek, filtry, lista);
     }
 
+    // ------------------------------------------------------------ „Tryb czytnika” (właściciel 2026-12-10)
+    // Czytnik USB przy komputerze w biurze udaje klawiaturę. Gdy ekran RCP → Dziś jest otwarty i tryb włączony, szybkie cyfry + Enter (albo
+    // 200 ms ciszy) to karta — ta sama logika co W.rcpCzytnikKrok w Panelu (terminal.html). Hub zapisuje odbicie regułą terminala
+    // („Panel SP — biuro”, kto kliknął — w dzienniku), tylko dla osób transportu. Pamięć w urządzeniu; domyślnie włączony na komputerze.
+    const CISZA_MS = 200, MIN_CYFR = 4, ODSTEP_MS = 80;
+    const trybCzytnika = () => {
+      const v = typeof Pamiec === 'undefined' ? '' : Pamiec.czytaj('rcp.trybCzytnika');      // Pamiec z app.js (atrapy testów jej nie mają)
+      if (v === '1' || v === '0') return v === '1';
+      return !!(window.matchMedia && window.matchMedia('(pointer: fine)').matches);
+    };
+    let potwierdzenie = null;
+    const zagraj = r => { try { if (window.GKDzwieki) window.GKDzwieki.zagraj(r); } catch (e) { /* bez dźwięku też działa */ } };
+    async function odbijZCzytnika(karta) {
+      try {
+        const w = await api.post('odbicie', { karta });
+        potwierdzenie = { ok: true, w, kiedy: Date.now() };
+        zagraj(w.spoznienie_min > 0 ? 'blad' : 'sukces');
+        await wczytaj();
+      } catch (e) {
+        potwierdzenie = { ok: false, tekst: komunikatBledu(e), kiedy: Date.now() };
+        zagraj('blad');
+        rysujTresc();
+      }
+    }
+    let czytnik = { bufor: '', ostatni: 0 }, cisza = null;
+    const wPolu = a => !!a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || !!a.closest('dialog[open], .okno'));
+    const aktywny = () => S.czesc === 'dzis' && trybCzytnika() && document.visibilityState !== 'hidden' && document.body.contains(tresc)
+      && tresc.offsetParent !== null && !wPolu(document.activeElement);
+    const sluchacz = ev => {
+      // ev.repeat: przytrzymana cyfra to nie brelok (recenzja 10.12 — jak w Panelu GK).
+      if (ev.repeat || ev.ctrlKey || ev.altKey || ev.metaKey || !aktywny()) { czytnik = { bufor: '', ostatni: 0 }; return; }
+      clearTimeout(cisza);
+      const ms = Date.now();
+      if (ev.key === 'Enter') {
+        const odczyt = czytnik.bufor.length >= MIN_CYFR ? czytnik.bufor : '';
+        czytnik = { bufor: '', ostatni: 0 };
+        if (odczyt) { ev.preventDefault(); odbijZCzytnika(odczyt); }
+        return;
+      }
+      if (!/^[0-9]$/.test(ev.key)) { czytnik = { bufor: '', ostatni: 0 }; return; }
+      ev.preventDefault();
+      czytnik = { bufor: (czytnik.bufor && ms - czytnik.ostatni < ODSTEP_MS ? czytnik.bufor : '') + ev.key, ostatni: ms };
+      cisza = setTimeout(() => { const o = czytnik.bufor.length >= MIN_CYFR ? czytnik.bufor : ''; czytnik = { bufor: '', ostatni: 0 }; if (o) odbijZCzytnika(o); }, CISZA_MS);
+    };
+    // Ekran rysuje się od nowa przy każdym wejściu — jeden słuchacz naraz (poprzedni zdejmujemy).
+    if (EKRANY.rcp._czytnik) document.removeEventListener('keydown', EKRANY.rcp._czytnik);
+    EKRANY.rcp._czytnik = sluchacz;
+    document.addEventListener('keydown', sluchacz);
+
+    // ------------------------------------------------------------ widok „Dziś” (10.12) — tylko odczyt, dane z huba (GET /api/rcp/dzis)
+    function rysujDzis() {
+      const d = S.dzis || { osoby: [], odbicia: [] };
+      const pasek = el('div', 'rcp-pasek');
+      const tryb = przycisk('Tryb czytnika: ' + (trybCzytnika() ? 'włączony' : 'wyłączony'), 'maly' + (trybCzytnika() ? ' glowny' : ''), 'tryb-czytnika');
+      tryb.setAttribute('aria-pressed', String(trybCzytnika()));
+      pasek.append(el('b', '', poPolsku(d.dzien || dzisiaj())), przycisk('Odśwież', 'maly', 'odswiez'), tryb);
+      tresc.appendChild(pasek);
+      if (potwierdzenie && Date.now() - potwierdzenie.kiedy < 15000) {
+        const p_ = el('div', 'karta rcp-czytnik-wynik ' + (potwierdzenie.ok ? (potwierdzenie.w.powtorzone ? '' : 'ok') : 'blad'));
+        p_.setAttribute('role', 'status');
+        if (!potwierdzenie.ok) p_.appendChild(el('b', '', potwierdzenie.tekst));
+        else {
+          const w = potwierdzenie.w;
+          p_.append(el('b', '', w.nazwa || w.pracownik), el('span', '', ' — ' + (w.rodzaj === 'wyjscie' ? 'Wyjście' : 'Wejście') + ' '),
+                    el('b', '', w.czas_lokalny || godz(w.czas)));
+          const dod = w.powtorzone ? 'Już zapisane przed chwilą — drugi raz nie liczymy.' : (w.spoznienie_min > 0 ? 'Spóźnienie ' + w.spoznienie_min + ' min' : '');
+          if (dod) p_.appendChild(el('span', 'slaby', ' ' + dod));
+        }
+        tresc.appendChild(p_);
+      }
+      if (trybCzytnika()) tresc.appendChild(el('p', 'slaby', 'Tryb czytnika: przyłóż brelok do czytnika przy tym komputerze — odbicie zapisze się jak na terminalu (wejście albo wyjście). Działa, gdy kursor nie stoi w polu tekstowym.'));
+      const grupy = [['w_pracy', 'W pracy'], ['brak', 'Brakuje'], ['wyszedl', 'Wyszli'], ['pozniej', 'Zaczynają później']];
+      const siatka = el('div', 'rcp-dzis');
+      for (const [stan, tytul] of grupy) {
+        const lista = (d.osoby || []).filter(o => o.stan === stan);
+        if (stan === 'pozniej' && !lista.length) continue;
+        const k = el('div', 'karta rcp-dzis-grupa' + (stan === 'brak' && lista.length ? ' alarm' : ''));
+        k.appendChild(el('h3', '', tytul + ' · ' + lista.length));
+        if (!lista.length) k.appendChild(el('p', 'slaby', 'Nikogo.'));
+        for (const o of lista) {
+          const r = el('div', 'rcp-szczegoly');
+          const godziny = o.bez_zmian && o.godziny ? krotko(o.godziny.od) + '–' + krotko(o.godziny.do) : (o.zmiana ? 'zmiana ' + o.zmiana : '');
+          r.append(el('b', '', o.nazwa), el('span', 'slaby', godziny));
+          if (o.wejscie) r.appendChild(el('span', '', godz(o.wejscie) + (o.wyjscie ? '–' + godz(o.wyjscie) : '')));
+          if (o.czas_min > 0) r.appendChild(el('span', '', 'dziś ' + hm(o.czas_min)));
+          r.appendChild(el('span', 'slaby', 'miesiąc ' + hm(o.miesiac_min || 0)));
+          for (const u of uwagiBiura(o.biuro)) r.appendChild(el('span', 'slaby', u));
+          k.appendChild(r);
+        }
+        siatka.appendChild(k);
+      }
+      tresc.appendChild(siatka);
+      tresc.appendChild(el('h3', '', 'Odbicia dziś · ' + (d.odbicia || []).length));
+      if (!(d.odbicia || []).length) tresc.appendChild(el('div', 'karta', 'Dziś nikt się jeszcze nie odbił.'));
+      const lista = el('ul', 'rcp-odbicia');
+      for (const o of d.odbicia || []) {
+        const li = el('li', '', godz(o.czas) + ' ' + o.nazwa + ' — ' + (o.rodzaj === 'wyjscie' ? 'wyjście' : 'wejście') + ' ');
+        li.appendChild(el('span', 'slaby', o.zrodlo === 'korekta' ? '· ręcznie' + (o.powod ? ': ' + o.powod : '') : '· czytnik' + (o.urzadzenie ? ' · ' + o.urzadzenie : '') + (o.kto ? ' · zalogowany: ' + o.kto : '')));
+        lista.appendChild(li);
+      }
+      if ((d.odbicia || []).length) tresc.appendChild(lista);
+    }
+
     // ------------------------------------------------------------ widok „Grafik”
     function tabela(naglowki, wierszeT) {
       const pud = el('div', 'tabela-przewijana');
@@ -257,7 +372,11 @@ EKRANY.rcp = {
       // Własne godziny pracy osoby (np. 7:00–15:00) — przy nazwisku widać, od czego liczy się spóźnienie; ustawia je formularz niżej (rysujGodziny).
       const godziny = g.godziny || {};
       const opisGodzin = id => (godziny[id] ? ' · godziny ' + [godziny[id].od, godziny[id].do].map(t => String(t).replace(/^0(\d)/, '$1')).join('–') : '');
-      const wiersze_ = osoby.map(p => [el('th', '', p.nazwa + opisGodzin(p.id), { scope: 'row' })].concat(dni.map(d => {
+      // 10.12 (właściciel): kierowcy, biuro i kadra pracują bez zmian — w ich wierszu tylko odniesienie (godziny biura albo własne).
+      const biuro = g.godziny_biura || { od: '08:00', do: '16:00' };
+      const bezZmian = p => { const td = el('td', 'slaby', 'Bez zmian · ' + [(godziny[p.id] || biuro).od, (godziny[p.id] || biuro).do].map(krotko).join('–'));
+                              td.colSpan = 7; return [td]; };
+      const wiersze_ = osoby.map(p => [el('th', '', p.nazwa + opisGodzin(p.id), { scope: 'row' })].concat(p.bez_zmian ? bezZmian(p) : dni.map(d => {
         const td = el('td');
         const s = el('select', '', '', { 'data-grafik': '', 'data-pracownik': p.id, 'data-dzien': d, 'aria-label': p.nazwa + ' ' + d });
         s.appendChild(el('option', '', '—', { value: '' }));
@@ -381,7 +500,7 @@ EKRANY.rcp = {
         tresc.appendChild(k);
         return;
       }
-      if (S.czesc === 'dni') rysujDni(); else if (S.czesc === 'grafik') rysujGrafik(); else if (S.czesc === 'karty') rysujKarty(); else rysujPlik();
+      if (S.czesc === 'dzis') rysujDzis(); else if (S.czesc === 'dni') rysujDni(); else if (S.czesc === 'grafik') rysujGrafik(); else if (S.czesc === 'karty') rysujKarty(); else rysujPlik();
     }
 
     // ------------------------------------------------------------ zdarzenia
@@ -400,7 +519,8 @@ EKRANY.rcp = {
       const wiersz = b.closest('[data-pracownik]');
       const pracownik = wiersz && wiersz.dataset.pracownik, dzien = wiersz && wiersz.dataset.dzien;
       switch (b.dataset.akcja) {
-        case 'ponow': await wczytaj(); break;
+        case 'ponow': case 'odswiez': await wczytaj(); break;
+        case 'tryb-czytnika': if (typeof Pamiec !== 'undefined') Pamiec.zapisz('rcp.trybCzytnika', trybCzytnika() ? '0' : '1'); b.blur(); rysujTresc(); break;
         case 'popraw': { const k = pracownik + '|' + dzien; if (S.otwarte.has(k)) S.otwarte.delete(k); else S.otwarte.add(k); rysujTresc(); break; }
         case 'zatwierdz': {
           const wd = (S.dni || []).find(d => d.pracownik === pracownik && d.dzien === dzien);
@@ -449,7 +569,7 @@ EKRANY.rcp = {
       await wykonaj(() => api.post('korekta', { pracownik: wiersz.dataset.pracownik, rodzaj: f.rodzaj.value, czas: zOffsetem(f.czas.value), powod: f.powod.value.trim() }), 'Odbicie dodane');
     });
 
-    chipy.querySelector('[data-rcp-czesc="dni"]').classList.add('wybrany');
+    chipy.querySelector('[data-rcp-czesc="dzis"]').classList.add('wybrany');
     await wczytaj();
   },
 };
