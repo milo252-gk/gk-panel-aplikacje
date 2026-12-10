@@ -15,7 +15,7 @@ const OPISY_POL = {
   data:     ['Data *', 'dzień dostawy — rozumie 24,08,26 · 26.08.2026 · datę z Excela'],
   miejsce:  ['Klient / miejsce *', 'nazwa albo adres — po tym program dopasuje klienta w kartotece'],
   towar:    ['Towar', 'co jedzie — kierowca widzi to przy punkcie'],
-  dokument: ['Numer dokumentu', 'WZ, zamówienie; może być w tej samej kolumnie co godzina'],
+  dokument: ['Numer zamówienia', 'zamówienie albo WZ; może być w tej samej kolumnie co godzina'],
   godzina:  ['Godzina', 'rozumie 8;00 · 9:30 · 10.00, także razem z numerem'],
   kierowca: ['Kierowca / przewoźnik', 'wiersze z tego samego dnia i kierowcy trafią na jedną trasę'],
   adres:    ['Adres dostawy', 'miejscowość i ulica — po niej program grupuje zamówienia z jednej okolicy'],
@@ -473,7 +473,7 @@ async function pokazPodgladImportu(zachowajPrzesuniecia) {
 
       ${plan.duplikatow ? `<div class="wstega uwaga" style="margin-top:14px">
         <b>Pomijam ${plan.duplikatow} ${odmiana(plan.duplikatow, 'powtórkę', 'powtórki', 'powtórek')}.</b>
-        Te punkty już są w programie — rozpoznaję je po numerze dokumentu, a gdy go nie ma,
+        Te punkty już są w programie — rozpoznaję je po numerze zamówienia, a gdy go nie ma,
         po parze dzień&nbsp;+&nbsp;klient. Dzięki temu możesz wczytać ten sam plik drugi raz
         i dojdą tylko nowe pozycje.
         <label class="plaska" style="margin:10px 0 0">

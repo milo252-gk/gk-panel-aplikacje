@@ -1,7 +1,7 @@
 /* Rdzen aplikacji: logowanie, przelaczanie ekranow, rozmowa z serwerem
    i wysylanie kolejki offline.                                              */
 
-const WERSJA_SKRYPTU = 'trasex-5cfa308e1c83';   // stempluje zbuduj.py
+const WERSJA_SKRYPTU = 'trasex-3e2cc32902b3';   // stempluje zbuduj.py
 
 /* Pamięć przeglądarki (localStorage) — wyłącznie przez Pamiec i ZAWSZE
    z przedrostkiem „gk-trasy.”.
@@ -2481,7 +2481,7 @@ function stempelWersji() {
       </div>
       ${pagesStarsze ? `<div class="male" style="margin-top:6px">Na GitHub Pages jest inna wersja
         aplikacji niż program w biurze. Nową wersję wysyła sam Panel Zarządczy GK — stan:
-        Ustawienia → Zaawansowane → Adres dla telefonów (GitHub Pages).</div>` : ''}
+        Ustawienia → Zaawansowane → Dostęp z telefonów → Stały adres (GitHub Pages).</div>` : ''}
       ${zgodne ? '' : `<button class="maly" id="btn-odswiez-program" style="margin-top:8px">
         Odśwież program</button>`}
     </div>`;
@@ -2514,8 +2514,8 @@ async function sprawdzSpojnoscWersji() {
     // nie ma dostępu do Ustawień i dostałby ostrzeżenie bez wyjścia.
     if (osobneAdresy && dysk !== skrypt && jestAdministratorem()) {
       komunikat('Na GitHub Pages jest inna wersja aplikacji niż program w biurze. '
-        + 'Nową wersję wysyła sam Panel Zarządczy GK — stan: Ustawienia → Zaawansowane → Adres dla telefonów '
-        + '(GitHub Pages).', 'blad');
+        + 'Nową wersję wysyła sam Panel Zarządczy GK — stan: Ustawienia → Zaawansowane → Dostęp z telefonów '
+        + '→ Stały adres (GitHub Pages).', 'blad');
     }
     return;
   }
@@ -2791,7 +2791,7 @@ function oknoKonta() {
       <!-- Przegląd UI 2026-11-27: Instrukcja (i Role i uprawnienia) pod Powiadomieniami — ta sama kolejność co w Panelu Zarządczym GK. -->
       <div class="przyciski-konta konto-pomoc">
         <button type="button" id="btn-instrukcja">${ikonka('dokument')}Instrukcja</button>
-        ${kontoBiura() ? `<button type="button" id="btn-role">${ikonka('zamek')}Role i uprawnienia</button>` : ''}
+        ${kontoBiura() ? `<button type="button" id="btn-role">${ikonka('zamek')}${jestAdministratorem() ? 'Role i uprawnienia' : 'Moje uprawnienia'}</button>` : ''}
       </div>
       <fieldset><legend>Dane w tym urządzeniu</legend>
         ${kontoBiura() ? `<p class="konto-drobne">Gdy program w biurze nie odpowiada (np. trwa aktualizacja serwera), zmiany i niezapisane

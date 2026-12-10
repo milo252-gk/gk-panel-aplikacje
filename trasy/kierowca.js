@@ -177,9 +177,17 @@ function nazwaPowoduUwagi(kod) {
 
 const NAPISY_RODZAJU = { dostawa: 'Dostawa', odbior: 'Odbiór', oba: 'Dostawa i odbiór' };
 /* Od 2026-11-25 wymogi (domyślnie zdjęcie i notatka) ma każdy punkt, nie tylko nasz. Miękko: ostrzeżenie przy zapisie, bez blokady. */
-const ETYKIETY_WYMOGOW = { odebral: 'kto odebrał', podpis: 'podpis', zdjecie: 'zdjęcie', notatka: 'notatka', dokument: 'numer dokumentu' };
+/* Właściciel 2026-12-09: „Kto odebrał” nie jest już wymogiem. Punkt zapisany wcześniej (albo trasa z pamięci telefonu
+   sprzed tej zmiany) może go jeszcze mieć — telefon go nie wymaga ani o niego nie pyta. 2026-12-10: „Numer zamówienia”
+   (kod `dokument`) wraca, jak było przed 9.12 — kierowca wpisuje go w naszym miejscu, gdy biuro o to prosi.
+   Podpis u klienta to „podpis klienta”, w naszym miejscu „podpis” (właściciel 10.12). */
+const WYMOGI_WYCOFANE = ['odebral'];
+const ETYKIETY_WYMOGOW = { podpis: 'podpis', zdjecie: 'zdjęcie', notatka: 'notatka', dokument: 'numer zamówienia' };
 function wymogiPunktu(p) {
-  return p ? String(p.wymogi || '').split(',').filter(Boolean) : [];
+  // Numer zamówienia kierowca wpisuje tylko w naszym miejscu (u klienta wpisuje go biuro i pola w telefonie nie ma) —
+  // flaga przy kliencie (np. stary wiersz) nie może blokować zakończenia dostawy, której nie da się spełnić.
+  return p ? String(p.wymogi || '').split(',')
+    .filter(w => w && !WYMOGI_WYCOFANE.includes(w) && (w !== 'dokument' || !!p.nasze)) : [];
 }
 
 function kartaPrzystanku(p, numer, klikalny, nastepny) {
@@ -537,7 +545,7 @@ function oknoPrzystanku(id) {
           ${wymogiPunktu(p).length ? `<br><b>Biuro prosi o:</b> ${wymogiPunktu(p).map(w =>
             (escHtml(ETYKIETY_WYMOGOW[w] || w))).join(', ')}.` : ''}</div>` : ''}
       ${p.towar ? `<p><b>Towar:</b> ${escHtml(p.towar)}</p>` : ''}
-      ${p.dokument && !p.nasze ? `<p><b>Dokument:</b> ${escHtml(p.dokument)}</p>` : ''}
+      ${p.dokument && !p.nasze ? `<p><b>Numer zamówienia:</b> ${escHtml(p.dokument)}</p>` : ''}
       ${p.uwagi ? `<p><b>Uwagi do dostawy:</b> ${escHtml(p.uwagi)}</p>` : ''}
       ${doZabrania ? htmlDoZabrania(p, false)
         + (czekaZabrane ? (p.numer_kierowcy
@@ -721,25 +729,24 @@ function oknoUwagiTrasy(trasa, nastepny) {
    wymogi punktu, dane z okna ({odebral, podpis, zdjecia, notatka, dokument}), czy to nasze miejsce.
    D8 (właściciel 2026-11-25): po zmianie, która dała punktom klienta wymogi domyślne (zdjęcie, notatka), kierowca
    z samym zdjęciem i notatką nie dostawał żadnego ostrzeżenia, choć nie ma ani podpisu, ani nazwiska odbierającego —
-   u klienta brak obu to dalej „Brakuje: kto odebrał albo podpis”. Gdy biuro wymaga któregoś z nich jawnie,
+   u klienta brak podpisu to dalej miękkie „Brakuje: podpis klienta” (od 9.12 pola „Kto odebrał” na telefonie już nie ma). Gdy biuro wymaga któregoś z nich jawnie,
    zostaje osobna pozycja jak dotąd. Punkt bez żadnych wymogów (dawny) ma tylko ostrzeżenie „Brak dowodu dostawy”. */
 function brakiDowoduDostawy(wymogi, dane, nasze) {
   const brakuje = [];
   if (!wymogi.length) return brakuje;
-  if (wymogi.includes('odebral') && !dane.odebral) brakuje.push('kto odebrał');
-  if (wymogi.includes('podpis') && !dane.podpis) brakuje.push('podpis');
-  if (!nasze && !wymogi.includes('odebral') && !wymogi.includes('podpis') && !dane.odebral && !dane.podpis) {
-    brakuje.push('kto odebrał albo podpis');
+  if (wymogi.includes('podpis') && !dane.podpis) brakuje.push(nasze ? 'podpis' : 'podpis klienta');
+  if (!nasze && !wymogi.includes('podpis') && !dane.podpis) {
+    brakuje.push('podpis klienta');
   }
   if (wymogi.includes('zdjecie') && !dane.zdjecia.length) brakuje.push('zdjęcie');
   if (wymogi.includes('notatka') && !dane.notatka) brakuje.push('notatka');
-  if (wymogi.includes('dokument') && !dane.dokument) brakuje.push('numer dokumentu');
+  if (wymogi.includes('dokument') && !dane.dokument) brakuje.push('numer zamówienia');
   return brakuje;
 }
 
 /* Twarde braki (właściciel 2026-11-26): bez nich nie da się zakończyć punktu — u klienta zdjęcie i podpis, w naszej
-   lokalizacji zdjęcie i notatka, plus to, co biuro dodało (kto odebrał, numer dokumentu). Czysta funkcja, bez ostrzeżenia
-   „kto odebrał albo podpis” (to zostaje miękkie, w brakiDowoduDostawy). Wyjście awaryjne: „Nie mogę zakończyć” z powodem
+   lokalizacji zdjęcie i notatka, plus to, co biuro dodało (np. podpis albo numer zamówienia w naszym miejscu). Czysta funkcja, bez ostrzeżenia
+   o podpisie u klienta (to zostaje miękkie, w brakiDowoduDostawy). Wyjście awaryjne: „Nie mogę zakończyć” z powodem
    w notatce — punkt zamyka się z notatką zaczynającą się od PREFIKS_BEZ_DOWODU, a biuro widzi czerwony znacznik. */
 const PREFIKS_BEZ_DOWODU = 'Bez dowodu: ';
 /* Sprawdzanie płyt przy postoju w NASZYM miejscu (decyzja właściciela 7.12): kierowca wybiera jedno z dwóch —
@@ -754,13 +761,12 @@ function brakSprawdzeniaPlyt(p, dane) {
   const w = dane && typeof dane === 'object' ? dane.plyty_sprawdzone : undefined;
   return w !== 1 && w !== 2;
 }
-function brakiTwardeDostawy(wymogi, dane) {
+function brakiTwardeDostawy(wymogi, dane, nasze) {
   const brakuje = [];
-  if (wymogi.includes('odebral') && !dane.odebral) brakuje.push('kto odebrał');
-  if (wymogi.includes('podpis') && !dane.podpis) brakuje.push('podpis');
+  if (wymogi.includes('podpis') && !dane.podpis) brakuje.push(nasze ? 'podpis' : 'podpis klienta');
   if (wymogi.includes('zdjecie') && !dane.zdjecia.length) brakuje.push('zdjęcie');
   if (wymogi.includes('notatka') && !dane.notatka) brakuje.push('notatka');
-  if (wymogi.includes('dokument') && !dane.dokument) brakuje.push('numer dokumentu');
+  if (wymogi.includes('dokument') && !dane.dokument) brakuje.push('numer zamówienia');
   return brakuje;
 }
 
@@ -846,7 +852,7 @@ function oknoDostarczone(p) {
   // Wyjście awaryjne: powód obowiązkowy (notatka), punkt zamyka się z napisem PREFIKS_BEZ_DOWODU, biuro widzi czerwony znacznik.
   const nieMoge = async () => {
     const dane = zbierzDane();
-    const twarde = brakiTwardeDostawy(wymogi, dane);
+    const twarde = brakiTwardeDostawy(wymogi, dane, nasze);
     if (brakSprawdzeniaPlyt(p, dane)) twarde.push(NAPIS_BRAKU_PLYT);
     const powodTekst = dane.notatka.replace(/^Bez dowodu:\s*/i, '').trim();
     if (powodTekst.length < 5) {
@@ -902,14 +908,11 @@ function oknoDostarczone(p) {
           plyty ? (plytyWczoraj ? ' Wczorajsze potwierdzenie płyt przechodzi na dziś.' : ' Najpierw zaznacz niżej, że sprawdziłeś płyty.') : ''}
         <button class="zielony duzy" id="d-zaladowane-wczesniej" type="button" style="margin-top:8px">${ikonka('haczyk')}${escHtml(wczesniej.przycisk)}</button>
       </div>` : ''}
-      ${!nasze || wymogi.includes('odebral') ? `<label>Kto odebrał <span class="slaby">(imię i nazwisko lub „magazyn”)</span>
-        <input id="d-odebral" autocapitalize="words" placeholder="np. Jan Kowalski">
-      </label>` : ''}
-      ${!nasze || wymogi.includes('podpis') ? `<label>Podpis odbierającego${wymogi.includes('podpis') ? ' <span class="slaby">(wymagany)</span>' : ''}
+      ${!nasze || wymogi.includes('podpis') ? `<label>${nasze ? 'Podpis' : 'Podpis klienta'}${wymogi.includes('podpis') ? ' <span class="slaby">(wymagany)</span>' : ''}
         <canvas class="pole-podpisu" id="d-podpis"></canvas>
       </label>
       <button class="maly" id="d-czysc-podpis" type="button">Wyczyść podpis</button>` : ''}
-      ${nasze && wymogi.includes('dokument') ? `<label>Numer dokumentu <span class="slaby">(WZ, PZ, zamówienie)</span>
+      ${nasze && wymogi.includes('dokument') ? `<label>Numer zamówienia <span class="slaby">(wymagany)</span>
         <input id="d-dokument" maxlength="60" value="${escHtml(p.dokument || '')}">
       </label>` : ''}
       ${plyty ? `<div class="wybor-plyt" id="d-plyty" role="radiogroup" aria-label="Płyty z tego miejsca">
@@ -920,7 +923,7 @@ function oknoDostarczone(p) {
       <label style="margin-top:16px">Zdjęcia <span class="slaby">(${wymogi.includes('zdjecie') ? 'wymagane co najmniej jedno — ' : ''}towar, dokument, miejsce)</span></label>
       ${przyciskAparatu('d-zdjecia')}
       <div class="miniatury" id="d-miniatury"></div>
-      ${!nasze && wymogi.length ? `<div class="male slaby" style="margin-top:10px">Biuro prosi o: ${wymogi.map(w => escHtml(ETYKIETY_WYMOGOW[w] || w)).join(', ')}.</div>` : ''}
+      ${!nasze && wymogi.length ? `<div class="male slaby" style="margin-top:10px">Biuro prosi o: ${wymogi.map(w => escHtml(w === 'podpis' ? 'podpis klienta' : (ETYKIETY_WYMOGOW[w] || w))).join(', ')}.</div>` : ''}
       <label style="margin-top:12px">Notatka <span class="slaby">(${wymogi.includes('notatka') ? 'wymagana przez biuro' : 'nieobowiązkowa'})</span>
         <textarea id="d-notatka" placeholder="np. zostawione w magazynie od podwórza"></textarea>
       </label>
@@ -936,16 +939,16 @@ function oknoDostarczone(p) {
         const dane = zbierzDane();
         // Twardy wymóg (2026-11-26): bez wymaganych dowodów punktu nie da się zakończyć — zostaje okno z listą braków
         // i wyjściem „Nie mogę zakończyć” (powód w notatce). Zapis w kolejce bez zasięgu nie przepada: blokada działa tylko tu.
-        const twarde = brakiTwardeDostawy(wymogi, dane);
+        const twarde = brakiTwardeDostawy(wymogi, dane, nasze);
         // Postój w naszym miejscu: bez wyboru „Sprawdziłem płyty…” / „Nic stąd nie zabieram” nie da się zapisać (7.12).
         if (brakSprawdzeniaPlyt(p, dane)) twarde.push(NAPIS_BRAKU_PLYT);
         if (twarde.length) { pokazBrakiTwarde(twarde); return; }
         // Ostrzeżenie o braku dowodu ma sens tylko przy dostawie do odbiorcy.
         // Przy własnym magazynie pokazywałoby się ZAWSZE, a ostrzeżenie, które
         // zawsze się pojawia, przestaje cokolwiek znaczyć.
-        if (!nasze && !wymogi.length && !dane.odebral && !dane.podpis && !dane.zdjecia.length) {
+        if (!nasze && !wymogi.length && !dane.podpis && !dane.zdjecia.length) {
           if (!await potwierdz('Brak dowodu dostawy',
-            'Nie ma podpisu, zdjęcia ani nazwiska odbierającego. Zapisać mimo to?')) return;
+            'Nie ma podpisu ani zdjęcia. Zapisać mimo to?')) return;
         }
         // Punkt z wymogami biura (u klienta od 25.11 domyślnie zdjęcie i notatka): miękkie ostrzeżenie o tym, czego brakuje
         // (nie blokuje — kierowca bywa w terenie).

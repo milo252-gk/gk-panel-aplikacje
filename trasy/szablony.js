@@ -246,7 +246,7 @@ EKRANY.zaladunek = {
       // Sprawdzanie płyt i „Do zabrania dodatkowo” (2026-12-07): pozycja jest gotowa, gdy ma numer zamówienia i — jeśli
       // biuro dopisało coś do zabrania — zaznaczone „Zabrane” (brakiZaladunku). Pozycja potwierdzona starszą wersją
       // (bez potwierdzenia płyt) zostaje gotowa — chyba że program pilnuje płyt (twarda blokada 7.12, pole trasy
-      // `plyty_wymagane`): wtedy czeka na „Sprawdziłem płyty” (okno pozycji: numer i zaznaczenie jeszcze raz).
+      // `plyty_wymagane`): wtedy czeka na „Sprawdziłem brak uszkodzeń” (okno pozycji: numer i zaznaczenie jeszcze raz).
       const wymPlyt = !!trasa.plyty_wymagane;
       const gotowe = pozycje.filter(p => !brakiZaladunku(p, wymPlyt).length).length;
       const bezNumeru = pozycje.filter(p => !p.zaladowano_o).length;
@@ -292,7 +292,7 @@ EKRANY.zaladunek = {
               ${zrobione ? `<span class="dopisek">${zle
                   ? (ikonka('ostrzezenie') + 'numer nie zgadza się z zamówieniem')
                   : (ikonka('raporty') + 'numer ') + escHtml(p.numer_kierowcy || '') + ' — zgodny'}</span>` : ''}
-              ${czekaPlyty ? `<span class="dopisek do-zabrania-czeka">${ikonka('ostrzezenie')}zaznacz „Sprawdziłem płyty”</span>` : ''}
+              ${czekaPlyty ? `<span class="dopisek do-zabrania-czeka">${ikonka('ostrzezenie')}zaznacz „Sprawdziłem brak uszkodzeń”</span>` : ''}
               ${jestCoZabrac(p) ? `<span class="dopisek${czekaZabrane ? ' do-zabrania-czeka' : ''}">${ikonka('paczka')}do zabrania dodatkowo${
                   czekaZabrane ? ' — zaznacz „Zabrane”' : p.zabrane_o ? ' — zabrane' : ''}</span>` : ''}
               ${p.z_dnia ? `<span class="dopisek">${ikonka('zegar')}zaległe z ${escHtml(polskaData(p.z_dnia))}</span>` : ''}
@@ -321,7 +321,7 @@ EKRANY.zaladunek = {
 
 function oknoZaladunku(p, trasa, odswiez, pelne) {
   // Pozycja już potwierdzona, do której biuro dopisało „Do zabrania dodatkowo”: samo „Zabrane”, bez przepisywania numeru.
-  // Brak samego „Sprawdziłem płyty” (twarda blokada) — pełne okno: numer i zaznaczenie płyt jeszcze raz.
+  // Brak samego „Sprawdziłem brak uszkodzeń” (twarda blokada) — pełne okno: numer i zaznaczenie płyt jeszcze raz.
   if (!pelne && p.zaladowano_o && p.numer_kierowcy && brakiZaladunku(p).includes('zabrane')
       && !brakiZaladunku(p, !!(trasa && trasa.plyty_wymagane)).includes('płyty')) {
     return oknoSamegoZabrane(p, trasa, odswiez);
@@ -465,7 +465,7 @@ function ileDoZaladunku(trasa) {
 /* ====================== sprawdzanie płyt i „Do zabrania dodatkowo” (2026-12-07) ======================
 
    Szef Sprzedaży: „zdarzyło się wziąć złą płytę”. Decyzje właściciela (7.12): przy każdej pozycji Załadunku i przy postoju
-   w naszym magazynie kierowca zaznacza „Sprawdziłem płyty: dekor, grubość i ilość zgodne z dokumentem”; biuro może
+   w naszym magazynie kierowca zaznacza „Sprawdziłem brak uszkodzeń towaru — jest ok.”; biuro może
    dopisać do dostawy „Do zabrania dodatkowo” (opis, zdjęcie albo zrzut ekranu), a kierowca zaznacza „Zabrane”.
 
    Blokada jest w TELEFONIE (okno pozycji, licznik, przycisk startu), a od wydania 7.12 także w programie (twarda
@@ -473,7 +473,9 @@ function ileDoZaladunku(trasa) {
    `plyty_wymagane`: wtedy pozycja z numerem potwierdzonym starszą wersją (bez potwierdzenia płyt) czeka na „Sprawdziłem
    płyty”, żeby telefon nie ruszył w odmowę z serwera. Bez tego pola — jak dotąd: taka pozycja jest gotowa. Brak pól
    „Do zabrania” w danych znaczy „nic do zabrania”. */
-const TEKST_PLYT = 'Sprawdziłem płyty: dekor, grubość i ilość zgodne z dokumentem';
+// Właściciel 2026-12-09: ogólniejszy tekst — kierowca nie zawsze może sprawdzić grubość i dekor wszystkich płyt (dawniej: „Sprawdziłem
+// płyty: dekor, grubość i ilość zgodne z dokumentem”). Pole i zapis (plyty_sprawdzone) bez zmian.
+const TEKST_PLYT = 'Sprawdziłem brak uszkodzeń towaru — jest ok.';
 
 /* Czy biuro dopisało do dostawy coś „Do zabrania dodatkowo” (opis albo zdjęcie). Czysta funkcja. */
 function jestCoZabrac(p) {
@@ -523,7 +525,7 @@ function brakiPozycji(p, plytyWymagane) {
   return brakiZaladunku(p, plytyWymagane);
 }
 
-/* Ile pozycji trasy czeka na numer, ile na „Zabrane”, a ile (przy twardej blokadzie) na samo „Sprawdziłem płyty”. */
+/* Ile pozycji trasy czeka na numer, ile na „Zabrane”, a ile (przy twardej blokadzie) na samo „Sprawdziłem brak uszkodzeń”. */
 function brakiDoWyjazdu(trasa) {
   const w = { numer: 0, zabrane: 0, plyty: 0 };
   const wymagane = !!(trasa && trasa.plyty_wymagane);
@@ -542,7 +544,7 @@ function tekstBrakowDoWyjazdu(b) {
   const czesci = [];
   if (b.numer) czesci.push('numeru zamówienia przy ' + przy(b.numer));
   if (b.zabrane) czesci.push('„Zabrane” przy ' + (b.numer ? b.zabrane : przy(b.zabrane)));
-  if (b.plyty) czesci.push('„Sprawdziłem płyty” przy ' + (b.numer || b.zabrane ? b.plyty : przy(b.plyty)));
+  if (b.plyty) czesci.push('„Sprawdziłem brak uszkodzeń” przy ' + (b.numer || b.zabrane ? b.plyty : przy(b.plyty)));
   return czesci.length ? 'Do wyjazdu brakuje: ' + czesci.join(', ') + '.' : '';
 }
 
@@ -550,7 +552,7 @@ function tekstBrakowDoWyjazdu(b) {
    w jednym wierszu. Gdy brakuje i numerów, i „Zabrane”, linia ma klasę „dwa-braki” (bez znaku zegara — pomiar 7.12:
    z zegarem zdanie o dwóch brakach nie mieściło się na 360 px). Same liczby, bez danych z bazy. */
 function htmlBrakowZaladunku(bezNumeru, bezZabrane, bezPlyt) {
-  // Same pozycje potwierdzone starszą wersją (numer jest, „Sprawdziłem płyty” brak) — twarda blokada płyt, 7.12.
+  // Same pozycje potwierdzone starszą wersją (numer jest, „Sprawdziłem brak uszkodzeń” brak) — twarda blokada płyt, 7.12.
   if (!bezNumeru && !bezZabrane && bezPlyt) return `<span id="z-braki">płyty niesprawdzone: <b>${Number(bezPlyt)}</b></span>`;
   if (bezNumeru && bezZabrane) {
     return `<span id="z-braki">brak: numeru <b>${Number(bezNumeru)}</b>, „Zabrane” <b>${Number(bezZabrane)}</b></span>`;

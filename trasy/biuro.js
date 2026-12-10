@@ -1356,7 +1356,6 @@ async function oknoZamknieciaPrzezBiuro(p, poZmianie) {
             ${powody.map(x => `<option>${escHtml(x)}</option>`).join('')}</select></label>
         <label>Inny powód<input id="zb-inny" maxlength="80" placeholder="wpisz własny"></label>
       </div>
-      <label>Odebrał <span class="slaby">(nieobowiązkowe)</span><input id="zb-odebral" maxlength="120"></label>
       <label>Notatka <span class="slaby">(nieobowiązkowe)</span><textarea id="zb-notatka" maxlength="2000"></textarea></label>`,
     poOtwarciu: pole => {
       const pokaz = () => { pole.querySelector('#zb-powod-pole').hidden =
@@ -1369,7 +1368,8 @@ async function oknoZamknieciaPrzezBiuro(p, poZmianie) {
         const status = document.querySelector('input[name="zb-status"]:checked').value;
         const powod = status === 'nieudane' ? (val('zb-inny').trim() || val('zb-powod')) : '';
         if (status === 'nieudane' && !powod) { komunikat('Przy nieudanej dostawie wybierz albo wpisz powód', 'blad'); return; }
-        const dane = { status, powod, odebral: val('zb-odebral'), notatka: val('zb-notatka') };
+        // Pola „Odebrał” już tu nie ma (właściciel 2026-12-10); format zapisu bez zmian — odebral puste.
+        const dane = { status, powod, odebral: '', notatka: val('zb-notatka') };
         const w = await sprobuj(() => zapisBiura('POST', `/api/przystanki/${p.id}/zamknij-za-kierowce`, dane, {
           opis: 'zamknięcie punktu za kierowcę: ' + p.klient_nazwa,
           popraw: poprawDostawe(p.id, p.trasa, status, { powod, odebral: dane.odebral, notatka: dane.notatka }),
@@ -1381,9 +1381,12 @@ async function oknoZamknieciaPrzezBiuro(p, poZmianie) {
 }
 
 /* „Do zatwierdzenia”: biuro ma ocenić dostawę bez otwierania punktu, więc przy każdej widzi to, co kierowca
-   zebrał — kto odebrał, numer dokumentu, notatkę, podpis i zdjęcia (miniatury jak w Panelu Zarządczym GK,
+   zebrał — kto odebrał, numer zamówienia, notatkę, podpis i zdjęcia (miniatury jak w Panelu Zarządczym GK,
    dotknięcie powiększa). Czego punkt wymaga, a kierowca nie dał, jest podpisane na czerwono. */
-const WYMOGI_ETYKIETY = { odebral: 'kto odebrał', podpis: 'podpis', zdjecie: 'zdjęcie', notatka: 'notatka', dokument: 'numer dokumentu' };
+/* „Kto odebrał” nie jest już wymogiem (właściciel 2026-12-09) — stare punkty mogą mieć tę flagę w bazie, ale serwer jej
+   nie przysyła i nie jest brakiem. Numer zamówienia (kod `dokument`) wrócił 2026-12-10. Podpis u klienta to „podpis
+   klienta”, w naszym miejscu zwykły „podpis” (właściciel 10.12). */
+const WYMOGI_ETYKIETY = { podpis: 'podpis', zdjecie: 'zdjęcie', notatka: 'notatka', dokument: 'numer zamówienia' };
 
 /* Punkt zamknięty awaryjnie („Nie mogę zakończyć” w aplikacji kierowcy): notatka zaczyna się od „Bez dowodu: ” + powód.
    Nie jest to pełny dowód, więc biuro widzi czerwony znacznik i powód (nawet gdy sama notatka spełnia wymóg „notatka”). */
@@ -1398,13 +1401,12 @@ function brakiDowodow(x) {
   const wymogi = String(x.wymogi || '').split(',').filter(Boolean);
   const zal = x.zalaczniki || [];
   const ma = {
-    odebral: !!(x.odebral || '').trim(),
     podpis: zal.some(z => z.typ === 'podpis'),
     zdjecie: zal.some(z => z.typ === 'zdjecie'),
     notatka: !!(x.notatka || '').trim(),
     dokument: !!(x.dokument || '').trim(),
   };
-  return wymogi.filter(w => w in ma && !ma[w]).map(w => WYMOGI_ETYKIETY[w]);
+  return wymogi.filter(w => w in ma && !ma[w]).map(w => (w === 'podpis' && !x.nasze ? 'podpis klienta' : WYMOGI_ETYKIETY[w]));
 }
 
 function miniaturyDowodow(zal, typ, etykieta, token, podpis) {
@@ -1533,7 +1535,7 @@ function htmlDowodow(x, token, bezOdebralNotatki, zNiewiadomym) {
     + miniaturyDowodow(zal, 'zdjecie', 'Zdjęcia', token, x.klient_nazwa)
     + miniaturyDowodow(zal, 'zaladunek', 'Załadunek', token, x.klient_nazwa + ' · załadunek');
   // Karta punktu ma już „Odebrał” i notatkę w pasku statusu — tam nie powtarzamy.
-  return `${bezOdebralNotatki ? '' : pole('Odebrał:', x.odebral)}${pole('Dokument:', x.dokument)}${pole('Towar:', x.towar)}${bezOdebralNotatki ? '' : pole('Notatka:', x.notatka)}
+  return `${bezOdebralNotatki ? '' : pole('Odebrał:', x.odebral)}${pole('Numer zamówienia:', x.dokument)}${pole('Towar:', x.towar)}${bezOdebralNotatki ? '' : pole('Notatka:', x.notatka)}
     ${bezDowoduPowod(x) ? `<div class="dp-pole dp-brak">${ikonka('ostrzezenie')}Zakończone bez pełnego dowodu — powód kierowcy: ${escHtml(bezDowoduPowod(x))}</div>` : ''}
     ${braki.length ? `<div class="dp-pole dp-brak">Brakuje: ${escHtml(braki.join(', '))}</div>` : ''}
     ${miniatury ? `<div class="dp-media">${miniatury}</div>` : ''}${htmlPlytIZabrania(x, token, zNiewiadomym)}`;
@@ -1671,7 +1673,7 @@ function wierszDoPrzyjecia(x, token) {
   // Płyty i „Do zabrania” (7.12): na wierzchu krótka plakietka albo czerwony brak; kto i kiedy — pod „Więcej”.
   const plyty = stanPlytBiura(x, false);
   const zabr = stanZabraniaBiura(x, '');
-  const wiecej = pole('Dokument:', x.dokument) + pole('Towar:', x.towar) + pole('Notatka:', x.notatka)
+  const wiecej = pole('Numer zamówienia:', x.dokument) + pole('Towar:', x.towar) + pole('Notatka:', x.notatka)
     + htmlPlytIZabrania(x, token, true);
   const otwarte = dpRozwiniete.has(x.id);
   return `<div class="dp-wiersz${miniatury ? '' : ' dp-bez-zdjec'}">
@@ -2853,18 +2855,21 @@ function stanPunktu(t, p) {
    Klucze te same co RODZAJE_PUNKTU / WYMOGI_PUNKTU w trasex.py. */
 const RODZAJE_NASZYCH = [['', 'Bez określenia'], ['dostawa', 'Dostawa'], ['odbior', 'Odbiór'],
   ['oba', 'Dostawa i odbiór']];
-const WYMOGI_NASZYCH = [['odebral', 'Kto odebrał'], ['podpis', 'Podpis'], ['zdjecie', 'Zdjęcie'],
-  ['notatka', 'Notatka'], ['dokument', 'Numer dokumentu']];
-// Od 2026-11-25 wymogi (domyślnie zdjęcie i notatka) ma KAŻDY punkt; u klienta „numer dokumentu” podaje biuro, więc go tam nie ma.
-const WYMOGI_U_KLIENTA = WYMOGI_NASZYCH.filter(x => x[0] !== 'dokument');
+// Właściciel 2026-12-09: „Kto odebrał” nie jest już wymogiem (flaga zapisana wcześniej zostaje w bazie; serwer jej tu nie
+// przysyła). 2026-12-10: „Numer zamówienia” (kod `dokument`) wraca, jak było przed 9.12 — kierowca wpisuje go w naszym
+// miejscu; u klienta numer wpisuje biuro, więc tam go nie ma. Od 2026-11-25 wymogi ma KAŻDY punkt; u klienta podpis
+// nazywa się „Podpis klienta”, w naszym miejscu „Podpis” (właściciel 10.12).
+const WYMOGI_NASZYCH = [['podpis', 'Podpis'], ['zdjecie', 'Zdjęcie'], ['notatka', 'Notatka'],
+  ['dokument', 'Numer zamówienia']];
+const WYMOGI_U_KLIENTA = [['podpis', 'Podpis klienta'], ['zdjecie', 'Zdjęcie'], ['notatka', 'Notatka']];
 
 function napisRodzaju(r) {
   const w = RODZAJE_NASZYCH.find(x => x[0] === r);
   return w && r ? w[1] : '';
 }
-function napisWymogow(lista) {
+function napisWymogow(lista, uKlienta) {
   const ustawione = String(lista || '').split(',');
-  return WYMOGI_NASZYCH.filter(x => ustawione.includes(x[0])).map(x => x[1].toLowerCase()).join(', ');
+  return (uKlienta ? WYMOGI_U_KLIENTA : WYMOGI_NASZYCH).filter(x => ustawione.includes(x[0])).map(x => x[1].toLowerCase()).join(', ');
 }
 function opcjeRodzajuNaszych(wybrany) {
   return RODZAJE_NASZYCH.map(([k, n]) =>
@@ -3181,13 +3186,13 @@ function oknoSzczegolowPunktu(t, id) {
           <input id="sp-towar" value="${escHtml(p.towar || '')}" placeholder="np. 2 palety płyty">
         </label>
         ${p.nasze ? `<p class="male slaby">To nasze miejsce — doładunek albo odbiór,
-          nie dostawa do klienta. Numeru zamówienia się tu nie podaje, a kierowca
-          nie musi potwierdzać przy nim załadunku.</p>
+          nie dostawa do klienta. Biuro nie wpisuje tu numeru zamówienia (kierowca poda go, gdy zaznaczysz
+          niżej „Numer zamówienia”), a kierowca nie musi potwierdzać przy nim załadunku.</p>
           <label>Rodzaj czynności w tym miejscu
             <select id="sp-rodzaj">${opcjeRodzajuNaszych(p.rodzaj)}</select></label>
           <div class="male slaby" style="margin-top:8px">Kierowca ma przy tym punkcie podać:</div>
           <div id="sp-wymogi">${checkboxyWymogow('sp', p.wymogi)}</div>`
-          : `<label>Numer dokumentu (WZ, zamówienie)
+          : `<label>Numer zamówienia <span class="slaby">(albo WZ)</span>
           <input id="sp-dokument" value="${escHtml(p.dokument || '')}">
         </label>
           <div class="male slaby" style="margin-top:8px">Kierowca ma przy tym punkcie podać:</div>
@@ -3202,7 +3207,7 @@ function oknoSzczegolowPunktu(t, id) {
         ${p.nasze ? '' : htmlCzesciDoZabrania(p, true, t.status)}` : `
         ${p.towar ? `<p><b>Towar:</b> ${escHtml(p.towar)}</p>` : ''}
         ${p.nasze && p.rodzaj ? `<p><b>Rodzaj:</b> ${escHtml(napisRodzaju(p.rodzaj))}</p>` : ''}
-        ${p.wymogi ? `<p><b>Kierowca podaje:</b> ${escHtml(napisWymogow(p.wymogi))}</p>` : ''}
+        ${p.wymogi ? `<p><b>Kierowca podaje:</b> ${escHtml(napisWymogow(p.wymogi, !p.nasze))}</p>` : ''}
         ${p.uwagi ? `<p><b>Uwagi:</b> ${escHtml(p.uwagi)}</p>` : ''}
         ${zamkniety || p.nasze ? '' : htmlCzesciDoZabrania(p, false, t.status)}`}`,
     przyciski: (admin && !zamkniety) ? [
@@ -3970,15 +3975,33 @@ function val(id) { return (document.getElementById(id).value || '').trim(); }
 /* Raport pracy (2026-11-16): dzień po dniu ze ZLECEŃ (każdy dzień, w którym kierowca miał trasę) + ręczny raport
    kierowcy, jeśli jest. Dawny widok pokazywał tylko ręczne raporty, więc dzień bez wpisu kierowcy po prostu znikał. */
 /* Kafelek liczby w raporcie pracy — kafelek GK jak na Pulpicie (blok GK-KAFELKI; wybór właściciela 7.12, T-39):
-   podpis kolumny, liczba, pod nią drobne rozbicie (<small>). */
-function kafelekZPodpisem(napis, wartosc, podpis) {
-  return `<div class="gk-kafelek"><span class="etykieta">${escHtml(napis)}</span><b>${wartosc}</b><small>${podpis}</small></div>`;
+   podpis kolumny, liczba, pod nią drobne rozbicie (<small>). Czytelność 2 (pkt 9, właściciel 9.12): pod liczbą jedno
+   źródło, pełne rozbicie w „i” w rogu kafelka (info = klucz definicji MiaryTras, ustawiany przy rysowaniu raportu). */
+function kafelekZPodpisem(napis, wartosc, podpis, info) {
+  const i = info && typeof MiaryTras !== 'undefined' ? MiaryTras.przycisk(info) : '';
+  return `<div class="gk-kafelek"><span class="etykieta">${escHtml(napis)}</span><b>${wartosc}</b><small>${podpis}</small>${i}</div>`;
 }
 
-/* Wiersz raportu pracy (T-39): każda komórka ma najwyżej dwie linie — dzień, kierowca i auto bez łamania w pół,
-   „Raport kierowcy” to godziny i stan. Objaśnienia (skąd godziny wg tras, podział dnia na trasy i inną pracę) odsłania
-   „więcej”: stają pod wierszem na całą szerokość tabeli. Usterki i uwagi (teksty dowolnej długości) stoją w osobnej
-   linii pod wierszem — zawsze widoczne; w wąskiej ostatniej kolumnie łamały się po słowie. Liczby i kolumny te same. */
+/* Rozbicie kafelków „Godziny pracy” i „Kilometry” do „i” (czytelność 2, pkt 9): pod liczbą zostaje jedno źródło, a pełny
+   podział i objaśnienie różnicy oraz kilometrów z GPS (dawna legenda pod tabelą) stoją w dymku. Liczby te same. */
+function opisyKafelkowRaportu(sumy, retencjaGpsDni) {
+  const godz = h => godzinyMinuty((h || 0) * 60);
+  return {
+    'rb-godziny': { nazwa: 'Godziny pracy',
+      tekst: `Z raportów kierowców ${godz(sumy.godziny_raportow)}, reszta z tras (start trasy do końca trasy albo ostatniego zamknięcia punktu). `
+        + 'Różnica w tabeli to rozpiętość dnia z raportu (od startu do końca, bez odejmowania przerwy) minus rozpiętość z tras.' },
+    'rb-km': { nazwa: 'Kilometry',
+      tekst: `Z raportów kierowców ${liczbaPl(sumy.km_raportow || 0)} km, ze śladu GPS ${liczbaPl(sumy.km_z_gps || 0)} km, `
+        + `szacunek z tras ${liczbaPl(sumy.km_z_trasy || 0)} km. Kilometry z GPS są liczone ze śladu w linii prostej, więc wychodzą `
+        + `nieco niższe niż z licznika; ślad starszy niż ${retencjaGpsDni || 30} dni program kasuje.` },
+  };
+}
+
+/* Wiersz raportu pracy (T-39; czytelność 2, pkt 9). Na komputerze dawne trzy kolumny „Godziny wg tras / Raport kierowcy /
+   Różnica” to jedna „Godziny”: na górze godziny dnia pogrubione (z raportu kierowcy, a bez raportu — z tras), pod nimi
+   małym drukiem drugie źródło i różnica. Na telefonie (≤ 820 px) wiersz to karta (.tabela-karty, data-etykieta) — bez
+   przewijania w bok. Objaśnienia (skąd godziny wg tras, podział dnia na trasy i inną pracę) odsłania „więcej”: stają pod
+   wierszem na całą szerokość tabeli. Usterki i uwagi stoją w osobnej linii pod wierszem — zawsze widoczne. Liczby te same. */
 function wierszRaportuPracy(d, nr) {
   const godz = h => (h == null ? '—' : godzinyMinuty(h * 60));
   const r = d.raport;
@@ -3990,7 +4013,8 @@ function wierszRaportuPracy(d, nr) {
   const skadGodziny = d.start_zlecen ? `${escHtml(d.zrodlo_godzin || '')}${
     d.najdluzsza_przerwa_min != null ? ` · najdłuższa przerwa między zamknięciami ${godzinyMinuty(d.najdluzsza_przerwa_min)}` : ''}` : '';
   const szczegoly = [
-    skadGodziny ? `<span class="slaby">Godziny wg tras:</span> ${skadGodziny}` : '',
+    r ? `<span class="slaby">Raport kierowcy:</span> ${escHtml(r.start_o || '—')}–${escHtml(r.koniec_o || '—')} · przerwa ${escHtml(r.przerwa_min || 0)} min` : '',
+    skadGodziny ? `<span class="slaby">Godziny wg tras:</span> ${d.start_zlecen && r ? `${escHtml(d.start_zlecen)}–${escHtml(d.koniec_zlecen || '?')} · ` : ''}${skadGodziny}` : '',
     podzial ? `<span class="slaby">Cały dzień ${escHtml(podzial.start)}–${escHtml(podzial.koniec)}:</span> <b>${godzinyMinuty(podzial.razem_min)}</b>
       — trasy ${godzinyMinuty(podzial.trasy_min)} · inna praca ${godzinyMinuty(podzial.inna_min)} · pozostały ${godzinyMinuty(podzial.pozostale_min)}` : '',
     r ? '' : (d.bez_startu || d.w_toku ? '' : 'Bez raportu kierowcy — dane z tras.'),
@@ -4008,35 +4032,47 @@ function wierszRaportuPracy(d, nr) {
   const znakUwag = r && r.usterki ? `<b class="rb-nw" style="color:var(--czerwony)">${ikonka('ostrzezenie')}usterki</b>`
     : (d.uwagi_trasy || []).length ? `<span class="rb-nw" style="color:var(--zolty)">${ikonka('ostrzezenie')}uwagi</span>`
     : uwagi.length ? '<span class="rb-nw slaby">uwagi</span>' : '';
+  // Jedna kolumna „Godziny” (czytelność 2): różnica raportu i tras (czerwona od godziny) stoi małym drukiem przy drugim źródle.
+  const roznicaHtml = roznica == null ? '' : ` · <span class="rb-nw" style="${Math.abs(roznica) >= 1 ? 'color:var(--czerwony);font-weight:700' : ''}">różnica ${
+    roznica > 0 ? '+' : ''}${liczbaPl(roznica.toFixed(1))} h</span>`;
+  // Pierwsza linia: godziny dnia pogrubione i skąd są, z „więcej”; druga małym drukiem: drugie źródło albo godziny i stan.
+  // Godziny z raportu kierowcy (start–koniec, przerwa) są pod „więcej” — w komórce zostaje sama suma.
+  const godziny = r
+    ? `<b class="rb-nw">${godz(r.godziny)}</b> <span class="male slaby rb-nw">z raportu</span>${przycisk}<br><span class="male"><span class="slaby rb-nw">${
+      d.start_zlecen ? 'wg tras ' + godz(d.godziny_zlecen) : 'bez tras'}</span>${roznicaHtml}</span>`
+    : d.start_zlecen
+      ? `<b class="rb-nw">${godz(d.godziny_zlecen)}</b> <span class="male slaby rb-nw">wg tras</span>${przycisk}<br><span class="male slaby rb-nw">${
+        escHtml(d.start_zlecen)}–${escHtml(d.koniec_zlecen || '?')}</span> · ${stanDnia}`
+      : podzial
+        ? `<b class="rb-nw">${godzinyMinuty(podzial.razem_min)}</b> <span class="male slaby rb-nw">cały dzień</span>${przycisk}<br><span class="male slaby rb-nw">${
+          escHtml(podzial.start)}–${escHtml(podzial.koniec)}</span> · ${stanDnia}`
+        : stanDnia + przycisk;
+  const auta = d.auta.length ? d.auta.map(a => `<span class="rb-nw">${escHtml(a)}</span>`).join(', ')
+    : (r && r.pojazd_nazwa ? `<span class="rb-nw">${escHtml(r.pojazd_nazwa)}</span>` : '');
+  const paliwo = [r && r.paliwo_l != null ? escHtml(r.paliwo_l) + ' l' : '', r && r.paliwo_pln != null ? liczbaPl(r.paliwo_pln.toFixed(2)) + ' zł' : '']
+    .filter(Boolean).join('<br>');
   // Decyzja 8.12 (E6): dzień bez startu trasy ma przy dacie „nie rozpoczęta” — kafelek „Dni pracy” liczy tylko dni z rozpoczętą
   // trasą, a tabela pokazuje też dni zaplanowane; dopisek tłumaczy różnicę. Liczby bez zmian.
-  return `<tr>
-      <td class="rb-nw">${polskaData(d.data)}${d.bez_startu ? '<br><span class="male slaby rb-nw">nie rozpoczęta</span>' : ''}</td>
-      <td class="rb-nw"><b>${escHtml(d.kierowca_imie)}</b></td>
-      <td>${d.auta.length ? d.auta.map(a => `<span class="rb-nw">${escHtml(a)}</span>`).join(', ')
-        : `<span class="rb-nw">${escHtml((r && r.pojazd_nazwa) || '')}</span>`}</td>
-      <td>${d.tras ? `<span class="rb-nw">${d.tras} ${odmiana(d.tras, 'trasa', 'trasy', 'tras')} · ${d.punkty} ${
+  // Puste komórki są naprawdę puste (bez spacji) — na telefonie karta je chowa (.tabela-karty td:empty).
+  return `<tr class="rb-wiersz">
+      <td class="rb-nw rb-dzien">${polskaData(d.data)}${d.bez_startu ? '<br><span class="male slaby rb-nw">nie rozpoczęta</span>' : ''}</td>
+      <td class="rb-nw rb-kierowca"><b>${escHtml(d.kierowca_imie)}</b></td>
+      <td data-etykieta="Auto">${auta}</td>
+      <td data-etykieta="Trasy">${d.tras ? `<span class="rb-nw">${d.tras} ${odmiana(d.tras, 'trasa', 'trasy', 'tras')} · ${d.punkty} ${
         odmiana(d.punkty, 'punkt', 'punkty', 'punktów')}</span><br>
         <span class="male rb-nw">${ikonka('haczyk')}${d.dostarczone}${d.nieudane ? ` · ${ikonka('zamknij')}${d.nieudane}` : ''}${
           d.otwarte ? ` · otwarte ${d.otwarte}` : ''}</span>`
         : '<span class="slaby rb-nw">brak tras</span>'}</td>
-      <td>${d.start_zlecen ? `<span class="rb-nw">${escHtml(d.start_zlecen)}–${escHtml(d.koniec_zlecen || '?')}</span><br>
-        <b class="rb-nw">${godz(d.godziny_zlecen)}</b>` : '—'}</td>
-      <td>${r ? `<span class="rb-nw">${escHtml(r.start_o || '—')}–${escHtml(r.koniec_o || '—')} · <span class="male">przerwa ${r.przerwa_min || 0} min</span></span><br>
-        <b class="rb-nw">${godz(r.godziny)}</b>` : (podzial ? `<span class="rb-nw">${escHtml(podzial.start)}–${escHtml(podzial.koniec)} · <b>${
-          godzinyMinuty(podzial.razem_min)}</b></span><br>` : '') + stanDnia}${przycisk}</td>
-      <td class="rb-nw">${roznica == null ? '—' : `<span style="${Math.abs(roznica) >= 1 ? 'color:var(--czerwony);font-weight:700' : ''}">${
-        roznica > 0 ? '+' : ''}${liczbaPl(roznica.toFixed(1))} h</span>`}</td>
-      <td class="rb-nw">${d.km_auto != null ? `<b>${liczbaPl(d.km_auto)} km</b><br><span class="male slaby">${escHtml(d.zrodlo_km_auto || '')}</span>`
+      <td data-etykieta="Godziny">${godziny}</td>
+      <td class="rb-nw" data-etykieta="Kilometry">${d.km_auto != null ? `<b>${liczbaPl(d.km_auto)} km</b><br><span class="male slaby">${escHtml(d.zrodlo_km_auto || '')}</span>`
         : (r && r.km != null ? liczbaPl(r.km) + ' km' : '—')}${
         r && r.km != null && d.zrodlo_km_auto !== 'raport kierowcy' ? `<br><span class="male slaby">raport: ${liczbaPl(r.km)} km</span>` : ''}${
         d.km_gps != null && d.zrodlo_km_auto !== 'ślad GPS' ? `<br><span class="male slaby">GPS ok. ${liczbaPl(d.km_gps)} km</span>` : ''}</td>
-      <td class="rb-nw">${r && r.paliwo_l != null ? r.paliwo_l + ' l' : ''}
-          ${r && r.paliwo_pln != null ? '<br>' + liczbaPl(r.paliwo_pln.toFixed(2)) + ' zł' : ''}</td>
-      <td class="male rb-nw">${znakUwag}${znakUwag && d.trasy && d.trasy.length ? '<br>' : ''}${
+      <td class="rb-nw" data-etykieta="Paliwo">${paliwo}</td>
+      <td class="male rb-nw rb-znaki">${znakUwag}${znakUwag && d.trasy && d.trasy.length ? '<br>' : ''}${
         d.trasy && d.trasy.length ? `<a href="#" data-trasa-raport="${d.trasy[0]}">trasa</a>` : ''}</td>
-    </tr>${uwagi.length ? `<tr class="rb-pod rb-uwagi"><td colspan="10" class="male"><div class="rb-pod-tresc">${uwagi.join('<br>')}</div></td></tr>` : ''}${
-    szczegoly.length ? `<tr class="rb-pod rb-szczegoly" id="rb-szczegoly-${nr}" hidden><td colspan="10" class="male"><div class="rb-pod-tresc">${szczegoly.join('<br>')}</div></td></tr>` : ''}`;
+    </tr>${uwagi.length ? `<tr class="rb-pod rb-uwagi"><td colspan="8" class="male"><div class="rb-pod-tresc">${uwagi.join('<br>')}</div></td></tr>` : ''}${
+    szczegoly.length ? `<tr class="rb-pod rb-szczegoly" id="rb-szczegoly-${nr}" hidden><td colspan="8" class="male"><div class="rb-pod-tresc">${szczegoly.join('<br>')}</div></td></tr>` : ''}`;
 }
 
 /* „więcej” w wierszu raportu pracy: odsłania (i chowa) objaśnienia tego wiersza. */
@@ -4121,6 +4157,9 @@ async function rysujPraceKierowcow(pole, param) {
   const dlugosc = Math.round((new Date(doDnia + 'T12:00:00') - new Date(od + 'T12:00:00')) / 86400000) + 1;
   const godz = h => (h == null ? '—' : godzinyMinuty(h * 60));
 
+  // Objaśnienie różnicy i kilometrów z GPS (dawna legenda pod tabelą) jest w „i” kafelków „Godziny pracy” i „Kilometry”
+  // (czytelność 2, pkt 9) — definicje przed rysowaniem, bo MiaryTras.przycisk bez definicji nie rysuje „i”.
+  if (typeof MiaryTras !== 'undefined') Object.assign(MiaryTras.DEFINICJE, opisyKafelkowRaportu(sumy, wynik.retencja_gps_dni));
   pole.innerHTML = `
     <div class="pasek-narzedzi">
       <label>Od<input type="date" id="rb-od" value="${od}"></label>
@@ -4139,15 +4178,15 @@ async function rysujPraceKierowcow(pole, param) {
     <!-- T-39 (7.12): JEDNA informacja o tym, skąd jest raport (dotąd to samo mówiły trzy miejsca: wstęga zakresu,
          wstęga „N dni nie ma raportu” i dopisek pod tabelą). Liczba dni bez raportu kierowcy stoi na kafelku. -->
     <div class="wstega info" id="rb-info" style="margin-bottom:12px">Zakres: <b>${polskaData(od)} – ${polskaData(doDnia)}</b>
-      (${dlugosc} ${odmiana(dlugosc, 'dzień', 'dni', 'dni')}). Raport pracy tworzy się sam z każdego dnia (trasy, zamknięcia
-      punktów, ślad GPS) — także gdy kierowca nie wypełnił raportu; własny raport kierowcy ma pierwszeństwo.</div>
+      (${dlugosc} ${odmiana(dlugosc, 'dzień', 'dni', 'dni')}). Raport pracy tworzy się sam z tras, zamknięć punktów i śladu GPS;
+      własny raport kierowcy ma pierwszeństwo.</div>
 
     <div class="kafelki-liczb gk-kafelki raport-kafelki" aria-label="Podsumowanie zakresu">
       ${kafelekZPodpisem('Dni pracy', sumy.dni || 0, `${sumy.dni_bez_raportu || 0} bez raportu kierowcy`)}
       ${kafelekZPodpisem('Godziny pracy', godz(sumy.godziny != null ? sumy.godziny : (sumy.godziny_raportow || sumy.godziny_zlecen || 0)),
-        `raporty kierowców: ${godz(sumy.godziny_raportow || 0)} · reszta z tras`)}
+        `z raportów ${godz(sumy.godziny_raportow || 0)}`, 'rb-godziny')}
       ${kafelekZPodpisem('Kilometry', liczbaPl(sumy.km != null ? sumy.km : (sumy.km_raportow || 0)),
-        `raporty ${liczbaPl(sumy.km_raportow || 0)} · GPS ${liczbaPl(sumy.km_z_gps || 0)} · szacunek z tras ${liczbaPl(sumy.km_z_trasy || 0)}`)}
+        `z raportów ${liczbaPl(sumy.km_raportow || 0)}`, 'rb-km')}
       ${kafelekZPodpisem('Dostawy', sumy.dostarczone || 0, `${sumy.nieudane || 0} nieudanych`)}
     </div>
 
@@ -4162,22 +4201,18 @@ async function rysujPraceKierowcow(pole, param) {
 
     <div class="karta" style="margin-top:16px">
       <div class="tabela-przewijana">
-        <table class="raport-pracy">
+        <table class="raport-pracy tabela-karty">
           <thead><tr>
-            <th>Dzień</th><th>Kierowca</th><th>Auto</th><th>Trasy</th><th>Godziny wg tras</th>
-            <th>Raport kierowcy</th><th>Różnica</th><th>km</th><th>Paliwo</th><th>Usterki / uwagi</th>
+            <th>Dzień</th><th>Kierowca</th><th>Auto</th><th>Trasy</th><th>Godziny</th>
+            <th>km</th><th>Paliwo</th><th>Usterki / uwagi</th>
           </tr></thead>
           <tbody>${dni.length ? dni.map(wierszRaportuPracy).join('')
-    : '<tr><td colspan="10"><div class="pusto">W tym okresie nie ma ani tras, ani raportów.</div></td></tr>'}
+    : '<tr><td colspan="8"><div class="pusto">W tym okresie nie ma ani tras, ani raportów.</div></td></tr>'}
           </tbody>
         </table>
       </div>
-    </div>
-
-    <div class="male slaby" id="rb-legenda">Różnica to rozpiętość dnia z raportu
-      (od startu do końca, bez odejmowania przerwy) minus rozpiętość z tras (start trasy do końca trasy albo
-      ostatniego zamknięcia punktu). Kilometry z GPS są liczone ze śladu w linii prostej, więc wychodzą nieco niższe
-      niż z licznika; ślad starszy niż ${wynik.retencja_gps_dni || 30} dni program kasuje.</div>`;
+    </div>`;
+  if (typeof MiaryTras !== 'undefined') MiaryTras.podlacz(pole);
   pole.querySelectorAll('[data-rb-wiecej]').forEach(b => b.onclick = () => przelaczWiecejRaportu(b));
 
   pole.querySelectorAll('[data-eksport]').forEach(przycisk =>
@@ -4260,8 +4295,8 @@ function kartaDniTygodniaUst(ustawienia) {
   let plan = {};
   try { plan = JSON.parse(ustawienia.dni_tygodnia || '{}') || {}; } catch (e) { plan = {}; }
   return `<fieldset class="dni-tygodnia"><legend>Dni tygodnia</legend>
-      <p class="male slaby">Dzień pracy decyduje o propozycjach dat przy imporcie, o kalendarzu i o terminie układania tras.
-        Święta zostają wolne. Ostrzeżenie „po końcu zmiany” pokazuje się na trasie, gdy szacowany powrót wypada po tej godzinie.</p>
+      <p class="male slaby">Dzień pracy decyduje o propozycjach dat przy imporcie, o kalendarzu i o terminie układania tras;
+        święta zostają wolne.</p>
       <table class="tabela-dni"><thead><tr><th>Dzień</th><th>Pracujemy</th><th>Wyjazd</th><th>Koniec zmiany</th></tr></thead><tbody>
       ${DNI_USTAWIEN.map(([nr, nazwa]) => {
         const wpis = plan[nr] || {};
@@ -4293,10 +4328,7 @@ function zbierzDniTygodnia() {
 function kartaGodzinUst(ustawienia) {
   return `
       ${zwin('Godziny dojazdu', '', `
-        <p class="male slaby">Z tego program liczy, o której auto będzie u każdego klienta,
-          i ostrzega, gdy nie zdąży przed zamknięciem. Liczy w przeglądarce, więc działa
-          też w telefonie bez zasięgu. To szacunek, nie nawigacja: odległość w linii prostej
-          razy 1,35, bo drogi nie są proste.</p>
+        <p class="male">Z tego program liczy, o której auto będzie u każdego klienta, i ostrzega, gdy nie zdąży przed zamknięciem.</p>
         <div class="trzy">
           <label>Godzina wyjazdu z bazy
             <input type="time" id="u-wyjazd" value="${escHtml(ustawienia.godzina_wyjazdu || '07:00')}"></label>
@@ -4315,23 +4347,25 @@ function kartaGodzinUst(ustawienia) {
             <input type="number" id="u-cisza" min="15" max="480"
                    value="${escHtml(ustawienia.cisza_alarm_min || '90')}"></label>
         </div>
-        <p class="male slaby">Po tylu minutach bez kontaktu z telefonem kierowcy
-          sekcja „Trasy dziś” na Pulpicie zapali ostrzeżenie. Brak kontaktu zwykle znaczy brak
-          zasięgu, a nie brak pracy — ale biuro ma o tym wiedzieć.</p>
         <label class="plaska"><input type="checkbox" id="u-push-zatw"
           ${String(ustawienia.push_do_zatwierdzenia || '1') === '0' ? '' : 'checked'}>
           Powiadom biuro, gdy kierowca zamknie dostawę i czeka ona na zatwierdzenie</label>
-        <p class="male slaby">Jedno powiadomienie na trasę (po minucie, żeby nie dzwoniło przy każdym punkcie);
-          nic, jeśli dostawę zdążono już zatwierdzić. Dotyka telefonów z włączonymi powiadomieniami.</p>
-        <p class="male slaby">W ciągu dnia godziny liczą się od ostatniej zamkniętej dostawy,
-          a nie od porannego planu — po pierwszym opóźnieniu reszta i tak byłaby nieprawdziwa.</p>
         ${jestAdministratorem() ? kartaDniTygodniaUst(ustawienia) : ''}
         ${jestAdministratorem() ? `<label>Terminowość planowania — termin (pełna godzina, 0–23)
             <input type="number" id="u-plan-termin" min="0" max="23" step="1"
                    value="${escHtml(ustawienia.plan_termin_godz || '17')}">
-            <span class="male slaby">Sekcja „Terminowość planowania” w Raporcie pracy: trasa jest w terminie, gdy zaplanowano ją
-              najpóźniej o tej godzinie poprzedniego dnia roboczego przed dniem jazdy. Zmienia i ogląda tylko Szef Sprzedaży
-              albo Menedżer.</span></label>` : ''}
+            <span class="male slaby">Trasa jest w terminie, gdy zaplanowano ją najpóźniej o tej godzinie poprzedniego dnia
+              roboczego.</span></label>` : ''}
+        ${jakDziala(`<p>Program liczy w przeglądarce, więc działa też w telefonie bez zasięgu. To szacunek, nie nawigacja:
+          odległość w linii prostej razy 1,35, bo drogi nie są proste. W ciągu dnia godziny liczą się od ostatniej zamkniętej
+          dostawy, a nie od porannego planu — po pierwszym opóźnieniu reszta i tak byłaby nieprawdziwa.</p>
+          <p>Cisza telefonu: po tylu minutach bez kontaktu z telefonem kierowcy
+          sekcja „Trasy dziś” na Pulpicie zapali ostrzeżenie. Brak kontaktu zwykle znaczy brak zasięgu, a nie brak pracy — ale biuro ma o tym wiedzieć.</p>
+          <p>Powiadomienie o dostawie do zatwierdzenia: jedno na trasę (po minucie, żeby nie dzwoniło przy każdym punkcie);
+          nic, jeśli dostawę zdążono już zatwierdzić. Dotyka telefonów z włączonymi powiadomieniami.</p>
+          ${jestAdministratorem() ? `<p>Ostrzeżenie „po końcu zmiany” pokazuje się na trasie, gdy szacowany powrót wypada po godzinie
+          z kolumny „Koniec zmiany”. „Terminowość planowania” w Raporcie pracy zmienia i ogląda tylko Szef Sprzedaży albo
+          Menedżer.</p>` : ''}`)}
         <button class="glowny zapisz-ustawienia">Zapisz ustawienia</button>`)}`;
 }
 
@@ -4340,19 +4374,10 @@ function kartaPrzerwUst(ustawienia) {
       ${zwin('Przerwy kierowcy', String(ustawienia.przerwy_wlaczone || '1') === '0'
         ? '<span class="plakietka p-oczekuje">wyłączone</span>'
         : ('<span class="plakietka p-dostarczone">' + ikonka('haczyk') + 'doliczane</span>'), `
-        <p class="male slaby">Do czasu trasy program dolicza <b>przerwy kierowcy</b>.
-          Kluczowa różnica wobec postoju: <b>rozładunek u klienta nie jest przerwą</b> —
-          kierowca wtedy pracuje, więc licznik jazdy leci dalej. Przerwa wypada
-          w drodze, w chwili wyczerpania limitu.</p>
-        <p class="male slaby">Wszystkie liczby poniżej ustawiacie sami, tak samo jak
-          czas załadunku. Domyślne wartości wzięliśmy z rozporządzenia 561/2006
-          i ustawy o czasie pracy kierowców — jako rozsądny punkt wyjścia,
-          nie dlatego, że coś je narzuca.</p>
+        <p class="male">Do czasu trasy program dolicza <b>przerwy kierowcy</b>; <b>rozładunek u klienta nie jest przerwą</b>.</p>
         <label class="plaska"><input type="checkbox" id="u-przepisy"
           ${String(ustawienia.przerwy_wlaczone || '1') === '0' ? '' : 'checked'}>
           Doliczaj przerwy do czasu trasy</label>
-        <p class="male slaby">Można to wyłączyć osobno dla każdego auta — przełącznik
-          jest przy nim na liście poniżej.</p>
         <div class="dwie">
           <label>Po ilu minutach jazdy przerwa
             <input type="number" id="u-jazda-przerwa" min="30" max="900"
@@ -4369,8 +4394,7 @@ function kartaPrzerwUst(ustawienia) {
             <input type="number" id="u-przerwa-praca" min="0" max="240"
                    value="${escHtml(ustawienia.przerwa_pracownicza_min || '30')}"></label>
         </div>
-        <p class="male slaby">Praca to jazda razem z postojami. Przerwy z jazdy
-          zaliczają się do tego wymiaru — dokładamy tylko brakującą różnicę.</p>
+
         <div class="dwie">
           <label>Długi dzień: powyżej ilu minut pracy
             <input type="number" id="u-dluga-praca" min="60" max="900"
@@ -4387,6 +4411,11 @@ function kartaPrzerwUst(ustawienia) {
             <input type="number" id="u-doba" min="60" max="1440"
                    value="${escHtml(ustawienia.doba_pracy_min || '780')}"></label>
         </div>
+        ${jakDziala(`<p>Rozładunek u klienta to praca, więc licznik jazdy leci dalej; przerwa wypada w drodze, w chwili
+          wyczerpania limitu. Praca to jazda razem z postojami — przerwy z jazdy zaliczają się do tego wymiaru, dokładamy
+          tylko brakującą różnicę. Doliczanie można wyłączyć osobno dla każdego auta (przełącznik przy aucie).</p>
+          <p>Wszystkie liczby ustawiacie sami. Domyślne wartości wzięliśmy z rozporządzenia 561/2006 i ustawy o czasie pracy
+          kierowców — jako rozsądny punkt wyjścia, nie dlatego, że coś je narzuca.</p>`)}
         <button class="glowny zapisz-ustawienia">Zapisz ustawienia</button>`)}`;
 }
 
@@ -4605,34 +4634,34 @@ async function rysujUstawieniaAdmina(pole, param, zakladka) {
 
     <details class="zaawansowane" id="u-zaawansowane">
       <summary><span class="znak-zwiniecia">${ikonka('szewron-prawo')}</span> Zaawansowane
-        <span class="slaby">— połączenia, kopie, tunel, poczta, przechowywanie danych</span></summary>
-      <p class="male slaby">Rzadko zmieniane ustawienia techniczne. Na co dzień nie trzeba
-        tu zaglądać — program sam pokaże wstęgę, gdy coś stąd wymaga uwagi.</p>
+        <span class="slaby">— kopie, dostęp z telefonów, poczta, połączenia</span></summary>
+      <p class="male slaby">Rzadko zmieniane ustawienia techniczne — gdy coś stąd wymaga uwagi, program sam pokaże wstęgę.</p>
 
     ${zwin('Ślad GPS i przechowywanie danych', '', `
-      <p class="male slaby">Położenie kierowcy to dana osobowa. Program kasuje stare punkty sam.</p>
+      <div class="wstega uwaga">Starsze zdjęcia i podpisy znikają na zawsze — z serwera i z kopii (RODO). 0: nic nie kasujemy.${
+        Number(ustawienia.retencja_zalacznikow_mies) > 0
+          ? ` Teraz: starsze niż ${escHtml(ustawienia.retencja_zalacznikow_mies)} mies.` : ''}</div>
+      <p class="male">Program sam kasuje stary ślad GPS i — jeśli ustawisz — stare zdjęcia i podpisy.</p>
       <div class="dwie">
         <label>Trzymaj ślad GPS przez (dni)
           <input type="number" id="u-retencja" min="1" max="730"
-                 value="${escHtml(ustawienia.retencja_pozycji_dni || '30')}">
-          <span class="male slaby">Ślad służy do pokazania, gdzie jest auto. Dłuższe
-            trzymanie nikomu nie służy, a rozdmuchuje kopie zapasowe.</span></label>
+                 value="${escHtml(ustawienia.retencja_pozycji_dni || '30')}"></label>
         <label>Trzymaj zdjęcia i podpisy przez (miesiące)
           <input type="number" id="u-retencja-zal" min="0" max="120"
                  value="${escHtml(ustawienia.retencja_zalacznikow_mies || '0')}">
-          <span class="male slaby">0 = trzymaj bez końca. Podpisy też są danymi osobowymi,
-            ale bywają jedynym dowodem w sporze — kasuj świadomie.</span></label>
+          <span class="male slaby">0 = bez końca.</span></label>
       </div>
-      <p class="male slaby">Sprzątanie odbywa się przy każdym uruchomieniu programu.</p>
+      ${jakDziala(`<p>Położenie kierowcy i podpisy to dane osobowe. Ślad służy do pokazania, gdzie jest auto — dłuższe
+        trzymanie nikomu nie służy, a rozdmuchuje kopie zapasowe. Podpisy bywają jedynym dowodem w sporze — kasuj
+        świadomie. Sprzątanie odbywa się przy każdym uruchomieniu programu.</p>`)}
       <button class="glowny zapisz-ustawienia">Zapisz ustawienia</button>`)}
 
     ${zwin('Powiadamianie klienta', ustawienia.poczta_ustawiona
       ? ('<span class="plakietka p-dostarczone">' + ikonka('haczyk') + 'gotowe</span>')
       : '<span class="plakietka p-oczekuje">nieustawione</span>', `
-      <p class="male slaby">Program potrafi wysłać klientowi e-mail: „planujemy dostawę
-        w środę, orientacyjnie 12:30". Wysyłasz Ty, przyciskiem przy punkcie —
-        <b>nic nie rozsyła się samo</b>. Potrzebne są dane Waszego serwera pocztowego,
-        te same co w programie pocztowym.</p>
+      <p class="male">Wysyła klientowi e-mail o planowanej albo zrealizowanej dostawie — tylko przyciskiem przy punkcie,
+        <b>nic nie rozsyła się samo</b>.</p>
+      ${dlaSerwisu(`<p class="male slaby">Dane serwera pocztowego — te same co w programie pocztowym.</p>
       <div class="dwie">
         <label>Serwer SMTP
           <input id="u-poczta-serwer" value="${escHtml(ustawienia.poczta_serwer || '')}"
@@ -4653,18 +4682,19 @@ async function rysujUstawieniaAdmina(pole, param, zakladka) {
         <label>Hasło
           <input id="u-poczta-haslo" type="password" autocomplete="new-password"
                  placeholder="${ustawienia.poczta_ustawiona ? 'hasło zapisane — wpisz nowe, żeby zmienić' : ''}"></label>
-      </div>
+      </div>`, 'u-poczta-serwis')}
       <label>Stopka wiadomości
         <textarea id="u-poczta-stopka" placeholder="np. Pozdrawiamy, GK Factory · tel. 62 000 00 00">${escHtml(ustawienia.poczta_stopka || '')}</textarea></label>
       <fieldset class="szablony-poczty">
         <legend>Treść wiadomości do klienta</legend>
-        <p class="male slaby">Wiadomość składa się sama z tych szablonów. W tekście wpisz zmienne w nawiasach
-          klamrowych — program podstawi dane punktu: <code>{adres}</code> adres klienta,
-          <code>{data}</code> dzień słownie z dniem tygodnia („16 listopada 2026 (poniedziałek)”),
-          <code>{data_krotka}</code> 16.11.2026, <code>{okno}</code> godziny, <code>{towar}</code>,
-          <code>{dokument}</code>, <code>{firma}</code>, <code>{klient}</code>, <code>{osoba}</code>,
-          <code>{odebral}</code>. Linia „Towar: {towar}” znika, gdy towaru nie ma.
-          Nieznana zmienna zostaje w tekście bez zmian.</p>
+        <p class="male slaby">Zmienne w nawiasach klamrowych program zastąpi danymi punktu:</p>
+        <ul class="male zmienne-poczty">
+          <li><code>{adres}</code> adres klienta</li>
+          <li><code>{data}</code> dzień słownie („16 listopada 2026 (poniedziałek)”)</li>
+          <li><code>{data_krotka}</code> 16.11.2026</li>
+          <li><code>{okno}</code> godziny</li>
+          <li><code>{towar}</code> <code>{dokument}</code> <code>{firma}</code> <code>{klient}</code> <code>{osoba}</code> <code>{odebral}</code></li>
+        </ul>
         ${[['poczta_temat_plan', 'Temat — plan dostawy', 2], ['poczta_szablon_plan', 'Treść — plan dostawy', 8],
            ['poczta_temat_dostawa', 'Temat — dostawa zrealizowana', 2], ['poczta_szablon_dostawa', 'Treść — dostawa zrealizowana', 6]]
           .map(([klucz, nazwa, wiersze]) => `
@@ -4676,38 +4706,36 @@ async function rysujUstawieniaAdmina(pole, param, zakladka) {
         <button class="glowny zapisz-ustawienia">Zapisz ustawienia</button>
         <button id="u-poczta-test">Wyślij wiadomość próbną</button>
       </div>
-      <p class="male slaby">Hasło do poczty zapisuje się w pliku <code>dane.db</code>
-        w folderze programu — tak samo jak reszta danych firmy.</p>`)}
+      ${jakDziala(`<p>Wiadomość składa się sama z szablonów. Linia „Towar: {towar}” znika, gdy towaru nie ma; nieznana
+        zmienna zostaje w tekście bez zmian. Hasło do poczty zapisuje się w bazie programu na tym komputerze — tak samo
+        jak reszta danych firmy.</p>`)}`)}
 
     ${kartaKopii(ustawienia)}
-    ${kartaTunelu(ustawienia)}
-    ${kartaPages(ustawienia)}
+    ${kartaDostepu(ustawienia)}
     ${kartaIkol(ustawienia)}
     ${kartaFlotexu(ustawienia)}
 
     ${zwin('Trasy po drogach', ustawienia.ors_klucz_ustawiony ? 'klucz zapisany' : 'działa bez klucza', `
-      <p class="male slaby">Przycisk „Pokaż przebieg po drogach” na mapie trasy działa
-        <b>bez żadnego klucza</b> — rysuje przejazd po prawdziwych drogach wraz z kilometrami
-        i czasem, korzystając z darmowego routera OpenStreetMap. Wymaga tylko internetu.</p>
-      <p class="male slaby">Klucz poniżej jest nieobowiązkowy i zmienia co innego: <b>kolejność</b>
-        punktów układana przy „Ułóż trasę”. Bez klucza kolejność liczy się w linii prostej —
-        dla dostaw do 100 km to zwykle wystarcza. Darmowy klucz z openrouteservice.org
-        układa ją po realnych drogach.</p>
-      <label>Klucz OpenRouteService
+      <p class="male">„Pokaż przebieg po drogach” na mapie trasy działa bez klucza. Klucz (nieobowiązkowy) układa
+        <b>kolejność</b> punktów po drogach zamiast w linii prostej.</p>
+      ${dlaSerwisu(`<label>Klucz OpenRouteService
         <input id="u-ors" placeholder="${ustawienia.ors_klucz_ustawiony
           ? 'klucz jest zapisany — wpisz nowy, żeby zmienić' : 'wklej klucz'}"></label>
       <div class="male ${ustawienia.ors_klucz_ustawiony ? '' : 'slaby'}">
-        ${ustawienia.ors_klucz_ustawiony ? (ikonka('haczyk') + 'Klucz zapisany') : 'Klucz nie jest ustawiony'}</div>
+        ${ustawienia.ors_klucz_ustawiony ? (ikonka('haczyk') + 'Klucz zapisany') : 'Klucz nie jest ustawiony'}</div>`, 'u-ors-serwis')}
+      ${jakDziala(`<p>Przebieg po drogach (kilometry i czas) liczy darmowy router OpenStreetMap — wystarczy internet.
+        Bez klucza „Ułóż trasę” liczy kolejność w linii prostej; dla dostaw do 100 km to zwykle wystarcza. Darmowy klucz
+        z openrouteservice.org układa ją po realnych drogach.</p>`)}
       <button class="glowny zapisz-ustawienia" style="margin-top:12px">Zapisz ustawienia</button>`)}
 
     ${zwin('Jak wejść z telefonu', '', `
-      <p class="male">Najprościej: ${jestAdministratorem() ? 'Administracja' : 'Ustawienia'} → <b>${ikonka('zaproszenie')}Zaproś kierowcę</b> — kierowca skanuje kod QR
-        aparatem telefonu. Adres to stały adres aplikacji na GitHub Pages
+      <p class="male">${jestAdministratorem() ? 'Administracja' : 'Ustawienia'} → <b>${ikonka('zaproszenie')}Zaproś kierowcę</b> — kierowca
+        skanuje kod QR aparatem telefonu.</p>
+      ${jakDziala(`<p>Kod prowadzi na stały adres aplikacji
         (<code>${escHtml(((ustawienia.pages || {}).adres) || 'https://milo252-gk.github.io/gk-panel-aplikacje/trasy/')}</code>),
-        a gdy Panel Zarządczy GK jeszcze jej tam nie wysłał — adres tunelu albo firmowego wifi.</p>
-      <p class="male">Kierowca loguje się imieniem i nazwiskiem (albo loginem) i hasłem,
-        a potem w przeglądarce wybiera <b>„Dodaj do ekranu głównego”</b>. Od tej pory
-        aplikacja otwiera się z ikony jak zwykły program i działa również bez zasięgu.</p>`)}
+        a gdy Panel Zarządczy GK jeszcze jej tam nie wysłał — na adres tunelu albo firmowego wifi. Kierowca loguje się
+        imieniem i nazwiskiem (albo loginem) i hasłem, a potem w przeglądarce wybiera <b>„Dodaj do ekranu głównego”</b> —
+        aplikacja otwiera się z ikony i działa również bez zasięgu.</p>`)}`)}
     </details>`;
 
   // Pola są na różnych zakładkach Administracji (Konta: adres i klucz Panelu; Ustawienia: reszta), więc do
@@ -4777,6 +4805,10 @@ async function rysujUstawieniaAdmina(pole, param, zakladka) {
   // Kazda karta ma wlasny przycisk zapisu — inaczej trzeba by pamietac
   // o zjechaniu na sam gorny przycisk, a tego nikt nie robi.
   pole.querySelectorAll('.zapisz-ustawienia').forEach(p => p.onclick = zapiszWszystko);
+  // Tryb „Stały” potrzebuje tokenu i adresu z „Dla serwisu” — rozwiń je przy wyborze (jak w Panelu).
+  pole.querySelectorAll('input[name=tunel]').forEach(r => r.addEventListener('change', () => {
+    const s = document.getElementById('u-tunel-serwis'); if (s && r.checked && r.value === 'staly') s.open = true;
+  }));
 
   // Otwarte sekcje (także „Zaawansowane”) zostają otwarte po zapisie i po
   // każdym „Zrób kopię teraz”, „Sprawdź połączenie” — ekran rysuje się wtedy
@@ -4943,12 +4975,10 @@ function kartaKontAdmina(ustawienia, u) {
             : kontaZespolu(ustawienia) ? '<button class="maly glowny" id="u-nowe-konto">+ Dodaj osobę</button>' : ''}</div>
         ${!ustawienia.konta_z_panelu ? '' : kontaZespolu(ustawienia) ? `<div class="wstega info">Kierowców
           i biuro zakładasz tutaj — konto powstaje w <b>Panelu Zarządczym GK</b>, jedno dla osoby
-          we wszystkich aplikacjach GK. Kierowników, Menedżerów i osoby z innymi rolami zmienia się
-          w <b>Panelu → Administracja</b>. Konta tutejsze (np. awaryjne „admin”) działają dalej.</div>`
-          : `<div class="wstega info">Konta zakłada się teraz
+          we wszystkich aplikacjach GK. Inne role zmienia się w <b>Panelu → Administracja</b>.</div>`
+          : `<div class="wstega info">Konta zakłada się
           w <b>Panelu → Administracja</b> — jedno konto osoby we wszystkich
-          aplikacjach GK. Tutaj ustawisz tylko bazę wyjazdową. Konta tutejsze (np. awaryjne
-          „admin”) działają dalej.${(ustawienia.konta_zespolu || {}).powod === 'awaryjny'
+          aplikacjach GK; tutaj ustawisz tylko bazę wyjazdową.${(ustawienia.konta_zespolu || {}).powod === 'awaryjny'
             ? ' Kierowców i biuro może tu zakładać Szef Sprzedaży z kontem z Panelu — zaloguj się nim.' : ''}</div>`}
         ${wstegaLogowaniaZInternetu(ustawienia.logowanie_z_internetu)}
         <div class="tabela-przewijana"><table class="tabela-karty">
@@ -5429,31 +5459,24 @@ function kartaKopii(u) {
         : '<span class="plakietka p-w_toku">czeka na pierwszą kopię</span>');
   const stare = l.stare_archiwum || {};
   return zwin('Kopie zapasowe', plakietka, `
-    <p class="male slaby">Program sam robi kopię raz na dobę: bazę i wszystkie zdjęcia
-      i podpisy. Folder <code>kopie/</code> obok programu chroni przed pomyłką, ale leży na tym
-      samym dysku — dlatego druga kopia idzie <b>poza ten komputer</b>.</p>
-
     ${k.blad ? `<div class="wstega blad">Ostatnia kopia poza komputerem (${kiedy(k.blad_kiedy)})
         nie udała się: ${escHtml(k.blad)}</div>` : ''}
-    ${k.ten_sam_dysk ? `<div class="wstega uwaga">Ten folder leży na tym samym dysku co program.
-        Ma to sens tylko wtedy, gdy to folder OneDrive (albo inny synchronizowany z chmurą) —
-        zwykły folder na tym dysku przepadnie razem z nim.</div>` : ''}
-    ${(k.pominiete || []).length ? `<div class="wstega uwaga">W folderze kopii są starsze, pełniejsze
-        archiwa zdjęć niż tutaj (${escHtml(k.pominiete.join(', '))}) — zostawiam je bez zmian.
-        To normalne po przeniesieniu programu na nowy komputer; brakujące zdjęcia przywróci
-        <code>--przywroc</code> (instrukcja, punkt 15).</div>` : ''}
+    ${k.ten_sam_dysk ? `<div class="wstega uwaga">Ten folder leży na tym samym dysku co program. Jeśli to nie folder
+        OneDrive, kopia przepadnie razem z dyskiem — wybierz drugi dysk albo pendrive.</div>` : ''}
+    ${(k.pominiete || []).length ? `<div class="wstega uwaga">W folderze kopii są starsze, pełniejsze archiwa zdjęć
+        (${escHtml(k.pominiete.join(', '))}) — zostają bez zmian. Brakujące zdjęcia przywrócisz wg Instrukcji, punkt 15.</div>` : ''}
     ${l.blad ? `<div class="wstega blad">${escHtml(l.blad)}</div>` : ''}
     ${(l.uszkodzone || []).map(x => `<div class="wstega uwaga">${escHtml(x)}
         <span class="slaby">(${kiedy(l.uszkodzone_kiedy)})</span></div>`).join('')}
-    ${stare.uszkodzone ? `<div class="wstega uwaga">Stare archiwum <code>kopie/pliki.zip</code>
-        (sprzed podziału na miesiące) jest uszkodzone. Nowe kopie idą do archiwów miesięcznych
-        i to im nie przeszkadza — stary plik możesz skasować.</div>` : ''}
+    ${stare.uszkodzone ? `<div class="wstega uwaga">Stare archiwum <code>kopie/pliki.zip</code> jest uszkodzone.
+        Nowe kopie to archiwa miesięczne — stary plik możesz skasować.</div>` : ''}
     ${stare.nazwa && !stare.uszkodzone && Number(u.retencja_zalacznikow_mies) > 0
-      ? `<div class="wstega uwaga">Stare archiwum <code>kopie/pliki.zip</code> nie podlega
-        retencji — trzyma podpisy starsze niż ustawiony okres. Wszystko, co program jeszcze
-        przechowuje, jest już w archiwach miesięcznych, więc ten plik możesz skasować.</div>` : ''}
+      ? `<div class="wstega uwaga">Stare archiwum <code>kopie/pliki.zip</code> trzyma podpisy starsze niż ustawiony okres.
+        Wszystko z niego jest już w archiwach miesięcznych — możesz je skasować.</div>` : ''}
 
-    <table class="male" style="margin-bottom:10px">
+    <p class="male">Raz na dobę serwer kopiuje bazę i nowe zdjęcia do folderu poza tym komputerem.</p>
+
+    <table class="male" style="margin-bottom:12px">
       <tr><td class="slaby">Ostatnia kopia poza komputerem</td>
           <td><b>${k.ostatnia_udana ? kiedy(k.ostatnia_udana) : (k.folder ? 'jeszcze żadna' : '—')}</b>${
             k.plik ? ` · <code>${escHtml(k.plik)}</code> (${rozmiarCzytelnie(k.rozmiar)})` : ''}</td></tr>
@@ -5464,25 +5487,21 @@ function kartaKopii(u) {
 
     <label>Folder kopii poza komputerem
       <input id="u-kopia-folder" value="${escHtml(k.folder || '')}" autocapitalize="none"
-             placeholder="np. E:\\GK-kopie albo C:\\Users\\biuro\\OneDrive\\GK-kopie"></label>
-    <div class="male slaby">Drugi dysk, pendrive na stałe w komputerze albo folder OneDrive.
-      <b>Tylko na kopie — nigdy nie przenoś tam samego programu ani żywej bazy</b>
-      (synchronizacja w chmurze psuje otwartą bazę). Kopie idą do podfolderu
-      <code>GK-Trasy</code> (baza i pliki — jak w Panelu i GK Flota). Trzymamy 7 kopii dziennych,
-      4 tygodniowe i 12 miesięcznych. W kopii nie ma haseł ani kluczy (tokeny GitHuba
-      i tunelu, klucze GK Flota i Panelu, hasła poczty i IKOL-a) — po przywróceniu wpisuje
-      się je od nowa.</div>
+             placeholder="np. E:\GK-kopie albo C:\Users\biuro\OneDrive\GK-kopie"></label>
+    <div class="male slaby">Dysk zewnętrzny albo folder OneDrive / Dysk Google — <b>tylko na kopie, nigdy na żywą bazę</b>.</div>
 
     <div class="przyciski" style="margin-top:12px">
       <button class="glowny zapisz-ustawienia">Zapisz ustawienia</button>
       <button id="u-kopia-teraz">Zrób kopię teraz</button>
     </div>
-    <p class="male slaby" style="margin-top:8px">Brak udanej kopii przez ponad dobę albo
-      niedostępny folder włącza alarm: wstęgę na pulpicie i powiadomienie na telefonie
-      administratora (najwyżej raz na 6 godzin). Jak przywrócić dane z kopii — instrukcja,
-      punkt 15.</p>
-    <p class="male slaby" id="u-czyszczenie-gdzie">Czyszczenie tras (usuwanie wybranych tras na stałe, z kopią bazy) jest
-      na ekranie <b>Trasy → Czyszczenie</b> — tylko dla Szefa Sprzedaży i Menedżera.</p>`, 'u-kopie');
+    ${jakDziala(`<p>Razem ze zdjęciami idą podpisy, a kopia trafia też do folderu <code>kopie/</code> obok programu.
+      Kopie idą do podfolderu <code>GK-Trasy</code> (baza i pliki — tak samo jak w Panelu). Program trzyma
+      7 kopii dziennych, 4 tygodniowe i 12 miesięcznych. W kopii nie ma haseł ani kluczy (tokeny, klucze połączeń, hasła
+      poczty i IKOL-a) — po przywróceniu wpisuje się je od nowa.</p>
+      <p>Brak udanej kopii przez ponad dobę albo niedostępny folder włącza alarm: wstęgę na pulpicie i powiadomienie
+      administratora (najwyżej raz na 6 godzin). Jak przywrócić dane z kopii — Instrukcja, punkt 15.</p>
+      <p id="u-czyszczenie-gdzie">Czyszczenie tras (usuwanie wybranych tras na stałe, z kopią bazy) jest na ekranie
+      <b>Trasy → Czyszczenie</b> — tylko dla Szefa Sprzedaży i Menedżera.</p>`)}`, 'u-kopie');
 }
 
 /* Czyszczenie tras (administrator, 2026-11-04): jak „Czyszczenie zleceń” w Panelu Zarządczym GK — wybór konkretnych tras
@@ -5577,7 +5596,7 @@ function podepnijKopie(pole) {
 }
 
 
-/* ------------------------------------------------- dostęp z internetu */
+/* ------------------------------------------------- dostęp z telefonów */
 
 /* Strażnik tunelu: „✓ działa” znaczy tylko, że program tunelu żyje. Czy adres
    naprawdę prowadzi do programu, sprawdza strażnik co 2 minuty — tak jak telefon. */
@@ -5588,6 +5607,27 @@ function straznikTunelu(s) {
     : `<p class="male slaby">${escHtml(s.opis)}</p>`;
 }
 
+/* Dostęp z telefonów (czytelność 2, pkt 11): jedna sekcja z dwiema częściami — „Tunel” i „Stały adres (GitHub Pages)” —
+   pod tą samą nazwą co w Panelu Zarządczym GK i GK Flota (dawniej „Dostęp z internetu” i „Adres dla telefonów”).
+   Części zachowują id u-tunel i u-pages (alarmy i odsyłacze), pola i zapis bez zmian. */
+function kartaDostepu(u) {
+  const tunel = u.tunel || {};
+  const p = u.pages || {};
+  const stanTunelu = { dziala: 'działa', uruchamiam: 'łączy się', blad: 'błąd', wylaczony: 'wyłączony' }[tunel.stan] || '—';
+  const stanPages = !p.lokalne ? 'kopia testowa' : !p.hub_odpisal ? 'czeka na Panel' : p.blad ? 'błąd'
+    : !p.opublikowano ? 'nie wysłano' : p.starsza ? 'wysyła nową wersję' : 'aktualny';
+  // Nagłówek mówi stan obu części jak w Panelu („Tunel: …”, „GitHub Pages: …”): zielony = działa, czerwony = błąd.
+  const klasa = (dobrze, zle) => zle ? 'p-nieudane' : dobrze ? 'p-dostarczone' : 'p-oczekuje';
+  const zleTunel = tunel.stan === 'blad' || !!(tunel.straznik && tunel.straznik.odpowiada === false);
+  const plakietka = `<span class="plakietka ${klasa(tunel.stan === 'dziala', zleTunel)}">Tunel: ${escHtml(stanTunelu)}</span>
+    <span class="plakietka ${klasa(stanPages === 'aktualny', !!p.blad)}">GitHub Pages: ${escHtml(stanPages)}</span>`;
+  return zwin('Dostęp z telefonów', `<span class="plakietki-dostepu">${plakietka}</span>`, `
+    <p class="male">Telefony otwierają aplikację ze stałego adresu (GitHub Pages), a dane idą tunelem do serwera w biurze.</p>
+    ${kartaTunelu(u)}
+    ${kartaPages(u)}`, 'u-dostep');
+}
+
+/* Część „Tunel” sekcji Dostęp z telefonów. */
 function kartaTunelu(u) {
   const tunel = u.tunel || {};
   const tryb = u.tunel_tryb || 'brak';
@@ -5598,62 +5638,53 @@ function kartaTunelu(u) {
     wylaczony: '<span class="plakietka p-oczekuje">wyłączony</span>',
   }[tunel.stan] || '';
 
-  return zwin('Dostęp z internetu', stanPlakietka, `
-    <p class="male slaby">Bez tunelu aplikacja działa tylko w firmowym wifi, a przeglądarki
-      nie włączają wtedy pełnego trybu offline. Tunel daje adres <code>https://</code>
-      bez stałego IP i bez otwierania portów w routerze.</p>
-
+  return `<section class="czesc-dostepu" id="u-tunel">
+    <div class="karta-gora"><h3>Tunel</h3>${stanPlakietka}</div>
+    ${tunel.blad ? `<div class="wstega uwaga">${escHtml(tunel.blad)}</div>` : ''}
+    ${straznikTunelu(tunel.straznik)}
+    <p class="male">Tunel łączy telefony spoza sieci firmowej z serwerem w biurze.</p>
     ${tunel.adres ? `<div class="wstega info">
         Adres dla kierowców:<br><b style="font-size:var(--pismo-16);word-break:break-all">${escHtml(tunel.adres)}</b>
         <button class="maly" id="u-kopiuj-adres" style="margin-top:8px">Kopiuj adres</button>
       </div>` : ''}
-    ${tunel.blad ? `<div class="wstega uwaga">${escHtml(tunel.blad)}</div>` : ''}
-    ${straznikTunelu(tunel.straznik)}
 
     <label class="plaska"><input type="radio" name="tunel" value="brak" ${tryb === 'brak' ? 'checked' : ''}>
-      <span><b>Wyłączony</b><br><span class="male slaby">Tylko firmowe wifi.
-        Kierowca musi otworzyć aplikację na placu przed wyjazdem.</span></span></label>
-
+      <span><b>Wyłączony</b><br><span class="male slaby">Tylko firmowe wifi.</span></span></label>
     <label class="plaska"><input type="radio" name="tunel" value="szybki" ${tryb === 'szybki' ? 'checked' : ''}>
-      <span><b>Szybki</b><br><span class="male slaby">Działa od razu, bez konta i bez
-        domeny. <b>Adres zmienia się po każdym uruchomieniu programu</b> — dlatego
-        telefony otwierają stały adres aplikacji na GitHub Pages, a Panel Zarządczy GK
-        (na tym komputerze) sam wpisuje tam bieżący adres tunelu (karta niżej).</span></span></label>
-
+      <span><b>Szybki</b><br><span class="male slaby">Bez konta i domeny. Adres zmienia się po każdym uruchomieniu programu.</span></span></label>
     <label class="plaska"><input type="radio" name="tunel" value="staly" ${tryb === 'staly' ? 'checked' : ''}>
-      <span><b>Stały — do codziennej pracy</b><br><span class="male slaby">Własny, niezmienny
-        adres (np. <code>trasy.twojafirma.pl</code>). Wymaga darmowego konta Cloudflare
-        i domeny firmy dodanej do Cloudflare.</span></span></label>
+      <span><b>Stały — do codziennej pracy</b><br><span class="male slaby">Własny, niezmienny adres. Wymaga konta Cloudflare
+        i domeny firmy.</span></span></label>
+    <p class="male slaby">Zmiana trybu działa po ponownym uruchomieniu programu.</p>
 
-    <label style="margin-top:12px">Token tunelu stałego
-      <input id="u-tunel-token" placeholder="${u.tunel_token_ustawiony
-        ? 'token jest zapisany — wpisz nowy, żeby zmienić' : 'wklej token z panelu Cloudflare'}">
-    </label>
-    <div class="male ${u.tunel_token_ustawiony ? '' : 'slaby'}">
-      ${u.tunel_token_ustawiony ? (ikonka('haczyk') + 'Token zapisany') : 'Token nie jest ustawiony'}</div>
-    <label style="margin-top:12px">Adres tunelu stałego
-      <input id="u-tunel-adres" value="${escHtml(u.tunel_adres || '')}"
-             placeholder="np. https://trasy.twojafirma.pl"></label>
-    <div class="male slaby">Tylko w trybie stałym: ten sam adres, który ustawiono w panelu
-      Cloudflare. Program podaje go Panelowi Zarządczemu GK, a Panel wpisuje go aplikacji na GitHub Pages.</div>
-
-    <details style="margin-top:12px">
-      <summary class="male" style="cursor:pointer">Jak zdobyć token tunelu stałego</summary>
-      <ol class="male slaby" style="padding-left:20px;line-height:1.8">
-        <li>Załóż darmowe konto na <b>cloudflare.com</b> i dodaj do niego domenę firmy.</li>
-        <li>Wejdź w <b>Zero Trust → Networks → Tunnels → Create a tunnel</b>,
-            wybierz <b>Cloudflared</b> i nazwij tunel (np. „trasy”).</li>
-        <li>Cloudflare pokaże polecenie instalacyjne z długim tokenem —
-            <b>skopiuj sam token</b> (ten długi ciąg znaków) i wklej go tutaj.</li>
-        <li>W zakładce <b>Public Hostname</b> ustaw subdomenę (np. <code>trasy</code>),
-            typ <b>HTTP</b> i adres <code>localhost:8770</code>.</li>
-        <li>Zapisz ustawienia tutaj i uruchom program ponownie.</li>
-      </ol>
-    </details>
-
-    <p class="male slaby" style="margin-top:10px">Zmiana trybu działa dopiero
-      po zamknięciu i ponownym uruchomieniu programu.</p>
-    <button class="glowny zapisz-ustawienia">Zapisz ustawienia</button>`, 'u-tunel');
+    ${dlaSerwisu(`
+      <label>Token tunelu stałego
+        <input id="u-tunel-token" placeholder="${u.tunel_token_ustawiony
+          ? 'token jest zapisany — wpisz nowy, żeby zmienić' : 'wklej token z panelu Cloudflare'}">
+      </label>
+      <div class="male ${u.tunel_token_ustawiony ? '' : 'slaby'}">
+        ${u.tunel_token_ustawiony ? (ikonka('haczyk') + 'Token zapisany') : 'Token nie jest ustawiony'}</div>
+      <label style="margin-top:12px">Adres tunelu stałego <span class="slaby">(tylko w trybie stałym)</span>
+        <input id="u-tunel-adres" value="${escHtml(u.tunel_adres || '')}"
+               placeholder="np. https://trasy.twojafirma.pl"></label>
+      <details style="margin-top:12px">
+        <summary class="male" style="cursor:pointer">Jak zdobyć token tunelu stałego</summary>
+        <ol class="male slaby" style="padding-left:20px;line-height:1.8">
+          <li>Załóż darmowe konto na <b>cloudflare.com</b> i dodaj do niego domenę firmy.</li>
+          <li>Wejdź w <b>Zero Trust → Networks → Tunnels → Create a tunnel</b>,
+              wybierz <b>Cloudflared</b> i nazwij tunel (np. „trasy”).</li>
+          <li>Cloudflare pokaże polecenie instalacyjne z długim tokenem —
+              <b>skopiuj sam token</b> (ten długi ciąg znaków) i wklej go tutaj.</li>
+          <li>W zakładce <b>Public Hostname</b> ustaw subdomenę (np. <code>trasy</code>),
+              typ <b>HTTP</b> i adres <code>localhost:8770</code>.</li>
+          <li>Zapisz ustawienia tutaj i uruchom program ponownie.</li>
+        </ol>
+      </details>`, 'u-tunel-serwis')}
+    ${jakDziala(`<p>„Szybki” tunel ma adres losowy — Panel Zarządczy GK sam wpisuje go na stały adres i telefony znajdują go same; „Stały” wymaga własnej domeny w Cloudflare.</p>
+      <p>Strażnik tunelu co 2 minuty sprawdza, czy adres prowadzi do programu, a gdy nie — sam uruchamia nowy tunel.
+      Bez tunelu aplikacja działa tylko w firmowym wifi, a przeglądarka nie włącza pełnego trybu offline.</p>`)}
+    <button class="glowny zapisz-ustawienia">Zapisz ustawienia</button>
+  </section>`;
 }
 
 function zmienionoTunel(poprzednie) {
@@ -5664,13 +5695,14 @@ function zmienionoTunel(poprzednie) {
 }
 
 
-/* ------------------------------------- adres dla telefonów (D33, D42) */
+/* ------------------------------------- stały adres dla telefonów (D33, D42) */
 
 /* Telefony otwierają STAŁY adres na jednej stronie wszystkich aplikacji GK
    (GitHub Pages, katalog trasy/). Tam leży sam wygląd aplikacji, a dane wydaje
    ten program pod adresem tunelu. Od D42 na GitHub wysyła je Panel Zarządczy GK
    (hub na tym samym komputerze, jeden token): program podaje mu tylko adres
-   tunelu i wersję. Tu nic się nie ustawia — karta mówi, co leży na Pages.  */
+   tunelu i wersję. Tu nic się nie ustawia — część mówi, co leży na Pages.
+   Część „Stały adres (GitHub Pages)” sekcji Dostęp z telefonów (czytelność 2). */
 function kartaPages(u) {
   const p = u.pages || {};
   const plakietka = !p.lokalne ? '<span class="plakietka p-oczekuje">kopia testowa</span>'
@@ -5680,24 +5712,20 @@ function kartaPages(u) {
           : p.starsza ? '<span class="plakietka p-w_toku">wysyła nową wersję</span>'
             : ('<span class="plakietka p-dostarczone">' + ikonka('haczyk') + 'aktualna</span>');
   const kiedy = t => escHtml(czasNaEkran(t));
-  return zwin('Adres dla telefonów (GitHub Pages)', plakietka, `
-    <p class="male slaby">Stały adres aplikacji dla telefonów — ten sam po każdym restarcie
-      komputera w biurze. <b>Adres dla telefonów publikuje Panel Zarządczy GK</b> na tym
-      komputerze, tym samym tokenem co aplikacje hali: program podaje mu adres tunelu i swoją
-      wersję, Panel wysyła je na GitHub sam. Na GitHubie leży sam wygląd, bez żadnych danych firmy.</p>
-
-    ${p.adres ? `<div class="wstega info">Adres dla telefonów publikuje Panel Zarządczy GK:<br>
-        <a href="${escHtml(p.adres)}" target="_blank" rel="noopener"
-           style="font-size:var(--pismo-16);word-break:break-all"><b>${escHtml(p.adres)}</b></a></div>` : ''}
-
+  return `<section class="czesc-dostepu" id="u-pages">
+    <div class="karta-gora"><h3>Stały adres (GitHub Pages)</h3>${plakietka}</div>
     ${!p.lokalne ? `<div class="wstega uwaga">Ta kopia programu nie zgłasza adresu Panelowi Zarządczemu GK (kopia
         testowa albo druga kopia na innym porcie).</div>` : ''}
     ${p.lokalne && !p.hub_odpisal ? `<div class="wstega uwaga">Panel Zarządczy GK jeszcze się nie odezwał.
         Sprawdź, czy Panel Zarządczy GK działa na tym komputerze (w nowej wersji).</div>` : ''}
     ${p.blad ? `<div class="wstega uwaga">Panel Zarządczy GK nie wysłał adresu na GitHub:
         ${escHtml(p.blad)} Panel ponawia sam; szczegóły w Panelu → Administracja → Ustawienia → Dostęp z telefonów.</div>` : ''}
+    <p class="male">Stały adres aplikacji dla telefonów — ten sam po każdym restarcie komputera. Wysyła go Panel Zarządczy GK.</p>
+    ${p.adres ? `<div class="wstega info">Adres dla telefonów:<br>
+        <a href="${escHtml(p.adres)}" target="_blank" rel="noopener"
+           style="font-size:var(--pismo-16);word-break:break-all"><b>${escHtml(p.adres)}</b></a></div>` : ''}
 
-    <table class="male" style="margin-bottom:10px">
+    ${dlaSerwisu(`<table class="male">
       <tr><td class="slaby">Aplikacja wysłana</td>
           <td><b>${p.opublikowano ? kiedy(p.opublikowano) : 'jeszcze nie'}</b></td></tr>
       <tr><td class="slaby">Wersja na Pages</td>
@@ -5707,9 +5735,11 @@ function kartaPages(u) {
           <td>${p.adres_api ? `<code style="word-break:break-all">${escHtml(p.adres_api)}</code>
             ${p.adres_aktualny ? ikonka('haczyk') : '<span class="slaby">(inny niż bieżący tunel)</span>'}`
             : '—'}${p.adres_zmieniono ? ` <span class="slaby">· ${kiedy(p.adres_zmieniono)}</span>` : ''}</td></tr>
-    </table>
-    <p class="male slaby">Nowy adres tunelu (po każdym uruchomieniu) i nową wersję programu
-      (po aktualizacji) Panel wysyła sam, zwykle w ciągu minuty. Telefony dostają je same.</p>`, 'u-pages');
+    </table>`, 'u-pages-serwis')}
+    ${jakDziala(`<p>Na GitHub Pages leży sam wygląd aplikacji, bez danych firmy. Program podaje Panelowi Zarządczemu GK
+      adres tunelu i swoją wersję, a Panel wysyła je na GitHub tym samym tokenem co aplikacje hali — zwykle w ciągu minuty
+      po uruchomieniu albo aktualizacji. Telefony dostają nowy adres same.</p>`)}
+  </section>`;
 }
 
 
@@ -5725,53 +5755,35 @@ function kartaIkol(u) {
     : '<span class="plakietka p-w_toku">czeka na pierwsze pobranie</span>';
 
   return zwin('Lokalizatory w autach (IKOL)', stanPlakietka, `
-    <p class="male slaby">Program potrafi sam pobierać pozycje z Waszych lokalizatorów
-      w <b>system.ikol.pl</b> i pokazywać je na Pulpicie obok potwierdzeń dostaw —
-      bez przełączania się między dwiema stronami. Pyta o pozycję co półtorej minuty,
-      z zapasem względem limitów IKOL-a.</p>
-
-    <div class="wstega uwaga">W IKOL-u są <b>dwie różne rzeczy o nazwie „Interfejs API”</b>
-      i potrzebne są obie. To była przyczyna odmów przy pierwszym podejściu.</div>
-    <ol class="male slaby" style="margin:0 0 12px 18px; padding:0">
-      <li><b>Uprawnienie użytkownika — bezpłatne.</b><br>
-        MENU → Konfiguracja → Konfiguracja lokalizatorów → przy pojeździe
-        „Uprawnienia użytkowników” → kolumna <b>Interfejs API</b> → zaznaczyć → Zapisz.<br>
-        <i>U Was włączone przy czterech lokalizatorach 1.09.2026.</i></li>
-      <li><b>Usługa dodatkowa — płatna, 10 zł netto miesięcznie ZA KAŻDY lokalizator.</b><br>
-        IKOL → Wybór usług → Zarządzaj usługami → sekcja <b>Dodatki</b> → pozycja
-        nr 58 „Interfejs API”.<br>
-        <i>U Was wyłączona przy wszystkich czterech (stan z 1.09.2026).</i></li>
-    </ol>
-    <p class="male slaby">Bez wykupionej usługi API odpowiada kodem 3 — tym samym,
-      co przy złym haśle. Dlatego łatwo wziąć to za pomyłkę w loginie.
-      <b>Nie musicie wykupywać jej dla wszystkich aut</b> — wystarczy dla tych,
-      które faktycznie wożą dostawy.</p>
+    ${s.blad ? `<div class="wstega uwaga">${escHtml(s.blad)}</div>` : ''}
+    <p class="male">Program sam pobiera pozycje z lokalizatorów w <b>system.ikol.pl</b> (co półtorej minuty) i pokazuje
+      je na Pulpicie obok potwierdzeń dostaw.</p>
+    <div class="wstega uwaga">IKOL wymaga dwóch rzeczy o nazwie „Interfejs API”: bezpłatnego uprawnienia użytkownika
+      i płatnej usługi przy każdym lokalizatorze — szczegóły w „Jak to działa”.</div>
 
     <label class="plaska"><input type="checkbox" id="u-ikol-wlaczony" ${wlaczony ? 'checked' : ''}>
       <b>Pobieraj pozycje z IKOL-a</b></label>
 
-    <div class="dwie">
+    ${dlaSerwisu(`<div class="dwie">
       <label>Login do IKOL-a<input id="u-ikol-login" value="${escHtml(u.ikol_login || '')}"
         autocapitalize="none" placeholder="ten sam co na system.ikol.pl"></label>
       <label>Hasło<input id="u-ikol-haslo" type="password" autocomplete="new-password"
         placeholder="${u.ikol_ustawiony ? 'hasło jest zapisane — wpisz nowe, żeby zmienić' : 'hasło do IKOL-a'}"></label>
     </div>
-    <label>Klucz aplikacji (appkey) <span class="slaby">— jeśli IKOL go od Was wymaga</span>
-      <input id="u-ikol-appkey" placeholder="wygenerowany w panelu IKOL"></label>
+    <label>Klucz aplikacji (appkey) <span class="slaby">— zwykle niepotrzebny, zostaw puste</span>
+      <input id="u-ikol-appkey" placeholder="wygenerowany w panelu IKOL"></label>`, 'u-ikol-serwis')}
 
-    <div class="przyciski" style="margin-top:10px">
+    <div class="przyciski" style="margin-top:12px">
       <button id="u-ikol-sprawdz">Sprawdź połączenie i pobierz listę</button>
       ${lokalizatory.length ? '<button id="u-ikol-pobierz">Pobierz pozycje teraz</button>' : ''}
       ${u.ikol_ustawiony ? '<button id="u-ikol-zapomnij">Usuń zapisane hasło</button>' : ''}
     </div>
-    ${s.blad ? `<div class="wstega uwaga" style="margin-top:12px">${escHtml(s.blad)}</div>` : ''}
     ${s.ostatnio && wlaczony ? `<div class="male slaby" style="margin-top:8px">
       Ostatnie sprawdzenie: ${escHtml(s.ostatnio)}</div>` : ''}
 
     ${lokalizatory.length ? `
-      <h3 style="margin-top:18px">Które auta</h3>
-      <p class="male slaby">Przypisz każdy lokalizator do auta albo wprost do kierowcy —
-        bez tego program nie wie, czyją trasę zapisać.</p>
+      <h3 style="margin-top:16px">Które auta</h3>
+      <p class="male slaby">Przypisz każdy lokalizator do auta albo wprost do kierowcy.</p>
       <div class="tabela-przewijana"><table>
         <thead><tr><th>Lokalizator</th><th>Auto</th><th>Kierowca</th><th>Ostatnia pozycja</th><th></th></tr></thead>
         <tbody>${lokalizatory.map(l => `<tr style="${l.aktywny ? '' : 'opacity:.5'}">
@@ -5784,23 +5796,18 @@ function kartaIkol(u) {
         </tr>`).join('')}</tbody>
       </table></div>` : ''}
 
-    <details style="margin-top:12px">
-      <summary class="male" style="cursor:pointer">Czego potrzeba po stronie IKOL-a</summary>
-      <ul class="male slaby" style="padding-left:20px;line-height:1.8">
-        <li><b>Płatna usługa „Interfejs API”</b> włączona przy każdym lokalizatorze,
-            z którego chcecie brać pozycje: IKOL → <b>Wybór usług</b> → <b>Zarządzaj
-            usługami</b> → sekcja <b>Dodatki</b>. Kosztuje 10 zł netto miesięcznie
-            za auto. <b>Bez tego API odmawia dostępu</b>, nawet przy poprawnym haśle.</li>
-        <li><b>Uprawnienie „Interfejs API”</b> dla użytkownika przy każdym lokalizatorze:
-            Konfiguracja → Konfiguracja lokalizatorów → Uprawnienia użytkowników →
-            ostatnia kolumna. To jest bezpłatne, ale samo w sobie nie wystarcza.</li>
-        <li><b>Klucz aplikacji (appkey)</b> nie jest potrzebny — według specyfikacji IKOL-a
-            służy tylko do powiadomień push. Pole zostaw puste.</li>
-        <li>Hasło zapisuje się w pliku <code>dane.db</code> w folderze programu —
-            tak samo jak reszta danych firmy. Trzymaj ten folder tam, gdzie inne
-            dane firmowe.</li>
-      </ul>
-    </details>`, 'u-ikol');
+    ${jakDziala(`<ol style="padding-left:20px;line-height:1.8">
+        <li><b>Uprawnienie użytkownika — bezpłatne.</b> MENU → Konfiguracja → Konfiguracja lokalizatorów → przy aucie
+          „Uprawnienia użytkowników” → kolumna <b>Interfejs API</b> → zaznaczyć → Zapisz.
+          <i>U Was włączone przy czterech lokalizatorach 1.09.2026.</i></li>
+        <li><b>Usługa dodatkowa — płatna, 10 zł netto miesięcznie za każdy lokalizator.</b> IKOL → Wybór usług → Zarządzaj
+          usługami → sekcja <b>Dodatki</b> → pozycja nr 58 „Interfejs API”. Wystarczy dla aut, które wożą dostawy.
+          <i>U Was wyłączona przy wszystkich czterech (stan z 1.09.2026).</i></li>
+      </ol>
+      <p>Bez wykupionej usługi IKOL odpowiada kodem 3 — tym samym, co przy złym haśle, więc łatwo wziąć to za pomyłkę
+        w loginie. Klucz aplikacji (appkey) służy w IKOL-u tylko do powiadomień push. Bez przypisania lokalizatora do
+        auta albo kierowcy program nie wie, czyją trasę zapisać. Hasło zapisuje się w bazie programu na tym
+        komputerze — tak samo jak reszta danych firmy.</p>`)}`, 'u-ikol');
 }
 
 function oknoLokalizatora(klucz) {
@@ -5862,15 +5869,11 @@ function kartaFlotexu(u) {
       : '<span class="plakietka p-w_toku">łączy się</span>';
 
   return zwin('GK Flota (GK Transport)', plakietka, `
-    <p class="male slaby">GK Flota prowadzi przeglądy, terminy i usterki aut. Po połączeniu
-      planista widzi przy autach, czy są sprawne, kierowca ma w menu „Moje auto”
-      (GK Flota bez drugiego logowania), a przebieg, tankowania i usterki z raportu
-      pracy same trafiają do GK Flota. Konta kierowców zakłada się tylko tutaj —
-      GK Flota dostaje je sama, z tym samym loginem i hasłem.</p>
-    <p class="male slaby">Adres: <b>http://127.0.0.1:8780</b>, gdy GK Flota działa na tym
-      komputerze, albo <b>https://…</b> (tunel). Zwykłe <b>http://</b> do innego komputera
-      jest zablokowane — klucz i skróty haseł kierowców szłyby otwartym tekstem.</p>
-    <div class="dwie">
+    <p class="male">GK Flota prowadzi przeglądy, terminy i usterki aut — po połączeniu planista widzi, czy auto jest
+      sprawne, a przebieg, tankowania i usterki z raportu pracy same trafiają do GK Flota.</p>
+    <div class="male ${u.flotex_klucz_ustawiony ? '' : 'slaby'}">
+      ${u.flotex_klucz_ustawiony ? (ikonka('haczyk') + 'Klucz ustawiony') : 'Klucz nie jest ustawiony'}</div>
+    ${dlaSerwisu(`<div class="dwie">
       <label>Adres GK Flota
         <input id="u-flotex-adres" value="${escHtml(u.flotex_adres || '')}"
                autocapitalize="none" placeholder="http://127.0.0.1:8780"></label>
@@ -5880,8 +5883,9 @@ function kartaFlotexu(u) {
                  ? 'klucz jest zapisany — wklej nowy, żeby zmienić'
                  : 'z GK Flota: Ustawienia → Zaawansowane → Połączenie z Panelem Zarządczym SP'}"></label>
     </div>
-    <div class="male ${u.flotex_klucz_ustawiony ? '' : 'slaby'}">
-      ${u.flotex_klucz_ustawiony ? (ikonka('haczyk') + 'Klucz ustawiony') : 'Klucz nie jest ustawiony'}</div>
+    <p class="male slaby">Adres <b>http://127.0.0.1:8780</b>, gdy GK Flota działa na tym komputerze, albo <b>https://…</b>
+      (tunel). Zwykłe <b>http://</b> do innego komputera jest zablokowane — klucz i skróty haseł szłyby otwartym tekstem.</p>`,
+      'u-flota-serwis')}
     <div class="przyciski" style="margin-top:10px">
       <button class="glowny zapisz-ustawienia">Zapisz ustawienia</button>
       <button id="u-flotex-sprawdz">Sprawdź połączenie</button>
@@ -5902,8 +5906,7 @@ function kartaFlotexu(u) {
           + ` (nowe ${wynik.dodane || 0}, zmienione ${wynik.zmienione || 0},
            wyłączone ${wynik.wylaczone || 0}, przejęte ${wynik.przejete || 0}).`
         : konta.kiedy ? `Ostatnia próba ${escHtml(czasNaEkran(konta.kiedy))}.`
-        : 'Jeszcze nie wysłane — pójdą za chwilę.'} Wysyłają się same po każdej zmianie
-        konta kierowcy i co 10 minut.</div>
+        : 'Jeszcze nie wysłane — pójdą za chwilę.'}</div>
       ${(wynik.konflikty || []).length ? `<div class="wstega uwaga" style="margin-top:8px">
         Te loginy są w GK Flota zajęte przez konta biura, więc tych kierowców GK Flota nie
         przyjęła: <b>${wynik.konflikty.map(escHtml).join(', ')}</b>. Zmień login w jednym
@@ -5927,7 +5930,10 @@ function kartaFlotexu(u) {
       </table></div>
       <p class="male slaby">Odrzucony raport nie wraca sam — popraw przyczynę (np. dopisz
         auto w GK Flota albo jego rejestrację tutaj) i kliknij „Ponów wysyłkę”.</p>
-      <button id="u-flotex-ponow">Ponów wysyłkę</button>` : ''}` : ''}`, 'u-flota');
+      <button id="u-flotex-ponow">Ponów wysyłkę</button>` : ''}` : ''}
+    ${jakDziala(`<p>Kierowca ma w menu „Moje auto” (GK Flota bez drugiego logowania). Konta kierowców zakłada się tylko
+      tutaj — GK Flota dostaje je sama, z tym samym loginem i hasłem, po każdej zmianie konta i co 10 minut. Klucz
+      połączenia tworzy administrator GK Flota.</p>`)}`, 'u-flota');
 }
 
 
@@ -5951,24 +5957,17 @@ function kartaKontGK(u) {
     : s.kiedy ? ('<span class="plakietka p-dostarczone">' + ikonka('haczyk') + 'połączony</span>')
     : '<span class="plakietka p-w_toku">łączy się</span>';
   return zwin('Konta GK (Panel Zarządczy GK)', plakietka, `
-    <p class="male slaby">Konta wszystkich aplikacji GK zakłada się w jednym miejscu:
-      <b>Panel → Administracja</b>. Osoba loguje się wszędzie imieniem i nazwiskiem i tym
-      samym hasłem. Program pobiera konta z Panelu co 5 minut i trzyma ich kopię — logowanie
-      działa dalej, gdy Panel chwilowo nie odpowiada.</p>
-    <p class="male slaby"><b>Panel na tym komputerze łączy się sam</b> — Panel robi klucz i podaje go
-      programowi przez plik w profilu Windows, nic nie trzeba wklejać. Ręcznie (Panel na innym
-      komputerze): adres <b>https://…</b> i klucz z Panelu → Administracja → Ustawienia → Połączenia GK.</p>
-    <p class="male slaby"><b>Login „admin”</b> to konto Menedżera z Panelu — to samo hasło
-      co w Panelu (ustawia się je w aplikacji hali). Tutejszy awaryjny „admin” z tutejszym hasłem
-      wpuszcza tylko bez Panelu: gdy połączenie nie jest ustawione albo konta nie pobrały się od
-      ponad ${Number(adm.po_godz) || 24} godzin. Inni Menedżerowie logują się imieniem i nazwiskiem.</p>
     ${lok.auto ? `<div class="wstega ok">${ikonka('haczyk')}Połączono samo z Panelem na tym komputerze (${escHtml(u.hub_adres || '')}).</div>`
       : lok.plik === 'wylaczone' ? `<div class="wstega uwaga">Połączenie jest wyłączone w Panelu → Administracja →
         Ustawienia → Połączenia GK — program nie łączy się sam, dopóki Menedżer w Panelu go nie włączy.</div>`
-      : lok.plik === 'reczny' && !s.kiedy ? `<div class="wstega uwaga">W Panelu utworzono klucz ręcznie — wklej go niżej
+      : lok.plik === 'reczny' && !s.kiedy ? `<div class="wstega uwaga">W Panelu utworzono klucz ręcznie — wklej go w „Dla serwisu”
         albo w Panelu kliknij „Połącz na tym komputerze”.</div>`
       : lok.odlaczony ? '<div class="male slaby">Odłączono ręcznie — program nie łączy się sam.</div>' : ''}
-    <div class="dwie">
+    <p class="male">Konta wszystkich aplikacji GK zakłada się w <b>Panelu → Administracja</b>; program pobiera je co 5 minut
+      i logowanie działa dalej, gdy Panel chwilowo nie odpowiada.</p>
+    <div class="male ${u.hub_klucz_ustawiony ? '' : 'slaby'}">
+      ${u.hub_klucz_ustawiony ? (ikonka('haczyk') + 'Klucz ustawiony') : 'Klucz nie jest ustawiony'}</div>
+    ${dlaSerwisu(`<div class="dwie">
       <label>Adres Panelu
         <input id="u-hub-adres" value="${escHtml(u.hub_adres || '')}"
                autocapitalize="none" placeholder="http://127.0.0.1:8790"></label>
@@ -5978,8 +5977,8 @@ function kartaKontGK(u) {
                  ? 'klucz jest zapisany — wklej nowy, żeby zmienić'
                  : 'z Panelu: Administracja → Ustawienia → Połączenia GK'}"></label>
     </div>
-    <div class="male ${u.hub_klucz_ustawiony ? '' : 'slaby'}">
-      ${u.hub_klucz_ustawiony ? (ikonka('haczyk') + 'Klucz ustawiony') : 'Klucz nie jest ustawiony'}</div>
+    <p class="male slaby">Panel na tym komputerze łączy się sam — nic nie trzeba wklejać. Ręcznie (Panel na innym komputerze):
+      adres <b>https://…</b> i klucz z Panelu → Administracja → Ustawienia → Połączenia GK.</p>`, 'u-konta-gk-serwis')}
     <div class="przyciski" style="margin-top:10px">
       <button class="glowny zapisz-ustawienia">Zapisz ustawienia</button>
       <button id="u-hub-sprawdz" aria-label="Sprawdź połączenie z Panelem">Sprawdź</button>
@@ -6008,19 +6007,24 @@ function kartaKontGK(u) {
       ${(w.ostrzezenia || []).length ? `<div class="wstega uwaga" style="margin-top:8px">
         ${w.ostrzezenia.map(x => `<div>${escHtml(x)}</div>`).join('')}</div>` : ''}
 
-      <h3 style="margin-top:18px">Przenieś konta do Panelu</h3>
-      <p class="male slaby">Jednorazowo: konta założone dotąd tutaj trafiają do Panelu razem
-        z hasłami (jadą tylko skróty — nikt nie musi zmieniać hasła). Osoba, która już jest
-        w Panelu pod tym samym imieniem i nazwiskiem, dostaje tylko rolę Panelu Zarządczego SP. Najpierw
-        popraw w kontach <b>pełne imię i nazwisko</b> — to w Panelu jest login. Konto awaryjne
-        „admin” zostaje tutaj. Powtórne przeniesienie niczego nie dubluje.</p>
+      <h3 style="margin-top:16px">Przenieś konta do Panelu</h3>
+      <p class="male">Jednorazowo przenosi konta założone tutaj do Panelu — z obecnymi hasłami. Najpierw popraw w kontach
+        <b>pełne imię i nazwisko</b> — to w Panelu jest login.</p>
       <button id="u-hub-przenies">Przenieś konta do Panelu</button>
       ${imp ? `<div class="male" style="margin-top:8px">Przeniesiono ${escHtml(czasNaEkran(imp.kiedy))}:
         nowe ${imp.dodane || 0}, połączone ${imp.polaczone || 0},
         konflikty ${(imp.konflikty || []).length}.</div>
         ${(imp.konflikty || []).length ? `<div class="wstega uwaga" style="margin-top:8px">
           ${imp.konflikty.map(k => `<div><b>${escHtml(k.login)}</b>${k.powod
-            ? ' — ' + escHtml(k.powod) : ''}</div>`).join('')}</div>` : ''}` : ''}` : ''}`, 'u-konta-gk');
+            ? ' — ' + escHtml(k.powod) : ''}</div>`).join('')}</div>` : ''}` : ''}` : ''}
+    ${jakDziala(`<p>Osoba loguje się wszędzie imieniem i nazwiskiem i tym samym hasłem; program trzyma kopię kont z Panelu.
+      Panel na tym komputerze robi klucz i podaje go programowi przez plik w profilu Windows.</p>
+      <p><b>Login „admin”</b> to konto Menedżera z Panelu — to samo hasło co w Panelu. Tutejszy awaryjny „admin” wpuszcza
+      tylko bez Panelu: gdy połączenie nie jest ustawione albo konta nie pobrały się od ponad
+      ${Number(adm.po_godz) || 24} godzin. Inni Menedżerowie logują się imieniem i nazwiskiem.</p>
+      <p>Przy przeniesieniu jadą tylko skróty haseł — nikt nie musi zmieniać hasła. Osoba, która już jest w Panelu pod tym
+      samym imieniem i nazwiskiem, dostaje tylko rolę Panelu Zarządczego SP. Konto awaryjne „admin” zostaje tutaj.
+      Powtórne przeniesienie niczego nie dubluje.</p>`)}`, 'u-konta-gk');
 }
 
 function podepnijKontaGK(pole, ustawienia) {
@@ -6095,6 +6099,18 @@ function zwin(tytul, plakietka, tresc, id) {
   </details>`;
 }
 
+/* Wzór K-P14 w Ustawieniach (czytelność 2, pkt 10; te same zdania co GK Flota i Panel): na wierzchu jedno zdanie
+   „co to robi”, objaśnienia w zwiniętym „Jak to działa”, pola czysto techniczne (token, klucz, adres serwera) w zwiniętym
+   „Dla serwisu”. Ostrzeżenia, które chronią dane, zostają na wierzchu jako wstęgi. Pola w zwiniętych częściach dalej
+   są w DOM, więc zapis (zapiszWszystko) czyta je jak dotąd. Id „Dla serwisu” — żeby po zapisie zostało rozwinięte. */
+function jakDziala(tresc) {
+  return `<details class="jak-dziala"><summary>Jak to działa</summary><div class="male">${tresc}</div></details>`;
+}
+
+function dlaSerwisu(tresc, id) {
+  return `<details class="dla-serwisu"${id ? ` id="${escHtml(id)}"` : ''}><summary>Dla serwisu</summary><div>${tresc}</div></details>`;
+}
+
 function idSekcji(tytul) {
   return 'u-' + String(tytul).toLowerCase().replace(/ł/g, 'l').normalize('NFD')
     .replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -6108,13 +6124,12 @@ const SEKCJA_ALARMU = {
   pages: 'u-pages', tunel: 'u-tunel',
 };
 
-/* Otwiera „Zaawansowane” i podaną sekcję, przewija do niej. */
+/* Otwiera „Zaawansowane” i podaną sekcję, przewija do niej. Od czytelności 2 tunel i stały adres to części jednej
+   sekcji „Dostęp z telefonów” (u-tunel, u-pages w u-dostep) — otwiera się każdy zwinięty przodek, nie tylko dwa poziomy. */
 function otworzSekcjeUstawien(pole, id) {
   const sekcja = id && pole.querySelector('#' + id);
   if (!sekcja) return false;
-  const zaawansowane = sekcja.closest('details.zaawansowane');
-  if (zaawansowane) zaawansowane.open = true;
-  sekcja.open = true;
+  for (let d = sekcja.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) d.open = true;
   setTimeout(() => sekcja.scrollIntoView({ block: 'start' }), 0);
   return true;
 }
@@ -6218,7 +6233,7 @@ async function oknoPrzeniesienia(trasa, p) {
     szkic: 'przeniesienie-' + p.id,
     tytul: 'Przenieś: ' + p.klient_nazwa,
     tresc: `
-      <p class="male slaby">Punkt przejdzie razem z towarem, numerem dokumentu,
+      <p class="male slaby">Punkt przejdzie razem z towarem, numerem zamówienia,
         oknem czasowym i uwagami dla kierowcy.</p>
       <label>Na dzień
         <input type="date" id="pn-dzien" value="${escHtml(trasa.data)}"></label>

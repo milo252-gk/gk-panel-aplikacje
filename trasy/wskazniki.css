@@ -117,3 +117,20 @@ button.dzien-kal.dzis .nr{min-width:24px; padding:1px 8px; margin:-1px 0 -1px -4
 .planowanie-lista{list-style:none; margin:8px 0 0; padding:0}
 .planowanie-lista li{display:flex; flex-wrap:wrap; gap:4px 8px; align-items:baseline; padding:3px 0; min-width:0}
 .planowanie-lista li a{font-weight:600; overflow-wrap:anywhere}
+
+/* Role i uprawnienia (właściciel 2026-12-09: „nieczytelne”): tabela na wierzchu, „Kto jest kim” i „Zasady” zwinięte pod nią,
+   wiersz pod kursorem podświetlony, „—” przygaszone; biuro widzi tylko swoją kolumnę („Moje uprawnienia”, nad tabelą nazwa i opis roli). */
+.role-moja{margin:0 0 8px; font-weight:700}
+.role-moja .slaby{display:block; font-weight:400; margin-top:2px}
+.role-legenda .rola-tak{color:var(--zielony)} .role-legenda .rola-czesc{color:var(--zolty)}
+.role-legenda .ik{vertical-align:-3px}
+.role-tabela td.rola-nie{opacity:.6}
+@media (hover:hover){ .role-tabela tbody tr:not(.role-grupa):hover>*{background:var(--hover-tlo, var(--tlo))} }
+.role-zwin{margin-top:12px; border-top:1px solid var(--ramka)}
+.role-zwin>summary{cursor:pointer; font-weight:700; padding:8px 0; min-height:44px; display:flex; align-items:center; gap:8px; list-style:none}
+.role-zwin>summary::-webkit-details-marker{display:none}
+.role-zwin>summary::before{content:''; width:16px; height:16px; flex:none; background:var(--tekst-slaby);
+  -webkit-mask:var(--szew-prawo) center / 16px no-repeat; mask:var(--szew-prawo) center / 16px no-repeat}
+.role-zwin[open]>summary::before{-webkit-mask-image:var(--szew-dol); mask-image:var(--szew-dol)}
+/* Jedna kolumna („Moje uprawnienia”): bez minimalnej szerokości liczonej na wszystkie role — haczyki zostają na ekranie telefonu. */
+.role-tabela.sama{min-width:0} .role-tabela.sama td{width:56px}

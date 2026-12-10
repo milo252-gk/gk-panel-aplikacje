@@ -139,7 +139,7 @@ async function wydrukPotwierdzenia(przystanekId) {
         : p.status === 'nieudane' ? 'NIEUDANA: ' + escHtml(p.powod || '')
         : escHtml(OPIS_STATUSU[p.status] || p.status.toUpperCase())}</span></td></tr>
       ${p.towar ? `<tr><th>Towar</th><td>${escHtml(p.towar)}</td></tr>` : ''}
-      ${p.dokument ? `<tr><th>Dokument</th><td>${escHtml(p.dokument)}</td></tr>` : ''}
+      ${p.dokument ? `<tr><th>Numer zamówienia</th><td>${escHtml(p.dokument)}</td></tr>` : ''}
       ${p.odebral ? `<tr><th>Odebrał</th><td><b>${escHtml(p.odebral)}</b></td></tr>` : ''}
       ${p.notatka ? `<tr><th>Uwagi</th><td>${escHtml(p.notatka)}</td></tr>` : ''}
       <tr><th>Kierowca</th><td>${escHtml(p.kierowca_imie || '—')}${
@@ -167,10 +167,10 @@ async function oknoHistoriiKlienta(klientId, nazwa) {
       <td><span class="plakietka p-${h.status}">${
         h.status === 'dostarczone' ? ikonka('haczyk') : h.status === 'nieudane' ? ikonka('zamknij') + escHtml(h.powod || '') : escHtml(h.status)
       }</span></td>
-      <td class="male">${escHtml(h.dokument || '')}</td>
-      <td class="male">${escHtml((h.towar || '').slice(0, 40))}</td>
-      <td class="male">${escHtml(h.odebral || '')}</td>
-      <td class="male">${escHtml(h.kierowca_imie || '')}</td>
+      <td class="male" data-etykieta="Nr zamówienia">${escHtml(h.dokument || '')}</td>
+      <td class="male" data-etykieta="Towar">${escHtml((h.towar || '').slice(0, 40))}</td>
+      <td class="male" data-etykieta="Odebrał">${escHtml(h.odebral || '')}</td>
+      <td class="male" data-etykieta="Kierowca">${escHtml(h.kierowca_imie || '')}</td>
       <td>${h.ile_zalacznikow
         ? `<button class="maly" data-dowod="${h.id}">${ikonka('spinacz')}${h.ile_zalacznikow}</button>` : ''}</td>
     </tr>`;
@@ -181,8 +181,8 @@ async function oknoHistoriiKlienta(klientId, nazwa) {
     tresc: historia.length ? `
       <p class="male slaby">${historia.length} ${odmiana(historia.length, 'dostawa', 'dostawy', 'dostaw')}
         · ${historia.filter(h => h.status === 'nieudane').length} nieudanych</p>
-      <div class="tabela-przewijana" style="max-height:60vh;overflow-y:auto">
-        <table><thead><tr><th>Dzień</th><th>Status</th><th>Dokument</th><th>Towar</th>
+      <div class="tabela-przewijana historia-dostaw">
+        <table class="tabela-karty"><thead><tr><th>Dzień</th><th>Status</th><th>Nr zamówienia</th><th>Towar</th>
           <th>Odebrał</th><th>Kierowca</th><th></th></tr></thead>
         <tbody>${historia.map(wiersz).join('')}</tbody></table>
       </div>`
@@ -202,7 +202,7 @@ function oknoSzukania(poczatkowa) {
     tytul: 'Szukaj dostawy',
     szerokie: true,
     tresc: `
-      <p class="male slaby">Szukam w numerach dokumentów, nazwach klientów, towarze,
+      <p class="male slaby">Szukam w numerach zamówień, nazwach klientów, towarze,
         nazwisku odbierającego i notatkach kierowcy. Reklamacja zwykle zaczyna się
         od numeru WZ, nie od daty.</p>
       <input id="sz-fraza" placeholder="np. 819587, Bud-Mat, Kowalski" autocomplete="off">
@@ -226,7 +226,7 @@ function oknoSzukania(poczatkowa) {
             <div class="male slaby">${lista.length} ${odmiana(lista.length,
               'wynik', 'wyniki', 'wyników')}</div>
             <div class="tabela-przewijana" style="max-height:50vh;overflow-y:auto">
-            <table><thead><tr><th>Dzień</th><th>Klient</th><th>Dokument</th>
+            <table><thead><tr><th>Dzień</th><th>Klient</th><th>Nr zamówienia</th>
               <th>Status</th><th>Kierowca</th><th>Odebrał</th><th></th></tr></thead>
             <tbody>${lista.map(h => `<tr>
               <td>${escHtml(polskaData(h.data))}</td>
