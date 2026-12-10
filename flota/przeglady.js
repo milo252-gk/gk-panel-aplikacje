@@ -95,6 +95,7 @@ EKRANY.przeglady = {
         <label>Miesiąc<select id="pr-okres">${opcjeMiesiecy(f.okres)}</select></label>
         ${polaSortowania(f.sortuj)}
         <button id="pr-zaloz"${stanMiesiaca && !stanMiesiaca.razem && f.okres ? ' class="glowny"' : ''}>Załóż przeglądy na ten miesiąc</button>
+        ${typeof menuPobierzFloty === 'function' ? menuPobierzFloty(['przeglady'], { od: f.okres || okresDzis(), do: f.okres || okresDzis(), miesiace: true }, { klasa: 'do-prawej' }) : ''}
       </div>` : ''}
       ${zInnych ? `<div class="wstega uwaga">Z innych miesięcy na zatwierdzenie czeka jeszcze
         ${zInnych} ${odmiana(zInnych, 'przegląd', 'przeglądy', 'przeglądów')}.
@@ -113,6 +114,8 @@ EKRANY.przeglady = {
       pole.querySelector('#pr-okres').onchange = e => { f.okres = e.target.value; odswiezEkran(); };
       pole.querySelector('#sortowanie').onchange = e => { f.sortuj = e.target.value; odswiezEkran(); };
       pole.querySelector('#pr-zaloz').onclick = () => zalozProtokoly();
+      // Decyzja 4 (2026-12-10): przeglądy do Excela/PDF/CSV za wybrane miesiące (pojazdy.js: pobierzPlikFloty).
+      if (typeof GKPliki !== 'undefined' && typeof pobierzPlikFloty === 'function') GKPliki.podepnij(pole, pobierzPlikFloty);
       const wszystkie = pole.querySelector('#pr-wszystkie');
       if (wszystkie) wszystkie.onclick = () => { f.okres = ''; odswiezEkran(); };
     }

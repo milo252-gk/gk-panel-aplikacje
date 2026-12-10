@@ -58,11 +58,11 @@
 })();
 </script>
 <title>GK Flota</title>
-<link rel="manifest" href="manifest.webmanifest?v=flotex-dc725e882627">
-<link rel="icon" href="ikona.svg?v=flotex-dc725e882627">
+<link rel="manifest" href="manifest.webmanifest?v=flotex-8945f301e5c0">
+<link rel="icon" href="ikona.svg?v=flotex-8945f301e5c0">
 <!-- iPhone nie bierze ikony z manifestu ani z SVG: na ekran początkowy
      dodaje to, co wskazuje apple-touch-icon, i to musi być PNG. -->
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=flotex-dc725e882627">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=flotex-8945f301e5c0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="GK Flota">
@@ -70,7 +70,7 @@
      nie pod nią. Odstępy env(safe-area-inset-top) w .gora i podglądzie zdjęcia
      zostają — przy „black” są po prostu zerowe. -->
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<link rel="stylesheet" href="style.css?v=flotex-dc725e882627">
+<link rel="stylesheet" href="style.css?v=flotex-8945f301e5c0">
 <!-- Instrukcja do telefonu (przycisk „Instrukcja” w Moim koncie) to osobna strona: instrukcja.html (kopia offline w sw.js). -->
 </head>
 <body>
@@ -80,7 +80,7 @@
      tokenu. Bez klasy 'ukryty' formularz mrugałby przy każdym wejściu. -->
 <div id="ekran-logowania" class="logowanie ukryty">
   <form class="karta-logowania" id="form-logowania">
-    <img class="znak-logo" src="logo-gkf.png?v=flotex-dc725e882627"
+    <img class="znak-logo" src="logo-gkf.png?v=flotex-8945f301e5c0"
          alt="GK Factory" width="666" height="374">
     <h1>GK Flota</h1>
     <p class="pod">Zaloguj się imieniem i&nbsp;nazwiskiem i&nbsp;<span class="bez-lamania">hasłem</span></p>
@@ -127,20 +127,29 @@
       <!-- P10 (właściciel 2026-11-27): na telefonie lupa jak w Panelu Zarządczym SP i Panelu GK — rozwija pole na cały nagłówek
            (tytuł ekranu nie jest już ucinany); na komputerze pole stoi stale, lupy nie ma (style.css). -->
       <button class="ikona-btn" id="btn-szukaj" aria-label="Szukaj" aria-expanded="false"><span data-ikona="szukaj" data-rozmiar="22"></span></button>
-      <!-- R-5 (właściciel 2026-12-07): dzwonek zamiast paska „Dźwięk wyłączony” — zwykły = wyłączony albo czeka na pierwsze
-           dotknięcie, dzwoniący = dźwięk działa; klik przełącza (ten sam klucz co Moje konto). app.js → odswiezBanerDzwieku. -->
-      <button class="ikona-btn" id="btn-dzwonek" type="button" aria-label="Dźwięk jeszcze nie działa — dotknij, aby włączyć"
-              aria-pressed="false"><span data-ikona="alerty" data-rozmiar="22"></span></button>
+      <!-- Decyzja właściciela 10.12.2026 (jak GK Trasy i hala): dzwonek z podpisem „Powiadomienia” otwiera okno powiadomień
+           (u góry lista, na dole ustawienia: powiadomienia, przy zamkniętej aplikacji, dźwięki). Ikona dalej mówi stan dźwięku
+           (R-5): zwykły = wyłączony albo czeka na pierwsze dotknięcie, dzwoniący = działa. app.js → odswiezBanerDzwieku. -->
+      <button class="ikona-btn z-podpisem" id="btn-dzwonek" type="button" aria-haspopup="dialog" aria-label="Powiadomienia"
+              title="Powiadomienia"><span class="ik-dzwonka"><span data-ikona="alerty" data-rozmiar="22"></span></span><span
+              class="podpis-ikony">Powiadomienia</span></button>
 
       <!-- Ikona osoby w SVG, nie emoji 👤: Windows rysuje emoji na fioletowo i ginie ono
            na grafitowym pasku. currentColor = biel paska (STYL-GK §3). -->
-      <button class="ikona-btn" id="btn-konto" aria-label="Moje konto" title="Moje konto"><svg
+      <!-- Od 10.12.2026 z podpisem „Konto”; okno nazywa się „Konto i personalizacja”. -->
+      <button class="ikona-btn z-podpisem" id="btn-konto" aria-haspopup="dialog" aria-label="Konto i personalizacja"
+              title="Konto i personalizacja"><svg
         viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4"
-        fill="currentColor"/><path d="M4 20c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5" fill="currentColor"/></svg></button>
+        fill="currentColor"/><path d="M4 20c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5" fill="currentColor"/></svg><span
+        class="podpis-ikony">Konto</span></button>
     </div>
   </header>
   <!-- D65: pasek połączenia z tekstem, jak w aplikacjach hali (app.js → odswiezPasekPolaczenia). -->
   <button type="button" class="pasek-polaczenia ok" id="pasek-polaczenia" hidden></button>
+  <!-- 10.12.2026: „Dane w tym urządzeniu” zniknęły z okna konta — gdy coś czeka na wysłanie, żółty pasek z liczbą
+       i „Wyślij” (przy zerze go nie ma). Tekst otwiera okno „Dane w tym urządzeniu”. app.js → odswiezPasekCzeka. -->
+  <div class="pasek-czeka" id="pasek-czeka" role="status" hidden><button type="button" class="pasek-czeka-tekst"
+       id="pasek-czeka-tekst"></button><button type="button" class="pasek-czeka-wyslij" id="pasek-czeka-wyslij">Wyślij</button></div>
 
   <!-- Jedno menu na wszystkie role. Widoczność robią klasy tylko-biuro /
        tylko-kierowca / tylko-administrator, przestawiane w menuDlaRoli().
@@ -148,7 +157,7 @@
        lokalny plik, bo program musi wstać bez internetu. -->
   <nav class="menu" id="menu">
     <div class="menu-naglowek">
-      <img class="menu-logo" src="logo-gkf.png?v=flotex-dc725e882627" alt="GK Factory"
+      <img class="menu-logo" src="logo-gkf.png?v=flotex-8945f301e5c0" alt="GK Factory"
            width="666" height="374">
       <div class="menu-imie" id="menu-imie"></div>
       <!-- 2026-11-23: trzy linie jak w aplikacjach hali — imię i nazwisko, NAZWA ROLI osoby (app.js → wejdzDoAplikacji), STAŁA nazwa programu. -->
@@ -178,10 +187,19 @@
     <!-- Administrator: jedna pozycja „Administracja” (Pracownicy · Kody QR · Role i uprawnienia · Ustawienia; od 2026-11-27), STYL-GK §8.
          Stare ekrany „konta” i „ustawienia” zostają w rejestrze — pokazEkran przekierowuje je do zakładek. -->
     <button data-ekran="administracja" class="tylko-administrator"><span class="ikona-menu" data-ikona="administracja"></span> <span>Administracja</span></button>
+    <!-- 10.12.2026: z okna konta przeniesione do menu — „Kody QR aplikacji” (konto z Panelu), „Moje uprawnienia” (biuro;
+         administrator: „Role i uprawnienia”) i dla kierowcy „Zadzwoń do biura” (numer z Ustawień). -->
+    <button id="btn-menu-kody" class="ukryty"><span class="ikona-menu" data-ikona="kody"></span> <span>Kody QR aplikacji</span></button>
+    <button id="btn-menu-role" class="ukryty"><span class="ikona-menu" data-ikona="zamek"></span> <span>Moje uprawnienia</span></button>
+    <button id="btn-menu-biuro" class="ukryty"><span class="ikona-menu" data-ikona="telefon"></span> <span>Zadzwoń do biura</span></button>
     <div class="menu-stopka">
+      <!-- 10.12.2026 (wszystkie aplikacje GK): „Instrukcja” na dole menu, nad „Wyloguj” i wersją — dla każdej roli. -->
+      <button id="btn-menu-instrukcja"><span class="ikona-menu" data-ikona="dokument"></span> <span>Instrukcja</span></button>
       <!-- Ikona „wyjście” w SVG, ta sama co #menu-wyloguj w aplikacjach hali
            (STYL-GK §3): currentColor = biel menu, nie brązowe emoji drzwi. -->
       <button id="btn-wyloguj"><span class="ikona-menu" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 20H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h3"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg></span> <span>Wyloguj</span></button>
+      <!-- Wersja: mały szary napis na samym dole menu (10.12.2026; dawniej w oknie konta). app.js → wpiszWersjeWMenu. -->
+      <div class="menu-wersja" id="menu-wersja"></div>
     </div>
   </nav>
   <div class="zaslona" id="zaslona"></div>
@@ -237,23 +255,25 @@
      w sw.js. Pominięcie w sw.js daje program, który działa przy zasięgu,
      a bez zasięgu nie wstaje wcale. -->
 <!-- Wspólne dźwięki GK (kopia 1:1 z huba, .github/spojnosc.py) — przed app.js, który je podpina. -->
-<script src="gk-dzwieki.js?v=flotex-dc725e882627"></script>
-<script src="gk-reakcje.js?v=flotex-dc725e882627"></script>
+<script src="gk-dzwieki.js?v=flotex-8945f301e5c0"></script>
+<script src="gk-reakcje.js?v=flotex-8945f301e5c0"></script>
 <!-- Wspólny zestaw ikon liniowych menu (kopia 1:1 z huba, .github/spojnosc.py) — przed app.js (menuDlaRoli). -->
-<script src="gk-ikony.js?v=flotex-dc725e882627"></script>
-<script src="kolejka.js?v=flotex-dc725e882627"></script>
-<script src="gk-offline.js?v=flotex-dc725e882627"></script>
-<script src="zdjecia.js?v=flotex-dc725e882627"></script>
-<script src="podpis.js?v=flotex-dc725e882627"></script>
-<script src="skrot.js?v=flotex-dc725e882627"></script>
-<script src="app.js?v=flotex-dc725e882627"></script>
-<script src="pojazdy.js?v=flotex-dc725e882627"></script>
-<script src="przeglady.js?v=flotex-dc725e882627"></script>
-<script src="awaria.js?v=flotex-dc725e882627"></script>
-<script src="zaproszenie.js?v=flotex-dc725e882627"></script>
-<script src="kierowca.js?v=flotex-dc725e882627"></script>
-<script src="ustawienia.js?v=flotex-dc725e882627"></script>
-<script src="konta.js?v=flotex-dc725e882627"></script>
-<script src="administracja.js?v=flotex-dc725e882627"></script>
+<script src="gk-ikony.js?v=flotex-8945f301e5c0"></script>
+<!-- Excel i PDF, import tankowań i kosztów (właściciel 2026-12-10, decyzje 4 i 5): wspólny moduł plików GK (kopia 1:1 z huba). -->
+<script src="gk-pliki.js?v=flotex-8945f301e5c0"></script>
+<script src="kolejka.js?v=flotex-8945f301e5c0"></script>
+<script src="gk-offline.js?v=flotex-8945f301e5c0"></script>
+<script src="zdjecia.js?v=flotex-8945f301e5c0"></script>
+<script src="podpis.js?v=flotex-8945f301e5c0"></script>
+<script src="skrot.js?v=flotex-8945f301e5c0"></script>
+<script src="app.js?v=flotex-8945f301e5c0"></script>
+<script src="pojazdy.js?v=flotex-8945f301e5c0"></script>
+<script src="przeglady.js?v=flotex-8945f301e5c0"></script>
+<script src="awaria.js?v=flotex-8945f301e5c0"></script>
+<script src="zaproszenie.js?v=flotex-8945f301e5c0"></script>
+<script src="kierowca.js?v=flotex-8945f301e5c0"></script>
+<script src="ustawienia.js?v=flotex-8945f301e5c0"></script>
+<script src="konta.js?v=flotex-8945f301e5c0"></script>
+<script src="administracja.js?v=flotex-8945f301e5c0"></script>
 </body>
 </html>

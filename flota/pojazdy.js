@@ -395,7 +395,9 @@ EKRANY.pojazdy = {
         <label class="male"><input type="checkbox" id="p-wszystkie"${
           f.wszystkie ? ' checked' : ''}> Pokaż wycofane</label>
         ${polaSortowania(f.sortuj, OPCJE_SORTOWANIA_FLOTY)}</div>
-        <button class="glowny pasek-dodaj" id="p-nowy">+ Dodaj auto</button>` : ''}
+        <button class="glowny pasek-dodaj" id="p-nowy">+ Dodaj auto</button>
+        ${typeof GKPliki !== 'undefined' ? `<button id="p-import">${ikonka('raporty')}Wczytaj z pliku</button>
+        ${menuPobierzFloty(['flota', 'koszty', 'tankowania'], { od: dzienMinus(365), do: dzisiaj() }, { klasa: 'do-prawej' })}` : ''}` : ''}
       </div>
       ${lista.length ? tabelaFloty(lista, biuro) : `<div class="pusto">
         <span class="duza-ikona">${GKIkony.html('pojazd', 38)}</span>
@@ -414,6 +416,10 @@ EKRANY.pojazdy = {
       };
       pole.querySelector('#sortowanie').onchange = e => { f.sortuj = e.target.value; odswiezEkran(); };
       pole.querySelector('#p-nowy').onclick = () => oknoPojazdu(null);
+      // Decyzje 4 i 5 (2026-12-10): tankowania i koszty z pliku, zestawienia do Excela/PDF/CSV.
+      const imp = pole.querySelector('#p-import');
+      if (imp) imp.onclick = () => oknoImportuFloty();
+      if (typeof GKPliki !== 'undefined') GKPliki.podepnij(pole, pobierzPlikFloty);
     }
     pole.querySelectorAll('[data-pojazd]').forEach(el => {
       el.onclick = () => pokazEkran('pojazd', { id: Number(el.dataset.pojazd) });
@@ -785,6 +791,11 @@ EKRANY.pojazd = {
         <div class="zwijana-tresc">${historiaTankowan(p.tankowania, p.spalanie)}</div></details>`
         : ''}
 
+      ${biuro && (p.koszty || []).length ? `
+      <details class="karta karta-zwijana"><summary>Koszty z pliku</summary>
+        <div class="zwijana-tresc">${historiaKosztow(p.koszty)}</div></details>`
+        : ''}
+
       <details class="karta karta-zwijana"${(p.usterki || []).length ? ' open' : ''}>
         <summary>Usterki otwarte (${(p.usterki || []).length})</summary>
         <div class="zwijana-tresc">${(p.usterki || []).length
@@ -889,6 +900,20 @@ function historiaPrzypisan(lista) {
    serwer zdejmuje kierowcy (jak koszty napraw), więc kolumna „Kwota" jest
    tylko wtedy, gdy któryś wiersz ją ma. Średnie spalanie liczy serwer —
    tu jest tylko do przeczytania, obok normy, jeśli biuro ją wpisało.      */
+/* Koszty wczytane z Excela/CSV (decyzja 5, 2026-12-10): ostatnie 12 na karcie auta, tylko biuro.
+   Pełna lista i suma — zestawienie „Koszty” (Pobierz). */
+function historiaKosztow(lista) {
+  const zl = w => Number(w).toLocaleString('pl', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' zł';
+  return `<div class="tabela-przewijana"><table>
+    <thead><tr><th>Data</th><th>Rodzaj</th><th>Opis</th><th class="liczba">Kwota</th></tr></thead>
+    <tbody>${lista.map(k => `<tr>
+      <td>${escHtml(polskaData(k.data))}</td>
+      <td>${escHtml(k.rodzaj || '—')}</td>
+      <td>${escHtml([k.opis, k.dokument].filter(Boolean).join(' · ') || '—')}</td>
+      <td class="liczba">${escHtml(zl(k.kwota))}</td></tr>`).join('')}</tbody></table></div>
+    <p class="slaby male">Ostatnie ${lista.length}. Wszystkie koszty: Pobierz → Koszty.</p>`;
+}
+
 function historiaTankowan(lista, spalanie) {
   const zKwota = lista.some(t => t.kwota != null);
   const liczba = (w, miejsc) => w == null ? '—'
@@ -1481,5 +1506,215 @@ function oknoOdnowienia(id, pojazd, rodzaj, wpis) {
         odswiezEkran();
       } },
     ],
+  });
+}
+
+/* ------------------------------------------------------- PLIKI: Excel, PDF i wczytywanie z pliku (właściciel 2026-12-10, decyzje 4 i 5)
+
+   Jedno menu „Pobierz ▾” (Excel, PDF, CSV) — ten sam wzór co w Panelu Zarządczym GK i Panelu SP (wspólny moduł gk-pliki.js,
+   kopia 1:1 z huba). Excel i PDF robi przeglądarka z TEGO SAMEGO pliku CSV z serwera (token pobrania, te same uprawnienia:
+   tylko biuro), więc w każdym formacie są te same wiersze. CSV pobiera się jak dotąd (pobierzZestawienie w ustawienia.js). */
+const NAZWY_ZESTAWIEN_FLOTY = { flota: 'Flota', koszty: 'Koszty', tankowania: 'Tankowania', przeglady: 'Przeglądy' };
+
+function menuPobierzFloty(grupy, okres, opcje) {
+  if (typeof GKPliki === 'undefined' || !jestBiuro()) return '';
+  return GKPliki.menu(Object.assign({
+    grupy: grupy.map(g => ({ co: g, nazwa: grupy.length > 1 ? NAZWY_ZESTAWIEN_FLOTY[g] : '', formaty: ['xlsx', 'pdf', 'csv'] })),
+    okres, uwaga: okres && !okres.miesiace ? 'Okres dotyczy kosztów i tankowań — Flota to cała kartoteka.' : '',
+  }, opcje || {}));
+}
+
+function dzienMinus(dni) {
+  const d = new Date(); d.setDate(d.getDate() - dni);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/* w: wybór z GKPliki.podepnij ({ format, co, od, do }). */
+async function pobierzPlikFloty(w) {
+  const od = w.od || '', doDnia = w.do || '';
+  if (od && doDnia && od > doDnia) { komunikat('Data „od” jest późniejsza niż „do” — popraw okres.', 'blad'); return; }
+  const parametry = (od ? '&od=' + encodeURIComponent(od) : '') + (doDnia ? '&do=' + encodeURIComponent(doDnia) : '');
+  if (w.format === 'csv') { await pobierzZestawienie(w.co, parametry); return; }
+  const tekst = await sprobuj(async () => {
+    const t = await API.post('/api/eksport/token', { zakres: 'eksport' });
+    const odp = await fetch(`${API_BAZA}/api/eksport/${w.co}.csv?t=${encodeURIComponent(t.token)}${parametry}`, { cache: 'no-store' });
+    if (!odp.ok) {
+      let opis = '';
+      try { opis = (await odp.json()).blad || ''; } catch (e) { /* nie JSON */ }
+      throw new Error(opis || `Serwer nie oddał zestawienia (${odp.status}). Spróbuj jeszcze raz.`);
+    }
+    return new TextDecoder('utf-8').decode(await odp.arrayBuffer());
+  });
+  if (tekst == null) return;
+  const nazwa = NAZWY_ZESTAWIEN_FLOTY[w.co] || w.co;
+  const tabela = GKPliki.tabelaZCsv(tekst, { nazwa, typy: w.co === 'flota' ? { 'Rok': 'liczba' } : {} });
+  tabela.pusto = 'Brak pozycji w tym okresie.';
+  const opisOkresu = w.co === 'flota' || !od ? '' : ` — ${w.co === 'przeglady' ? od : GKPliki.dataPl(od)}–${w.co === 'przeglady' ? doDnia : GKPliki.dataPl(doDnia)}`;
+  const dok = { tytul: nazwa + opisOkresu, podtytul: GKPliki.podpis('GK Flota'), poziomo: tabela.kolumny.length > 6, bloki: [tabela] };
+  try {
+    const z = await GKPliki.zapisz(w.format, dok, `${w.co}-${od || dzisiaj()}${doDnia && doDnia !== od ? '-' + doDnia : ''}`);
+    if (!z.druk) komunikat('Pobrano: ' + z.nazwa, 'ok');
+  } catch (e) { komunikat((e && e.message) || 'Nie udało się zapisać pliku.', 'blad'); }
+}
+
+/* ---- Wczytaj z pliku: tankowania i koszty z Excela (.xlsx) albo CSV.
+   Plik → dopasowanie kolumn (zgadnięte z nagłówków, do poprawienia) → podgląd z serwera „co się doda” (nowe / pominięte,
+   bo już są / złe wiersze z powodem) → „Dodaj N”. Serwer tylko dodaje (POST /api/import/flota), istniejących wpisów nie
+   zmienia, duplikaty sprawdza jeszcze raz. Bez połączenia nie wczytujemy (jasny komunikat) — podgląd liczy serwer. */
+const POLA_IMPORTU = {
+  tankowania: [
+    { klucz: 'rejestracja', napis: 'Rejestracja', wymagane: true, nazwy: ['rejestracja', 'nr rejestracyjny', 'numer rejestracyjny', 'nr rej', 'auto', 'pojazd', 'samochod'] },
+    { klucz: 'data', napis: 'Data', wymagane: true, nazwy: ['data', 'data tankowania', 'dzien', 'data transakcji', 'data dokumentu'] },
+    { klucz: 'litry', napis: 'Litry', nazwy: ['litry', 'ilosc', 'ilosc litrow', 'ilosc [l]', 'paliwo l', 'wolumen'] },
+    { klucz: 'kwota', napis: 'Kwota (zł)', nazwy: ['kwota', 'kwota brutto', 'wartosc brutto', 'brutto', 'wartosc', 'kwota pln', 'do zaplaty'] },
+    { klucz: 'przebieg', napis: 'Przebieg (km)', nazwy: ['przebieg', 'licznik', 'stan licznika', 'km'] },
+  ],
+  koszty: [
+    { klucz: 'rejestracja', napis: 'Rejestracja', wymagane: true, nazwy: ['rejestracja', 'nr rejestracyjny', 'numer rejestracyjny', 'nr rej', 'auto', 'pojazd', 'samochod'] },
+    { klucz: 'data', napis: 'Data', wymagane: true, nazwy: ['data', 'data kosztu', 'data dokumentu', 'data wystawienia', 'dzien'] },
+    { klucz: 'kwota', napis: 'Kwota (zł)', wymagane: true, nazwy: ['kwota', 'kwota brutto', 'wartosc brutto', 'brutto', 'wartosc', 'kwota pln', 'do zaplaty'] },
+    { klucz: 'rodzaj', napis: 'Rodzaj', nazwy: ['rodzaj', 'kategoria', 'typ', 'rodzaj kosztu'] },
+    { klucz: 'opis', napis: 'Opis', nazwy: ['opis', 'nazwa', 'czego dotyczy', 'uwagi', 'pozycja'] },
+    { klucz: 'dokument', napis: 'Dokument', nazwy: ['dokument', 'faktura', 'nr faktury', 'numer dokumentu', 'nr dokumentu'] },
+  ],
+};
+
+/* Wiersze arkusza → wiersze dla serwera (czysta funkcja). nr = numer wiersza jak w Excelu; puste wiersze pomijamy.
+   Daty i liczby po polsku zamieniamy tu (GKPliki.data / GKPliki.liczba); czego nie umiemy przeczytać, idzie bez zmian —
+   serwer powie w podglądzie, co jest źle. */
+function wierszeImportu(rodzaj, wiersze, naglowek, mapa) {
+  const pola = POLA_IMPORTU[rodzaj];
+  const wynik = [];
+  (wiersze || []).forEach((w, i) => {
+    if (i <= naglowek || !(w || []).some(v => String(v === null || v === undefined ? '' : v).trim())) return;
+    const x = { nr: i + 1 };
+    for (const p of pola) {
+      const k = mapa[p.klucz];
+      let v = k >= 0 ? w[k] : '';
+      if (v === null || v === undefined) v = '';
+      if (p.klucz === 'data') v = GKPliki.data(v) || String(v).trim();
+      else if (['litry', 'kwota', 'przebieg'].includes(p.klucz)) { const n = GKPliki.liczba(v); v = n === null ? String(v).trim() : n; }
+      else v = String(v).trim();
+      x[p.klucz] = v;
+    }
+    wynik.push(x);
+  });
+  return wynik;
+}
+
+function oknoImportuFloty() {
+  const st = { rodzaj: 'tankowania', plik: null, arkusz: 0, naglowek: 0, mapa: null, podglad: null, wiersze: null };
+  const pole = () => document.getElementById('okno-tresc');
+  const opcjeKolumn = (naglowki, wybrana) => `<option value="-1">— brak —</option>` + naglowki.map((h, i) =>
+    `<option value="${i}"${i === wybrana ? ' selected' : ''}>${escHtml(String(h === '' || h === null || h === undefined ? `kolumna ${i + 1}` : h))}</option>`).join('');
+  function arkusz() { return st.plik ? st.plik.arkusze[st.arkusz] : null; }
+  function ustawArkusz(i) {
+    st.arkusz = i;
+    const a = arkusz();
+    const pola = POLA_IMPORTU[st.rodzaj];
+    st.naglowek = Math.max(0, GKPliki.wierszNaglowka(a.wiersze, pola));
+    st.mapa = GKPliki.dopasujKolumny(a.wiersze[st.naglowek] || [], pola);
+    st.podglad = null;
+  }
+  function rysuj() {
+    const a = arkusz();
+    const naglowki = a ? (a.wiersze[st.naglowek] || []) : [];
+    const danych = a ? wierszeImportu(st.rodzaj, a.wiersze, st.naglowek, st.mapa).length : 0;
+    const p = st.podglad;
+    const lista = (wiersze, opis) => wiersze.slice(0, 50).map(opis).join('') + (wiersze.length > 50 ? `<li class="slaby">i jeszcze ${wiersze.length - 50}…</li>` : '');
+    const opisWiersza = x => `<li>wiersz ${escHtml(x.nr)}: ${escHtml(x.rejestracja)} · ${escHtml(polskaData(x.data))}${x.litry != null ? ` · ${escHtml(String(x.litry).replace('.', ','))} l` : ''}${x.kwota != null ? ` · ${escHtml(Number(x.kwota).toFixed(2).replace('.', ','))} zł` : ''}${x.rodzaj ? ` · ${escHtml(x.rodzaj)}` : ''}</li>`;
+    pole().innerHTML = `
+      <div class="import-floty">
+        <p class="slaby male" style="margin-top:0">Plik Excela (.xlsx) albo CSV. Pierwszy wiersz tabeli to nazwy kolumn — dopasujemy je same, możesz poprawić.
+          Nic się nie zapisze, zanim nie zobaczysz, co się doda.</p>
+        <div class="chipy" role="group" aria-label="Co wczytać">
+          <button type="button" class="chip${st.rodzaj === 'tankowania' ? ' wybrany' : ''}" aria-pressed="${st.rodzaj === 'tankowania'}" data-imp-rodzaj="tankowania">Tankowania</button>
+          <button type="button" class="chip${st.rodzaj === 'koszty' ? ' wybrany' : ''}" aria-pressed="${st.rodzaj === 'koszty'}" data-imp-rodzaj="koszty">Koszty</button>
+        </div>
+        <label class="pole">1. Plik<input type="file" id="imp-plik" accept=".xlsx,.csv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
+        ${st.plik ? `<p class="male">Wczytano: <b>${escHtml(st.plik.nazwa)}</b>${st.plik.arkusze.length > 1 ? ` · arkusz <select id="imp-arkusz">${st.plik.arkusze.map((x, i) =>
+            `<option value="${i}"${i === st.arkusz ? ' selected' : ''}>${escHtml(x.nazwa)}</option>`).join('')}</select>` : ''} · wierszy z danymi: <b>${danych}</b></p>
+          <h4>2. Kolumny</h4>
+          <div class="import-kolumny" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:0 12px">${POLA_IMPORTU[st.rodzaj].map(p => `<label class="pole">${escHtml(p.napis)}${p.wymagane ? ' *' : ''}
+            <select data-imp-pole="${p.klucz}">${opcjeKolumn(naglowki, st.mapa[p.klucz])}</select></label>`).join('')}</div>
+          ${st.rodzaj === 'tankowania' ? '<p class="slaby male">Potrzebne: Rejestracja, Data i co najmniej Litry albo Kwota. Kierowca zostaje pusty — tankowanie z pliku nie ma autora.</p>' : ''}` : ''}
+        ${p ? `<h4>3. Co się doda</h4>
+          <div class="gk-kafelki bez-karty import-liczby">
+            <div class="gk-kafelek${p.nowe.length ? ' dobrze' : ' zero'}"><span class="etykieta">Doda się</span><b>${p.nowe.length}</b></div>
+            <div class="gk-kafelek${p.duplikaty.length ? '' : ' zero'}"><span class="etykieta">Pominięte — już są</span><b>${p.duplikaty.length}</b></div>
+            <div class="gk-kafelek${p.bledy.length ? ' pilne' : ' zero'}"><span class="etykieta">Złe wiersze</span><b>${p.bledy.length}</b></div>
+          </div>
+          ${p.nowe.length ? `<details class="karta-zwijana" open><summary>Doda się: ${p.nowe.length}</summary><ul class="import-lista" style="margin:4px 0 8px;padding-left:20px;max-height:240px;overflow:auto">${lista(p.nowe, opisWiersza)}</ul></details>` : ''}
+          ${p.duplikaty.length ? `<details class="karta-zwijana"><summary>Pominięte, bo już są (to samo auto, dzień i ${st.rodzaj === 'tankowania' ? 'kwota albo litry' : 'kwota'}): ${p.duplikaty.length}</summary>
+            <ul class="import-lista" style="margin:4px 0 8px;padding-left:20px;max-height:240px;overflow:auto">${lista(p.duplikaty, opisWiersza)}</ul></details>` : ''}
+          ${p.bledy.length ? `<details class="karta-zwijana" open><summary>Złe wiersze — nie dodadzą się: ${p.bledy.length}</summary>
+            <ul class="import-lista" style="margin:4px 0 8px;padding-left:20px;max-height:240px;overflow:auto">${lista(p.bledy, b => `<li>wiersz ${escHtml(b.nr)}: ${escHtml(b.powod)}</li>`)}</ul></details>` : ''}` : ''}
+      </div>`;
+    podepnij();
+    const dodaj = document.getElementById('imp-dodaj');
+    if (dodaj) {
+      dodaj.disabled = !(p && p.nowe.length);
+      dodaj.textContent = p ? `Dodaj ${p.nowe.length}` : 'Dodaj';
+    }
+  }
+  function podepnij() {
+    const tresc = pole();
+    tresc.querySelectorAll('[data-imp-rodzaj]').forEach(b => b.onclick = () => {
+      st.rodzaj = b.dataset.impRodzaj;
+      if (st.plik) ustawArkusz(st.arkusz); else st.podglad = null;
+      rysuj();
+    });
+    tresc.querySelector('#imp-plik').onchange = async e => {
+      const plik = e.target.files && e.target.files[0];
+      if (!plik) return;
+      try { st.plik = await GKPliki.czytajPlik(plik); }
+      catch (blad) { komunikat((blad && blad.message) || 'Nie udało się przeczytać pliku.', 'blad'); return; }
+      if (!st.plik.arkusze.length || !st.plik.arkusze.some(a => a.wiersze.length)) { st.plik = null; komunikat('Plik jest pusty.', 'blad'); return; }
+      ustawArkusz(Math.max(0, st.plik.arkusze.findIndex(a => a.wiersze.length)));
+      rysuj();
+    };
+    const ark = tresc.querySelector('#imp-arkusz');
+    if (ark) ark.onchange = () => { ustawArkusz(Number(ark.value)); rysuj(); };
+    tresc.querySelectorAll('[data-imp-pole]').forEach(s => s.onchange = () => { st.mapa[s.dataset.impPole] = Number(s.value); st.podglad = null; rysuj(); });
+  }
+  async function wyslij(zapis) {
+    if (!st.plik) { komunikat('Najpierw wybierz plik.', 'blad'); return null; }
+    const brak = POLA_IMPORTU[st.rodzaj].filter(p => p.wymagane && !(st.mapa[p.klucz] >= 0)).map(p => p.napis);
+    if (brak.length) { komunikat(`Wskaż kolumnę: ${brak.join(', ')}.`, 'blad'); return null; }
+    if (st.rodzaj === 'tankowania' && !(st.mapa.litry >= 0) && !(st.mapa.kwota >= 0)) { komunikat('Wskaż kolumnę Litry albo Kwota.', 'blad'); return null; }
+    const wiersze = wierszeImportu(st.rodzaj, arkusz().wiersze, st.naglowek, st.mapa);
+    if (!wiersze.length) { komunikat('Pod nagłówkiem nie ma wierszy z danymi.', 'blad'); return null; }
+    if (!navigator.onLine) { komunikat('Potrzebne połączenie z serwerem — wczytaj plik, gdy wróci zasięg. Nic nie zostało zapisane.', 'blad'); return null; }
+    try {
+      return await API.post(zapis ? '/api/import/flota' : '/api/import/flota/podglad', { rodzaj: st.rodzaj, wiersze });
+    } catch (e) {
+      const siec = !e || !e.kod;
+      komunikat(siec ? 'Potrzebne połączenie z serwerem — wczytaj plik, gdy wróci zasięg. Nic nie zostało zapisane.' : e.message, 'blad');
+      return null;
+    }
+  }
+  // Okno z istniejących klas (gk-kafelki, karta-zwijana, chipy); dwa drobne układy (siatka kolumn, lista) w linii, bez nowych reguł w style.css.
+  okno({
+    tytul: 'Wczytaj tankowania i koszty z pliku',
+    szerokie: true,
+    tresc: '',
+    przyciski: [
+      { napis: 'Anuluj', klik: zamknij => zamknij() },
+      { napis: 'Sprawdź', klasa: '', klik: async () => { const w = await wyslij(false); if (w) { st.podglad = w; rysuj(); } } },
+      { napis: 'Dodaj', klasa: 'glowny', klik: async zamknij => {
+        if (!st.podglad || !st.podglad.nowe.length) return;
+        const w = await wyslij(true);
+        if (!w) return;
+        komunikat(`Dodano ${w.dodano} ${st.rodzaj === 'tankowania' ? odmiana(w.dodano, 'tankowanie', 'tankowania', 'tankowań') : odmiana(w.dodano, 'koszt', 'koszty', 'kosztów')}`
+          + (w.duplikaty.length ? `, pominięto ${w.duplikaty.length} (już były)` : '') + (w.bledy.length ? `, złych wierszy: ${w.bledy.length}` : '') + '.', 'ok');
+        zamknij();
+        odswiezEkran();
+      } },
+    ],
+    poOtwarciu: () => {
+      const przyciski = document.querySelectorAll('#okno-stopka button');
+      if (przyciski[2]) przyciski[2].id = 'imp-dodaj';
+      rysuj();
+    },
   });
 }

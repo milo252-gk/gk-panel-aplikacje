@@ -59,7 +59,7 @@ function kartaKodowQRAdmina() {
   return `<div class="karta" id="a-kody-qr-karta">
     <h2>Kody QR aplikacji</h2>
     <p class="male slaby">Kody do zeskanowania aparatem telefonu: aplikacje hali, Panel Zarządczy SP i GK Flota, z drukiem arkusza A4.
-      To samo okno co w „Moje konto” — tu jest na wierzchu.</p>
+      To samo okno co w menu (Kody QR aplikacji).</p>
     ${maKodyQR()
       ? `<div class="przyciski"><button class="glowny" id="a-kody-qr">${ikonka('telefon')}${napisKodowQR()}</button></div>`
       : `<div class="wstega info">Kody QR są dla kont z Panelu Zarządczego GK. Zalogowano kontem awaryjnym tego programu —

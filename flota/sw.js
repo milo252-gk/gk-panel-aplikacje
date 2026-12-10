@@ -7,7 +7,7 @@
    nie siega, a zasieg komorkowy bywa jednokreskowy. Program ma sie tam otworzyc
    i przyjac komplet zdjec.                                                   */
 
-const WERSJA = 'flotex-dc725e882627';
+const WERSJA = 'flotex-8945f301e5c0';
 
 /* Zasoby wołamy ZE STEMPLEM wersji w adresie (?v=...). To jedyne, czego żadna
    pamięć podręczna nie obejdzie: po zmianie pliku zmienia się adres, więc stara
@@ -23,6 +23,7 @@ const ZASOBY = [
   './style.css', './app.js', './kolejka.js', './zdjecia.js', './podpis.js',
   './skrot.js', './pojazdy.js', './przeglady.js', './kierowca.js', './awaria.js', './zaproszenie.js',
   './ustawienia.js', './konta.js', './administracja.js', './gk-dzwieki.js', './gk-reakcje.js', './gk-ikony.js', './gk-offline.js',
+  './gk-pliki.js',
   './ikona.svg', './logo-gkf.png', './instrukcja.html', './manifest.webmanifest',
   './ikona-192.png', './ikona-512.png', './ikona-maskable-512.png', './apple-touch-icon.png',
 ];

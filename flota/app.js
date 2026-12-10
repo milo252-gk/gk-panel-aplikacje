@@ -6,7 +6,7 @@
    API, sprobuj). Pliki ekranow nic wlasnego w tych sprawach nie robia.
    Instrukcja "jak dodac ekran" stoi na samym koncu pliku.                   */
 
-const WERSJA_SKRYPTU = 'flotex-dc725e882627';   // stempluje zbuduj.py
+const WERSJA_SKRYPTU = 'flotex-8945f301e5c0';   // stempluje zbuduj.py
 
 /* localStorage tylko przez te trzy funkcje.
 
@@ -293,22 +293,13 @@ function odswiezBanerDzwieku() {
   const b = document.getElementById('btn-dzwonek');
   if (!b) return;
   if (!b.onclick) {
-    let przyDotknieciu = null;
-    // Stan z chwili dotknięcia: to samo dotknięcie odblokowuje dźwięk w całej stronie (gk-dzwieki.js) i dzwonek zdążyłby zmienić się
-    // na dzwoniący przed „click”, a klik od razu by go wyłączył.
-    b.onpointerdown = () => { przyDotknieciu = b.dataset.stan; };
+    // Decyzja właściciela 10.12.2026 (jak GK Trasy i hala): dzwonek „Powiadomienia” otwiera okno — u góry lista, na dole
+    // ustawienia (powiadomienia, przy zamkniętej aplikacji, dźwięki). Przełącznik dźwięku jest w tym oknie (#btn-dzwiek).
+    // Samo kliknięcie i tak odblokowuje dźwięk w przeglądarce (gk-dzwieki.js), więc ikona zmienia się chwilę później.
     b.onclick = () => {
-      const widac = przyDotknieciu || b.dataset.stan;
-      przyDotknieciu = null;
-      if (widac === 'dzwoni') Dzwiek.ustaw(false);
-      else {
-        Dzwiek.ustaw(true);
-        try { window.GKDzwieki && window.GKDzwieki.odblokuj(); } catch (e) { /* bez dźwięku w tej przeglądarce */ }
-        Dzwiek.zagraj('info');
-      }
-      const przelacz = document.getElementById('btn-dzwiek');
-      if (przelacz) { przelacz.innerHTML = napisDzwieku(); przelacz.setAttribute('aria-pressed', String(Dzwiek.wlaczony())); }
-      odswiezBanerDzwieku();
+      if (!stan.uz) return;
+      try { window.GKDzwieki && window.GKDzwieki.odblokuj(); } catch (e) { /* bez dźwięku w tej przeglądarce */ }
+      oknoPowiadomien();
       setTimeout(odswiezBanerDzwieku, 200);
     };
     for (const zd of ['pointerup', 'keyup']) document.addEventListener(zd, () => setTimeout(odswiezBanerDzwieku, 200), { passive: true });
@@ -319,15 +310,17 @@ function odswiezBanerDzwieku() {
   const powod = !Dzwiek.wlaczony() ? 'wylaczony' : (g && typeof g.gotowy === 'function' && !g.gotowy() ? 'czeka' : '');
   const stanD = powod ? 'cicho' : 'dzwoni';
   if (b.dataset.powod === powod && b.dataset.stan === stanD) return;
-  if (b.dataset.stan !== stanD) b.innerHTML = ikonka(stanD === 'dzwoni' ? 'dzwonek-dzwoni' : 'alerty', 22);
+  // 10.12.2026: przycisk ma podpis „Powiadomienia” — zmienia się tylko ikona (.ik-dzwonka), nie cały przycisk.
+  const ik = b.querySelector('.ik-dzwonka') || b;
+  if (b.dataset.stan !== stanD) ik.innerHTML = ikonka(stanD === 'dzwoni' ? 'dzwonek-dzwoni' : 'alerty', 22);
   b.dataset.stan = stanD;
   b.dataset.powod = powod;
   const dotyk = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
-  const gest = dotyk ? 'dotknij' : 'kliknij';
-  b.title = stanD === 'dzwoni' ? `Dźwięk włączony — ${gest}, aby wyłączyć`
-    : (powod === 'czeka' ? `Dźwięk jeszcze nie działa — ${gest}, aby włączyć` : `Dźwięk wyłączony — ${gest}, aby włączyć`);
+  b.title = stanD === 'dzwoni' ? 'Powiadomienia — dźwięk włączony'
+    : (powod === 'czeka' ? `Powiadomienia — dźwięk jeszcze nie działa (ruszy po pierwszym ${dotyk ? 'dotknięciu' : 'kliknięciu'})`
+      : 'Powiadomienia — dźwięk wyłączony');
   b.setAttribute('aria-label', b.title);
-  b.setAttribute('aria-pressed', String(stanD === 'dzwoni'));
+  b.removeAttribute('aria-pressed');
 }
 
 /* LICZNIK, nie flaga. Wysyłka zdjęć i odświeżenie listy potrafią chodzić
@@ -1302,6 +1295,9 @@ async function pokazZapisyBiura() {
   const lista = await zapisyBiuraOsoby().catch(() => []);
   zapisyBiura.lista = lista;
   zapisyBiura.ile = lista.filter(op => !op.blad).length;
+  // Żółty pasek „czeka na wysłanie” (10.12.2026). typeof: ten blok (API i zapisy biura) działa też sam, bez reszty
+  // aplikacji — w stronach testów pracy bez programu.
+  if (typeof odswiezPasekCzeka === 'function') odswiezPasekCzeka();
   if (bezProgramu.od) pokazWstegeBezProgramu(false);
   const tresc = document.getElementById('tresc');
   let wstega = document.getElementById('wstega-zapisy-biura');
@@ -1561,6 +1557,7 @@ async function odswiezStanSieci() {
   if (znacznik) znacznik.innerHTML = stan.wKolejce ? `${ikonka('klepsydra', 14)}${stan.wKolejce}` : '';
   if (znacznik) znacznik.title = stan.zdjecWKolejce ? opisZdjecWKolejce(stan.zdjecWKolejce) : '';
   odswiezPasekPolaczenia();
+  if (typeof odswiezPasekCzeka === 'function') odswiezPasekCzeka();   // jak wyżej: blok działa też sam w testach
 }
 
 /* ------------------------------------------------------------- logowanie */
@@ -1965,9 +1962,15 @@ async function wyloguj(cicho) {
     try { await API.post('/api/wyloguj', sub ? { push_endpoint: sub.endpoint } : {}); }
     catch (e) { /* trudno, i tak wychodzimy */ }
   }
+  const ktoWyszedl = stan.uz ? stan.uz.id : null;
   stan.token = ''; stan.uz = null;
   zapomnijKlucz('token');
   zakonczTrybDoOdczytu();
+  // 10.12.2026: żółty pasek i kropka „nowe” należą do osoby — po wylogowaniu znikają; kopia listy powiadomień też
+  // (jej treść to sprawy firmy, jak kartoteka floty niżej).
+  odswiezPasekCzeka();
+  pokazNoweNaDzwonku(false);
+  if (ktoWyszedl != null) Kolejka.zapomnij(PAMIEC_POWIADOMIEN + ':' + ktoWyszedl).catch(() => {});
   if (stan.trybOffline) { stan.trybOffline = null; hasloBezSieci = ''; Kolejka.zapomnij('sesja-offline').catch(() => {}); }
   // Adres powrotu należy do tej sesji — następna osoba na tym telefonie
   // nie ma dostać przycisku do cudzej instalacji GK Trasy.
@@ -2234,6 +2237,23 @@ function menuDlaRoli() {
     powrot.onclick = () => { const adres = adresPowrotu(); if (adres) location.href = adres; };
   }
 
+  // 10.12.2026: dawne przyciski z okna konta — Kody QR aplikacji (konto z Panelu), uprawnienia (biuro), telefon do biura (kierowca).
+  const kody = document.getElementById('btn-menu-kody');
+  if (kody) kody.classList.toggle('ukryty', !maKodyQR());
+  const role = document.getElementById('btn-menu-role');
+  if (role) {
+    role.classList.toggle('ukryty', !biuro);
+    const napis = role.lastElementChild;
+    if (napis) napis.textContent = jestAdministratorem() ? 'Role i uprawnienia' : 'Moje uprawnienia';
+  }
+  const telBiura = document.getElementById('btn-menu-biuro');
+  if (telBiura) {
+    const numer = typeof telefonBiura === 'function' ? telefonBiura() : '';
+    telBiura.classList.toggle('ukryty', biuro || !numer);
+    telBiura.title = numer ? 'Numer do biura: ' + numer : '';
+  }
+  wpiszWersjeWMenu();
+
   // Pozycja menu bez zarejestrowanego ekranu znika z widoku.
   // Program składa pięć plików ekranów; gdy któregoś zabraknie w wersji
   // wgranej na komputer biura, przycisk zostaje, ale nic nie robi — a martwy
@@ -2264,8 +2284,8 @@ async function pokazEkran(nazwa, parametry) {
     // Ekran, którego nie ma w rejestrze, to brakujący plik .js — mówimy o tym
     // wprost zamiast zostawiać pusty ekran bez jednego słowa wyjaśnienia.
     tresc.innerHTML = `<div class="karta"><h2>Tej części programu tu nie ma</h2>
-      <p class="slaby">Ekran „${escHtml(nazwa)}" nie został wczytany. Otwórz
-      Moje konto (ikona osoby u góry) i pokaż serwisantowi stemple wersji.</p></div>`;
+      <p class="slaby">Ekran „${escHtml(nazwa)}" nie został wczytany. Dotknij
+      kropki połączenia u góry („Dane w tym urządzeniu”) i pokaż serwisantowi stemple wersji.</p></div>`;
     return;
   }
   if (ekran.tylkoBiuro && !jestBiuro()) return;
@@ -2520,7 +2540,7 @@ async function sprawdzSpojnoscWersji() {
   catch (e) { /* tryb prywatny */ }
   if (juzProbowano) {
     komunikat('Przeglądarka chodzi na mieszance wersji programu. '
-      + 'Otwórz Moje konto (ikona osoby u góry) i pokaż tę ramkę serwisantowi.', 'blad');
+      + 'Dotknij kropki połączenia u góry („Dane w tym urządzeniu”) i pokaż tę ramkę serwisantowi.', 'blad');
     return;
   }
   try { sessionStorage.setItem(PRZEDROSTEK_PAMIECI + 'naprawa-wersji', proba); } catch (e) { /* trudno */ }
@@ -2710,10 +2730,10 @@ function opisZdjecWKolejce(n) {
 function tytulKropkiSieci({ online, wKolejce, odrzucone, bezPamieci, komputer, zdjecia }) {
   const n = wKolejce || 0;
   const wTym = zdjecia ? ` (w tym ${zdjecia} ${odmiana(zdjecia, 'zdjęcie', 'zdjęcia', 'zdjęć')})` : '';
-  if (bezPamieci) return `Pamięć ${slowoUrzadzenia('dopelniacz', komputer)} nie odpowiada — dotknij ikony konta`;
+  if (bezPamieci) return `Pamięć ${slowoUrzadzenia('dopelniacz', komputer)} nie odpowiada — dotknij kropki`;
   if (odrzucone) {
     return `${odrzucone} ${odmiana(odrzucone, 'zapis nie przeszedł', 'zapisy nie przeszły',
-      'zapisów nie przeszło')} — dotknij ikony konta`;
+      'zapisów nie przeszło')} — dotknij kropki`;
   }
   if (!online) {
     return n ? `Brak sieci — ${n} ${odmiana(n, 'zapis czeka', 'zapisy czekają', 'zapisów czeka')} na wysłanie${wTym}`
@@ -2757,18 +2777,24 @@ function odswiezPasekPolaczenia() {
   // ostrzeżenia, a w style.css tło ostrzeżenia. Tekst i pozostałe stany paska bez zmian.
   if (p.klasa === 'offline' && p.tekst) el.innerHTML = ikonka('ostrzezenie', 20) + escHtml(p.tekst);
   else el.textContent = p.tekst;
-  el.hidden = !p.tekst;
+  // 10.12.2026: zwykłą kolejkę („Wysyłanie: N”) pokazuje żółty pasek „czeka na wysłanie” z „Wyślij” — dwa paski o tym samym
+  // byłyby szumem. Brak sieci, brak serwera i odrzucone zostają na tym pasku jak dotąd.
+  const zoltyPasek = !!document.getElementById('pasek-czeka') && !!stan.uz;
+  el.hidden = !p.tekst || (p.klasa === 'kolejka' && zoltyPasek);
   odswiezBanerDzwieku();
 }
 
-/* „Moje konto” w układzie okna konta aplikacji hali (konto.js → HalaKonto.mojeKonto),
-   tak samo jak w GK Trasy: osoba i rola → Wygląd → Zmień hasło (formularz
-   rozwija się w oknie) → Powiadomienia → Dane w tym urządzeniu → wersja →
-   Zamknij + Wyloguj na dole. Od 2026-11-26 (logowanie bez PIN-ów) jeden przycisk
-   „Zmień hasło” dla każdego konta (dawny przycisk zmiany PIN-u zniknął). */
+/* „Konto i personalizacja” (decyzja właściciela 10.12.2026, wszystkie aplikacje GK — jak GK Trasy i hala): w oknie konta
+   zostaje TYLKO osoba i rola → Wygląd → Zmień hasło (albo zdanie o koncie z Panelu SP) → Zamknij + Wyloguj.
+   Reszta dawnego „Mojego konta” ma swoje miejsca (nic nie zniknęło):
+   - Powiadomienia i dźwięki → okno pod dzwonkiem (oknoPowiadomien);
+   - Dane w tym urządzeniu (czeka na wysłanie, nie wysłane, „Zapisy bez połączenia”, stemple wersji) → żółty pasek u góry,
+     gdy coś czeka (odswiezPasekCzeka), i okno „Dane w tym urządzeniu” (kropka połączenia, pasek połączenia);
+   - Instrukcja, Kody QR aplikacji, Moje uprawnienia, telefon do biura (kierowca) → menu boczne; wersja — mały szary
+     napis na dole menu. GK Flota nie ma personalizacji (decyzja: tylko Panel SP na komputerze). */
 function oknoKonta() {
   okno({
-    tytul: 'Moje konto',
+    tytul: 'Konto i personalizacja',
     konto: true,
     tresc: `
       <p class="konto-kto"><b>${escHtml(stan.uz.imie)}</b><span>${escHtml(etykietaRoli(stan.uz))}</span><span class="konto-program">GK Flota</span></p>
@@ -2776,37 +2802,10 @@ function oknoKonta() {
         <div class="wybor-wygladu" role="group" aria-label="Wygląd">${wyborWygladu()}</div>
         <p class="konto-drobne">Dotyczy tego urządzenia, nie konta — zostaje po wylogowaniu.</p>
       </fieldset>
-      ${!jestBiuro() && telefonBiura() ? `<fieldset><legend>Biuro</legend>
-        <p class="konto-drobne">${kontaktBiura()}</p></fieldset>` : ''}
       ${stan.uz.zrodlo === 'trasex'
         ? `<p class="konto-drobne">Twoje konto prowadzi Panel Zarządczy SP — tam zmieniasz hasło.
              Nowe zadziała tutaj samo po kilku minutach.</p>`
-        : trescZmianyHasla()}
-      ${maKodyQR() ? `<button type="button" class="konto-aplikacje" id="btn-kody-qr">${ikonka('telefon')}${napisKodowQR()}</button>` : ''}
-      <fieldset><legend>Powiadomienia</legend>
-        <p class="konto-drobne">${escHtml(opisPowiadomien())}</p>
-        <div id="push-konto" class="konto-push"><p class="konto-drobne">Sprawdzam…</p></div>
-        ${poleDzwieku()}
-      </fieldset>
-      <!-- Przegląd UI 2026-11-27: Instrukcja pod Powiadomieniami — ta sama kolejność co w Panelu Zarządczym GK. -->
-      <div class="przyciski-konta konto-pomoc"><button type="button" id="btn-instrukcja">${ikonka('dokument')}Instrukcja</button>
-        ${jestBiuro() ? `<button type="button" id="btn-role">${ikonka('zamek')}${jestAdministratorem() ? 'Role i uprawnienia' : 'Moje uprawnienia'}</button>` : ''}</div>
-      <fieldset><legend>Dane w tym urządzeniu</legend>
-        ${jestBiuro() ? `<p class="konto-drobne">Gdy program w biurze nie odpowiada (np. trwa aktualizacja serwera), zatwierdzenie
-            i zwrot przeglądu, zmiany usterek, auta, kierowcy i terminu czekają w tym komputerze, a po powrocie połączenia wysyłają
-            się same. Nowych aut, terminów i przeglądów oraz zmian w Administracji to nie dotyczy — tych bez programu nie zapiszesz.
-            Niezapisany formularz wraca po odświeżeniu strony (aplikacja zapyta, czy go przywrócić).</p>
-          <div class="przyciski-konta">
-            <button type="button" id="btn-zapis-bez-polaczenia" aria-pressed="${kolejkowanieBiuraWlaczone()}">${napisZapisuBezPolaczenia()}</button>
-          </div>` : ''}
-        <p class="konto-drobne">Czeka na wysłanie: <span id="ile-w-kolejce">…</span></p>
-        <p class="konto-drobne ${stan.obceWKolejce ? '' : 'ukryty'}" id="obce-w-kolejce"></p>
-        <div id="odrzucone-zapisy"></div>
-        <p class="konto-drobne">${escHtml(trybOffline().wyjasnienie)}</p>
-        <div class="ukryty"><button type="button" id="btn-wyslij-teraz">Wyślij teraz</button></div>
-      </fieldset>
-      ${stopkaWersji()}
-      ${stempelWersji()}`,
+        : trescZmianyHasla()}`,
     przyciski: [
       { napis: 'Zamknij', klik: z => z() },
       { napis: 'Wyloguj', klasa: 'glowny', klik: z => { z(); wyloguj(); } },
@@ -2819,6 +2818,122 @@ function oknoKonta() {
         Motyw.ustaw(b.dataset.wyglad);
         pigulki.forEach(x => x.setAttribute('aria-pressed', String(x === b)));
       });
+      if (stan.uz.zrodlo !== 'trasex') podepnijZmianeHasla(pole);
+    },
+  });
+}
+
+/* Instrukcja jest zwykłą stroną z web/ (instrukcja.html) — jak w GK Trasy: działa też z GitHub Pages i bez zasięgu (sw.js). */
+function otworzInstrukcje() {
+  window.open(`instrukcja.html?v=${typeof WERSJA_SKRYPTU === 'string' ? WERSJA_SKRYPTU : ''}`, '_blank', 'noopener');
+}
+
+/* Okno pod dzwonkiem (decyzja właściciela 10.12.2026): u góry lista powiadomień tej osoby (program w biurze, 14 dni; bez
+   sieci — ostatnia kopia z urządzenia), na dole ustawienia: powiadomienia także przy zamkniętej aplikacji
+   (rysujPowiadomienia) i dźwięki (poleDzwieku). Dotknięcie powiadomienia otwiera jego ekran (to samo „ekran” co push). */
+function oknoPowiadomien() {
+  okno({
+    tytul: 'Powiadomienia',
+    konto: true,
+    tresc: `
+      <div class="lista-powiadomien" id="lista-powiadomien"><p class="konto-drobne">Wczytuję…</p></div>
+      <fieldset><legend>Ustawienia</legend>
+        <p class="konto-drobne">${escHtml(opisPowiadomien())}</p>
+        <div id="push-konto" class="konto-push"><p class="konto-drobne">Sprawdzam…</p></div>
+        ${poleDzwieku()}
+      </fieldset>`,
+    przyciski: [{ napis: 'Zamknij', klik: z => z() }],
+    poOtwarciu: pole => {
+      rysujPowiadomienia(pole.querySelector('#push-konto'));
+      podepnijDzwiek(pole);
+      return rysujListePowiadomien(pole.querySelector('#lista-powiadomien'));
+    },
+  });
+}
+
+const PAMIEC_POWIADOMIEN = 'powiadomienia-lista';   // Kolejka (IndexedDB) — kopia listy na drogę bez sieci
+function czasPowiadomienia(czas) {
+  const s = String(czas || '');
+  return /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(s) ? `${polskaData(s)} ${samaGodzina(s.replace('T', ' '))}` : s;
+}
+async function rysujListePowiadomien(el) {
+  if (!el) return;
+  let lista = null;
+  let zKopii = false;
+  try {
+    const w = await API.get('/api/powiadomienia');
+    lista = (w && w.powiadomienia) || [];
+    Kolejka.zapamietaj(PAMIEC_POWIADOMIEN + ':' + stan.uz.id, lista).catch(() => {});
+  } catch (e) {
+    lista = await Kolejka.przypomnij(PAMIEC_POWIADOMIEN + ':' + stan.uz.id).catch(() => null);
+    zKopii = true;
+  }
+  if (!el.isConnected) return;
+  oznaczPowiadomieniaWidziane(lista || []);
+  if (!lista || !lista.length) {
+    el.innerHTML = `<p class="konto-drobne pusto-powiadomien">${zKopii && !lista ? 'Brak połączenia — listy powiadomień nie ma jeszcze w tym urządzeniu.'
+      : 'Brak powiadomień z ostatnich 14 dni.'}</p>`;
+    return;
+  }
+  el.innerHTML = (zKopii ? '<p class="konto-drobne">Brak połączenia — lista z ostatniego odświeżenia.</p>' : '')
+    + `<ul class="powiadomienia">${lista.map((p, i) => `<li><button type="button" class="powiadomienie${p.pilne ? ' pilne' : ''}" data-nr="${i}"${ekranDozwolony(p.ekran) ? '' : ' disabled'}>
+        ${p.pilne ? ikonka('ostrzezenie') : ikonka('alerty')}<span class="powiadomienie-tresc"><b>${escHtml(p.tytul || 'Powiadomienie')}</b>
+        ${p.tresc ? `<span>${escHtml(p.tresc)}</span>` : ''}<span class="powiadomienie-czas">${escHtml(czasPowiadomienia(p.czas))}</span></span></button></li>`).join('')}</ul>`;
+  el.querySelectorAll('[data-nr]').forEach(b => b.onclick = () => {
+    const p = lista[+b.dataset.nr];
+    if (!p || !ekranDozwolony(p.ekran)) return;
+    zamknijOkno();
+    pokazEkran(p.ekran);
+  });
+}
+
+/* Kropka „nowe” na dzwonku: najwyższy numer powiadomienia, które ta osoba już widziała w oknie (nowy klucz
+   „gk-flota.powiadomienia-widziane.<id>”). Nowe zdarzenie w otwartej aplikacji (sprawdzZdarzenia) zapala ją od razu. */
+function kluczWidzianych() { return 'powiadomienia-widziane.' + (stan.uz ? stan.uz.id : 0); }
+function oznaczPowiadomieniaWidziane(lista) {
+  const max = (lista || []).reduce((m, p) => Math.max(m, Number(p.id) || 0), 0);
+  if (max > (Number(przypomnijSobie(kluczWidzianych())) || 0)) pamietaj(kluczWidzianych(), String(max));
+  pokazNoweNaDzwonku(false);
+}
+function pokazNoweNaDzwonku(sa) {
+  const b = document.getElementById('btn-dzwonek');
+  if (b) b.classList.toggle('ma-nowe', !!sa);
+}
+async function sprawdzNowePowiadomienia() {
+  if (!stan.uz || !stan.token) return;
+  try {
+    const w = await API.get('/api/powiadomienia');
+    const lista = (w && w.powiadomienia) || [];
+    const widziane = Number(przypomnijSobie(kluczWidzianych())) || 0;
+    pokazNoweNaDzwonku(lista.some(p => (Number(p.id) || 0) > widziane));
+  } catch (e) { /* bez programu — kropka zostaje, jaka była */ }
+}
+
+/* „Dane w tym urządzeniu” (10.12.2026: osobne okno zamiast sekcji w koncie). Otwiera je kropka połączenia, pasek
+   połączenia i tekst żółtego paska „czeka na wysłanie”. Ta sama treść i te same przyciski co dawniej w Moim koncie. */
+function oknoDanychUrzadzenia() {
+  okno({
+    tytul: 'Dane w tym urządzeniu',
+    konto: true,
+    tresc: `
+      <p class="konto-drobne" id="stan-polaczenia-opis">${escHtml(tytulKropkiSieci({ online: stan.online, wKolejce: stan.wKolejce,
+        odrzucone: stan.odrzucone, bezPamieci: stan.bezPamieci, komputer: naKomputerze(), zdjecia: stan.zdjecWKolejce }))}</p>
+      ${jestBiuro() ? `<p class="konto-drobne">Gdy program w biurze nie odpowiada (np. trwa aktualizacja serwera), zatwierdzenie
+          i zwrot przeglądu, zmiany usterek, auta, kierowcy i terminu czekają w tym komputerze, a po powrocie połączenia wysyłają
+          się same. Nowych aut, terminów i przeglądów oraz zmian w Administracji to nie dotyczy — tych bez programu nie zapiszesz.
+          Niezapisany formularz wraca po odświeżeniu strony (aplikacja zapyta, czy go przywrócić).</p>
+        <div class="przyciski-konta">
+          <button type="button" id="btn-zapis-bez-polaczenia" aria-pressed="${kolejkowanieBiuraWlaczone()}">${napisZapisuBezPolaczenia()}</button>
+        </div>` : ''}
+      <p class="konto-drobne">Czeka na wysłanie: <span id="ile-w-kolejce">…</span></p>
+      <p class="konto-drobne ${stan.obceWKolejce ? '' : 'ukryty'}" id="obce-w-kolejce"></p>
+      <div id="odrzucone-zapisy"></div>
+      <p class="konto-drobne">${escHtml(trybOffline().wyjasnienie)}</p>
+      <div class="ukryty"><button type="button" id="btn-wyslij-teraz">Wyślij teraz</button></div>
+      ${stopkaWersji()}
+      ${stempelWersji()}`,
+    przyciski: [{ napis: 'Zamknij', klik: z => z() }],
+    poOtwarciu: pole => {
       const bezPolaczenia = pole.querySelector('#btn-zapis-bez-polaczenia');
       if (bezPolaczenia) bezPolaczenia.onclick = async () => {
         // Wyłączenie wraca do komunikatu „nie zapisano” przy braku programu. Przy niepustej kolejce biura nie pozwalamy wyłączyć:
@@ -2842,19 +2957,6 @@ function oknoKonta() {
            która pracowała na tym urządzeniu. Wyślą się, gdy ta osoba się tu zaloguje —
            nie kasuj danych aplikacji, bo przepadną.`;
       }
-      if (stan.uz.zrodlo !== 'trasex') podepnijZmianeHasla(pole);
-      // Instrukcja jest zwykłą stroną z web/ (instrukcja.html) — jak w GK Trasy: działa też z GitHub Pages i bez zasięgu (sw.js).
-      // P14 (2026-11-27): „Role i uprawnienia” jak w Panelu Zarządczym SP — okno, „Wróć” wraca do Moje konto.
-      const przyciskRol = pole.querySelector('#btn-role');
-      if (przyciskRol) przyciskRol.onclick = () => {
-        zamknijOkno();
-        otworzRole(oknoKonta).catch(e => { komunikat(poLudzku(e), 'blad'); oknoKonta(); });
-      };
-      pole.querySelector('#btn-instrukcja').onclick = () => window.open(`instrukcja.html?v=${typeof WERSJA_SKRYPTU === 'string' ? WERSJA_SKRYPTU : ''}`, '_blank', 'noopener');
-      const kodyQR = pole.querySelector('#btn-kody-qr');
-      if (kodyQR) kodyQR.onclick = oknoKodowAplikacji;
-      rysujPowiadomienia(pole.querySelector('#push-konto'));
-      podepnijDzwiek(pole);
       rysujOdrzucone(pole.querySelector('#odrzucone-zapisy'));
       pole.querySelector('#btn-wyslij-teraz').onclick = async () => {
         await synchronizuj(false);
@@ -2864,6 +2966,52 @@ function oknoKonta() {
       if (odswiez) odswiez.onclick = odswiezProgram;
     },
   });
+}
+
+/* Żółty pasek u góry (10.12.2026): „N zapisów czeka na wysłanie” i „Wyślij” — tylko gdy coś czeka (przy zerze go nie
+   ma). Liczy zapisy tej osoby z kolejki telefonu, zapisy biura czekające w komputerze i zapisy innej osoby z tego
+   urządzenia (te wyślą się dopiero po jej zalogowaniu — „Wyślij” wysyła własne). */
+function tekstPaskaCzeka(moje, obce) {
+  if (!(moje > 0) && !(obce > 0)) return '';
+  const czesci = [];
+  if (moje > 0) czesci.push(`${moje} ${odmiana(moje, 'zapis czeka', 'zapisy czekają', 'zapisów czeka')} na wysłanie`);
+  if (obce > 0) {
+    czesci.push(moje > 0 ? `i ${obce} ${odmiana(obce, 'zapis innej osoby', 'zapisy innej osoby', 'zapisów innej osoby')}`
+      : `${obce} ${odmiana(obce, 'zapis innej osoby czeka', 'zapisy innej osoby czekają', 'zapisów innej osoby czeka')} na wysłanie`);
+  }
+  return czesci.join(' ');
+}
+function odswiezPasekCzeka() {
+  const pasek = document.getElementById('pasek-czeka');
+  if (!pasek) return;
+  const moje = (stan.uz ? (stan.wKolejce || 0) + (zapisyBiura.ile || 0) : 0);
+  const obce = stan.uz ? (stan.obceWKolejce || 0) : 0;
+  const tekst = tekstPaskaCzeka(moje, obce);
+  pasek.hidden = !tekst;
+  const t = document.getElementById('pasek-czeka-tekst');
+  if (t) t.innerHTML = tekst ? ikonka('klepsydra', 20) + escHtml(tekst) : '';
+  const w = document.getElementById('pasek-czeka-wyslij');
+  if (w) w.hidden = !(moje > 0);
+}
+async function wyslijZPaskaCzeka() {
+  const w = document.getElementById('pasek-czeka-wyslij');
+  if (w) w.disabled = true;
+  try {
+    await wyslijZapisyBiura();
+    await synchronizuj(false);
+  } finally {
+    if (w) w.disabled = false;
+    odswiezPasekCzeka();
+  }
+}
+
+/* Wersja w menu bocznym (10.12.2026): mały szary napis na samym dole; pełna wersja techniczna w podpowiedzi. */
+function wpiszWersjeWMenu() {
+  const el = document.getElementById('menu-wersja');
+  if (!el || !stan.uz) return;
+  const skrypt = (typeof WERSJA_SKRYPTU === 'string') ? WERSJA_SKRYPTU : stan.uz.wersja;
+  el.textContent = 'wersja ' + wersjaDlaLudzi(skrypt);
+  el.title = `program ${stan.uz.wersja || '?'} · aplikacja ${skrypt}`;
 }
 
 /* Dźwięk w Moim koncie → Powiadomienia (2026-10-16, ten sam układ w GK Trasy):
@@ -3245,7 +3393,10 @@ async function uruchom() {
   // D65: ☰ już nie w nagłówku, tylko „Więcej” na dolnym pasku (menuDlaRoli).
   const przyciskMenu = document.getElementById('btn-menu');
   if (przyciskMenu) przyciskMenu.onclick = otworzMenu;
-  document.getElementById('pasek-polaczenia').onclick = oknoKonta;
+  // 10.12.2026: pasek połączenia, kropka i żółty pasek „czeka na wysłanie” otwierają „Dane w tym urządzeniu” (nie konto).
+  document.getElementById('pasek-polaczenia').onclick = oknoDanychUrzadzenia;
+  document.getElementById('pasek-czeka-tekst').onclick = oknoDanychUrzadzenia;
+  document.getElementById('pasek-czeka-wyslij').onclick = wyslijZPaskaCzeka;
   document.getElementById('zaslona').onclick = zamknijMenu;
   document.getElementById('okno-zamknij').onclick = zamknijZPytaniem;
   document.getElementById('okno-tlo').onclick = e => {
@@ -3254,11 +3405,22 @@ async function uruchom() {
   document.getElementById('btn-konto').onclick = oknoKonta;
   // Podpowiedź w atrybucie title jest na telefonie niewidzialna, a to właśnie
   // kierowca ma się dowiedzieć, że coś nie przeszło. Kropka musi być klikalna.
-  document.getElementById('stan-sieci-btn').onclick = oknoKonta;
+  document.getElementById('stan-sieci-btn').onclick = oknoDanychUrzadzenia;
   // Pole „Szukaj” w nagłówku dostarcza pojazdy.js (podepnijSzukajGora); bez tego pliku
   // zostaje nieczynne, ale reszta programu działa.
   if (typeof podepnijSzukajGora === 'function') podepnijSzukajGora();
   document.getElementById('btn-wyloguj').onclick = () => wyloguj();
+  // 10.12.2026: Instrukcja (każda rola), Kody QR aplikacji, uprawnienia i telefon do biura — w menu bocznym, nie w oknie konta.
+  document.getElementById('btn-menu-instrukcja').onclick = () => { zamknijMenu(); otworzInstrukcje(); };
+  document.getElementById('btn-menu-kody').onclick = () => { zamknijMenu(); oknoKodowAplikacji(); };
+  document.getElementById('btn-menu-role').onclick = () => {
+    zamknijMenu();
+    otworzRole(null).catch(e => komunikat(poLudzku(e), 'blad'));
+  };
+  document.getElementById('btn-menu-biuro').onclick = () => {
+    const numer = (typeof telefonBiura === 'function' ? telefonBiura() : '').replace(/[^0-9+]/g, '');
+    if (numer) location.href = 'tel:' + numer;
+  };
   document.querySelectorAll('.menu button[data-ekran]').forEach(b =>
     b.onclick = () => pokazEkran(b.dataset.ekran));
   document.addEventListener('keydown', e => { if (e.key === 'Escape') zamknijZPytaniem(); });
@@ -3421,6 +3583,7 @@ async function sprawdzZdarzenia() {
     const nowe = pierwsze ? [] : (odp.zdarzenia || []);
     const glowne = najwazniejszeZdarzenie(nowe);
     if (!glowne) return;
+    pokazNoweNaDzwonku(true);       // 10.12.2026: kropka „nowe” na dzwonku do otwarcia okna powiadomień
     Dzwiek.zagraj(WAGA_DZWIEKU[glowne.dzwiek] ? glowne.dzwiek : 'info');
     komunikat((glowne.tytul || 'Nowe powiadomienie') + (nowe.length > 1 ? ` (+${nowe.length - 1})` : ''),
       glowne.dzwiek === 'info' ? '' : (glowne.dzwiek === 'pilne' ? 'uwaga' : 'blad'));
@@ -3456,6 +3619,8 @@ async function wejdzDoAplikacji() {
   await sprawdzSpojnoscWersji();
   poprosOTrwalaPamiec();
   await wczytajSlowniki();
+  menuDlaRoli();                  // 10.12.2026: „Zadzwoń do biura” potrzebuje ustawień (numer) — po słownikach jeszcze raz
+  sprawdzNowePowiadomienia();     // kropka „nowe” na dzwonku (dodatek, nie wstrzymuje wejścia)
   synchronizuj();
   wyslijZapisyBiura();
   // Zdarzenia od tej chwili — pierwsze pytanie tylko ustawia numer (start nic nie gra).

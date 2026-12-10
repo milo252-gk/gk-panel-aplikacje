@@ -51,7 +51,7 @@ EKRANY.ustawienia = {
         <label class="pole">Telefon do biura
           <input id="u-telefon-biura" type="tel" inputmode="tel" maxlength="40"
                  value="${escHtml(u.telefon_biura || '')}" placeholder="np. 600 100 200">
-          <span class="slaby male">Kierowca widzi go na ekranach bez auta i w „Moje konto”
+          <span class="slaby male">Kierowca widzi go na ekranach bez auta i w menu
             (przycisk „Zadzwoń do biura”). Puste = nic nie pokazujemy.</span></label>
       </div>
 
@@ -96,7 +96,9 @@ EKRANY.ustawienia = {
           <button class="chip" data-eksport="flota">Flota</button>
           <button class="chip" data-eksport="przeglady">Przeglądy</button>
           <button class="chip" data-eksport="koszty">Koszty</button>
+          <button class="chip" data-eksport="tankowania">Tankowania</button>
         </div>
+        <p class="slaby male">Excel (.xlsx) i PDF tych zestawień — przycisk „Pobierz” na ekranach Auta i Przeglądy.</p>
       </div>
 
       <details class="karta karta-zwijana zaawansowane" id="u-zaawansowane">
@@ -805,10 +807,11 @@ function oknoProbnejWiadomosci() {
 
 /* Pobieranie idzie przez token jednorazowy, bo <a download> nie umie wysłać
    nagłówka Authorization. Token żyje kilka minut i pozwala wyłącznie czytać. */
-async function pobierzZestawienie(nazwa) {
+async function pobierzZestawienie(nazwa, parametry) {
   const w = await sprobuj(() => API.post('/api/eksport/token', { zakres: 'eksport' }));
   if (!w || !w.token) return;
-  const adres = `${API_BAZA}/api/eksport/${nazwa}.csv?t=${encodeURIComponent(w.token)}`;
+  // parametry (2026-12-10, menu „Pobierz” z okresem): dopisane „&od=…&do=…”; bez nich adres jak dotąd.
+  const adres = `${API_BAZA}/api/eksport/${nazwa}.csv?t=${encodeURIComponent(w.token)}${parametry || ''}`;
   // location.href, a nie nowa karta: przeglądarki telefonów blokują okna
   // otwierane po await, a plik i tak tylko się pobiera.
   window.location.href = adres;

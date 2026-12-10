@@ -17,7 +17,7 @@
 
 :root{
   color-scheme:light;
-  --wersja-arkusza:'flotex-dc725e882627';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
+  --wersja-arkusza:'flotex-8945f301e5c0';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
 
   /* ---- A) BARWY MARKI -------------------------------------------------
      Wzięte wprost z firmowych znaków — próbkowane z plików logo, nie dobrane
@@ -1378,3 +1378,54 @@ details.dla-serwisu>div{padding:4px 0 0 12px; border-left:2px solid var(--ramka)
 @media (max-width:820px){
   details.jak-dziala>summary,details.dla-serwisu>summary,.co-zrobic>summary{min-height:44px}
 }
+
+/* ==================================== KONTO-I-POWIADOMIENIA (10.12.2026) ===
+   Decyzja właściciela 10.12.2026 (wszystkie aplikacje GK; te same nazwy i układ co GK Trasy i rodzina hali): w nagłówku
+   dzwonek z podpisem „Powiadomienia” (okno: lista u góry, ustawienia na dole) i ikona osoby z podpisem „Konto” (okno
+   „Konto i personalizacja”: tylko Wygląd, Zmień hasło, Wyloguj); żółty pasek „czeka na wysłanie” z „Wyślij” tylko gdy coś
+   czeka; w menu Instrukcja nad „Wyloguj” i wersja małym szarym napisem na samym dole. Ten sam blok (bez personalizacji —
+   ta jest tylko w Panelu SP) stoi na końcu style.css GK Trasy. Nie dotyka bloków wspólnych z GK Trasy (menu, logowanie, konto). */
+
+/* ---- nagłówek: ikony z podpisem ---- */
+.gora button.ikona-btn.z-podpisem{flex-direction:column; gap:1px; padding:2px 8px; min-width:48px; line-height:1}
+.ikona-btn.z-podpisem .podpis-ikony{font-size:var(--pismo-12); font-weight:600; line-height:1.1; white-space:nowrap}
+.ikona-btn.z-podpisem .ik-dzwonka{display:inline-flex; position:relative}
+.ikona-btn.z-podpisem .ik-dzwonka .ik{margin:0}
+#btn-dzwonek.ma-nowe .ik-dzwonka::after{content:""; position:absolute; top:-1px; right:-3px; width:9px; height:9px;
+  border-radius:50%; background:var(--stan-blad); box-shadow:0 0 0 2px var(--marka-tlo)}
+@media (max-width:820px){
+  .gora button.ikona-btn.z-podpisem{padding:2px 2px; min-width:44px}
+}
+
+/* ---- żółty pasek „N zapisów czeka na wysłanie” + „Wyślij” (przy zerze go nie ma) ---- */
+.pasek-czeka{position:sticky; top:calc(var(--gora-wys) + env(safe-area-inset-top)); z-index:1039;
+  display:flex; align-items:center; justify-content:center; gap:12px; flex-wrap:wrap; min-height:40px; padding:4px 12px;
+  background:var(--zolty-tlo); color:var(--tekst); border-bottom:2px solid var(--zolty)}
+.pasek-czeka[hidden]{display:none}
+.pasek-czeka-tekst{border:0; background:none; color:inherit; padding:4px 0; min-height:36px; font-size:var(--pismo-14);
+  font-weight:700; display:inline-flex; align-items:center; gap:8px; text-align:left}
+.pasek-czeka-tekst .ik{margin:0; color:var(--zolty)}
+.pasek-czeka-tekst .ik svg{width:20px; height:20px}
+.pasek-czeka-wyslij{min-height:var(--dotyk-maly); padding:4px 16px; font-size:var(--pismo-14); font-weight:700;
+  border-radius:8px; background:var(--granat); border-color:var(--granat); color:var(--na-marce)}
+@media (min-width:821px){ .pasek-czeka{margin-left:224px; width:calc(100% - 224px)} }
+
+/* ---- menu: wersja na samym dole ---- */
+.menu-wersja{padding:4px 16px 8px; font-size:var(--pismo-12); color:var(--na-marce); opacity:.6; user-select:text}
+.menu-wersja:empty{display:none}
+
+/* ---- okno „Powiadomienia” ---- */
+.lista-powiadomien{max-height:46vh; overflow-y:auto; margin:0 -4px; padding:0 4px}
+.lista-powiadomien ul.powiadomienia{list-style:none; margin:0; padding:0; display:grid; gap:8px}
+.lista-powiadomien .powiadomienie{display:flex; align-items:flex-start; gap:12px; width:100%; text-align:left;
+  padding:8px 12px; min-height:44px; border:1px solid var(--ramka); border-radius:8px;
+  background:var(--karta); color:var(--tekst); font-weight:400}
+.lista-powiadomien .powiadomienie:disabled{opacity:1; cursor:default}
+.lista-powiadomien .powiadomienie .ik{flex:none; margin:2px 0 0; color:var(--tekst-slaby)}
+.lista-powiadomien .powiadomienie.pilne{border-left:4px solid var(--czerwony)}
+.lista-powiadomien .powiadomienie.pilne .ik{color:var(--czerwony)}
+.powiadomienie-tresc{display:grid; gap:2px; min-width:0}
+.powiadomienie-tresc b{font-size:var(--pismo-14)}
+.powiadomienie-tresc span{font-size:var(--pismo-13); color:var(--tekst); overflow-wrap:anywhere}
+.powiadomienie-tresc .powiadomienie-czas{font-size:var(--pismo-12); color:var(--tekst-slaby)}
+/* ==================================== koniec KONTO-I-POWIADOMIENIA === */
