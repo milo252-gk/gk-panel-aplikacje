@@ -1,6 +1,6 @@
 {
   "hub": "https://sandra-layers-election-portsmouth.trycloudflare.com",
-  "zmieniono": "2026-12-10T04:55:21.305Z",
+  "zmieniono": "2026-12-10T04:56:24.615Z",
   "wersje": {
     "wspolne": "wspolne-ab1e384b5824",
     "panel": "panel-28d300dc3cfe",
@@ -9,6 +9,7 @@
     "kj": "kj-29ce744d43a3"
   },
   "programy": {
-    "szkolenia": "https://norman-daughter-handled-singh.trycloudflare.com"
+    "szkolenia": "https://norman-daughter-handled-singh.trycloudflare.com",
+    "wycena": "https://methodology-book-wellington-left.trycloudflare.com"
   }
 }
