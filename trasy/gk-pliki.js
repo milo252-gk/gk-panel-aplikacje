@@ -742,6 +742,8 @@ td.l { text-align: right; white-space: nowrap; }
 
   let styl = false;
   /* Styl menu z tokenów STYL-GK (te same nazwy w hala.css, GK Trasy i GK Flota). Jeden blok dla wszystkich aplikacji, wstawiany raz. */
+  /* Przegląd spójności 10.12 (właściciel): „Pobierz” ma wysokość pola dotyku razem z ramką (box-sizing — było 46/54 px obok 44/52 px),
+     róg 8 px jak każdy przycisk (STYL-GK §1a), boki ze skali odstępów (16 px, sama ikona 8 px). */
   function wstrzyknijStyl() {
     if (styl || typeof document === 'undefined' || !document.head) return;
     styl = true;
@@ -750,8 +752,8 @@ td.l { text-align: right; white-space: nowrap; }
     s.id = 'gk-pliki-styl';
     s.textContent = `
 .gk-pobierz { position: relative; display: inline-block; }
-.gk-pobierz > summary { list-style: none; display: inline-flex; align-items: center; gap: 6px; min-height: var(--dotyk, 44px); padding: 0 14px;
-  border: 1px solid var(--ramka-mocna, #c7c7cb); border-radius: var(--promien, 12px); background: var(--karta, #fff); color: var(--tekst, #2b2b2d);
+.gk-pobierz > summary { list-style: none; display: inline-flex; align-items: center; gap: 6px; min-height: var(--dotyk, 44px); padding: 0 16px;
+  box-sizing: border-box; border: 1px solid var(--ramka-mocna, #c7c7cb); border-radius: 8px; background: var(--karta, #fff); color: var(--tekst, #2b2b2d);
   font-weight: 600; cursor: pointer; user-select: none; white-space: nowrap; }
 .gk-pobierz > summary::-webkit-details-marker { display: none; }
 .gk-pobierz > summary::after { content: ''; width: 8px; height: 8px; margin-left: 4px; border: solid currentColor; border-width: 0 2px 2px 0;
@@ -763,7 +765,7 @@ td.l { text-align: right; white-space: nowrap; }
   display: grid; gap: 8px; background: var(--karta, #fff); color: var(--tekst, #2b2b2d); border: 1px solid var(--ramka, #e2e2e4);
   border-radius: var(--promien, 12px); box-shadow: var(--cien-mocny, 0 18px 50px rgba(0,0,0,.28)); }
 .gk-pobierz:is(.do-prawej, .gk-pobierz-auto-prawo) .gk-pobierz-menu { left: auto; right: 0; }
-.gk-pobierz-ikona > summary { padding: 0 10px; }
+.gk-pobierz-ikona > summary { padding: 0 8px; }
 .gk-pobierz-ukryty { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .gk-pobierz-grupa { display: grid; gap: 6px; }
 .gk-pobierz-grupa + .gk-pobierz-grupa { border-top: 1px solid var(--ramka, #e2e2e4); padding-top: 8px; }

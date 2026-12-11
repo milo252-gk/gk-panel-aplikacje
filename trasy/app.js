@@ -1,7 +1,7 @@
 /* Rdzen aplikacji: logowanie, przelaczanie ekranow, rozmowa z serwerem
    i wysylanie kolejki offline.                                              */
 
-const WERSJA_SKRYPTU = 'trasex-217ec8d58021';   // stempluje zbuduj.py
+const WERSJA_SKRYPTU = 'trasex-2a388a1bf816';   // stempluje zbuduj.py
 
 /* Pamięć przeglądarki (localStorage) — wyłącznie przez Pamiec i ZAWSZE
    z przedrostkiem „gk-trasy.”.
@@ -240,9 +240,8 @@ Motyw.przejmij();
 
 /* ------------------------------------------- personalizacja Panelu SP (10.12.2026)
 
-   Decyzja właściciela (korekta 10.12.2026, ten sam układ w Panelu Zarządczym GK i Panelu SP): tylko komputer, rola biura (biuro,
-   Szef Sprzedaży/Menedżer, Podgląd); na telefonie i u kierowcy wygląd jak dotąd (Jak w systemie / Jasny / Ciemny z „gk.motyw”).
-   Okno konta: karty „Motywy firmowe” (GK Factory — domyślny, Strefa Płyt, Firma Grześkowiak (SP), Firma Grześkowiak (GK)),
+   Decyzja właściciela (10.12.2026, ten sam układ w Panelu Zarządczym GK i Panelu SP; od nocy 10/11.12 każda rola i każde
+   urządzenie, także kierowca na telefonie). Okno „Personalizacja” (przycisk w nagłówku): karty „Motywy firmowe” (GK Factory — domyślny, Strefa Płyt, Firma Grześkowiak (SP), Firma Grześkowiak (GK)),
    pod nimi Jak w systemie / Jasny / Ciemny i wielkość tekstu. Motyw zmienia TYLKO barwy — logo w aplikacji zawsze GK Factory
    (miniatura logo firmy jest tylko na karcie wyboru). LISTY I BARWY NIE STOJĄ TU: wspólny plik rodziny GK gk-motywy.js
    (window.GKMotywy) i gk-motywy.css — kopie 1:1 z huba (wspolne/klient). Tu tylko zapis i atrybuty <html>: data-gk-motyw
@@ -250,7 +249,12 @@ Motyw.przejmij();
    Zapis NA KONCIE (program w biurze: GET/POST /api/personalizacja, każdy tylko swój wiersz: motyw, tryb, tekst — te same kody co
    hub). Kopia w urządzeniu pod NOWYM kluczem Pamiec 'personalizacja' („gk-trasy.personalizacja”): z niej rysuje się pierwszy
    obraz (skrypt w <head> index.html) i z niej pracujemy bez sieci; zmiana bez połączenia czeka (`doWyslania`) i idzie przy
-   następnym wejściu. Nic nie wybrane — GK Factory w trybie z „gk.motyw” (dzisiejszy wygląd), jak w hali. */
+   następnym wejściu. Nic nie wybrane — GK Factory w trybie z „gk.motyw” (dzisiejszy wygląd), jak w hali.
+   WYGLĄD OSOBY A WYGLĄD URZĄDZENIA (koordynator 11.12, jak hala 6d18f247 i GK Flota): wybór z okna NIE pisze wspólnego „gk.motyw”
+   (tryb urządzenia). Wygląd urządzenia (GK Factory, tryb z „gk.motyw”, zwykły tekst) obowiązuje na ekranie logowania, po
+   wylogowaniu, bez zapisu wyglądu i u innej osoby niż ta z kopii (kopia ma `uz` = id osoby; zostaje w urządzeniu do powrotu tej
+   osoby). Spóźniona odpowiedź serwera po wylogowaniu albo przy innej osobie niczego nie zapisuje ani nie rysuje.
+   bezKonta() / zKontem() — jak motyw.js hali. */
 const MOTYWY_GK = window.GKMotywy || {
   // Bez gk-motywy.js (nie powinno się zdarzyć — jest w paczce i w sw.js): sam dzisiejszy wygląd.
   MOTYWY: [{ kod: 'gk', nazwa: 'GK Factory', stan: 'aktualny', logo: 'logo-gkf.png', plytka: '#FFFFFF',
@@ -270,18 +274,28 @@ const Personalizacja = {
       return p && typeof p === 'object' && !Array.isArray(p) ? p : null;
     } catch (e) { return null; }
   },
-  /* Personalizacja działa tylko na komputerze i tylko dla roli biura; przed zalogowaniem — kopia z urządzenia (ekran logowania). */
-  aktywna() {
-    return naKomputerze() && (!stan.uz || jestBiuro());
-  },
+  /* Od nocy 10/11.12.2026 (decyzja właściciela 4: „Personalizacja na telefonie = wszystko jak na komputerze”) personalizacja
+     działa na każdym urządzeniu i dla każdej roli. Osoba, która nic nie wybrała, ekran logowania i wylogowane urządzenie mają
+     wygląd urządzenia: GK Factory i tryb z „gk.motyw” (obecne → trybUrzadzenia). */
   /* Tryb urządzenia („gk.motyw”: auto → system) — gdy osoba nic nie wybrała. */
   trybUrzadzenia() {
     const w = Motyw.odczytaj();
     return w === 'jasny' || w === 'ciemny' ? w : 'system';
   },
-  /* Bieżące wartości: nieznany motyw → domyślny (GK Factory). */
+  /* Kopia z urządzenia, ale tylko zalogowanej osoby (przed zalogowaniem — kopia jak jest, liczy się zKonta). */
+  kopiaOsoby() {
+    const p = this.czytaj();
+    if (!p) return null;
+    return stan.uz && p.uz !== stan.uz.id ? null : p;
+  },
+  /* Czy pokazywać zapisany wygląd osoby. Na starcie tak (pierwszy obraz zalogowanej osoby bez mignięcia); ekran logowania
+     i wylogowanie wyłączają (bezKonta), wejście osoby włącza (pobierz). */
+  zKonta: true,
+  bezKonta() { if (this.zKonta) { this.zKonta = false; this.zastosuj(); } },
+  zKontem() { if (!this.zKonta) { this.zKonta = true; this.zastosuj(); } },
+  /* Bieżące wartości: nieznany motyw → domyślny (GK Factory); kopia innej osoby się nie liczy. */
   obecne() {
-    const p = this.czytaj() || {};
+    const p = this.kopiaOsoby() || {};
     const jest = (lista, k) => lista.some(x => x[0] === k);
     return {
       motyw: MOTYWY_GK.motyw(p.motyw) ? p.motyw : MOTYWY_GK.DOMYSLNY,
@@ -292,7 +306,7 @@ const Personalizacja = {
   /* Ustalone personalizacją: { motyw, firmowy, baza, pasek, tekst } albo null (nieaktywna — wygląd z „gk.motyw” jak dotąd). */
   wymuszony() {
     try {
-      if (!this.aktywna()) return null;
+      if (!this.zKonta || !this.kopiaOsoby()) return null;   // wygląd urządzenia
       const o = this.obecne();
       const baza = o.tryb === 'jasny' || o.tryb === 'ciemny' ? o.tryb : (Motyw.systemCiemny() ? 'ciemny' : 'jasny');
       return { motyw: o.motyw, firmowy: o.motyw !== MOTYWY_GK.DOMYSLNY, baza, tekst: o.tekst,
@@ -308,7 +322,8 @@ const Personalizacja = {
   },
   /* Zmiana z okna konta. Zapis od razu w urządzeniu (obraz się zmienia), potem na koncie; bez połączenia — czeka. */
   ustaw(zmiana, bezZapisuNaKoncie) {
-    const p = Object.assign({}, this.obecne(), this.czytaj() || {}, zmiana || {});
+    // Z obecne(), nie z surowej kopii: kopia innej osoby (wspólny telefon) nie może dołożyć swojego motywu do tej zmiany.
+    const p = Object.assign({}, this.obecne(), zmiana || {});
     if (stan.uz) p.uz = stan.uz.id;
     if (!bezZapisuNaKoncie && stan.uz) p.doWyslania = true;
     Pamiec.zapisz(this.KLUCZ, JSON.stringify(p));
@@ -317,34 +332,63 @@ const Personalizacja = {
   },
   /* Na konto idzie komplet — inny komputer odtworzy to samo. */
   async wyslij() {
+    const kto = stan.uz ? stan.uz.id : null;
+    const kopia = this.czytaj();
+    if (kto == null || !kopia || kopia.uz !== kto) return false;      // nikt / inna osoba — nie wysyłamy cudzego wyglądu
     const o = this.obecne();
     try {
       await API.post('/api/personalizacja', { motyw: o.motyw, tryb: o.tryb, tekst: o.tekst });
       const p = this.czytaj() || {};
-      delete p.doWyslania;
-      Pamiec.zapisz(this.KLUCZ, JSON.stringify(p));
+      if (p.uz === kto) { delete p.doWyslania; Pamiec.zapisz(this.KLUCZ, JSON.stringify(p)); }
       return true;
     } catch (e) {
-      komunikat('Wygląd zapisany w tym komputerze — na koncie zapisze się po powrocie połączenia', '');
+      komunikat(`Wygląd zapisany w ${slowoUrzadzenia('miejscownik')} — na koncie zapisze się po powrocie połączenia`, '');
       return false;
     }
   },
-  /* Po zalogowaniu (komputer, rola biura): ustawienia z konta. Zmiana zrobiona bez połączenia (doWyslania tej samej
+  /* Po zalogowaniu (każda rola, telefon i komputer): wygląd z konta. Zmiana zrobiona bez połączenia (doWyslania tej samej
      osoby) wygrywa i idzie na konto. Bez połączenia — kopia z urządzenia, ale tylko tej osoby (wspólny komputer);
      konto bez zapisu — nic nie wymuszamy (GK Factory, tryb z „gk.motyw”), nie wybór poprzedniej osoby. */
   async pobierz() {
-    if (!stan.uz || !this.aktywna()) { this.zastosuj(); return; }
+    if (!stan.uz) { this.bezKonta(); return; }
+    const kto = stan.uz.id;
     const p = this.czytaj();
-    const moja = p && p.uz === stan.uz.id;
+    const moja = p && p.uz === kto;
+    this.zKonta = true;
+    this._odczyt = Date.now();
     if (moja && p.doWyslania) { this.zastosuj(); await this.wyslij(); return; }
+    this.zastosuj();
     try {
       const w = await API.get('/api/personalizacja');
+      // Spóźniona odpowiedź: w międzyczasie wylogowanie albo inna osoba — nic nie zapisujemy i nie rysujemy.
+      if (!stan.uz || stan.uz.id !== kto) return;
       const z = (w && w.personalizacja) || {};
       if (w && w.zapisana) Pamiec.zapisz(this.KLUCZ, JSON.stringify(Object.assign({ uz: stan.uz.id }, z)));
       else if (!moja) Pamiec.usun(this.KLUCZ);
     } catch (e) {
+      if (!stan.uz || stan.uz.id !== kto) return;
       if (!moja) Pamiec.usun(this.KLUCZ);
     }
+    this.zastosuj();
+  },
+  /* 11.12.2026: jeden wybór wyglądu na koncie we wszystkich aplikacjach GK (przez hub) — zmiana zrobiona w innej aplikacji
+     przychodzi po powrocie do karty, najwyżej raz na 30 s. Rysujemy tylko, gdy coś się zmieniło (bez mignięcia). */
+  ODSWIEZ_CO_MS: 30000,
+  async odswiez() {
+    if (!stan.uz || !this.zKonta || Date.now() - (this._odczyt || 0) < this.ODSWIEZ_CO_MS) return;
+    this._odczyt = Date.now();
+    const kto = stan.uz.id;
+    const p = this.czytaj();
+    if (p && p.uz === kto && p.doWyslania) { await this.wyslij(); return; }
+    let w;
+    try { w = await API.get('/api/personalizacja'); } catch (e) { return; }
+    if (!stan.uz || stan.uz.id !== kto || !w || !w.zapisana) return;
+    const teraz = this.czytaj();
+    if (teraz && teraz.uz === kto && teraz.doWyslania) return;          // osoba zmieniła wygląd w międzyczasie
+    const z = w.personalizacja || {};
+    const stare = teraz && teraz.uz === kto ? [teraz.motyw, teraz.tryb, teraz.tekst] : null;
+    if (JSON.stringify(stare) === JSON.stringify([z.motyw, z.tryb, z.tekst])) return;
+    Pamiec.zapisz(this.KLUCZ, JSON.stringify(Object.assign({ uz: kto }, z)));
     this.zastosuj();
   },
 };
@@ -995,7 +1039,8 @@ function oznaczSerwer(odpowiada) {
 const PAMIEC_ODPOWIEDZI = 'odp:';
 const MAKS_ODPOWIEDZI = 2 * 1024 * 1024;        // znaków JSON-a
 const MAKS_ODPOWIEDZI_OSOBY = 300;
-const BEZ_PAMIECI = /^\/api\/(zyje|zdarzenia|push\/|zaproszenie|pages\/|kopia|kopie|alarmy|blokady|gk\/|eksport|szukaj|raporty\/podpowiedz|raporty\/podzial|ikol\/|rcp\/)|\/mapa-link$/;
+const BEZ_PAMIECI = /^\/api\/(zyje|zdarzenia|push\/|zaproszenie|pages\/|kopia|kopie|alarmy|blokady|gk\/|eksport|szukaj|raporty\/podpowiedz|raporty\/podzial|ikol\/|rcp\/|personalizacja)|\/mapa-link$/;
+// personalizacja (11.12, jak GK Flota): stara kopia odpowiedzi cofnęłaby wygląd zmieniony w urządzeniu — bez programu zostaje kopia wyglądu.
 const KODY_BEZ_PROGRAMU = [502, 503, 504, 530];
 const ODSTEP_PROBY_PROGRAMU_MS = 30 * 1000;
 
@@ -1626,7 +1671,10 @@ async function rysujPowiadomienia(pole) {
 function otworzAdres(adres) {
   const m = /^#([a-z]+)(?:=(\d+))?$/.exec(String(adres || ''));
   if (!m || !(EKRANY[m[1]] || STARE_EKRANY[m[1]]) || !stan.uz) return false;
-  pokazEkran(m[1], m[2] ? { id: Number(m[2]) } : {});
+  // Push alarmu („#ustawienia”: kopie, tunel, stały adres) prowadził administratora do technicznych ustawień, a biuro do
+  // „Ustawień firmy” — po zmianie nazw to Ustawienia → Serwer i Ustawienia → Firma.
+  const bezNumeru = m[1] === 'ustawienia' ? { grupa: jestAdministratorem() ? 'serwer' : 'firma' } : {};
+  pokazEkran(m[1], m[2] ? { id: Number(m[2]) } : bezNumeru);
   return true;
 }
 
@@ -2138,6 +2186,8 @@ async function wyloguj(cicho) {
 }
 
 function pokazLogowanie() {
+  // Ekran logowania (start bez sesji, wylogowanie, sesja odrzucona) — wygląd URZĄDZENIA, nie poprzedniej osoby.
+  Personalizacja.bezKonta();
   document.getElementById('aplikacja').classList.add('ukryty');
   document.getElementById('ekran-logowania').classList.remove('ukryty');
   document.getElementById('blad-logowania').textContent = '';
@@ -2146,7 +2196,7 @@ function pokazLogowanie() {
   pokazInfoKont();
 }
 
-/* „Konto zakłada Menedżer w Panelu Zarządczym GK → Administracja.” (jak w Panelu i Flocie, STYL-GK §2) — tylko
+/* „Konto zakłada Menedżer w Panelu Zarządczym GK → Ustawienia → Pracownicy.” (jak w Panelu i Flocie, STYL-GK §2) — tylko
    gdy konta naprawdę przychodzą z Panelu. Pyta /api/zyje (bez logowania);
    brak odpowiedzi = brak linii, logowanie na to nie czeka. Ta sama odpowiedź
    mówi, czy konta są już w D43 (stan.trybD43, klucz 'd43' w pamięci — bez zmian; pole logowania i tak „Hasło”). */
@@ -2344,7 +2394,8 @@ function jestAdministratorem() { return stan.uz && stan.uz.rola === 'admin'; }
    sprawdz_dlugosc_pinu) — już nadany krótszy sekret dalej loguje. */
 function jestPodgladem() { return !!stan.uz && stan.uz.rola === 'podglad'; }
 function kontoBiura() { return jestBiuro() && !jestPodgladem(); }
-const EKRANY_PODGLADU = ['pulpit', 'trasy', 'trasa'];
+// Podgląd ogląda Pulpit i Trasy; „Ustawienia” ma, ale tylko z grupą Moje konto (Zmień hasło, Wyloguj).
+const EKRANY_PODGLADU = ['pulpit', 'trasy', 'trasa', 'ustawienia'];
 
 function menuDlaRoli() {
   const biuro = jestBiuro();
@@ -2354,16 +2405,11 @@ function menuDlaRoli() {
   // RCP czyta dane z Panelu: konto tylko z tego programu dostałoby 403, więc nie pokazujemy mu pozycji.
   const rcp = document.querySelector('.menu button[data-ekran="rcp"]');
   if (rcp && !(stan.uz && stan.uz.zrodlo === 'gk')) rcp.classList.add('ukryty');
-  // Administrator ma jedną pozycję „Administracja” (z zakładką Ustawienia w środku); biuro zachowuje
-  // swoje „Ustawienia” (firmy) — osobny znacznik, żeby nie mieszać go z tylko-biuro / tylko-administrator.
-  document.querySelectorAll('.tylko-ustawienia-firmy')
-    .forEach(e => e.classList.toggle('ukryty', !(biuro && !jestAdministratorem())));
   document.querySelectorAll('.tylko-kierowca').forEach(e => e.classList.toggle('ukryty', biuro));
-  document.querySelectorAll('.tylko-podglad').forEach(e => e.classList.toggle('ukryty', !jestPodgladem()));
   // Arkusz powieksza na telefonie male przyciski kierowcy (style.css, rola-kierowca).
   document.body.classList.toggle('rola-kierowca', !biuro);
-  // Podgląd tras: w menu tylko Pulpit i Trasy (bez Zapisanych tras, Zaległych, Klientów, Raportów, Ustawień, szukajki),
-  // a znacznik na <body> chowa przyciski zmian także tam, gdzie ekran rysuje je dla biura (style.css, rola-podglad).
+  // Podgląd tras: w menu tylko Pulpit, Trasy i Ustawienia (Moje konto) — bez Zaległych, Klientów, Statystyk, szukajki;
+  // znacznik na <body> chowa przyciski zmian także tam, gdzie ekran rysuje je dla biura (style.css, rola-podglad).
   document.body.classList.toggle('rola-podglad', jestPodgladem());
   // Osobna klasa (nie 'ukryty'), żeby po wylogowaniu podglądu i wejściu biura nic nie zostało schowane.
   document.querySelectorAll('.menu button[data-ekran]').forEach(b =>
@@ -2373,15 +2419,6 @@ function menuDlaRoli() {
   const mojeAuto = !biuro && !!(stan.uz && stan.uz.flotex);
   const przyciskAuta = document.getElementById('btn-moje-auto');
   if (przyciskAuta) przyciskAuta.classList.toggle('ukryty', !mojeAuto);
-  // 10.12.2026: dawne przyciski z okna konta — Kody QR aplikacji (konto z Panelu) i uprawnienia (konta biura).
-  const kody = document.getElementById('btn-menu-kody');
-  if (kody) kody.classList.toggle('ukryty', !maKodyQR());
-  const role = document.getElementById('btn-menu-role');
-  if (role) {
-    role.classList.toggle('ukryty', !kontoBiura());
-    const napis = role.lastElementChild;
-    if (napis) napis.textContent = jestAdministratorem() ? 'Role i uprawnienia' : 'Moje uprawnienia';
-  }
   wpiszWersjeWMenu();
 
   // D65: najwyżej cztery ekrany + „☰ Więcej” (jak w hali). Kierowca z GK Flota
@@ -2407,38 +2444,46 @@ function menuDlaRoli() {
   pasek.querySelector('[data-wiecej]').onclick = otworzMenu;
 }
 
-/* Tytuł ekranu = napis z menu dla zalogowanej roli: kierowca ma w menu „Historia tras”, biuro „Trasy”; biuro „Raporty”,
-   kierowca „Raport pracy”. Ekran podaje to w tytulDla(); bez niej zostaje zwykły tytul. */
+/* Tytuł ekranu = napis z menu dla zalogowanej roli (ekran może podać go w tytulDla()); bez niej zostaje zwykły tytul. */
 function tytulEkranu(ekran) {
   return (ekran && typeof ekran.tytulDla === 'function' && ekran.tytulDla()) || (ekran && ekran.tytul) || '';
 }
 
-/* Ekrany, które przeniesiono do innego (stare hasze i zakładki): nazwa → [ekran, parametry]. */
-const STARE_EKRANY = { planowanie: ['raporty', { sekcja: 'planowanie' }] };
+/* Ekrany, które przeniesiono do innego (stare hasze, push, wstęgi, zakładki): nazwa → funkcja (parametry) → [ekran, parametry].
+   Noc 10/11.12.2026 (decyzje właściciela 1 i 5): Wskaźniki i Raporty biura są częściami Statystyk, Administracja — grupami
+   Ustawień. Kierowca dalej ma swój „Raport pracy” (#raporty z przypomnienia o raporcie). Klucze pamięci i endpointy bez zmian. */
+const STARE_EKRANY = {
+  // „Terminowość planowania” — część Statystyk (od 2026-11-23 była sekcją Raportu pracy).
+  planowanie: p => ['statystyki', Object.assign({}, p, { czesc: 'planowanie' })],
+  wskazniki: p => ['statystyki', Object.assign({}, p, { czesc: 'dostawy' })],
+  // Raport pracy biura: Szef Sprzedaży i Menedżer — „Godziny i kilometry” (albo „Terminowość planowania”), biuro — „Do sprawdzenia”.
+  raporty: p => (jestBiuro()
+    ? ['statystyki', Object.assign({}, p, { czesc: (p || {}).sekcja === 'planowanie' ? 'planowanie'
+      : jestAdministratorem() ? 'praca' : 'sprawdzenie' })]
+    : ['raporty', p]),
+  // Dawne zakładki Administracji: Pracownicy → Ludzie, Kody QR → Moje konto, Ustawienia → Firma (z sekcją alarmu → Serwer).
+  administracja: p => ['ustawienia', Object.assign({}, p, {
+    grupa: (p || {}).sekcja ? 'serwer' : GRUPA_ZAKLADKI[(p || {}).zakladka] || 'ludzie' })],
+  // Miejsca wyjazdu i Zaproś kierowcę są częściami Ustawień (runda ujednolicenia 11.12): adresy #lokalizacje, #zaproszenie,
+  // linki z wstęg i odświeżenie po zapisie (firma.js) otwierają tę część. Bez konta biura — ekran jak dawniej (i tak odmówi).
+  lokalizacje: p => (kontoBiura() ? ['ustawienia', Object.assign({}, p, { czesc: 'miejsca' })] : ['lokalizacje', p]),
+  zaproszenie: p => (kontoBiura() ? ['ustawienia', Object.assign({}, p, { czesc: 'zaproszenie' })] : ['zaproszenie', p]),
+};
+const GRUPA_ZAKLADKI = { konta: 'ludzie', dane: 'ludzie', kody: 'konto', ustawienia: 'firma' };
 
-/* E6 (2026-11-24): menu biura ma 7–8 pozycji. Ekrany Kalendarz i Zapisane trasy to przełączniki widoków na ekranie Trasy,
-   a Miejsca wyjazdu i Zaproś kierowcę — chipy w Administracji (administrator) albo w „Ustawieniach firmy” (biuro).
-   Same ekrany i ich adresy (#miesiac, #szablony, #lokalizacje, #zaproszenie, linki z push i wstęg) zostają; tu tylko mówimy,
-   którą pozycję menu podświetlić, gdy ekran należy do grupy. */
+/* E6 (2026-11-24): Kalendarz i Zapisane trasy to przełączniki widoków na ekranie Trasy, a Miejsca wyjazdu i Zaproś kierowcę —
+   przyciski w Ustawieniach (Firma, Ludzie). Same ekrany i ich adresy (#miesiac, #szablony, #lokalizacje, #zaproszenie, linki
+   z push i wstęg) zostają; tu tylko mówimy, którą pozycję menu podświetlić, gdy ekran należy do grupy. */
 function pozycjaMenuEkranu(nazwa) {
   if (nazwa === 'miesiac' || nazwa === 'szablony') return 'trasy';
-  if (nazwa === 'lokalizacje' || nazwa === 'zaproszenie') return jestAdministratorem() ? 'administracja' : 'ustawienia';
+  if (nazwa === 'lokalizacje' || nazwa === 'zaproszenie') return 'ustawienia';
   return nazwa;
 }
 
 async function pokazEkran(nazwa, parametry) {
-  // Dymek „i” (jak liczymy) nie zostaje nad innym ekranem po przejściu z Pulpitu albo Wskaźników (przegląd UI 2026-11-27).
+  // Dymek „i” (jak liczymy) nie zostaje nad innym ekranem po przejściu z Pulpitu albo Statystyk (przegląd UI 2026-11-27).
   if (typeof MiaryTras !== 'undefined') MiaryTras.zamknij();
-  if (STARE_EKRANY[nazwa]) {          // „Terminowość planowania” jest sekcją Raportu pracy (2026-11-23)
-    parametry = Object.assign({}, parametry, STARE_EKRANY[nazwa][1]);
-    nazwa = STARE_EKRANY[nazwa][0];
-  }
-  // Stary adres ekranu „ustawienia” (hasz #ustawienia, wstęgi „Pokaż”, alarmy z pulpitu): administrator ma te
-  // ustawienia teraz w Administracji → Ustawienia; biuro dalej na ekranie „Ustawienia firmy”.
-  if (nazwa === 'ustawienia' && jestAdministratorem()) {
-    nazwa = 'administracja';
-    parametry = Object.assign({}, parametry, { zakladka: 'ustawienia' });
-  }
+  if (STARE_EKRANY[nazwa]) [nazwa, parametry] = STARE_EKRANY[nazwa](parametry);
   const ekran = EKRANY[nazwa];
   if (!ekran) return;
   if (jestPodgladem() && !EKRANY_PODGLADU.includes(nazwa)) return;      // podgląd: tylko Pulpit i Trasy
@@ -2456,13 +2501,6 @@ async function pokazEkran(nazwa, parametry) {
   window.scrollTo(0, 0);
   try {
     await ekran.rysuj(tresc, parametry || {});
-    // Miejsca wyjazdu i Zaproś kierowcę mieszkają pod Administracją / Ustawieniami: przycisk powrotu na górze.
-    if ((nazwa === 'lokalizacje' || nazwa === 'zaproszenie') && stan.ekran === nazwa) {
-      const ust = jestAdministratorem() ? 'administracja' : 'ustawienia';
-      tresc.insertAdjacentHTML('afterbegin', `<div class="pasek-narzedzi"><button type="button" id="wroc-do-ustawien">${
-        ikonka('strzalka-lewo')}${ust === 'administracja' ? 'Administracja' : 'Ustawienia'}</button></div>`);
-      tresc.querySelector('#wroc-do-ustawien').onclick = () => pokazEkran(ust, ust === 'administracja' ? { zakladka: stan.adminZakladka } : undefined);
-    }
   } catch (e) {
     tresc.innerHTML = `<div class="karta"><h2>Nie udało się wczytać</h2>
       <p class="slaby">${escHtml(poLudzku(e))}</p>
@@ -2618,7 +2656,7 @@ function stempelWersji() {
       </div>
       ${pagesStarsze ? `<div class="male" style="margin-top:6px">Na GitHub Pages jest inna wersja
         aplikacji niż program w biurze. Nową wersję wysyła sam Panel Zarządczy GK — stan:
-        Ustawienia → Zaawansowane → Dostęp z telefonów → Stały adres (GitHub Pages).</div>` : ''}
+        Ustawienia → Serwer → Dostęp z telefonów → Stały adres (GitHub Pages).</div>` : ''}
       ${zgodne ? '' : `<button class="maly" id="btn-odswiez-program" style="margin-top:8px">
         Odśwież program</button>`}
     </div>`;
@@ -2651,7 +2689,7 @@ async function sprawdzSpojnoscWersji() {
     // nie ma dostępu do Ustawień i dostałby ostrzeżenie bez wyjścia.
     if (osobneAdresy && dysk !== skrypt && jestAdministratorem()) {
       komunikat('Na GitHub Pages jest inna wersja aplikacji niż program w biurze. '
-        + 'Nową wersję wysyła sam Panel Zarządczy GK — stan: Ustawienia → Zaawansowane → Dostęp z telefonów '
+        + 'Nową wersję wysyła sam Panel Zarządczy GK — stan: Ustawienia → Serwer → Dostęp z telefonów '
         + '→ Stały adres (GitHub Pages).', 'blad');
     }
     return;
@@ -2699,19 +2737,7 @@ async function odswiezProgram() {
   location.reload();
 }
 
-/* Wygląd w oknie konta: pigułki jak w aplikacjach hali (STYL-GK §3), nie natywne
-   radio. Na komputerze „Jak w systemie”, na telefonie „Jak w telefonie” — ta sama
-   reguła (brak wyboru = jak urządzenie), inne słowo. Próg jak w arkuszu (821 px). */
-function wyborWygladu() {
-  const naKomputerze = typeof window.matchMedia === 'function'
-    && window.matchMedia('(min-width:821px)').matches;
-  const wybrany = Motyw.odczytaj();
-  return [['auto', 'Jak w systemie'], ['jasny', 'Jasny'], ['ciemny', 'Ciemny']]
-    .map(([k, n]) => `<button type="button" data-wyglad="${k}" aria-pressed="${wybrany === k}">${n}</button>`)
-    .join('');
-}
-
-/* „Dane w tym urządzeniu” w Moim koncie: licznik i „Wyślij teraz” tylko wtedy,
+/* „Dane w tym urządzeniu” (okno z Ustawienia → Moje konto i z kropki połączenia): licznik i „Wyślij teraz” tylko wtedy,
    gdy coś czeka (STYL-GK §3, jak w hali — przy zerze sam przycisk tylko mylił).
    Po wysyłce z tego przycisku licznik odświeża się w otwartym oknie. */
 function pokazKolejkeWKoncie(pole) {
@@ -2905,50 +2931,59 @@ function otworzInstrukcje() {
   window.open(`instrukcja.html?v=${typeof WERSJA_SKRYPTU === 'string' ? WERSJA_SKRYPTU : ''}`, '_blank', 'noopener');
 }
 
-/* „Konto i personalizacja” (decyzja właściciela 10.12.2026, wszystkie aplikacje GK) — w oknie konta zostaje TYLKO:
-   osoba i rola → Wygląd (na komputerze w roli biura pełna personalizacja: tło, akcent, wielkość tekstu — na koncie;
-   na telefonie i u kierowcy Jak w systemie / Jasny / Ciemny jak dotąd) → Zmień hasło → Zamknij + Wyloguj.
-   Reszta dawnego „Mojego konta” ma swoje miejsca (nic nie zniknęło):
-   - Powiadomienia i dźwięki → okno pod dzwonkiem (oknoPowiadomien);
-   - Dane w tym urządzeniu (czeka na wysłanie, nie wysłane, „Zapisy bez połączenia”, stemple wersji) → żółty pasek
-     u góry, gdy coś czeka (odswiezPasekCzeka), i okno „Dane w tym urządzeniu” (kropka połączenia, pasek połączenia);
-   - Instrukcja, Kody QR aplikacji, Moje uprawnienia → menu boczne; wersja — mały szary napis na dole menu. */
+/* Okno „Personalizacja” (przycisk w nagłówku; decyzje właściciela 4 i 7, noc 10/11.12.2026): tylko wygląd — motywy firmowe,
+   Jak w systemie / Jasny / Ciemny, wielkość tekstu. Każda rola, telefon i komputer; zapis na koncie. Nic o koncie: imię, rola,
+   Zmień hasło, Wyloguj i dane w tym urządzeniu są w Ustawienia → Moje konto (rysujMojeKonto). Nazwa funkcji zostaje
+   (oknoKonta) — zostaje dla przycisku #btn-konto (id też bez zmian) i testów; otwiera okno Personalizacja. */
 function oknoKonta() {
-  const zmien = 'Zmień hasło';
-  const pelna = Personalizacja.aktywna() && !!stan.uz;
   okno({
-    tytul: 'Konto i personalizacja',
+    tytul: 'Personalizacja',
     konto: true,
-    tresc: `
-      <p class="konto-kto"><b>${escHtml(stan.uz.imie)}</b><span>${escHtml(etykietaRoli(stan.uz))}</span><span class="konto-program">Panel Zarządczy SP</span></p>
-      <fieldset><legend>Wygląd</legend>
-        ${pelna ? wyborPersonalizacji() : `<div class="wybor-wygladu" role="group" aria-label="Wygląd">${wyborWygladu()}</div>
-        <p class="konto-drobne">Dotyczy tego urządzenia, nie konta — zostaje po wylogowaniu.</p>`}
-      </fieldset>
-      ${trescZmianySekretu(zmien)}`,
-    przyciski: [
-      { napis: 'Zamknij', klik: z => z() },
-      { napis: 'Wyloguj', klasa: 'glowny', klik: z => { z(); wyloguj(); } },
-    ],
-    poOtwarciu: pole => {
-      // Przełącza się od razu, bez zamykania okna: cały wygląd wisi na atrybutach <html>, więc nie ma czego przerysowywać.
-      const pigulki = pole.querySelectorAll('[data-wyglad]');
-      pigulki.forEach(b => b.onclick = () => {
-        Motyw.ustaw(b.dataset.wyglad);
-        pigulki.forEach(x => x.setAttribute('aria-pressed', String(x === b)));
-      });
-      podepnijPersonalizacje(pole);
-      podepnijZmianeSekretu(pole);
-    },
+    tresc: wyborPersonalizacji(),
+    przyciski: [{ napis: 'Zamknij', klik: z => z() }],
+    poOtwarciu: pole => podepnijPersonalizacje(pole),
   });
 }
 
-/* Pełna personalizacja (komputer, rola biura; korekta właściciela 10.12.2026): karty „Motywy firmowe” (miniatura logo — tylko
-   tutaj, nazwa, plakietka „aktualny” / „historyczny”; ten sam wzór i klasy co okno konta Panelu Zarządczego GK, wygląd
-   w gk-motywy.css), pod nimi Jak w systemie / Jasny / Ciemny i wielkość tekstu. Wybór zapisuje się od razu (Personalizacja.ustaw),
-   okno przerysowuje swoją część. */
+/* Ustawienia → Moje konto — karta jak w hali (STYL-GK §3): kto (imię, rola, program) → pozycje pełnej szerokości, ikona
+   i napis do lewej: Dane w tym urządzeniu (plakietka „czeka N”; okno z „Zapisami bez połączenia”, odrzuconymi i wersją),
+   Kody QR aplikacji (konto z Panelu), Moje uprawnienia (biuro; Szef Sprzedaży i Menedżer mają „Role i uprawnienia” w grupie
+   Ludzie) → na dole [Zmień hasło] [Wyloguj] obok siebie (≤ 340 px jeden pod drugim). Formularz hasła rozwija się pod tym
+   rzędem; chowa się wtedy sam „Zmień hasło”. Te same funkcje co dawne okno konta — nic nowego po stronie programu. */
+function rysujMojeKonto(el) {
+  const czeka = (stan.wKolejce || 0) + (zapisyBiura.ile || 0);
+  const wyloguj = `<button type="button" class="glowny" id="mk-wyloguj">${ikonka('wyloguj')}Wyloguj</button>`;
+  el.innerHTML = `<div class="karta moje-konto">
+      <p class="konto-kto"><b>${escHtml(stan.uz.imie)}</b><span>${escHtml(etykietaRoli(stan.uz))}</span><span
+        class="konto-program">Panel Zarządczy SP</span></p>
+      <div class="moje-konto-pozycje" id="mk-przyciski">
+        <button type="button" id="mk-dane">${ikonka('dane')}Dane w tym urządzeniu <span class="plakietka p-oczekuje" id="mk-czeka"${
+          czeka ? '' : ' hidden'}>czeka ${czeka}</span></button>
+        ${maKodyQR() ? `<button type="button" id="mk-kody">${napisKodowQR()}</button>` : ''}
+        ${kontoBiura() && !jestAdministratorem() ? `<button type="button" id="mk-role">${ikonka('zamek')}Moje uprawnienia</button>` : ''}
+      </div>
+      ${!maKodyQR() && jestAdministratorem() ? `<p class="male slaby">Kody QR aplikacji są dla kont z Panelu Zarządczego GK.
+        Zalogowano kontem awaryjnym tego programu — zaloguj się swoim kontem z Panelu (imię i nazwisko), żeby je zobaczyć.</p>` : ''}
+      ${trescZmianySekretu('Zmień hasło', wyloguj)}
+    </div>`;
+  podepnijZmianeSekretu(el);
+  el.querySelector('#mk-dane').onclick = oknoDanychUrzadzenia;
+  const kody = el.querySelector('#mk-kody');
+  if (kody) kody.onclick = oknoKodowAplikacji;
+  const role = el.querySelector('#mk-role');
+  if (role) role.onclick = () => otworzRole(null).catch(e => komunikat(poLudzku(e), 'blad'));
+  el.querySelector('#mk-wyloguj').onclick = () => wyloguj();
+}
+
+/* Karty „Motywy firmowe” (miniatura logo — tylko tutaj, nazwa, plakietka „aktualny” / „historyczny”; ten sam wzór i klasy co
+   okno Personalizacja Panelu Zarządczego GK, wygląd w gk-motywy.css), pod nimi Jak w systemie / Jasny / Ciemny i wielkość
+   tekstu. Wybór zapisuje się od razu (Personalizacja.ustaw), okno przerysowuje swoją część. */
 function wyborPersonalizacji() {
   const o = Personalizacja.obecne();
+  /* „Mniejszy” tylko na komputerze (≥ 821 px, jak w hali 11.12): na telefonie gk-motywy.css go nie stosuje (pismo, pola
+     i dotyk zeszłyby poniżej standardu), więc tu go nie ma, a zapis „mniejszy” z komputera widać jako „Zwykły”. */
+  let naTelefonie = false;
+  try { naTelefonie = !!(window.matchMedia && window.matchMedia('(max-width: 820px)').matches); } catch (e) { /* bez matchMedia — komputer */ }
   const pigulki = (pole, lista, wybrany) => lista.map(([kod, nazwa]) => `<button type="button" data-personalizacja="${pole}"
     data-wartosc="${escHtml(kod)}" aria-pressed="${wybrany === kod}">${escHtml(nazwa)}</button>`).join('');
   const karta = m => `<button type="button" class="gk-motyw-karta" data-personalizacja="motyw" data-wartosc="${escHtml(m.kod)}"
@@ -2958,11 +2993,23 @@ function wyborPersonalizacji() {
   return `<div class="wybor-personalizacji">
     <p class="konto-podtytul" id="wyglad-motyw">Motywy firmowe</p>
     <div class="gk-motywy-karty" role="group" aria-labelledby="wyglad-motyw">${MOTYWY_GK.MOTYWY.map(karta).join('')}</div>
-    <div class="wybor-wygladu" role="group" aria-label="Jak w systemie, jasny albo ciemny">${pigulki('tryb', MOTYWY_GK.TRYBY, o.tryb)}</div>
+    <p class="konto-podtytul" id="wyglad-tryb">Tryb</p>
+    <div class="wybor-wygladu" role="group" aria-labelledby="wyglad-tryb">${pigulki('tryb', MOTYWY_GK.TRYBY, o.tryb)}</div>
     <p class="konto-podtytul" id="wyglad-tekst">Wielkość tekstu</p>
-    <div class="wybor-wygladu" role="group" aria-labelledby="wyglad-tekst">${pigulki('tekst', MOTYWY_GK.TEKSTY, o.tekst)}</div>
-    <p class="konto-drobne">Motyw zmienia barwy, logo zostaje. Zapisane na Twoim koncie — wraca na każdym komputerze.
-      Na telefonie: Jak w systemie, Jasny albo Ciemny.</p></div>`;
+    <div class="wybor-wygladu" role="group" aria-labelledby="wyglad-tekst">${naTelefonie
+      ? pigulki('tekst', MOTYWY_GK.TEKSTY.filter(([k]) => k !== 'mniejszy'), o.tekst === 'mniejszy' ? 'zwykly' : o.tekst)
+      : pigulki('tekst', MOTYWY_GK.TEKSTY, o.tekst)}</div>
+    <p class="konto-drobne">Motyw zmienia tylko kolory, logo zostaje. Zapisane na Twoim koncie — to samo na każdym urządzeniu.</p></div>`;
+}
+
+/* Długi tytuł ekranu (np. „Terminowość planowania”, „Kalisz — Ostrów”) dostaje klasę .dlugi — na telefonie 14 px, na 320 px
+   13 px (style.css), żeby mieścił się w całości bez wielokropka. Ta sama reguła co dopasujTytul w GK Flota. */
+function dopasujTytul() {
+  const t = document.getElementById('tytul-ekranu');
+  if (!t) return;
+  const ustaw = () => t.classList.toggle('dlugi', t.textContent.trim().length > 16);
+  ustaw();
+  if (typeof MutationObserver === 'function') new MutationObserver(ustaw).observe(t, { childList: true, characterData: true, subtree: true });
 }
 
 function podepnijPersonalizacje(pole) {
@@ -3139,6 +3186,9 @@ function odswiezPasekCzeka() {
   if (!pasek) return;
   const moje = (stan.uz ? (stan.wKolejce || 0) + (zapisyBiura.ile || 0) : 0);
   const obce = stan.uz ? (stan.obceWKolejce || 0) : 0;
+  // Plakietka „czeka N” przy „Dane w tym urządzeniu” (Ustawienia → Moje konto) — ta sama liczba, odświeżana razem z paskiem.
+  const plakietka = document.getElementById('mk-czeka');
+  if (plakietka) { plakietka.hidden = !moje; plakietka.textContent = `czeka ${moje}`; }
   const tekst = tekstPaskaCzeka(moje, obce);
   pasek.hidden = !tekst;
   const t = document.getElementById('pasek-czeka-tekst');
@@ -3283,13 +3333,13 @@ function podepnijDzwiek(pole) {
    serwer zmienia jego sekret (zmien_jedyny_sekret) — nowy to hasło min. 8 znaków (każde konto, także kierowca —
    jak GK Flota), dotychczasowy, krótszy działa do tej chwili. */
 
-function trescZmianySekretu(zmien) {
+function trescZmianySekretu(zmien, obok) {
   const opis = stan.uz.d43
     ? 'To hasło działa we wszystkich aplikacjach GK. Inne urządzenia poproszą o nowe hasło.'
     : (zPanelu() ? 'Konto z Panelu Zarządczego GK — nowe hasło działa we wszystkich aplikacjach GK. '
                  : '') + 'Pozostałe urządzenia zostaną wylogowane.';
-  return `<div class="przyciski-konta" id="zmiany-sekretu">
-        <button type="button" id="btn-pokaz-haslo">${zmien}</button>
+  return `<div class="przyciski-konta moje-konto-dol" id="zmiany-sekretu">
+        <button type="button" id="btn-pokaz-haslo">${zmien}</button>${obok || ''}
       </div>
       <fieldset id="zmiana-hasla" class="ukryty"><legend>${zmien}</legend>
         <p class="konto-drobne">${escHtml(opis)}</p>
@@ -3315,7 +3365,8 @@ function przejmijPoZmianie(w) {
 }
 
 function podepnijZmianeSekretu(pole) {
-  const przyciski = pole.querySelector('#zmiany-sekretu');
+  // Chowa się sam przycisk „Zmień hasło” (nie cały rząd — Wyloguj obok zostaje, jak w GK Flota).
+  const przyciski = pole.querySelector('#btn-pokaz-haslo');
   const formularz = pole.querySelector('#zmiana-hasla');
   const zwin = () => {
     formularz.classList.add('ukryty');
@@ -3323,7 +3374,7 @@ function podepnijZmianeSekretu(pole) {
     formularz.querySelector('.blad-ustawienia').textContent = '';
     przyciski.classList.remove('ukryty');
   };
-  pole.querySelector('#btn-pokaz-haslo').onclick = () => {
+  przyciski.onclick = () => {
     przyciski.classList.add('ukryty');
     formularz.classList.remove('ukryty');
     formularz.querySelector('input').focus();
@@ -3346,7 +3397,7 @@ function podepnijZmianeSekretu(pole) {
     // inaczej wyrzuciłoby z aplikacji osobę, która właśnie ją zmieniła.
     przejmijPoZmianie(w);
     if (stan.uz.haslo_startowe) stan.uz.haslo_startowe = false;
-    zamknijOkno();
+    zwin();                     // Ustawienia → Moje konto: formularz się zwija (pola wyczyszczone)
   };
 }
 
@@ -3469,14 +3520,8 @@ async function uruchom() {
   document.getElementById('stan-sieci-btn').onclick = oknoDanychUrzadzenia;
   podepnijSzukajke();       // dowody.js: pole „Szukaj” w nagłówku (na telefonie rozwija je lupa)
   document.getElementById('btn-wyloguj').onclick = () => wyloguj();
-  document.getElementById('btn-menu-konto').onclick = () => { zamknijMenu(); oknoKonta(); };
-  // 10.12.2026: Instrukcja (każda rola), Kody QR aplikacji i Moje uprawnienia — w menu bocznym, nie w oknie konta.
+  // Instrukcja (każda rola) — na dole menu, nad „Wyloguj”. Kody QR aplikacji i Moje uprawnienia: Ustawienia → Moje konto.
   document.getElementById('btn-menu-instrukcja').onclick = () => { zamknijMenu(); otworzInstrukcje(); };
-  document.getElementById('btn-menu-kody').onclick = () => { zamknijMenu(); oknoKodowAplikacji(); };
-  document.getElementById('btn-menu-role').onclick = () => {
-    zamknijMenu();
-    otworzRole(null).catch(e => komunikat(poLudzku(e), 'blad'));
-  };
   document.querySelectorAll('.menu button[data-ekran]').forEach(b =>
     b.onclick = () => pokazEkran(b.dataset.ekran));
   document.addEventListener('keydown', e => { if (e.key === 'Escape') zamknijZPytaniem(); });
@@ -3488,14 +3533,9 @@ async function uruchom() {
     if (czujnik.addEventListener) czujnik.addEventListener('change', () => Motyw.zastosuj());
     else if (czujnik.addListener) czujnik.addListener(() => Motyw.zastosuj());
   } catch (e) { /* bez tego motyw po prostu nie zmieni się w locie */ }
-  // Personalizacja Panelu SP (10.12.2026): logo „Strefa Płyt” w menu i powrót do zwykłego wyglądu, gdy okno zwęży się
-  // poniżej progu komputera (821 px) — i z powrotem.
+  // Personalizacja (motyw, tryb, wielkość tekstu) — na każdym urządzeniu, od pierwszego obrazu.
   Personalizacja.zastosuj();
-  try {
-    const szeroki = window.matchMedia('(min-width:821px)');
-    if (szeroki.addEventListener) szeroki.addEventListener('change', () => Personalizacja.zastosuj());
-    else if (szeroki.addListener) szeroki.addListener(() => Personalizacja.zastosuj());
-  } catch (e) { /* bez tego wygląd zmieni się dopiero po odświeżeniu */ }
+  dopasujTytul();
 
   window.addEventListener('online', () => { odswiezStanSieci(); synchronizuj(); });
   // Bez argumentu: zdarzenie „offline” jako `lista` wywracało odswiezStanSieci i kierowca przy KAŻDEJ utracie zasięgu
@@ -3505,7 +3545,7 @@ async function uruchom() {
   // D78: jutrzejsza trasa zawczasu (funkcja sama pilnuje: najwyżej raz na 15 min, tylko kierowca z sesją).
   setInterval(() => { if (navigator.onLine && typeof pobierzTraseNaJutro === 'function') pobierzTraseNaJutro(); }, 60000);
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && navigator.onLine) { synchronizuj(); sprawdzZdarzenia(); }
+    if (!document.hidden && navigator.onLine) { synchronizuj(); sprawdzZdarzenia(); Personalizacja.odswiez().catch(() => {}); }
   });
 
   if ('serviceWorker' in navigator) {

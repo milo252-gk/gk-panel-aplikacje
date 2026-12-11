@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <title>Panel Zarządczy SP — instrukcja</title>
-<!-- Instrukcja do czytania w telefonie (przycisk „Instrukcja” w Moim koncie). Leży w web/, więc trafia na GitHub Pages
+<!-- Instrukcja do czytania w telefonie (przycisk „Instrukcja” na dole menu). Leży w web/, więc trafia na GitHub Pages
      razem z aplikacją i otwiera się także tam; sw.js trzyma jej kopię na brak zasięgu. Pełna instrukcja do wydruku to
      Instrukcja.pdf w folderze programu na komputerze w biurze. Bez skryptów i bez danych. -->
 <style>
@@ -45,8 +45,8 @@
 <h2>Kierowca: dzień pracy</h2>
 <ol>
   <li><b>Moja trasa</b> — lista punktów na dziś w kolejności jazdy; przy każdym adres, telefon do klienta i przycisk nawigacji. Telefon nie wysyła położenia (auta pokazują lokalizatory IKOL).</li>
-  <li><b>Załadunek</b> — przed wyjazdem przy każdej pozycji wpisz numer zamówienia i zaznacz „Sprawdziłem brak uszkodzeń” (zdjęcie ładunku jest nieobowiązkowe). „Do zabrania dodatkowo” od biura — zabierz i zaznacz „Zabrane”. Część towaru ładujesz dopiero w trakcie trasy? Przy tej pozycji wybierz „Załaduję później” — ruszysz z tym, co masz, a numer wpiszesz przy kolejnym ładowaniu, zanim tam dojedziesz. W polu „Notatka” napiszesz biuru np. „brak 2 paczek”.</li>
-  <li><b>Dostawa</b> — po rozładunku zrób co najmniej jedno zdjęcie, weź podpis (w naszym miejscu: zdjęcie i notatka) i wybierz „Dostarczone”. Bez tego punktu nie zamkniesz; jeśli się nie da (np. aparat nie działa), wpisz powód w notatce i wybierz „Nie mogę zakończyć” — biuro zobaczy czerwony znacznik. Jeśli się nie udało dostarczyć, wybierz „Nieudane” i powód. Gdy wczoraj skończyłeś dzień załadunkiem w tym samym naszym miejscu, wystarczy przycisk „Załadowane wczoraj” — bez drugiego zdjęcia.</li>
+  <li><b>Załadunek</b> — przed wyjazdem przy każdej pozycji wpisz numer zamówienia i zaznacz „Sprawdzone: brak uszkodzeń” (zdjęcie ładunku jest nieobowiązkowe). „Do zabrania dodatkowo” od biura — zabierz i zaznacz „Zabrane”. Część towaru ładujesz dopiero w trakcie trasy? Przy tej pozycji wybierz „Załaduję później” — ruszysz z tym, co masz, a numer wpiszesz przy kolejnym ładowaniu, zanim tam dojedziesz. W polu „Notatka” napiszesz biuru np. „brak 2 paczek”.</li>
+  <li><b>Dostawa</b> — po rozładunku zrób co najmniej jedno zdjęcie, weź podpis (w naszym miejscu: zdjęcie i notatka) i wybierz „Dostarczone”. Bez tego punktu nie zamkniesz; jeśli się nie da (np. aparat nie działa), wpisz powód w notatce i wybierz „Nie mogę zakończyć” — biuro zobaczy czerwony znacznik. Jeśli się nie udało dostarczyć, wybierz „Nieudane” i powód. Gdy wczorajszy dzień skończył się załadunkiem w tym samym naszym miejscu, wystarczy przycisk „Załadowane wczoraj” — bez drugiego zdjęcia.</li>
   <li><b>Uwaga w trasie</b> — objazd, długi załadunek, awaria: dotknij przycisku na trasie, wybierz powód, biuro dostaje wiadomość (działa też bez zasięgu).</li>
   <li><b>Raport pracy</b> — start, koniec, przerwa, licznik i tankowanie; godziny podpowiadają się z całego dnia, a załadunek lub rozładunek poza trasą dopisz przyciskiem „Dodaj inną pracę”.</li>
 </ol>
@@ -60,20 +60,19 @@
   <li><b>Trasy</b> — plan na dzień, tydzień albo listę; „+ Nowa trasa”, przenoszenie punktów, kopiowanie tras, wczytywanie planu z Excela. Przełącznik nad listą ma też <b>Zapisane trasy</b> i <b>Kalendarz</b> (miesiąc tras: w kratce liczba tras i punktów dnia, czerwona liczba to nieudane dostawy; dotknięcie dnia otwiera ten dzień).</li>
   <li><b>Do zatwierdzenia</b> — dostawy zamknięte przez kierowców czekają na decyzję biura: zatwierdź albo zwróć do poprawy. Gdy ręcznie wyzerujesz tę listę, raz dziennie pojawi się krótka buźka.</li>
   <li><b>Zaległe dostawy</b> — punkty z minionych dni, które nie dojechały; zaznacz je i wyznacz nadrobienie.</li>
-  <li><b>Wskaźniki</b> — ile dostaw udało się za pierwszym razem, które nie wyszły i dlaczego (powód, klient; podział na kierowców ma tylko Szef Sprzedaży i Menedżer). Okres: Dziś, Wczoraj, Ostatnie 7 dni, Ten miesiąc albo własny zakres; wybrany okres zostaje do końca dnia.</li>
-  <li><b>Raporty</b> (Raport pracy) — „Do sprawdzenia” i dostawy do Excela. Godziny, kilometry i terminowość planowania wszystkich kierowców oglądają tylko Szef Sprzedaży i Menedżer.</li>
-  <li><b>Miejsca wyjazdu</b> i <b>Zaproś kierowcę</b> (kod QR) — przyciski w Administracji (Szef Sprzedaży, Menedżer) albo w Ustawieniach (biuro).</li>
+  <li><b>Statystyki</b> — części u góry: <b>Dostawy</b> (ile udało się za pierwszym razem, które nie wyszły i dlaczego; podział na kierowców ma tylko Szef Sprzedaży i Menedżer) i <b>Do sprawdzenia</b>. Szef Sprzedaży i Menedżer mają zamiast „Do sprawdzenia” <b>Godziny i kilometry</b> oraz <b>Terminowość planowania</b>. Pliki — przycisk <b>Pobierz</b> (Excel, PDF, CSV).</li>
+  <li><b>Ustawienia</b> — grupy: <b>Moje konto</b>, <b>Ludzie</b> (konta kierowców, Zaproś kierowcę), <b>Firma</b> (baza, godziny, przerwy, Miejsca wyjazdu) i <b>Serwer</b> (kopie, dostęp z telefonów, połączenia — tylko Szef Sprzedaży i Menedżer).</li>
 </ul>
 </section>
 
 <section>
 <h2>Role</h2>
-<p><b>Kierowca</b> widzi swoje trasy. <b>Biuro</b> układa trasy, zatwierdza dostawy, prowadzi klientów i kierowców. <b>Szef Sprzedaży</b> ma jeszcze konta biura, ustawienia techniczne, kopie i kasowanie na stałe (to samo ma tu Menedżer — administrator całego systemu GK). Konto <b>Podgląd</b> tylko ogląda plan. Pełną tabelę „kto co może” znajdziesz w menu: <b>Moje uprawnienia</b> (biuro) albo <b>Role i uprawnienia</b> (Szef).</p>
+<p><b>Kierowca</b> widzi swoje trasy. <b>Biuro</b> układa trasy, zatwierdza dostawy, prowadzi klientów i kierowców. <b>Szef Sprzedaży</b> ma jeszcze konta biura, ustawienia techniczne, kopie i kasowanie na stałe (to samo ma tu Menedżer — administrator całego systemu GK). Konto <b>Podgląd</b> tylko ogląda plan. Pełna tabela „kto co może”: Ustawienia → Moje konto → <b>Moje uprawnienia</b> (biuro) albo Ustawienia → Ludzie → <b>Role i uprawnienia</b> (Szef).</p>
 </section>
 
 <section>
 <h2>Konto i powiadomienia</h2>
-<p><b>Konto</b> (ikona osoby u góry): wygląd, zmiana hasła, wylogowanie. <b>Powiadomienia</b> (dzwonek): lista spraw z 14 dni i ustawienia powiadomień i dźwięku. Gdy zapisy czekają na wysłanie, u góry jest żółty pasek z przyciskiem „Wyślij”. Instrukcja i wersja programu — na dole menu. Logujesz się imieniem i nazwiskiem i hasłem (od 26 listopada 2026 PIN-ów nie ma) — na tym samym telefonie hasło wpisujesz raz na 16 godzin.</p>
+<p><b>Personalizacja</b> (paleta u góry): motyw, jasny lub ciemny, wielkość tekstu — zapisane na koncie. <b>Ustawienia → Moje konto</b>: zmiana hasła, dane w tym urządzeniu, wylogowanie. <b>Powiadomienia</b> (dzwonek): lista spraw z 14 dni i ustawienia powiadomień i dźwięku. Gdy zapisy czekają na wysłanie, u góry jest żółty pasek z przyciskiem „Wyślij”. Instrukcja i wersja programu — na dole menu. Logujesz się imieniem i nazwiskiem i hasłem (od 26 listopada 2026 PIN-ów nie ma) — na tym samym telefonie hasło wpisujesz raz na 16 godzin.</p>
 <p class="slabe">Coś nie działa? Zrób zrzut ekranu z wersją (dół menu) i pokaż go w biurze.</p>
 </section>
 

@@ -13,7 +13,7 @@
 
 :root{
   color-scheme:light;
-  --wersja-arkusza:'trasex-217ec8d58021';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
+  --wersja-arkusza:'trasex-2a388a1bf816';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
 
   /* ---- A) BARWY MARKI -------------------------------------------------
      Wzięte wprost z firmowych znaków — próbkowane z plików logo, nie dobrane
@@ -695,11 +695,18 @@ button.rb-pokaz{background:none; border:0; box-shadow:none; padding:0 2px; min-h
 .okno-tlo{position:fixed; inset:0; z-index:1080; background:var(--zaslona);
           transform:translateZ(0);
           display:flex; align-items:flex-end; justify-content:center}
+/* Wielkość tekstu (gk-motywy.css, jak w hali 11.12): przy „Większy” body ma zoom 1.125, a wysokości od ekranu (vh/dvh)
+   w powiększonym body rosną razem z nim — okno od dołu wychodziło nad ekran (tytuł i ✕ poza ekranem na 320–375 px). Dlatego
+   okna dzielą je przez --gk-zoom (gk-motywy.css ustawia 1.125 / .9; tu wartość zwykła, żeby token był zawsze zdefiniowany). */
+:root{--gk-zoom:1}
+/* Zapas na czas, gdy w paczce jest starszy gk-motywy.css bez --gk-zoom (ten sam współczynnik co zoom „Większy” tam). Arkusz
+   gk-motywy.css ładuje się PO tym pliku i ma tę samą specyficzność, więc jego wartość zawsze wygrywa. */
+:root[data-tekst="wiekszy"]{--gk-zoom:1.125}
 /* Pytanie "na pewno?" stoi NAD oknem z formularzem i go nie dotyka. */
 .pytanie-tlo{z-index:1100; align-items:center}
 .okno.pytanie{max-width:440px; border-radius:var(--promien-12); margin:16px}
 .okno{background:var(--tlo-podniesione); border:1px solid var(--ramka);
-      width:100%; max-width:620px; max-height:94vh; max-height:94dvh; display:flex;
+      width:100%; max-width:620px; max-height:94vh; max-height:calc(94dvh / var(--gk-zoom, 1)); display:flex;
       flex-direction:column; border-radius:var(--promien-12) var(--promien-12) 0 0; overflow:hidden}
 .okno-gora{display:flex; align-items:center; gap:8px; padding:12px 16px;
            border-bottom:1px solid var(--ramka); background:var(--tlo-podniesione)}
@@ -1024,7 +1031,7 @@ a.gk-kafelek-cel { text-decoration: none; }
   .gora{padding-left:236px}
   main{margin-left:224px; padding:24px 24px 40px; max-width:none}
   .okno-tlo{align-items:center}
-  .okno{border-radius:var(--promien-12); max-height:88vh}
+  .okno{border-radius:var(--promien-12); max-height:88vh; max-height:calc(88vh / var(--gk-zoom, 1))}
   .pasek-dolny{display:none}
   .komunikaty{bottom:18px}
   .pasek-polaczenia{margin-left:224px; width:calc(100% - 224px)}
@@ -1176,10 +1183,12 @@ a.gk-kafelek-cel { text-decoration: none; }
 .ik{display:inline-flex; vertical-align:-3px; margin-right:6px}   /* odstęp ikony od napisu 6 px jak w hala.css — część geometrii ikony, poza skalą R-3 */
 .ik svg{display:block; width:16px; height:16px}
 .pusto .duza-ikona svg{display:inline-block}/* Okno „Moje konto” przewija się w środku: cień u dołu (i u góry) mówi, że jest więcej — „Sprawdź dźwięki” nie wygląda na ucięte.
-   Osobna reguła (nie w bloku „Moje konto” wspólnym z GK Flota, który pilnuje t_konta_poprawki). */
+   Osobna reguła (nie w bloku „Moje konto” wspólnym z GK Flota, który pilnuje t_konta_poprawki).
+   Zasłony cienia w kolorze tła okna konta (--karta), nie --tlo-podniesione: w ciemnym motywie zostawały jaśniejsze pasy pod tytułem
+   i nad stopką okien Konto i Powiadomienia (spójność 10.12; GK Flota nie ma tego cienia). */
 .okno-konta .okno-tresc{align-content:start;
-  background:linear-gradient(var(--tlo-podniesione) 30%, transparent) 0 0 / 100% 28px no-repeat local,
-    linear-gradient(transparent, var(--tlo-podniesione) 70%) 0 100% / 100% 28px no-repeat local,
+  background:linear-gradient(var(--karta) 30%, transparent) 0 0 / 100% 28px no-repeat local,
+    linear-gradient(transparent, var(--karta) 70%) 0 100% / 100% 28px no-repeat local,
     linear-gradient(rgba(0,0,0,.2), transparent) 0 0 / 100% 12px no-repeat scroll,
     linear-gradient(transparent, rgba(0,0,0,.2)) 0 100% / 100% 12px no-repeat scroll}
 .ik:only-child{margin-right:0}
@@ -1289,6 +1298,10 @@ a.gk-kafelek-cel { text-decoration: none; }
   box-shadow:0 8px 28px rgba(0,0,0,.35)}
 .menu-wiecej-lista[hidden]{display:none}
 .menu-wiecej-lista button{width:100%; justify-content:flex-start; white-space:nowrap}
+/* Spójność 10.12 (T5/T6): w paskach Tras doszedł „Pobierz” z napisem — żeby pasek Tygodnia dalej mieścił się w jednym rzędzie na 1366 px
+   (wybór T-17; „Więcej” na komputerze zostaje z napisem i szewronem — decyzja 8.12), przełącznik widoków na komputerze ma 8 px po bokach
+   zamiast 16 (Dzień · Tydzień · Lista · Zapisane trasy · Kalendarz — 80 px mniej). Telefon bez zmian (przełącznik przewija się w bok). */
+@media (min-width:821px){ .przelacznik-widoku button{padding-left:8px; padding-right:8px} }
 @media (max-width:820px){
   .menu-wiecej{display:flex; flex:1 1 100%; flex-direction:column; gap:8px}
   .menu-wiecej-lista{position:static; min-width:0; box-shadow:none}
@@ -1417,6 +1430,10 @@ a.gk-kafelek-cel { text-decoration: none; }
 .dowody-zywo{min-height:0; padding:1px 8px; font-size:var(--pismo-13); vertical-align:baseline}
 
 /* RCP (D93, ekran rcp.js): pasek zakresu, formularze, wiersze dni — układ jak w Panelu Zarządczym GK → RCP. */
+/* Spójność 10.12 (decyzja właściciela, T8): chipy części RCP (Dziś · Dni · Grafik · Breloki · Plik dla płac) 12 px nad treścią —
+   jak pasek nad kartą w Raportach i Wskaźnikach (było 4–6 px). */
+.rcp-trasy>.chipy{margin:8px 0 12px}
+.rcp-tresc>:first-child{margin-top:0}
 .rcp-pasek,.rcp-korekta,.rcp-eksport,.rcp-karta-formularz,.rcp-godziny-formularz{display:flex; flex-wrap:wrap; align-items:flex-end; gap:8px; margin:0 0 8px}
 .rcp-pasek label,.rcp-korekta label,.rcp-eksport label,.rcp-karta-formularz label,.rcp-godziny-formularz label{display:grid; gap:4px; font-size:var(--pismo-13); color:var(--tekst-slaby)}
 .rcp-wybor{display:flex!important; align-items:center; gap:8px}
@@ -1458,6 +1475,18 @@ a.gk-kafelek-cel { text-decoration: none; }
 .pasek-narzedzi input:not([type=checkbox]):not([type=radio]):not([type=file]),.pasek-narzedzi select{
   height:var(--wys-paska); min-height:var(--wys-paska); padding-top:0; padding-bottom:0}
 .pasek-narzedzi button:not(.maly):not(.tekstowy):not(.miara-i){min-height:var(--wys-paska)}
+/* Spójność 10.12: „Pobierz ▾” (gk-pliki.js) stał w pasku 2 px niżej od sąsiadów (44 obok 46 px) — ta sama wysokość paska. */
+.pasek-narzedzi .gk-pobierz>summary{min-height:var(--wys-paska)}
+/* Spójność 10.12 (T5/T6): Trasy — „Pobierz” z napisem w pasku na komputerze; na telefonie bez przycisku w pasku (nie spada do
+   osobnego rzędu), za to pozycja „Pobierz” w „Więcej” otwiera to samo menu jako arkusz u dołu ekranu (biuro.js, menuPobierzTras). */
+.menu-wiecej-lista .wiecej-pobierz{display:none}
+@media (max-width:820px){
+  .pasek-narzedzi>.gk-pobierz.pobierz-tras{position:absolute; width:0; height:0; overflow:visible}
+  .pasek-narzedzi>.gk-pobierz.pobierz-tras>summary{display:none}
+  .pasek-narzedzi>.gk-pobierz.pobierz-tras .gk-pobierz-menu{position:fixed; left:8px; right:8px; top:auto;
+    bottom:calc(var(--dol-wys) + 12px + env(safe-area-inset-bottom, 0px)); max-width:none; max-height:70vh; max-height:calc(70vh / var(--gk-zoom, 1)); overflow:auto}
+  .menu-wiecej-lista .wiecej-pobierz{display:inline-flex}
+}
 @media (max-width:820px){ .pasek-narzedzi{--wys-paska:var(--dotyk)} }
 /* Wąska kolumna tygodnia (7 dni na 1366 px ma 140 px): „Poniedziałek 30.11 · 2” nie mieści się w jednym wierszu i data wychodziła
    na krawędź kolumny. Przy sześciu i siedmiu dniach (do 1680 px szerokości okna) data z liczbą tras staje pod nazwą dnia —
@@ -1600,7 +1629,8 @@ details.dla-serwisu>div{padding:4px 0 0 12px; border-left:2px solid var(--ramka)
      szerokość); napis „Więcej” zostaje nazwą przycisku dla czytnika ekranu, lista pozycji rozwija się pod przyciskiem, przy prawej krawędzi. */
   .pasek-narzedzi>.menu-wiecej{display:inline-flex; flex:none; flex-direction:row; order:1; margin-left:auto}
   .pasek-dnia>label.pole-dnia{min-width:140px}      /* data + „+ Nowa trasa” + „trzy kropki” w jednym rzędzie także na telefonie 360 px */
-  .pasek-narzedzi>.menu-wiecej>#t-wiecej{width:44px; min-width:44px; padding:0; justify-content:center; gap:0}
+  /* Spójność 10.12: przycisk musi być flexem — inaczej ::before (kropki) jest w linii, bez szerokości, i zostaje pusty kwadrat. */
+  .pasek-narzedzi>.menu-wiecej>#t-wiecej{display:inline-flex; align-items:center; width:44px; min-width:44px; padding:0; justify-content:center; gap:0}
   .pasek-narzedzi>.menu-wiecej>#t-wiecej .ik{display:none}
   .pasek-narzedzi>.menu-wiecej>#t-wiecej .napis-wiecej{position:absolute; width:1px; height:1px; margin:-1px; padding:0; border:0;
     overflow:hidden; clip:rect(0 0 0 0); clip-path:inset(50%); white-space:nowrap}
@@ -1674,10 +1704,10 @@ details.dla-serwisu>div{padding:4px 0 0 12px; border-left:2px solid var(--ramka)
 
 /* ==================================== KONTO-I-POWIADOMIENIA + PERSONALIZACJA (10.12.2026) ===
    Decyzje właściciela 10.12.2026 (wszystkie aplikacje GK; nazwy i układ jak w rodzinie hali — konto.js, hala.css):
-   1) Nagłówek: dzwonek z podpisem „Powiadomienia” (okno: lista u góry, ustawienia na dole) i ikona osoby z podpisem
-      „Konto” (okno „Konto i personalizacja”: tylko Wygląd, Zmień hasło, Wyloguj). Żółty pasek „czeka na wysłanie”
+   1) Nagłówek: dzwonek z podpisem „Powiadomienia” (okno: lista u góry, ustawienia na dole) i paleta z podpisem
+      „Personalizacja” (noc 10/11.12; konto osoby — Ustawienia → Moje konto). Żółty pasek „czeka na wysłanie”
       z „Wyślij” — tylko gdy coś czeka. W menu: Instrukcja nad „Wyloguj”, wersja małym szarym napisem na samym dole.
-   2) Personalizacja tylko Panelu SP na komputerze (≥ 821 px, rola biura): motyw firmowy (data-gk-motyw), Jak w systemie /
+   2) Personalizacja (od nocy 10/11.12 każda rola, telefon i komputer): motyw firmowy (data-gk-motyw), Jak w systemie /
       Jasny / Ciemny (data-motyw) i wielkość tekstu (data-tekst) na <html>. Barwy motywów NIE stoją tutaj: wspólny plik
       rodziny GK gk-motywy.css (+ lista gk-motywy.js; kopie 1:1 z huba) — nadpisuje wyłącznie tokeny strefy B; kontrast
       ≥ 4,5:1 liczy test t_personalizacja.py. Karty motywów też mają wygląd stamtąd.
@@ -1714,7 +1744,7 @@ details.dla-serwisu>div{padding:4px 0 0 12px; border-left:2px solid var(--ramka)
 .menu-wersja:empty{display:none}
 
 /* ---- okno „Powiadomienia” ---- */
-.lista-powiadomien{max-height:46vh; overflow-y:auto; margin:0 -4px; padding:0 4px}
+.lista-powiadomien{max-height:46vh; max-height:calc(46vh / var(--gk-zoom, 1)); overflow-y:auto; margin:0 -4px; padding:0 4px}
 .lista-powiadomien ul.powiadomienia{list-style:none; margin:0; padding:0; display:grid; gap:8px}
 .lista-powiadomien .powiadomienie{display:flex; align-items:flex-start; gap:12px; width:100%; text-align:left;
   padding:8px 12px; min-height:44px; border:1px solid var(--ramka); border-radius:var(--promien-8);
@@ -1738,3 +1768,94 @@ details.dla-serwisu>div{padding:4px 0 0 12px; border-left:2px solid var(--ramka)
    motywu Firma Grześkowiak (GK) ciemny ma tylko 4,21:1 — atrament motywu (jego --akcent-tekst) ma 6:1. */
 :root[data-gk-motyw="grzeskowiak_gk"][data-motyw="ciemny"]{--nasze-tekst:#E8C062;}
 /* ==================================== koniec KONTO-I-POWIADOMIENIA + PERSONALIZACJA === */
+
+/* ==================================== STATYSTYKI + USTAWIENIA W GRUPACH (noc 10/11.12.2026) ===
+   Decyzje właściciela 1, 5 i 7: w nagłówku „Personalizacja” (ikona paleta) zamiast „Konto”; Statystyki (części-chipy) i Ustawienia
+   (grupy-chipy) — na komputerze zwarty rząd, na telefonie jeden poziomo przewijany rząd (zasada GK: filtry i części na wierzchu). */
+.ik-personalizacja{display:inline-flex}
+.ik-personalizacja svg{width:22px; height:22px}
+/* Telefon: tytuł ekranu czytelny W CAŁOŚCI od 320 px, podpisy „Powiadomienia” i „Personalizacja” zostają (standard hali: podpisy
+   12 px na telefonie) — ten sam układ co GK Flota (koordynator 11.12). Miejsce na tytuł:
+   - ciaśniejszy nagłówek (marginesy 8 px, odstępy 4 px, ikony bez odstępów między sobą);
+   - kropka połączenia do 400 px węższa (32 px; cały pasek wysokości nagłówka nadal jest polem dotyku);
+   - tytuł łamie się tylko między słowami (nigdy „Ustawie|nia”); długi tytuł (klasa .dlugi z app.js → dopasujTytul) ma 14 px;
+   - na najwęższych telefonach (≤ 340 px, czyli 320) „Personalizacja” zostaje samą ikoną palety — nazwę czyta czytnik ekranu
+     (aria-label) i pokazuje dymek (title). „Powiadomienia” zostają z podpisem.
+   Okno Personalizacja: karty motywów jedna pod drugą daje wspólny gk-motywy.css (≤ 480 px, gałąź hali 11.12). */
+@media (max-width:820px){
+  .gora{padding-left:8px; padding-right:8px; gap:4px}
+  .gora-prawo{gap:0}
+  .stan-sieci-btn{padding:0 4px}
+  .tytul{overflow-wrap:normal; word-break:normal}
+  .tytul.dlugi{font-size:var(--pismo-14)}
+}
+@media (max-width:400px){
+  .gora .stan-sieci-btn{min-width:32px; padding:0}
+}
+@media (max-width:360px){
+  .gora .ikona-btn.z-podpisem .podpis-ikony{font-size:12px; letter-spacing:-.4px}   /* najmniejsze pismo skali R-3 */
+}
+@media (max-width:340px){
+  /* Wyjątek opisany wyżej: tylko podpis Personalizacji, tylko poniżej 341 px; ukryty wizualnie, nie usunięty. */
+  .gora #btn-konto .podpis-ikony{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap}
+  /* Długi tytuł na 320 px: 13 px (skala R-3), do trzech krótkich wierszy — nadal w wysokości nagłówka. */
+  .tytul.dlugi{font-size:13px; line-height:1.1; -webkit-line-clamp:3}
+}
+/* Części Statystyk: zakładki z podkreśleniem (ten sam wzór co Statystyki i zakładki zadań Panelu Zarządczego GK) — wybraną znaczy
+   kreska w kolorze akcentu i mocniejszy napis, reszta to zwykły tekst. Grupy Ustawień zostają chipami (jak w Panelu). */
+.zakladki-czesci{display:flex; gap:4px; border-bottom:1px solid var(--ramka)}
+.zakladka-czesci{min-height:var(--dotyk); padding:0 12px; margin-bottom:-1px; border:0; border-bottom:3px solid transparent;
+  border-radius:0; background:none; box-shadow:none; color:var(--tekst-slaby); font-weight:600; white-space:nowrap}
+.zakladka-czesci:hover{filter:none; color:var(--tekst)}
+.zakladka-czesci[aria-selected="true"]{color:var(--tekst); font-weight:700; border-bottom-color:var(--akcent)}
+@media (max-width:820px){
+  .grupy-ustawien,.czesci-statystyk{flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; margin-left:-4px; margin-right:-4px;
+    padding:0 4px 4px}
+  .czesci-statystyk{padding-bottom:0}
+  .grupy-ustawien::-webkit-scrollbar,.czesci-statystyk::-webkit-scrollbar{display:none}
+  .grupy-ustawien .chip,.czesci-statystyk .zakladka-czesci{flex:none; white-space:nowrap}
+}
+.grupy-ustawien,.czesci-statystyk{margin:0 0 12px}
+/* Ustawienia na telefonie (wzór K-P11 Panelu Zarządczego GK i GK Flota): lista grup jedna pod drugą, po wyborze grupa z powrotem
+   „Ustawienia” u góry. Na komputerze zostają chipy grup (lista i powrót schowane). */
+/* Pigułki części w grupach (runda ujednolicenia 11.12, jak Panel Zarządczy GK i GK Flota): „Moje konto”, potem podpis grupy
+   (szary, mały) i pigułki jej części; na telefonie lista z nagłówkami grup. */
+.grupy-ustawien{display:flex; flex-wrap:wrap; align-items:center; gap:8px 20px}
+.grupa-ustawien{display:flex; flex-wrap:wrap; align-items:center; gap:8px}
+.grupa-ustawien-nazwa{font-size:13px; font-weight:600; color:var(--tekst-slaby)}
+.lista-ustawien-grupa{margin:12px 0 0; font-size:13px; font-weight:700; text-transform:uppercase; letter-spacing:.4px; color:var(--tekst-slaby)}
+.lista-ustawien,.powrot-ustawien{display:none}
+.lista-ustawien-przycisk{display:flex; align-items:center; gap:12px; width:100%; min-height:52px; padding:0 16px; text-align:left;
+  font-weight:600}
+.lista-ustawien-przycisk > span:not(.ik){flex:1 1 auto; min-width:0}
+.lista-ustawien-przycisk > .ik:last-child{color:var(--tekst-slaby); margin:0}
+@media (max-width:820px){
+  .ustawienia-ekran.z-lista .grupy-ustawien{display:none}
+  .ustawienia-ekran.z-lista.na-liscie .lista-ustawien{display:grid; gap:8px}
+  .ustawienia-ekran.z-lista.na-liscie #ust-tresc{display:none}
+  .ustawienia-ekran.z-lista:not(.na-liscie) .powrot-ustawien{display:flex; align-items:center; gap:12px; margin:0 0 12px}
+  .powrot-ustawien button{display:inline-flex; align-items:center; gap:4px; flex:none; min-height:44px; padding-left:8px}
+  .powrot-ustawien b{font-size:18px; min-width:0}
+}
+.moje-konto{display:grid; gap:12px; max-width:560px}
+/* Moje konto jak karta hali (runda ujednolicenia 11.12, STYL-GK): pozycje (Dane w tym urządzeniu, Kody QR, Moje uprawnienia)
+   pełnej szerokości z obrysem i ikoną, jedna pod drugą; na dole [Zmień hasło] (obrys) i [Wyloguj] (ciemny) obok siebie, równe,
+   na ≤ 340 px jeden pod drugim. */
+.moje-konto .konto-kto{margin:0}
+.moje-konto-pozycje{display:grid; gap:8px}
+.moje-konto-pozycje button{display:flex; align-items:center; justify-content:flex-start; text-align:left; gap:8px; width:100%;
+  min-height:var(--dotyk)}
+.moje-konto .moje-konto-dol{display:flex; flex-wrap:nowrap; gap:8px}
+.moje-konto .moje-konto-dol button{flex:1 1 0; min-width:0; display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  min-height:var(--dotyk); margin:0}
+.moje-konto .moje-konto-dol button.ukryty{display:none}
+@media (max-width:340px){
+  .moje-konto .moje-konto-dol{flex-direction:column}
+  .moje-konto .moje-konto-dol button{flex:none; width:100%}
+}
+/* Statystyki → Dostawy: opis zakresu i „Pobierz dostawy” w jednym rzędzie (na telefonie jedno pod drugim). */
+.okres-i-pobierz{display:flex; align-items:center; justify-content:space-between; gap:8px 12px; flex-wrap:wrap; margin:0 0 8px}
+.okres-i-pobierz .okres-opis{margin:0}
+/* Okno konta przy „Większy” (--gk-zoom): tu, nie we wspólnym z GK Flota bloku „Moje konto” (ten musi zostać 1:1 z Flotą). */
+.okno-konta .okno{max-height:calc((100dvh - 38px) / var(--gk-zoom, 1))}
+/* ==================================== koniec STATYSTYKI + USTAWIENIA W GRUPACH === */

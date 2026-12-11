@@ -80,7 +80,7 @@ EKRANY.pulpit = {
         ${chipyAutHtml(p.auta_ikol)}
       </div>
       ${p.ostatnie_pozycje.length ? '' : `<div class="male slaby mapa-podpowiedz">${p.ikol
-        ? 'Auta pojawią się na mapie, gdy lokalizator w aucie przekaże pozycję (Ustawienia → Zaawansowane → Lokalizatory w autach: przypisz lokalizator do kierowcy). Do tego czasu mapa jest zmniejszona.'
+        ? 'Auta pojawią się na mapie, gdy lokalizator w aucie przekaże pozycję (Ustawienia → Serwer → Połączenia GK → Lokalizatory w autach: przypisz lokalizator do kierowcy). Do tego czasu mapa jest zmniejszona.'
         : 'Auta pojawią się na mapie, gdy lokalizatory w autach (IKOL) przekażą pozycje. Do tego czasu mapa jest zmniejszona.'}
         <button type="button" class="maly" id="p-mapa-rozmiar" aria-expanded="false">Powiększ mapę</button></div>`}
       <div class="mapa${p.ostatnie_pozycje.length ? '' : ' zwinieta'}" id="p-mapa"></div>`;
@@ -486,8 +486,8 @@ function rysujKafelkiPulpitu() {
     b.onclick = () => {
       const przewin = id => { const c = document.getElementById(id); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
       if (k.doUstawien !== undefined) {
-        // Prosto do sekcji, która alarm naprawia — leży pod zwiniętym „Zaawansowane”.
-        pokazEkran('ustawienia', { sekcja: SEKCJA_ALARMU[k.doUstawien] });
+        // Prosto do sekcji, która alarm naprawia (Ustawienia → Serwer).
+        pokazEkran('ustawienia', { grupa: 'serwer', sekcja: SEKCJA_ALARMU[k.doUstawien] });
       } else if (k.idzie === 'zywo') przewin('p-zywo');
       else if (k.idzie === 'nieudane') przewin('p-nieudane');
       else if (k.idzie === 'przyjecie') przewin('p-do-przyjecia');
@@ -495,7 +495,7 @@ function rysujKafelkiPulpitu() {
       else if (k.idzie === 'odrzucone') pokazEkran('odrzucone');
       else if (k.idzie === 'bez-kierowcy') pokazTrasyBezKierowcy(k.dzien);
       // ten sam zakres, żeby liczba z pulpitu zgadzała się z listą po kliknięciu
-      else if (k.idzie === 'braki') pokazEkran('raporty', { od: k.od, do: k.do });
+      else if (k.idzie === 'braki') pokazEkran('statystyki', { czesc: jestAdministratorem() ? 'praca' : 'sprawdzenie', od: k.od, do: k.do });
     };
   });
 }
@@ -573,14 +573,14 @@ EKRANY.trasy = {
         <label class="pole-dnia">Dzień<input type="date" id="t-data" value="${data}"></label>
         ${nawigacjaOkresu({ wstecz: 't-wczoraj', srodek: 't-dzis', dalej: 't-jutro' }, 'dzień', 'Dziś', data === dzisiaj())}
         <button type="button" class="glowny" id="t-nowa">+ Nowa trasa</button>
-        ${menuPobierz(['trasy', 'dostawy'], { okres: { od: data, do: data }, tylkoIkona: true })}
-        ${menuWiecejTras([`<button type="button" id="t-import">${ikonka('raporty')}Wczytaj z Excela</button>`,
+        ${menuPobierzTras(data, data)}
+        ${menuWiecejTras([pozycjaPobierzWWiecej(), `<button type="button" id="t-import">${ikonka('raporty')}Wczytaj z Excela</button>`,
           kontoBiura() ? `<button type="button" id="t-powtorz" title="Kopiuje trasy ostatniego dnia, w którym były, na ${polskaData(data)}">${ikonka('powtarzaj')}Powtórz wczoraj</button>` : '',
           przyciskCzyszczeniaTras()])}
       </div>
       ${htmlFiltrow(f, def, widoczne.length, trasy.length)}
       ${kierowcy.length ? '' : `<div class="wstega uwaga">
-          Nie masz jeszcze żadnego konta kierowcy. Załóż je w ${jestAdministratorem() ? 'Administracji → Pracownicy' : 'Ustawieniach → Konta kierowców'}.</div>`}
+          Nie masz jeszcze żadnego konta kierowcy. Załóż je w Ustawieniach → Ludzie.</div>`}
       ${widoczne.length ? kartyTrasWgAuta(widoczne)
         : `<div class="karta"><div class="pusto"><span class="duza-ikona">${GKIkony.html('mapa', 38)}</span>
              ${!bezFiltrow && trasy.length ? `Na ${polskaData(data)} żadna trasa nie pasuje do wybranych filtrów.
@@ -682,7 +682,7 @@ function nawigacjaOkresu(id, okres, srodek, biezacy) {
 function menuWiecejTras(przyciski) {
   const lista = (przyciski || []).filter(Boolean);
   if (!lista.length || jestPodgladem()) return '';
-  return `<span class="menu-wiecej"><button type="button" id="t-wiecej" aria-haspopup="true" aria-expanded="false" aria-controls="t-wiecej-lista"><span class="napis-wiecej">Więcej</span>${ikonka('szewron-dol', 16, true)}</button>
+  return `<span class="menu-wiecej"><button type="button" id="t-wiecej" title="Więcej" aria-haspopup="true" aria-expanded="false" aria-controls="t-wiecej-lista"><span class="napis-wiecej">Więcej</span>${ikonka('szewron-dol', 16, true)}</button>
       <span class="menu-wiecej-lista" id="t-wiecej-lista" hidden>${lista.join('')}</span></span>`;
 }
 function zamknijMenuWiecej(procz) {
@@ -999,8 +999,8 @@ async function rysujListeTras(pole, data, kierowcy) {
     <div class="pasek-narzedzi">
       ${przelacznikWidokuTras('lista')}
       <button type="button" class="glowny" id="t-nowa">+ Nowa trasa</button>
-      ${menuPobierz(['trasy', 'dostawy'], { okres: { od, do: doDnia } })}
-      ${menuWiecejTras([`<button type="button" id="t-import">${ikonka('raporty')}Wczytaj z Excela</button>`, przyciskCzyszczeniaTras()])}
+      ${menuPobierzTras(od, doDnia)}
+      ${menuWiecejTras([pozycjaPobierzWWiecej(), `<button type="button" id="t-import">${ikonka('raporty')}Wczytaj z Excela</button>`, przyciskCzyszczeniaTras()])}
     </div>
     ${htmlFiltrow(f, def, widoczne.length, trasy.length)}
     <div class="male slaby" id="t-zakres-listy" style="margin-bottom:10px">${escHtml(opisZakresuListy(od, doDnia, !!(f.od || f.do), dni > MAKS_DNI))}</div>
@@ -1159,7 +1159,8 @@ async function rysujTydzienTras(pole, data, kierowcy) {
       <label class="pole-dnia">Dzień w tygodniu<input type="date" id="t-data" value="${data}"></label>
       ${nawigacjaOkresu({ wstecz: 't-wczoraj', srodek: 't-ten-tydzien', dalej: 't-jutro' }, 'tydzień', 'Ten tydzień', dni.includes(dzis))}
       <button type="button" class="glowny" id="t-nowa">+ Nowa trasa</button>
-      ${menuWiecejTras([`<button type="button" id="t-import">${ikonka('raporty')}Wczytaj z Excela</button>`, przyciskCzyszczeniaTras()])}
+      ${menuPobierzTras(pon, niedz)}
+      ${menuWiecejTras([pozycjaPobierzWWiecej(), `<button type="button" id="t-import">${ikonka('raporty')}Wczytaj z Excela</button>`, przyciskCzyszczeniaTras()])}
     </div>
     ${htmlFiltrow(f, def, widoczne.length, trasy.length)}
     <div class="tydzien-nawigacja">
@@ -1189,6 +1190,7 @@ async function rysujTydzienTras(pole, data, kierowcy) {
   pole.querySelector('#t-jutro').onclick = () => pokazEkran('trasy', { data: przesunDate(pon, 7), widok: 'tydzien' });
   pole.querySelector('#t-ten-tydzien').onclick = () => pokazEkran('trasy', { data: dzis, widok: 'tydzien' });
   pole.querySelector('#t-nowa').onclick = () => oknoNowejTrasy(data, kierowcy);
+  podepnijPobieranieTras(pole);
   podepnijImportTras(pole);
   podepnijCzyszczenieTras(pole);
   pole.querySelectorAll('[data-nowa-na]').forEach(b => b.onclick = () => oknoNowejTrasy(b.dataset.nowaNa, kierowcy));
@@ -1303,7 +1305,7 @@ async function przyjmijDostawyTrasy(g, poZmianie) {
   if (!await potwierdz('Zatwierdzić dostarczone punkty?',
     `Zatwierdzisz ${ile} ${odmiana(ile, 'dostarczony punkt', 'dostarczone punkty', 'dostarczonych punktów')} z trasy „${g.nazwa}”. ` +
     (g.pozycje.length > ile ? `Pozostałe ${g.pozycje.length - ile} (nieudane) zostają do Twojej decyzji. ` : '') +
-    'Sprawdziłeś zdjęcia i podpisy?')) return;
+    'Zdjęcia i podpisy sprawdzone?')) return;
   let zrobione = 0, wKolejce = 0;
   for (const x of g.dostarczone) {
     const w = await sprobuj(() => zapisBiura('POST', `/api/przystanki/${x.id}/przyjmij-dostawe`, {}, {
@@ -1423,7 +1425,7 @@ function miniaturyDowodow(zal, typ, etykieta, token, podpis) {
 }
 
 /* ============ sprawdzanie płyt i „Do zabrania dodatkowo” — co widzi biuro (decyzje właściciela 7.12.2026) ============
-   Kierowca potwierdza płyty przy każdej pozycji Załadunku (dostawa) albo przy postoju w naszym magazynie („Sprawdziłem
+   Kierowca potwierdza płyty przy każdej pozycji Załadunku (dostawa) albo przy postoju w naszym magazynie („Sprawdzone:
    płyty…” albo „Nic stąd nie zabieram”); biuro dopisuje do dostawy „Do zabrania dodatkowo”, kierowca zaznacza „Zabrane”.
    Tu są czyste funkcje stanu (z nich rysują się wiersz trasy, „Do zatwierdzenia” i karta punktu). Brak pól w danych
    (starszy program albo puste) = nic nie rysujemy, więc wiersze bez tej funkcji wyglądają jak dotąd. */
@@ -2504,7 +2506,7 @@ EKRANY.trasa = {
    się postęp punktów, przerysowujemy ekran — ale nie spod palca (otwarte okno, kursor w polu; szkic formularza i tak
    wraca) i z zachowaniem przewinięcia. Bez programu nic nie robimy (pamięć podręczna ma ten sam stan). */
 /* Tylko do odświeżania widoku (nie odcisk konfliktów kolejki biura — ten liczy app.js: odciskZrodla/planTrasy). Załadunek,
-   „Sprawdziłem płyty” i „Zabrane” z telefonu też przerysowują ekran trasy (recenzja 7.12). */
+   „Sprawdzone: brak uszkodzeń” i „Zabrane” z telefonu też przerysowują ekran trasy (recenzja 7.12). */
 function odciskPostepuTrasy(t) {
   return [t.status, t.start_o, t.koniec_o].concat((t.przystanki || []).map(p =>
     [p.id, p.status, p.zamkniete_o, p.do_przyjecia, p.przyjeto_o, p.zaladowano_o, p.plyty_sprawdzone, p.zabrane_o,
@@ -3785,7 +3787,7 @@ function oknoImportuPliku() {
           <input type="file" id="ip-plik" accept=".csv,.txt,.xlsx,.xlsm"></label>
         <p class="male slaby">Przyjmuję CSV (średnik, przecinek albo tabulator) i Excel .xlsx, także z polskimi znakami.
           Kolumny rozpoznaję po zawartości — także w pliku <b>bez nagłówka</b>, z <b>adresem w jednej kolumnie</b>
-          albo z kartoteką na <b>innej zakładce</b>. Zanim cokolwiek zapiszę, pokażę, co zrozumiałem.</p>`;
+          albo z kartoteką na <b>innej zakładce</b>. Przed zapisem pokażę podgląd do sprawdzenia.</p>`;
     }
     const opcje = (wybrane) => podglad.naglowek.map((h, i) =>
       `<option value="${i}" ${wybrane === i ? 'selected' : ''}>${escHtml(
@@ -3798,8 +3800,8 @@ function oknoImportuPliku() {
         ${podglad.pustych ? `· ${podglad.pustych} pustych pominę` : ''}
         <div class="male" style="font-weight:400; margin-top:6px">
           ${podglad.ma_naglowek
-            ? `Nagłówek znalazłem w wierszu ${podglad.wiersz_naglowka + 1}.`
-            : 'Nagłówka nie ma — kolumny rozpoznałem po tym, co w nich jest.'}
+            ? `Nagłówek jest w wierszu ${podglad.wiersz_naglowka + 1}.`
+            : 'Nagłówka nie ma — kolumny rozpoznane po tym, co w nich jest.'}
           ${podglad.rozbijac_adres
             ? ' Adres jest sklejony w jednej kolumnie — rozbijam go na ulicę, kod i miasto.'
             : ''}
@@ -4038,6 +4040,14 @@ function kafelekZPodpisem(napis, wartosc, podpis, info) {
 function opisyKafelkowRaportu(sumy, retencjaGpsDni) {
   const godz = h => godzinyMinuty((h || 0) * 60);
   return {
+    // Spójność 10.12 (decyzja właściciela, T7): „i” przy każdym kafelku z liczbą (STYL-GK §1c) — także „Dni pracy” i „Dostawy”.
+    'rb-dni': { nazwa: 'Dni pracy',
+      tekst: 'Dzień pracy to jeden kierowca w jednym dniu (dwóch kierowców tego samego dnia = 2 dni). Liczą się dni z rozpoczętą trasą '
+        + 'albo z raportem kierowcy; dzień z trasą bez startu („nie rozpoczęta”) jest w tabeli, ale nie w tej liczbie. Pod liczbą — dni '
+        + 'zakończone bez raportu kierowcy (godziny i kilometry z tras i GPS). Odwołane trasy się nie liczą.' },
+    'rb-dostawy': { nazwa: 'Dostawy',
+      tekst: 'Punkty tras z tego okresu zamknięte jako dostarczone (także nasze miejsca: odbiór i doładunek). Pod liczbą — punkty '
+        + 'zamknięte jako nieudane. Punkty jeszcze otwarte, odwołane i z odwołanych tras się nie liczą.' },
     'rb-godziny': { nazwa: 'Godziny pracy',
       tekst: `Z raportów kierowców ${godz(sumy.godziny_raportow)}, reszta z tras (start trasy do końca trasy albo ostatniego zamknięcia punktu). `
         + 'Różnica w tabeli to rozpiętość dnia z raportu (od startu do końca, bez odejmowania przerwy) minus rozpiętość z tras.' },
@@ -4136,24 +4146,9 @@ function przelaczWiecejRaportu(przycisk) {
   przycisk.textContent = pokaz ? 'mniej' : 'więcej';
 }
 
-/* Raport pracy biura (decyzje właściciela 2026-11-23). Szef Sprzedaży i Menedżer: godziny, kilometry i paliwo wszystkich
-   kierowców oraz sekcja „Terminowość planowania” (wynik pracy biura). Biuro: tylko „Do sprawdzenia” (praca operacyjna)
-   i dostawy do Excela — serwer odmawia reszty (403), tu tych widoków po prostu nie ma. */
-async function rysujRaportyBiura(pole, param) {
-  if (!jestAdministratorem()) return rysujDoSprawdzenia(pole, param);
-  const planowanie = param.sekcja === 'planowanie';
-  pole.innerHTML = `
-    <div class="chipy" id="rb-sekcje" role="group" aria-label="Sekcja raportu">
-      <button type="button" class="chip${planowanie ? '' : ' wybrany'}" aria-pressed="${!planowanie}" data-sekcja="praca">Godziny i kilometry</button>
-      <button type="button" class="chip${planowanie ? ' wybrany' : ''}" aria-pressed="${planowanie}" data-sekcja="planowanie">Terminowość planowania</button>
-    </div>
-    <div id="rb-sekcja"></div>`;
-  pole.querySelectorAll('#rb-sekcje [data-sekcja]').forEach(b => b.onclick = () => {
-    if ((b.dataset.sekcja === 'planowanie') !== planowanie) pokazEkran('raporty', { sekcja: b.dataset.sekcja });
-  });
-  const sekcja = pole.querySelector('#rb-sekcja');
-  return planowanie ? rysujTerminowoscPlanowania(sekcja) : rysujPraceKierowcow(sekcja, param);
-}
+/* Raport pracy biura (decyzje właściciela 2026-11-23) — od nocy 10/11.12 części Statystyk (wskazniki.js → EKRANY.statystyki).
+   Szef Sprzedaży i Menedżer: „Godziny i kilometry” (rysujPraceKierowcow) i „Terminowość planowania”; biuro: „Do sprawdzenia”
+   (rysujDoSprawdzenia) i dostawy do pobrania — serwer odmawia reszty (403), tu tych widoków po prostu nie ma. */
 
 /* Adres pobrania trafia do historii przeglądarki, więc nie wkładamy w niego tokenu sesji — bierzemy osobny, ważny
    pięć minut i tylko do pobierania. adresDanych(): z GitHub Pages plik CSV wydaje program w biurze, nie Pages. */
@@ -4221,7 +4216,7 @@ async function rysujDoSprawdzenia(pole, param) {
   pole.querySelector('[data-eksport]').onclick = () => pobierzCsv('dostawy', od, doDnia);
   if (typeof GKPliki !== 'undefined') GKPliki.podepnij(pole, w => pobierzZestawienie(w.co, w.format, od, doDnia));
   rysujBraki(pole.querySelector('#rb-braki'), od, doDnia);
-  const odswiez = (o, d) => pokazEkran('raporty', { od: o, do: d });
+  const odswiez = (o, d) => pokazEkran('statystyki', { czesc: 'sprawdzenie', od: o, do: d });
   pole.querySelector('#rb-od').onchange = () => odswiez(pole.querySelector('#rb-od').value, pole.querySelector('#rb-do').value);
   pole.querySelector('#rb-do').onchange = () => odswiez(pole.querySelector('#rb-od').value, pole.querySelector('#rb-do').value);
   pole.querySelector('#rb-14').onclick = () => odswiez(przesunDate(dzisiaj(), -13), dzisiaj());
@@ -4268,12 +4263,12 @@ async function rysujPraceKierowcow(pole, param) {
       własny raport kierowcy ma pierwszeństwo.</div>
 
     <div class="kafelki-liczb gk-kafelki raport-kafelki" aria-label="Podsumowanie zakresu">
-      ${kafelekZPodpisem('Dni pracy', sumy.dni || 0, `${sumy.dni_bez_raportu || 0} bez raportu kierowcy`)}
+      ${kafelekZPodpisem('Dni pracy', sumy.dni || 0, `${sumy.dni_bez_raportu || 0} bez raportu kierowcy`, 'rb-dni')}
       ${kafelekZPodpisem('Godziny pracy', godz(sumy.godziny != null ? sumy.godziny : (sumy.godziny_raportow || sumy.godziny_zlecen || 0)),
         `z raportów ${godz(sumy.godziny_raportow || 0)}`, 'rb-godziny')}
       ${kafelekZPodpisem('Kilometry', liczbaPl(sumy.km != null ? sumy.km : (sumy.km_raportow || 0)),
         `z raportów ${liczbaPl(sumy.km_raportow || 0)}`, 'rb-km')}
-      ${kafelekZPodpisem('Dostawy', sumy.dostarczone || 0, `${sumy.nieudane || 0} nieudanych`)}
+      ${kafelekZPodpisem('Dostawy', sumy.dostarczone || 0, `${sumy.nieudane || 0} nieudanych`, 'rb-dostawy')}
     </div>
 
     ${sumy.dni_bez_raportu && odrzucone.length ? `<div class="wstega info" id="rb-odrzucone-info" style="margin:0 0 12px">
@@ -4315,7 +4310,7 @@ async function rysujPraceKierowcow(pole, param) {
   const przyciskOdrzuconych = pole.querySelector('#rb-odrzucone');
   if (przyciskOdrzuconych) przyciskOdrzuconych.onclick = () => pokazEkran('odrzucone');
 
-  const odswiez = () => pokazEkran('raporty', {
+  const odswiez = () => pokazEkran('statystyki', { czesc: 'praca',
     od: pole.querySelector('#rb-od').value, do: pole.querySelector('#rb-do').value,
     kierowca: (pole.querySelector('#rb-kierowca') || {}).value || '',
   });
@@ -4323,12 +4318,12 @@ async function rysujPraceKierowcow(pole, param) {
   pole.querySelector('#rb-do').onchange = odswiez;
   const wybor = pole.querySelector('#rb-kierowca');
   if (wybor) wybor.onchange = odswiez;
-  pole.querySelector('#rb-14').onclick = () => pokazEkran('raporty', {
+  pole.querySelector('#rb-14').onclick = () => pokazEkran('statystyki', { czesc: 'praca',
     od: przesunDate(dzisiaj(), -13), do: dzisiaj(), kierowca: kierowcaId,
   });
   pole.querySelector('#rb-miesiac').onclick = () => {
     const d = new Date();
-    pokazEkran('raporty', {
+    pokazEkran('statystyki', { czesc: 'praca',
       // Pierwszy dzień miesiąca o północy CZASU LOKALNEGO — przez UTC wychodził
       // ostatni dzień poprzedniego miesiąca.
       od: dataLokalna(new Date(d.getFullYear(), d.getMonth(), 1)),
@@ -4522,7 +4517,7 @@ function kartaKontKierowcow(ustawienia, konta) {
     <div class="wstega info">${mozna
       ? 'Kierowcę zakładasz tutaj — konto powstaje w <b>Panelu Zarządczym GK</b>, jedno dla osoby we wszystkich aplikacjach GK. Hasło startowe: <b>haslo123</b>.'
       : powod === 'awaryjny' ? 'Kierowców zakłada osoba z kontem z Panelu — zaloguj się swoim kontem z Panelu.'
-        : 'Teraz kierowców zakłada się w <b>Panelu → Administracja</b> (brak połączenia z Panelem).'}</div>
+        : 'Teraz kierowców zakłada się w <b>Panelu → Ustawienia → Pracownicy</b> (brak połączenia z Panelem).'}</div>
     ${blokKierowcowZablokowanych(konta)}
     <div class="tabela-przewijana"><table>
       <thead><tr><th>Imię</th><th>Login</th><th>Telefon</th><th></th></tr></thead>
@@ -4538,7 +4533,7 @@ function kartaKontKierowcow(ustawienia, konta) {
 
 /* „Kierowcy zablokowani” (2026-11-09, jak w GK Flota): kto z kierowców czeka albo jest zablokowany przy logowaniu
    z internetu, z przyciskiem „Odblokuj”. Biuro odblokowuje tylko kierowców (serwer pilnuje tego samego); administrator
-   ma „Odblokuj” przy każdym koncie w Administracji → Konta. Z firmowego wifi kierowca wchodzi normalnie. */
+   ma „Odblokuj” przy każdym koncie w Ustawieniach → Ludzie. Z firmowego wifi kierowca wchodzi normalnie. */
 function blokKierowcowZablokowanych(konta) {
   const zablokowani = (konta || []).filter(x => (x.z_internetu || {}).blokada);
   if (!zablokowani.length) return '<p class="male slaby" style="margin:8px 0">Nikt z kierowców nie jest zablokowany przy logowaniu z internetu.</p>';
@@ -4549,54 +4544,41 @@ function blokKierowcowZablokowanych(konta) {
       <button class="maly glowny" data-odblokuj="${x.id}">Odblokuj</button></div>`).join('')}</div>`;
 }
 
-async function rysujUstawieniaBiura(pole) {
-  const chipy = `<div class="chipy" role="group" aria-label="Skróty">
-      <button type="button" class="chip" id="u-miejsca">Miejsca wyjazdu</button>
-      <button type="button" class="chip" id="u-zapros">Zaproś kierowcę</button>
-    </div>`;
-  const podepnijChipy = () => {
-    pole.querySelector('#u-miejsca').onclick = () => pokazEkran('lokalizacje');
-    pole.querySelector('#u-zapros').onclick = () => pokazEkran('zaproszenie');
-  };
+/* Biuro: część Konta kierowców (grupa Ludzie) albo Firma (firma i baza, godziny, przerwy). Zaproś kierowcę i Miejsca
+   wyjazdu to osobne części (EKRANY.zaproszenie / EKRANY.lokalizacje). */
+async function rysujUstawieniaBiura(pole, czesc) {
+  const ludzie = czesc === 'pracownicy';
   let ustawienia, konta;
   try {
-    [ustawienia, konta] = await Promise.all([API.get('/api/ustawienia'), API.get('/api/konta-kierowcow')]);
+    [ustawienia, konta] = await Promise.all([API.get('/api/ustawienia'), ludzie ? API.get('/api/konta-kierowcow') : null]);
     stan.ustawienia = ustawienia;
     await odswiezLokalizacje();
   } catch (e) {
-    // Skróty (Miejsca wyjazdu, Zaproś kierowcę) były pozycjami menu i otwierały się bez tego zapytania — przy braku serwera zostają.
-    pole.innerHTML = `${chipy}<div class="karta"><h2>Nie udało się wczytać</h2><p class="slaby">${escHtml(poLudzku(e))}</p>
-      <button class="glowny" onclick="pokazEkran('ustawienia')">Spróbuj ponownie</button></div>`;
-    podepnijChipy();
+    // Miejsca wyjazdu i Zaproś kierowcę otwierają się bez tego zapytania — przy braku serwera zostają.
+    pole.innerHTML = `<div class="karta"><h2>Nie udało się wczytać</h2><p class="slaby">${escHtml(poLudzku(e))}</p>
+      <button class="glowny" id="u-ponow">Spróbuj ponownie</button></div>`;
+    pole.querySelector('#u-ponow').onclick = () => pokazEkran('ustawienia', { czesc });
     return;
   }
-  // Decyzja właściciela 2026-11-26: „Ustawienia firmy” zmienia tylko Szef Sprzedaży i Menedżer — biuro je widzi.
+  // Decyzja właściciela 2026-11-26: ustawienia firmy zmienia tylko Szef Sprzedaży i Menedżer — biuro je widzi.
   // Serwer odmawia zapisu (403) i mówi, czy to konto może zmieniać (`moze_zmieniac_ustawienia`); bez pola (starszy
   // serwer) — jak dotąd. Konta kierowców biuro prowadzi dalej.
   const zmienia = ustawienia.moze_zmieniac_ustawienia !== false;
-  pole.innerHTML = `
-    ${chipy}
-    <p class="male slaby" style="margin:0 0 10px">${zmienia
-      ? `Tu ustawiasz, jak program liczy trasy
-      i pilnuje kierowców oraz zakładasz konta kierowców. Klucze, pocztę, kopie zapasowe
-      i konta biura zmienia Szef Sprzedaży.`
-      : 'Tu widzisz, jak program liczy trasy i pilnuje kierowców, i zakładasz konta kierowców.'}</p>
+  pole.innerHTML = ludzie ? kartaKontKierowcow(ustawienia, konta) : `
     ${zmienia ? '' : `<div class="wstega info" id="u-tylko-odczyt">${ikonka('info')}Ustawienia firmy zmienia
       Szef Sprzedaży albo Menedżer — tutaj są tylko do odczytu.</div>`}
     <div id="u-ustawienia-firmy">
     ${kartaFirmyUst(ustawienia, !zmienia)}
     ${kartaGodzinUst(ustawienia)}
     ${kartaPrzerwUst(ustawienia)}
-    </div>
-    ${kartaKontKierowcow(ustawienia, konta)}`;
-  if (!zmienia) {
-    const firmy = pole.querySelector('#u-ustawienia-firmy');
+    </div>`;
+  const firmy = pole.querySelector('#u-ustawienia-firmy');
+  if (firmy && !zmienia) {
     firmy.querySelectorAll('input, textarea, select').forEach(x => { x.disabled = true; });
     firmy.querySelectorAll('.zapisz-ustawienia').forEach(x => x.remove());
   }
   const nowyKierowca = pole.querySelector('#u-nowy-kierowca');
   if (nowyKierowca) nowyKierowca.onclick = () => oknoKontaZespolu(null);
-  podepnijChipy();
   pole.querySelectorAll('[data-kierowca-konto]').forEach(b =>
     b.onclick = () => oknoKontaZespolu(konta.find(x => x.id === Number(b.dataset.kierowcaKonto))));
   pole.querySelectorAll('[data-odblokuj]').forEach(b => b.onclick = async () => {
@@ -4650,31 +4632,178 @@ async function rysujUstawieniaBiura(pole) {
   });
 }
 
+/* ===================================================== USTAWIENIA (wszystkie role)
+
+   Noc 10/11.12.2026 (decyzja właściciela 5, ten sam układ co Panel Zarządczy GK): dawna „Administracja” (Szef Sprzedaży,
+   Menedżer), „Ustawienia firmy” (biuro), okno „Konto” i pozycje menu „Kody QR aplikacji” / „Moje uprawnienia” to jedno
+   „Ustawienia” w grupach. Każda rola widzi swoje grupy (serwer i tak egzekwuje to samo — te same endpointy i te same 403):
+   - Moje konto — każdy (kierowca i Podgląd tylko tę grupę): kto, Zmień hasło, Dane w tym urządzeniu, Kody QR, Moje uprawnienia, Wyloguj;
+   - Ludzie — biuro: konta kierowców i Zaproś kierowcę; Szef Sprzedaży i Menedżer: Pracownicy, Zaproś kierowcę, Role i uprawnienia;
+   - Firma — firma i baza, godziny dojazdu, przerwy kierowcy, auta, powiadamianie klienta, Miejsca wyjazdu (biuro: bez aut i poczty,
+     do odczytu, gdy serwer tak mówi);
+   - Serwer — tylko Szef Sprzedaży i Menedżer: kopie, dostęp z telefonów, połączenia (Panel, GK Flota, IKOL, trasy po drogach),
+     przechowywanie danych. Wstęgi alarmów (kopie, tunel, stały adres) stoją na górze tej grupy.
+   Kody grup są nowe tylko w parametrach ekranu (bez kluczy pamięci). Stare adresy: #administracja i { zakladka } → STARE_EKRANY
+   w app.js; #ustawienia z pushu alarmu → Serwer (administrator) albo Firma (biuro); { sekcja } wstęg alarmów → Serwer. */
+/* Części Ustawień (runda ujednolicenia 11.12 — standard Panelu Zarządczego GK i GK Flota): pigułka otwiera JEDNĄ część, nie całą
+   grupę. Na komputerze rząd pigułek: „Moje konto”, potem podpis grupy (Ludzie / Firma / Serwer) i pigułki jej części; na telefonie
+   lista K-P11 z nagłówkami grup i pozycjami części, „‹ Ustawienia” wraca do listy. `drzwi` — okno nad Ustawieniami (Role
+   i uprawnienia), bez zmiany części. `dla`: admin (Szef Sprzedaży, Menedżer), biuro (konto biura), wszyscy. */
+const GRUPY_USTAWIEN = [
+  { id: 'konto', napis: 'Moje konto', ikona: 'osoba' },
+  { id: 'ludzie', napis: 'Ludzie', ikona: 'konta' },
+  { id: 'firma', napis: 'Firma', ikona: 'firma' },
+  { id: 'serwer', napis: 'Serwer', ikona: 'dane' },
+];
+const CZESCI_USTAWIEN = [
+  { id: 'konto', grupa: 'konto', napis: 'Moje konto', ikona: 'osoba', dla: 'wszyscy' },
+  { id: 'pracownicy', grupa: 'ludzie', napis: 'Pracownicy', ikona: 'konta', dla: 'admin' },
+  { id: 'pracownicy', grupa: 'ludzie', napis: 'Konta kierowców', ikona: 'konta', dla: 'biuro' },
+  { id: 'zaproszenie', grupa: 'ludzie', napis: 'Zaproś kierowcę', ikona: 'zaproszenie', dla: 'biuro' },
+  { id: 'role', grupa: 'ludzie', napis: 'Role i uprawnienia', ikona: 'zamek', dla: 'admin', drzwi: true },
+  { id: 'firma', grupa: 'firma', napis: 'Firma', ikona: 'firma', dla: 'biuro' },
+  { id: 'miejsca', grupa: 'firma', napis: 'Miejsca wyjazdu', ikona: 'lokalizacje', dla: 'biuro' },
+  { id: 'poczta', grupa: 'firma', napis: 'Powiadamianie klienta', ikona: 'poczta', dla: 'admin' },
+  { id: 'dostep', grupa: 'serwer', napis: 'Dostęp z telefonów', ikona: 'telefon', dla: 'admin' },
+  { id: 'kopie', grupa: 'serwer', napis: 'Kopie i dane', ikona: 'dane', dla: 'admin' },
+  { id: 'polaczenia', grupa: 'serwer', napis: 'Połączenia GK', ikona: 'odswiez', dla: 'admin' },
+  { id: 'mapy', grupa: 'serwer', napis: 'Trasy po drogach', ikona: 'mapa', dla: 'admin' },
+];
+// Części, które dziś są w grupie Serwer — wstęgi alarmów (kopie, tunel, stały adres) stoją na ich górze.
+const CZESCI_SERWERA = ['dostep', 'kopie', 'polaczenia', 'mapy'];
+// Sekcja alarmu / „Otwórz ustawienie” z Zaproś kierowcę ({ sekcja }) → część, w której ta sekcja jest.
+const CZESC_SEKCJI = { 'u-kopie': 'kopie', 'u-pages': 'dostep', 'u-tunel': 'dostep', 'u-dostep': 'dostep' };
+
+function czesciUstawien() {
+  const admin = jestAdministratorem();
+  const biuro = kontoBiura();
+  // „biuro” = każde konto biura (także Szef/Menedżer — część o tym samym id w wersji admina ma pierwszeństwo).
+  const moje = CZESCI_USTAWIEN.filter(c => c.dla === 'wszyscy' || (c.dla === 'admin' && admin) || (c.dla === 'biuro' && biuro));
+  return moje.filter((c, i) => moje.findIndex(x => x.id === c.id) === i);
+}
+function grupyUstawien() {
+  const czesci = czesciUstawien();
+  return GRUPY_USTAWIEN.filter(g => czesci.some(c => c.grupa === g.id));
+}
+
 EKRANY.ustawienia = {
-  get tytul() { return jestAdministratorem() ? 'Ustawienia' : 'Ustawienia firmy'; },
-  // Biuro widzi ten ekran, ale tylko trzy sekcje operacyjne (wymogi wobec tras
-  // i kierowców) — reszta zostaje administratorowi (rysuj niżej). Dawny znacznik `dlaBiura`
-  // działał dokładnie jak `tylkoBiuro` (audyt 2026-11-30) — jeden znacznik zamiast dwóch.
-  tylkoBiuro: true,
+  tytul: 'Ustawienia',
   async rysuj(pole, param) {
-    if (!jestAdministratorem()) { await rysujUstawieniaBiura(pole); return; }
-    // Administrator ma ten ekran w Administracji → Ustawienia (pokazEkran przekierowuje stary adres).
-    await rysujUstawieniaAdmina(pole, param, 'ustawienia');
+    const p = param || {};
+    const czesci = czesciUstawien();
+    const grupy = grupyUstawien();
+    const jest = id => czesci.some(c => c.id === id && !c.drzwi);
+    // Wejście: { czesc } wprost; { sekcja } (alarm, Zaproś kierowcę) → część z tą sekcją; { grupa } (stare adresy, push) → ostatnia
+    // część tej grupy albo pierwsza; bez parametrów — ostatnia część (telefon: lista).
+    const pierwszaGrupy = g => (czesci.find(c => c.grupa === g && c.id === stan.ustawieniaCzesc && !c.drzwi)
+      || czesci.find(c => c.grupa === g && !c.drzwi) || {}).id;
+    // Grupa, której ta rola nie ma (biuro i { grupa: 'serwer' }): Firma albo Moje konto — nie zapamiętana część kogoś innego.
+    const zGrupy = g => pierwszaGrupy(g) || (g === 'serwer' && jest('firma') ? 'firma' : 'konto');
+    let czesc = p.czesc || (p.sekcja ? CZESC_SEKCJI[p.sekcja] || 'dostep' : '') || (p.grupa ? zGrupy(p.grupa) : '')
+      || stan.ustawieniaCzesc || 'konto';
+    // Część, której ta rola nie ma (np. alarm u biura, zapamiętana część poprzedniej osoby): Firma, a gdy jej nie ma — Moje konto.
+    if (!jest(czesc)) czesc = CZESCI_SERWERA.includes(czesc) && jest('firma') ? 'firma' : 'konto';
+    const wybrana = czesci.find(c => c.id === czesc);
+    stan.ustawieniaCzesc = czesc;
+    stan.ustawieniaGrupa = wybrana.grupa;
+    const zLista = czesci.length > 1;
+    const naLiscie = zLista && !p.czesc && !p.grupa && !p.sekcja;
+    const podpis = g => g.id !== 'konto';
+    const pigulka = c => `<button type="button" class="chip ${c.id === czesc ? 'wybrany' : ''}" role="tab"
+      aria-selected="${c.id === czesc}" data-czesc-ust="${escHtml(c.id)}">${ikonka(c.ikona)}${c.napis}</button>`;
+    const pozycja = c => `<button type="button" class="lista-ustawien-przycisk" data-czesc-z-listy="${escHtml(c.id)}">${ikonka(c.ikona)}<span>${
+      c.napis}</span>${ikonka('szewron-prawo')}</button>`;
+    pole.innerHTML = `<div class="ustawienia-ekran${zLista ? ' z-lista' : ''}${naLiscie ? ' na-liscie' : ''}">
+      ${zLista ? `<div class="chipy grupy-ustawien" role="tablist" aria-label="Ustawienia">
+        ${grupy.map(g => {
+          const w = czesci.filter(c => c.grupa === g.id);
+          // Grupa z jedną częścią o tej samej nazwie (Moje konto) — sama pigułka, bez podpisu.
+          return `<div class="grupa-ustawien">${podpis(g) ? `<span class="grupa-ustawien-nazwa">${g.napis}</span>` : ''}${
+            w.map(pigulka).join('')}</div>`;
+        }).join('')}
+      </div>
+      <div class="lista-ustawien" role="group" aria-label="Części ustawień">
+        ${grupy.map(g => `${podpis(g) ? `<h3 class="lista-ustawien-grupa">${g.napis}</h3>` : ''}${
+          czesci.filter(c => c.grupa === g.id).map(pozycja).join('')}`).join('')}
+      </div>
+      <div class="powrot-ustawien"><button type="button" class="maly" id="ust-wstecz">${ikonka('szewron-lewo')}Ustawienia</button>
+        <b>${wybrana.napis}</b></div>` : ''}
+      <div id="ust-tresc"><div class="pusto">Wczytuję…</div></div></div>`;
+    stan._ustawieniaZmiany = false;
+    pilnujSzerokosciUstawien();
+    const otworz = async id => {
+      const c = czesci.find(x => x.id === id);
+      if (c && c.drzwi) { otworzRole(null).catch(e => komunikat(poLudzku(e), 'blad')); return; }
+      if (id === stan.ustawieniaCzesc && !pole.querySelector('.ustawienia-ekran.na-liscie')) return;
+      if (!await moznaOpuscicGrupe()) return;
+      pokazEkran('ustawienia', { czesc: id });
+    };
+    pole.querySelectorAll('[data-czesc-ust]').forEach(b => b.onclick = () => otworz(b.dataset.czescUst));
+    pole.querySelectorAll('[data-czesc-z-listy]').forEach(b => b.onclick = () => otworz(b.dataset.czescZListy));
+    const wstecz = pole.querySelector('#ust-wstecz');
+    if (wstecz) wstecz.onclick = async () => { if (await moznaOpuscicGrupe()) pokazEkran('ustawienia'); };
+    const tresc = pole.querySelector('#ust-tresc');
+    // Telefon na liście: treści części nie widać (CSS), więc jej nie rysujemy — bez zbędnych zapytań do programu
+    // (recenzja 11.12, D1). Okno poszerzone do komputera rysuje ją od nowa (pilnujSzerokosciUstawien).
+    if (naLiscie && naTelefonieUstawien()) { tresc.innerHTML = ''; return; }
+    const zmieniono = e => {
+      const t = e.target;
+      if (!t || !t.matches || !t.matches('input, select, textarea') || ['search', 'file'].includes(t.type)) return;
+      stan._ustawieniaZmiany = true;
+    };
+    tresc.addEventListener('input', zmieniono);
+    tresc.addEventListener('change', zmieniono);
+    if (czesc === 'konto') rysujMojeKonto(tresc);
+    // Miejsca wyjazdu i Zaproś kierowcę: te same ekrany (firma.js, zaproszenie.js) rysowane w części — ich adresy
+    // (#lokalizacje, #zaproszenie, odświeżenie po zapisie) prowadzą tu przez STARE_EKRANY.
+    else if (czesc === 'miejsca') await EKRANY.lokalizacje.rysuj(tresc, p);
+    else if (czesc === 'zaproszenie') await EKRANY.zaproszenie.rysuj(tresc, p);
+    else if (jestAdministratorem()) await rysujUstawieniaAdmina(tresc, p, czesc);
+    else await rysujUstawieniaBiura(tresc, czesc);
   },
 };
 
-/* Po zapisie, odblokowaniu, kopii itp. wracamy tam, skąd przyszliśmy: administrator na tę samą zakładkę
-   Administracji (Konta albo Ustawienia — nie na pierwszą), biuro na „Ustawienia firmy”. */
-function wrocDoUstawien() {
-  if (stan.ekran === 'administracja') pokazEkran('administracja', { zakladka: stan.adminZakladka });
-  else pokazEkran('ustawienia');
+function naTelefonieUstawien() {
+  try { return !!(window.matchMedia && window.matchMedia('(max-width: 820px)').matches); } catch (e) { return false; }
 }
 
-/* Ustawienia i Konta administratora to jedno miejsce wyrenderowane z jednego zestawu danych, w dwóch zakładkach
-   Administracji (zakladka: 'ustawienia' | 'konta'). Dane i endpointy bez zmian — dotychczasowy ekran Ustawienia
-   został rozdzielony, nic nie jest kopiowane. */
-async function rysujUstawieniaAdmina(pole, param, zakladka) {
-  const naKontach = zakladka === 'konta';
+/* Niezapisane zmiany (recenzja 11.12, D2 — jak GK Flota): Firma i Serwer mają „Zapisz”, Moje konto — Zmień hasło. Dawniej Firma
+   i „Zaawansowane” były jedną stroną z jednym „Zapisz”; teraz ktoś wpisze godziny w Firmie i przejdzie do Serwera, myśląc, że
+   zapisze na końcu. Flagę stawia pierwsze wpisanie przez człowieka (input/change — wartości wstawione przez program ich nie
+   wywołują); zeruje ją każde narysowanie ekranu (także po udanym zapisie, wrocDoUstawien). Przed inną grupą — „Odrzuć / Zostań”. */
+async function moznaOpuscicGrupe() {
+  // Moje konto: formularz hasła zwinięty (Anuluj albo udana zmiana czyści pola) = nic niezapisanego.
+  if (stan.ustawieniaCzesc === 'konto' && document.querySelector('#zmiana-hasla.ukryty')) stan._ustawieniaZmiany = false;
+  if (!stan._ustawieniaZmiany) return true;
+  const c = czesciUstawien().find(x => x.id === stan.ustawieniaCzesc);
+  const odrzuc = await potwierdz('Masz niezapisane zmiany',
+    `W części „${c ? c.napis : 'Ustawienia'}” są zmiany bez „Zapisz”. Odrzucić je i przejść dalej?`,
+    { tak: 'Odrzuć', nie: 'Zostań' });
+  if (odrzuc) stan._ustawieniaZmiany = false;
+  return odrzuc;
+}
+
+/* Okno poszerzone z telefonu do komputera na liście grup: treść grupy nie była rysowana (D1) — rysujemy ekran od nowa. */
+let _progUstawien = null;
+function pilnujSzerokosciUstawien() {
+  if (_progUstawien || typeof window.matchMedia !== 'function') return;
+  _progUstawien = window.matchMedia('(min-width: 821px)');
+  const zmiana = () => {
+    if (stan.ekran !== 'ustawienia' || !_progUstawien.matches) return;
+    if (document.querySelector('.ustawienia-ekran.na-liscie')) pokazEkran('ustawienia', { czesc: stan.ustawieniaCzesc });
+  };
+  if (_progUstawien.addEventListener) _progUstawien.addEventListener('change', zmiana);
+  else if (_progUstawien.addListener) _progUstawien.addListener(zmiana);
+}
+
+/* Po zapisie, odblokowaniu, kopii itp. wracamy do tej samej części Ustawień (nie na pierwszą). */
+function wrocDoUstawien() {
+  pokazEkran('ustawienia', { czesc: stan.ustawieniaCzesc });
+}
+
+/* Ustawienia Szefa Sprzedaży i Menedżera: grupy Ludzie, Firma i Serwer z jednego zestawu danych (te same karty, te same
+   endpointy co dawne zakładki Administracji — rozdzielone na grupy, nic nie kopiujemy). */
+async function rysujUstawieniaAdmina(pole, param, czesc) {
   const [u, ustawienia] = await Promise.all([
     API.get('/api/uzytkownicy'), API.get('/api/ustawienia'),
   ]);
@@ -4686,20 +4815,14 @@ async function rysujUstawieniaAdmina(pole, param, zakladka) {
   stan.pojazdy = await API.get('/api/pojazdy');
 
 
-  // Zakładka „Konta” (Administracja): ta sama tabela kont i ta sama karta „Konta GK (Panel Zarządczy GK)”, co dotąd
-  // w Ustawieniach (Konta + Zaawansowane → Konta GK) — ten sam render i te same endpointy, tylko wejście na wierzchu.
-  if (naKontach) {
-    pole.innerHTML = `
-    ${kartaKontAdmina(ustawienia, u)}
-    ${kartaKontGK(ustawienia)}`;
-  } else pole.innerHTML = `
-    ${wstegiAlarmow(ustawienia.alarmy, true)}
+  // Części (runda ujednolicenia 11.12, jak Panel i GK Flota): każda pigułka rysuje jedną część — te same karty co dawne grupy.
+  const czesci = {
+    pracownicy: () => `
+    ${kartaKontAdmina(ustawienia, u)}`,
+    firma: () => `
     ${kartaFirmyUst(ustawienia)}
-
     ${kartaGodzinUst(ustawienia)}
-
     ${kartaPrzerwUst(ustawienia)}
-
     <div class="karta">
       <div class="karta-gora"><h2>Auta</h2>
         <div class="przyciski">
@@ -4718,32 +4841,8 @@ async function rysujUstawieniaAdmina(pole, param, zakladka) {
           <td class="kol-akcji"><button class="maly" data-bus="${b.id}">${ikonka('edytuj')}Zmień</button></td>
         </tr>`).join('') : '<tr><td colspan="5"><div class="pusto">Nie ma jeszcze aut.</div></td></tr>'}</tbody>
       </table></div>
-    </div>
-
-    <details class="zaawansowane" id="u-zaawansowane">
-      <summary><span class="znak-zwiniecia">${ikonka('szewron-prawo')}</span> Zaawansowane
-        <span class="slaby">— kopie, dostęp z telefonów, poczta, połączenia</span></summary>
-      <p class="male slaby">Rzadko zmieniane ustawienia techniczne — gdy coś stąd wymaga uwagi, program sam pokaże wstęgę.</p>
-
-    ${zwin('Ślad GPS i przechowywanie danych', '', `
-      <div class="wstega uwaga">Starsze zdjęcia i podpisy znikają na zawsze — z serwera i z kopii (RODO). 0: nic nie kasujemy.${
-        Number(ustawienia.retencja_zalacznikow_mies) > 0
-          ? ` Teraz: starsze niż ${escHtml(ustawienia.retencja_zalacznikow_mies)} mies.` : ''}</div>
-      <p class="male">Program sam kasuje stary ślad GPS i — jeśli ustawisz — stare zdjęcia i podpisy.</p>
-      <div class="dwie">
-        <label>Trzymaj ślad GPS przez (dni)
-          <input type="number" id="u-retencja" min="1" max="730"
-                 value="${escHtml(ustawienia.retencja_pozycji_dni || '30')}"></label>
-        <label>Trzymaj zdjęcia i podpisy przez (miesiące)
-          <input type="number" id="u-retencja-zal" min="0" max="120"
-                 value="${escHtml(ustawienia.retencja_zalacznikow_mies || '0')}">
-          <span class="male slaby">0 = bez końca.</span></label>
-      </div>
-      ${jakDziala(`<p>Położenie kierowcy i podpisy to dane osobowe. Ślad służy do pokazania, gdzie jest auto — dłuższe
-        trzymanie nikomu nie służy, a rozdmuchuje kopie zapasowe. Podpisy bywają jedynym dowodem w sporze — kasuj
-        świadomie. Sprzątanie odbywa się przy każdym uruchomieniu programu.</p>`)}
-      <button class="glowny zapisz-ustawienia">Zapisz ustawienia</button>`)}
-
+    </div>`,
+    poczta: () => `
     ${zwin('Powiadamianie klienta', ustawienia.poczta_ustawiona
       ? ('<span class="plakietka p-dostarczone">' + ikonka('haczyk') + 'gotowe</span>')
       : '<span class="plakietka p-oczekuje">nieustawione</span>', `
@@ -4797,12 +4896,25 @@ async function rysujUstawieniaAdmina(pole, param, zakladka) {
       ${jakDziala(`<p>Wiadomość składa się sama z szablonów. Linia „Towar: {towar}” znika, gdy towaru nie ma; nieznana
         zmienna zostaje w tekście bez zmian. Hasło do poczty zapisuje się w bazie programu na tym komputerze — tak samo
         jak reszta danych firmy.</p>`)}`)}
-
+`,
+    kopie: () => `
     ${kartaKopii(ustawienia)}
+    ${slad()}`,
+    dostep: () => `
     ${kartaDostepu(ustawienia)}
-    ${kartaIkol(ustawienia)}
+    ${zwin('Jak wejść z telefonu', '', `
+      <p class="male">Ustawienia → Ludzie → <b>${ikonka('zaproszenie')}Zaproś kierowcę</b> — kierowca
+        skanuje kod QR aparatem telefonu.</p>
+      ${jakDziala(`<p>Kod prowadzi na stały adres aplikacji
+        (<code>${escHtml(((ustawienia.pages || {}).adres) || 'https://milo252-gk.github.io/gk-panel-aplikacje/trasy/')}</code>),
+        a gdy Panel Zarządczy GK jeszcze jej tam nie wysłał — na adres tunelu albo firmowego wifi. Kierowca loguje się
+        imieniem i nazwiskiem (albo loginem) i hasłem, a potem w przeglądarce wybiera <b>„Dodaj do ekranu głównego”</b> —
+        aplikacja otwiera się z ikony i działa również bez zasięgu.</p>`)}`)}`,
+    polaczenia: () => `
+    ${kartaKontGK(ustawienia)}
     ${kartaFlotexu(ustawienia)}
-
+    ${kartaIkol(ustawienia)}`,
+    mapy: () => `
     ${zwin('Trasy po drogach', ustawienia.ors_klucz_ustawiony ? 'klucz zapisany' : 'działa bez klucza', `
       <p class="male">„Pokaż przebieg po drogach” na mapie trasy działa bez klucza. Klucz (nieobowiązkowy) układa
         <b>kolejność</b> punktów po drogach zamiast w linii prostej.</p>
@@ -4814,19 +4926,34 @@ async function rysujUstawieniaAdmina(pole, param, zakladka) {
       ${jakDziala(`<p>Przebieg po drogach (kilometry i czas) liczy darmowy router OpenStreetMap — wystarczy internet.
         Bez klucza „Ułóż trasę” liczy kolejność w linii prostej; dla dostaw do 100 km to zwykle wystarcza. Darmowy klucz
         z openrouteservice.org układa ją po realnych drogach.</p>`)}
-      <button class="glowny zapisz-ustawienia" style="margin-top:12px">Zapisz ustawienia</button>`)}
+      <button class="glowny zapisz-ustawienia" style="margin-top:12px">Zapisz ustawienia</button>`)}`,
+  };
+  function slad() {
+    return zwin('Ślad GPS i przechowywanie danych', '', `
+      <div class="wstega uwaga">Starsze zdjęcia i podpisy znikają na zawsze — z serwera i z kopii (RODO). 0: nic nie kasujemy.${
+        Number(ustawienia.retencja_zalacznikow_mies) > 0
+          ? ` Teraz: starsze niż ${escHtml(ustawienia.retencja_zalacznikow_mies)} mies.` : ''}</div>
+      <p class="male">Program sam kasuje stary ślad GPS i — jeśli ustawisz — stare zdjęcia i podpisy.</p>
+      <div class="dwie">
+        <label>Trzymaj ślad GPS przez (dni)
+          <input type="number" id="u-retencja" min="1" max="730"
+                 value="${escHtml(ustawienia.retencja_pozycji_dni || '30')}"></label>
+        <label>Trzymaj zdjęcia i podpisy przez (miesiące)
+          <input type="number" id="u-retencja-zal" min="0" max="120"
+                 value="${escHtml(ustawienia.retencja_zalacznikow_mies || '0')}">
+          <span class="male slaby">0 = bez końca.</span></label>
+      </div>
+      ${jakDziala(`<p>Położenie kierowcy i podpisy to dane osobowe. Ślad służy do pokazania, gdzie jest auto — dłuższe
+        trzymanie nikomu nie służy, a rozdmuchuje kopie zapasowe. Podpisy bywają jedynym dowodem w sporze — kasuj
+        świadomie. Sprzątanie odbywa się przy każdym uruchomieniu programu.</p>`)}
+      <button class="glowny zapisz-ustawienia">Zapisz ustawienia</button>`);
+  }
+  pole.innerHTML = (CZESCI_SERWERA.includes(czesc) ? wstegiAlarmow(ustawienia.alarmy, true) : '') + (czesci[czesc] || czesci.pracownicy)();
+  // Część z jedną zwijaną kartą (Powiadamianie klienta, Trasy po drogach) — otwarta od razu, nie ma czego szukać.
+  const zwijane = pole.querySelectorAll(':scope > details.karta-zwijana');
+  if (zwijane.length === 1 && pole.querySelectorAll(':scope > .karta').length === 1) zwijane[0].open = true;
 
-    ${zwin('Jak wejść z telefonu', '', `
-      <p class="male">${jestAdministratorem() ? 'Administracja' : 'Ustawienia'} → <b>${ikonka('zaproszenie')}Zaproś kierowcę</b> — kierowca
-        skanuje kod QR aparatem telefonu.</p>
-      ${jakDziala(`<p>Kod prowadzi na stały adres aplikacji
-        (<code>${escHtml(((ustawienia.pages || {}).adres) || 'https://milo252-gk.github.io/gk-panel-aplikacje/trasy/')}</code>),
-        a gdy Panel Zarządczy GK jeszcze jej tam nie wysłał — na adres tunelu albo firmowego wifi. Kierowca loguje się
-        imieniem i nazwiskiem (albo loginem) i hasłem, a potem w przeglądarce wybiera <b>„Dodaj do ekranu głównego”</b> —
-        aplikacja otwiera się z ikony i działa również bez zasięgu.</p>`)}`)}
-    </details>`;
-
-  // Pola są na różnych zakładkach Administracji (Konta: adres i klucz Panelu; Ustawienia: reszta), więc do
+  // Pola są w różnych grupach Ustawień (Serwer: klucze i połączenia; Firma: reszta), więc do
   // zapisu idą tylko te, które są teraz na ekranie — brakujące pole nie może wyzerować ustawienia, którego nie widać.
   const zapiszWszystko = async () => {
     const daneUstawien = {};
@@ -4898,7 +5025,7 @@ async function rysujUstawieniaAdmina(pole, param, zakladka) {
     const s = document.getElementById('u-tunel-serwis'); if (s && r.checked && r.value === 'staly') s.open = true;
   }));
 
-  // Otwarte sekcje (także „Zaawansowane”) zostają otwarte po zapisie i po
+  // Otwarte sekcje zostają otwarte po zapisie i po
   // każdym „Zrób kopię teraz”, „Sprawdź połączenie” — ekran rysuje się wtedy
   // od nowa i bez tego administrator lądował przed zwiniętym nagłówkiem.
   const otwarte = stan.otwarteUstawienia || (stan.otwarteUstawienia = new Set());
@@ -4912,130 +5039,129 @@ async function rysujUstawieniaAdmina(pole, param, zakladka) {
 
   podepnijKopie(pole);
 
-  // Karty techniczne są tylko na zakładce Ustawienia — na zakładce Konta tych przycisków nie ma.
-  if (!naKontach) {
-    // Przycisk najpierw zapisuje to, co wpisano w pola obok, a dopiero potem
-    // pyta IKOL. Inaczej sprawdzalby dane z bazy, a nie te z ekranu — i mowilby
-    // "nie podano loginu i hasla", mimo ze pola sa wypelnione.
-    pole.querySelector('#u-ikol-sprawdz').onclick = async () => {
-      const login = val('u-ikol-login');
-      const haslo = val('u-ikol-haslo');
-      if (!login) { komunikat('Wpisz login do IKOL-a', 'blad'); return; }
-      if (!haslo && !ustawienia.ikol_ustawiony) {
-        komunikat('Wpisz hasło do IKOL-a', 'blad');
-        return;
-      }
-      const zapisane = await sprobuj(() => API.post('/api/ustawienia', {
-        ikol_login: login,
-        ikol_haslo: haslo,
-        ikol_appkey: val('u-ikol-appkey'),
-        ikol_wlaczony: document.getElementById('u-ikol-wlaczony').checked ? '1' : '',
-      }));
-      if (!zapisane) return;
+  // Każda grupa ma inne karty — przycisk podpinamy tylko wtedy, gdy jego karta jest na ekranie.
+  const podepnij = (wybor, funkcja) => { const b = pole.querySelector(wybor); if (b) b.onclick = funkcja; };
+  // Przycisk najpierw zapisuje to, co wpisano w pola obok, a dopiero potem
+  // pyta IKOL. Inaczej sprawdzalby dane z bazy, a nie te z ekranu — i mowilby
+  // "nie podano loginu i hasla", mimo ze pola sa wypelnione.
+  podepnij('#u-ikol-sprawdz', async () => {
+    const login = val('u-ikol-login');
+    const haslo = val('u-ikol-haslo');
+    if (!login) { komunikat('Wpisz login do IKOL-a', 'blad'); return; }
+    if (!haslo && !ustawienia.ikol_ustawiony) {
+      komunikat('Wpisz hasło do IKOL-a', 'blad');
+      return;
+    }
+    const zapisane = await sprobuj(() => API.post('/api/ustawienia', {
+      ikol_login: login,
+      ikol_haslo: haslo,
+      ikol_appkey: val('u-ikol-appkey'),
+      ikol_wlaczony: document.getElementById('u-ikol-wlaczony').checked ? '1' : '',
+    }));
+    if (!zapisane) return;
 
-      const w = await sprobuj(() => API.post('/api/ikol/sprawdz'));
-      if (!w) { wrocDoUstawien(); return; }
-      komunikat(`IKOL odpowiedział — znaleziono ${w.znaleziono} ${
-        odmiana(w.znaleziono, 'lokalizator', 'lokalizatory', 'lokalizatorów')}`, 'ok');
-      if (!document.getElementById('u-ikol-wlaczony').checked) {
-        komunikat('Połączenie działa, ale pobieranie pozycji jest wyłączone — '
-          + 'zaznacz „Pobieraj pozycje z IKOL-a”', 'blad');
-      }
-      wrocDoUstawien();
-    };
-    const pobierzTeraz = pole.querySelector('#u-ikol-pobierz');
-    if (pobierzTeraz) pobierzTeraz.onclick = async () => {
-      if (val('u-ikol-haslo')) {
-        await sprobuj(() => API.post('/api/ustawienia', { ikol_haslo: val('u-ikol-haslo') }));
-      }
-      const w = await sprobuj(() => API.post('/api/ikol/pobierz'));
-      if (w) komunikat(`Zapisano ${w.pobrano} ${
-        odmiana(w.pobrano, 'pozycję', 'pozycje', 'pozycji')}`, 'ok');
-    };
-    const zapomnij = pole.querySelector('#u-ikol-zapomnij');
-    if (zapomnij) zapomnij.onclick = async () => {
-      if (!await potwierdz('Usunąć zapisane dane do IKOL-a?',
-        'Program zapomni login, hasło i listę lokalizatorów. Pobieranie pozycji '
-        + 'z IKOL-a przestanie działać, dopóki nie wpiszesz ich ponownie.')) return;
-      const w = await sprobuj(() => API.post('/api/ikol/zapomnij'), 'Dane usunięte');
-      if (w) wrocDoUstawien();
-    };
-    pole.querySelectorAll('[data-lokalizator]').forEach(b =>
-      b.onclick = () => oknoLokalizatora(b.dataset.lokalizator));
+    const w = await sprobuj(() => API.post('/api/ikol/sprawdz'));
+    if (!w) { wrocDoUstawien(); return; }
+    komunikat(`IKOL odpowiedział — znaleziono ${w.znaleziono} ${
+      odmiana(w.znaleziono, 'lokalizator', 'lokalizatory', 'lokalizatorów')}`, 'ok');
+    if (!document.getElementById('u-ikol-wlaczony').checked) {
+      komunikat('Połączenie działa, ale pobieranie pozycji jest wyłączone — '
+        + 'zaznacz „Pobieraj pozycje z IKOL-a”', 'blad');
+    }
+    wrocDoUstawien();
+  });
+  const pobierzTeraz = pole.querySelector('#u-ikol-pobierz');
+  if (pobierzTeraz) pobierzTeraz.onclick = async () => {
+    if (val('u-ikol-haslo')) {
+      await sprobuj(() => API.post('/api/ustawienia', { ikol_haslo: val('u-ikol-haslo') }));
+    }
+    const w = await sprobuj(() => API.post('/api/ikol/pobierz'));
+    if (w) komunikat(`Zapisano ${w.pobrano} ${
+      odmiana(w.pobrano, 'pozycję', 'pozycje', 'pozycji')}`, 'ok');
+  };
+  const zapomnij = pole.querySelector('#u-ikol-zapomnij');
+  if (zapomnij) zapomnij.onclick = async () => {
+    if (!await potwierdz('Usunąć zapisane dane do IKOL-a?',
+      'Program zapomni login, hasło i listę lokalizatorów. Pobieranie pozycji '
+      + 'z IKOL-a przestanie działać, dopóki nie wpiszesz ich ponownie.')) return;
+    const w = await sprobuj(() => API.post('/api/ikol/zapomnij'), 'Dane usunięte');
+    if (w) wrocDoUstawien();
+  };
+  pole.querySelectorAll('[data-lokalizator]').forEach(b =>
+    b.onclick = () => oknoLokalizatora(b.dataset.lokalizator));
 
-    // GK Flota: jak przy IKOL-u — najpierw zapis tego, co wpisano obok,
-    // dopiero potem pytanie, inaczej sprawdzalibysmy stary klucz z bazy.
-    pole.querySelector('#u-flotex-sprawdz').onclick = async () => {
-      if (!val('u-flotex-klucz') && !ustawienia.flotex_klucz_ustawiony) {
-        komunikat('Wklej klucz z GK Flota (Ustawienia → Zaawansowane → Połączenie z Panelem Zarządczym SP)', 'blad');
-        return;
-      }
-      const zapisane = await sprobuj(() => API.post('/api/ustawienia', {
-        flotex_adres: val('u-flotex-adres'), flotex_klucz: val('u-flotex-klucz'),
-      }));
-      if (!zapisane) return;
-      const w = await sprobuj(() => API.post('/api/flotex/sprawdz'));
-      if (w) komunikat(w.komunikat, 'ok');
-      wrocDoUstawien();
-    };
-    const flotexPonow = pole.querySelector('#u-flotex-ponow');
-    if (flotexPonow) flotexPonow.onclick = async () => {
-      const w = await sprobuj(() => API.post('/api/flotex/ponow'),
-        'Wysyłam jeszcze raz — odśwież ekran za chwilę');
-      if (w) setTimeout(() => { if (stan.ekran === 'ustawienia' || stan.ekran === 'administracja') wrocDoUstawien(); }, 2500);
-    };
-    const flotexOdlacz = pole.querySelector('#u-flotex-zapomnij');
-    if (flotexOdlacz) flotexOdlacz.onclick = async () => {
-      if (!await potwierdz('Odłączyć Panel Zarządczy SP od GK Flota?',
-        'Program zapomni klucz. Kierowcy stracą „Moje auto”, a raporty przestaną iść do '
-        + 'GK Flota, dopóki nie wkleisz klucza ponownie.')) return;
-      const w = await sprobuj(() => API.post('/api/flotex/zapomnij'), 'Odłączono');
-      if (w) wrocDoUstawien();
-    };
-    const flotexImport = pole.querySelector('#u-flotex-import');
-    if (flotexImport) flotexImport.onclick = async () => {
-      const w = await sprobuj(() => API.post('/api/flotex/import-pojazdow'));
-      if (!w) return;
-      komunikat(w.dodane
-        ? `Dodano ${w.dodane} ${odmiana(w.dodane, 'auto', 'auta', 'aut')} z GK Flota`
-        : 'Wszystkie auta z GK Flota już są w Panelu Zarządczym SP', 'ok');
-      wrocDoUstawien();
-    };
+  // GK Flota: jak przy IKOL-u — najpierw zapis tego, co wpisano obok,
+  // dopiero potem pytanie, inaczej sprawdzalibysmy stary klucz z bazy.
+  podepnij('#u-flotex-sprawdz', async () => {
+    if (!val('u-flotex-klucz') && !ustawienia.flotex_klucz_ustawiony) {
+      komunikat('Wklej klucz z GK Flota (Ustawienia → Serwer → Połączenia GK)', 'blad');
+      return;
+    }
+    const zapisane = await sprobuj(() => API.post('/api/ustawienia', {
+      flotex_adres: val('u-flotex-adres'), flotex_klucz: val('u-flotex-klucz'),
+    }));
+    if (!zapisane) return;
+    const w = await sprobuj(() => API.post('/api/flotex/sprawdz'));
+    if (w) komunikat(w.komunikat, 'ok');
+    wrocDoUstawien();
+  });
+  const flotexPonow = pole.querySelector('#u-flotex-ponow');
+  if (flotexPonow) flotexPonow.onclick = async () => {
+    const w = await sprobuj(() => API.post('/api/flotex/ponow'),
+      'Wysyłam jeszcze raz — odśwież ekran za chwilę');
+    if (w) setTimeout(() => { if (stan.ekran === 'ustawienia') wrocDoUstawien(); }, 2500);
+  };
+  const flotexOdlacz = pole.querySelector('#u-flotex-zapomnij');
+  if (flotexOdlacz) flotexOdlacz.onclick = async () => {
+    if (!await potwierdz('Odłączyć Panel Zarządczy SP od GK Flota?',
+      'Program zapomni klucz. Kierowcy stracą „Moje auto”, a raporty przestaną iść do '
+      + 'GK Flota, dopóki nie wkleisz klucza ponownie.')) return;
+    const w = await sprobuj(() => API.post('/api/flotex/zapomnij'), 'Odłączono');
+    if (w) wrocDoUstawien();
+  };
+  const flotexImport = pole.querySelector('#u-flotex-import');
+  if (flotexImport) flotexImport.onclick = async () => {
+    const w = await sprobuj(() => API.post('/api/flotex/import-pojazdow'));
+    if (!w) return;
+    komunikat(w.dodane
+      ? `Dodano ${w.dodane} ${odmiana(w.dodane, 'auto', 'auta', 'aut')} z GK Flota`
+      : 'Wszystkie auta z GK Flota już są w Panelu Zarządczym SP', 'ok');
+    wrocDoUstawien();
+  };
 
-    const kopiuj = pole.querySelector('#u-kopiuj-adres');
-    if (kopiuj) kopiuj.onclick = () => {
-      navigator.clipboard.writeText((ustawienia.tunel || {}).adres || '')
-        .then(() => komunikat('Adres skopiowany — wyślij go kierowcom', 'ok'))
-        .catch(() => komunikat('Skopiuj adres ręcznie', 'blad'));
-    };
-    pole.querySelectorAll('[data-przywroc]').forEach(b => b.onclick = () => {
-      const klucz = b.dataset.przywroc;
-      document.getElementById('u-' + klucz).value = (ustawienia.poczta_szablony_domyslne || {})[klucz] || '';
+  const kopiuj = pole.querySelector('#u-kopiuj-adres');
+  if (kopiuj) kopiuj.onclick = () => {
+    navigator.clipboard.writeText((ustawienia.tunel || {}).adres || '')
+      .then(() => komunikat('Adres skopiowany — wyślij go kierowcom', 'ok'))
+      .catch(() => komunikat('Skopiuj adres ręcznie', 'blad'));
+  };
+  pole.querySelectorAll('[data-przywroc]').forEach(b => b.onclick = () => {
+    const klucz = b.dataset.przywroc;
+    document.getElementById('u-' + klucz).value = (ustawienia.poczta_szablony_domyslne || {})[klucz] || '';
+  });
+  podepnij('#u-poczta-test', async () => {
+    const zapisane = await sprobuj(() => API.post('/api/ustawienia', {
+      poczta_serwer: val('u-poczta-serwer'), poczta_port: val('u-poczta-port'),
+      poczta_szyfrowanie: document.getElementById('u-poczta-szyfrowanie').value,
+      poczta_nadawca: val('u-poczta-nadawca'), poczta_login: val('u-poczta-login'),
+      poczta_haslo: val('u-poczta-haslo'), poczta_stopka: val('u-poczta-stopka'),
+    }));
+    if (!zapisane) return;
+    okno({
+      tytul: 'Wiadomość próbna',
+      tresc: `<label>Wyślij na adres
+          <input id="pt-adres" value="${escHtml(val('u-poczta-nadawca'))}"></label>
+        <p class="male slaby">Sprawdź ustawienia zanim cokolwiek pójdzie do klienta.</p>`,
+      przyciski: [
+        { napis: 'Anuluj', klik: z => z() },
+        { napis: 'Wyślij', klasa: 'glowny', klik: async z => {
+          const w = await sprobuj(() => API.post('/api/poczta/test',
+            { adres: val('pt-adres') }), 'Wysłane — sprawdź skrzynkę');
+          if (w) { z(); wrocDoUstawien(); }
+        } },
+      ],
     });
-    pole.querySelector('#u-poczta-test').onclick = async () => {
-      const zapisane = await sprobuj(() => API.post('/api/ustawienia', {
-        poczta_serwer: val('u-poczta-serwer'), poczta_port: val('u-poczta-port'),
-        poczta_szyfrowanie: document.getElementById('u-poczta-szyfrowanie').value,
-        poczta_nadawca: val('u-poczta-nadawca'), poczta_login: val('u-poczta-login'),
-        poczta_haslo: val('u-poczta-haslo'), poczta_stopka: val('u-poczta-stopka'),
-      }));
-      if (!zapisane) return;
-      okno({
-        tytul: 'Wiadomość próbna',
-        tresc: `<label>Wyślij na adres
-            <input id="pt-adres" value="${escHtml(val('u-poczta-nadawca'))}"></label>
-          <p class="male slaby">Sprawdź ustawienia zanim cokolwiek pójdzie do klienta.</p>`,
-        przyciski: [
-          { napis: 'Anuluj', klik: z => z() },
-          { napis: 'Wyślij', klasa: 'glowny', klik: async z => {
-            const w = await sprobuj(() => API.post('/api/poczta/test',
-              { adres: val('pt-adres') }), 'Wysłane — sprawdź skrzynkę');
-            if (w) { z(); wrocDoUstawien(); }
-          } },
-        ],
-      });
-    };
-  }
+  });
   const noweKonto = pole.querySelector('#u-nowe-konto');
   if (noweKonto) noweKonto.onclick = () => oknoKonta_admin(null);
   podepnijKontaGK(pole, ustawienia);
@@ -5046,14 +5172,12 @@ async function rysujUstawieniaAdmina(pole, param, zakladka) {
       'Odblokowano');
     if (w) wrocDoUstawien();
   });
-  if (!naKontach) {
-    pole.querySelector('#u-nowy-bus').onclick = () => oknoBusa(null);
-    pole.querySelectorAll('[data-bus]').forEach(b =>
-      b.onclick = () => oknoBusa(stan.pojazdy.find(x => x.id === Number(b.dataset.bus))));
-  }
+  podepnij('#u-nowy-bus', () => oknoBusa(null));
+  pole.querySelectorAll('[data-bus]').forEach(b =>
+    b.onclick = () => oknoBusa(stan.pojazdy.find(x => x.id === Number(b.dataset.bus))));
 }
 
-/* Tabela kont administratora (dawniej karta „Konta” w Ustawieniach) — teraz zakładka Administracja → Konta. */
+/* Tabela kont administratora (dawniej zakładka Administracja → Konta) — Ustawienia → Ludzie. */
 function kartaKontAdmina(ustawienia, u) {
   return `
       <div class="karta">
@@ -5063,9 +5187,9 @@ function kartaKontAdmina(ustawienia, u) {
             : kontaZespolu(ustawienia) ? '<button class="maly glowny" id="u-nowe-konto">+ Dodaj osobę</button>' : ''}</div>
         ${!ustawienia.konta_z_panelu ? '' : kontaZespolu(ustawienia) ? `<div class="wstega info">Kierowców
           i biuro zakładasz tutaj — konto powstaje w <b>Panelu Zarządczym GK</b>, jedno dla osoby
-          we wszystkich aplikacjach GK. Inne role zmienia się w <b>Panelu → Administracja</b>.</div>`
+          we wszystkich aplikacjach GK. Inne role zmienia się w <b>Panelu → Ustawienia → Pracownicy</b>.</div>`
           : `<div class="wstega info">Konta zakłada się
-          w <b>Panelu → Administracja</b> — jedno konto osoby we wszystkich
+          w <b>Panelu → Ustawienia → Pracownicy</b> — jedno konto osoby we wszystkich
           aplikacjach GK; tutaj ustawisz tylko bazę wyjazdową.${(ustawienia.konta_zespolu || {}).powod === 'awaryjny'
             ? ' Kierowców i biuro może tu zakładać Szef Sprzedaży z kontem z Panelu — zaloguj się nim.' : ''}</div>`}
         ${wstegaLogowaniaZInternetu(ustawienia.logowanie_z_internetu)}
@@ -5090,75 +5214,6 @@ function kartaKontAdmina(ustawienia, u) {
         </table></div>
       </div>`;
 }
-
-/* ===================================================== ADMINISTRACJA (administrator)
-
-   Jedna pozycja menu administratora, wszędzie ta sama nazwa i ikona (STYL-GK §8), a w środku zakładki-pigułki jak w Panelu
-   Kierownika → Administracja: Pracownicy · Kody QR · Ustawienia. To jest nowe WEJŚCIE do istniejących funkcji, nie nowe
-   funkcje: Konta i Ustawienia rysuje ten sam kod co dotąd (rysujUstawieniaAdmina), kody QR — to samo okno co w „Moje konto”.
-   Stare wejścia (#ustawienia, wstęgi alarmów) trafiają tu przez pokazEkran. Biuro nie ma tego ekranu — ma swoje „Ustawienia firmy”.
-   Właściciel 2026-11-27 (jak w Panelu GK 26.11 bez chipu „Dane”): zakładki „Dane i czyszczenie” już nie ma — Czyszczenie tras
-   (to samo okno oknoCzyszczeniaTras, /api/czyszczenie-tras) otwiera przycisk „Czyszczenie” na ekranie Trasy. Stary parametr
-   { zakladka: 'dane' } trafia na pierwszą zakładkę. */
-// Przegląd UI 2026-11-27 (jak Panel, decyzja P3 z 27.11, STYL-GK §8): kolejność Pracownicy · części tej aplikacji · Kody QR ·
-// Role i uprawnienia · Ustawienia (techniczne) na końcu; każdy chip z ikoną liniową. Kody zakładek bez zmian.
-const ZAKLADKI_ADMINISTRACJI = [
-  { id: 'konta', napis: 'Pracownicy', ikona: 'konta' },
-  // E6 (2026-11-24): dawne pozycje menu — chipy-drzwi do tych samych ekranów (widzi je całe biuro, jak dotąd).
-  { id: 'zaproszenie', napis: 'Zaproś kierowcę', drzwi: true, ekran: 'zaproszenie', ikona: 'zaproszenie' },
-  { id: 'lokalizacje', napis: 'Miejsca wyjazdu', drzwi: true, ekran: 'lokalizacje', ikona: 'lokalizacje' },
-  { id: 'kody', napis: 'Kody QR', ikona: 'kody' },
-  // Unifikacja E7 (2026-11-23): „Role i uprawnienia” jako chip-drzwi administratora (jak w Panelu) — otwiera to samo okno co „Moje konto”.
-  { id: 'role', napis: 'Role i uprawnienia', drzwi: true, ikona: 'zamek' },
-  { id: 'ustawienia', napis: 'Ustawienia', ikona: 'ustawienia' },
-];
-
-function kartaKodowQRAdmina() {
-  return `<div class="karta" id="a-kody-qr-karta">
-    <h2>Kody QR aplikacji</h2>
-    <p class="male slaby">Kody do zeskanowania aparatem telefonu: aplikacje hali, Panel Zarządczy SP i GK Flota, z drukiem arkusza A4.
-      To samo okno co w menu (Kody QR aplikacji).</p>
-    ${maKodyQR()
-      ? `<div class="przyciski"><button class="glowny" id="a-kody-qr">${napisKodowQR()}</button></div>`
-      : `<div class="wstega info">Kody QR są dla kont z Panelu Zarządczego GK. Zalogowano kontem awaryjnym tego programu —
-          zaloguj się swoim kontem z Panelu (imię i nazwisko), żeby je zobaczyć.</div>`}
-  </div>`;
-}
-
-EKRANY.administracja = {
-  tytul: 'Administracja',
-  tylkoAdministrator: true,
-  async rysuj(pole, param) {
-    const zakladka = ZAKLADKI_ADMINISTRACJI.some(z => !z.drzwi && z.id === (param || {}).zakladka) ? param.zakladka : 'konta';
-    stan.adminZakladka = zakladka;
-    pole.innerHTML = `<div class="chipy" role="tablist" aria-label="Administracja">
-        ${ZAKLADKI_ADMINISTRACJI.map(z => `<button type="button" class="chip ${z.id === zakladka ? 'wybrany' : ''}"
-          role="tab" aria-selected="${z.id === zakladka}" data-zakladka="${z.id}">${ikonka(z.ikona)}${z.napis}</button>`).join('')}
-      </div>
-      <div id="admin-tresc"><div class="pusto">Wczytuję…</div></div>`;
-    pole.querySelectorAll('[data-zakladka]').forEach(b =>
-      b.onclick = () => {
-        const drzwi = ZAKLADKI_ADMINISTRACJI.find(z => z.id === b.dataset.zakladka && z.ekran);
-        if (drzwi) { pokazEkran(drzwi.ekran); return; }
-        // Drzwi: okno, bez zmiany zakładki. Bez „Wróć do konta” (audyt 7/8.12): okno nie wyszło z Mojego konta, a ten przycisk
-        // tylko je zamykał — zostaje sam „Zamknij”, jak w Panelu. „Wróć do konta” jest dalej przy wejściu z Moje konto.
-        if (b.dataset.zakladka === 'role') {
-          otworzRole().catch(e => komunikat(poLudzku(e), 'blad'));
-          return;
-        }
-        if (b.dataset.zakladka !== stan.adminZakladka) pokazEkran('administracja', { zakladka: b.dataset.zakladka });
-      });
-    const tresc = pole.querySelector('#admin-tresc');
-    if (zakladka === 'kody') {
-      tresc.innerHTML = kartaKodowQRAdmina();
-      const b = tresc.querySelector('#a-kody-qr');
-      if (b) b.onclick = oknoKodowAplikacji;
-    } else {
-      await rysujUstawieniaAdmina(tresc, param || {}, zakladka);
-    }
-  },
-};
-
 
 /* Logowanie z internetu (tunel): po 10 złych hasłach w 15 min konto czeka minutę
    (od 2026-11-03 nie ma już blokady do „Odblokuj”; dawne wpisy blokad dobowych
@@ -5212,7 +5267,7 @@ function oknoKonta_admin(k) {
     tytul: nowe ? 'Dodaj osobę' : 'Konto: ' + k.imie,
     tresc: `
       ${zPanelu ? `<div class="wstega info">Konto z Panelu Zarządczego GK. Imię, rolę,
-        telefon, hasło i wyłączenie konta zmienia się w <b>Panelu → Administracja</b>.${zespol
+        telefon, hasło i wyłączenie konta zmienia się w <b>Panelu → Ustawienia → Pracownicy</b>.${zespol
           ? ' Ta osoba ma też role spoza Panelu Zarządczego SP (np. kierownik albo Menedżer) — dlatego nie tutaj.' : ''}</div>` : ''}
       <label>Imię i nazwisko<input id="ko-imie" value="${escHtml(k.imie)}" autocapitalize="words" ${blok}></label>
       <label>Login ${nowe ? '' : '<span class="slaby">(nie da się zmienić)</span>'}
@@ -5360,7 +5415,7 @@ function oknoKontaZespolu(k) {
           ustawi własne hasło.</p>`
         : `<label class="plaska"><input type="checkbox" id="kz-aktywny" ${k.aktywny ? 'checked' : ''}>
           Konto aktywne</label>
-        <p class="male slaby" style="margin:-4px 0 12px">Usuwa Menedżer w Panelu → Administracja —
+        <p class="male slaby" style="margin:-4px 0 12px">Usuwa Menedżer w Panelu → Ustawienia → Pracownicy —
           tu możesz wyłączyć konto.</p>
         <fieldset><legend>Hasło</legend>
           <p class="male slaby" style="margin:0 0 10px">Nikt nie zna niczyjego hasła — możesz tylko
@@ -5379,7 +5434,7 @@ function oknoKontaZespolu(k) {
         b.hidden = !tekst;
         if (tekst) b.scrollIntoView({ block: 'nearest' });
       };
-      // Pytania jak w Panelu → Administracja: kto co dostanie i co przepada.
+      // Pytania jak w Panelu → Ustawienia → Pracownicy: kto co dostanie i co przepada.
       const PYTANIA = {
         haslo_startowe: [`Ustawić hasło startowe?`,
           `${k.imie} dostanie hasło „haslo123”, a wszystkie urządzenia zostaną wylogowane. `
@@ -5519,7 +5574,7 @@ function oknoBusa(b) {
 
 /* Wstęgi alarmów (ETAP 2): kopia, adres na Pages (wpisuje go hub), tunel, dysk.
    Klikalne — na pulpicie prowadzą do Ustawień, w Ustawieniach otwierają
-   sekcję pod „Zaawansowane”, która alarm naprawia (data-do-ustawien = kod). */
+   sekcję w Ustawieniach → Serwer, która alarm naprawia (data-do-ustawien = kod). */
 function wstegiAlarmow(alarmy, doUstawien) {
   return (alarmy || []).map(a => `<div class="wstega ${a.poziom === 'blad' ? 'blad' : 'uwaga'}"
       style="margin-bottom:10px${doUstawien ? ';cursor:pointer' : ''}"
@@ -5603,9 +5658,25 @@ function przyciskCzyszczeniaTras() {
     : '';
 }
 
-/* „Pobierz ▾” w Trasach: okres z pól menu (domyślnie dzień albo zakres listy); trasy i dostawy z serwera (pobierzZestawienie). */
+/* Spójność 10.12 (decyzja właściciela, T5/T6): „Pobierz ▾” w Trasach — Dzień, Tydzień i Lista — zawsze z napisem i w tym samym miejscu
+   paska: za „+ Nowa trasa”, przed „Więcej”. Na telefonie przycisk w pasku znika (dotąd spadał sam do osobnego rzędu), a „Pobierz”
+   jest pierwszą pozycją „Więcej” — otwiera to samo menu (arkusz u dołu ekranu, jak „Pobierz” na telefonie w innych ekranach). */
+function menuPobierzTras(od, doDnia) {
+  return menuPobierz(['trasy', 'dostawy'], { okres: { od, do: doDnia }, klasa: 'pobierz-tras' });
+}
+function pozycjaPobierzWWiecej() {
+  if (typeof GKPliki === 'undefined' || jestPodgladem()) return '';
+  return `<button type="button" class="wiecej-pobierz" data-wiecej-pobierz>${ikonka('pobierz')}Pobierz</button>`;
+}
+
+/* „Pobierz ▾” w Trasach: okres z pól menu (domyślnie dzień, tydzień albo zakres listy); trasy i dostawy z serwera (pobierzZestawienie). */
 function podepnijPobieranieTras(pole) {
   if (typeof GKPliki === 'undefined') return;
+  const zWiecej = pole.querySelector('[data-wiecej-pobierz]');
+  if (zWiecej) zWiecej.onclick = () => {
+    const menu = pole.querySelector('details.pobierz-tras');
+    if (menu) menu.open = true;
+  };
   pole.querySelectorAll('.gk-pobierz [data-eksport]').forEach(b => b.onclick = () => {
     const m = b.closest('.gk-pobierz');
     const od = m.querySelector('[data-gk-od]').value, doDnia = m.querySelector('[data-gk-do]').value;
@@ -5821,7 +5892,7 @@ function kartaPages(u) {
     ${p.lokalne && !p.hub_odpisal ? `<div class="wstega uwaga">Panel Zarządczy GK jeszcze się nie odezwał.
         Sprawdź, czy Panel Zarządczy GK działa na tym komputerze (w nowej wersji).</div>` : ''}
     ${p.blad ? `<div class="wstega uwaga">Panel Zarządczy GK nie wysłał adresu na GitHub:
-        ${escHtml(p.blad)} Panel ponawia sam; szczegóły w Panelu → Administracja → Ustawienia → Dostęp z telefonów.</div>` : ''}
+        ${escHtml(p.blad)} Panel ponawia sam; szczegóły w Panelu → Ustawienia → Serwer → Dostęp z telefonów.</div>` : ''}
     <p class="male">Stały adres aplikacji dla telefonów — ten sam po każdym restarcie komputera. Wysyła go Panel Zarządczy GK.</p>
     ${p.adres ? `<div class="wstega info">Adres dla telefonów:<br>
         <a href="${escHtml(p.adres)}" target="_blank" rel="noopener"
@@ -5983,7 +6054,7 @@ function kartaFlotexu(u) {
         <input id="u-flotex-klucz" type="password" autocomplete="new-password"
                placeholder="${u.flotex_klucz_ustawiony
                  ? 'klucz jest zapisany — wklej nowy, żeby zmienić'
-                 : 'z GK Flota: Ustawienia → Zaawansowane → Połączenie z Panelem Zarządczym SP'}"></label>
+                 : 'z GK Flota: Ustawienia → Serwer → Połączenia GK'}"></label>
     </div>
     <p class="male slaby">Adres <b>http://127.0.0.1:8780</b>, gdy GK Flota działa na tym komputerze, albo <b>https://…</b>
       (tunel). Zwykłe <b>http://</b> do innego komputera jest zablokowane — klucz i skróty haseł szłyby otwartym tekstem.</p>`,
@@ -6060,12 +6131,12 @@ function kartaKontGK(u) {
     : '<span class="plakietka p-w_toku">łączy się</span>';
   return zwin('Konta GK (Panel Zarządczy GK)', plakietka, `
     ${lok.auto ? `<div class="wstega ok">${ikonka('haczyk')}Połączono samo z Panelem na tym komputerze (${escHtml(u.hub_adres || '')}).</div>`
-      : lok.plik === 'wylaczone' ? `<div class="wstega uwaga">Połączenie jest wyłączone w Panelu → Administracja →
-        Ustawienia → Połączenia GK — program nie łączy się sam, dopóki Menedżer w Panelu go nie włączy.</div>`
+      : lok.plik === 'wylaczone' ? `<div class="wstega uwaga">Połączenie jest wyłączone w Panelu → Ustawienia →
+        Serwer → Połączenia GK — program nie łączy się sam, dopóki Menedżer w Panelu go nie włączy.</div>`
       : lok.plik === 'reczny' && !s.kiedy ? `<div class="wstega uwaga">W Panelu utworzono klucz ręcznie — wklej go w „Dla serwisu”
         albo w Panelu kliknij „Połącz na tym komputerze”.</div>`
       : lok.odlaczony ? '<div class="male slaby">Odłączono ręcznie — program nie łączy się sam.</div>' : ''}
-    <p class="male">Konta wszystkich aplikacji GK zakłada się w <b>Panelu → Administracja</b>; program pobiera je co 5 minut
+    <p class="male">Konta wszystkich aplikacji GK zakłada się w <b>Panelu → Ustawienia → Pracownicy</b>; program pobiera je co 5 minut
       i logowanie działa dalej, gdy Panel chwilowo nie odpowiada.</p>
     <div class="male ${u.hub_klucz_ustawiony ? '' : 'slaby'}">
       ${u.hub_klucz_ustawiony ? (ikonka('haczyk') + 'Klucz ustawiony') : 'Klucz nie jest ustawiony'}</div>
@@ -6077,10 +6148,10 @@ function kartaKontGK(u) {
         <input id="u-hub-klucz" type="password" autocomplete="new-password"
                placeholder="${u.hub_klucz_ustawiony
                  ? 'klucz jest zapisany — wklej nowy, żeby zmienić'
-                 : 'z Panelu: Administracja → Ustawienia → Połączenia GK'}"></label>
+                 : 'z Panelu: Ustawienia → Serwer → Połączenia GK'}"></label>
     </div>
     <p class="male slaby">Panel na tym komputerze łączy się sam — nic nie trzeba wklejać. Ręcznie (Panel na innym komputerze):
-      adres <b>https://…</b> i klucz z Panelu → Administracja → Ustawienia → Połączenia GK.</p>`, 'u-konta-gk-serwis')}
+      adres <b>https://…</b> i klucz z Panelu → Ustawienia → Serwer → Połączenia GK.</p>`, 'u-konta-gk-serwis')}
     <div class="przyciski" style="margin-top:10px">
       <button class="glowny zapisz-ustawienia">Zapisz ustawienia</button>
       <button id="u-hub-sprawdz" aria-label="Sprawdź połączenie z Panelem">Sprawdź</button>
@@ -6104,7 +6175,7 @@ function kartaKontGK(u) {
         : `Login <b>admin</b> = tutejsze konto awaryjne${adm.w_panelu && !adm.swiezy
           ? ` — konta z Panelu nie pobrały się od ponad ${Number(adm.po_godz) || 24} h` : ''}.`}</div>
       ${(s.bez_pinu || []).length ? `<div class="wstega uwaga" style="margin-top:8px">
-        Bez hasła („Resetuj hasło” przy koncie albo w Panelu → Administracja):
+        Bez hasła („Resetuj hasło” przy koncie albo w Panelu → Ustawienia → Pracownicy):
         <b>${s.bez_pinu.map(escHtml).join(', ')}</b></div>` : ''}
       ${(w.ostrzezenia || []).length ? `<div class="wstega uwaga" style="margin-top:8px">
         ${w.ostrzezenia.map(x => `<div>${escHtml(x)}</div>`).join('')}</div>` : ''}
@@ -6137,7 +6208,7 @@ function podepnijKontaGK(pole, ustawienia) {
   if (sprawdz) sprawdz.onclick = async () => {
     if (!val('u-hub-adres')) { komunikat('Wpisz adres Panelu', 'blad'); return; }
     if (!val('u-hub-klucz') && !ustawienia.hub_klucz_ustawiony) {
-      komunikat('Wklej klucz z Panelu (Administracja → Ustawienia → Połączenia GK)', 'blad');
+      komunikat('Wklej klucz z Panelu (Ustawienia → Serwer → Połączenia GK)', 'blad');
       return;
     }
     const zapisane = await sprobuj(() => API.post('/api/ustawienia', {
@@ -6153,9 +6224,9 @@ function podepnijKontaGK(pole, ustawienia) {
     const w = await sprobuj(() => API.post('/api/konta-gk/lokalnie'));
     if (!w) return;
     komunikat(['polaczono', 'polaczony'].includes(w.wynik) ? 'Połączono z Panelem na tym komputerze — konta przyjdą za chwilę'
-      : w.wynik === 'wylaczone_w_panelu' ? 'Połączenie jest wyłączone w Panelu → Administracja → Ustawienia → Połączenia GK'
-        : 'Poprosiłem Panel o klucz — połączy się sam w ciągu minuty', w.wynik === 'wylaczone_w_panelu' ? 'blad' : 'ok');
-    setTimeout(() => { if (stan.ekran === 'ustawienia' || stan.ekran === 'administracja') wrocDoUstawien(); }, 1500);
+      : w.wynik === 'wylaczone_w_panelu' ? 'Połączenie jest wyłączone w Panelu → Ustawienia → Serwer → Połączenia GK'
+        : 'Prośba o klucz poszła do Panelu — połączy się sam w ciągu minuty', w.wynik === 'wylaczone_w_panelu' ? 'blad' : 'ok');
+    setTimeout(() => { if (stan.ekran === 'ustawienia') wrocDoUstawien(); }, 1500);
   };
   const pobierz = przycisk('u-hub-pobierz');
   if (pobierz) pobierz.onclick = async () => {
@@ -6170,13 +6241,13 @@ function podepnijKontaGK(pole, ustawienia) {
   const przenies = przycisk('u-hub-przenies');
   if (przenies) przenies.onclick = async () => {
     if (!await potwierdz('Przenieść konta do Panelu?',
-      'Konta założone tutaj (oprócz awaryjnego „admin”) trafią do Panelu → Administracja '
+      'Konta założone tutaj (oprócz awaryjnego „admin”) trafią do Panelu → Ustawienia → Pracownicy '
       + 'z obecnymi hasłami. Od tej chwili zmienia się je w Panelu.')) return;
     const w = await sprobuj(() => API.post('/api/konta-gk/przenies'));
     if (w) {
       komunikat(`Przeniesiono: nowe ${w.dodane}, połączone ${w.polaczone}, konflikty `
         + `${(w.konflikty || []).length}`, (w.konflikty || []).length ? 'blad' : 'ok');
-      setTimeout(() => { if (stan.ekran === 'ustawienia' || stan.ekran === 'administracja') wrocDoUstawien(); }, 1500);
+      setTimeout(() => { if (stan.ekran === 'ustawienia') wrocDoUstawien(); }, 1500);
     }
   };
   const odlacz = przycisk('u-hub-zapomnij');
@@ -6226,7 +6297,7 @@ const SEKCJA_ALARMU = {
   pages: 'u-pages', tunel: 'u-tunel',
 };
 
-/* Otwiera „Zaawansowane” i podaną sekcję, przewija do niej. Od czytelności 2 tunel i stały adres to części jednej
+/* Otwiera podaną sekcję (grupa Serwer, dawniej „Zaawansowane”) i przewija do niej. Od czytelności 2 tunel i stały adres to części jednej
    sekcji „Dostęp z telefonów” (u-tunel, u-pages w u-dostep) — otwiera się każdy zwinięty przodek, nie tylko dwa poziomy. */
 function otworzSekcjeUstawien(pole, id) {
   const sekcja = id && pole.querySelector('#' + id);

@@ -28,8 +28,8 @@ EKRANY.zaproszenie = {
     // („Dostęp z telefonów → Tunel / Stały adres (GitHub Pages)”), a administrator ma przycisk prosto do tej części Ustawień.
     const otworz = sekcja => admin
       ? ` <button type="button" class="maly" data-zp-sekcja="${sekcja}">Otwórz ustawienie</button>` : '';
-    const TUNEL = 'Administracja → Ustawienia → Zaawansowane → Dostęp z telefonów → Tunel';
-    const PAGES = 'Administracja → Ustawienia → Zaawansowane → Dostęp z telefonów → Stały adres (GitHub Pages)';
+    const TUNEL = 'Ustawienia → Serwer → Dostęp z telefonów → Tunel';
+    const PAGES = 'Ustawienia → Serwer → Dostęp z telefonów → Stały adres (GitHub Pages)';
     pole.innerHTML = `
       ${z.skad === 'siec' ? `<div class="wstega uwaga wstega-zaproszenia">
         <b>Ten adres działa tylko w firmowym wifi.</b>
@@ -115,7 +115,7 @@ EKRANY.zaproszenie = {
     pole.querySelector('#zp-kopiuj').onclick = () => skopiujAdres(z.adres);
     pole.querySelector('#zp-drukuj').onclick = () => window.print();
     // „Otwórz ustawienie” (tylko administrator): prosto do części „Tunel” albo „Stały adres” — otworzSekcjeUstawien
-    // rozwija „Zaawansowane” i „Dostęp z telefonów”.
+    // rozwija „Dostęp z telefonów” w Ustawieniach → Serwer.
     pole.querySelectorAll('[data-zp-sekcja]').forEach(b => {
       b.onclick = () => pokazEkran('ustawienia', { sekcja: b.dataset.zpSekcja });
     });

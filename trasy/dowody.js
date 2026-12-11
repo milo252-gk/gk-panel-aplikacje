@@ -246,7 +246,7 @@ function oknoSzukania(poczatkowa) {
                 <button class="maly" data-trasa="${h.trasa}" title="Pokaż trasę" aria-label="Pokaż trasę">${ikonka('mapa')}</button>
                 <button class="maly" data-druk="${h.id}" title="Wydrukuj potwierdzenie" aria-label="Wydrukuj potwierdzenie">${ikonka('drukuj')}</button></td>
             </tr>`).join('')}</tbody></table></div>`
-            : '<div class="pusto">Nic nie znalazłem.</div>';
+            : '<div class="pusto">Nic nie znaleziono.</div>';
           wyniki.querySelectorAll('[data-dowod]').forEach(b =>
             b.onclick = () => oknoZalacznikow(Number(b.dataset.dowod), b.dataset.nazwa));
           wyniki.querySelectorAll('[data-druk]').forEach(b =>
@@ -290,7 +290,7 @@ function powodTrafienia(h, fraza) {
 
 function htmlWynikowSzukania(d) {
   const trasy = d.trasy || [], dostawy = d.dostawy || [], klienci = d.klienci || [];
-  if (!trasy.length && !dostawy.length && !klienci.length) return '<div class="pusto">Nic nie znalazłem.</div>';
+  if (!trasy.length && !dostawy.length && !klienci.length) return '<div class="pusto">Nic nie znaleziono.</div>';
   const trafienie = h => {
     const p = powodTrafienia(h, d.q);
     if (!p) return '';

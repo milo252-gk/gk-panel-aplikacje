@@ -210,7 +210,7 @@ function kartaPrzystanku(p, numer, klikalny, nastepny) {
   const plakietka = nastepny
     ? ('<span class="plakietka p-nastepny">' + ikonka('strzalka-prawo') + 'NASTĘPNY</span>')
     : p.status === 'dostarczone'
-    ? `<span class="plakietka p-dostarczone">${ikonka('haczyk')}${nasze ? 'Byłem' : 'Dostarczone'}</span>`
+    ? `<span class="plakietka p-dostarczone">${ikonka('haczyk')}${nasze ? 'Załatwione' : 'Dostarczone'}</span>`
     : p.status === 'nieudane'
       ? ('<span class="plakietka p-nieudane">' + ikonka('zamknij') + 'Nieudane</span>')
       : p.status === 'odwolany'
@@ -428,7 +428,8 @@ EKRANY.moja = {
     const btnPozniej = pole.querySelector('#btn-zaladunek-pozniej');
     if (btnPozniej) btnPozniej.onclick = () => pokazEkran('zaladunek', { data });
     const wstegaOdrzuconych = pole.querySelector('#w-odrzucone');
-    if (wstegaOdrzuconych) wstegaOdrzuconych.onclick = oknoKonta;
+    // Lista „Nie wysłane” jest w oknie „Dane w tym urządzeniu” (od 10.12 nie w oknie konta).
+    if (wstegaOdrzuconych) wstegaOdrzuconych.onclick = oknoDanychUrzadzenia;
     pole.querySelector('#btn-mapa-link').onclick = () => oknoLinkuDoMap(mojaTrasa.id, true);
 
     pole.querySelector('#btn-mapa').onclick = () => {
@@ -485,7 +486,7 @@ async function rozpocznijZlecenie(trasa, data) {
       mojaTrasa = trasa;
       komunikat('Czas pracy liczy się. Wyjazd po potwierdzeniu załadunku.', 'ok');
     } else if (brakiDoWyjazdu(trasa).zabrane || brakiDoWyjazdu(trasa).plyty) {
-      // Brakuje (także) „Zabrane” przy „Do zabrania dodatkowo” albo „Sprawdziłem płyty” — jedno zdanie ze wszystkimi liczbami.
+      // Brakuje (także) „Zabrane” przy „Do zabrania dodatkowo” albo „Sprawdzone: brak uszkodzeń” — jedno zdanie ze wszystkimi liczbami.
       komunikat('Czas pracy już liczy się. ' + tekstBrakowDoWyjazdu(brakiDoWyjazdu(trasa)), 'uwaga');
     } else {
       // Czas pracy już leci — to podpowiedź, co jeszcze zostało do wyjazdu, a nie błąd (bez czerwieni).
@@ -566,7 +567,7 @@ function oknoPrzystanku(id) {
       ${p.dokument && !p.nasze ? `<p><b>Numer zamówienia:</b> ${escHtml(p.dokument)}</p>` : ''}
       ${p.uwagi ? `<p><b>Uwagi do dostawy:</b> ${escHtml(p.uwagi)}</p>` : ''}
       ${!p.nasze && !zamkniety && typeof odlozonaNaPozniej === 'function' && odlozonaNaPozniej(p)
-        ? `<div class="wstega uwaga" id="info-pozniej">${ikonka('zegar')}Tego towaru jeszcze nie załadowałeś („Załaduję później”).
+        ? `<div class="wstega uwaga" id="info-pozniej">${ikonka('zegar')}Ten towar nie jest jeszcze załadowany („Załaduję później”).
             Zanim tu dojedziesz, wpisz numer zamówienia na ekranie Załadunek.</div>` : ''}
       ${!p.nasze && p.notatka_zaladunku ? `<p><b>Notatka z załadunku:</b> ${escHtml(p.notatka_zaladunku)}</p>` : ''}
       ${doZabrania ? htmlDoZabrania(p, false)
@@ -779,7 +780,7 @@ function brakiDowoduDostawy(wymogi, dane, nasze) {
    w notatce — punkt zamyka się z notatką zaczynającą się od PREFIKS_BEZ_DOWODU, a biuro widzi czerwony znacznik. */
 const PREFIKS_BEZ_DOWODU = 'Bez dowodu: ';
 /* Sprawdzanie płyt przy postoju w NASZYM miejscu (decyzja właściciela 7.12): kierowca wybiera jedno z dwóch —
-   „Sprawdziłem płyty…” (1) albo „Nic stąd nie zabieram” (2). Gdy biuro ustawiło rodzaj „Dostawa” (kierowca tylko
+   „Sprawdzone: brak uszkodzeń…” (1) albo „Nic stąd nie zabieram” (2). Gdy biuro ustawiło rodzaj „Dostawa” (kierowca tylko
    zostawia towar), pytania nie ma. Czyste funkcje; brakiTwardeDostawy zostaje bez zmian. */
 const NAPIS_BRAKU_PLYT = 'potwierdzenie płyt (zaznacz jedno z dwóch)';
 function pytaOPlyty(p) {
@@ -816,7 +817,7 @@ function opisZaladowanegoWczesniej(pp, dataTrasy) {
   const kiedy = wczoraj ? 'Wczoraj' : polskaData(dzien).slice(0, 5);
   const ile = Number(pp.zdjec) || 0;
   return {
-    tekst: `${kiedy}${godzina ? ' o ' + godzina : ''} zapisałeś tu postój ze zdjęciem${ile > 1 ? ` (${ile})` : ''}. `
+    tekst: `${kiedy}${godzina ? ' o ' + godzina : ''} zapisano tu postój ze zdjęciem${ile > 1 ? ` (${ile})` : ''}. `
       + 'Jeśli ładunek jest ten sam, nie rób zdjęcia drugi raz.',
     przycisk: 'Załadowane ' + (wczoraj ? 'wczoraj' : polskaData(dzien).slice(0, 5)) + ' — zapisz postój',
   };
@@ -931,7 +932,7 @@ function oknoDostarczone(p) {
       else {
         const pole = document.getElementById('d-plyty');
         if (pole) { pole.classList.add('brak'); pole.scrollIntoView({ block: 'center' }); }
-        komunikat('Najpierw zaznacz niżej, że sprawdziłeś płyty — wczoraj nie było potwierdzenia', 'blad');
+        komunikat('Najpierw zaznacz niżej, że płyty są sprawdzone — wczoraj nie było potwierdzenia', 'blad');
         return;
       }
     }
@@ -947,7 +948,7 @@ function oknoDostarczone(p) {
     tytul: (nasze ? 'Postój: ' : 'Dostawa: ') + p.klient_nazwa,
     tresc: `
       ${wczesniej ? `<div class="wstega info" style="margin-bottom:12px">${escHtml(wczesniej.tekst)}${
-          plyty ? (plytyWczoraj ? ' Wczorajsze potwierdzenie płyt przechodzi na dziś.' : ' Najpierw zaznacz niżej, że sprawdziłeś płyty.') : ''}
+          plyty ? (plytyWczoraj ? ' Wczorajsze potwierdzenie płyt przechodzi na dziś.' : ' Najpierw zaznacz niżej, że płyty są sprawdzone.') : ''}
         <button class="zielony duzy" id="d-zaladowane-wczesniej" type="button" style="margin-top:8px">${ikonka('haczyk')}${escHtml(wczesniej.przycisk)}</button>
       </div>` : ''}
       ${!nasze || wymogi.includes('podpis') ? `<label>${nasze ? 'Podpis' : 'Podpis klienta'}${wymogi.includes('podpis') ? ' <span class="slaby">(wymagany)</span>' : ''}
@@ -982,7 +983,7 @@ function oknoDostarczone(p) {
         // Twardy wymóg (2026-11-26): bez wymaganych dowodów punktu nie da się zakończyć — zostaje okno z listą braków
         // i wyjściem „Nie mogę zakończyć” (powód w notatce). Zapis w kolejce bez zasięgu nie przepada: blokada działa tylko tu.
         const twarde = brakiTwardeDostawy(wymogi, dane, nasze);
-        // Postój w naszym miejscu: bez wyboru „Sprawdziłem płyty…” / „Nic stąd nie zabieram” nie da się zapisać (7.12).
+        // Postój w naszym miejscu: bez wyboru „Sprawdzone: brak uszkodzeń…” / „Nic stąd nie zabieram” nie da się zapisać (7.12).
         if (brakSprawdzeniaPlyt(p, dane)) twarde.push(NAPIS_BRAKU_PLYT);
         if (twarde.length) { pokazBrakiTwarde(twarde); return; }
         // Ostrzeżenie o braku dowodu ma sens tylko przy dostawie do odbiorcy.
@@ -1080,7 +1081,7 @@ function oknoDostarczone(p) {
       if (podpisPole && szkic.podpis) podpisPole.wstaw(szkic.podpis);
       const wstega = document.createElement('div');
       wstega.className = 'wstega info';
-      wstega.textContent = 'Odzyskałem to, co wpisałeś wcześniej — sprawdź i zapisz.';
+      wstega.textContent = 'Odzyskano to, co było wpisane wcześniej — sprawdź i zapisz.';
       pole.insertBefore(wstega, pole.firstChild);
     },
   });
@@ -1292,7 +1293,7 @@ function oknoInnejPracy(data, poZapisie) {
     tytul: 'Inna praca',
     ikona: 'plus',
     tresc: `
-      <label>Co robiłeś? <span style="color:var(--czerwony)">*</span></label>
+      <label>Rodzaj pracy <span style="color:var(--czerwony)">*</span></label>
       <div class="chipy" id="ip-rodzaje">
         ${Object.keys(NAZWY_INNEJ_PRACY).map(k => `<button type="button" class="chip" data-rodzaj="${k}">${
           escHtml(NAZWY_INNEJ_PRACY[k])}</button>`).join('')}
@@ -1308,7 +1309,7 @@ function oknoInnejPracy(data, poZapisie) {
       { napis: 'Anuluj', klik: z => z() },
       { napis: 'Dodaj', ikona: 'plus', klasa: 'glowny', klik: async z => {
         const od = document.getElementById('ip-od').value, doGodz = document.getElementById('ip-do').value;
-        if (!rodzaj) { komunikat('Wybierz, co robiłeś', 'blad'); return; }
+        if (!rodzaj) { komunikat('Wybierz rodzaj pracy', 'blad'); return; }
         if (!od || !doGodz || od === doGodz) { komunikat('Wpisz godziny od i do', 'blad'); return; }
         z();
         await doKolejki({ typ: 'praca_inna', data, od, do: doGodz, rodzaj,
@@ -1324,12 +1325,10 @@ function oknoInnejPracy(data, poZapisie) {
   });
 }
 
+/* Raport pracy kierowcy. Biuro ma swoje raporty w Statystykach (#raporty biura przekierowuje app.js → STARE_EKRANY). */
 EKRANY.raporty = {
   tytul: 'Raport pracy',
-  tytulDla: () => (jestBiuro() ? 'Raporty' : 'Raport pracy'),
   async rysuj(pole, param) {
-    if (jestBiuro()) return rysujRaportyBiura(pole, param);
-
     const data = param.data || dzisiaj();
     let moj = null;
     try {
@@ -1364,7 +1363,7 @@ EKRANY.raporty = {
           <input type="date" id="r-data" value="${data}" style="width:auto" aria-label="Dzień pracy — wybierz datę">
         </div>
         ${w._podpowiedziane && (w.pojazd || w.start_o || w.km_start != null) ? `
-          <div class="wstega info">Część pól wypełniłem za Ciebie — auto i godziny z dzisiejszej
+          <div class="wstega info">Część pól jest już wypełniona — auto i godziny z dzisiejszej
             trasy, licznik na start z ostatniego raportu tego auta. Sprawdź i popraw,
             jeśli coś się nie zgadza.</div>` : ''}
         <div class="dwie">
