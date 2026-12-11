@@ -1,4 +1,12 @@
-/* Panel Zarządczy GK — sekcja „Wyniki” (właściciel 2026-12-10: „Wskaźniki i Wyniki chyba powinny być w jednej rozbudowanej
+/* Panel Zarządczy GK — sekcja „Statystyki” (właściciel 2026-12-10, wieczór: „Raporty też do sekcji Wskaźniki… kompletna sekcja, gdzie
+   można sprawdzić dane, statystyki i generować pliki”; „Wskaźniki → Statystyki”). Trzy zakładki (kod widoku 'wyniki' bez zmian):
+     * Wyniki — opis niżej;
+     * Raporty — raporty zmian z dwóch dni i próby jakościowe (panel.js: rysujRaporty, proby.js), „Pobierz” PDF/Word w nagłówku;
+     * Pliki — zestawienia „Do Excela” (HalaEksport; rysuje panel.js raz na sesję).
+   Raporty mają kierownik zakładu, Menedżer i Prezes (jak dawna zakładka Raporty), Pliki — role z HalaEksport.dlaRol (Prezes nie).
+   Kierownik działu ma tylko Wyniki swojego działu — wtedy rzędu zakładek nie ma.
+
+   Wyniki (właściciel 2026-12-10: „Wskaźniki i Wyniki chyba powinny być w jednej rozbudowanej
    i przebudowanej sekcji”; „Jedna reguła »Zadania w terminie«”; „Wskaźniki bez powtórzeń”; „Te same słowa i okresy”).
 
    Jedna sekcja zamiast dwóch ekranów:
@@ -10,8 +18,8 @@
        — wg TERMINU w okresie, jak dotąd w Wynikach (to samo „Moje wyniki” w GK Produkcja, UR i KJ). Nic w bazie się nie zmienia.
      * Jakość i Awarie — wskazniki.js (Panel.wynikiZakladu: Hala.wskaznikiOkresu, dłuższe okresy serwer).
    Kto: kierownik zakładu, Menedżer i Prezes — wszystko; kierownik działu (lider UR, kierownik KJ) — zadania swojego działu, bez Jakości
-   i Awarii (jak dawniej: Wskaźników nie widział, serwer i tak odmawia GET /api/v1/panel/wskazniki). Stare drzwi (#wskazniki, #wyniki,
-   chip „Wskaźniki” w Administracji) prowadzą tutaj. */
+   i Awarii (jak dawniej: Wskaźników nie widział, serwer i tak odmawia GET /api/v1/panel/wskazniki). Stare adresy (#wskazniki, #wyniki,
+   #statystyki, #raporty) prowadzą tutaj — ADRESY niżej. Układ zakładek Statystyk: komentarz nad #wyniki w index.html. */
 (() => {
   'use strict';
   const P = window.Panel;
@@ -22,7 +30,7 @@
   const pamiec = M.pamiecZakresu('panel', () => hala.teraz());
   const zapis = pamiec.czytaj();
   // Właściciel 2026-12-10: domyślnie „Miesiąc” (premie liczy się za miesiąc); zapamiętany zakres ma pierwszeństwo.
-  const st = { okres: zapis.wybrany ? 'zakres' : 'miesiac', zakres: { od: zapis.od, do: zapis.do }, blad: '', dzial: '', osoba: '' };
+  const st = { okres: zapis.wybrany ? 'zakres' : 'miesiac', zakres: { od: zapis.od, do: zapis.do }, blad: '', dzial: '', osoba: '', zakladka: 'wyniki' };
   const inneOtwarte = { tak: false };       // „Co jest w »Inne«” pod kołem wad — rozwinięcie przeżywa przerysowania
   let ostatnie = '';                        // ostatnio narysowany HTML — bez zmian nie podmieniamy (fokus, przewinięcie)
 
@@ -83,12 +91,41 @@
 
   let ostatnieWiersze = null, ostatnieOkno = null;      // do „Do Excela (CSV)” — te same liczby co na ekranie
 
+  /* Zakładki dostępne tej osobie (kolejność jak w index.html). */
+  function zakladki() {
+    const z = ['wyniki'];
+    if (pelny()) z.push('raporty');
+    if (window.HalaEksport && window.HalaEksport.dlaRol(role()).length) z.push('pliki');
+    return z;
+  }
+  /* Wybrana zakładka: widoczne części, podświetlenie i „Pobierz” w nagłówku (CSS po data-zakladka). Bez prawa — Wyniki. */
+  function ustawZakladke() {
+    const dost = zakladki();
+    if (!dost.includes(st.zakladka)) st.zakladka = 'wyniki';
+    $('wyniki').dataset.zakladka = st.zakladka;
+    $('statystyki-zakladki').hidden = dost.length < 2;
+    for (const b of document.querySelectorAll('#statystyki-zakladki [data-zakladka]')) {
+      b.hidden = !dost.includes(b.dataset.zakladka);
+      b.setAttribute('aria-pressed', String(b.dataset.zakladka === st.zakladka));
+    }
+    for (const c of document.querySelectorAll('#wyniki [data-czesc-statystyk]')) c.hidden = c.dataset.czescStatystyk !== st.zakladka;
+  }
+
   function rysuj(d) {
+    ustawZakladke();
+    if (st.zakladka === 'raporty') { P.rysujRaporty(d); return; }
+    if (st.zakladka === 'wyniki') rysujWyniki(d);
+  }
+
+  function rysujWyniki(d) {
     const el = $('wyniki-tresc');
     const stale = d.stale || {};
     const dost = HW.dostep(role(), stale);
     const zJakoscia = pelny();
+    const pob = $('wyniki-pobierz');
+    if (pob) pob.hidden = true;      // wraca w rysujPobieranie(), gdy są policzone wiersze (inaczej plik ze starych liczb)
     for (const b of document.querySelectorAll('#wyniki-okresy [data-okres]')) b.setAttribute('aria-pressed', String(b.dataset.okres === st.okres));
+    if (HW.pokazWybranyOkres) HW.pokazWybranyOkres($('wyniki-okresy'));      // telefon: wybrany okres cały widoczny w przewijanym rzędzie
     const pole = $('wyniki-zakres');
     pole.hidden = st.okres !== 'zakres';
     // Pola dat rysujemy tylko, gdy ich nie ma — przerysowanie po zdarzeniu z hali nie może skasować wpisywanej daty.
@@ -136,10 +173,9 @@
       if (dzialyWidoczne) html += czesc('dzialy', 'Działy', tabela(dzialy, false));
       // Właściciel 2026-12-10 (decyzja 4): Wyniki do Excela (.xlsx) i PDF obok dotychczasowego CSV — jedno menu „Pobierz ▾” (GKPliki,
       // ten sam wzór w Panelu SP i GK Flota). CSV zostaje bez zmian (ten sam plik, data-w-csv → HW.pobierzCsv). Bez modułu — stary przycisk.
-      const eksport = !HW.mozeEksport(role()) ? '' : window.GKPliki && window.PanelPliki
-        ? `<div class="wyniki-eksport">${window.GKPliki.menu({ grupy: [{ co: 'wyniki', formaty: ['xlsx', 'pdf', 'csv'], atrybuty: { csv: 'data-w-csv' } }] })}</div>`
-        : `<div class="wyniki-eksport"><button type="button" data-w-csv>${window.GKIkony ? `<span class="ik">${window.GKIkony.html('pobierz', 16)}</span>` : ''}Do Excela (CSV)</button></div>`;
-      html += czesc('osoby', 'Osoby', (osoby.length ? tabela(osoby, true, st.osoba, x => HW.dniUrlopu(d.slowniki, x.kod, okno.od, okno.do)) : '<p class="pusto">Brak zadań z osobą w tym okresie.</p>') + eksport);
+      // Przegląd spójności 10.12 (właściciel): menu stoi w nagłówku karty „Wyniki” po prawej, jak „Pobierz” w Raportach zmian —
+      // rysowane raz (rysujPobieranie), przerysowanie liczb nie zamyka otwartego menu.
+      html += czesc('osoby', 'Osoby', osoby.length ? tabela(osoby, true, st.osoba, x => HW.dniUrlopu(d.slowniki, x.kod, okno.od, okno.do)) : '<p class="pusto">Brak zadań z osobą w tym okresie.</p>');
     }
 
     // ---- Jakość i Awarie (dawne Wskaźniki) — tylko kierownik zakładu, Menedżer, Prezes. Nie zależą od filtra działu i osoby.
@@ -155,6 +191,21 @@
       if (k === 'zaklad') b.textContent = dost.dzialy ? 'Dział' : 'Zakład';
     }
     pokaz(html);
+    rysujPobieranie();
+  }
+
+  /* „Pobierz” w nagłówku karty (jak Raporty zmian): Excel, PDF i dotychczasowy CSV z tych samych wierszy co ekran. Widać je tylko, gdy są
+     policzone wiersze (ostatnieWiersze) i rola ma zestawienia; znaczniki rysowane raz, żeby przerysowanie nie zamykało otwartego menu. */
+  function rysujPobieranie() {
+    const el = $('wyniki-pobierz');
+    if (!el) return;
+    const moze = HW.mozeEksport(role());
+    if (moze && !el.firstElementChild) {
+      el.innerHTML = window.GKPliki && window.PanelPliki
+        ? window.GKPliki.menu({ grupy: [{ co: 'wyniki', formaty: ['xlsx', 'pdf', 'csv'], atrybuty: { csv: 'data-w-csv' } }], klasa: 'do-prawej' })
+        : `<button type="button" data-w-csv>${window.GKIkony ? `<span class="ik">${window.GKIkony.html('pobierz', 16)}</span>` : ''}Do Excela (CSV)</button>`;
+    }
+    el.hidden = !moze || !ostatnieWiersze;
   }
 
   // ------------------------------------------------------------ zdarzenia (kontenery stałe — przerysowanie podmienia tylko treść)
@@ -184,12 +235,12 @@
     if (cel) cel.scrollIntoView({ block: 'start', behavior: 'smooth' });
   });
   $('wyniki-tresc').addEventListener('toggle', ev => { if (ev.target.matches && ev.target.matches('details.wyniki-inne')) inneOtwarte.tak = ev.target.open; }, true);
-  $('wyniki-tresc').addEventListener('click', ev => {
+  $('wyniki-pobierz').addEventListener('click', ev => {
     if (!ev.target.closest('[data-w-csv]') || !ostatnieWiersze) return;
     HW.pobierzCsv(ostatnieWiersze, ostatnieOkno, (t, r) => P.komunikat(t, r));
   });
   // Excel i PDF — te same wiersze i te same kolumny co CSV (HW.NAGLOWKI), liczby jako liczby. CSV obsługuje słuchacz wyżej.
-  if (window.GKPliki && window.PanelPliki) window.GKPliki.podepnij($('wyniki-tresc'), async w => {
+  if (window.GKPliki && window.PanelPliki) window.GKPliki.podepnij($('wyniki-pobierz'), async w => {
     if (w.format === 'csv' || !ostatnieWiersze) return;
     const PP = window.PanelPliki;
     const dok = PP.dokumentWynikow(ostatnieWiersze, ostatnieOkno, HW.NAGLOWKI);
@@ -199,16 +250,34 @@
   });
   M.podlacz($('wyniki'));
 
-  /* Stare adresy (#wskazniki, #wyniki — zakładki, zakładki przeglądarki, linki) otwierają sekcję Wyniki. */
+  $('statystyki-zakladki').addEventListener('click', ev => {
+    const b = ev.target.closest('[data-zakladka]');
+    if (!b || b.hidden) return;
+    st.zakladka = b.dataset.zakladka;
+    ustawZakladke();
+    if (P.zapamietajEkran) P.zapamietajEkran();     // P29: po F5 ta sama zakładka
+    P.narysuj();
+  });
+
+  /* Otwarcie Statystyk na zakładce (kafelek „Zmiany bez raportu” → Raporty, stare adresy, pamięć ekranu po F5). */
+  P.pokazStatystyki = zakladka => {
+    if (zakladka) st.zakladka = zakladka;
+    const t = document.querySelector('.zakladki [data-widok="wyniki"]');
+    if (t && !t.hidden) t.click();
+  };
+
+  /* Stare i nowe adresy (#statystyki, #wyniki, #wskazniki, #raporty — zakładki przeglądarki, linki) otwierają Statystyki; #raporty na Raportach. */
+  const ADRESY = { '#statystyki': 'wyniki', '#wyniki': 'wyniki', '#wskazniki': 'wyniki', '#raporty': 'raporty' };
   function adres() {
-    if (!['#wyniki', '#wskazniki'].includes(location.hash) || !hala.zalogowany()) return;
+    if (!ADRESY[location.hash] || !hala.zalogowany()) return;
     const t = document.querySelector('.zakladki [data-widok="wyniki"]');
     if (!t || t.hidden) return;
+    const z = ADRESY[location.hash];
     try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* stara przeglądarka */ }
-    t.click();
+    P.pokazStatystyki(z);
   }
   window.addEventListener('hashchange', adres);
   hala.na('slowniki', () => setTimeout(adres, 0));
 
-  P.widoki.wyniki = { rysuj };
+  P.widoki.wyniki = { rysuj, zakladki, zakladka: () => st.zakladka };
 })();

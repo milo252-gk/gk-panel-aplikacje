@@ -52,7 +52,10 @@
   });
 
   function rysuj(el) {
-      el.innerHTML = `<a class="wstecz" href="#wiecej">${KJ.ik('szewron-lewo', 18)}Więcej</a><h1>${esc(W.tytulKatalogu(KJ.kierownikKJ()))}</h1>
+      // Od 11.12 kierownik KJ (i Menedżer) ma „Katalog, wyroby, plan” w Ustawienia → Zakład (to ustawienia działu) — powrót tam;
+      // kontroler ogląda „Katalog wad” z „Więcej”.
+      const wstecz = KJ.kierownikKJ() ? ['ustawienia', 'Ustawienia'] : ['wiecej', 'Więcej'];
+      el.innerHTML = `<a class="wstecz" href="#${wstecz[0]}">${KJ.ik('szewron-lewo', 18)}${wstecz[1]}</a><h1>${esc(W.tytulKatalogu(KJ.kierownikKJ()))}</h1>
         <div class="wybor zakladki-katalogu" role="tablist">
           ${[['wady', 'Wady'], ['wyroby', 'Wyroby'], ['plan', 'Plan próbkowania']].map(([k, n]) =>
             `<button type="button" role="tab" data-zakladka="${k}" aria-selected="${zakladka === k}" aria-pressed="${zakladka === k}">${n}</button>`).join('')}
@@ -180,7 +183,7 @@
     // D51: linia bez stanowisk (zakład GK: jedna linia, same maszyny) ma jeden wiersz „Cała linia” — wcześniej
     // ekran był pusty i planu nie dało się ustawić wcale.
     const grupy = W.wierszePlanu(hala.slowniki);
-    if (!grupy.length) { box.innerHTML = '<p class="pusto">Brak linii — Menedżer zakłada je w Panelu (Administracja → Maszyny).</p>'; return; }
+    if (!grupy.length) { box.innerHTML = '<p class="pusto">Brak linii — Menedżer zakłada je w Panelu (Ustawienia → Zakład → Maszyny i urządzenia).</p>'; return; }
     box.innerHTML = `<p class="slaby">Ile prób Kontroli Jakości na zmianę: na każdym stanowisku, a na linii bez stanowisk — na całej linii. 0 = poza planem.</p>
       <form id="f-plan">${grupy.map(g => `<section class="grupa"><h2>${esc(g.nazwa)}</h2>${g.pozycje.map(x => edycja
           ? KJ.licznik(x.pole, x.na_zmiane, x.nazwa, true)

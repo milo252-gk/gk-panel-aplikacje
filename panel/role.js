@@ -85,7 +85,7 @@
   function ktoJestKim() {
     const u = W.uprawnienia(hala.kontrakt);
     document.getElementById('kto-tresc').innerHTML = `<dl>${u.role.map(r => `<dt>${esc(r.nazwa)}</dt><dd>${esc(r.opis)}</dd>`).join('')}</dl>
-      <p class="slaby konto-drobne">Co wolno której roli — pełna tabela: Administracja → Role i uprawnienia.</p>`;
+      <p class="slaby konto-drobne">Co wolno której roli — pełna tabela: ${P.sciezka('Ustawienia → Role i uprawnienia')}.</p>`;
     document.getElementById('okno-kto').showModal();
   }
 

@@ -3,8 +3,9 @@
    (właściciel: „całkowicie usunąć PIN z logowania — nikt z PIN-ów nie korzysta, hasła są bezpieczniejsze”, kontrakt 1.45.0)
    PIN-ów nie ma: bez okna „Zmień PIN”, bez pól PIN-u i bez przełącznika „Zaloguj PIN-em”.
 
-   Jedno okno dla Panelu, Lidera, UR i KJ (wszędzie z „Konto i personalizacja” — ikona osoby z podpisem „Konto” w nagłówku, niżej mojeKonto; od 2026-12-10 także
-   okno dzwonka „Powiadomienia”, żółty pasek „Czeka na wysłanie” oraz Instrukcja i wersja na dole menu) — ten sam wygląd i te same
+   Jedno źródło dla Panelu, Lidera, UR i KJ: od 2026-12-11 w nagłówku „Personalizacja” (ikona palety; niżej przyciskPersonalizacji),
+   a konto (Zmień hasło, Wyloguj, zapisy czekające) w Ustawienia → „Moje konto” (sekcjaKonta, ekranUstawien); do tego okno dzwonka
+   „Powiadomienia”, żółty pasek „Czeka na wysłanie” oraz Instrukcja, Wyloguj i wersja na dole menu — ten sam wygląd i te same
    słowa, jak Wygląd (motyw.js). Aplikacja woła:
        HalaKonto.zaloguj(hala, { identyfikator, pin }, { komunikat })   // jak hala.zaloguj („pin” = hasło); hasło startowe → okno „Ustaw hasło”
        HalaKonto.poleLogowania({ hala, ident, sekret, etykieta })   // zawsze „Hasło”
@@ -199,7 +200,7 @@
     return { tryb: () => sekret.dataset.tryb, odswiez: rysuj, haslo: rysuj };
   }
 
-  /* Przycisk „Zmień hasło” (D43 §4) do wstawienia w „Moje konto”. Konto ekranu go nie dostaje — hasło monitora zmienia
+  /* Przycisk „Zmień hasło” (D43 §4) do wstawienia w dowolnym miejscu (Moje konto rysuje własny — sekcjaKonta). Konto ekranu go nie dostaje — hasło monitora zmienia
      Menedżer. Od 2026-11-26 bez „Zmień PIN”. */
   function przycisk(el, hala, opcje) {
     if (!el) return null;
@@ -211,38 +212,40 @@
     return b;
   }
 
-  /* Ikona osoby na przycisku „Moje konto” w nagłówku (STYL-GK §3, runda 2): SVG w kolorze currentColor — biała na
-     grafitowym pasku. Emoji 👤 Windows rysuje fioletowo i ginie na grafitowym pasku. Kształt jest kanoniczny — ten sam
-     we wszystkich aplikacjach webowych GK (GK Trasy, GK Flota) — nie zmieniać tylko tutaj. Wszystkie cztery aplikacje
-     (także Lider) mają go wpisany w index.html; ta stała to wzorzec, z którym t_aplikacje.py porównuje ich nagłówki,
-     i ikona dla ekranu, który rysowałby nagłówek w JS. */
+  /* Wzorcowa ikona osoby (STYL-GK §3; do 10.12 na przycisku konta w nagłówku) — pilnują jej testy kopii w innych programach GK. */
   const IKONA_KONTA = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="currentColor"/><path d="M4 20c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5" fill="currentColor"/></svg>';
 
-  /* ---------------------------------------------------------------- „Konto i personalizacja” (STYL-GK §3; od 2026-12-10)
+  /* ---------------------------------------------------------------- Personalizacja i Moje konto (STYL-GK §3; od 2026-12-11)
 
-     Jedno okno konta dla Panelu, Lidera, UR i KJ: ikona osoby z podpisem „Konto” w nagłówku → imię i nazwisko (i rola), Wygląd,
-     Zmień hasło, Wyloguj — i NIC więcej (decyzja właściciela 2026-12-10). Reszta dawnego „Moje konto” ma swoje miejsca:
-     powiadomienia i dźwięki — okno dzwonka (oknoPowiadomien), „Czeka na wysłanie” i zapisy innych osób — żółty pasek pod nagłówkiem
-     (pasekCzeka), Instrukcja i wersja — dół menu (stopkaMenu; telefon — dół „Więcej”).
-       HalaKonto.mojeKonto(hala, { aplikacja: 'ur', komunikat, wyloguj: async () => … })
-     wyloguj — wylogowanie aplikacji (pyta o kolejkę, rysuje ekran logowania). Dawne opcje dodatki/odrzucone/instrukcja są ignorowane.
-     Personalizacja (tylko Panel na komputerze — HalaMotyw.personalizacja()): motyw firmowy (karty z miniaturą logo), tryb (Jak w
-     systemie / Jasny / Ciemny) i wielkość tekstu zapisane NA KONCIE (hub /api/v1/konto/wyglad — synchronizujWyglad, wyslijWyglad).
-     Listy i miniatury — wspolne/klient/gk-motywy.js (jedno źródło z Panelem SP); telefon i pozostałe aplikacje mają trzy wybory. */
+     Decyzje właściciela 10.12 (wieczór): w nagłówku w miejscu „Konto” stoi „Personalizacja” (ikona palety z gk-ikony.js) — okno z samym
+     wyglądem: motywy firmowe, tryb, wielkość tekstu; na KAŻDYM urządzeniu i w każdej z czterech aplikacji hali, zapisane na koncie.
+     Konto (kto, rola, program, Zmień hasło, Wyloguj) przeszło do Ustawienia → „Moje konto”; zapisy czekające na tym urządzeniu pokazuje
+     żółty pasek pod nagłówkiem (widać go także w Ustawieniach, więc Moje konto ich nie powtarza).
+       HalaKonto.przyciskPersonalizacji(b, hala, { aplikacja, komunikat, wyloguj })   // przycisk w nagłówku — Panel, Lider, UR, KJ
+       HalaKonto.personalizacja(hala, { aplikacja, komunikat })                       // samo okno „Personalizacja”
+       HalaKonto.sekcjaKonta(el, hala, { aplikacja, komunikat, wyloguj, odrzucone })   // „Moje konto” w Ustawieniach (konto ekranu — nic)
+       HalaKonto.ekranUstawien(el, hala, { aplikacja, komunikat, wyloguj, grupy })      // ekran „Ustawienia” Lidera, UR i KJ (telefon)
+       HalaKonto.mojeKonto(hala, opcje)   // zgodność ze starym kodem: otwiera Personalizację (dawnego okna konta już nie ma)
+     wyloguj — wylogowanie aplikacji (pyta o kolejkę, rysuje ekran logowania).
+     Konto ekranu (monitor w biurze; recenzja 11.12, R5): ten sam przycisk „Personalizacja”, ale okno ma tylko Tryb TEGO URZĄDZENIA
+     (Jak w systemie / Jasny / Ciemny — wspólny klucz gk.motyw, jak dawne „Wygląd” w oknie konta monitora; bez motywów firmowych i bez
+     wielkości tekstu — konta ekranu nie ma gdzie ich zapisać) i „Wyloguj” na dole (menu monitora nie ma stopki ani Ustawień).
+     Wygląd z konta (motyw, tryb, tekst) obowiązuje tylko zalogowaną osobę i nie pisze do gk.motyw: po wylogowaniu, na koncie ekranu
+     i u innej osoby urządzenie wraca do własnego trybu z gk.motyw (HalaMotyw.bezKonta; recenzja 11.12, R2).
+     Zapis wyglądu: hub /api/v1/konto/wyglad (synchronizujWyglad, wyslijWyglad); listy i miniatury — wspolne/klient/gk-motywy.js (jedno
+     źródło z Panelem SP). Bez gk-motywy.js (stara kopia strony w pamięci telefonu) okno ma sam tryb urządzenia: Jak w systemie / Jasny / Ciemny. */
 
-  /* Wygląd: brak wyboru = jak urządzenie. Jedna etykieta „Jak w systemie” na telefonie i na komputerze (audyt 2026-11-21: ten sam
-     ekran na dwóch urządzeniach miał dwa różne napisy). */
   function naKomputerze() {
     return typeof global.matchMedia === 'function' && global.matchMedia('(min-width:821px)').matches;
   }
   // Imię i nazwisko / rola / nazwa aplikacji — te same trzy linie co w nagłówku menu na komputerze (2026-11-24; stała nazwa programu).
   const NAZWY_PROGRAMOW = { panel: 'Panel Zarządczy GK', lider: 'GK Produkcja', ur: 'GK Utrzymanie Ruchu', kj: 'GK Kontrola Jakości' };
+  // Tryb urządzenia (bez personalizacji): jedna etykieta „Jak w systemie” na telefonie i na komputerze (audyt 2026-11-21).
   const WYGLADY = [['auto', 'Jak w systemie'], ['jasny', 'Jasny'], ['ciemny', 'Ciemny']];
-  // Personalizacja Panelu (właściciel 2026-12-10): listy z gk-motywy.js (GKMotywy — jedno źródło z Panelem SP, hub WYGLAD_*).
   const motywy = () => global.GKMotywy || { MOTYWY: [], TRYBY: [], TEKSTY: [] };
 
   /* „Ostatnio odświeżone” (do 2026-12-10 „Ostatnia synchronizacja” — żargon, P26): dziś „15:38”, inny dzień „4.12 15:38”, jeszcze nigdy —
-     „—”. Czas zakładu (Hala.lokalny), jak reszta godzin w aplikacjach. Od 2026-12-10 w żółtym pasku „Czeka na wysłanie” i przy powiadomieniach. */
+     „—”. Czas zakładu (Hala.lokalny), jak reszta godzin w aplikacjach. W żółtym pasku „Czeka na wysłanie” i w Moje konto. */
   function opisSynchronizacji(iso, teraz) {
     const ms = typeof iso === 'number' ? iso : Date.parse(iso || '');
     if (!isFinite(ms)) return '—';
@@ -256,7 +259,7 @@
   /* D78 (właściciel 2026-10-19: „po odzyskaniu internetu dane trafiają w docelowe miejsca”): zapisy innych osób, które
      zostały na wspólnym telefonie (ta osoba się nie loguje). „Wyślij” — tylko gdy zalogowana osoba może je przekazać
      (kierownik zakładu, administrator, kierownik działu tej osoby — hala.cudzeZapisy → mozna; decyduje hub). Czysta
-     funkcja (testy: reduktor-testy.js). lista: [{autor, nazwa, ile, mozna}]. Od 2026-12-10 w żółtym pasku. */
+     funkcja (testy: reduktor-testy.js). lista: [{autor, nazwa, ile, mozna}]. W żółtym pasku i w Moje konto. */
   function trescCudzych(lista, komputer) {
     const l = (lista || []).filter(c => c && c.ile > 0);
     if (!l.length) return '';
@@ -267,6 +270,10 @@
       </span>`;
   }
 
+  /* Zdanie pod wyborami okna „Personalizacja” — jedno w całej rodzinie GK (koordynator 11.12; GK Trasy i GK Flota mają ten sam tekst).
+     Konto ekranu ma zamiast niego „Dotyczy tego urządzenia.”. */
+  const ZDANIE_PERSONALIZACJI = 'Motyw zmienia tylko kolory, logo zostaje. Zapisane na Twoim koncie — to samo na każdym urządzeniu.';
+
   /* Karta motywu firmowego: miniatura logo (tylko tutaj — w aplikacji logo zostaje GK Factory), nazwa i plakietka stanu. */
   const kartaMotywu = wybrany => m =>
     `<button type="button" class="gk-motyw-karta" data-motyw="${esc(m.kod)}" aria-pressed="${wybrany === m.kod}">
@@ -274,37 +281,37 @@
       <span class="gk-motyw-nazwa">${esc(m.nazwa)}</span><span class="gk-motyw-stan ${m.stan === 'aktualny' ? 'aktualny' : ''}">${esc(m.stan)}</span>
     </button>`;
 
-  /* Treść okna (czysta funkcja — testy: reduktor-testy.js). dane: {nazwa, role: [nazwy], program, wyglad, pin (= nie konto ekranu),
-     personalizacja: {motyw, tryb, tekst} albo nic} → HTML. Tylko: kto, Wygląd, Zmień hasło, Zamknij + Wyloguj. */
-  function trescKonta(dane) {
+  /* Treść okna „Personalizacja” (czysta funkcja — testy: reduktor-testy.js). dane: {personalizacja: {motyw, tryb, tekst} albo nic,
+     wyglad: 'auto'|'jasny'|'ciemny' (tylko bez personalizacji)} → HTML. Nic o koncie — samo wyglądanie aplikacji. */
+  function trescPersonalizacji(dane) {
     const d = dane || {};
+    // dane.wyloguj — konto ekranu: „Wyloguj” w oknie (monitor nie ma Ustawień ani stopki menu). dane.telefon — bez „Mniejszy”: na telefonie
+    // nie działa (gk-motywy.css, STYL-GK §1a), więc zapis „mniejszy” z komputera widać tu jako „Zwykły”.
     const p = d.personalizacja;
     const GM = motywy();
     const pigulki = (atr, lista, wybrany) => lista.map(([k, n]) => `<button type="button" data-${atr}="${k}" aria-pressed="${wybrany === k}">${n}</button>`).join('');
     const wyglad = p
-      ? `<fieldset class="hala-konto-wyglad"><legend>Wygląd</legend>
-          <p class="hala-wyglad-podpis" id="hala-wyglad-motyw">Motywy firmowe</p>
+      ? `<p class="hala-wyglad-podpis" id="hala-wyglad-motyw">Motywy firmowe</p>
           <div class="gk-motywy-karty" role="group" aria-labelledby="hala-wyglad-motyw">${GM.MOTYWY.map(kartaMotywu(p.motyw)).join('')}</div>
-          <div class="hala-wybor" role="group" aria-label="Jasny czy ciemny">${pigulki('tryb', GM.TRYBY, p.tryb)}</div>
+          <p class="hala-wyglad-podpis" id="hala-wyglad-tryb">Tryb</p>
+          <div class="hala-wybor" role="group" aria-labelledby="hala-wyglad-tryb">${pigulki('tryb', GM.TRYBY, p.tryb)}</div>
           <p class="hala-wyglad-podpis" id="hala-wyglad-tekst">Wielkość tekstu</p>
-          <div class="hala-wybor" role="group" aria-labelledby="hala-wyglad-tekst">${pigulki('tekst', GM.TEKSTY, p.tekst)}</div>
-          <p class="hala-konto-drobne">Zapisane na Twoim koncie — wraca na każdym komputerze. Na telefonie zostaje Jak w systemie / Jasny / Ciemny.</p>
-        </fieldset>`
-      : `<fieldset class="hala-konto-wyglad"><legend>Wygląd</legend>
-          <div class="hala-wybor" role="group" aria-label="Wygląd">${WYGLADY.map(([k, n]) =>
+          <div class="hala-wybor" role="group" aria-labelledby="hala-wyglad-tekst">${d.telefon
+            ? pigulki('tekst', GM.TEKSTY.filter(([k]) => k !== 'mniejszy'), p.tekst === 'mniejszy' ? 'zwykly' : p.tekst)
+            : pigulki('tekst', GM.TEKSTY, p.tekst)}</div>
+          <p class="hala-konto-drobne">${ZDANIE_PERSONALIZACJI}</p>`
+      : `<p class="hala-wyglad-podpis" id="hala-wyglad-tryb">Tryb</p>
+          <div class="hala-wybor" role="group" aria-labelledby="hala-wyglad-tryb">${WYGLADY.map(([k, n]) =>
             `<button type="button" data-wyglad="${k}" aria-pressed="${d.wyglad === k}">${n}</button>`).join('')}</div>
-          <p class="hala-konto-drobne">Dotyczy tego urządzenia, nie konta — zostaje po wylogowaniu.</p>
-        </fieldset>`;
+          <p class="hala-konto-drobne">Dotyczy tego urządzenia.</p>`;
     return `<form method="dialog" autocomplete="off">
-        <h2 id="hala-okno-konta-tytul">Konto i personalizacja</h2>
-        <p class="hala-konto-kto"><b>${esc(d.nazwa || '—')}</b>${(d.role || []).length ? `<span>${esc(d.role.join(', '))}</span>` : ''}${d.program ? `<span class="hala-konto-program">${esc(d.program)}</span>` : ''}</p>
-        ${wyglad}
-        ${d.pin ? '<div data-pin></div>' : ''}
-        <div class="hala-okno-przyciski"><button type="button" data-zamknij>Zamknij</button><button type="button" class="glowny" data-wyloguj>Wyloguj</button></div>
+        <h2 id="hala-okno-personalizacji-tytul">Personalizacja</h2>
+        <div class="hala-konto-wyglad">${wyglad}</div>
+        <div class="hala-okno-przyciski">${d.wyloguj ? '<button type="button" data-wyloguj>Wyloguj</button>' : ''}<button type="button" data-zamknij>Zamknij</button></div>
       </form>`;
   }
 
-  /* Wysyła wygląd z pamięci komputera na konto, gdy czeka (doWyslania) i należy do zalogowanej osoby. Bez sieci zostaje
+  /* Wysyła wygląd z pamięci urządzenia na konto, gdy czeka (doWyslania) i należy do zalogowanej osoby. Bez sieci zostaje
      w pamięci z doWyslania — pilnujWygladu wyśle go po powrocie połączenia. Zwraca true, gdy serwer przyjął. */
   async function wyslijWyglad(hala) {
     const M = global.HalaMotyw, ja = hala && hala.pracownik && hala.pracownik.id;
@@ -319,45 +326,81 @@
     return true;
   }
 
-  /* Po zalogowaniu (Panel): wygląd z konta wygrywa z pamięcią komputera; własny niewysłany wybór idzie na konto; wygląd innej
-     osoby bez zapisu na koncie znika (komputer wraca do domyślnego). Bez sieci zostaje ostatni wygląd z komputera. */
+  // Ostatni odczyt wyglądu z konta (pilnujWygladu: powrót do karty najwyżej co 30 s).
+  const ODSTEP_WYGLADU_MS = 30000;
+  let ostatniOdczytWygladu = 0;
+
+  /* Wygląd po zmianie sesji (i po starcie aplikacji — także bez zalogowania). Bez zalogowanej osoby i na koncie ekranu: wygląd urządzenia
+     (GK Factory, tryb z gk.motyw, zwykły tekst — HalaMotyw.bezKonta; zapis osoby zostaje w pamięci do jej powrotu). Po zalogowaniu:
+     wygląd z konta wygrywa z pamięcią urządzenia; własny niewysłany wybór idzie na konto; wygląd innej osoby nie pokazuje się nawet
+     bez sieci (recenzja 11.12, R2), a gdy ta osoba nie ma zapisu na koncie — znika z urządzenia. */
   async function synchronizujWyglad(hala) {
-    const M = global.HalaMotyw, ja = hala && hala.pracownik && hala.pracownik.id;
-    if (!M || !M.ustawWyglad || !ja || !hala.wygladKonta) return;
+    const M = global.HalaMotyw, p = hala && hala.zalogowany && hala.zalogowany() ? hala.pracownik : null, ja = p && p.id;
+    if (!M || !M.ustawWyglad || !M.personalizacja || !M.personalizacja()) return;
+    if (!ja || ekran(p)) { if (M.bezKonta) M.bezKonta(); return; }
+    if (!hala.wygladKonta) return;
     const lok = M.pamiecWygladu();
+    if (lok && lok.kto !== ja && M.bezKonta) M.bezKonta();
+    else if (lok && M.zKontem) M.zKontem();
     if (lok && lok.kto === ja && lok.doWyslania) { await wyslijWyglad(hala); return; }
     let w;
+    ostatniOdczytWygladu = Date.now();
     try { w = await hala.wygladKonta(); } catch (e) { return; }
-    if (w) M.ustawWyglad(w, { kto: ja, doWyslania: false });
-    else if (lok && lok.kto !== ja) M.wyczyscWyglad();
+    // Odpowiedź po wylogowaniu albo po zmianie osoby — już nie jej wygląd (inaczej wróciłby nad ekran logowania).
+    if (!(hala.zalogowany && hala.zalogowany() && hala.pracownik && hala.pracownik.id === ja)) return;
+    const teraz = M.pamiecWygladu();
+    // W trakcie odczytu osoba coś wybrała w Personalizacji — jej nowszy wybór idzie na konto, odczyt go nie cofa.
+    if (teraz && teraz.kto === ja && teraz.doWyslania) return;
+    if (w) {
+      // To samo co na urządzeniu (zwykły powrót do karty) — bez zapisu i przerysowania.
+      const bezZmian = teraz && teraz.kto === ja && teraz.motyw === w.motyw && teraz.tryb === w.tryb && teraz.tekst === w.tekst;
+      if (!bezZmian) M.ustawWyglad(w, { kto: ja, doWyslania: false });
+      if (M.zKontem) M.zKontem();
+    } else if (lok && lok.kto !== ja) M.wyczyscWyglad();
   }
 
-  /* Panel: wygląd konta po każdym zalogowaniu i dosłanie niewysłanego po powrocie sieci. */
-  function pilnujWygladu(hala) {
+  /* Wygląd konta po każdym zalogowaniu i dosłanie niewysłanego po powrocie sieci (wszystkie cztery aplikacje; sesję przywróconą
+     z pamięci aplikacja synchronizuje sama po hala.start — wtedy zdarzenia „sesja” nie ma). Po powrocie do karty albo okna — odczyt
+     z konta jeszcze raz (nie częściej niż co ODSTEP_WYGLADU_MS): wybór z innej aplikacji GK (Trasy, Flota, druga aplikacja hali zapisują
+     do tej samej tabeli konta) pojawia się bez ponownego logowania. opcje.dokument, opcje.okno — dla testów. */
+  function pilnujWygladu(hala, opcje) {
     if (!hala || !hala.na) return;
-    hala.na('sesja', s => { if (s && s.zalogowany) synchronizujWyglad(hala); });
+    hala.na('sesja', () => synchronizujWyglad(hala));
     hala.na('polaczenie', p => { if (p && p.online && hala.zalogowany && hala.zalogowany()) wyslijWyglad(hala); });
+    const o = opcje || {};
+    const dok = o.dokument || (typeof document !== 'undefined' ? document : null);
+    const okno = o.okno || (typeof global.addEventListener === 'function' ? global : null);
+    const powrot = () => {
+      if (dok && dok.visibilityState === 'hidden') return;
+      if (!(hala.zalogowany && hala.zalogowany()) || Date.now() - ostatniOdczytWygladu < ODSTEP_WYGLADU_MS) return;
+      synchronizujWyglad(hala);
+    };
+    if (dok && dok.addEventListener) dok.addEventListener('visibilitychange', powrot);
+    if (okno) okno.addEventListener('focus', powrot);
   }
 
-  async function mojeKonto(hala, opcje) {
-    const o = Object.assign({ aplikacja: hala.aplikacja, komunikat: null, wyloguj: null }, opcje || {});
-    let d = document.getElementById('hala-okno-konta');
+  function dialog(id, klasa) {
+    let d = document.getElementById(id);
     if (!d) {
       d = document.createElement('dialog');
-      d.id = 'hala-okno-konta';
-      d.className = 'hala-okno hala-moje-konto';
-      d.setAttribute('aria-labelledby', 'hala-okno-konta-tytul');
+      d.id = id;
+      d.className = klasa;
+      d.setAttribute('aria-labelledby', id + '-tytul');
       document.body.appendChild(d);
     }
+    return d;
+  }
+
+  /* Okno „Personalizacja”. Konto ekranu: sam tryb urządzenia i „Wyloguj” (opcje.wyloguj). */
+  function personalizacja(hala, opcje) {
+    const o = Object.assign({ aplikacja: hala.aplikacja, komunikat: null, wyloguj: null }, opcje || {});
     const p = hala.pracownik || {};
-    const nazwyRol = ((hala.kontrakt && hala.kontrakt.stale && hala.kontrakt.stale.role) || {});
-    const ekran = (p.role || []).length === 1 && p.role[0] === 'ekran';
+    const monitor = ekran(p);
+    const d = dialog('hala-okno-personalizacji', 'hala-okno hala-moje-konto hala-okno-personalizacji');
     const motyw = global.HalaMotyw;
-    const personalizacja = !!(motyw && motyw.personalizacja && motyw.personalizacja());
-    d.classList.toggle('hala-konto-personalizacja', personalizacja);
-    d.innerHTML = trescKonta({ nazwa: p.nazwa, program: NAZWY_PROGRAMOW[o.aplikacja] || '', role: (p.role || []).map(r => String(nazwyRol[r] || r).split(' (')[0]),   /* H29 (27.11): bez nawiasu z kontraktu, jak menu */
-                               wyglad: motyw ? motyw.odczytaj() : 'auto', pin: !ekran, personalizacja: personalizacja ? motyw.wyglad() : null });
-    if (!ekran) przycisk(d.querySelector('[data-pin]'), hala, { komunikat: o.komunikat });
+    const zKontem = !monitor && !!(motyw && motyw.personalizacja && motyw.personalizacja());
+    d.innerHTML = trescPersonalizacji({ wyglad: motyw ? motyw.odczytaj() : 'auto', personalizacja: zKontem ? motyw.wyglad() : null,
+                                        wyloguj: monitor && typeof o.wyloguj === 'function', telefon: !naKomputerze() });
     const prywatny = () => { if (o.komunikat) o.komunikat('Urządzenie nie zapamięta wyboru (tryb prywatny?) — działa do zamknięcia karty.', 'uwaga'); };
     d.querySelector('.hala-konto-wyglad').addEventListener('click', ev => {
       const b = ev.target.closest('[data-wyglad], [data-motyw], [data-tryb], [data-tekst]');
@@ -366,16 +409,138 @@
       if (pole === 'wyglad') {
         if (!motyw.ustaw(b.dataset.wyglad)) prywatny();
       } else {
-        // Personalizacja: najpierw rysujemy i zapamiętujemy na komputerze, potem wysyłamy na konto (bez sieci — później).
+        // Najpierw rysujemy i zapamiętujemy na urządzeniu, potem wysyłamy na konto (bez sieci — później). Wybór osoby widać od razu.
+        if (motyw.zKontem) motyw.zKontem();
         if (!motyw.ustawWyglad({ [pole]: b.dataset[pole] }, { kto: p.id || null, doWyslania: true })) prywatny();
         wyslijWyglad(hala);
       }
       for (const x of d.querySelectorAll(`[data-${pole}]`)) x.setAttribute('aria-pressed', String(x === b));
     });
     d.querySelector('[data-zamknij]').addEventListener('click', () => d.close());
-    d.querySelector('[data-wyloguj]').addEventListener('click', () => { d.close(); if (o.wyloguj) o.wyloguj(); });
+    const wyl = d.querySelector('[data-wyloguj]');
+    if (wyl) wyl.addEventListener('click', () => o.wyloguj());   // pytanie „Wylogować ekran?” zadaje aplikacja; okno zamyka jej wyloguj
     if (!d.open) d.showModal();
     return d;
+  }
+
+  /* Zgodność: dawne „Konto i personalizacja” (do 2026-12-10 „Moje konto”) — dziś to samo co Personalizacja; konto jest w Ustawieniach. */
+  function mojeKonto(hala, opcje) { return personalizacja(hala, opcje); }
+
+  /* Przycisk w nagłówku (STYL-GK §3): ikona palety i podpis „Personalizacja” — u każdego, także na koncie ekranu (okno ma wtedy tryb
+     urządzenia i „Wyloguj”). Aplikacja ma go w index.html (ikona z GKIkony.html('paleta', 22) wpisana na sztywno — pierwszy obraz bez
+     czekania na skrypty). Tu: kliknięcie i zamknięcie okna przy zmianie sesji (okno poprzedniej osoby nie zostaje nad logowaniem). */
+  function przyciskPersonalizacji(b, hala, opcje) {
+    if (!b) return null;
+    const o = Object.assign({ aplikacja: hala.aplikacja, komunikat: null, wyloguj: null }, opcje || {});
+    const rysuj = () => { b.dataset.tryb = ekran(hala.pracownik) ? 'ekran' : 'osoba'; };
+    b.addEventListener('click', () => personalizacja(hala, o));
+    if (hala.na) {
+      hala.na('sesja', () => {
+        rysuj();
+        const d = document.getElementById('hala-okno-personalizacji');
+        if (d && d.open) d.close();
+      });
+      // Sesja przywrócona z pamięci nie wysyła „sesja” — pierwsze „połączenie” po starcie i tak przychodzi.
+      hala.na('polaczenie', rysuj);
+    }
+    rysuj();
+    return { odswiez: rysuj };
+  }
+
+  /* Karta „Moje konto” — standard rodziny GK (STYL-GK §3; GK Trasy i GK Flota rysują to samo). Czysta funkcja, testy: reduktor-testy.js.
+     dane: {nazwa, role: [nazwy], program, dodatki: [{tekst, ikona, plakietka, tylkoKomputer, kod, odrzucone}]}.
+     Kolejność: kto (imię i nazwisko, rola, program) → miejsce na zapisy czekające (data-czeka; sekcjaKonta zdejmuje je, gdy strona ma
+     żółty pasek) → dodatki pełnej szerokości z ikoną (`tylkoKomputer` znika na telefonie, `kod` → data-kod, `odrzucone` = „Nie wysłane”,
+     ukryte, dopóki nic nie odrzucono) → [Zmień hasło | Wyloguj], równe, na ≤ 340 px jeden pod drugim. */
+  function trescSekcjiKonta(dane) {
+    const d = dane || {};
+    const dodatki = (d.dodatki || []).map((x, i) => `<button type="button" class="hala-konto-dodatek${x.tylkoKomputer ? ' tylko-komputer' : ''}" data-dodatek="${i}"${
+      x.kod ? ` data-kod="${esc(x.kod)}"` : ''}${
+      x.odrzucone ? ' data-odrzucone-konto hidden' : ''}>${ikonaKonta(x.ikona || 'wiecej', 20)}<span class="hala-konto-dodatek-napis">${esc(x.tekst)}</span>${
+      x.odrzucone || x.plakietka ? `<span class="hala-konto-plakietka">${x.plakietka ? esc(String(x.plakietka)) : ''}</span>` : ''}</button>`).join('');
+    return `<p class="hala-konto-kto"><b>${esc(d.nazwa || '—')}</b>${(d.role || []).length ? `<span>${esc(d.role.join(', '))}</span>` : ''}${d.program ? `<span class="hala-konto-program">${esc(d.program)}</span>` : ''}</p>
+      <div class="hala-konto-czeka" data-czeka role="status" hidden></div>
+      ${dodatki ? `<div class="hala-konto-dodatki">${dodatki}</div>` : ''}
+      <div class="hala-konto-akcje"><button type="button" class="hala-zmien-haslo">Zmień hasło</button><button type="button" class="glowny" data-wyloguj>${ikonaKonta('wyloguj', 18)}Wyloguj</button></div>`;
+  }
+
+  /* Rysuje „Moje konto” w el. Konto ekranu (i brak zalogowanej osoby) — nic (el pusty, wynik null). Stare podpięcia zdarzeń odpadają
+     przy następnym wywołaniu na tym samym el albo gdy element zniknie ze strony. „Czeka na wysłanie” tylko na stronie bez żółtego
+     paska (#hala-czeka, pasekCzeka) — cztery aplikacje hali go mają, więc w Ustawieniach ta treść nie stoi dwa razy (recenzja 11.12, D1:
+     dwa „Wyślij”, dwa komunikaty dla czytnika ekranu). */
+  function sekcjaKonta(el, hala, opcje) {
+    if (!el) return null;
+    const o = Object.assign({ aplikacja: hala.aplikacja, komunikat: null, wyloguj: null, odrzucone: null, dodatki: [] }, opcje || {});
+    if (el.halaOdepnij) el.halaOdepnij();
+    const p = hala.pracownik;
+    if (!p || ekran(p)) { el.innerHTML = ''; el.halaOdepnij = null; return null; }
+    const nazwyRol = ((hala.kontrakt && hala.kontrakt.stale && hala.kontrakt.stale.role) || {});
+    const dodatki = (o.dodatki || []).filter(x => x && x.tekst && typeof x.akcja === 'function');
+    // „Nie wysłane” stoi w jednym miejscu (recenzja 11.12, D6): na stronie z żółtym paskiem (#hala-czeka — cztery aplikacje hali) jest
+    // jego przyciskiem „Nie wysłane: N”, więc karta go nie powtarza; bez paska (GK Trasy, GK Flota) — dodatek karty z plakietką.
+    const zPaskiem = !!document.getElementById('hala-czeka');
+    if (typeof o.odrzucone === 'function' && !zPaskiem) dodatki.push({ tekst: 'Nie wysłane', ikona: 'uwaga', akcja: o.odrzucone, odrzucone: true });
+    el.classList.add('hala-sekcja-konta');
+    el.innerHTML = trescSekcjiKonta({ nazwa: p.nazwa, program: NAZWY_PROGRAMOW[o.aplikacja] || '', dodatki,
+                                      role: (p.role || []).map(r => String(nazwyRol[r] || r).split(' (')[0]) });   /* H29 (27.11): bez nawiasu z kontraktu, jak menu */
+    el.querySelector('.hala-zmien-haslo').addEventListener('click', () => zmienHaslo(hala, { komunikat: o.komunikat }));
+    el.querySelector('[data-wyloguj]').addEventListener('click', () => { if (o.wyloguj) o.wyloguj(); });
+    for (const b of el.querySelectorAll('[data-dodatek]')) b.addEventListener('click', () => dodatki[Number(b.dataset.dodatek)].akcja());
+    const odpiecia = [];
+    const odepnij = () => { while (odpiecia.length) { const f = odpiecia.pop(); if (typeof f === 'function') f(); } };
+    // Dodatek „Nie wysłane” — widoczny tylko, gdy hub coś odrzucił (liczba w plakietce); liczba zmienia się tylko przy `odrzucone`
+    // i `sesja` (D7: bez odczytu IndexedDB przy każdym zdarzeniu kolejki).
+    const odrz = el.querySelector('[data-odrzucone-konto]');
+    if (odrz && hala.odrzucone && hala.na) {
+      const licz = async () => {
+        if (!odrz.isConnected) { odepnij(); return; }
+        let n = 0;
+        try { n = hala.zalogowany && hala.zalogowany() ? (await hala.odrzucone()).length : 0; } catch (e) { n = 0; }
+        odrz.hidden = !n;
+        odrz.querySelector('.hala-konto-plakietka').textContent = n ? String(n) : '';
+      };
+      for (const zd of ['odrzucone', 'sesja']) odpiecia.push(hala.na(zd, licz));
+      licz();
+    }
+    const miejsce = el.querySelector('[data-czeka]');
+    if (zPaskiem) miejsce.remove();
+    else odpiecia.push(podlaczCzeka(miejsce, hala, Object.assign({}, o, { odrzucone: null })).odepnij);   // „Nie wysłane” już jest dodatkiem
+    el.halaOdepnij = odepnij;
+    return el;
+  }
+
+  /* Ekran „Ustawienia” w GK Produkcja, UR i KJ (telefon; komputer — ten sam ekran w treści, wejście z „Więcej”). Grupy jak w Panelu
+     (decyzja właściciela 10.12, pkt 5): „Moje konto” (sekcjaKonta) zawsze pierwsza, potem grupy aplikacji — tylko niepuste.
+     opcje.grupy: [{ tytul: 'Ludzie', pozycje: [{ tekst, ikona, adres } | { tekst, ikona, akcja: () => … }] }];
+     opcje.lista / opcje.klasa — znacznik listy i pozycji jak w „Więcej” tej aplikacji (UR/KJ `.menu` + `.przycisk`, GK Produkcja `.menu-wiecej`).
+     Aplikacja woła to przy każdym przerysowaniu (zmiana w hali, słowniki) — ekran rysuje się od nowa tylko, gdy zmieniła się osoba albo
+     lista pozycji (odcisk); inaczej nic nie dotyka: fokus na „Zmień hasło”/„Wyloguj” zostaje, nie przybywa słuchaczy (recenzja 11.12, R6). */
+  function ekranUstawien(el, hala, opcje) {
+    if (!el) return;
+    const o = Object.assign({ grupy: [], lista: 'menu', klasa: 'przycisk', tytul: 'Ustawienia' }, opcje || {});
+    const grupy = (o.grupy || []).filter(g => g && (g.pozycje || []).length);
+    el.halaGrupy = grupy;   // akcje z ostatniego wywołania (domknięcia aplikacji) — kliknięcie czyta je stąd
+    const p = hala.pracownik || {};
+    const odcisk = JSON.stringify([p.id || null, p.nazwa || '', p.role || [], o.tytul, o.lista, o.klasa, o.aplikacja || '',
+      (o.dodatki || []).map(x => x && [x.tekst, x.ikona || '', !!x.tylkoKomputer]),
+      grupy.map(g => [g.tytul, g.pozycje.map(x => [x.tekst, x.ikona || '', x.adres || ''])])]);
+    const konto = el.querySelector('[data-moje-konto]');
+    if (konto && el.dataset.odcisk === odcisk) return;
+    if (konto && konto.halaOdepnij) konto.halaOdepnij();
+    el.dataset.odcisk = odcisk;
+    const ik = n => ikonaKonta(n || 'wiecej', 20);
+    el.innerHTML = `<h1>${esc(o.tytul)}</h1>
+      <section class="hala-ustawienia-grupa" aria-labelledby="hala-ustawienia-konto"><h2 id="hala-ustawienia-konto">Moje konto</h2><div data-moje-konto></div></section>
+      ${grupy.map((g, i) => `<section class="hala-ustawienia-grupa" aria-labelledby="hala-ustawienia-g${i}"><h2 id="hala-ustawienia-g${i}">${esc(g.tytul)}</h2>
+        <nav class="${esc(o.lista)}">${g.pozycje.map((x, j) => x.adres
+          ? `<a class="${esc(o.klasa)}" href="${esc(x.adres)}">${ik(x.ikona)}${esc(x.tekst)}</a>`
+          : `<button type="button" class="${esc(o.klasa)}" data-pozycja="${i}.${j}">${ik(x.ikona)}${esc(x.tekst)}</button>`).join('')}</nav></section>`).join('')}`;
+    sekcjaKonta(el.querySelector('[data-moje-konto]'), hala, o);
+    // Podpięcie do przycisków, nie do el — po zmianie odcisku el dostaje nową treść, a słuchacz na el zostałby podwójnie.
+    for (const b of el.querySelectorAll('[data-pozycja]')) {
+      const [i, j] = b.dataset.pozycja.split('.').map(Number);
+      b.addEventListener('click', () => { const x = el.halaGrupy[i] && el.halaGrupy[i].pozycje[j]; if (x && x.akcja) x.akcja(); });
+    }
   }
 
   /* ---------------------------------------------------------------- 📱 Aplikacje na telefon (D57, 2026-10-13)
@@ -755,6 +920,7 @@
 
      Zamiast „Dane w tym urządzeniu” w koncie: pod nagłówkiem, TYLKO gdy coś czeka — liczba moich zapisów z „Wyślij”, zapisy innych
      osób na tym urządzeniu (D78, z „Wyślij” dla uprawnionych), niewysłane (odrzucone) i kiedy ostatnio odświeżono. Przy zerze nic.
+     Ta sama treść jest w Ustawienia → Moje konto (sekcjaKonta), też tylko gdy coś czeka.
        HalaKonto.pasekCzeka(hala, { komunikat, odrzucone: () => … })   // raz po starcie aplikacji */
   function trescPaskaCzeka(dane) {
     const d = dane || {};
@@ -769,7 +935,6 @@
   }
 
   function pasekCzeka(hala, opcje) {
-    const o = Object.assign({ komunikat: null, odrzucone: null }, opcje || {});
     const naglowek = document.querySelector('.hala-uklad > .naglowek');
     if (!naglowek || document.getElementById('hala-czeka')) return null;
     const el = document.createElement('div');
@@ -778,9 +943,21 @@
     el.setAttribute('role', 'status');
     el.hidden = true;
     naglowek.after(el);
+    const c = podlaczCzeka(el, hala, opcje);
+    return { odswiez: c.odswiez };
+  }
+
+  /* Treść „Czeka na wysłanie” w el (żółty pasek i Moje konto w Ustawieniach): rysuje, obsługuje „Wyślij” / „Nie wysłane” / cudze zapisy
+     i słucha zdarzeń huba. Zwraca { odswiez, odepnij } — odepnij zdejmuje słuchaczy (Moje konto rysuje się od nowa z ekranem);
+     element usunięty ze strony odpina się sam przy następnym zdarzeniu. */
+  function podlaczCzeka(el, hala, opcje) {
+    const o = Object.assign({ komunikat: null, odrzucone: null }, opcje || {});
     const powiedz = (t, r) => { if (o.komunikat) o.komunikat(t, r); };
     let odrzucone = 0, wToku = false;
+    const odpiecia = [];
+    const odepnij = () => { while (odpiecia.length) { const f = odpiecia.pop(); if (typeof f === 'function') f(); } };
     const rysuj = () => {
+      if (!el.isConnected && odpiecia.length) { odepnij(); return; }
       if (!hala.zalogowany || !hala.zalogowany()) { el.hidden = true; el.innerHTML = ''; return; }
       const k = hala.stanKolejki ? hala.stanKolejki() : { moje: 0 };
       const html = trescPaskaCzeka({ czeka: k.moje || 0, cudzeLista: hala.cudzeZapisy ? hala.cudzeZapisy() : [], odrzucone,
@@ -816,23 +993,33 @@
         rysuj();
       }
     });
-    for (const zd of ['kolejka', 'polaczenie', 'sesja']) hala.na(zd, rysuj);
-    hala.na('odrzucone', liczOdrzucone);
-    hala.na('sesja', liczOdrzucone);
+    for (const zd of ['kolejka', 'polaczenie', 'sesja']) odpiecia.push(hala.na(zd, rysuj));
+    odpiecia.push(hala.na('odrzucone', liczOdrzucone));
+    odpiecia.push(hala.na('sesja', liczOdrzucone));
     liczOdrzucone();
-    return { odswiez: () => { liczOdrzucone(); } };
+    return { odswiez: () => { liczOdrzucone(); }, odepnij };
   }
 
   /* ---------------------------------------------------------------- Instrukcja i wersja (właściciel 2026-12-10)
 
-     Komputer: dół menu bocznego — „Instrukcja” nad „Wyloguj”, pod nim wersja małym szarym tekstem (pełna w podpowiedzi).
+     Komputer: dół menu bocznego — „Instrukcja”, pod nią „Wyloguj” (decyzja właściciela 10.12: jednakowo we wszystkich aplikacjach), pod
+     nim wersja małym szarym tekstem (pełna w podpowiedzi). Wyloguj jest w index.html (#menu-wyloguj, kanoniczna ikona — STYL-GK §3);
+     gdy go nie ma, a aplikacja poda opcje.wyloguj, stopka go dorysuje.
      Telefon: ten sam blok na dole „Więcej” (Lider, UR, KJ) albo listy Administracji (Panel nie ma „Więcej”).
-       HalaKonto.stopkaMenu(hala, { aplikacja, instrukcja: 'instrukcja.html' })
-       HalaKonto.stopkaWiecej(el, hala, { aplikacja, instrukcja, kody: true })   // kody — „Kody QR aplikacji” (dawniej w koncie) */
+       HalaKonto.stopkaMenu(hala, { aplikacja, instrukcja: 'instrukcja.html', wyloguj })
+       HalaKonto.stopkaWiecej(el, hala, { aplikacja, instrukcja, kody: true, lista })   // kody — „Kody QR aplikacji” (dawniej w koncie) */
   function stopkaMenu(hala, opcje) {
-    const o = Object.assign({ aplikacja: hala && hala.aplikacja, instrukcja: null }, opcje || {});
+    const o = Object.assign({ aplikacja: hala && hala.aplikacja, instrukcja: null, wyloguj: null }, opcje || {});
     const stopka = document.querySelector('.hala-menu-stopka');
     if (!stopka || stopka.querySelector('.hala-menu-wersja')) return;
+    if (!stopka.querySelector('#menu-wyloguj') && typeof o.wyloguj === 'function') {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.id = 'menu-wyloguj';
+      b.innerHTML = `<span class="ikona" aria-hidden="true">${global.GKIkony ? global.GKIkony.html('wyloguj', 20) : ''}</span><span>Wyloguj</span>`;
+      b.addEventListener('click', () => o.wyloguj());
+      stopka.prepend(b);
+    }
     if (o.instrukcja) {
       const a = document.createElement('a');
       a.className = 'hala-menu-instrukcja';
@@ -847,20 +1034,29 @@
     if (global.HalaAktualizacja) global.HalaAktualizacja.wpiszWersje(w, o.aplikacja);
   }
 
+  /* Przegląd spójności 10.12 (właściciel): „Kody QR aplikacji” i „Instrukcja” to zwykłe pozycje listy — ten sam znacznik i klasa co sąsiednie
+     pozycje „Więcej” (GK Produkcja `.menu-wiecej`, UR/KJ `.menu .przycisk`) albo listy Administracji Panelu (`admin-drzwi-przycisk`), ikona
+     20 px z lewej. opcje.lista — element listy, do którego dopisać pozycje (aplikacja woła stopkę PO dodaniu ikon swoim pozycjom);
+     opcje.klasa — klasa pozycji (domyślnie „przycisk”), opcje.ikona — rozmiar ikony jak u sąsiadów (20; Panel 16). Pod listą zostaje sama wersja. Bez listy — pozycje w elemencie stopki. */
   function stopkaWiecej(el, hala, opcje) {
     if (!el) return;
-    const o = Object.assign({ aplikacja: hala && hala.aplikacja, instrukcja: null, kody: false }, opcje || {});
+    const o = Object.assign({ aplikacja: hala && hala.aplikacja, instrukcja: null, kody: false, lista: null, klasa: 'przycisk', ikona: 20 }, opcje || {});
+    const lista = o.lista || el;
     el.classList.add('hala-wiecej-stopka');
-    el.innerHTML = `${o.kody ? `<button type="button" class="hala-konto-aplikacje" data-aplikacje>${ikonaKonta('telefon', 18)}Kody QR aplikacji</button>` : ''}
-      ${o.instrukcja ? `<a class="przycisk hala-konto-aplikacje" href="${esc(o.instrukcja)}" target="_blank" rel="noopener">${ikonaKonta('notatka', 18)}Instrukcja</a>` : ''}
-      <p class="hala-menu-wersja" data-wersja></p>`;
-    const b = el.querySelector('[data-aplikacje]');
+    for (const x of lista.querySelectorAll('[data-pozycja-stopki]')) x.remove();
+    const pozycje = `${o.kody ? `<button type="button" class="${esc(o.klasa)}" data-aplikacje data-pozycja-stopki>${ikonaKonta('telefon', o.ikona)}Kody QR aplikacji</button>` : ''}`
+      + `${o.instrukcja ? `<a class="${esc(o.klasa)}" href="${esc(o.instrukcja)}" target="_blank" rel="noopener" data-instrukcja data-pozycja-stopki>${ikonaKonta('notatka', o.ikona)}Instrukcja</a>` : ''}`;
+    el.innerHTML = '<p class="hala-menu-wersja" data-wersja></p>';
+    if (lista === el) el.insertAdjacentHTML('afterbegin', pozycje);
+    else lista.insertAdjacentHTML('beforeend', pozycje);
+    const b = lista.querySelector('[data-aplikacje]');
     if (b) b.addEventListener('click', () => aplikacjeNaTelefon(hala, o));
     if (global.HalaAktualizacja) global.HalaAktualizacja.wpiszWersje(el.querySelector('[data-wersja]'), o.aplikacja);
   }
 
   global.HalaKonto = { aplikacjeNaTelefon, wierszeAplikacji, arkuszKodow, bezKodu, drukujKodyAplikacji, drukujKody, drukujArkusz, wczytajZXing, svgQR, zmienHaslo, ustawKonto, zaloguj, poleLogowania, przycisk, bledyHasla, trescUstawienia,
-                       bezSieci, mojeKonto, trescKonta, opisSynchronizacji, trescCudzych, IKONA_KONTA, powiadomienia, trescPowiadomien, ETYKIETY,
+                       bezSieci, mojeKonto, personalizacja, trescPersonalizacji, przyciskPersonalizacji, sekcjaKonta, trescSekcjiKonta, ekranUstawien,
+                       opisSynchronizacji, trescCudzych, IKONA_KONTA, powiadomienia, trescPowiadomien, ETYKIETY,
                        synchronizujWyglad, wyslijWyglad, pilnujWygladu,
                        oknoPowiadomien, dzwonek, dodajPowiadomienie, oznaczPrzeczytane, dopiszPowiadomienie, nowychPowiadomien, trescListyPowiadomien,
                        pasekCzeka, trescPaskaCzeka, stopkaMenu, stopkaWiecej };

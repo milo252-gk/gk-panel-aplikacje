@@ -460,21 +460,24 @@
 
   // ------------------------------------------------------------ menu
 
-  /* „Konto i personalizacja” (ikona osoby z podpisem „Konto” w nagłówku, decyzja właściciela 2026-12-10): wspólne okno z ../wspolne/konto.js —
-     imię i nazwisko, Wygląd, Zmień hasło, Wyloguj; nic więcej. Linię zmienia się przyciskiem linii w nagłówku, „Mój zespół” i „Kody QR aplikacji” są
-     w „Więcej”, powiadomienia i dźwięki — w oknie dzwonka (HalaNaglowek.zamontuj → powiadomienia), „Czeka na wysłanie” — w żółtym pasku
-     pod nagłówkiem, Instrukcja i wersja — na dole menu (komputer) i „Więcej” (telefon). */
-  $('menu').addEventListener('click', () => {
-    HalaKonto.mojeKonto(hala, { aplikacja: 'lider', komunikat: Lider.komunikat, wyloguj });
-  });
+  /* „Personalizacja” w nagłówku (decyzja właściciela 10.12, wieczór; do 10.12 „Konto”): wspólne okno z ../wspolne/konto.js — motyw firmowy,
+     tryb i wielkość tekstu zapisane na koncie (jak w Panelu; motyw.js z data-personalizacja="lider"). Konto (Zmień hasło, Wyloguj, zapisy
+     czekające) i „Mój zespół” — Więcej → Ustawienia; powiadomienia i dźwięki — okno dzwonka (HalaNaglowek.zamontuj → powiadomienia),
+     „Czeka na wysłanie” — żółty pasek pod nagłówkiem, Instrukcja, Wyloguj i wersja — dół menu (komputer); Kody QR i Instrukcja — dół „Więcej”. */
+  HalaKonto.przyciskPersonalizacji($('menu'), hala, { aplikacja: 'lider', komunikat: Lider.komunikat, wyloguj });
+  HalaKonto.pilnujWygladu(hala);
   HalaKonto.pasekCzeka(hala, { komunikat: Lider.komunikat, odrzucone: () => pokazOdrzucone() });
-  HalaKonto.stopkaMenu(hala, { aplikacja: 'lider', instrukcja: 'instrukcja.html' });
+  HalaKonto.stopkaMenu(hala, { aplikacja: 'lider', instrukcja: 'instrukcja.html', wyloguj });
   // Jedno wylogowanie dla okna menu i dla stopki menu na komputerze (jak „Wyloguj” w GK Trasy).
   async function wyloguj() {
     const k = Lider.stan.kolejka;
     if (k.moje && !(await Lider.potwierdz('Wylogować?', `Czeka na wysłanie: ${k.moje}. Wyślą się, gdy znowu zalogujesz się na tym urządzeniu.`, 'Wyloguj'))) return;
     Lider.zamknijOkno();
     await hala.wyloguj();
+    /* Następna osoba na wspólnym telefonie zaczyna od ekranu startowego, nie od Ustawień, z których zwykle się wylogowuje
+       (recenzja 11.12, B2). Bez zalogowania pokazEkran tylko zapamiętuje ekran i podświetla menu — rysuje się po zalogowaniu. */
+    Lider.pokazEkran(W.ekranStartowy(null), { bezHistorii: true });
+    try { history.replaceState({ lider: Lider.stan.ekran }, ''); } catch (e) { /* bez historii */ }
     pokazSesje();
   }
   $('menu-wyloguj').addEventListener('click', wyloguj);
@@ -581,7 +584,7 @@
     $('opis-zmiany').innerHTML = z
       ? `<b>${esc(z.nazwa)}</b> <span>${esc(godziny)}</span>` : '<span>Poza zmianą</span>';
     const p = hala.pracownik;
-    // Przycisk „Moje konto” to sama ikona osoby (index.html, STYL-GK §3 runda 2) — bez „Anna N.” obok, jak w UR, KJ i Panelu.
+    // Przycisk w nagłówku to „Personalizacja” (od 11.12; wcześniej ikona osoby „Konto”) — bez „Anna N.” obok, jak w UR, KJ i Panelu.
     $('menu-kto').textContent = p ? p.nazwa : '';   // nagłówek menu na komputerze, jak w GK Trasy
     // 2026-11-23: pod imieniem NAZWA ROLI (Mistrz Produkcji GK, Lider Produkcji GK, Lider Produkcji SP, Kierownik zakładu, Menedżer, Kierownik zakładu/Pracownik Magazynu…),
     // pod nią stała nazwa programu „GK Produkcja” (index.html) — bez wariantów „GK Mistrz”, „GK Magazyn”, „GK Lider Produkcji SP”.
@@ -630,7 +633,7 @@
     if (nazwa !== Lider.stan.ekran && !(opcje && opcje.bezHistorii)) wHistorii(nazwa);
     Lider.stan.ekran = nazwa;
     // Ekrany schowane w „Więcej” (D74) podświetlają w menu „Więcej”.
-    const wMenu = ['koniec', 'moje', 'wyniki', 'rcp', 'odrzucone'].includes(nazwa) ? 'wiecej' : nazwa;
+    const wMenu = ['koniec', 'moje', 'wyniki', 'rcp', 'odrzucone', 'ustawienia'].includes(nazwa) ? 'wiecej' : nazwa;
     for (const b of document.querySelectorAll('.dolny [data-ekran]')) {
       if (b.dataset.ekran === wMenu) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     }
@@ -705,33 +708,30 @@
   };
   Lider.opcjeZlecen = () => Object.assign({ komunikat: t => Lider.komunikat(t, 'ok'), czynnosc: Lider.czynnoscPozycji, najpierwPrzyjmij: Lider.najpierwPrzyjmij, przyjmijChecklisty: Lider.przyjmijChecklisteMagazynu }, Lider.dzialZlecen());
   Lider.ekrany.zlecenia = { rysuj: el => HalaZlecenia.rysuj(el, hala, Lider.opcjeZlecen()) };
-  /* D74 „Więcej” — jak w UR i KJ: rzadziej używane rzeczy Lidera (od 2026-12-10 także Mój zespół, Kody QR, Instrukcja i wersja). */
+  /* D74 „Więcej” — jak w UR i KJ: rzadziej używane rzeczy Lidera, na końcu „Ustawienia” (od 11.12: Moje konto, Mój zespół, skrót do Panelu),
+     pod nimi Kody QR aplikacji, Instrukcja i wersja. */
   /* K-H10 (wybór właściciela 2026-12-07): wszystkie pozycje z jednakową ramką („Raport zmiany” nie jest już wypełniony jak przycisk
      główny) i małą ikoną z lewej — te same ikony dla tych samych pozycji co w GK Utrzymanie Ruchu i GK Kontrola Jakości
-     (Moje zgłoszenia, Moje wyniki, Nie wysłane, Administracja). Ikona wg pozycji (data-a), link do Panelu = Administracja. */
-  const IKONY_WIECEJ = { koniec: 'raporty', rcp: 'konta', moje: 'awaria', wyniki: 'trend', niewyslane: 'poczta', zespol: 'osoba' };
+     (Moje zgłoszenia, Moje wyniki, Nie wysłane, Ustawienia). Ikona wg pozycji (data-a). */
+  const IKONY_WIECEJ = { koniec: 'raporty', rcp: 'konta', moje: 'awaria', wyniki: 'trend', niewyslane: 'poczta', ustawienia: 'ustawienia' };
   Lider.ekrany.wiecej = {
     rysuj(el) {
       const k = Lider.stan.kolejka || {};
       const mag = Lider.magazyn();       // D92: Magazyn — bez linii i bez Raportu zmiany
-      // D49: kierownik zakładu prowadzi konta swoich ludzi (wspolne/zespol.js) — od 2026-12-10 tutaj, nie w koncie. D76: mistrz nie ma zespołu.
-      const zespol = HalaZespol.rolaZespolu((hala.pracownik || {}).role, (hala.kontrakt || {}).stale);
       el.innerHTML = `<h1>Więcej</h1>
         <nav class="menu-wiecej">
           ${mag ? '' : '<button type="button" data-a="koniec">Raport zmiany</button>'}
           ${W.mozeRcp(hala.pracownik) ? '<button type="button" data-a="rcp">Ludzie ze zmiany (RCP)</button>' : ''}
-          ${Hala.skrotyDoPanelu(hala.pracownik).map(x => `<a class="przycisk" href="${esc(x.adres)}">${esc(x.tekst)}</a>`).join('')}
           <button type="button" data-a="moje">Moje zgłoszenia</button>
           <button type="button" data-a="wyniki">Moje wyniki</button>
           <button type="button" data-a="niewyslane">Nie wysłane${k.odrzucone ? ` (${k.odrzucone})` : ''}</button>
-          ${zespol ? '<button type="button" data-a="zespol">Mój zespół</button>' : ''}
+          <button type="button" data-a="ustawienia">Ustawienia</button>
         </nav>
         <div data-stopka></div>`;
-      // 2026-12-10: Kody QR aplikacji, Instrukcja i wersja (dawniej w koncie) — na dole „Więcej”.
-      HalaKonto.stopkaWiecej(el.querySelector('[data-stopka]'), hala, { aplikacja: 'lider', instrukcja: 'instrukcja.html', kody: true });
-      const bz = el.querySelector('[data-a=zespol]');
-      if (bz) bz.addEventListener('click', () => HalaZespol.otworz(hala, { komunikat: Lider.komunikat }));
-      for (const p of el.querySelectorAll('.menu-wiecej > *')) p.insertAdjacentHTML('afterbegin', Lider.ik(IKONY_WIECEJ[p.dataset.a] || 'administracja', 20));
+      for (const p of el.querySelectorAll('.menu-wiecej > *')) p.insertAdjacentHTML('afterbegin', Lider.ik(IKONY_WIECEJ[p.dataset.a] || 'wiecej', 20));
+      // 2026-12-10: Kody QR aplikacji, Instrukcja i wersja (dawniej w koncie) — na dole „Więcej”; od przeglądu spójności 10.12 jako zwykłe
+      // pozycje listy (z własnymi ikonami — dlatego po pętli ikon), pod listą sama wersja.
+      HalaKonto.stopkaWiecej(el.querySelector('[data-stopka]'), hala, { lista: el.querySelector('.menu-wiecej'), aplikacja: 'lider', instrukcja: 'instrukcja.html', kody: true });
       const koniec = el.querySelector('[data-a=koniec]');
       if (koniec) koniec.addEventListener('click', () => Lider.pokazEkran('koniec'));
       const rcp = el.querySelector('[data-a=rcp]');
@@ -739,6 +739,7 @@
       el.querySelector('[data-a=moje]').addEventListener('click', () => Lider.pokazEkran('moje'));
       el.querySelector('[data-a=wyniki]').addEventListener('click', () => Lider.pokazEkran('wyniki'));
       el.querySelector('[data-a=niewyslane]').addEventListener('click', () => pokazOdrzucone());
+      el.querySelector('[data-a=ustawienia]').addEventListener('click', () => Lider.pokazEkran('ustawienia'));
     },
   };
   // Etap 6a: awarie i nieprawidłowości zgłoszone przez tę osobę, ze statusem (wspolne/dzialania.js).
@@ -750,6 +751,16 @@
     return rysuj(tresc);
   };
   Lider.ekrany.moje = { rysuj: zPowrotem(el => HalaDzialania.mojeZgloszenia(el, hala)) };
+  /* Ustawienia (decyzja właściciela 10.12, pkt 5 — jak Ustawienia w Panelu): Moje konto (kto, zapisy czekające, Zmień hasło, Wyloguj);
+     Ludzie — „Mój zespół” u kierownika zakładu (D49; D76: mistrz nie ma zespołu); Zakład — skrót do Ustawień Panelu (Menedżer). */
+  Lider.ekrany.ustawienia = { rysuj: zPowrotem(el => {
+    const zespol = HalaZespol.rolaZespolu((hala.pracownik || {}).role, (hala.kontrakt || {}).stale);
+    HalaKonto.ekranUstawien(el, hala, { aplikacja: 'lider', komunikat: Lider.komunikat, wyloguj, odrzucone: () => pokazOdrzucone(), lista: 'menu-wiecej',
+      grupy: [
+        { tytul: 'Ludzie', pozycje: zespol ? [{ tekst: 'Mój zespół', ikona: 'konta', akcja: () => HalaZespol.otworz(hala, { komunikat: Lider.komunikat }) }] : [] },
+        { tytul: 'Zakład', pozycje: Hala.skrotyDoPanelu(hala.pracownik).map(x => ({ tekst: x.tekst, ikona: 'ustawienia', adres: x.adres })) },
+      ] });
+  }) };
   // D98: terminowość i liczba zleceń tej osoby (wspolne/wyniki.js — ten sam ekran w UR i KJ; w Panelu pełny raport).
   Lider.ekrany.wyniki = { rysuj: zPowrotem(el => HalaWyniki.rysuj(el, hala, { tryb: 'moje', klucz: 'lider-wyniki', tytul: 'Moje wyniki' })) };
   Lider.poRysowaniu.push(() => Lider.plakietka('wiecej', ((Lider.stan.kolejka || {}).odrzucone || 0) + ((Lider.stan.kolejka || {}).plikiOdrzucone || 0)));
@@ -866,6 +877,8 @@
     }
     try { history.replaceState({ lider: Lider.stan.ekran }, ''); } catch (e) { /* bez historii */ }      // wpis startowy — Wstecz do niego wraca na ekran główny
     pokazSesje();
+    // Wygląd z konta przy sesji przywróconej z pamięci (wtedy nie ma zdarzenia „sesja”, które łapie HalaKonto.pilnujWygladu).
+    HalaKonto.synchronizujWyglad(hala);   // bez zalogowania: wygląd urządzenia (recenzja 11.12, R2)
     // Pływający „Skanuj QR” (D56, HalaDzialania.przyciskSkanu) powstaje przed hala.start(), gdy sesji jeszcze nie ma, i chowa się;
     // sesja przywrócona z pamięci nie wysyła zdarzenia „sesja”, więc po ponownym otwarciu aplikacji przycisk zostawał schowany
     // do wylogowania i zalogowania (przegląd hali 2026-12-05). Pokazujemy go według stanu po starcie.

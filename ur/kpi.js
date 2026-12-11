@@ -1,4 +1,4 @@
-/* KPI Utrzymania Ruchu: MTTR, MTBF, czas reakcji, przestój; top maszyn, linie, typy
+/* Statystyki Utrzymania Ruchu (do 2026-12-11 „Wskaźniki”/„KPI” — decyzja właściciela 10.12: wszędzie „Statystyki”; adres #kpi bez zmian): MTTR, MTBF, czas reakcji, przestój; top maszyn, linie, typy
    usterek i wykonanie planu przeglądów.
 
    Do 30 dni liczy telefon z tego, co ma (URWidok.kpi na hala.obiekty('awaria')) — działa
@@ -6,7 +6,7 @@
    bo telefon trzyma tylko 30 dni. Obie strony liczą według tych samych definicji
    (KONTRAKT §6.1, D8), pilnowanych wspólnymi wektorami ur/testy/wektory-kpi.json.
    D47: „Zakres” — dowolne dni od–do (najwyżej 366, pamiętane do końca dnia zakładu), a przy każdym kafelku „i”
-   z definicją — te same teksty co Panel → Wskaźniki (wspolne/klient/miary.js).                                  */
+   z definicją — te same teksty co Panel → Statystyki (wspolne/klient/miary.js).                                  */
 
 (function (global) {
   'use strict';
@@ -68,7 +68,7 @@
     rysuj(el) {
       // R3 (2026-11-09): KPI ogląda kierownik zakładu i administrator (zakładka schowana pozostałym) — stary adres #kpi
       // u lidera UR albo mechanika nic nie liczy i nie pyta serwera.
-      if (!UR.mozeKpi()) { el.innerHTML = '<p class="pusto">KPI ogląda Kierownik zakładu i Menedżer.</p>'; return; }
+      if (!UR.mozeKpi()) { el.innerHTML = '<p class="pusto">Statystyki ogląda Kierownik zakładu i Menedżer.</p>'; return; }
       const k = UR.kontekst();
       const u = Object.assign({ okres: '30', linia: '', maszyna: '' }, ustawienia.czytaj());
       // Filtr z pamięci telefonu sprawdzony ze słownikami: linia/maszyna, której już nie ma, dawała same zera przy
@@ -99,7 +99,7 @@
         zrodlo = `Policzone na serwerze o ${W.godzina(zHuba.get(klucz).kiedy)}.`;
       }
       const maszyny = W.maszyny(k.slowniki).filter(m => !u.linia || m.linia === u.linia);
-      el.innerHTML = `<a class="wstecz z-wiecej" href="#wiecej">${UR.ik('szewron-lewo', 18)}Więcej</a><h1>Wskaźniki Utrzymania Ruchu</h1>
+      el.innerHTML = `<a class="wstecz z-wiecej" href="#wiecej">${UR.ik('szewron-lewo', 18)}Więcej</a><h1>Statystyki Utrzymania Ruchu</h1>
         <div class="filtry">
           <div class="wybor" id="okres">${W.OKRESY.map(o => `<button type="button" data-okres="${o.kod}" aria-pressed="${u.okres === o.kod}">${esc(o.nazwa)}</button>`).join('')}<button type="button" data-okres="zakres" aria-pressed="${u.okres === 'zakres'}">Zakres</button></div>
           <div class="filtry-listy">
@@ -164,7 +164,7 @@
     } catch (e) {
       const p = document.getElementById('kpi-hub');
       // W.bladZapytania, nie komunikat logowania: było „…Sprawdź sieć i spróbuj jeszcze raz. Spróbuj za minutę.” (audyt 2026-10-12).
-      const tekst = e.kod === 403 ? 'To konto nie widzi KPI z serwera.' : `Serwer nie policzył KPI: ${W.bladZapytania(e)} Spróbuj za minutę.`;
+      const tekst = e.kod === 403 ? 'To konto nie widzi statystyk z serwera.' : `Serwer nie policzył statystyk: ${W.bladZapytania(e)} Spróbuj za minutę.`;
       bledy.set(klucz, { tekst, do: Date.now() + 60000 });
       if (p) p.textContent = tekst;
     } finally {

@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#4E4E4E">
 <!-- Motyw przed arkuszami — inaczej wybrany ciemny motyw mignie bielą przy każdym otwarciu. -->
-<script src="../wspolne/motyw.js"></script>
+<script src="../wspolne/gk-motywy.js"></script>
+<script src="../wspolne/motyw.js" data-personalizacja="ur"></script>
 <title>GK Utrzymanie Ruchu</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="ikona.svg" type="image/svg+xml">
@@ -19,6 +20,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="stylesheet" href="../wspolne/hala.css">
 <link rel="stylesheet" href="ur.css">
+<link rel="stylesheet" href="../wspolne/gk-motywy.css">
 </head>
 <body>
 <button id="pasek" class="hala-polaczenie ok" type="button" aria-live="polite"></button>
@@ -41,7 +43,7 @@
       <button class="glowny" type="submit">Zaloguj</button>
     </form>
     <p id="blad-logowania" class="blad" role="alert" hidden></p>
-    <p class="hala-konto-skad">Konto zakłada Menedżer w Panelu Zarządczym GK → Administracja.</p>
+    <p class="hala-konto-skad">Konto zakłada Menedżer w Panelu Zarządczym GK&nbsp;→ Ustawienia&nbsp;→ Pracownicy.</p>
   </div>
 </main>
 
@@ -49,7 +51,7 @@
   <header class="naglowek">
     <img src="../wspolne/logo-gkf.png" alt="GK Factory" class="logo">
     <div class="zmiana" id="zmiana"></div>
-    <div class="kto"><button id="konto" class="maly hala-konto-przycisk" type="button" aria-label="Konto i personalizacja" title="Konto i personalizacja"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="currentColor"/><path d="M4 20c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5" fill="currentColor"/></svg><span class="nag-podpis">Konto</span></button></div>
+    <div class="kto"><button id="konto" class="maly hala-konto-przycisk" type="button" aria-label="Personalizacja" title="Personalizacja"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4 4h-2.5a2 2 0 0 0-1.5 3.3c.4.5.5 1 .5 1.4 0 .8-.7 1.3-2.5 1.3z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10.5" cy="6.5" r="1"/><circle cx="15.5" cy="7.5" r="1"/></svg><span class="nag-podpis">Personalizacja</span></button></div>
   </header>
 
   <main id="ekran" class="ekran" tabindex="-1"></main>
@@ -65,10 +67,10 @@
     <a href="#pulpit" data-ekran="pulpit"><span class="ikona" data-ikona="pulpit" aria-hidden="true"></span>Pulpit</a>
     <a href="#awarie" data-ekran="awarie"><span class="ikona" data-ikona="awaria" aria-hidden="true"></span>Awarie<b id="licznik-nowych" class="plakietka" hidden></b></a>
     <a href="#przeglady" data-ekran="przeglady"><span class="ikona" data-ikona="przeglady" aria-hidden="true"></span>Przeglądy<b id="licznik-opoznionych" class="plakietka" hidden></b></a>
-    <!-- Plan tylko dla lidera UR (UI etap 2), KPI tylko dla kierownika zakładu i administratora (R3, 2026-11-09) — mechanik ma w pasku Awarie, Przeglądy, Zlecenia i Więcej.
+    <!-- Plan tylko dla lidera UR (UI etap 2), Statystyki (dawniej KPI, adres #kpi) tylko dla kierownika zakładu i administratora (R3, 2026-11-09) — mechanik ma w pasku Awarie, Przeglądy, Zlecenia i Więcej.
          STYL-GK §8 (2026-11-04): na telefonie najwyżej 4 ekrany + Więcej — Plan (`.w-wiecej`) jest tam tylko w „Więcej”,
          na komputerze zostaje w menu bocznym. -->
-    <a href="#kpi" data-ekran="kpi" class="tylko-kpi w-wiecej"><span class="ikona" data-ikona="kpi" aria-hidden="true"></span>KPI</a>
+    <a href="#kpi" data-ekran="kpi" class="tylko-kpi w-wiecej"><span class="ikona" data-ikona="kpi" aria-hidden="true"></span>Statystyki</a>
     <a href="#plan" data-ekran="plan" class="tylko-kierownik w-wiecej"><span class="ikona" data-ikona="plan" aria-hidden="true"></span>Przeglądy: plan</a>
     <a href="#zlecenia" data-ekran="zlecenia"><span class="ikona" data-ikona="zlecenia" aria-hidden="true"></span>Zadania<b id="licznik-zlecen" class="plakietka" hidden></b></a>
     <!-- D64: „Więcej” = ikona wiecej (ikona ustawienia to Administracja w Panelu), zawsze ostatnie. -->

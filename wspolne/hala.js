@@ -1000,13 +1000,15 @@
   /* D3 (2026-11-25): „Urlopy” (lider UR, kierownik KJ — urlopy swojego działu) i „Administracja” (Menedżer) w „Więcej” aplikacji UR i KJ.
      Ekrany już są w Panelu Zarządczym GK i dzielą z nim konto — UR i KJ dają tylko przejście (adres względny ../panel/, jak w STYL-GK §8),
      bez powielania ekranu i bez nowych endpointów. Czysta funkcja: [{ tekst, adres }] zależnie od roli (Menedżer ma Urlopy w Administracji). */
-  /* Właściciel 2026-11-26: Menedżer (admin) ma pełne uprawnienia w każdej aplikacji — w GK Produkcja, UR i KJ „Więcej” ma pozycję
-     „Administracja”, która otwiera Panel Zarządczy GK → Administracja. Adres względny `../panel/`: na Pages i na hubie aplikacje leżą obok siebie
+  /* Właściciel 2026-11-26: Menedżer (admin) ma pełne uprawnienia w każdej aplikacji — w GK Produkcja, UR i KJ ma skrót do Panelu
+     Zarządczego GK (do 10.12 pozycja „Administracja” w „Więcej”). Adres względny `../panel/`: na Pages i na hubie aplikacje leżą obok siebie
      (/<repo>/ur/ → /<repo>/panel/, /ur/ → /panel/). Urlopy zespołu (lider UR, kierownik KJ) są od 26.11 ekranem w samej aplikacji
-     (wspolne/klient/urlopy.js, Hala.mozeUrlopyZespolu), więc nie prowadzą już do Panelu. */
+     (wspolne/klient/urlopy.js, Hala.mozeUrlopyZespolu), więc nie prowadzą już do Panelu.
+     Od 2026-12-11 (Administracja → Ustawienia, decyzja właściciela 10.12): pozycja stoi w Ustawienia → Zakład i nazywa się „Ustawienia
+     w Panelu Zarządczym GK”; adres #administracja zostaje (Panel przekierowuje go do Ustawień). */
   function skrotyDoPanelu(pracownik) {
     const role = (pracownik && pracownik.role) || [];
-    if (role.includes('admin')) return [{ tekst: 'Administracja (Panel Zarządczy GK)', adres: '../panel/#administracja' }];
+    if (role.includes('admin')) return [{ tekst: 'Ustawienia w Panelu Zarządczym GK', adres: '../panel/#administracja' }];
     return [];
   }
 
@@ -1512,6 +1514,22 @@
      czeka” — żeby mieściła się w jednej linijce nad paskiem skanu; pełny tekst zostaje na komputerze i w Moje konto („Dane w tym urządzeniu”).
      Bez parametru (komputer nieustalony) — pełne zdania jak dotąd. */
   const czekaKrotko = n => liczebnik(n, 'zapis czeka', 'zapisy czekają', 'zapisów czeka');
+  /* Ścieżki „Ustawienia → …” w tekstach (11.12). Na telefonie Panelu (≤ 820 px) Ustawienia leżą pod „Więcej” — każda ścieżka do nich
+     dostaje „Więcej → ” („w Ustawieniach → X” → „w menu Więcej → Ustawienia → X”); na komputerze zostaje krótko. W GK Produkcja, UR i KJ
+     „Więcej → Ustawienia” ma tylko „Moje konto” (zakres 'konto') — „(Ustawienia → Zakład → Maszyny…)” w ich tekstach to Panel, bez zmian.
+     „Panel → Ustawienia → …” (przed Ustawieniami już strzałka) nigdy się nie zmienia, więc drugie przejście niczego nie dokleja.
+     ustawieniaPodWiecej → 'wszystkie' | 'konto' | false; sciezkaUstawien(tekst, zakres) — true = 'wszystkie'. */
+  function ustawieniaPodWiecej(aplikacja, telefon) {
+    if (aplikacja === 'lider' || aplikacja === 'ur' || aplikacja === 'kj') return 'konto';
+    return aplikacja === 'panel' && telefon ? 'wszystkie' : false;
+  }
+  function sciezkaUstawien(tekst, zakres) {
+    if (!zakres || typeof tekst !== 'string' || !/Ustawieni/.test(tekst)) return tekst;
+    const cel = zakres === 'konto' ? '(?=\\s*Moje konto)' : '';
+    return tekst.replace(new RegExp('(^|\\s)w(\\s+)Ustawieniach(\\s*→)' + cel, 'g'), (_, przed, odstep, dalej) => `${przed}w${odstep}menu Więcej → Ustawienia${dalej}`)
+      .replace(new RegExp('(^|[^→\\s]\\s*)Ustawienia(\\s*→)' + cel, 'g'), (_, przed, dalej) => `${przed}Więcej → Ustawienia${dalej}`);
+  }
+
   function pasekPolaczenia({ zalogowany, polaczenie, kolejka, laska, komputer, zadzwon } = {}) {
     const p = polaczenie || {}, k = kolejka || {}, n = k.moje || 0;
     if (!zalogowany) return { klasa: 'ok', tekst: '' };
@@ -1660,7 +1678,7 @@
       c.getContext('2d').drawImage(obraz, 0, 0, c.width, c.height);
       const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', jakosc));
       // Brak pamięci: toBlob oddaje null, a nie wyjątek — wcześniej dalej szło `blob.type` (TypeError „Cannot read properties of null”).
-      if (!blob) throw new Error('Za mało pamięci w telefonie, żeby przetworzyć zdjęcie. Wyślij najpierw to, co już dodałeś, albo zamknij inne aplikacje i spróbuj jeszcze raz.');
+      if (!blob) throw new Error('Za mało pamięci w telefonie, żeby przetworzyć zdjęcie. Wyślij najpierw to, co już jest dodane, albo zamknij inne aplikacje i spróbuj jeszcze raz.');
       return blob;
     } finally {
       if (adres) URL.revokeObjectURL(adres);
@@ -1707,6 +1725,10 @@
       polaczenie: { online: navigator.onLine, strumien: false, dociaganie: false, ostatniaSynchronizacja: null, blad: null, bladPlikow: null, bladOd: null },
       wersja: WERSJA_KLIENTA,
     };
+
+    // Błąd z serwera ze ścieżką do „Moje konto” — po drodze tej aplikacji (pod „Więcej” w GK Produkcja, UR, KJ i w Panelu na telefonie).
+    const tekstHuba = t => sciezkaUstawien(t, ustawieniaPodWiecej(o.aplikacja,
+      !!(typeof global.matchMedia === 'function' && global.matchMedia('(max-width: 820px)').matches)));
 
     // --- zdarzenia dla aplikacji
     h.na = (nazwa, fn) => { (sluchacze[nazwa] = sluchacze[nazwa] || new Set()).add(fn); return () => sluchacze[nazwa].delete(fn); };
@@ -1837,7 +1859,7 @@
       // odHuba: odpowiedź to JSON huba ({"blad": …}). 4xx BEZ niego to bramka po drodze (Cloudflare, proxy), nie decyzja
       // huba — wysyłka pliku traktuje to jak błąd sieci i ponawia, zamiast odrzucić plik na zawsze.
       // powod: pole „kod” huba (D43: wymagane_haslo, zly_pin, stara_wersja…) — e.kod zostaje kodem HTTP jak dotąd.
-      if (!r.ok) { const e = new Error((dane && dane.blad) || `HTTP ${r.status}`); e.kod = r.status; e.odHuba = !!(dane && typeof dane === 'object');
+      if (!r.ok) { const e = new Error(tekstHuba((dane && dane.blad) || `HTTP ${r.status}`)); e.kod = r.status; e.odHuba = !!(dane && typeof dane === 'object');
         e.powod = (dane && typeof dane.kod === 'string') ? dane.kod : null; throw e; }
       return dane;
     }
@@ -1903,7 +1925,7 @@
     h.wynikiDzialu = (od, do_) => api('GET', `/api/v1/ja/wyniki-dzialu?od=${encodeURIComponent(od)}&do=${encodeURIComponent(do_)}`);
     /* D57: aplikacje osoby z adresami do kodów QR (Moje konto → 📱 Aplikacje na telefon). */
     h.aplikacje = () => api('GET', '/api/v1/aplikacje');
-    /* Konto i personalizacja (2026-12-10): wygląd Panelu na komputerze zapisany na koncie zalogowanej osoby — {tlo, akcent, tekst}
+    /* Personalizacja (2026-12-10; od 11.12 cztery aplikacje hali): wygląd zapisany na koncie zalogowanej osoby — {motyw, tryb, tekst}
        albo null (konto jeszcze nic nie zapisało). Serwer zawsze bierze konto z sesji, więc cudzego wyglądu nie da się ruszyć. */
     h.wygladKonta = async () => (await api('GET', '/api/v1/konto/wyglad')).wyglad || null;
     h.zapiszWygladKonta = async w => (await api('PUT', '/api/v1/konto/wyglad',
@@ -1948,7 +1970,7 @@
         if (r.status === 401 && tokenZapytania && token === tokenZapytania) await utracSesje();
         // odHuba jak w api(): „HTTP 530” od Cloudflare (zgaszony tunel) to brak połączenia, a nie odmowa huba —
         // pasek „Do Excela” mówi wtedy po polsku, że potrzebne jest połączenie, zamiast pokazać kod.
-        const e = new Error((dane && dane.blad) || `HTTP ${r.status}`); e.kod = r.status; e.odHuba = !!(dane && typeof dane === 'object');
+        const e = new Error(tekstHuba((dane && dane.blad) || `HTTP ${r.status}`)); e.kod = r.status; e.odHuba = !!(dane && typeof dane === 'object');
         throw e;
       }
       const plik = await r.blob();
@@ -3123,7 +3145,7 @@
   const Hala = {
     WERSJA: WERSJA_KLIENTA, utworz, uuid, zastosuj, brakWymagan, zmianaDla, zmianyDzialu, zmianaDzialu, dzialZmianOsoby, planBezGodzin, DZIALY_Z_WLASNYMI_ZMIANAMI, przesuniecieZakladu, lokalny, zLokalnego,
     szablonDla, pozycjeZSzablonu, kolorChecklisty, checklistaZmiany, pozycjeWystapienia, maszynyPozycji, skanyPozycji, postepPozycji, odbiorPozycji, mozeOdbieracPozycje, STATUSY_ODBIORU_POZYCJI, koniecOdbioru, koniecZwrotu, karencjaOdbioru, minutyPytaniaZamkniecia, pozycjeBezWykonania, oknoZamknieciaZmiany, przestojMs, czasNaprawyMs, czasReakcjiMs, formatCzasu, formatLicznika,
-    odczytajKod, kodZeSkanu, zmniejszZdjecie, pasekPolaczenia, czekaNaWyslanie, nieWyslane, pusteNieWyslane, zdjeciaCzekaja, zdjeciaNieWyslane, wystapieniaStale, zmianyPlanowe, zmianyDnia, planDnia, dzienHarmonogramu, swietaPL, celeStalego, opisTerminu, jestKonflikt, UWAGA_CZASU, UWAGA_PO_PRZERWIE,
+    odczytajKod, kodZeSkanu, zmniejszZdjecie, pasekPolaczenia, sciezkaUstawien, ustawieniaPodWiecej, czekaNaWyslanie, nieWyslane, pusteNieWyslane, zdjeciaCzekaja, zdjeciaNieWyslane, wystapieniaStale, zmianyPlanowe, zmianyDnia, planDnia, dzienHarmonogramu, swietaPL, celeStalego, opisTerminu, jestKonflikt, UWAGA_CZASU, UWAGA_PO_PRZERWIE,
     kpiAwarii, OPIS_MTBF, przestojWOknieMs, alertAktywny, loginZNazwy, moznaAnulowacZlecenie, moznaAnulowacAwarie, skrotyDoPanelu, wierszeMoichZgloszen, mozeCofnac, skrotOsoby, otwartaAwariaMaszyny, podpowiedzODuplikacie, mozeDopisacDoAwarii, dzialyOsoby, nazwaRoliMenu, NAJWYZSZA_ROLA, mozeOdebracZlecenie, jestPrezesem, zlecilPrezes, mozeUrlopOsoby, naUrlopie, wskaznikiOkresu, terminowoscZlecenia, ktoPracowal, dzienZakladu, mozeUrlopyZespolu, urlopyLista, osobyDoUrlopow, urlopZFormularza,
     dzialyKierownika, czesciRozdzialu, postepRozdzialu, mozeRozdzielic, doKierownika, widziRozdzial, szczegolyRozdzialu,
     mozePrzekazac, liczWeryfikator, poprosOTrwalaPamiec, limitZapytania, pilnujBledow, opisBledu, NIE_ZAPISANO,

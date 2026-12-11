@@ -117,7 +117,7 @@
         <p>${esc(d.opis || '')}</p>
         ${d.rozstrzygniecie ? `<p><b>Rozstrzygnięcie:</b> ${esc(d.rozstrzygniecie)}</p>` : ''}
         <div data-z="zdj"></div>
-        ${przeczytana ? '<p class="ok-tekst">Przeczytana</p>' : '<button type="button" class="glowny szeroki" data-przeczytana>Przeczytałem</button>'}`,
+        ${przeczytana ? '<p class="ok-tekst">Przeczytana</p>' : '<button type="button" class="glowny szeroki" data-przeczytana>Przeczytane</button>'}`,
       poOtwarciu: el => {
         L.galeria(el.querySelector('[data-z=zdj]'), d.zdjecia, 'Zdjęcia od klienta');
         const b = el.querySelector('[data-przeczytana]');

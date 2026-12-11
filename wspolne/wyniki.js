@@ -453,6 +453,7 @@
       M().podlacz(el);
     }
     for (const b of el.querySelectorAll('[data-okres]')) b.setAttribute('aria-pressed', String(b.dataset.okres === st.okres));
+    pokazWybranyOkres(el.querySelector('.wyniki-chipy'));
     const poleZakresu = el.querySelector('[data-w-zakres]');
     poleZakresu.hidden = st.okres !== 'zakres';
     if (st.okres === 'zakres' && !poleZakresu.firstElementChild) poleZakresu.innerHTML = M().poleZakresu(st.zakres, st.blad);     // pola dat nie znikają przy odświeżeniu
@@ -507,7 +508,7 @@
     if (o.tryb === 'zarzad' && st.osoba && !wybrana) html += '<p class="pusto">Ta osoba nie ma zadań w tym okresie.</p>';
     html += `<h3 class="wyniki-tytul">${esc(wybrana ? wybrana.nazwa : nazwaRazem)}${wybrana && wybrana.dzial ? ` <span class="slaby">${esc(wybrana.dzial)}</span>` : ''}</h3>`;
     html += glowne.zadane || glowne.wMiesiacu ? kafelki(glowne, MIESIACE[H().lokalny(teraz).miesiac - 1])
-      : `<p class="pusto">${o.tryb === 'moje' ? 'Nie miałeś zadań w tym okresie.' : 'Brak zadań w tym okresie.'}</p>`;
+      : `<p class="pusto">${o.tryb === 'moje' ? 'Brak Twoich zadań w tym okresie.' : 'Brak zadań w tym okresie.'}</p>`;
     if (o.tryb === 'moje') {
       // Decyzja właściciela 10.12: porównanie ze średnią działu (serwer) i lista moich zadań z okresu z oznaczeniem stanu.
       const ponow = () => { if (el.isConnected && el.querySelector('[data-wyniki]')) rysuj(el, hala, opcje); };
@@ -529,7 +530,22 @@
     if (wszystkie) wszystkie.addEventListener('click', () => { st.wszystkie = true; rysuj(el, hala, opcje); });
   }
 
+  /* Przegląd spójności 10.12: na telefonie rząd okresów (Ta zmiana · Dziś · Tydzień · Miesiąc · Zakres) jest szerszy niż ekran i przewija się
+     w bok (STYL-GK: filtry jednym poziomo przewijanym rzędem) — domyślny „Miesiąc” był ucięty prawą krawędzią. Przewijamy rząd tak, żeby
+     wybrany okres był cały widoczny; raz na wybór (dataset.widoczny), żeby odświeżenie danych nie cofało rzędu przewiniętego palcem.
+     Schowany ekran (zerowe wymiary) — nic, poprawi to następne rysowanie. Ten sam pomocnik w Panelu → Wyniki (wyniki-widok.js). */
+  function pokazWybranyOkres(rzad) {
+    const b = rzad && rzad.querySelector('[aria-pressed="true"]');
+    if (!b || rzad.dataset.widoczny === b.dataset.okres) return;
+    const r = rzad.getBoundingClientRect(), p = b.getBoundingClientRect();
+    if (!r.width || !p.width) return;
+    rzad.dataset.widoczny = b.dataset.okres;
+    if (rzad.scrollWidth <= rzad.clientWidth + 1) return;
+    if (p.right > r.right) rzad.scrollLeft += Math.ceil(p.right - r.right) + 8;
+    else if (p.left < r.left) rzad.scrollLeft -= Math.ceil(r.left - p.left) + 8;
+  }
+
   global.HalaWyniki = { licz, okno, dostep, wiersze, csv, rysuj, kafelki, dniSlownie, NAGLOWKI, dniRobocze, dniUrlopu, mozeEksport, zadaniaOkresu, pobierzCsv, MIESIACE,
-    mojeZadania, stanZadania, kafelekMoich, kafelMoich, porownanie, listaZadan };
+    mojeZadania, stanZadania, kafelekMoich, kafelMoich, porownanie, listaZadan, pokazWybranyOkres };
   if (typeof module !== 'undefined' && module.exports) module.exports = global.HalaWyniki;
 })(typeof window !== 'undefined' ? window : globalThis);

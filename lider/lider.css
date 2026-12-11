@@ -71,17 +71,16 @@ body.z-oknem, body.z-blokada { overflow: hidden; }
 .naglowek .kontekst-kropka { flex: none; font-size: 16px; opacity: .75; }
 /* Magazyn (bez linii) i „Poza zmianą”: sama zmiana — bez kropki. */
 .naglowek .naglowek-kontekst > .linia[hidden] + .kontekst-kropka { display: none; }
-/* Telefon węższy niż 400 px: od 2026-12-10 dzwonek ma podpis „Powiadomienia” (właściciel: podpisy widoczne też na telefonie), więc
-   przyciski nagłówka zajmują ~180 px i „L1 · Zmiana III 22:00–06:00” nie mieści się w jednym wierszu — zamiast ucinać, zmiana schodzi pod
-   linię (dwa wiersze, jak przed 2026-12-07 na 320 px). Od 400 px (np. 412) zostaje jeden wiersz K-H9. */
-@media (max-width: 399px) {
+/* Telefon węższy niż 450 px: od 2026-12-10 dzwonek ma podpis „Powiadomienia”, a od 2026-12-11 trzeci przycisk podpis „Personalizacja”
+   (dłuższy niż dawne „Konto”; właściciel: podpisy widoczne też na telefonie), więc przyciski nagłówka zajmują ~230 px i „L1 · Zmiana III
+   22:00–06:00” nie mieści się w jednym wierszu — zamiast ucinać, zmiana schodzi pod linię (dwa wiersze). Do 11.12 próg był 400 px
+   (412 miało jeden wiersz K-H9); od 450 px zostaje jeden wiersz. Drugi wiersz bywa za wąski na „Zmiana III 22:00–06:00” — godziny
+   schodzą wtedy pod nazwę zmiany (bez ucinania; do 11.12 tylko poniżej 360 px). */
+@media (max-width: 449px) {
   .naglowek .naglowek-kontekst { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; }
   .naglowek .naglowek-kontekst > .kontekst-kropka { display: none; }
   .naglowek .naglowek-kontekst > .linia:not([hidden]) ~ .opis-zmiany { font-size: 14px; }
   .naglowek .naglowek-kontekst > .linia:not([hidden]) ~ .opis-zmiany span { font-size: 13px; }
-}
-/* Poniżej 360 px (np. 320) nawet drugi wiersz jest za wąski na „Zmiana III 22:00–06:00” — godziny schodzą pod nazwę zmiany (bez ucinania). */
-@media (max-width: 359px) {
   .naglowek .naglowek-kontekst .opis-zmiany { white-space: normal; text-overflow: clip; line-height: 1.1; }
   .naglowek .naglowek-kontekst .opis-zmiany span { display: inline-block; }
 }
@@ -341,7 +340,7 @@ details.wiecej[open] { display: grid; gap: 12px; }
 /* ---------------------------------------------------------------- okno i blokada */
 
 .okno { position: fixed; inset: 0; z-index: 950; background: var(--zaslona); display: flex; align-items: flex-end; justify-content: center; }
-.okno-karta { background: var(--tlo); width: 100%; max-width: 720px; max-height: 94vh; display: flex; flex-direction: column;
+.okno-karta { background: var(--tlo); width: 100%; max-width: 720px; max-height: calc(94vh / var(--gk-zoom, 1)); display: flex; flex-direction: column;
   border-radius: 12px 12px 0 0; box-shadow: var(--cien-mocny); }
 .okno-karta header { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; border-bottom: 1px solid var(--ramka); }
 .okno-karta h2 { flex: 1; margin: 0; }
@@ -378,6 +377,8 @@ details.wiecej[open] { display: grid; gap: 12px; }
    pozycje 60 px, napis od lewej; wcześniej tu były wyśrodkowane przyciski 52 px. Od 2026-12-07 (K-H10) „Raport zmiany” ma ramkę jak reszta. */
 .menu-wiecej button, .menu-wiecej .przycisk, .menu-wiecej a.przycisk { display: flex; align-items: center; justify-content: flex-start; text-align: left;
   min-height: 60px; padding: 0 16px; font-size: 16px; }
+/* Przegląd spójności 10.12: link (Instrukcja, Administracja) bez box-sizing miał 62 px zamiast 60 px jak przyciski. */
+.menu-wiecej a.przycisk { box-sizing: border-box; }
 /* K-H10 (wybór właściciela 2026-12-07): mała ikona z lewej każdej pozycji (20 px, spokojny szary), napisy w jednej linii pionowej. */
 .menu-wiecej .ik { flex: none; margin-right: 12px; color: var(--tekst-slaby); }
 .menu-wiecej .ik svg { width: 20px; height: 20px; }   /* hala.css rysuje ikony w tekście po 16 px */

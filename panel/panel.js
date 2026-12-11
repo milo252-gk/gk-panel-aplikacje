@@ -30,6 +30,9 @@
     zapisz(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* bez pamięci też działa */ } },
   };
   Panel.pamiec = pamiec;            // kalendarz.js: wybrany widok (Miesiąc / Tydzień / Najbliższe dni) na osobę
+  // Ścieżki „Ustawienia → …” w tekstach Panelu (11.12): na telefonie (≤ 820 px) Ustawienia leżą pod „Więcej” — Hala.sciezkaUstawien
+  // w chwili wyświetlania (komunikaty, pytania, puste listy, Ustawienia → Serwer); na komputerze napis zostaje krótki.
+  Panel.sciezka = t => Hala.sciezkaUstawien(t, Hala.ustawieniaPodWiecej('panel', !!(window.matchMedia && window.matchMedia('(max-width: 820px)').matches)));
 
   // ------------------------------------------------------------ komunikaty (toast jak w GK Trasy i pozostałych aplikacjach)
 
@@ -41,7 +44,7 @@
     const pudlo = $('komunikaty');
     const el = document.createElement('div');
     el.className = 'komunikat ' + (rodzaj || '');
-    el.textContent = tekst;
+    el.textContent = Panel.sciezka(tekst);
     pudlo.appendChild(el);
     while (pudlo.children.length > MAKS_KOMUNIKATOW) pudlo.firstElementChild.remove();
     if (pudlo.showPopover) { try { pudlo.hidePopover(); } catch (e) { /* nie był otwarty */ } try { pudlo.showPopover(); } catch (e) { /* stara przeglądarka */ } }
@@ -56,7 +59,7 @@
     const o = $('okno-pytania');
     let wynik = false;
     $('t-okno-pytania').textContent = tytul;
-    $('pytanie-tresc').textContent = tresc;
+    $('pytanie-tresc').textContent = Panel.sciezka(tresc);
     $('pytanie-tak').textContent = tak || 'Tak';
     $('pytanie-tak').onclick = ev => { ev.preventDefault(); wynik = true; o.close(); };
     o.addEventListener('close', () => ok(wynik), { once: true });
@@ -100,43 +103,19 @@
     $('menu-awaria').hidden = !(z && mozeWyslac('awaria.zgloszona'));
     // „+ Nowe” (2026-12-10): to samo menu w Zadaniach (każda zakładka) i na Pulpicie — wybory wg dzisiejszych praw (ustawNowe).
     ustawNowe(z);
-    // D49: kierownik zakładu, lider UR i kierownik KJ też — ale tylko „Pracownicy” ze swoim zespołem (administracja.js).
-    // UI etap 3: Checklisty są częścią Administracji — menu widać też samemu edytującemu szablony.
+    // Ustawienia (dawna Administracja, 2026-12-10): każda osoba z kontem ma tu co najmniej „Moje konto”; konto ekranu — nic (W.czesciAdministracji).
     const czesciAdm = z ? W.czesciAdministracji(Panel.dostepAdministracji()) : [];
     $('menu-administracja').hidden = !czesciAdm.length;
-    // 1.44.0: same drzwi do ekranów z menu (Prezes) — na komputerze pozycja znika (ekrany są po lewej), na telefonie to „Więcej”.
-    const sameDrzwi = !!czesciAdm.length && czesciAdm.every(c => W.DRZWI_TELEFONU.includes(c));
-    $('menu-administracja').classList.toggle('tylko-telefon', sameDrzwi);
-    // Ikona jak „Więcej” w innych aplikacjach GK (STYL-GK §8) — wstawiana tylko przy zmianie, bez przerysowania co 20 s.
-    // Lider Utrzymania Ruchu i Kierownik Kontroli Jakości mają tu tylko urlopy swoich ludzi — pozycja nazywa się wtedy „Urlopy” (W.nazwaAdministracji).
-    const nazwaAdm = W.nazwaAdministracji(czesciAdm);
-    const ikonaAdm = $('menu-administracja').querySelector('.ikona');
-    // Przegląd UI 2026-11-27: „Urlopy” z ikoną urlopu (jedna ikona, jedna rzecz), nie suwakami Administracji.
-    const ikonaChciana = sameDrzwi ? 'wiecej' : nazwaAdm === 'Urlopy' ? 'urlop' : 'administracja';
-    if (ikonaAdm && ikonaAdm.getAttribute('data-ikona') !== ikonaChciana && window.GKIkony) {
-      ikonaAdm.setAttribute('data-ikona', ikonaChciana);
-      // GKIkony.wypelnij pomija element, który ma już <svg> — bez wyczyszczenia Prezes widział „Więcej” z ikoną Administracji.
-      ikonaAdm.innerHTML = '';
-      window.GKIkony.wypelnij(ikonaAdm.parentNode);
-    }
-    const wstawNazwe = (el, nazwa) => { if (el && el.textContent !== nazwa) el.textContent = nazwa; };
-    wstawNazwe(document.querySelector('#menu-administracja span:not(.ikona)'), nazwaAdm);
-    wstawNazwe($('t-administracja'), nazwaAdm);
-    // Czytnik ekranu i podpis ikony czytają title/aria-label ustawione raz przy starcie — odświeżamy je razem z widocznym tekstem.
-    for (const id of ['menu-administracja', 't-administracja']) {
-      const el = $(id) && ($(id).closest('button, a') || $(id));
-      if (el && el.hasAttribute('title')) el.title = nazwaAdm;
-      if (el && el.hasAttribute('aria-label')) el.setAttribute('aria-label', nazwaAdm);
-    }
     if (z) requestAnimationFrame(dopasujMenu);        // liczba pozycji zależy od roli — mierzymy po ich pokazaniu
     rysujPasek(hala.polaczenie);
-    // Raporty → „Do Excela” (D32): rysowany raz na sesję, nie co 20 s — inaczej zamykałby kalendarz w trakcie wyboru daty.
+    // Statystyki → Pliki „Do Excela” (D32): rysowany raz na sesję, nie co 20 s — inaczej zamykałby kalendarz w trakcie wyboru daty.
     if (z) HalaEksport.rysuj($('eksport-raporty'), hala, { komunikat });
     else $('eksport-raporty').innerHTML = '';
     rysujPobieranieRaportow(z);
     if (z) { pokazAnalityke(); przywrocEkran(); narysuj(); trzymajEkranWlaczony(ekran); rysujDzwiek(); obsluzAdres(); HalaKonto.synchronizujWyglad(hala); }
     else {
       znaneAlarmy = null;
+      HalaKonto.synchronizujWyglad(hala);   // ekran logowania w wyglądzie urządzenia, nie ostatniej osoby (recenzja 11.12, R2)
       // P29: po wylogowaniu (i przy ekranie logowania) zapamiętany ekran znika — następne logowanie zaczyna od Pulpitu, jak dotąd.
       try { sessionStorage.removeItem(KLUCZ_EKRANU); } catch (e) { /* bez pamięci */ }
       // Fokus tylko z myszą (czytnik kart przy komputerze) — na telefonie wyskoczyłaby klawiatura na pół ekranu.
@@ -184,22 +163,23 @@
     }
   });
 
-  /* Wyloguj: stopka menu (komputer, jak w GK Trasy) i „Moje konto” (ikona osoby w pasku). Zapisy, które jeszcze czekają, nie
+  /* Wyloguj: stopka menu (komputer, jak w GK Trasy), Ustawienia → Moje konto i okno Personalizacji monitora (konto ekranu). Zapisy, które jeszcze czekają, nie
      przepadają — wyślą się po ponownym zalogowaniu tej osoby — ale trzeba o nich powiedzieć (jak w UR, KJ, Liderze). */
   async function wyloguj() {
     const ekran = document.body.classList.contains('tryb-ekran');
     const k = hala.stanKolejki().moje;
     if (k && !(await Panel.potwierdz('Wylogować?', `Czeka na wysłanie: ${k}. Wyślą się, gdy znowu zalogujesz się na tym urządzeniu.`, 'Wyloguj'))) return;
     if (!k && ekran && !(await Panel.potwierdz('Wylogować ekran?', 'Trzeba będzie wpisać imię i nazwisko konta ekranu i hasło ponownie.', 'Wyloguj'))) return;
-    const konto = document.getElementById('hala-okno-konta');
-    if (konto && konto.open) konto.close();
+    const okno = document.getElementById('hala-okno-personalizacji');
+    if (okno && okno.open) okno.close();
     await hala.wyloguj();
     if (blokada) blokada.release().catch(() => {});   // następna osoba (kierownik na tablecie) nie potrzebuje wiecznego ekranu
     pokazSesje();
   }
   $('menu-wyloguj').addEventListener('click', wyloguj);
+  Panel.wyloguj = () => wyloguj();      // Ustawienia → Moje konto (administracja.js)
 
-  // ------------------------------------------------------------ „Moje konto” (ikona osoby w pasku)
+  // ------------------------------------------------------------ nazwy powiadomień i „Personalizacja” (paleta w pasku)
 
   const NAZWY_TYPOW = {
     'awaria.zgloszona': 'Zgłoszenie awarii', 'zlecenie.utworzone': 'Nowe zadanie', 'zlecenie.zamkniete': 'Odbiór zadania',
@@ -215,20 +195,18 @@
   }
   Panel.nazwaTypu = nazwaTypu;
 
-  /* „Konto i personalizacja” — JEDNO okno z Liderem, UR i KJ (../wspolne/konto.js → HalaKonto.mojeKonto, decyzja właściciela 2026-12-10):
-     Wygląd, Zmień hasło, Wyloguj — nic więcej. Na komputerze Panel ma personalizację (motyw firmowy, Jak w systemie / Jasny / Ciemny, wielkość tekstu) zapisaną na koncie
-     (motyw.js z data-personalizacja="panel", hub /api/v1/konto/wyglad). Powiadomienia i dźwięki — okno dzwonka (otworzPowiadomienia),
-     „Czeka na wysłanie” — żółty pasek pod nagłówkiem, Instrukcja i wersja — dół menu (komputer) i dół Administracji (telefon).
-     Monitor w biurze (konto ekranu) nie ma Zmień hasło (hasło monitora zmienia Menedżer w Administracji). */
-  function otworzKonto() {
-    HalaKonto.mojeKonto(hala, { aplikacja: 'panel', komunikat, wyloguj });
-  }
-  $('konto').addEventListener('click', otworzKonto);
+  /* „Personalizacja” w nagłówku (decyzja właściciela 10.12, wieczór; do 10.12 „Konto”) — JEDEN przycisk z Liderem, UR i KJ
+     (../wspolne/konto.js → HalaKonto.przyciskPersonalizacji): motyw firmowy, Jak w systemie / Jasny / Ciemny i wielkość tekstu zapisane na
+     koncie (motyw.js z data-personalizacja="panel", hub /api/v1/konto/wyglad) — na komputerze i na telefonie. Konto (Zmień hasło, Wyloguj,
+     zapisy czekające — żółty pasek) — Ustawienia → Moje konto (HalaKonto.sekcjaKonta). Monitor w biurze (konto ekranu): okno ma tylko tryb
+     tego urządzenia i „Wyloguj” (wąskie menu monitora nie ma stopki; recenzja 11.12, R5). */
+  HalaKonto.przyciskPersonalizacji($('konto'), hala, { aplikacja: 'panel', komunikat, wyloguj });
   HalaKonto.pilnujWygladu(hala);
   HalaKonto.pasekCzeka(hala, { komunikat, odrzucone: pokazOdrzucone });
   // Instrukcja: krótka strona obok Panelu (instrukcja.html) — telefon z Pages nie ma Instrukcja.pdf z folderu programu. Dla każdej roli, też ekranu.
   HalaKonto.stopkaMenu(hala, { aplikacja: 'panel', instrukcja: 'instrukcja.html' });
-  HalaKonto.stopkaWiecej($('admin-stopka'), hala, { aplikacja: 'panel', instrukcja: 'instrukcja.html', kody: true });
+  // Telefon: Kody QR aplikacji, Instrukcja i wersja na dole „Więcej” (STYL-GK §8; do 10.12 na dole listy Administracji).
+  HalaKonto.stopkaWiecej($('wiecej-stopka'), hala, { aplikacja: 'panel', instrukcja: 'instrukcja.html', kody: true, klasa: 'przycisk admin-drzwi-przycisk', ikona: 16 });
 
   /* Odrzucone przez hub: nic nie znika samo — kierownik czyta powód i sam usuwa z listy (KONTRAKT §5.2). Osobne okno
      (jak „Odrzucone” w Liderze) — „Moje konto” ma tylko przycisk „Odrzucone przez hub: N”. */
@@ -274,61 +252,83 @@
   }
   window.addEventListener('resize', dopasujMenu);
 
-  /* Kto co widzi w Administracji (W.czesciAdministracji). Szablony checklist może zmieniać, komu kontrakt pozwala
-     zapisywać ten słownik (kierownik, admin). */
+  /* Kto co widzi w Ustawieniach (dawna Administracja; W.czesciAdministracji). */
   Panel.dostepAdministracji = () => {
     const role = (hala.pracownik && hala.pracownik.role) || [];
-    const zapisSzablonow = (((hala.kontrakt || {}).slowniki || {}).szablony_checklist || {}).zapis || [];
     const zapisUrlopow = (((hala.kontrakt || {}).slowniki || {}).urlopy || {}).zapis || [];
     // R10 (2026-11-09): „Maszyny” (kod, nazwa, etykieta QR) ma każdy, komu kontrakt pozwala zapisywać ten słownik — kierownik
     // zakładu i admin (hub od początku to dopuszczał; ekran dawał tylko adminowi).
     const zapisMaszyn = (((hala.kontrakt || {}).slowniki || {}).maszyny || {}).zapis || [];
+    const kierownikLubAdmin = role.some(r => r === 'kierownik' || r === 'admin');
     return { admin: role.includes('admin'), zespol: HalaZespol.zarzadzaKontami(role, (hala.kontrakt || {}).stale),
-             szablony: role.some(r => zapisSzablonow.includes(r)), urlopy: role.some(r => zapisUrlopow.includes(r)),
+             urlopy: role.some(r => zapisUrlopow.includes(r)),
              maszyny: role.some(r => zapisMaszyn.includes(r)),
              plan: W.obslugujeZmianyWgDni(hala.kontrakt) && role.some(r => ((((hala.kontrakt || {}).slowniki || {}).plan_zmian || {}).zapis || []).includes(r)),
-             // kody.dostepne(): kierownik albo administrator; analityka (Wskaźniki, Raporty): to samo grono (pokazAnalityke).
-             wyniki: HalaWyniki.dostep(role, (hala.kontrakt || {}).stale).tryb === 'zarzad',
-             kody: role.some(r => r === 'kierownik' || r === 'admin'), analityka: role.some(r => r === 'kierownik' || r === 'admin'),
-             // 1.44.0: Prezes — sam wgląd (Wskaźniki, Wyniki, Raporty, RCP), bez Administracji.
-             podglad: Hala.jestPrezesem(role) };
+             // kody.dostepne(): kierownik albo administrator; analityka (Role i uprawnienia): to samo grono.
+             kody: kierownikLubAdmin, analityka: kierownikLubAdmin,
+             // Ustawienia → Moje konto (2026-12-10): każdy zalogowany oprócz konta ekranu (monitor tylko czyta — decyzja 8).
+             konto: !!hala.pracownik && !(role.length === 1 && role[0] === 'ekran') };
   };
 
-  // Właściciel 2026-12-10: Wskaźniki i Wyniki to jedna sekcja „Wyniki” (wyniki-widok.js) — widoku „wskazniki” już nie ma.
-  const WIDOKI = ['na-zywo', 'zlecenia', 'wyniki', 'raporty', 'rcp', 'administracja'];
+  // Statystyki (kod 'wyniki') zawierają od 2026-12-10 dawne Raporty (zakładka „Raporty” w środku), „Więcej” jest tylko na telefonie.
+  const WIDOKI = ['na-zywo', 'zlecenia', 'wyniki', 'rcp', 'administracja', 'wiecej'];
   for (const b of document.querySelectorAll('.zakladki button[data-widok]')) {
     b.addEventListener('click', () => {
       widokAktywny = b.dataset.widok;
       for (const x of document.querySelectorAll('.zakladki button[data-widok]')) x.setAttribute('aria-selected', String(x === b));
       for (const w of WIDOKI) $(w).hidden = widokAktywny !== w;
       Panel.zapamietajEkran();                                                    // P29
-      $('powrot-z-raportow').hidden = !W.zPowrotemDoAdministracji(widokAktywny);   // P15: „‹ Administracja” (tylko telefon — CSS)
       narysuj();
     });
   }
-  $('powrot-z-raportow-przycisk').addEventListener('click', () => $('menu-administracja').click());
 
-  // Właściciel 2026-11-17: Panel nie ma „☰ Więcej”. Chipy Administracji (administracja.js) otwierają te same widoki i okna co dawniej
-  // „Więcej”: Wskaźniki i Raporty — zakładki menu (na telefonie schowane, ale klik programowy działa), Nie wysłane — to samo okno co pasek.
+  /* „Więcej” (telefon, STYL-GK §8: Pulpit, Zadania, Awaria, Więcej): pozycje menu z klasą .w-wiecej, które ta osoba ma (Statystyki, RCP,
+     Ustawienia) — te same przyciski co menu po lewej na komputerze, rysowane z menu (jedno źródło nazw, ikon i uprawnień). Bez żadnej
+     pozycji (konto ekranu) „Więcej” znika. Otwarty ekran z tej listy podświetla „Więcej” (panel.css). */
+  function rysujWiecej() {
+    const pozycje = [...document.querySelectorAll('.zakladki > button.w-wiecej[data-widok]')].filter(b => !b.hidden);
+    const odcisk = pozycje.map(b => b.dataset.widok).join();
+    if ($('wiecej-lista').dataset.odcisk !== odcisk) {
+      $('wiecej-lista').dataset.odcisk = odcisk;
+      $('wiecej-lista').innerHTML = pozycje.map(b => `<button type="button" class="admin-drzwi-przycisk" data-do-widoku="${esc(b.dataset.widok)}">${
+        ik((b.querySelector('[data-ikona]') || { dataset: {} }).dataset.ikona || 'wiecej')}${esc(b.textContent.trim())}</button>`).join('');
+    }
+    $('menu-wiecej').hidden = !pozycje.length;
+    if (!pozycje.length && widokAktywny === 'wiecej') { const n = document.querySelector('.zakladki [data-widok="na-zywo"]'); if (n) n.click(); }
+  }
+  /* „Więcej” jest tylko na telefonie (≤ 820 px, jak w hala.css). Poszerzone okno albo obrócony tablet z otwartym „Więcej” — Pulpit
+     (na komputerze nie ma pozycji menu, która by świeciła; te same pozycje są w menu po lewej). */
+  const naTelefonie = window.matchMedia ? window.matchMedia('(max-width: 820px)') : { matches: true };
+  const bezWiecejNaKomputerze = () => {
+    if (widokAktywny !== 'wiecej' || naTelefonie.matches) return;
+    const n = document.querySelector('.zakladki [data-widok="na-zywo"]');
+    if (n) n.click();
+  };
+  if (naTelefonie.addEventListener) naTelefonie.addEventListener('change', bezWiecejNaKomputerze);
+  $('wiecej-lista').addEventListener('click', ev => {
+    const b = ev.target.closest('[data-do-widoku]');
+    const t = b && document.querySelector(`.zakladki [data-widok="${b.dataset.doWidoku}"]`);
+    if (t) t.click();
+  });
+
   Panel.pokazOdrzucone = () => pokazOdrzucone();
-  /* Wskaźniki i Raporty (wykresy, KPI) — tylko kierownik zakładu i administrator (właściciel 2026-10-27); serwer też odmawia
-     (GET /api/v1/panel/wskazniki → 403). Lider Utrzymania Ruchu, Kierownik Kontroli Jakości i ekran widzą Na żywo i Zlecenia. */
+  /* Statystyki (wykresy, KPI, raporty, pliki) i RCP — kierownik zakładu, administrator i Prezes (wgląd); serwer też odmawia
+     (GET /api/v1/panel/wskazniki → 403). Kierownik działu ma Statystyki tylko z wynikami swojego działu (wyniki-widok.js). */
   function pokazAnalityke() {
     // 1.44.0: Prezes też (wgląd); RCP ma u niego tylko podgląd (rcp.js), serwer odmawia zapisów.
     const ok = !!(hala.pracownik && ((hala.pracownik.role || []).some(r => r === 'kierownik' || r === 'admin') || Hala.jestPrezesem(hala.pracownik.role)));
-    for (const w of ['raporty', 'rcp']) {       // RCP: ta sama grupa ról (serwer: /api/v1/panel/rcp/… tylko kierownik i admin)
-      const t = document.querySelector(`.zakladki [data-widok="${w}"]`);
-      if (t) t.hidden = !ok;
-    }
+    const trcp = document.querySelector('.zakladki [data-widok="rcp"]');   // RCP: ta sama grupa ról (serwer: /api/v1/panel/rcp/… kierownik i admin)
+    if (trcp) trcp.hidden = !ok;
     // Wyniki (D98, od 2026-12-10 z dawnymi Wskaźnikami): ta grupa ról + kierownik działu (swój dział, bez Jakości i Awarii) — HalaWyniki.dostep.
     const wyniki = ok || (!!hala.pracownik && HalaWyniki.dostep(hala.pracownik.role, (hala.kontrakt || {}).stale).tryb === 'zarzad');
     const tw = document.querySelector('.zakladki [data-widok="wyniki"]');
     if (tw) tw.hidden = !wyniki;
     if (!wyniki && widokAktywny === 'wyniki') { const n = document.querySelector('.zakladki [data-widok="na-zywo"]'); if (n) n.click(); }
-    if (!ok && (widokAktywny === 'raporty' || widokAktywny === 'rcp')) { const n = document.querySelector('.zakladki [data-widok="na-zywo"]'); if (n) n.click(); }
+    if (!ok && widokAktywny === 'rcp') { const n = document.querySelector('.zakladki [data-widok="na-zywo"]'); if (n) n.click(); }
+    rysujWiecej();
   }
   /* Właściciel 2026-11-26: chipu „Nie wysłane” w Administracji (i plakietki z liczbą na jej pozycji w pasku) już nie ma — niewysłane zapisy
-     pokazuje pasek połączenia („Odrzucone: N — dotknij”, to samo okno: Panel.pokazOdrzucone) i Moje konto. Zostaje sam pokazAnalityke
+     pokazuje pasek połączenia („Odrzucone: N — dotknij”, to samo okno: Panel.pokazOdrzucone) i żółty pasek. Zostaje sam pokazAnalityke
      (wołany przy zalogowaniu i przy zmianie roli — role nie zmieniają się na każde zdarzenie strumienia). */
 
   function mozeWyslac(typ) {
@@ -484,7 +484,7 @@
           <div class="lista">${odb.map(wierszZlecenia).join('')}</div></details>` : ''}
       </article>`;
     }).concat(kartyKarencji.map(kartaKarencji)).join('');
-    $('kafelki').dataset.pustyTekst = W.pustyObchod(d.slowniki, d.zmiana);
+    $('kafelki').dataset.pustyTekst = Panel.sciezka(W.pustyObchod(d.slowniki, d.zmiana));
     ladujZdjeciaLeniwie($('kafelki'));
     // Kafelek mistrza liczy się do „Opóźnione checklisty” na Pulpicie tak samo jak kafelek linii (czerwony = po terminie).
     return karty.filter(kartaPasuje);
@@ -654,6 +654,8 @@
   const bezRaportu = d => W.zmianyBezRaportu({ zmianaLinii: klucz => hala.obiekt('zmiana_linii', klucz), slowniki: d.slowniki,
                                                 pracownicy: d.pracownicy, teraz: d.teraz, zlecenia: hala.obiekty('zlecenie') });
 
+  // Statystyki → Raporty (wyniki-widok.js woła to przy otwartej zakładce).
+  Panel.rysujRaporty = d => rysujRaporty(d);
   function rysujRaporty(d) {
     if (Panel.widoki.proby) Panel.widoki.proby.rysuj(d);
     // Etap 3: zakończone zmiany bez raportu końcowego (2 doby) nad raportami — brak raportu też jest informacją.
@@ -755,7 +757,8 @@
   Panel.zapamietajEkran = () => {
     if (!ekranPrzywrocony || !hala.pracownik) return;       // zanim przywrócimy, nie nadpisujemy zapisu Pulpitem startowym
     const a = Panel.widoki.administracja && Panel.widoki.administracja.stanEkranu ? Panel.widoki.administracja.stanEkranu() : {};
-    try { sessionStorage.setItem(KLUCZ_EKRANU, W.ekranDoPamieci(hala.pracownik.id, { widok: widokAktywny, tryb: trybZlecen, filtr: filtrZlecen, czesc: a.czesc, naLiscie: a.naLiscie })); }
+    const zakladka = Panel.widoki.wyniki ? Panel.widoki.wyniki.zakladka() : '';
+    try { sessionStorage.setItem(KLUCZ_EKRANU, W.ekranDoPamieci(hala.pracownik.id, { widok: widokAktywny, tryb: trybZlecen, filtr: filtrZlecen, czesc: a.czesc, naLiscie: a.naLiscie, zakladka })); }
     catch (e) { /* tryb prywatny bez pamięci — bez szkody */ }
   };
   function przywrocEkran() {
@@ -767,6 +770,13 @@
     trybZlecen = e.tryb; filtrZlecen = e.filtr;
     const t = document.querySelector(`.zakladki [data-widok="${e.widok}"]`);
     if (!t || t.hidden || e.widok === 'na-zywo') return;            // bez prawa do ekranu (zmiana roli) — zostaje Pulpit
+    if (e.widok === 'wiecej' && !naTelefonie.matches) return;        // „Więcej” zapamiętane na telefonie, F5 na komputerze — Pulpit
+    // Statystyki: zakładka (Wyniki / Raporty / Pliki); wyniki-widok.js ładuje się po panel.js — jak część Ustawień niżej.
+    if (e.widok === 'wyniki') {
+      const naZakladce = () => { if (Panel.pokazStatystyki) Panel.pokazStatystyki(e.zakladka); };
+      if (Panel.pokazStatystyki) naZakladce(); else window.addEventListener('load', naZakladce, { once: true });
+      return;
+    }
     t.click();
     if (e.widok !== 'administracja' || e.naLiscie || !e.czesc) return;
     // administracja.js ładuje się po panel.js — przy starcie strony część przywracamy, gdy jest już gotowy.
@@ -824,8 +834,6 @@
         if (Panel.widoki.rcp) Panel.widoki.rcp.rysuj($('rcp'));
       } else if (widokAktywny === 'administracja') {
         if (Panel.widoki.administracja) Panel.widoki.administracja.rysuj(d);
-      } else {
-        rysujRaporty(d);
       }
     });
   }
@@ -836,7 +844,10 @@
   // Kafelek GK (blok GK-KAFELKI w hala.css, właściciel 2026-12-07): stan = tylko kolor liczby, „i” z definicją w prawym górnym rogu.
   // Klikalny = <div> z <button class="gk-kafelek-cel"> (przycisk „i” nie może leżeć w przycisku); „Stoi linii”, „Aktywne awarie”
   // i „Opóźnione checklisty” nic nie otwierają (są na tym samym ekranie) — zwykły <div>.
+  // „Zmiany bez raportu” prowadzi do Statystyki → Raporty — klikalny tylko u tych, którzy mają tę zakładkę (kierownik działu, ekran: zwykły kafelek).
   const KAFELKI_KLIKALNE = new Set(['czeka', 'zlecenia', 'po-terminie', 'bez-raportu', 'urzadzenia']);
+  const maRaporty = () => !document.querySelector('.zakladki [data-widok="wyniki"]').hidden && !!(Panel.widoki.wyniki && Panel.widoki.wyniki.zakladki().includes('raporty'));
+  const klikalny = kod => KAFELKI_KLIKALNE.has(kod) && (kod !== 'bez-raportu' || maRaporty());
   function rysujLiczby(lista) {
     const w = W.kafelkiDoPokazania(lista);
     const M = window.HalaMiary;
@@ -844,7 +855,7 @@
       const tresc = `<span class="etykieta">${esc(k.etykieta)}</span><b>${k.liczba}</b>${k.dopisek ? `<small>${esc(k.dopisek)}</small>` : ''}`;
       const info = M && k.info ? M.przycisk(k.info) : '';
       return `
-      <div class="gk-kafelek${k.klasa ? ' ' + esc(k.klasa) : ''}" data-kafel="${esc(k.kod)}"${M && k.info ? ` title="${esc(M.title(k.info))}"` : ''}>${KAFELKI_KLIKALNE.has(k.kod)
+      <div class="gk-kafelek${k.klasa ? ' ' + esc(k.klasa) : ''}" data-kafel="${esc(k.kod)}"${M && k.info ? ` title="${esc(M.title(k.info))}"` : ''}>${klikalny(k.kod)
         ? `<button type="button" class="gk-kafelek-cel">${tresc}</button>` : tresc}${info}</div>`;
     }).join('');
   }
@@ -856,7 +867,7 @@
     const k = ev.target.closest('[data-kafel]');
     if (k && k.dataset.kafel === 'zlecenia') Panel.pokazZlecenia('otwarte', 'biezace');
     if (k && k.dataset.kafel === 'po-terminie') Panel.pokazZlecenia('otwarte', 'biezace');
-    if (k && k.dataset.kafel === 'bez-raportu') document.querySelector('.zakladki [data-widok="raporty"]').click();      // zakładka Raporty (na telefonie schowana — klik programowy działa)
+    if (k && k.dataset.kafel === 'bez-raportu' && k.querySelector('.gk-kafelek-cel')) Panel.pokazStatystyki('raporty');      // Statystyki → Raporty (na telefonie pozycja w „Więcej” — klik programowy działa)
     if (k && k.dataset.kafel === 'urzadzenia') pokazUrzadzenia();
     if (k && k.dataset.kafel === 'czeka') pokazCzeka();
   });
@@ -919,13 +930,28 @@
     setTimeout(() => { const s = $('pulpit-czeka'); if (s && !s.hidden) s.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 50);
   }
   function obsluzAdres() {
-    if (!hala.zalogowany() || !['#zlecenia', '#administracja', '#urlopy', '#checklisty', '#bhp', '#pilne', '#czeka'].includes(location.hash)) return;
+    if (!hala.zalogowany() || !['#zlecenia', '#administracja', '#ustawienia', '#urlopy', '#rcp', '#checklisty', '#bhp', '#pilne', '#czeka'].includes(location.hash)) return;
     const adres = location.hash;
     try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* stary adres zostanie — bez szkody */ }
-    // #administracja = dotknięty alarm huba (etap 2: kopia, adres na Pages, token, miejsce) — tylko administrator ma ten widok.
-    // Nad częściami świeci czerwona wstęga, a przy każdym alarmie „Pokaż” prowadzi tam, gdzie się go naprawia.
-    if (adres === '#administracja') { if (!$('menu-administracja').hidden) $('menu-administracja').click(); return; }
-    // #urlopy — przejście z „Więcej” w UR i KJ (D3, 2026-11-25): Administracja → Urlopy (lider UR i kierownik KJ widzą tylko tę część, nazwaną „Urlopy”).
+    // #administracja = dotknięty alarm huba (etap 2: kopia, adres na Pages, token, miejsce; adres w pushu huba bez zmian) — Ustawienia
+    // (dawna Administracja; #ustawienia to ten sam ekran). U Menedżera nad częściami świeci czerwona wstęga, a przy każdym alarmie
+    // „Pokaż” prowadzi tam, gdzie się go naprawia.
+    if (adres === '#administracja' || adres === '#ustawienia') {
+      if ($('menu-administracja').hidden) return;
+      $('menu-administracja').click();
+      // Push alarmu (#administracja) — od razu część z alarmem (np. Serwer → Kopie), nie domyślne Moje konto.
+      if (adres === '#administracja' && Panel.widoki.administracja && Panel.widoki.administracja.pokazAlarm) Panel.widoki.administracja.pokazAlarm();
+      return;
+    }
+    // #rcp — dotknięte powiadomienie o wniosku urlopowym (D97, push huba rcp.wniosek): RCP → Wnioski urlopowe (kto ma RCP).
+    if (adres === '#rcp') {
+      const t = document.querySelector('.zakladki [data-widok="rcp"]');
+      if (!t || t.hidden) return;
+      if (Panel.widoki.rcp) Panel.widoki.rcp.otworz('wnioski');
+      if (widokAktywny !== 'rcp') t.click();       // bez części „Wnioski” (Prezes — podgląd) — samo RCP
+      return;
+    }
+    // #urlopy — przejście z „Więcej” w UR i KJ (D3, 2026-11-25): Ustawienia → Urlopy.
     if (adres === '#urlopy') {
       if ($('menu-administracja').hidden) return;
       $('menu-administracja').click();
@@ -1216,16 +1242,19 @@
     const jest = new Set(lista.map(z => z.id));
     return lista.concat(starsze.lista.filter(z => !jest.has(z.id) && Date.parse(z.zmieniono || (z.dane || {}).czas_zlecenia) >= od));
   }
-  /* D76: lider UR i kierownik KJ widzą domyślnie zlecenia swojego działu i to, co sam zlecił („Mój dział i moje”); „wszystkie”
-     działa jak dotąd — to filtr, nie blokada. Domyślny ustawiamy raz na zalogowaną osobę. */
+  /* D76: lider UR i kierownik KJ widzą domyślnie zlecenia swojego działu i to, co sam zlecił („Mój dział i moje”). Od 10.12
+     (właściciel) hub oddaje kierownikowi działu tylko zadania jego działu i te z nim jako osobą — na liście działów zostają więc
+     tylko jego działy (cudze dawałyby pustą listę). Kierownik zakładu, Menedżer i Prezes — wszystkie działy jak dotąd. */
   const mojeDzialy = () => { const z = Hala.dzialyKierownika(roleJa(), (hala.kontrakt.stale || {}).dzialy || []); return z && z.length ? z : null; };
   function rysujFiltry(d) {
     const f = $('filtry-zlecen');
     const dz = (d.stale && d.stale.dzialy) || [];
     const moje = mojeDzialy();
+    const pelnyWglad = roleJa().some(r => ['admin', 'kierownik', 'prezes', 'ekran'].includes(r));
+    const dzWidoczne = moje && !pelnyWglad ? dz.filter(x => moje.includes(x.kod)) : dz;
     zadbajOFiltry();                    // domyślny dział raz na osobę (D76) albo to, co ta osoba zapamiętała (2026-11-17)
     const nowe = (moje ? `<option value="${W.MOJE_DZIALY}">mój dział i moje</option>` : '') + '<option value="">wszystkie</option>'
-      + dz.map(x => `<option value="${esc(x.kod)}">${esc(x.nazwa)}</option>`).join('');
+      + dzWidoczne.map(x => `<option value="${esc(x.kod)}">${esc(x.nazwa)}</option>`).join('');
     if (f.dzial.dataset.html !== nowe) { f.dzial.innerHTML = nowe; f.dzial.dataset.html = nowe; }
     if (f.dzial.value !== filtry.dzial) f.dzial.value = filtry.dzial;
     const rolaDzialu = filtry.dzial === W.MOJE_DZIALY ? dz.filter(x => (moje || []).includes(x.kod)).flatMap(x => x.role || [])
@@ -1922,7 +1951,7 @@
     const pola = g => `<div class="${klasa}">${g.maszyny.map(([k, n]) =>
       `<label class="zaznacz"><input type="checkbox" name="${nazwa}" value="${esc(k)}" ${wyb.has(k) ? 'checked' : ''}> ${esc(n)}</label>`).join('')}</div>`;
     if (!grupy.length) return `<span class="slaby">${linia && linia !== W.LINIA_KAZDA ? 'Na tej linii nie ma maszyn — wybierz inną albo „— każda —”.'
-      : 'Brak maszyn — dodaj je w Administracja → Maszyny i urządzenia.'}</span>`;
+      : Panel.sciezka('Brak maszyn — dodaj je w Ustawieniach → Maszyny i urządzenia.')}</span>`;
     if (grupy.length === 1 && grupy[0].linia !== null) return pola(grupy[0]);
     return grupy.map(g => `<div class="maszyny-grupa" role="group" aria-label="${esc(g.nazwa)}"><p class="maszyny-grupa-nazwa">${esc(g.nazwa)}</p>${pola(g)}</div>`).join('');
   };
@@ -2637,8 +2666,6 @@
   hala.na('polaczenie', rysujPasek);
   hala.na('kolejka', k => {
     kolejka = k; rysujPasek(hala.polaczenie);
-    const konto = document.getElementById('hala-okno-konta');
-    if (konto && konto.open) otworzKonto();          // „Czeka na wysłanie” i „Odrzucone” na bieżąco
     if ($('okno-odrzucone').open) rysujOdrzucone();
   });
   /* Hub nie przyjął zapisu kierownika (np. brak uprawnień, zła maszyna) albo przyjął bez zmiany stanu (ktoś był

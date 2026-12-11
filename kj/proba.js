@@ -59,7 +59,7 @@
                 <span class="nazwa">${esc(s.nazwa)}${s.calaLinia || !kody ? '' : ` <span class="slaby">${esc(s.kod)}</span>`}</span>
                 <span class="stan">${s.gotowe ? KJ.ik('haczyk', 14) : ''}${s.zrobione}/${s.plan}</span>
               </a>`).join('')}
-          </section>`).join('') || '<p class="pusto">Brak planu próbkowania. Kierownik Kontroli Jakości ustawia go w „Więcej → Katalog, wyroby, plan → Plan próbkowania”.</p>'}
+          </section>`).join('') || '<p class="pusto">Brak planu próbkowania. Kierownik Kontroli Jakości ustawia go w „Więcej → Ustawienia → Katalog, wyroby, plan → Plan próbkowania”.</p>'}
         ${plan.pozaPlanem ? `<p class="slaby">Poza planem na tej zmianie: ${plan.pozaPlanem}</p>` : ''}
         ${partie.tej.length || partie.starsze.length ? `<section class="grupa"><h2>Partie brakowe — ta zmiana <span class="znacznik ${partie.tej.length ? 'alarm' : 'neutral'}">${partie.tej.length}</span></h2>
           ${partie.tej.map(kartaPartii).join('')}
@@ -213,7 +213,7 @@
     if (!f.linia) {
       box.innerHTML = `<h2>Miejsce kontroli</h2>
         <button type="button" class="glowny szeroki duzy wlasny-skan" data-akcja="skanuj-stanowisko">${KJ.ik('skan', 22)}${esc(W.napisSkanu(sl))}</button>
-        ${lista || '<p class="pusto">Brak linii w systemie — Menedżer zakłada je w Panelu (Administracja → Maszyny).</p>'}`;
+        ${lista || '<p class="pusto">Brak linii w systemie — Menedżer zakłada je w Panelu (Ustawienia → Zakład → Maszyny i urządzenia).</p>'}`;
       return;
     }
     const miejsce = W.nazwaMiejsca(sl, f), linia = W.nazwaLinii(sl, f.linia);

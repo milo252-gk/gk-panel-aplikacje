@@ -163,21 +163,21 @@
     const wiele = Object.keys(sl.linie || {}).length > 1;
     const proste = (rodzaj, podpis) => pozycje(sl, { linie: [], rodzaje: [rodzaj] })
       .map(p => ({ klucz: `${rodzaj}/${p.kod}`, nazwa: p.nazwa, podpis: podpis(p), etykiety: [p] }));
-    const apl = { kod: 'aplikacje', nazwa: 'Aplikacje na telefon', gdzie: 'Karta A4: kod 55 mm i jak wejść. Też: Administracja / Więcej → Kody QR aplikacji',
+    const apl = { kod: 'aplikacje', nazwa: 'Aplikacje na telefon', gdzie: 'Karta A4: kod 55 mm i jak wejść. Też na telefonie: Więcej → Kody QR aplikacji',
       blad: bladAplikacji || '', wczytuje: !bladAplikacji && (aplikacje === null || aplikacje === undefined),
       elementy: (aplikacje || []).map(a => ({ klucz: `aplikacje/${a.kod}`, nazwa: a.nazwa, aplikacja: a.adres ? a.kod : null,
         podpis: a.adres ? [a.staly ? '' : 'adres tymczasowy', a.opis].filter(Boolean).join(' · ') || a.adres
           : a.komputer ? 'Tylko na komputerze — bez kodu' : (a.opis || 'Bez adresu'), etykiety: [] })) };
     const lista = [
       apl,
-      { kod: 'maszyny', nazwa: 'Maszyny i urządzenia', gdzie: 'Też: Administracja → Maszyny i urządzenia',
+      { kod: 'maszyny', nazwa: 'Maszyny i urządzenia', gdzie: 'Też: Ustawienia → Maszyny i urządzenia',
         elementy: proste('maszyny', p => [p.kod, wiele ? p.liniaNazwa : ''].filter(Boolean).join(' · ')) },
       { kod: 'punkty', nazwa: 'Punkty skanu w zadaniach i obchodach', gdzie: 'Naklejki maszyn, które trzeba zeskanować. Też: Zadania → Zapisane',
         elementy: punktySkanu(sl).map(p => ({ klucz: p.klucz, nazwa: p.zrodlo === 'ur' ? `Utrzymanie Ruchu: ${p.nazwa}` : p.nazwa,
           podpis: `${p.etykiety.map(e => e.kod).join(', ')}${p.aktywny ? '' : ' · wstrzymane'}`, etykiety: p.etykiety })) },
       { kod: 'linie', nazwa: 'Linie', gdzie: '', elementy: wiele ? proste('linie', p => p.kod) : [] },
       { kod: 'stanowiska', nazwa: 'Stanowiska', gdzie: '', elementy: proste('stanowiska', p => [p.kod, p.liniaNazwa].filter(Boolean).join(' · ')) },
-      { kod: 'identyfikatory', nazwa: 'Identyfikatory osób', gdzie: 'Logowanie skanem w GK Produkcja, GK Utrzymanie Ruchu i GK Kontrola Jakości. Też: Administracja → Pracownicy',
+      { kod: 'identyfikatory', nazwa: 'Identyfikatory osób', gdzie: 'Logowanie skanem w GK Produkcja, GK Utrzymanie Ruchu i GK Kontrola Jakości. Też: Ustawienia → Pracownicy',
         elementy: identyfikatory(pracownicy, kontrakt).map(p => ({ klucz: `pracownicy/${p.kod}`, nazwa: p.nazwa, podpis: p.kod, etykiety: [p] })) },
     ];
     return lista.filter(k => k.elementy.length || k.wczytuje || k.blad);

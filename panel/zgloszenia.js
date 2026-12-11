@@ -68,7 +68,7 @@
           ${miniatury([].concat(x.zdjecia_odbioru || []), `Odebrane: ${x.co || ''}`)}
         </div>
         <div class="numer slaby">${esc(W.dataKrotka(x.czas_odlozenia))} ${esc(W.godzina(x.czas_odlozenia))}${x.czas_odbioru ? `<br>odebrane ${esc(W.godzina(x.czas_odbioru))}` : ''}</div>
-        <div class="akcje">${czeka && kier ? '<button type="button" class="maly glowny" data-akcja="odbierz">Odebrałem</button>' : ''}</div>
+        <div class="akcje">${czeka && kier ? '<button type="button" class="maly glowny" data-akcja="odbierz">Odbierz</button>' : ''}</div>
       </article>`;
   }
 

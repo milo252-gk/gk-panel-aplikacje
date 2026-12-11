@@ -270,7 +270,7 @@ pre { white-space: pre-wrap; font-size: 13px; background: var(--tlo); padding: 8
 
 /* ---------------------------------------------------------------- okno i komunikat */
 
-.okno { border: 1px solid var(--ramka); border-radius: 12px; padding: 0; width: min(560px, calc(100vw - 24px)); max-height: calc(100vh - 24px);
+.okno { border: 1px solid var(--ramka); border-radius: 12px; padding: 0; width: min(560px, calc(100vw - 24px)); max-height: calc((100vh - 24px) / var(--gk-zoom, 1));
   background: var(--tlo-podniesione); color: var(--tekst); box-shadow: var(--cien-mocny); }
 .okno::backdrop { background: var(--zaslona); }
 .okno-tresc { display: flex; flex-direction: column; gap: 8px; padding: 16px; }

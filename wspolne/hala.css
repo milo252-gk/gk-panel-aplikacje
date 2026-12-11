@@ -260,7 +260,7 @@ body .hala-polaczenie:not(.ok) { opacity: 1; border: 0; border-radius: 0; }
    jak w STYL-GK §2 (runda 2: koniec #8A6A38, nie jaskrawy #C87C1C) — ten sam we wszystkich 8 aplikacjach GK.
    <main class="hala-logowanie"><div class="hala-karta-logowania"><img class="hala-logo" …><h1>…</h1><p class="pod">…</p><form>…</form></div></main> */
 .hala-logowanie {
-  min-height: 100vh; min-height: 100dvh; box-sizing: border-box; display: flex; align-items: center; justify-content: center;
+  min-height: 100vh; min-height: calc(100dvh / var(--gk-zoom, 1)); box-sizing: border-box; display: flex; align-items: center; justify-content: center;
   padding: 24px; background: linear-gradient(160deg, #3B3B3B, #4E4E4E 55%, #8A6A38);
 }
 .hala-karta-logowania {
@@ -392,8 +392,8 @@ body .hala-polaczenie:not(.ok) { opacity: 1; border: 0; border-radius: 0; }
   /* Ikona dolnego paska: liniowy SVG 24 px (gk-ikony.js), kolor z tekstu pozycji — zaznaczona robi się granatowa razem z napisem. */
   .hala-uklad > .hala-menu .ikona { display: flex; align-items: center; justify-content: center; font-size: 20px; line-height: 1; }
   .hala-uklad > .hala-menu .ikona svg { display: block; width: 24px; height: 24px; }
-  /* STYL-GK §8: najwyżej 4 ekrany + „Więcej”. Ekran z klasą `.w-wiecej` (KJ: Reklamacje, UR: Plan, Panel: Wskaźniki, Raporty,
-     Administracja) znika z paska na telefonie — jest w ekranie „Więcej”, a adres (#reklamacje, #plan, skrót, powiadomienie)
+  /* STYL-GK §8: najwyżej 4 ekrany + „Więcej” (od 2026-12-11 także Panel). Ekran z klasą `.w-wiecej` (np. KJ: Reklamacje, UR: Plan)
+     znika z paska na telefonie — jest w ekranie „Więcej”, a adres (#reklamacje, #plan, skrót, powiadomienie)
      działa jak dawniej. Selektor jest mocniejszy niż `.tylko-kierownik` (UR), bo ten wymusza display:flex. Na komputerze
      pozycja zostaje w menu bocznym. */
   .hala-uklad > .hala-menu > :is(a, button).w-wiecej { display: none !important; }
@@ -758,20 +758,14 @@ dialog.hala-dobre-konto .hala-okno-przyciski > button { min-height: 52px; font-s
 .hala-przyciski-formularza { display: flex; gap: 8px; align-items: stretch; }
 .hala-przyciski-formularza > button { flex: 1 1 0; min-width: 0; margin: 0; }
 .hala-przyciski-formularza > button:first-child:not(:last-child) { flex: 0 0 calc((100% - 10px) / 3); }
-/* „Moje konto” (konto.js → mojeKonto, STYL-GK §3): ten sam układ co okno konta Panelu i „Moje konto” GK Trasy. */
-dialog.hala-moje-konto { max-height: calc(100dvh - 24px); overflow: auto; }
+/* Okna wspólne z konto.js (Personalizacja, Powiadomienia, Kody QR aplikacji; klasa hala-moje-konto — jeden wygląd, STYL-GK §3).
+   Wysokości od ekranu dzielone przez --gk-zoom (wielkość tekstu, gk-motywy.css) — inaczej przy „Większy” okno wyższe niż ekran. */
+dialog.hala-moje-konto { max-height: calc((100dvh - 24px) / var(--gk-zoom, 1)); overflow: auto; }
 /* P-55 (2026-12-06): niski ekran komputera (1366×768) — ciaśniejsze odstępy, żeby „wersja” i „Wyloguj” były widać bez przewijania okna. */
 @media (min-width: 821px) and (max-height: 820px) {
   dialog.hala-okno.hala-moje-konto form { gap: 8px; padding: 12px 16px 12px; }
-  dialog.hala-okno.hala-moje-konto [data-dodatki] { gap: 8px; }
   dialog.hala-okno.hala-moje-konto fieldset { padding: 8px 12px 8px; gap: 4px; }
 }
-/* Części aplikacji (dodatki: linia, powiadomienia…) w tym samym rytmie co reszta okna; pusta część nie robi przerwy. */
-.hala-moje-konto [data-dodatki] { display: grid; gap: 12px; }
-.hala-moje-konto :is([data-dodatki], [data-pin]):empty { display: none; }
-/* D43: przycisk „Zmień hasło” (kontener [data-pin] — nazwa z czasów PIN-u; od 2026-11-26 sam przycisk hasła). */
-.hala-moje-konto [data-pin] { display: flex; flex-wrap: wrap; gap: 8px; }
-.hala-moje-konto [data-pin] > button { flex: 1 1 140px; }
 dialog.hala-okno fieldset { border: 1px solid var(--ramka); border-radius: 8px; padding: 8px 12px 8px; margin: 0; display: grid; gap: 8px; }
 dialog.hala-okno legend { padding: 0 4px; font-size: 13px; font-weight: 700; color: var(--tekst-slaby); }
 .hala-konto-kto { margin: 0; display: grid; gap: 2px; }
@@ -795,15 +789,14 @@ dialog.hala-okno legend { padding: 0 4px; font-size: 13px; font-weight: 700; col
 .hala-konto-push [data-push-stan] > button { flex: 1 1 100%; }   /* przegląd 2026-11-27: pełna szerokość jak „Sprawdź dźwięki” pod nim */
 .hala-push-ok { font-size: 14px; color: var(--zielony); font-weight: 600; }
 .hala-push-uwaga { font-size: 14px; color: var(--uwaga); font-weight: 400; }
-/* Stopka „wersja X” — pełna wersja techniczna w podpowiedzi (title) dla serwisu. */
-.hala-moje-konto [data-wersja] { cursor: help; }
-/* Przycisk „Moje konto” w nagłówku: ikona osoby (konto.js → IKONA_KONTA) w kolorze napisu paska — biała na graficie. */
+/* Przycisk „Personalizacja” w nagłówku (od 2026-12-11; do 10.12 „Konto” z ikoną osoby): ikona palety (gk-ikony.js) w kolorze napisu paska —
+   biała na graficie. Klasa została po przycisku konta (aplikacje i testy jej używają). */
 .hala-konto-przycisk { min-width: 44px; color: var(--na-marce); }
 .hala-konto-przycisk svg { display: block; flex: 0 0 auto; }
 /* Linia pod przyciskiem „Zaloguj” (STYL-GK §2): skąd się bierze konto. */
 .hala-karta-logowania .hala-konto-skad { margin: 14px 0 0; font-size: 12px; color: var(--tekst-slaby); }
 /* „Mój zespół” (zespol.js, D49): lista osób zespołu i okno osoby — ten sam rytm co „Moje konto”. */
-dialog.hala-zespol, dialog.hala-zespol-osoba-okno { max-height: calc(100dvh - 24px); overflow: auto; }
+dialog.hala-zespol, dialog.hala-zespol-osoba-okno { max-height: calc((100dvh - 24px) / var(--gk-zoom, 1)); overflow: auto; }
 .hala-zespol-lista { display: grid; gap: 8px; }
 .hala-zespol-osoba { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--ramka);
                      border-radius: 8px; }
@@ -876,7 +869,7 @@ button.hala-zlecenie-tytul:focus-visible { outline: 2px solid var(--akcent); out
 .hala-zgloszenie.ok { border-left-color: var(--zielony); }
 .hala-zgloszenie.alarm { border-left-color: var(--czerwony); }
 .hala-zgloszenie .hala-zlecenie-opis { flex-basis: 100%; margin: 0; }
-dialog.hala-dzialania { max-height: calc(100dvh - 24px); overflow: auto; }
+dialog.hala-dzialania { max-height: calc((100dvh - 24px) / var(--gk-zoom, 1)); overflow: auto; }
 dialog.hala-okno textarea, dialog.hala-okno select { font: inherit; font-size: 16px; font-weight: 400; color: var(--tekst); }
 .hala-historia { display: grid; gap: 8px; }
 .hala-historia-wiersz { border-left: 3px solid var(--ramka-mocna); padding: 2px 0 2px 8px; display: grid; gap: 2px; }
@@ -889,9 +882,7 @@ dialog.hala-okno textarea, dialog.hala-okno select { font: inherit; font-size: 1
 /* Gdy pierwsza jest inna czynność, „Zgłoś awarię” zostaje czerwone, ale bez pełnego tła — jeden przycisk główny na menu. */
 .hala-menu-maszyny button.czerwony-kontur { background: transparent; color: var(--czerwony); border-color: var(--czerwony); }
 .hala-menu-maszyny [data-zadania] { display: grid; gap: 4px; padding-left: 8px; }
-/* D57: „📱 Aplikacje na telefon” w Moje konto — kod QR każdej aplikacji osoby. */
-.hala-konto-aplikacje { width: 100%; min-height: var(--dotyk); font-weight: 700; }
-a.hala-konto-aplikacje { display: flex; align-items: center; justify-content: center; box-sizing: border-box; margin-top: 8px; text-decoration: none; }
+/* D57: „Kody QR aplikacji” — kod QR każdej aplikacji osoby (od przeglądu spójności 10.12 zwykła pozycja listy „Więcej”, HalaKonto.stopkaWiecej). */
 .hala-aplikacje-lista { display: grid; gap: 12px; }
 .hala-aplikacja { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 12px; align-items: center; margin: 0; padding: 8px;
   border: 1px solid var(--ramka); border-radius: var(--promien); background: var(--karta); }
@@ -904,6 +895,8 @@ a.hala-konto-aplikacje { display: flex; align-items: center; justify-content: ce
    dzwonek w nagłówku: zwykły dzwonek (`alerty`) = dźwięk wyłączony albo przeglądarka jeszcze czeka na pierwsze dotknięcie,
    dzwoniący (`dzwonek-dzwoni`) = dźwięk działa (naglowek.js, panel.js). */
 :root { --pasek-wys: 0px; }
+/* Skala wielkości tekstu (gk-motywy.css ustawia 1.125 / .9 przy data-tekst) — tu wartość zwykła, żeby token był zdefiniowany w hala.css. */
+:root { --gk-zoom: 1; }
 .hala-uklad > .naglowek { top: var(--pasek-wys); }
 /* Komputer: pasek „Brak połączenia” jest przyklejony u góry (z-index 50) — ma stałe 30 px, a nagłówek przykleja się pod nim. */
 @media (min-width: 821px) {
@@ -994,10 +987,10 @@ dialog.hala-zamkniecie .hala-zamkniecie-tytul { margin: 0; font-size: 16px; }
    Szukaj, Mój zespół, pytania) też wysuwają się z dołu — wcześniej stały na środku i wyglądały jak okna innej aplikacji.
    Szukaj zajmuje całą wysokość: pole stoi u góry ekranu (nad klawiaturą), wyniki przewijają się pod nim. */
 @media (max-width: 820px) {
-  dialog.okno, dialog.hala-okno { margin: auto 0 0; width: 100%; max-width: 100%; max-height: 94dvh; border-radius: 12px 12px 0 0;
+  dialog.okno, dialog.hala-okno { margin: auto 0 0; width: 100%; max-width: 100%; max-height: calc(94dvh / var(--gk-zoom, 1)); border-radius: 12px 12px 0 0;
     padding-bottom: env(safe-area-inset-bottom, 0px); }
   dialog.hala-okno { overflow: auto; }
-  dialog.hala-okno.okno-szukaj { height: 94dvh; }
+  dialog.hala-okno.okno-szukaj { height: calc(94dvh / var(--gk-zoom, 1)); }
   dialog.hala-okno.okno-szukaj form { height: 100%; box-sizing: border-box; grid-template-rows: auto auto minmax(0, 1fr) auto; }
   dialog.hala-okno.okno-szukaj .szukaj-wyniki { max-height: none; min-height: 0; margin-top: 0; }
 }
@@ -1229,11 +1222,11 @@ dialog.ma-x :is(h2, h3):first-of-type { padding-right: 44px; }
 @media (min-width: 821px) { .wyniki-porownanie, .wyniki-moje-zadania { max-width: 760px; } }
 /* MOJE-WYNIKI-KONIEC */
 
-/* KONTO-PERSONALIZACJA-START — „Konto i personalizacja”, okno dzwonka, żółty pasek „Czeka na wysłanie”, Instrukcja i wersja w menu,
-   personalizacja Panelu na komputerze (decyzje właściciela 2026-12-10). Jeden blok — konto.js, naglowek.js, motyw.js.
+/* KONTO-PERSONALIZACJA-START — „Personalizacja” w nagłówku, „Moje konto” i ekran Ustawień (od 2026-12-11), okno dzwonka, żółty pasek
+   „Czeka na wysłanie”, Instrukcja, Wyloguj i wersja w menu (decyzje właściciela 2026-12-10). Jeden blok — konto.js, naglowek.js, motyw.js.
    Barwy motywów firmowych są w gk-motywy.css (wspólne z Panelem SP); kontrast liczy test wspolne/testy/t_konto_wyglad.py. */
 
-/* --- nagłówek: podpisy pod ikonami („Powiadomienia”, „Konto”) i liczba nowych powiadomień na dzwonku */
+/* --- nagłówek: podpisy pod ikonami („Powiadomienia”, „Personalizacja”) i liczba nowych powiadomień na dzwonku */
 .hala-uklad > .naglowek .kto > button.nag-z-podpisem, .hala-uklad > .naglowek .kto > button.hala-konto-przycisk {
   position: relative; flex-direction: column; justify-content: center; gap: 0; padding: 2px 8px; line-height: 1.15; }
 .nag-ikona { display: inline-flex; }
@@ -1241,14 +1234,17 @@ dialog.ma-x :is(h2, h3):first-of-type { padding-right: 44px; }
 .naglowek .nag-podpis { font-size: 12px; font-weight: 600; white-space: nowrap; }
 .naglowek .nag-liczba { position: absolute; top: 1px; left: calc(50% + 4px); min-width: 18px; height: 18px; padding: 0 4px; box-sizing: border-box;
   border-radius: 9px; background: var(--czerwony); color: var(--na-barwie); font-size: 12px; font-weight: 800; line-height: 18px; text-align: center; }
-/* Telefon: podpisy „Powiadomienia” i „Konto” zostają (właściciel 2026-12-10: „nie chcę, żeby w aplikacjach coś było niejasne”) —
-   mniejsze pismo podpisu (11 px) i ciaśniejsze boki przycisków, żeby oba zmieściły się obok kontekstu zmiany bez ucinania. */
+/* Telefon: podpisy „Powiadomienia” i „Personalizacja” zostają (właściciel 2026-12-10: „nie chcę, żeby w aplikacjach coś było niejasne”) —
+   ciaśniejsze boki przycisków, żeby oba zmieściły się obok kontekstu zmiany bez ucinania. Pismo podpisu 12 px jak na komputerze
+   (przegląd spójności 10.12, decyzja właściciela: STYL-GK §1a — pisma poniżej 12 px nie ma; było 11 px). */
 @media (max-width: 600px) {
-  .naglowek .nag-podpis { font-size: 11px; letter-spacing: -.1px; }
+  .naglowek .nag-podpis { font-size: 12px; letter-spacing: -.1px; }
   .hala-uklad > .naglowek .kto { gap: 0; }
   .hala-uklad > .naglowek .kto > :is(button.hala-konto-przycisk, button.nag-z-podpisem) { padding: 2px 3px; }
   /* Gdy po lewej brakuje miejsca (320 px), nazwa zmiany z godzinami przechodzi do drugiej linii zamiast uciąć się albo rozepchnąć stronę. */
   .hala-uklad > .naglowek .zmiana { flex-shrink: 1; white-space: normal; text-overflow: clip; line-height: 1.15; }
+  /* Godziny („14:00–22:00”) schodzą do drugiej linii w całości — nie łamią się na myślniku (od podpisu „Personalizacja”, 11.12, także na 360–375 px). */
+  .hala-uklad > .naglowek .zmiana :is(span, .slaby) { white-space: nowrap; }
 }
 
 /* --- żółty pasek „Czeka na wysłanie” pod nagłówkiem (konto.js → pasekCzeka): widać go tylko, gdy coś czeka */
@@ -1292,8 +1288,45 @@ dialog.ma-x :is(h2, h3):first-of-type { padding-right: 44px; }
 .hala-okno-powiadomien .hala-ustawienie p { margin: 0; }
 .hala-okno-powiadomien .hala-ustawienie button { width: 100%; }
 
-/* --- okno konta: personalizacja (Panel na komputerze) — karty „Motywy firmowe”, tryb i wielkość tekstu. Barwy motywów, karty
-   i wielkość tekstu: gk-motywy.css (jedno źródło z Panelem SP). */
-dialog.hala-okno.hala-konto-personalizacja { width: min(560px, calc(100vw - 24px)); }
+/* --- okno „Personalizacja” (każda aplikacja hali, telefon i komputer) — karty „Motywy firmowe”, tryb i wielkość tekstu. Barwy motywów,
+   karty i wielkość tekstu: gk-motywy.css (jedno źródło z Panelem SP). */
+/* Szerokość tylko na komputerze — na telefonie okno od dołu na całą szerokość, jak każde okno (reguła telefonu wyżej; ta, o wyższej
+   specyficzności, przykrywała ją i zostawiała pas po prawej). */
+@media (min-width: 821px) { dialog.hala-okno.hala-okno-personalizacji { width: min(560px, calc(100vw - 24px)); } }
+.hala-konto-wyglad { display: grid; gap: 8px; }
 .hala-wyglad-podpis { margin: 4px 0 0; font-size: 13px; font-weight: 700; color: var(--tekst-slaby); }
+
+/* --- Ustawienia → „Moje konto” (konto.js → sekcjaKonta) i ekran „Ustawienia” GK Produkcja, UR i KJ (ekranUstawien): grupy z nagłówkiem.
+   STANDARD rodziny GK (11.12, STYL-GK §3): karta — kto (imię i nazwisko, rola, aplikacja); dodatki aplikacji pełnej szerokości z obrysem
+   i ikoną, jeden pod drugim; na dole [Zmień hasło | Wyloguj] równo obok siebie (≤ 340 px jeden pod drugim). Karta na komputerze najwyżej
+   560 px, na telefonie na całą szerokość. */
+.hala-sekcja-konta { display: grid; gap: 12px; max-width: 560px; box-sizing: border-box; padding: 12px 16px; border: 1px solid var(--ramka);
+  border-radius: 12px; background: var(--karta); }
+.hala-konto-dodatki { display: grid; gap: 8px; }
+.hala-konto-dodatek { display: flex; align-items: center; justify-content: flex-start; gap: 10px; width: 100%; min-height: var(--dotyk); margin: 0;
+  padding: 0 14px; box-sizing: border-box; text-align: left; font-weight: 600; background: var(--karta); border: 1px solid var(--ramka-mocna); color: var(--tekst); }
+.hala-konto-dodatek .ik { display: inline-flex; margin: 0; }
+.hala-konto-dodatek-napis { flex: 1 1 auto; min-width: 0; }
+.hala-konto-plakietka { min-width: 22px; padding: 0 7px; border-radius: 999px; box-sizing: border-box; font-size: 12px; line-height: 22px; text-align: center;
+  font-weight: 800; background: var(--czerwony); color: var(--na-barwie); }
+.hala-konto-plakietka:empty { display: none; }
+.hala-konto-dodatek[hidden] { display: none; }
+/* Pusta grupa dodatków nie dokłada odstępu w siatce karty (osobne reguły: przeglądarka bez :has() pomija tylko je). */
+.hala-konto-dodatki:not(:has(> :not([hidden]))) { display: none; }
+@media (max-width: 820px) {
+  .hala-konto-dodatek.tylko-komputer { display: none; }
+  .hala-konto-dodatki:not(:has(> :not([hidden], .tylko-komputer))) { display: none; }
+}
+.hala-konto-akcje { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.hala-konto-akcje > button { min-width: 0; min-height: var(--dotyk); margin: 0; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.hala-konto-akcje > button .ik { display: inline-flex; margin: 0; }
+@media (max-width: 340px) { .hala-konto-akcje { grid-template-columns: 1fr; } }
+.hala-konto-czeka { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 8px 12px; border-radius: 8px;
+  background: var(--zolty-tlo); color: var(--tekst); font-size: 14px; }
+.hala-konto-czeka[hidden] { display: none; }
+.hala-konto-czeka > .ik { margin: 0; color: var(--tekst); }
+.hala-konto-czeka button.maly { min-height: var(--dotyk); padding: 2px 12px; background: var(--karta); }
+.hala-ustawienia-grupa { margin: 0 0 20px; }
+.hala-ustawienia-grupa > h2 { margin: 0 0 8px; font-size: 13px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; color: var(--tekst-slaby); }
+.hala-ustawienia-grupa > nav { margin: 0; }
 /* KONTO-PERSONALIZACJA-KONIEC */

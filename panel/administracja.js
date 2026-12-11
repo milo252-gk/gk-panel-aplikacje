@@ -11,17 +11,18 @@
      🖨 przy osobie i „🖨 Identyfikatory” — kody HALA:P do logowania skanem w Liderze, UR i KJ (właściciel 2026-10-20).
    - Maszyny (bez linii i stanowisk — 2026-10-12): słownik przez zdarzenia slownik.zapisany / slownik.usuniety.
      „🖨 Drukuj etykiety” drukuje naklejki QR (dawny chip „Etykiety QR” — te same opcje i ten sam druk).
-   Nazwy chipów od 2026-11-10 (właściciel: jedna nazwa „Ustawienia” w całej rodzinie); kody części w kodzie bez zmian:
+   Od 2026-12-10 cały ekran nazywa się „Ustawienia” (dawna Administracja; kod widoku 'administracja', id menu-administracja bez zmian),
+   części w grupach Moje konto (kod 'konto') · Ludzie · Zakład · Serwer; kody części w kodzie bez zmian:
    - „Progi alarmów” (kod 'ustawienia'): progi alarmów i sieć zakładu (hub sprawdza zakresy przy zapisie). Godziny zmian od P21
      (audyt 10.12) — w „Plan zmian” (dodajGodzinyZmian).
    - „Plan zmian” (kod 'plan', D95; Menedżer i Kierownik zakładu): siatka dzień × zmiana, własne godziny zmiany w dniu, dni inne niż
      zwykle (daty), podgląd „co się zmieni” w zleceniach stałych. Zapis: słownik plan_zmian.
-   - „Ustawienia” (kod 'serwis', dawny Serwis) — dwie zwijane części, nad nimi niezwinięty alarm „Sieć zakładu”, pod nimi formularze
+   - „Serwer” (kod 'serwis', dawny Serwis, do 2026-12-10 „Ustawienia”) — dwie zwijane części, nad nimi niezwinięty alarm „Sieć zakładu”, pod nimi formularze
      „Tunel i GitHub” oraz „Kopie poza komputerem” (etap 2: folder, przechowywanie zdjęć, „Zrób kopię teraz” — GET/POST
      /api/v1/admin/kopie), przeniesione z dawnych Ustawień, bo to ustawienia techniczne:
      · Dostęp z telefonów (D33): stan tunelu, adresy aplikacji na GitHub Pages z kodami QR (🖨 przy każdej i „Drukuj
        wszystkie”), „Wyślij aplikacje na
-       GitHub”, wersja na Pages, logowanie z internetu (D35). Ustawienia tunelu i tokenów — Ustawienia → „Tunel i GitHub”
+       GitHub”, wersja na Pages, logowanie z internetu (D35). Ustawienia tunelu i tokenów — Serwer → „Tunel i GitHub”
        (tokeny nigdy nie wracają z huba).
      · Połączenia GK (D32): klucze programów GK Trasy i GK Flota, które biorą konta z huba (wspolne/GK-KONTA.md §3).
        Jedno konto osoby we wszystkich aplikacjach GK — role transportu w oknie osoby, w osobnych grupach.
@@ -36,7 +37,7 @@
   const P = window.Panel;
   const { hala, W, $, esc } = P;
 
-  let czesc = 'pracownicy';
+  let czesc = 'konto';
   let lista = null, twojAdres = '', wczytuje = false, bladListy = '', bladListyCzas = 0;
   // D49: zakres zarządzającego z huba (GET /admin/pracownicy → zakres): role do nadania, linie (mistrz), czy usuwa.
   let zakres = null;
@@ -69,13 +70,16 @@
   /* Alarmy huba (etap 2): czerwona wstęga nad wszystkimi częściami Administracji — kopia poza komputerem, adres huba na
      Pages, token GitHub, miejsce na dysku. Komputer w biurze stoi bez opieki; to, co psuje się po cichu, ma krzyczeć.
      Odświeżane co minutę, gdy Administracja jest otwarta (hub wysyła też push, najwyżej raz na 6 h). */
-  let alarmy = [], alarmyCzas = 0, wczytujeAlarmy = false;
-  async function wczytajAlarmy() {
-    if (wczytujeAlarmy) return;
-    wczytujeAlarmy = true; alarmyCzas = Date.now();
-    try { alarmy = W.alarmyAdmina((await hala.admin('GET', '/api/v1/admin/alarmy')).alarmy); }
-    catch (e) { /* bez sieci zostaje ostatnia wstęga — pasek połączenia i tak mówi, że huba nie ma */ }
-    finally { wczytujeAlarmy = false; rysujAlarmy(); }
+  let alarmy = [], alarmyCzas = 0, wczytujeAlarmy = null;
+  function wczytajAlarmy() {
+    if (wczytujeAlarmy) return wczytujeAlarmy;        // trwające odczytanie — ten sam wynik (pokazAlarm czeka na niego)
+    alarmyCzas = Date.now();
+    wczytujeAlarmy = (async () => {
+      try { alarmy = W.alarmyAdmina((await hala.admin('GET', '/api/v1/admin/alarmy')).alarmy); }
+      catch (e) { /* bez sieci zostaje ostatnia wstęga — pasek połączenia i tak mówi, że huba nie ma */ }
+      finally { wczytujeAlarmy = null; rysujAlarmy(); }
+    })();
+    return wczytujeAlarmy;
   }
   function rysujAlarmy() {
     const el = $('admin-alarmy');
@@ -85,8 +89,9 @@
     // P-48 (2026-12-06): tekst w osobnym elemencie — „Pokaż” stoi przy prawej krawędzi banera (telefon: pod tekstem), nie w środku zdania.
     // D1 (decyzja właściciela 8.12): „Tytuł — treść” jak w GK Trasy i GK Flota (treść kopii zaczyna się małą literą); „Pokaż” nie stoi
     // w części, do której prowadzi (w Ustawieniach odsyłał do samego siebie).
-    const tresc = alarmy.map(a => `<p><span class="alarm-tekst"><b>${esc(a.tytul)}</b>${a.opis ? ` — ${esc(a.opis)}` : ''}</span>${a.gdzie && a.gdzie.czesc !== czesc
+    const trescAlarmow = alarmy.map(a => `<p><span class="alarm-tekst"><b>${esc(a.tytul)}</b>${a.opis ? ` — ${esc(a.opis)}` : ''}</span>${a.gdzie && a.gdzie.czesc !== czesc
       ? ` <button type="button" class="maly" data-alarm-czesc="${esc(a.gdzie.czesc)}" data-alarm-sekcja="${esc(a.gdzie.sekcja)}">Pokaż</button>` : ''}</p>`).join('');
+    const tresc = P.sciezka(trescAlarmow);   // ścieżki z serwera na telefonie przez „Więcej”
     if (el.dataset.tresc === tresc) return;
     el.dataset.tresc = tresc;
     el.innerHTML = tresc;
@@ -126,8 +131,8 @@
     const admin = jestAdmin();
     const dostepne = W.czesciAdministracji(P.dostepAdministracji());
     czesc = W.czescAdministracji(czesc, dostepne);
-    // Same drzwi (Prezes) — chipy powtarzałyby przyciski w treści, więc ich nie ma.
-    $('admin-chipy').hidden = dostepne.length < 2 || dostepne.every(c => W.DRZWI_TELEFONU.includes(c));
+    // Sama jedna część (Prezes, konto bez innych praw: Moje konto) — bez chipów, od razu treść.
+    $('admin-chipy').hidden = dostepne.length < 2;
     rysujZespol(admin || czesc !== 'pracownicy');
     for (const b of document.querySelectorAll('#admin-chipy .chip')) {   // tylko chipy części — chipy działów w Pracownikach mają swoje
       b.hidden = !dostepne.includes(b.dataset.czesc);
@@ -135,14 +140,15 @@
       // Telefon: chipy w jednym przewijanym rzędzie (panel.css) — wybrany ma być widać, nie schowany za krawędzią.
       if (b.dataset.czesc === czesc && b.scrollIntoView) { try { b.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e) { /* stara przeglądarka */ } }
     }
-    // Czytelność 2 (pkt 13): grupa bez widocznych chipów znika razem z nagłówkiem (kierownik zakładu nie ma „Serwer”).
+    // Czytelność 2 (pkt 13): grupa bez widocznych chipów znika razem z nagłówkiem (kierownik zakładu nie ma „Serwera”).
     for (const g of document.querySelectorAll('#admin-chipy .admin-grupa')) g.hidden = ![...g.querySelectorAll('.chip')].some(b => !b.hidden);
-    rysujWybor(dostepne);
+    rysujWybor();
     if (!admin) { alarmy = []; rysujAlarmy(); }
     else if (Date.now() - alarmyCzas > 60000) wczytajAlarmy(); else rysujAlarmy();
     const el = $('admin-tresc');
     // D60: checklisty lidera przeniesione do Zlecenia → Zapisane (checklisty.js rysuje je tam).
-    if (czesc === 'pracownicy') rysujPracownikow(el);
+    if (czesc === 'konto') rysujKonto(el);
+    else if (czesc === 'pracownicy') rysujPracownikow(el);
     else if (czesc === 'urlopy') { if (P.widoki.urlopy) P.widoki.urlopy.rysuj(el); }
     else if (czesc === 'maszyny') rysujMaszyny(el);
     else if (czesc === 'logowania') rysujLogowania(el);
@@ -150,44 +156,45 @@
     else if (czesc === 'serwis') rysujSerwis(el);
     else if (czesc === 'plan') rysujPlan(el);
     else if (czesc === 'role') { if (P.widoki.role) P.widoki.role.rysuj(el); }   // K-P12: zwykła część, nie okno
-    else if (W.DRZWI_TELEFONU.includes(czesc)) rysujDrzwi(el, dostepne);
     else rysujUstawienia(el);
   }
 
-  /* K-P11 (wybór właściciela 2026-12-07): Administracja na telefonie zaczyna się listą dużych przycisków jeden pod drugim (jak „Więcej”
-     u Prezesa) zamiast dziesięciu chipów w jednym przewijanym rzędzie; po wyborze otwiera się część z przyciskiem powrotu do listy.
-     Lista powstaje z tych samych chipów (kody, ikony, nazwy — jedno źródło), a co pokazać, rozstrzyga CSS (≤ 820 px, klasy `z-lista`
-     i `na-liscie`) — na komputerze chipy zostają jak były. Bez listy: sam zestaw „Urlopy” (lider UR, kierownik KJ — jedna, dwie pozycje)
-     i same drzwi Prezesa (jego lista jest już treścią). */
+  /* K-P11 (wybór właściciela 2026-12-07): Ustawienia na telefonie zaczynają się listą dużych przycisków jeden pod drugim zamiast rzędu
+     chipów; po wyborze otwiera się część z przyciskiem powrotu do listy („‹ Ustawienia”). Lista powstaje z tych samych chipów (kody, ikony,
+     nazwy, grupy — jedno źródło), a co pokazać, rozstrzyga CSS (≤ 820 px, klasy `z-lista` i `na-liscie`) — na komputerze zostają chipy.
+     Grupa z nagłówkiem (Ludzie, Zakład) dostaje mały tytuł; grupa jednej części o tej samej nazwie (Moje konto, Serwer) — sam przycisk,
+     odsunięty od poprzedniej grupy. Bez listy: jedna część (Prezes — samo Moje konto). */
   let naLiscie = true;
-  function rysujWybor(dostepne) {
+  function rysujWybor() {
     const widok = $('administracja'), wybor = $('admin-wybor');
-    const zLista = !$('admin-chipy').hidden && W.nazwaAdministracji(dostepne) === 'Administracja';
+    const zLista = !$('admin-chipy').hidden;
     widok.classList.toggle('z-lista', zLista);
     widok.classList.toggle('na-liscie', zLista && naLiscie);
-    // Czytelność 2 (pkt 13): nagłówki grup (Ludzie, Zakład, Serwer, Raporty) tylko przy pełnej Administracji — przy samych Urlopach
-    // (lider UR, kierownik KJ) jedno słowo „Ludzie” nad jednym chipem nic nie porządkuje.
-    widok.classList.toggle('z-grupami', zLista);
+    // Nagłówki grup tylko wtedy, gdy grup jest więcej niż jedna z nagłówkiem (lider UR: Moje konto + Urlopy — słowo „Ludzie” nic nie porządkuje).
+    const zNaglowkiem = [...document.querySelectorAll('#admin-chipy .admin-grupa')].filter(g => !g.hidden && g.querySelector('.admin-grupa-nazwa'));
+    widok.classList.toggle('z-grupami', zLista && zNaglowkiem.length > 1);
     const chipy = [...document.querySelectorAll('#admin-chipy .chip')].filter(b => !b.hidden);
-    const nazwa = b => (NAZWY_DRZWI[b.dataset.czesc] || [])[1] || b.textContent.trim();
+    const nazwa = b => b.textContent.trim();
     const wybrany = chipy.find(b => b.dataset.czesc === czesc);
     $('admin-nazwa-czesci').textContent = wybrany ? nazwa(wybrany) : '';
-    const odcisk = zLista ? chipy.map(b => b.dataset.czesc).join() : '';
+    const odcisk = zLista ? chipy.map(b => b.dataset.czesc).join() + (widok.classList.contains('z-grupami') ? '+g' : '') : '';
     if (wybor.dataset.odcisk === odcisk) return;
     wybor.dataset.odcisk = odcisk;
-    // Lista na telefonie w tych samych grupach co chipy: mały nagłówek grupy, pod nim jej części (kolejność i grupy z index.html).
-    const przycisk = b => `<button type="button" class="admin-drzwi-przycisk" data-czesc="${esc(b.dataset.czesc)}">${
+    const przycisk = (b, klasa) => `<button type="button" class="admin-drzwi-przycisk${klasa}" data-czesc="${esc(b.dataset.czesc)}">${
       P.ik((b.querySelector('[data-ikona]') || { dataset: {} }).dataset.ikona || 'ustawienia')}${esc(nazwa(b))}</button>`;
-    wybor.innerHTML = zLista ? [...document.querySelectorAll('#admin-chipy .admin-grupa')].map(g => {
+    wybor.innerHTML = zLista ? [...document.querySelectorAll('#admin-chipy .admin-grupa')].map((g, i) => {
       const w = chipy.filter(b => g.contains(b));
-      return w.length ? `<h3 class="admin-grupa-nazwa">${esc((g.querySelector('.admin-grupa-nazwa') || {}).textContent || '')}</h3>${w.map(przycisk).join('')}` : '';
+      const zGrupami = widok.classList.contains('z-grupami');
+      const tytul = zGrupami && (g.querySelector('.admin-grupa-nazwa') || {}).textContent;
+      if (!w.length) return '';
+      return tytul ? `<h3 class="admin-grupa-nazwa">${esc(tytul)}</h3>${w.map(b => przycisk(b, '')).join('')}`
+        : w.map(b => przycisk(b, i && zGrupami ? ' osobno' : '')).join('');
     }).join('') : '';
   }
   const naGore = () => { try { window.scrollTo(0, 0); $('administracja').querySelector('section').scrollTop = 0; } catch (e) { /* stara przeglądarka */ } };
   $('admin-wybor').addEventListener('click', ev => {
     const b = ev.target.closest('[data-czesc]');
     if (!b) return;
-    if (DRZWI[b.dataset.czesc]) { DRZWI[b.dataset.czesc](); return; }   // Wskaźniki, Wyniki, Raporty, RCP — osobne ekrany; lista zostaje listą
     przejdz(b.dataset.czesc); naGore();
     $('admin-wstecz').focus({ preventScroll: true });
   });
@@ -198,18 +205,20 @@
     const b = $('admin-wybor').querySelector(`[data-czesc="${skad}"]`);
     if (b) b.focus({ preventScroll: true });
   });
-  // Dolny pasek „Administracja” zawsze prowadzi do listy (także z otwartej części — jak „do początku”).
+  // Pozycja „Ustawienia” (menu, lista „Więcej”) zawsze prowadzi do listy części (także z otwartej części — jak „do początku”).
   $('menu-administracja').addEventListener('click', () => { naLiscie = true; if (!$('administracja').hidden) rysuj(); });
 
-  /* 1.44.0: Prezes ma tu same drzwi (Wskaźniki, Wyniki, Raporty, RCP) — chipy u góry otwierają ekrany, a treść to te same przyciski
-     w kolumnie (większe pola dotyku na telefonie). Nic nie jest wczytywane z /api/v1/admin (Prezes tam nie ma dostępu). */
-  const NAZWY_DRZWI = { wyniki: ['wskazniki', 'Wyniki'], raporty: ['raporty', 'Raporty'], rcp: ['zegar', 'RCP — godziny pracy'] };
-  function rysujDrzwi(el, dostepne) {
-    const kody = dostepne.filter(c => NAZWY_DRZWI[c]);
-    const odcisk = kody.join();
-    if (el.dataset.odcisk === 'drzwi:' + odcisk) return;
-    el.dataset.odcisk = 'drzwi:' + odcisk;
-    el.innerHTML = `<div class="admin-drzwi">${kody.map(c => `<button type="button" class="admin-drzwi-przycisk" data-drzwi="${c}">${P.ik(NAZWY_DRZWI[c][0])}${esc(NAZWY_DRZWI[c][1])}</button>`).join('')}</div>`;
+  /* Moje konto (właściciel 2026-12-10; standard rodziny 11.12, STYL-GK §3): wspólna karta HalaKonto.sekcjaKonta (konto.js — ta sama
+     w GK Produkcja, UR i KJ): kto, dodatki („Kody QR aplikacji” — tylko komputer, telefon ma je na dole „Więcej”; „Nie wysłane”, gdy hub coś
+     odrzucił), Zmień hasło obok Wyloguj. Karta w osobnym dziecku #admin-tresc: sekcjaKonta zostawia swoją klasę na elemencie, a #admin-tresc
+     dzielą wszystkie części Ustawień. */
+  function rysujKonto(el) {
+    if (el.dataset.odcisk === 'konto') return;
+    el.dataset.odcisk = 'konto';
+    el.innerHTML = '<div data-moje-konto></div>';
+    HalaKonto.sekcjaKonta(el.firstElementChild, hala, { aplikacja: 'panel', komunikat: P.komunikat, wyloguj: P.wyloguj, odrzucone: P.pokazOdrzucone,
+      dodatki: [{ tekst: 'Kody QR aplikacji', ikona: 'telefon', kod: 'kody-aplikacji', tylkoKomputer: true,
+                  akcja: () => HalaKonto.aplikacjeNaTelefon(hala, { aplikacja: 'panel', komunikat: P.komunikat }) }] });
   }
 
   // ------------------------------------------------------------ logowania i kody QR (STYL-GK §8)
@@ -355,7 +364,7 @@
           ${uprawnienia(lista.find(x => x.id === p.id)).resetKonta ? '<button type="button" class="maly" data-akcja="resetuj-konto" title="Hasło startowe haslo123 — osoba ustawi nowe przy logowaniu">Resetuj hasło</button>' : ''}
           <button type="button" class="maly" data-akcja="edytuj">Zmień</button>
         </div>
-      </article>`).join('') || '<p class="pusto">Nikogo nie znalazłem.</p>';
+      </article>`).join('') || '<p class="pusto">Nikogo nie znaleziono.</p>';
   }
 
   const fp = $('formularz-osoby');
@@ -541,7 +550,7 @@
     const ja = hala.pracownik && edytowany && edytowany.id === hala.pracownik.id;
     if (ja && edytowany.role.includes('admin') && (!w.dane.role.includes('admin') || w.dane.aktywny === false)
         && !(await P.potwierdz(w.dane.aktywny === false ? 'Wyłączyć własne konto?' : 'Odebrać sobie funkcję Menedżer?',
-          'Po zapisie stracisz dostęp do Administracji (konta, hasła, tunel). Wróci tylko, gdy nada go inny Menedżer.',
+          'Po zapisie stracisz dostęp do części Ustawień tylko dla Menedżera (konta, hasła, serwer). Wróci tylko, gdy nada go inny Menedżer.',
           w.dane.aktywny === false ? 'Wyłącz' : 'Odbierz'))) return;
     // Etap 3: osoba zleca zlecenia stałe — po wyłączeniu (albo bez roli kierownika) hub przestanie je zlecać.
     const ostrz = W.ostrzezenieAutora(hala.slowniki, edytowany, w.dane, ((hala.kontrakt.zdarzenia['zlecenie.utworzone'] || {}).role) || []);
@@ -681,7 +690,7 @@
     const u = (hala.slowniki && hala.slowniki.ustawienia) || {};
     const wart = (k, d) => ((u[k] || {}).wartosc !== undefined ? u[k].wartosc : d);
     // „Sieć zakładu” (adresy IP) jest rzadko ruszana i techniczna, więc stoi po progach — na wierzchu są liczby, które kierownik rozumie.
-    el.innerHTML = `
+    el.innerHTML = P.sciezka(`
       <form id="formularz-ustawien" class="admin-ustawienia" novalidate>
         <h3>Alarmy i sieć zakładu</h3>
         ${USTAWIENIA.map(([k, opis, d]) => `<label>${esc(opis)}<input name="${k}" type="number" min="${W.ZAKRESY_USTAWIEN[k][0]}" max="${W.ZAKRESY_USTAWIEN[k][1]}" value="${esc(wart(k, d))}">
@@ -691,10 +700,10 @@
           <span class="slaby">Złe hasła z tej sieci nie blokują kont z internetu.</span></label>
         <details class="wiecej-opcji jak-dziala"><summary>Jak to działa</summary>
           <p class="slaby">${twojAdres ? `Ten komputer łączy się z adresu <b>${esc(twojAdres)}</b> — jeśli jesteś w zakładzie, to jest adres zakładu. ` : ''}Sieci lokalne
-            (192.168…, 10…) liczą się zawsze. Najprościej: Ustawienia → „Wpisz mój adres”.</p></details>
+            (192.168…, 10…) liczą się zawsze. Najprościej: Ustawienia → Serwer → „Wpisz mój adres”.</p></details>
         <p class="blad" role="alert" hidden></p>
         <div class="przyciski"><button class="glowny" type="submit">Zapisz progi</button></div>
-      </form>`;
+      </form>`);
     if (lista === null) wczytajPracownikow();      // twoj_adres przychodzi z listą pracowników
     $('formularz-ustawien').addEventListener('submit', async ev => {
       ev.preventDefault();
@@ -934,9 +943,9 @@
 
   // ------------------------------------------------------------ ustawienia techniczne: kopie i tunel (2026-11-10)
 
-  /* Dwa formularze, które były w „Ustawieniach” (progi i godziny) obok rzeczy dla kierownika, a są techniczne: kopie poza
-     komputerem i „Tunel i GitHub”. Stoją teraz w części „Ustawienia” (kod 'serwis', dawny Serwis) pod stanem dostępu z
-     telefonów, do którego należą — i tak prowadzą tam ścieżki z serwera („Administracja → Ustawienia → Tunel i GitHub”). */
+  /* Dwa formularze, które były przy progach i godzinach obok rzeczy dla kierownika, a są techniczne: kopie poza
+     komputerem i „Tunel i GitHub”. Stoją w części „Serwer” (kod 'serwis', dawny Serwis) pod stanem dostępu z
+     telefonów, do którego należą — i tak prowadzą tam ścieżki z serwera („Ustawienia → Serwer → Tunel i GitHub”). */
   const FORMULARZE_KOPII_I_TUNELU = `
       <form id="formularz-kopii" class="admin-ustawienia" autocomplete="off">
         <h3>Kopie poza komputerem <span id="kopie-znacznik"></span></h3>
@@ -1005,7 +1014,7 @@
         wypelnijDostep(true);
         const b2 = $('formularz-dostepu').querySelector('.blad');
         b2.hidden = false; b2.className = 'ok';
-        b2.textContent = 'Zapisane. Stan tunelu: Administracja → Ustawienia → Dostęp z telefonów.';
+        b2.textContent = P.sciezka('Zapisane. Stan tunelu: Ustawienia → Serwer → Dostęp z telefonów.');
       } catch (e) { blad.hidden = false; blad.className = 'blad'; blad.textContent = P.komunikatBledu(e); }
     });
   }
@@ -1209,11 +1218,11 @@
     const link = a => (a ? `<a href="${esc(a)}" target="_blank" rel="noopener">${esc(a)}</a>` : '');
     /* Czytelność 2 (właściciel 2026-12-09, pkt 10 + 11): jedno zdanie + zwinięte „Jak to działa”; ta sama nazwa we wszystkich programach —
        „Dostęp z telefonów” z pozycjami „Tunel” i „Stały adres (GitHub Pages)”. Stan (znaczniki, opisy z W.dostepZTelefonow) bez zmian. */
-    el.innerHTML = `
+    el.innerHTML = P.sciezka(`
       <p class="slaby opis-widoku">Telefony otwierają aplikacje ze stałego adresu (GitHub Pages), a dane idą tunelem do serwera w biurze.</p>
       <details class="wiecej-opcji jak-dziala"><summary>Jak to działa</summary>
         <p class="slaby">Na stałym adresie leży sam wygląd aplikacji, bez danych firmy: cztery aplikacje hali, Panel Zarządczy SP, GK Flota, GK Szkolenia
-          i GK Wycena. Kod QR pokaż albo wydrukuj — telefon zeskanuje go aparatem i doda aplikację do ekranu. Ustawienia tunelu i tokenu: Ustawienia → Tunel i GitHub.</p></details>
+          i GK Wycena. Kod QR pokaż albo wydrukuj — telefon zeskanuje go aparatem i doda aplikację do ekranu. Ustawienia tunelu i tokenu: Ustawienia → Serwer → Tunel i GitHub.</p></details>
       <section class="admin-linia">
         <h3><span>Tunel <span class="znacznik ${s.tunel.kolor}">${esc(s.tunel.stan)}</span></span>
           <button type="button" class="maly" data-akcja="odswiez-dostep">Odśwież</button></h3>
@@ -1227,7 +1236,7 @@
         <p class="slaby">${esc(s.wersja.opis)}${s.wersja.ostatnio ? ` ${esc(s.wersja.ostatnio)}.` : ''}</p>
         ${s.wyslij.powod && !wysyla ? `<p class="slaby">${esc(s.wyslij.powod)}</p>` : ''}
         ${s.adres.opis && (dostepStan.ustawienia || {}).github_token_ustawiony ? `<p class="${s.adres.kolor === 'alarm' ? 'tekst-alarm' : 'slaby'}">${esc(s.adres.opis)}</p>` : ''}
-        ${s.strona ? `<p class="dostep-adres">Strona: ${link(s.strona)}</p>` : '<p class="tekst-alarm">Wpisz repozytorium GitHub w Ustawienia → Tunel i GitHub.</p>'}
+        ${s.strona ? `<p class="dostep-adres">Strona: ${link(s.strona)}</p>` : '<p class="tekst-alarm">Wpisz repozytorium GitHub w Ustawieniach → Serwer → Tunel i GitHub.</p>'}
         <div class="dostep-aplikacje">${s.aplikacje.filter(a => a.adres).map(a => `
           <figure class="dostep-qr">
             <div class="dostep-kod" data-qr="${esc(a.adres)}" role="img" aria-label="Kod QR: ${esc(a.nazwa)}"></div>
@@ -1265,7 +1274,7 @@
           <span class="${p.kolor === 'alarm' ? 'tekst-alarm' : 'slaby'}">${esc(p.opis)}</span>
           ${p.adres ? `<span class="dostep-adres">Dla telefonów: ${link(p.adres)}</span>` : ''}
           ${p.adres_danych ? `<span class="slaby">Adres danych programu: ${esc(p.adres_danych)}</span>` : ''}</span></div>`).join('')}
-      </section>`;
+      </section>`);
     rysujKodyQR(el);
   }
 
@@ -1454,18 +1463,8 @@
 
   // ------------------------------------------------------------ zdarzenia
 
-  /* Chipy-drzwi (właściciel 2026-11-17, Panel bez „☰ Więcej”): nie mają własnej treści w Administracji, tylko otwierają to, co dawniej
-     było w „Więcej” — Wskaźniki, Wyniki, Raporty i RCP (zakładki menu; na telefonie schowane, klik programowy działa). Zaznaczona zostaje
-     poprzednia część. K-P12 (2026-12-07): „Role i uprawnienia” to już zwykła część (role.js rysuje ją w #admin-tresc), nie okno. */
-  const DRZWI = {
-    // Właściciel 2026-12-10: Wskaźniki są w sekcji „Wyniki” — stary kod drzwi prowadzi tam (część Zakład).
-    wskazniki: () => { const z = document.querySelector('.zakladki [data-widok="wyniki"]'); if (z) z.click(); },
-    wyniki: () => { const z = document.querySelector('.zakladki [data-widok="wyniki"]'); if (z) z.click(); },
-    raporty: () => { const z = document.querySelector('.zakladki [data-widok="raporty"]'); if (z) z.click(); },
-    rcp: () => { const z = document.querySelector('.zakladki [data-widok="rcp"]'); if (z) z.click(); },
-  };
-  for (const b of document.querySelectorAll('#admin-chipy .chip')) b.addEventListener('click', () => (DRZWI[b.dataset.czesc] || (() => przejdz(b.dataset.czesc)))());
-  $('admin-tresc').addEventListener('click', ev => { const d = ev.target.closest('[data-drzwi]'); if (d && DRZWI[d.dataset.drzwi]) DRZWI[d.dataset.drzwi](); });
+  // Chipy części (Statystyki i RCP od 2026-12-10 nie są już „drzwiami” w Ustawieniach — są w menu i w „Więcej”).
+  for (const b of document.querySelectorAll('#admin-chipy .chip')) b.addEventListener('click', () => przejdz(b.dataset.czesc));
   // Rozwinięcie części Serwisu (także przez „Pokaż” przy alarmie) — zapamiętane na kolejne wejścia i przerysowania.
   $('admin-tresc').addEventListener('toggle', ev => {
     if (ev.target.matches && ev.target.matches('details.serwis-czesc')) serwisOtwarte[ev.target.dataset.sekcja] = ev.target.open;
@@ -1533,7 +1532,7 @@
       if (akcja === 'kopiuj-klucz') {
         const pole = b.parentElement.querySelector('input');
         try { await navigator.clipboard.writeText(pole.value); P.komunikat('Skopiowano klucz', 'ok'); }
-        catch (e) { pole.select(); P.komunikat('Zaznaczyłem klucz — skopiuj go (Ctrl+C).', 'uwaga'); }
+        catch (e) { pole.select(); P.komunikat('Klucz zaznaczony — skopiuj go (Ctrl+C).', 'uwaga'); }
       }
       if (akcja === 'maszyna') otworzMaszyne(b.dataset.kod);
       if (akcja === 'etykieta') await drukujEtykiety(b.dataset.kod);
@@ -1550,9 +1549,21 @@
     kopieStan = null; alarmy = []; alarmyCzas = 0; serwisOtwarte = { dostep: null, polaczenia: false, zegary: false }; etykietyOtwarte = false;
     zegary = null; bladZegarow = ''; dzialWybrany = null; dlaSerwisuOtwarte = false;
     $('admin-tresc').innerHTML = ''; delete $('admin-tresc').dataset.odcisk;
+    czesc = 'konto'; naLiscie = true;          // następna osoba zaczyna od początku Ustawień, nie od części poprzedniej
     rysujAlarmy();
     $('admin-zespol').hidden = true; $('admin-zespol').textContent = '';
   });
 
-  P.widoki.administracja = { rysuj, przejdz, stanEkranu: () => ({ czesc, naLiscie }) };   // stanEkranu: P29 (pamięć ekranu po F5)
+  /* Dotknięty push alarmu huba (#administracja, adres bez zmian): od razu część, w której się go naprawia (W.alarmyAdmina → gdzie),
+     nie domyślne Moje konto. Bez alarmu z miejscem (albo bez sieci) — zwykłe wejście w Ustawienia. */
+  async function pokazAlarm() {
+    if (!jestAdmin()) return false;
+    await wczytajAlarmy();
+    const a = alarmy.find(x => x.gdzie && x.gdzie.czesc);
+    if (!a || $('administracja').hidden) return false;
+    pokaz(a.gdzie.czesc, a.gdzie.sekcja);
+    return true;
+  }
+
+  P.widoki.administracja = { rysuj, przejdz, pokazAlarm, stanEkranu: () => ({ czesc, naLiscie }) };   // stanEkranu: P29 (pamięć ekranu po F5)
 })();

@@ -498,7 +498,7 @@
       ${poleZdjecia('zdjecie', true)}
       <label>Uwagi (opcjonalnie)<textarea name="uwagi" rows="2" maxlength="2000"></textarea></label>
       <p class="hala-okno-blad" hidden></p>
-      <div class="hala-okno-przyciski"><button type="button" data-zamknij>Anuluj</button><button type="submit" class="glowny">Odebrałem</button></div></form>`,
+      <div class="hala-okno-przyciski"><button type="button" data-zamknij>Anuluj</button><button type="submit" class="glowny">Odbierz</button></div></form>`,
     (d, zamknij) => {
       const f = d.querySelector('form');
       podlaczZdjecie(f, 'zdjecie');
@@ -564,7 +564,7 @@
         try {
           const m = (sl.maszyny || {})[maszyna] || {};
           const linia = m.linia || Object.keys(sl.linie || {})[0];
-          if (!linia) throw new Error('Maszyna nie ma linii — popraw ją w Panelu (Administracja → Maszyny i urządzenia).');
+          if (!linia) throw new Error('Maszyna nie ma linii — popraw ją w Panelu (Ustawienia → Zakład → Maszyny i urządzenia).');
           const dane = { linia, maszyna, priorytet: (f.querySelector('input[name="priorytet"]:checked') || {}).value || 'drobna' };
           if (m.stanowisko) dane.stanowisko = m.stanowisko;
           if (f.opis.value.trim()) dane.opis = f.opis.value.trim();
@@ -689,7 +689,7 @@
         ${w.opis ? `<div class="opis">${esc(w.opis)}</div>` : ''}
         ${w.szczegol ? `<div class="slaby">${esc(w.szczegol)}</div>` : ''}
         ${w.mozeAnulowac && mozeOdwolac ? `<div><button type="button" class="maly" data-odwolaj="${esc(w.id)}">Odwołaj awarię</button></div>` : ''}
-      </li>`).join('')}</ul>` : '<p class="pusto">Nie zgłaszałeś jeszcze niczego.</p>'}`;
+      </li>`).join('')}</ul>` : '<p class="pusto">Brak Twoich zgłoszeń.</p>'}`;
     for (const b of el.querySelectorAll('[data-odwolaj]')) b.addEventListener('click', () => odwolajAwarie(hala, b.dataset.odwolaj, () => mojeZgloszenia(el, hala)));
     if (!mojeCache.trwa && ja && teraz - mojeCache.kiedy > MOJE_TTL_MS && hala.mojeZgloszenia) {
       mojeCache.trwa = true;

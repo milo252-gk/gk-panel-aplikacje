@@ -24,7 +24,7 @@
       <div class="maszyny-akcje"><button type="button" class="maly" data-maszyny="wszystkie">Wszystkie</button>
         <button type="button" class="maly" data-maszyny="zadna">Żadna</button></div>
       <div class="maszyny-lista">${wszystkie.map(([k, n]) => `<label class="zaznacz"><input type="checkbox" class="maszyna-wybor" value="${esc(k)}" ${wybrane.has(k) ? 'checked' : ''}> ${esc(n)}</label>`).join('')
-        || '<span class="slaby">Brak maszyn — dodaj je w Administracja → Maszyny i urządzenia.</span>'}</div></fieldset>`;
+        || P.sciezka('<span class="slaby">Brak maszyn — dodaj je w Ustawieniach → Maszyny i urządzenia.</span>')}</div></fieldset>`;
   }
 
   /* f — formularz okna; o: { lista: element z wierszami, wklej: pole „Wklej listę” (nieobowiązkowe), linia: () => kod linii albo '', zmianaOd: () => 'HH:MM' pierwszej

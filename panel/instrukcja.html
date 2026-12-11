@@ -23,7 +23,7 @@
 <main>
   <a class="wstecz" href="./"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="margin-right:6px"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>Wróć do Panelu</a>
   <h1>Panel Zarządczy GK — krótka instrukcja</h1>
-  <p class="slaby">Dla Kierownika zakładu, Menedżera i Prezesa. Rolę widzisz w menu pod swoim imieniem. Prezes ma wgląd (Pulpit, Zadania, Wyniki, Raporty, RCP) i zleca tylko Kierownikowi zakładu i Menedżerowi; odbiera, zwraca i odwołuje tylko swoje zadania.</p>
+  <p class="slaby">Dla Kierownika zakładu, Menedżera i Prezesa. Rolę widzisz w menu pod swoim imieniem. Prezes ma wgląd (Pulpit, Zadania, Statystyki, RCP) i zleca tylko Kierownikowi zakładu i Menedżerowi; odbiera, zwraca i odwołuje tylko swoje zadania.</p>
 
   <h2>Pulpit</h2>
   <ul>
@@ -31,7 +31,7 @@
     <li>Czeka na Ciebie — pod liczbami: zgłoszenia, narzędzia i BHP do Twojej decyzji oraz zadania od Prezesa do wykonania (przycisk „Wykonaj”). Pilne na górze.</li>
     <li><b>Awarie</b> na dole Pulpitu to zwarty pasek: bez awarii jedna linia „Brak aktywnych awarii”, przy awariach wiersze z licznikiem przestoju, statusem, Pracownikiem UR i miniaturą zdjęcia (dotknij, żeby powiększyć).</li>
     <li><b>Aktualna zmiana</b> — karta każdego zadania cyklicznego bieżącej zmiany (tytuł to jego nazwa, pod nim dział: Mistrz Produkcji GK, Lider Produkcji GK · linia, Lider Produkcji SP, UR, KJ; kolor mówi, czy jest na czas). Dotknij karty, żeby zobaczyć pozycje i to, co jest w toku i do odbioru (Odbierz / Zwróć / Historia). Filtry (dział, osoba, „tylko spóźnione”) są w jednym rzędzie obok liczb u góry Pulpitu.</li>
-    <li><b>Zadania na tę zmianę</b> — pod kartami zadań cyklicznych stoją pojedyncze zadania, które zleciłeś na bieżącą zmianę albo które są zaplanowane lub mają termin na dziś albo są zaległe (także powtarzające się tej zmiany). Wiersze mają te same przyciski co w Zadaniach (Przyjmij, Odbierz, Zwróć, Historia); Odebrane i Przepadło są w zwiniętej części „Odebrane i przepadłe”. Zaległe, nieodebrane z poprzednich dni stoją na górze z napisem „po terminie”; odebrane i przepadłe zaległe są tylko w Zadaniach. Blok działa z tymi samymi filtrami (dział, osoba, „tylko spóźnione”) i chowa się, gdy nic nie ma.</li>
+    <li><b>Zadania na tę zmianę</b> — pod kartami zadań cyklicznych stoją pojedyncze zadania zlecone na bieżącą zmianę albo które są zaplanowane lub mają termin na dziś albo są zaległe (także powtarzające się tej zmiany). Wiersze mają te same przyciski co w Zadaniach (Przyjmij, Odbierz, Zwróć, Historia); Odebrane i Przepadło są w zwiniętej części „Odebrane i przepadłe”. Zaległe, nieodebrane z poprzednich dni stoją na górze z napisem „po terminie”; odebrane i przepadłe zaległe są tylko w Zadaniach. Blok działa z tymi samymi filtrami (dział, osoba, „tylko spóźnione”) i chowa się, gdy nic nie ma.</li>
     <li><b>Do odbioru</b> w karcie zadania cyklicznego jest zwinięte — dotknij „Do odbioru N”, żeby sprawdzić i odebrać pozycje.</li>
   </ul>
 
@@ -53,11 +53,11 @@
   <h2>Awaria</h2>
   <p>Przycisk „Awaria”: wybierz maszynę, napisz, co się dzieje, dodaj zdjęcie. Utrzymanie Ruchu dostanie powiadomienie.</p>
 
-  <h2>Administracja</h2>
+  <h2>Ustawienia</h2>
   <ul>
-    <li>Pracownicy, Urlopy, Maszyny, Logowania, Kody QR, Role i uprawnienia, Plan zmian (z godzinami zmian), Progi alarmów, Ustawienia — na telefonie przewiń rząd przycisków w bok. Czyszczenie starych zadań jest w Zadania → Czyszczenie.</li>
+    <li>Na górze <b>Moje konto</b> (Zmień hasło, Wyloguj; na komputerze też <b>Kody QR aplikacji</b> do instalacji na telefonach). Dalej w grupach: <b>Ludzie</b> — Pracownicy, Urlopy, Role i uprawnienia, Logowania; <b>Zakład</b> — Maszyny i urządzenia, Kody QR, Plan zmian (z godzinami zmian), Progi alarmów; <b>Serwer</b> — kopie, dostęp z telefonów, tunel i GitHub, Połączenia GK, różnice zegarów. Każdy widzi tylko swoje części (Prezes — samo Moje konto). Na telefonie to lista przycisków. Czyszczenie starych zadań jest w Zadania → Czyszczenie.</li>
     <li>Plan zmian (Menedżer i Kierownik zakładu): zaznacz, które zmiany pracują w który dzień (np. sobota tylko I, niedziela wolna), własne godziny i dni inne niż zwykle. Pod spodem widać, co się zmieni w zadaniach stałych. Praca poza planem dalej się zapisuje — jest tylko oznaczona „Poza planem zakładu”.</li>
-    <li>Wyniki, Raporty i RCP na telefonie są w Administracji (u Prezesa ta pozycja nazywa się „Więcej”).</li>
+    <li>Telefon: dolny pasek to Pulpit, Zadania, Awaria i <b>Więcej</b>; w „Więcej” są Statystyki, RCP, Ustawienia, Kody QR aplikacji i Instrukcja.</li>
   </ul>
 
   <h2>RCP</h2>
@@ -70,11 +70,12 @@
     <li>Dni: przy osobie widać „Sprawdzone przez Lidera” (imię, godzina, notatka). Dzień zatwierdzasz dalej Ty.</li>
     <li>Zapisane → pozycja zadania cyklicznego → <b>ludzie w RCP</b>: pozycja odhaczy się sama, gdy Lider albo Mistrz sprawdzi ludzi swojej zmiany i wpisze notatkę. Zastępuje zdjęcie.</li>
   </ul>
-  <h2>Wyniki</h2>
-  <p>Jedna sekcja z dawnymi Wskaźnikami. Na górze jeden okres dla całej sekcji (Ta zmiana, Dziś, Tydzień, Miesiąc, Zakres; na start Miesiąc), dział i osoba, a pod nimi skróty: <b>Zakład</b>, <b>Działy</b>, <b>Osoby</b>, <b>Jakość</b>, <b>Awarie</b>. „Zadania w terminie” to wszędzie ta sama liczba: zadania z terminem w wybranym okresie, zrobione do terminu. Obok: wykonane, po terminie, niewykonane, w toku, średnio dziennie, wzięte bez przypisania i zwrócone; przy osobach także dni urlopu w okresie. Jakość — braki i wady w próbach; Awarie — przestój, reakcja, MTTR i MTBF. „Do Excela (CSV)” zapisuje zadania w pliku. Lider Utrzymania Ruchu, Kierownik Kontroli Jakości i Lider Magazynu widzą zadania swojego działu. Zadanie rozdzielone liczy się u rozdzielającego i w dziale, nie wykonawcom części. Na telefonie: Administracja → Wyniki.</p>
+  <h2>Statystyki</h2>
+  <p>Trzy zakładki: <b>Wyniki</b>, <b>Raporty</b> (raporty zmian z dwóch dni i próby jakościowe) i <b>Pliki</b> (zestawienia „Do Excela” za wybrane dni). <b>Pobierz</b> w prawym górnym rogu zapisuje to, co widać: wyniki (Excel, PDF, CSV) albo raporty zmian (PDF, Word).</p>
+  <p>Wyniki: na górze jeden okres dla całej sekcji (Ta zmiana, Dziś, Tydzień, Miesiąc, Zakres; na start Miesiąc), dział i osoba, a pod nimi skróty: <b>Zakład</b>, <b>Działy</b>, <b>Osoby</b>, <b>Jakość</b>, <b>Awarie</b>. „Zadania w terminie” to wszędzie ta sama liczba: zadania z terminem w wybranym okresie, zrobione do terminu. Obok: wykonane, po terminie, niewykonane, w toku, średnio dziennie, wzięte bez przypisania i zwrócone; przy osobach także dni urlopu w okresie. Jakość — braki i wady w próbach; Awarie — przestój, reakcja, MTTR i MTBF. Lider Utrzymania Ruchu, Kierownik Kontroli Jakości i Lider Magazynu widzą zadania swojego działu. Zadanie rozdzielone liczy się u rozdzielającego i w dziale, nie wykonawcom części.</p>
 
-  <h2>Konto</h2>
-  <p><b>Konto</b> (ikona osoby w prawym górnym rogu): wygląd (na komputerze także tła, akcenty i wielkość tekstu), zmiana hasła, wyloguj. Obok <b>Powiadomienia</b> (dzwonek): lista ostatnich i ustawienia. Instrukcja i wersja — na dole menu. Hasło wpisujesz raz na 16 godzin na urządzeniu.</p>
+  <h2>Konto i wygląd</h2>
+  <p><b>Ustawienia → Moje konto</b> (na telefonie <b>Więcej → Ustawienia → Moje konto</b>): zmiana hasła, wyloguj i zapisy czekające na wysłanie. <b>Personalizacja</b> (w prawym górnym rogu): motyw, tryb jasny lub ciemny i wielkość tekstu. Obok <b>Powiadomienia</b> (dzwonek): lista ostatnich i ustawienia. Instrukcja i wersja — na dole menu (telefon: Więcej); na komputerze na dole menu jest też Wyloguj. Hasło wpisujesz raz na 16 godzin na urządzeniu.</p>
 
   <h2>Bez internetu</h2>
   <p>Zapisy czekają na tym urządzeniu i wyślą się, gdy wróci połączenie. Pasek u góry pokazuje, ile czeka.</p>

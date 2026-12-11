@@ -38,7 +38,7 @@
   }
 
   /* Przycisk na wpisie (cel dotyku 44 px na telefonie — panel.css .pilne-wpis .widzialem). */
-  const przycisk = w => `<button type="button" class="maly widzialem" data-widzialem="${esc(kluczWpisu(w))}" title="Schowaj ten wpis u siebie — wróci, gdy przyjdzie nowe pilne">Widziałem</button>`;
+  const przycisk = w => `<button type="button" class="maly widzialem" data-widzialem="${esc(kluczWpisu(w))}" title="Schowaj ten wpis u siebie — wróci, gdy przyjdzie nowe pilne">Widziane</button>`;
 
   global.PanelPilne = { kluczWpisu, bezWidzianych, dopisz, widziane, oznacz, przycisk, MAKS };
 })(typeof window !== 'undefined' ? window : globalThis);

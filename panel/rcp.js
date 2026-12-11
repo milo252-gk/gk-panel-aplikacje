@@ -285,7 +285,7 @@
     const w = S.wnioski;
     if (w === null) return '<p class="pusto">Wczytuję…</p>';
     const czekaja = w.filter(x => x.status === 'oczekuje'), reszta = w.filter(x => x.status !== 'oczekuje').slice(0, 30);
-    return `<p class="slaby opis-widoku">Pracownik składa wniosek na terminalu (po przyłożeniu breloka). Zatwierdzony wniosek wpisuje się do Administracji → Urlopy
+    return `<p class="slaby opis-widoku">Pracownik składa wniosek na terminalu (po przyłożeniu breloka). Zatwierdzony wniosek wpisuje się do urlopów (${P.sciezka('Ustawienia → Urlopy')})
         i działa dokładnie jak urlop wpisany ręcznie; pracownik widzi decyzję na terminalu w „Sprawdź dane”.</p>
       <h3>Czekają na decyzję · ${czekaja.length}</h3>
       <div class="lista">${czekaja.map(wierszWniosku).join('') || '<p class="pusto">Brak wniosków do rozpatrzenia.</p>'}</div>
@@ -570,7 +570,7 @@
           const id = b.closest('[data-wniosek]').dataset.wniosek, zatwierdz = b.dataset.akcja === 'wniosek-zatwierdz';
           const w = (S.wnioski || []).find(x => String(x.id) === id);
           if (zatwierdz) {
-            if (await P.potwierdz('Zatwierdzić wniosek?', `${w ? w.nazwa + ': ' + dataPl(w.od) + ' – ' + dataPl(w.do) : ''}. Urlop wpisze się do Administracji → Urlopy.`, 'Zatwierdź'))
+            if (await P.potwierdz('Zatwierdzić wniosek?', `${w ? w.nazwa + ': ' + dataPl(w.od) + ' – ' + dataPl(w.do) : ''}. Urlop wpisze się do urlopów (Ustawienia → Urlopy).`, 'Zatwierdź'))
               await wykonaj(() => api('POST', 'wniosek/decyzja', { id, decyzja: 'zatwierdz' }), 'Wniosek zatwierdzony, urlop wpisany');
           } else {
             const powod = await P.zapytajTekst({ tytul: 'Odrzucić wniosek?', etykieta: 'Powód (zobaczy go pracownik)', wymagany: true, przycisk: 'Odrzuć', wstecz: 'Nie' });
@@ -669,13 +669,13 @@
     if ((S.czesc === 'dzis' || S.czesc === 'dni' || S.czesc === 'wnioski') && Date.now() - ostatnieOdswiezenie > ODSWIEZ_MS) wczytaj();
   }
 
-  /* P21 (audyt 10.12): wejście w RCP od razu na wybranej części (np. z Administracja → Urlopy na „Wnioski urlopowe”). */
+  /* P21 (audyt 10.12): wejście w RCP od razu na wybranej części (np. z Ustawień → Urlopy i z powiadomienia o wniosku #rcp na „Wnioski urlopowe”). */
   function otworz(cz) {
     if (!czesci().some(([k]) => k === cz)) return;
     S.czesc = cz; S.blad = '';
     const byl = !!korzen;                      // bez szkieletu klik w zakładkę zbuduje go i wczyta dane sam
     const t = document.querySelector('.zakladki [data-widok="rcp"]');
-    if (t) t.click();                          // na telefonie zakładka jest schowana (chip w Administracji) — klik programowy działa
+    if (t) t.click();                          // na telefonie pozycja jest na liście „Więcej” (w pasku schowana) — klik programowy działa
     if (byl && korzen) { rysujTresc(); wczytaj(); }
   }
 

@@ -1369,7 +1369,7 @@
       opis: 'Za poprzedni miesiąc. W notatce: wynik albo gdzie leży zestawienie.',
       harmonogram: { rodzaj: 'miesiecznie', dzien_miesiaca: 1, zmiany: [] }, termin: { rodzaj: 'minuty', minuty: 3 * 24 * 60 } },
     { kod: 'mistrz-jakosc', tytul: 'Sprawdź jakość na liniach', dzial: 'mistrz', zdjecie: true,
-      opis: 'Wyroby na każdej linii. W notatce: co znalazłeś i co zlecono.',
+      opis: 'Wyroby na każdej linii. W notatce: co znaleziono i co zlecono.',
       harmonogram: { rodzaj: 'dni_tygodnia', dni: PN_PT, zmiany: [] }, termin: { rodzaj: 'koniec_zmiany' } },
     { kod: 'mistrz-plan', tytul: 'Zaplanuj produkcję', dzial: 'mistrz', zdjecie: false,
       opis: 'Plan na następny dzień: linie, wyroby, obsada.',
@@ -1509,24 +1509,25 @@
 
   /* P29 (audyt 10.12, decyzja właściciela): po F5 / aktualizacji Panel wraca na ten sam ekran i zakładkę. Zapis w sessionStorage
      (nowy klucz hala.panel.ekran — tylko ta karta przeglądarki, znika po jej zamknięciu), osobno dla osoby: inna osoba zaczyna od Pulpitu.
-     Odczyt odrzuca wszystko, czego Panel nie zna (stary/obcy zapis nie może otworzyć dziwnego stanu). */
-  const EKRAN_WIDOKI = ['na-zywo', 'zlecenia', 'wskazniki', 'wyniki', 'raporty', 'rcp', 'administracja'];
-  const ekranDoPamieci = (ja, o) => JSON.stringify({ ja, widok: o.widok, tryb: o.tryb, filtr: o.filtr, czesc: o.czesc || '', naLiscie: !!o.naLiscie });
+     Odczyt odrzuca wszystko, czego Panel nie zna (stary/obcy zapis nie może otworzyć dziwnego stanu). Od 2026-12-10 także zakładka
+     Statystyk (Wyniki / Raporty / Pliki); dawne ekrany 'wskazniki' i 'raporty' otwierają Statystyki na swojej zakładce. */
+  const EKRAN_WIDOKI = ['na-zywo', 'zlecenia', 'wskazniki', 'wyniki', 'raporty', 'rcp', 'administracja', 'wiecej'];
+  const ZAKLADKI_STATYSTYK = ['wyniki', 'raporty', 'pliki'];
+  const ekranDoPamieci = (ja, o) => JSON.stringify({ ja, widok: o.widok, tryb: o.tryb, filtr: o.filtr, czesc: o.czesc || '', naLiscie: !!o.naLiscie,
+                                                     zakladka: o.zakladka || '' });
   function ekranZPamieci(tekst, ja) {
     let o;
     try { o = JSON.parse(tekst || 'null'); } catch (e) { return null; }
     if (!o || typeof o !== 'object' || !ja || o.ja !== ja || !EKRAN_WIDOKI.includes(o.widok)) return null;
-    // 'wskazniki' (do 2026-12-10 osobny ekran) otwiera jedną sekcję Wyniki.
-    return { widok: o.widok === 'wskazniki' ? 'wyniki' : o.widok, tryb: ['biezace', 'stale', 'kalendarz'].includes(o.tryb) ? o.tryb : 'biezace',
+    // 'wskazniki' i 'raporty' (do 2026-12-10 osobne ekrany) otwierają Statystyki (kod 'wyniki') na swojej zakładce.
+    const zakladka = o.widok === 'raporty' ? 'raporty' : ZAKLADKI_STATYSTYK.includes(o.zakladka) ? o.zakladka : 'wyniki';
+    return { widok: ['wskazniki', 'raporty'].includes(o.widok) ? 'wyniki' : o.widok, tryb: ['biezace', 'stale', 'kalendarz'].includes(o.tryb) ? o.tryb : 'biezace',
              filtr: ['otwarte', 'zamkniete', 'przepadlo'].includes(o.filtr) ? o.filtr : 'otwarte',
-             czesc: typeof o.czesc === 'string' && /^[a-z]{2,20}$/.test(o.czesc) ? o.czesc : '', naLiscie: o.naLiscie === true };
+             czesc: typeof o.czesc === 'string' && /^[a-z]{2,20}$/.test(o.czesc) ? o.czesc : '', naLiscie: o.naLiscie === true, zakladka };
   }
 
   /* P22 (audyt 10.12): godziny zmian zakładu do zdań („06:00–14:00, 14:00–22:00, 22:00–06:00”) — z słownika, nie na sztywno. */
   const godzinyZmianOpis = zmiany => Object.values(zmiany || {}).filter(z => z && z.od && z.do).map(z => `${z.od}–${z.do}`).join(', ') || 'godziny zakładu';
-
-  /* P15 (audyt 10.12): ekrany otwierane na telefonie z listy Administracji (chipy .chip-telefon) — mają nad sobą „‹ Administracja”. */
-  const zPowrotemDoAdministracji = widok => ['wskazniki', 'wyniki', 'raporty', 'rcp'].includes(widok);
 
   /* P07 (audyt 10.12): powód z autorNieZleca po ludzku (kod powodu zostaje do testów i logiki). `jak` — gdzie jest „Zmień”
      (np. „„Więcej” → „Zmień””); bez `jak` zdanie mówi, żeby zmienić je w Zapisanych (dzień przeszły w kalendarzu nie ma przycisku). */
@@ -2149,7 +2150,7 @@
     let tunel;
     if (t.wstrzymany) tunel = { stan: 'Wstrzymany', kolor: 'neutral', opis: t.wstrzymany };
     else if ((t.ustawiony || t.tryb) === 'brak') tunel = { stan: 'Wyłączony', kolor: 'neutral',
-      opis: 'Telefony spoza sieci firmowej nie połączą się z serwerem. Włącz tunel: Ustawienia → Tunel i GitHub.' };
+      opis: 'Telefony spoza sieci firmowej nie połączą się z serwerem. Włącz tunel: Ustawienia → Serwer → Tunel i GitHub.' };
     else if (t.stan === 'dziala') tunel = { stan: 'Działa', kolor: 'ok', opis: t.tryb === 'staly' ? 'Tunel stały — adres się nie zmienia.'
       : 'Adres zmienia się po każdym uruchomieniu serwera — serwer wpisuje go na GitHub, a telefony znajdują go same.' };
     else if (t.stan === 'blad') tunel = { stan: 'Błąd', kolor: 'alarm', opis: t.blad || 'Tunel nie działa.' };
@@ -2184,7 +2185,7 @@
 
     const c = p.cichy || {};
     let adres;
-    if (!u.github_token_ustawiony) adres = { kolor: 'uwaga', opis: 'Bez tokenu GitHub serwer nie wpisze nowego adresu tunelu na Pages — wklej go w Ustawienia → Tunel i GitHub.' };
+    if (!u.github_token_ustawiony) adres = { kolor: 'uwaga', opis: 'Bez tokenu GitHub serwer nie wpisze nowego adresu tunelu na Pages — wklej go w Ustawieniach → Serwer → Tunel i GitHub.' };
     else if (c.blad) adres = { kolor: 'alarm', opis: `Adresu nie udało się wpisać na GitHub (${kiedy(c.czas)}): ${c.blad}` };
     else if (tunel.adres && p.adres_huba === tunel.adres) adres = { kolor: 'ok', opis: `Telefony dostają bieżący adres serwera (wpisany ${kiedy(c.czas)}).` };
     else if (tunel.adres) adres = { kolor: 'uwaga', opis: 'Bieżącego adresu tunelu jeszcze nie ma na GitHub — serwer wpisuje go sam, chwilę to trwa.' };
@@ -2192,7 +2193,7 @@
 
     let powod = '';
     if (p.trwa) powod = 'Wysyłka trwa…';
-    else if (!u.github_token_ustawiony) powod = 'Najpierw wklej token GitHub: Ustawienia → Tunel i GitHub.';
+    else if (!u.github_token_ustawiony) powod = 'Najpierw wklej token GitHub: Ustawienia → Serwer → Tunel i GitHub.';
     else if (!tunel.adres) powod = 'Najpierw musi działać tunel — bez niego aplikacje na Pages nie mają gdzie wysyłać danych.';
     return { tunel, wersja, adres, wyslij: { mozna: !powod, powod }, aplikacje: p.aplikacje || [], strona: p.adres || '',
       serwer: aktualizacjaSerwera(d && d.serwer, teraz) };
@@ -2273,23 +2274,24 @@
              lokalna: s.lokalna ? `Kopia na tym komputerze (co godzinę): ${kiedy(s.lokalna)}` : '' };
   }
 
-  /* Gdzie w Administracji naprawia się alarm (UI etap 2): część (chip) i miejsce w niej. Dostęp z telefonów jest od
-     teraz w „Ustawienia” (kod części: serwis) — tekst z huba („Administracja → Dostęp z telefonów”) poprawiamy tutaj, bo te same zdania idą też
-     w pushu, a hub i Panel mają mówić o tym samym miejscu. Miejsce na dysku i tunel bez odpowiedzi naprawia się poza
-     Panelem — tunel prowadzi do stanu tunelu, miejsce nigdzie. */
+  /* Gdzie w Ustawieniach naprawia się alarm (UI etap 2): część (chip) i miejsce w niej. Dostęp z telefonów, kopie i tunel są w części
+     „Serwer” (kod części: serwis; od 2026-12-10 — wcześniej „Administracja → Ustawienia”). Ścieżkę ze starszego huba („Administracja →
+     Dostęp z telefonów”, „Administracja → Ustawienia → …”) poprawiamy tutaj, bo te same zdania idą też w pushu, a hub i Panel mają mówić
+     o tym samym miejscu. Miejsce na dysku i tunel bez odpowiedzi naprawia się poza Panelem — tunel prowadzi do stanu tunelu, miejsce nigdzie. */
   const GDZIE_ALARMU = {
     pages: { czesc: 'serwis', sekcja: 'dostep' }, tunel: { czesc: 'serwis', sekcja: 'dostep' },
     token: { czesc: 'serwis', sekcja: 'formularz-dostepu' }, kopia: { czesc: 'serwis', sekcja: 'formularz-kopii' },
   };
   const gdzieAlarmu = kod => GDZIE_ALARMU[kod] || (/^pages_/.test(String(kod || '')) ? GDZIE_ALARMU.pages : null);
 
-  /* Alarmy huba dla administratora (GET /api/v1/admin/alarmy) → wstęga nad Administracją. Kolejność: najpierw to,
+  /* Alarmy huba dla administratora (GET /api/v1/admin/alarmy) → wstęga nad Ustawieniami. Kolejność: najpierw to,
      co odcina telefony (adres huba, token), potem kopie i miejsce. gdzie — przycisk „Pokaż” przy alarmie. */
   function alarmyAdmina(lista) {
     const waga = { pages: 0, pages_trasy: 0, pages_flota: 0, token: 1, kopia: 2, miejsce: 3 };
     return (lista || []).slice().sort((a, b) => (waga[a.kod] ?? 9) - (waga[b.kod] ?? 9))
       .map(a => ({ kod: a.kod, tytul: a.tytul || 'Alarm',
-                   opis: String(a.opis || '').replace(/Administracja → (📱 )?Dostęp z telefonów/g, 'Administracja → Ustawienia → Dostęp z telefonów'),
+                   opis: String(a.opis || '').replace(/Administracja → (Ustawienia → )?(📱 )?Dostęp z telefonów/g, 'Ustawienia → Serwer → Dostęp z telefonów')
+                     .replace(/Administracja → Ustawienia → /g, 'Ustawienia → Serwer → '),
                    gdzie: gdzieAlarmu(a.kod) }));
   }
 
@@ -2322,7 +2324,7 @@
   const maWynikLogowania = (odp, wynik) => !!(odp && Array.isArray(odp.wpisy) && odp.wpisy.some(x => x && x.wynik === wynik));
   function logowania(odp) {
     const o = odp || {};
-    if (o.niedostepne) return { niedostepne: true, wiersze: [], pusto: false, podsumowanie: 'Ten ekran jest chwilowo wyłączony — zobacz czerwony alarm u góry Administracji.', startowe: [], startowePodsumowanie: '', niespojnosci: [] };
+    if (o.niedostepne) return { niedostepne: true, wiersze: [], pusto: false, podsumowanie: 'Ten ekran jest chwilowo wyłączony — zobacz czerwony alarm u góry Ustawień.', startowe: [], startowePodsumowanie: '', niespojnosci: [] };
     const wiersze = (Array.isArray(o.wpisy) ? o.wpisy : []).map(x => {
       const [nazwa, klasa] = WYNIKI_LOGOWAN[x.wynik] || [x.wynik || '—', 'uwaga'];
       return { id: x.id, kiedy: `${dataKrotka(x.czas)} ${godzina(x.czas)}`, kto: x.konto_nazwa || x.konto || '—',
@@ -2845,7 +2847,7 @@
   /* Bez maszyn nie da się zgłosić awarii (okno „Zgłoś awarię” nie ma czego wybrać) — mówimy, gdzie je dodać. null = są.
      Od D51 w Panelu zakłada się tylko maszyny; pierwsza zakłada też linię „Hala”. */
   function brakMaszyn(slowniki) {
-    return Object.keys((slowniki && slowniki.maszyny) || {}).length ? null : 'Brak maszyn — dodaj je: Administracja → Maszyny i urządzenia.';
+    return Object.keys((slowniki && slowniki.maszyny) || {}).length ? null : 'Brak maszyn — dodaj je: Ustawienia → Maszyny i urządzenia.';
   }
 
   /* Napis zamiast kafelków obchodów. Obchody są puste także poza godzinami zmian (zmiana = null) — wtedy „brak linii”
@@ -2854,7 +2856,7 @@
     if (!zmiana) return 'Teraz nie trwa żadna zmiana.';
     // Przegląd UI 2026-11-27: linie są, ale kart nie ma (np. lider UR z filtrem „mój dział i moje”, dział bez checklisty) — „Brak linii
     // w słowniku” było nieprawdą i żargonem.
-    return brakMaszyn(slowniki) || (Object.keys((slowniki && slowniki.linie) || {}).length ? 'Brak zadań cyklicznych na tej zmianie.' : 'Brak linii — Menedżer zakłada je w Panelu (Administracja → Maszyny i urządzenia).');
+    return brakMaszyn(slowniki) || (Object.keys((slowniki && slowniki.linie) || {}).length ? 'Brak zadań cyklicznych na tej zmianie.' : 'Brak linii — Menedżer zakłada je w Panelu (Ustawienia → Maszyny i urządzenia).');
   }
 
   /* Błąd → zdanie dla kierownika. fetch bez sieci rzuca TypeError (angielski tekst przeglądarki), przerwane zapytanie
@@ -2885,54 +2887,29 @@
   /* Liczba z ułamkiem po polsku: 3.6 → „3,6” (Wskaźniki, raporty zmian). Kropka w „3.6 %” to zapis angielski. */
   const procent = n => (n === null || n === undefined ? '—' : String(n).replace('.', ','));
 
-  /* Nazwa pozycji menu i nagłówka: lider UR i kierownik KJ i mistrz mają w „Administracji” tylko urlopy swoich ludzi — „Administracja”
-     obiecywała więcej, niż jest w środku. Wszystkie inne zestawy części (kierownik zakładu, administrator) zostają „Administracją”. */
-  function nazwaAdministracji(czesci) {
-    // 1.44.0: same drzwi do ekranów (Prezes: Wskaźniki, Wyniki, Raporty, RCP) — to „Więcej” (STYL-GK §8), nie Administracja.
-    if ((czesci || []).length && czesci.every(c => DRZWI_TELEFONU.includes(c))) return 'Więcej';
-    return (czesci || []).filter(c => c !== 'wyniki').join() === 'urlopy' ? 'Urlopy' : 'Administracja';
-  }
-
-  /* Części Administracji, które są tylko drzwiami do ekranów z menu po lewej (na komputerze ich chipy znikają — .chip-telefon). */
-  const DRZWI_TELEFONU = ['wskazniki', 'wyniki', 'raporty', 'rcp'];
-
-  /* Części Administracji dla tej osoby, w kolejności chipów. Checklisty (szablony obchodów lidera) zeszły z górnego menu
-     do Administracji — zmienia się je raz na kilka tygodni, a w menu zabierały miejsce codziennym pozycjom.
-     admin — wszystko (Pracownicy, Urlopy, Maszyny, Logowania, Wskaźniki, Wyniki, Raporty, RCP, Kody QR, Role i uprawnienia, Plan zmian, Progi alarmów, Ustawienia; chipu „Dane” nie ma od 26.11); zespol (D49: kierownik zakładu / UR / KJ) — Pracownicy; maszyny (R10, kontrakt: zapis
-     słownika maszyn — kierownik zakładu) — Maszyny; szablony (kontrakt: zapis szablony_checklist) — Checklisty. */
-  function czesciAdministracji({ admin, zespol, szablony, urlopy, maszyny, kody, analityka, plan, wyniki, podglad } = {}) {
+  /* Części Ustawień (dawnej Administracji, właściciel 2026-12-10) dla tej osoby, w kolejności chipów i grup: Moje konto · Ludzie (Pracownicy,
+     Urlopy, Role i uprawnienia, Logowania) · Zakład (Maszyny i urządzenia, Kody QR, Plan zmian, Progi alarmów) · Serwer (kod 'serwis').
+     Uprawnienia bez zmian (zmieniły się tylko nazwy i miejsca): konto — każdy oprócz konta ekranu; admin — wszystko; zespol (D49: kierownik
+     zakładu) — Pracownicy; urlopy (kontrakt: zapis słownika urlopy — także lider UR i kierownik KJ dla swoich ludzi); maszyny (R10: zapis
+     słownika maszyn — kierownik zakładu); kody (kierownik zakładu); analityka (kierownik zakładu) — Role i uprawnienia; plan (D95: Menedżer
+     i Kierownik zakładu). Statystyki i RCP nie są już częściami (do 10.12 chipy na telefonie) — są w menu i w „Więcej”. Szablony checklist
+     są w Zadania → Zapisane (D60). Prezes i kierownik działu bez innych praw: tylko Moje konto
+     (+ Urlopy, jeśli kontrakt pozwala mu je zapisywać). */
+  function czesciAdministracji({ konto, admin, zespol, urlopy, maszyny, kody, analityka, plan } = {}) {
     const c = [];
-    // 1.44.0 (właściciel 2026-11-26): Prezes — bez Administracji; na telefonie dochodzi tu tylko do Wskaźników, Wyników, Raportów i RCP
-    // (chipy .chip-telefon, na komputerze są w menu po lewej). Dolny pasek zostaje: Pulpit, Zlecenia, ta pozycja (STYL-GK §8: najwyżej 4).
-    // Właściciel 2026-12-10: Wskaźniki i Wyniki to jedna sekcja „Wyniki” — jedna część (kod 'wyniki'); 'wskazniki' zostaje w DRZWI_TELEFONU
-    // tylko jako stary kod (zapamiętana część, stare odnośniki prowadzą do Wyników).
-    if (podglad && !admin && !analityka) return ['wyniki', 'raporty', 'rcp'];
+    if (konto || admin) c.push('konto');
     if (admin || zespol) c.push('pracownicy');
-    if (admin || urlopy) c.push('urlopy');                // D55: urlopy pracowników (kierownicy — swoich ludzi)
-    // R10 (2026-11-09): słownik maszyn zapisuje też kierownik zakładu (kontrakt: slowniki.maszyny.zapis = admin, kierownik).
-    // Admin dostaje je niżej razem z Logowaniami, Kodami QR i Ustawieniami (kolejność chipów jak dotąd).
-    if (maszyny && !admin) c.push('maszyny');
-    // Właściciel 2026-11-26: chipu „Dane” (czyszczenie zleceń + Odrzucone zdarzenia) już nie ma — czyszczenie zostaje tylko w Zlecenia → Czyszczenie.
-    // „Kody QR” (okno kody.js) — kierownik zakładu i administrator (właściciel 2026-11-17).
-    if (admin) c.push('maszyny', 'logowania');
-    // Panel bez „☰ Więcej” (2026-11-17, decyzja właściciela: „tylko dla obecnych ról Administracji”): Wskaźniki, Raporty (na telefonie),
-    // „Role i uprawnienia” — administrator i kierownik zakładu (analityka = rola kierownik albo admin). Lider Utrzymania Ruchu i Kierownik Kontroli Jakości
-    // i konto ekranu zostają bez nich (UR/KJ — przy samych Urlopach). Chipy Wskaźniki/Raporty ukrywa CSS na komputerze (są w menu po lewej).
-    // Właściciel 2026-11-26: chipu „Nie wysłane” już nie ma — niewysłane zapisy pokazuje pasek połączenia („Odrzucone: N — dotknij”) i Moje konto.
-    // Kolejność jak dawniej w „Więcej”: Wskaźniki, Raporty, Kody QR, Role i uprawnienia.
-    if (admin || analityka || wyniki) c.push('wyniki');   // D98: także lider UR i kierownik KJ (swój dział); od 10.12 z dawnymi Wskaźnikami
-    if (admin || analityka) c.push('raporty', 'rcp');     // RCP na telefonie (na komputerze — menu po lewej), jak Wskaźniki i Raporty
-    if (admin || kody) c.push('kody');
+    if (admin || urlopy) c.push('urlopy');
     if (admin || analityka) c.push('role');
-    if (admin || plan) c.push('plan');                    // D95: plan zmian zakładu — Menedżer i Kierownik zakładu (kontrakt: slowniki.plan_zmian.zapis)
-    if (admin) c.push('ustawienia');
-    // D60 (właściciel 2026-10-14: „checklisty nie powinny być schowane w ustawieniach, tylko w zleceniach”):
-    // szablony checklisty lidera są w Zlecenia → Zapisane, nie w Administracji (parametr szablony zostaje dla zgodności).
-    if (admin) c.push('serwis');
+    if (admin) c.push('logowania');
+    if (admin || maszyny) c.push('maszyny');
+    if (admin || kody) c.push('kody');
+    if (admin || plan) c.push('plan');
+    if (admin) c.push('ustawienia', 'serwis');
     return c;
   }
-  /* Część do pokazania: wybrana, jeśli wolno, inaczej pierwsza dostępna (kierownik bez Pracowników — od razu Checklisty). */
-  const czescAdministracji = (chciana, dostepne) => ((dostepne || []).includes(chciana) ? chciana : ((dostepne || [])[0] || 'pracownicy'));
+  /* Część do pokazania: wybrana, jeśli wolno, inaczej pierwsza dostępna (Moje konto). */
+  const czescAdministracji = (chciana, dostepne) => ((dostepne || []).includes(chciana) ? chciana : ((dostepne || [])[0] || 'konto'));
 
   /* H1 (przegląd 2026-12-05): „Różnice zegarów” w Administracji → Ustawienia — odczyt trybu próbnego huba (GET /api/v1/admin/cienie,
      tylko Menedżer). Przy odbiorze i zwrocie zlecenia ZMIANOWEGO (okno D88) hub porównuje godzinę telefonu z godziną serwera i przy
@@ -4120,15 +4097,15 @@
   }
 
   const PanelWidok = { klasaWykonanych, opisBezNazwy, nazwyStatusowFiltra, OPIS_KOLEJNOSCI_DOMYSLNEJ, licznikListy, ktoPracowal, rcpCzas, rcpUwaga, RCP_FILTRY, rcpWiersze, rcpAkcjeDnia, RCP_WLASNY_CZAS, RCP_CZAS_KADRY, rcpCzytnikKrok, rcpCzytnikKoniec, RCP_CZYTNIK_CISZA_MS, rcpOdbicieOpis, rcpBiuroOpis, rcpDzis, rcpLiczby, rcpOkres, rcpPrzedzialy, rcpGodzinyOpis, rcpGodzinyLista, CZYNNOSCI_POZYCJI, GOTOWE_CZYNNOSCI, podpowiedziCzynnosci, gotowaCzynnosc, checklistaDoFormularza, pozycjaZZapisanego, zmianyPowiazane, zastosujPowiazane, nazwaPorownawcza, checklistaTeraz, wieluAdresatow, zleceniaTeraz, RODZAJE_ZADAN, nazwaRodzaju, rodzajZlecenia, polaczZadania, listaProb, postepZlecenia, maszynyPostepZlecenia, maszynyPostepPozycji, szczegolyPozycji, zadaniaDoChecklisty, nazwaPracownika, filtrujZlecenia, zleceniaWedlugFiltrow, zakresDat, sortujWgDaty, kluczFiltrow, filtryZPamieci, filtryDoPamieci, opisFiltrow, filtryAktywne, SORTOWANIA, OKRESY_DNI, naZmiane, zleceniaNaZmiane, statystykiOsob, urlopyLista, urlopZFormularza, osobyDoUrlopow, zgloszeniaLista, zlecenieZeZgloszenia, bhpLista, zlecenieZBhp,
-                       SEKCJE_PULPITU, sekcjaUkryta, wpisUkrycia, checklistaZFormularza, dzienZakladu, napisJeszcze, procent, czesciAdministracji, czescAdministracji, roznicaZegarow, DRZWI_TELEFONU, osobyDoZlecenia, zapisaneDlaOsoby, moznaZmieniacZapisane, obchody, obchodyMistrza, obchodyDzialow, obchodyKarty, DZIALY_OBCHODOW, bezKopiiLiniiMistrza, przyjecieListy, pilneOdZespolu, stanKafelkaCzerwony, DZIALY_NOWEJ_CHECKLISTY, awarie, incydenty, raporty, zmianyBezRaportu, pasekPolaczenia, opisUrzadzen, autorNieZleca, staleAutora, ostrzezenieAutora,
+                       SEKCJE_PULPITU, sekcjaUkryta, wpisUkrycia, checklistaZFormularza, dzienZakladu, napisJeszcze, procent, czesciAdministracji, czescAdministracji, roznicaZegarow, osobyDoZlecenia, zapisaneDlaOsoby, moznaZmieniacZapisane, obchody, obchodyMistrza, obchodyDzialow, obchodyKarty, DZIALY_OBCHODOW, bezKopiiLiniiMistrza, przyjecieListy, pilneOdZespolu, stanKafelkaCzerwony, DZIALY_NOWEJ_CHECKLISTY, awarie, incydenty, raporty, zmianyBezRaportu, pasekPolaczenia, opisUrzadzen, autorNieZleca, staleAutora, ostrzezenieAutora,
                        pokrycieDoby, uzyciaZmian, ZAKRESY_USTAWIEN, ustawieniaZFormularza, wynikZapisu, opisBiezacejZmiany, godzina, dataKrotka, opisZmiany, licznik, noweAlarmy,
-                       dlaKogoPoLudzku, adresaciPoLudzku, kierownicyStalego, czasZPola, uprawnienia, DZIALY_ROL, roleWDzialach, agendaZlecen, automatDlaStalego, ekranDoPamieci, ekranZPamieci, filtrujZapisane, godzinyZmianOpis, maWynikLogowania, zPowrotemDoAdministracji, BEZ_LINII_AWARII, liniePolaAwarii, maszynaPasujeDoLinii, opisNieZleca, juzZleconeNaZmianie, pytanieZlecTeraz, bezMinionychPozycji, zlecenieEdytowane, zdjeciaEdycji, pozycjeDlaInstancji, wzorzecZInstancji, instancjeWzorca, pozycjeZFormularza, siatkaMiesiaca, podgladKalendarza, przelaczDzien, najblizszeWystapienia,
+                       dlaKogoPoLudzku, adresaciPoLudzku, kierownicyStalego, czasZPola, uprawnienia, DZIALY_ROL, roleWDzialach, agendaZlecen, automatDlaStalego, ekranDoPamieci, ekranZPamieci, filtrujZapisane, godzinyZmianOpis, maWynikLogowania, BEZ_LINII_AWARII, liniePolaAwarii, maszynaPasujeDoLinii, opisNieZleca, juzZleconeNaZmianie, pytanieZlecTeraz, bezMinionychPozycji, zlecenieEdytowane, zdjeciaEdycji, pozycjeDlaInstancji, wzorzecZInstancji, instancjeWzorca, pozycjeZFormularza, siatkaMiesiaca, podgladKalendarza, przelaczDzien, najblizszeWystapienia,
                        zmianyDniZMacierzy, obslugujeZmianyWgDni, obslugujeWymogRcp, pozycjeZTekstu, pominDzisiajAkcja, doDodaniaSoboty, duplikatStalego, kalendarzZlecen, slowoZlecen, opisDniaKalendarza, sasiedniDzien, tydzienZlecen, poczatekTygodnia, zakresDniPoLudzku, powodPominiecia, ktoryDzienPoLudzku, MIESIACE, komunikatUciecia, logowania,
                        zlecenia, odbiorObchodu, pozycjeObchodu, pozycjaPasujeDoFiltru, FILTRY_POZYCJI, zmianaWKarencji, zmianaKarty, czyZamknacPoOdbiorze, kafelki, DNI_NAZWY, dniPoLudzku, harmonogramPoLudzku, nastepneWystapienie, zleceniaStale, stalyZFormularza, ZESTAW_STARTOWY, brakujaceZestawu, LINIA_KAZDA,
                        stalyDoFormularza, stalyZZlecenia, terminTeraz, wczytacPonownie, raz, przyWysylce, PONOW_PO_BLEDZIE_MS, zlecenieZeStalego, poleCzasu, loginZNazwy, pracownicyAdmin, nazwaRoliKrotka, pracownikZFormularza, stanHasla, bladHasla, pozycjaZFormularza, RODZAJE_URZADZEN, rodzajUrzadzenia, nazwaRodzajuUrzadzenia, miejsceAwarii, LINIA_HALI, wieleLinii, liniaDomyslna, grupyRol, biuroTransportu, polaczenieGK, programyNaPages, dostepZTelefonow, aktualizacjaSerwera, logowanieZInternetu, dostepZFormularza, kopieZFormularza, stanKopii, alarmyAdmina, chipyZlecen, wiecejOpcjiZlecenia,
                        planDoFormularza, planZeStanu, planZmianZapisy, skutkiPlanu, zmianyZFormularza, oknoWskaznikow, wskazniki, zakresZPamieci, planZFormularza, terminPoZFormularza, terminAktywacji, opisTerminuPlanu, dataDluga, startPierwszejZmiany, minutyZTekstu, godzinaPozycji,
                        brakMaszyn, pustyObchod, tekstBledu, kafelkiDoPokazania, czekaNaCiebie, zleceniaOdPrezesaDlaMnie, plakietkaZlecen, nazwaPriorytetu, priorytetyDoWyboru, MASZYNA_STOI,
-                       bezCzesci, rozdzialZlecenia, MOJE_DZIALY, szukaj, NAZWY_WYNIKOW, maszynyAdmin, dzialyDoZlecania, opisDlaKogo, podsumowanieDlaKogo, objasnienieDlaKogo, zleceniaDzialow, pustaListaZlecen, nazwaAdministracji };
+                       bezCzesci, rozdzialZlecenia, MOJE_DZIALY, szukaj, NAZWY_WYNIKOW, maszynyAdmin, dzialyDoZlecania, opisDlaKogo, podsumowanieDlaKogo, objasnienieDlaKogo, zleceniaDzialow, pustaListaZlecen };
 
   // ---- czytelność 2 — RCP (właściciel 2026-12-09, pkt 2): Grafik na telefonie (≤ 820 px) jako „jeden dzień” — nagłówek dnia ze
   // strzałkami ← →, osoby w wierszach, zmiana jako przyciski-segmenty „— I II III”. Komputer zostaje przy siatce osoba × 7 dni.

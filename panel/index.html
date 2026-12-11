@@ -41,7 +41,7 @@
       <button class="glowny" type="submit">Zaloguj</button>
     </form>
     <p id="blad-logowania" class="blad" role="alert" hidden></p>
-    <p class="hala-konto-skad">Konto zakłada Menedżer w Panelu Zarządczym GK&nbsp;→&nbsp;Administracja.</p>
+    <p class="hala-konto-skad">Konto zakłada Menedżer w Panelu Zarządczym GK&nbsp;→&nbsp;Ustawienia.</p>
   </div>
 </main>
 
@@ -58,30 +58,24 @@
     </div>
     <button type="button" role="tab" data-widok="na-zywo" aria-selected="true"><span class="ikona" data-ikona="pulpit" aria-hidden="true"></span><span>Pulpit</span><span id="plakietka-zlecen" class="plakietka" hidden title="Zadania do odbioru"></span></button>
     <button type="button" role="tab" data-widok="zlecenia" aria-selected="false"><span class="ikona" data-ikona="zlecenia" aria-hidden="true"></span><span>Zadania</span></button>
-    <!-- Wyniki (D98; właściciel 2026-12-10: jedna sekcja z dawnymi Wskaźnikami): kierownik zakładu, Menedżer, Prezes i kierownik działu
-         (swój dział, bez Jakości i Awarii) — panel.js: pokazAnalityke. -->
-    <button type="button" role="tab" data-widok="wyniki" class="w-wiecej" aria-selected="false" hidden><span class="ikona" data-ikona="wskazniki" aria-hidden="true"></span><span>Wyniki</span></button>
-    <button type="button" role="tab" data-widok="raporty" class="w-wiecej" aria-selected="false"><span class="ikona" data-ikona="raporty" aria-hidden="true"></span><span>Raporty</span></button>
-    <!-- RCP (2026-11-19): tylko kierownik zakładu i admin (panel.js: pokazAnalityke); jak Wskaźniki i Raporty — `.w-wiecej`, na telefonie schowane
-         (zatwierdzanie godzin robi się przy komputerze; terminal na hali to osobna strona terminal.html). -->
+    <!-- Statystyki (właściciel 2026-12-10: dawne Wyniki/Wskaźniki + Raporty w jednej sekcji; kod widoku 'wyniki' bez zmian): kierownik zakładu,
+         Menedżer, Prezes i kierownik działu (swój dział, bez Jakości, Awarii, Raportów i Plików) — panel.js: pokazAnalityke. -->
+    <button type="button" role="tab" data-widok="wyniki" class="w-wiecej" aria-selected="false" hidden><span class="ikona" data-ikona="wskazniki" aria-hidden="true"></span><span>Statystyki</span></button>
+    <!-- RCP (2026-11-19): kierownik zakładu, Menedżer, Prezes (podgląd) — panel.js: pokazAnalityke. Osobna pozycja menu (decyzja 10.12). -->
     <button type="button" role="tab" data-widok="rcp" class="w-wiecej" aria-selected="false" hidden><span class="ikona" data-ikona="zegar" aria-hidden="true"></span><span>RCP</span></button>
     <button type="button" id="menu-awaria" class="menu-akcja" title="Zgłoś awarię" hidden><span class="ikona" data-ikona="awaria" aria-hidden="true"></span><span class="tylko-komputer">Zgłoś awarię</span><span class="tylko-telefon">Awaria</span></button>
-    <!-- Właściciel 2026-11-17: Panel nie ma „☰ Więcej” — ostatnia pozycja paska to Administracja (STYL-GK §8, wyjątek). Dolny pasek telefonu:
-         Pulpit, Zlecenia, Awaria, Administracja; Wskaźniki i Raporty (.w-wiecej — schowane na telefonie przez wspólne hala.css) są tam
-         chipami w Administracji, a na komputerze zostają w menu po lewej. Plakietka „Nie wysłane” siedzi na Administracji. -->
-    <button type="button" role="tab" data-widok="administracja" id="menu-administracja" aria-selected="false" hidden><span class="ikona" data-ikona="administracja" aria-hidden="true"></span><span>Administracja</span></button>
+    <!-- Ustawienia (dawna Administracja; kod widoku i id bez zmian) — grupy opisane przy #admin-chipy. Telefon (STYL-GK §8): Pulpit, Zadania,
+         Awaria, Więcej; pozycje .w-wiecej (Statystyki, RCP, Ustawienia) są na liście „Więcej”. -->
+    <button type="button" role="tab" data-widok="administracja" id="menu-administracja" class="w-wiecej" aria-selected="false" hidden><span class="ikona" data-ikona="ustawienia" aria-hidden="true"></span><span>Ustawienia</span></button>
+    <button type="button" role="tab" data-widok="wiecej" id="menu-wiecej" class="tylko-telefon" aria-selected="false" hidden><span class="ikona" data-ikona="wiecej" aria-hidden="true"></span><span>Więcej</span></button>
     <div class="hala-menu-stopka"><button type="button" id="menu-wyloguj"><span class="ikona" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 20H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h3"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg></span><span>Wyloguj</span></button></div>
   </nav>
 
   <header class="naglowek">
     <div class="zmiana" id="zmiana"></div>
     <div class="zegar" id="zegar">--:--</div>
-    <div class="kto"><button id="szukaj" class="maly" type="button" aria-label="Szukaj" title="Szukaj: zadanie (ZL-…), osoba, maszyna, linia, dział (klawisz /)"><span class="ik" data-ikona="szukaj" data-rozmiar="18"></span><span class="szukaj-napis">Szukaj</span></button><button id="dzwiek" class="maly" type="button" aria-pressed="false"><span class="ik" data-ikona="alerty" data-rozmiar="18"></span></button><button id="konto" class="maly hala-konto-przycisk" type="button" aria-label="Konto i personalizacja" title="Konto i personalizacja"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="currentColor"/><path d="M4 20c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5" fill="currentColor"/></svg><span class="nag-podpis">Konto</span></button></div>
+    <div class="kto"><button id="szukaj" class="maly" type="button" aria-label="Szukaj" title="Szukaj: zadanie (ZL-…), osoba, maszyna, linia, dział (klawisz /)"><span class="ik" data-ikona="szukaj" data-rozmiar="18"></span><span class="szukaj-napis">Szukaj</span></button><button id="dzwiek" class="maly" type="button" aria-pressed="false"><span class="ik" data-ikona="alerty" data-rozmiar="18"></span></button><button id="konto" class="maly hala-konto-przycisk" type="button" aria-label="Personalizacja" title="Personalizacja"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4 4h-2.5a2 2 0 0 0-1.5 3.3c.4.5.5 1 .5 1.4 0 .8-.7 1.3-2.5 1.3z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10.5" cy="6.5" r="1"/><circle cx="15.5" cy="7.5" r="1"/></svg><span class="nag-podpis">Personalizacja</span></button></div>
   </header>
-
-  <!-- P15 (audyt 10.12): telefon — Wskaźniki, Wyniki, Raporty i RCP otwiera się z listy Administracji, a nie miały do niej powrotu
-       (podekrany Administracji mają „‹ Administracja”). Ten sam przycisk nad tymi ekranami; pokazuje panel.js, tylko na telefonie (CSS). -->
-  <div class="admin-powrot powrot-z-raportow" id="powrot-z-raportow" hidden><button type="button" class="maly" id="powrot-z-raportow-przycisk"><span class="ik" data-ikona="szewron-lewo" data-rozmiar="18"></span>Administracja</button></div>
 
   <div id="na-zywo" class="na-zywo">
     <div class="pulpit-gora">
@@ -272,59 +266,81 @@
     </section>
   </div>
 
-  <!-- Właściciel 2026-12-10: „Wskaźniki i Wyniki chyba powinny być w jednej rozbudowanej i przebudowanej sekcji” — jedna sekcja „Wyniki”
-       (wyniki-widok.js): JEDEN okres na górze dla całej sekcji (Ta zmiana / Dziś / Tydzień / Miesiąc / Zakres), filtr Dział i Osoba
-       (dotyczy zadań), skróty do części Zakład · Działy · Osoby · Jakość · Awarie i po jednym bloku na temat (bez powtórzeń). Zadania liczy
-       tylko HalaWyniki (jedna reguła „Zadania w terminie” — wg TERMINU w okresie), jakość i awarie — Hala.wskaznikiOkresu (dłuższe okresy
-       serwer, GET /api/v1/panel/wskazniki). Kierownik działu widzi tylko zadania swojego działu. -->
-  <div id="wyniki" class="administracja-widok" hidden>
-    <section aria-labelledby="t-wyniki" class="sekcja-wynikow">
-      <h2 id="t-wyniki">Wyniki</h2>
-      <div class="chipy wyniki-okresy" id="wyniki-okresy" role="group" aria-label="Okres">
-        <button type="button" class="chip" data-okres="zmiana" aria-pressed="false">Ta zmiana</button>
-        <button type="button" class="chip" data-okres="dzis" aria-pressed="false">Dziś</button>
-        <button type="button" class="chip" data-okres="tydzien" aria-pressed="false">Tydzień</button>
-        <button type="button" class="chip" data-okres="miesiac" aria-pressed="true">Miesiąc</button>
-        <button type="button" class="chip" data-okres="zakres" aria-pressed="false">Zakres</button>
+  <!-- Statystyki (właściciel 2026-12-10: „Raporty też do sekcji Wskaźniki… kompletna sekcja, gdzie można sprawdzić dane, statystyki i generować
+       pliki”; „Wskaźniki → Statystyki”). Kod widoku 'wyniki' i id części bez zmian (testy, pamięć ekranu, stare adresy). Trzy zakładki
+       z podkreśleniem jak w Zadaniach, bo każda część ma własny okres:
+         · Wyniki (wyniki-widok.js) — JEDEN okres na górze (Ta zmiana / Dziś / Tydzień / Miesiąc / Zakres), filtr Dział i Osoba, skróty
+           Zakład · Działy · Osoby · Jakość · Awarie; zadania liczy tylko HalaWyniki, jakość i awarie — Hala.wskaznikiOkresu (dłuższe okresy serwer).
+         · Raporty — raporty zmian z dwóch dni (panel.js: rysujRaporty) i próby jakościowe (proby.js, własny okres).
+         · Pliki — zestawienia „Do Excela” (HalaEksport, rodzaje według roli; własny zakres dat).
+       „Pobierz” wybranej zakładki stoi w nagłówku po prawej (Wyniki: Excel, PDF, CSV; Raporty: PDF, Word). Kierownik działu ma tylko Wyniki
+       swojego działu (bez zakładek), Prezes — Wyniki i Raporty bez plików (jak dotąd). -->
+  <div id="wyniki" class="administracja-widok" data-zakladka="wyniki" hidden>
+    <section aria-labelledby="t-statystyki" class="sekcja-wynikow">
+      <div class="naglowek-raportow"><h2 id="t-statystyki">Statystyki</h2><div id="wyniki-pobierz" hidden></div><div id="raporty-pobierz"></div></div>
+      <div class="tryb-zlecen" id="statystyki-zakladki" role="group" aria-label="Część statystyk">
+        <button type="button" class="zakladka-trybu" data-zakladka="wyniki" aria-pressed="true">Wyniki</button>
+        <button type="button" class="zakladka-trybu" data-zakladka="raporty" aria-pressed="false">Raporty</button>
+        <button type="button" class="zakladka-trybu" data-zakladka="pliki" aria-pressed="false">Pliki</button>
       </div>
-      <!-- D47: „Zakres” — od/do (dni zakładu, włącznie, najwyżej 366). -->
-      <div id="wyniki-zakres" hidden></div>
-      <form class="filtry-zlecen wyniki-filtry-panel" id="wyniki-filtry" autocomplete="off">
-        <label>Dział<select name="dzial"><option value="">wszystkie</option></select></label>
-        <label>Osoba<select name="osoba"><option value="">wszyscy</option></select></label>
-      </form>
-      <p class="slaby okres-opis" id="wyniki-opis"></p>
-      <nav class="wyniki-kotwice" id="wyniki-kotwice" aria-label="Części wyników">
-        <button type="button" class="maly" data-kotwica="zaklad">Zakład</button>
-        <button type="button" class="maly" data-kotwica="dzialy">Działy</button>
-        <button type="button" class="maly" data-kotwica="osoby">Osoby</button>
-        <button type="button" class="maly" data-kotwica="jakosc">Jakość</button>
-        <button type="button" class="maly" data-kotwica="awarie">Awarie</button>
-      </nav>
-      <div id="wyniki-tresc"></div>
+      <div id="statystyki-wyniki" data-czesc-statystyk="wyniki">
+        <div class="chipy wyniki-okresy" id="wyniki-okresy" role="group" aria-label="Okres">
+          <button type="button" class="chip" data-okres="zmiana" aria-pressed="false">Ta zmiana</button>
+          <button type="button" class="chip" data-okres="dzis" aria-pressed="false">Dziś</button>
+          <button type="button" class="chip" data-okres="tydzien" aria-pressed="false">Tydzień</button>
+          <button type="button" class="chip" data-okres="miesiac" aria-pressed="true">Miesiąc</button>
+          <button type="button" class="chip" data-okres="zakres" aria-pressed="false">Zakres</button>
+        </div>
+        <!-- D47: „Zakres” — od/do (dni zakładu, włącznie, najwyżej 366). -->
+        <div id="wyniki-zakres" hidden></div>
+        <form class="filtry-zlecen wyniki-filtry-panel" id="wyniki-filtry" autocomplete="off">
+          <label>Dział<select name="dzial"><option value="">wszystkie</option></select></label>
+          <label>Osoba<select name="osoba"><option value="">wszyscy</option></select></label>
+        </form>
+        <p class="slaby okres-opis" id="wyniki-opis"></p>
+        <nav class="wyniki-kotwice" id="wyniki-kotwice" aria-label="Części wyników">
+          <button type="button" class="maly" data-kotwica="zaklad">Zakład</button>
+          <button type="button" class="maly" data-kotwica="dzialy">Działy</button>
+          <button type="button" class="maly" data-kotwica="osoby">Osoby</button>
+          <button type="button" class="maly" data-kotwica="jakosc">Jakość</button>
+          <button type="button" class="maly" data-kotwica="awarie">Awarie</button>
+        </nav>
+        <div id="wyniki-tresc"></div>
+      </div>
+      <div id="raporty" data-czesc-statystyk="raporty" hidden>
+        <h3 id="t-raporty">Raporty zmian</h3>
+        <div id="bez-raportu" class="bez-raportu" hidden></div>
+        <div id="lista-raportow" class="lista"></div>
+        <!-- D56: próby jakościowe (Lider i KJ) widoczne dla kierownika zakładu, Menedżera i Prezesa. -->
+        <h3 id="t-proby" class="sekcja-prob">Próby jakościowe</h3>
+        <form class="filtry-zlecen" id="filtry-prob" autocomplete="off">
+          <label>Okres<select name="okres"><option value="1">dziś i wczoraj</option><option value="7">7 dni</option><option value="30">30 dni</option></select></label>
+          <label>Kto<select name="zrodlo"><option value="">Lider i Kontrola Jakości</option><option value="lider">Lider</option><option value="kj">Kontrola Jakości</option></select></label>
+        </form>
+        <div id="lista-prob" class="lista"></div>
+      </div>
+      <!-- Zestawienia do Excela (D32) — rodzaje według roli (HalaEksport.dlaRol); konto ekranu i Prezes nic nie pobierają. -->
+      <div id="statystyki-pliki" data-czesc-statystyk="pliki" hidden><div id="eksport-raporty"></div></div>
     </section>
   </div>
 
   <div id="administracja" class="administracja-widok" hidden>
     <section aria-labelledby="t-administracja">
-      <h2 id="t-administracja">Administracja</h2>
+      <h2 id="t-administracja">Ustawienia</h2>
       <!-- K-P11 (2026-12-07): telefon — w otwartej części zamiast tytułu stoi powrót do listy części i nazwa części (rysuje administracja.js, pokazuje CSS). -->
-      <div class="admin-powrot"><button type="button" class="maly" id="admin-wstecz"><span class="ik" data-ikona="szewron-lewo" data-rozmiar="18"></span>Administracja</button><b id="admin-nazwa-czesci"></b></div>
+      <div class="admin-powrot"><button type="button" class="maly" id="admin-wstecz"><span class="ik" data-ikona="szewron-lewo" data-rozmiar="18"></span>Ustawienia</button><b id="admin-nazwa-czesci"></b></div>
       <!-- Alarmy huba (etap 2): kopia poza komputerem, adres huba na Pages, token GitHub, miejsce na dysku. -->
       <div id="admin-alarmy" class="admin-alarmy" role="alert" hidden></div>
-      <!-- D49: kierownik zakładu / UR / KJ widzi tylko „Pracownicy” ze swoim zespołem — zdanie o zakresie rysuje administracja.js. -->
+      <!-- D49: kierownik zakładu widzi w Pracownikach tylko swój zespół — zdanie o zakresie rysuje administracja.js. -->
       <p id="admin-zespol" class="slaby opis-widoku" hidden></p>
-      <!-- UI etap 2: cztery części. Rzadkie rzeczy techniczne (dostęp z telefonów, logowanie z internetu, sieć zakładu,
-           Połączenia GK, od 2026-11-10 także kopie i tunel) są razem w „Ustawienia” (kod części: serwis); progi alarmów i godziny
-           zmian to „Progi i godziny” (kod: ustawienia) — od P21 (audyt 10.12) „Progi alarmów”, a godziny zmian są w „Plan zmian”. Etykiety QR drukuje przycisk w Maszynach. STYL-GK §8: „Kody QR” to wejście do okna kodów QR (kody.js).
-           Właściciel 2026-11-26: bez chipów „Dane” (czyszczenie tylko w Zlecenia → Czyszczenie) i „Nie wysłane” (pasek połączenia, Moje konto). -->
-      <div class="chipy" id="admin-chipy" role="group" aria-label="Część administracji">
-        <!-- Czytelność 2 (właściciel 2026-12-09, pkt 13): części w trzech grupach z małym nagłówkiem — Ludzie · Zakład · Serwer, na telefonie
-             osobno Raporty (Wskaźniki, Wyniki, Raporty, RCP — na komputerze są w menu po lewej, chipy .chip-telefon). Wcześniej (P3, 2026-11-27)
-             jeden rząd wg STYL-GK §8. Każdy chip z ikoną liniową; kody części bez zmian. Grupę bez widocznych chipów chowa administracja.js,
-             lista na telefonie (K-P11) bierze grupy i kolejność stąd. -->
+      <!-- Ustawienia (właściciel 2026-12-10): grupy Moje konto · Ludzie · Zakład · Serwer; kto co widzi — W.czesciAdministracji (widok.js).
+           Kody części bez zmian: „Serwer” = 'serwis', „Progi alarmów” = 'ustawienia'. Lista na telefonie (K-P11) bierze grupy i kolejność stąd. -->
+      <div class="chipy" id="admin-chipy" role="group" aria-label="Część ustawień">
+        <div class="admin-grupa" data-grupa="konto" role="group" aria-label="Moje konto">
+        <button type="button" class="chip" data-czesc="konto" aria-pressed="true"><span class="ik" data-ikona="osoba" data-rozmiar="16"></span>Moje konto</button>
+        </div>
         <div class="admin-grupa" data-grupa="ludzie" role="group" aria-label="Ludzie"><span class="admin-grupa-nazwa" aria-hidden="true">Ludzie</span>
-        <button type="button" class="chip" data-czesc="pracownicy" aria-pressed="true"><span class="ik" data-ikona="konta" data-rozmiar="16"></span>Pracownicy</button>
+        <button type="button" class="chip" data-czesc="pracownicy" aria-pressed="false"><span class="ik" data-ikona="konta" data-rozmiar="16"></span>Pracownicy</button>
         <button type="button" class="chip" data-czesc="urlopy" aria-pressed="false"><span class="ik" data-ikona="urlop" data-rozmiar="16"></span>Urlopy</button>
         <button type="button" class="chip" data-czesc="role" aria-pressed="false"><span class="ik" data-ikona="zamek" data-rozmiar="16"></span>Role i uprawnienia</button>
         <button type="button" class="chip" data-czesc="logowania" aria-pressed="false"><span class="ik" data-ikona="lista" data-rozmiar="16"></span>Logowania</button>
@@ -335,44 +351,27 @@
         <button type="button" class="chip" data-czesc="plan" aria-pressed="false"><span class="ik" data-ikona="kalendarz" data-rozmiar="16"></span>Plan zmian</button>
         <button type="button" class="chip" data-czesc="ustawienia" aria-pressed="false"><span class="ik" data-ikona="licznik" data-rozmiar="16"></span>Progi alarmów</button>
         </div>
-        <div class="admin-grupa" data-grupa="serwer" role="group" aria-label="Serwer"><span class="admin-grupa-nazwa" aria-hidden="true">Serwer</span>
-        <button type="button" class="chip" data-czesc="serwis" aria-pressed="false"><span class="ik" data-ikona="ustawienia" data-rozmiar="16"></span>Ustawienia</button>
-        </div>
-        <div class="admin-grupa chip-telefon" data-grupa="raporty" role="group" aria-label="Raporty"><span class="admin-grupa-nazwa" aria-hidden="true">Raporty</span>
-        <button type="button" class="chip chip-telefon" data-czesc="wyniki" aria-pressed="false"><span class="ik" data-ikona="wskazniki" data-rozmiar="16"></span>Wyniki</button>
-        <button type="button" class="chip chip-telefon" data-czesc="raporty" aria-pressed="false"><span class="ik" data-ikona="raporty" data-rozmiar="16"></span>Raporty</button>
-        <button type="button" class="chip chip-telefon" data-czesc="rcp" aria-pressed="false"><span class="ik" data-ikona="zegar" data-rozmiar="16"></span>RCP</button>
+        <div class="admin-grupa" data-grupa="serwer" role="group" aria-label="Serwer">
+        <button type="button" class="chip" data-czesc="serwis" aria-pressed="false"><span class="ik" data-ikona="komputer" data-rozmiar="16"></span>Serwer</button>
         </div>
       </div>
       <!-- K-P11: telefon — lista części jeden pod drugim zamiast rzędu chipów (te same kody części; rysuje administracja.js z chipów wyżej). -->
-      <div id="admin-wybor" class="admin-drzwi" role="group" aria-label="Części administracji"></div>
+      <div id="admin-wybor" class="admin-drzwi" role="group" aria-label="Części ustawień"></div>
       <div id="admin-tresc" class="admin-tresc"></div>
-      <!-- 2026-12-10: Kody QR aplikacji (dawniej w koncie), a na telefonie także Instrukcja i wersja (Panel nie ma „Więcej”) — HalaKonto.stopkaWiecej. -->
-      <div id="admin-stopka"></div>
+    </section>
+  </div>
+
+  <!-- Więcej (tylko telefon, STYL-GK §8): Statystyki, RCP i Ustawienia — te pozycje menu, które ta osoba ma (rysuje panel.js z menu), pod nimi
+       Kody QR aplikacji, Instrukcja i wersja (HalaKonto.stopkaWiecej). Na komputerze wszystko jest w menu po lewej. -->
+  <div id="wiecej" class="administracja-widok" hidden>
+    <section aria-labelledby="t-wiecej">
+      <h2 id="t-wiecej">Więcej</h2>
+      <div id="wiecej-lista" class="admin-drzwi" role="group" aria-label="Więcej"></div>
+      <div id="wiecej-stopka" class="admin-drzwi"></div>
     </section>
   </div>
 
   <div id="rcp" class="rcp-widok" hidden></div>
-
-  <div id="raporty" class="raporty" hidden>
-    <section aria-labelledby="t-raporty">
-      <div class="naglowek-raportow"><h2 id="t-raporty">Raporty zmian</h2><div id="raporty-pobierz"></div></div>
-      <div id="bez-raportu" class="bez-raportu" hidden></div>
-      <div id="lista-raportow" class="lista"></div>
-    </section>
-    <!-- Zestawienia CSV do Excela (D32) — rodzaje według roli (HalaEksport.dlaRol); konto ekranu nic nie pobiera.
-         P24 (audyt 10.12): osobna karta pod raportami (awarie, zadania, próby, BHP to nie raporty zmian) — dawniej na górze „Raportów zmian”. -->
-    <section class="sekcja-eksportu" aria-label="Do Excela"><div id="eksport-raporty"></div></section>
-    <!-- D56: próby jakościowe (Lider i KJ) widoczne dla kierownika zakładu i administratora. -->
-    <section aria-labelledby="t-proby" class="sekcja-prob">
-      <h2 id="t-proby">Próby jakościowe</h2>
-      <form class="filtry-zlecen" id="filtry-prob" autocomplete="off">
-        <label>Okres<select name="okres"><option value="1">dziś i wczoraj</option><option value="7">7 dni</option><option value="30">30 dni</option></select></label>
-        <label>Kto<select name="zrodlo"><option value="">Lider i Kontrola Jakości</option><option value="lider">Lider</option><option value="kj">Kontrola Jakości</option></select></label>
-      </form>
-      <div id="lista-prob" class="lista"></div>
-    </section>
-  </div>
 </div>
 
 <!-- Okna (kierownik): nowe zlecenie dla działu i zgłoszenie awarii do UR. -->
@@ -795,8 +794,8 @@
   </form>
 </dialog>
 
-<!-- „Moje konto” to wspólne okno z ../wspolne/konto.js (HalaKonto.mojeKonto) — to samo co w Liderze, UR i KJ (STYL-GK §3).
-     Powiadomienia Panelu dorysowuje panel.js (id="konto-powiadomienia"). Tu tylko lista odrzuconych przez hub. -->
+<!-- Personalizacja i „Moje konto” rysuje ../wspolne/konto.js (HalaKonto.przyciskPersonalizacji, sekcjaKonta) — to samo co w Liderze,
+     UR i KJ (STYL-GK §3). Tu tylko lista odrzuconych przez hub. -->
 <dialog id="okno-odrzucone" class="okno" aria-labelledby="t-okno-odrzucone">
   <form method="dialog">
     <h2 id="t-okno-odrzucone">Nie wysłane</h2>

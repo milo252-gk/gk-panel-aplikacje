@@ -461,15 +461,18 @@
     const k = hala.stanKolejki().moje;
     if (k && !(await UR.potwierdz('Wylogować?', `Czeka na wysłanie: ${k}. Wyślą się, gdy znowu zalogujesz się na tym urządzeniu.`, 'Wyloguj'))) return;
     await hala.wyloguj();
+    /* Następna osoba na wspólnym telefonie zaczyna od ekranu startowego, nie od Ustawień, z których zwykle się wylogowuje
+       (recenzja 11.12, B2): adres bez #… — pokazEkran czyta go po zalogowaniu. */
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { location.hash = ''; }
     pokazSesje();
   }
   $('menu-wyloguj').addEventListener('click', wyloguj);   // stopka menu na komputerze, jak w GK Trasy
-  /* „Konto i personalizacja” (ikona osoby z podpisem „Konto”, decyzja właściciela 2026-12-10): wspólne okno z ../wspolne/konto.js —
-     imię i nazwisko, Wygląd, Zmień hasło, Wyloguj. Powiadomienia i „Sprawdź dźwięki” — okno dzwonka (HalaNaglowek.zamontuj → powiadomienia),
-     „Czeka na wysłanie” — żółty pasek pod nagłówkiem, Kody QR, Instrukcja i wersja — dół „Więcej” (komputer: Instrukcja i wersja w menu). */
-  $('konto').addEventListener('click', () => global.HalaKonto.mojeKonto(hala, { aplikacja: 'ur', komunikat: (t, r) => UR.komunikat(t, r), wyloguj }));
+  /* „Personalizacja” w nagłówku (właściciel 10.12; wspólne okno z ../wspolne/konto.js, wygląd zapisany na koncie). Konto (Zmień hasło,
+     Wyloguj) — Więcej → Ustawienia → Moje konto; „Czeka na wysłanie” — żółty pasek pod nagłówkiem; powiadomienia — okno dzwonka. */
+  global.HalaKonto.przyciskPersonalizacji($('konto'), hala, { aplikacja: 'ur', komunikat: (t, r) => UR.komunikat(t, r), wyloguj });
+  global.HalaKonto.pilnujWygladu(hala);
   global.HalaKonto.pasekCzeka(hala, { komunikat: (t, r) => UR.komunikat(t, r), odrzucone: () => UR.idz('odrzucone') });
-  global.HalaKonto.stopkaMenu(hala, { aplikacja: 'ur', instrukcja: 'instrukcja.html' });
+  global.HalaKonto.stopkaMenu(hala, { aplikacja: 'ur', instrukcja: 'instrukcja.html', wyloguj });
 
   function pokazSesje() {
     const z = hala.zalogowany();
@@ -497,10 +500,15 @@
   /* Przegląd graficzny 2026-12-06 (U7): podekrany „Więcej” rysowane kodem wspólnym (Moje zgłoszenia, Moje wyniki, Urlopy zespołu,
      Nie wysłane) dostają ten sam link powrotu co własne podekrany. Kod wspólny rysuje do środka (.ekran-tresc, display: contents)
      i nie wie o linku — link i środek zakłada się raz i zostają przy kolejnych rysowaniach. */
-  const zPowrotem = def => ({ ...def, rysuj(el, parametr) {
+  // wstecz — dokąd prowadzi link powrotu: [adres, napis] (Urlopy zespołu leżą od 11.12 w Ustawieniach → powrót do Ustawień).
+  const zPowrotem = (def, wstecz = ['wiecej', 'Więcej']) => ({ ...def, rysuj(el, parametr) {
     let tresc = el.querySelector(':scope > .ekran-tresc');
+    // #ekran jest wspólny dla wszystkich ekranów: po przejściu z podekranu „Więcej” na podekran Ustawień (11.12) zostałby stary link
+    // powrotu — rysujemy szkielet od nowa, gdy link prowadzi gdzie indziej.
+    const powrot = el.querySelector(':scope > a.wstecz');
+    if (tresc && (!powrot || powrot.getAttribute('href') !== '#' + wstecz[0])) tresc = null;
     // Bez „z-wiecej” (recenzja 7.12, nr 18): te ekrany nie mają własnej pozycji w menu komputera, więc powrót do „Więcej” zostaje też od 821 px.
-    if (!tresc) { el.innerHTML = `<a class="wstecz" href="#wiecej">${UR.ik('szewron-lewo', 18)}Więcej</a><div class="ekran-tresc"></div>`; tresc = el.lastElementChild; }
+    if (!tresc) { el.innerHTML = `<a class="wstecz" href="#${wstecz[0]}">${UR.ik('szewron-lewo', 18)}${wstecz[1]}</a><div class="ekran-tresc"></div>`; tresc = el.lastElementChild; }
     return def.rysuj(tresc, parametr);
   } });
   UR.ekran('odrzucone', zPowrotem(Rdzen.ekranOdrzucone({ hala, kiedy: (c, t) => W.kiedy(c, t), alarm: true, kolejka: () => pasekPolaczenia.kolejka(),
@@ -527,31 +535,44 @@
       global.HalaUrlopy.rysuj(el, hala, { tytul: 'Urlopy zespołu', komunikat: (t, r) => UR.komunikat(t, r === 'ok' ? 'ok' : 'alarm'),
                                          potwierdz: (t, tr, tak) => UR.potwierdz(t, tr, tak), komunikatBledu, odswiez: () => pokazEkran() });
     },
+  }, ['ustawienia', 'Ustawienia']));
+
+  /* Ustawienia (decyzja właściciela 10.12, pkt 5 — jak Ustawienia w Panelu): Moje konto (kto, zapisy czekające, Zmień hasło, Wyloguj);
+     Ludzie — „Urlopy zespołu” (Lider Utrzymania Ruchu, Kierownik zakładu, Menedżer); Zakład — skrót do Ustawień Panelu (Menedżer). */
+  UR.ekran('ustawienia', zPowrotem({
+    zakladka: 'wiecej',
+    rysuj(el) {
+      global.HalaKonto.ekranUstawien(el, hala, { aplikacja: 'ur', komunikat: (t, r) => UR.komunikat(t, r), wyloguj, odrzucone: () => UR.idz('odrzucone'),
+        grupy: [
+          { tytul: 'Ludzie', pozycje: global.Hala.mozeUrlopyZespolu(hala.pracownik) ? [{ tekst: 'Urlopy zespołu', ikona: 'urlop', adres: '#urlopy' }] : [] },
+          { tytul: 'Zakład', pozycje: global.Hala.skrotyDoPanelu(hala.pracownik).map(s => ({ tekst: s.tekst, ikona: 'ustawienia', adres: s.adres })) },
+        ] });
+    },
   }));
 
   // STYL-GK §8: Plan (menu `.w-wiecej`) jest na telefonie tylko tutaj (dolny pasek: najwyżej 4 ekrany + Więcej); #plan działa jak dawniej.
   /* K-H10 (wybór właściciela 2026-12-07): każda pozycja „Więcej” ma małą ikonę z lewej — te same ikony dla tych samych pozycji co w
-     GK Produkcja i GK Kontrola Jakości (Moje zgłoszenia, Moje wyniki, Nie wysłane, Administracja). Ikonę dokładamy po narysowaniu
+     GK Produkcja i GK Kontrola Jakości (Moje zgłoszenia, Moje wyniki, Nie wysłane, Ustawienia). Ikonę dokładamy po narysowaniu
      wg adresu pozycji (część po #), więc sama lista zostaje listą zwykłych linków. */
-  const IKONY_WIECEJ = { liczniki: 'licznik', kpi: 'kpi', plan: 'plan', urlopy: 'urlop', administracja: 'administracja', zgloszenia: 'awaria', wyniki: 'trend', odrzucone: 'poczta' };
+  const IKONY_WIECEJ = { liczniki: 'licznik', kpi: 'kpi', plan: 'plan', zgloszenia: 'awaria', wyniki: 'trend', odrzucone: 'poczta', ustawienia: 'ustawienia' };
   UR.ekran('wiecej', {
     rysuj(el) {
       const kolejka = pasekPolaczenia.kolejka();
       el.innerHTML = `<h1>Więcej</h1>
         <nav class="menu">
           <a class="przycisk" href="#liczniki">Liczniki maszyn (motogodziny, cykle)</a>
-          ${UR.mozeKpi() ? '<a class="przycisk" href="#kpi">Wskaźniki Utrzymania Ruchu</a>' : ''}
+          ${UR.mozeKpi() ? '<a class="przycisk" href="#kpi">Statystyki Utrzymania Ruchu</a>' : ''}
           ${UR.kierownikUR() ? '<a class="przycisk" href="#plan">Plan przeglądów: karty i harmonogram</a>' : ''}
-          ${global.Hala.mozeUrlopyZespolu(hala.pracownik) ? '<a class="przycisk" href="#urlopy">Urlopy zespołu</a>' : ''}
-          ${global.Hala.skrotyDoPanelu(hala.pracownik).map(s => `<a class="przycisk" href="${esc(s.adres)}">${esc(s.tekst)}</a>`).join('')}
           <a class="przycisk" href="#zgloszenia">Moje zgłoszenia</a>
           <a class="przycisk" href="#wyniki">Moje wyniki</a>
           <a class="przycisk" href="#odrzucone">Nie wysłane${kolejka.odrzucone ? ` (${kolejka.odrzucone})` : ''}</a>
+          <a class="przycisk" href="#ustawienia">Ustawienia</a>
         </nav>
         <div data-stopka></div>`;
-      // 2026-12-10: Kody QR aplikacji, Instrukcja i wersja (dawniej w koncie) — na dole „Więcej”.
-      global.HalaKonto.stopkaWiecej(el.querySelector('[data-stopka]'), hala, { aplikacja: 'ur', instrukcja: 'instrukcja.html', kody: true });
       for (const a of el.querySelectorAll('.menu .przycisk')) a.insertAdjacentHTML('afterbegin', UR.ik(IKONY_WIECEJ[(a.getAttribute('href') || '').split('#')[1]] || 'wiecej', 20));
+      // 2026-12-10: Kody QR aplikacji, Instrukcja i wersja (dawniej w koncie) — na dole „Więcej”; od przeglądu spójności 10.12 jako zwykłe
+      // pozycje listy (z własnymi ikonami — dlatego po pętli ikon), pod listą sama wersja.
+      global.HalaKonto.stopkaWiecej(el.querySelector('[data-stopka]'), hala, { lista: el.querySelector('.menu'), aplikacja: 'ur', instrukcja: 'instrukcja.html', kody: true });
     },
   });
 
@@ -607,6 +628,8 @@
       return;
     }
     pokazSesje();
+    // Wygląd z konta przy sesji przywróconej z pamięci (wtedy nie ma zdarzenia „sesja”, które łapie HalaKonto.pilnujWygladu).
+    global.HalaKonto.synchronizujWyglad(hala);   // bez zalogowania: wygląd urządzenia (recenzja 11.12, R2)
     // Pływający „Skanuj QR” (D56, HalaDzialania.przyciskSkanu) powstaje przed hala.start(), gdy sesji jeszcze nie ma, i chowa się;
     // sesja przywrócona z pamięci nie wysyła zdarzenia „sesja”, więc po ponownym otwarciu aplikacji przycisk zostawał schowany
     // do wylogowania i zalogowania (przegląd hali 2026-12-05). Pokazujemy go według stanu po starcie.

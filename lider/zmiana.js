@@ -181,7 +181,7 @@
       <header><b>Przekazanie od ${esc(W.opisZmiany(prev.id, hala.slowniki))}</b><span class="slaby">${esc(od || '')} ${esc(W.godzina(d.czas_przekazania))}</span></header>
       <dl class="dane">${pola.map(([n, v]) => `<dt>${esc(n)}</dt><dd>${esc(v)}</dd>`).join('') || '<dd>Bez uwag</dd>'}</dl>
       ${odczytal ? `<p class="slaby">Przeczytane: ${esc(W.nazwaPracownika(hala.pracownicy, odczytal))} ${esc(W.godzina(d.czas_odczytu_przekazania))}</p>`
-                 : `<button type="button" class="glowny szeroki" data-odczytane="${esc(zlp.id)}">Przeczytałem</button>`}
+                 : `<button type="button" class="glowny szeroki" data-odczytane="${esc(zlp.id)}">Przeczytane</button>`}
     </article>`;
   }
 
