@@ -20,7 +20,7 @@ const MIN_HASLA = 8;
    a serwer i tak odpowiada na nią odmową. Auto przypisuje się dalej tutaj,
    na karcie auta — to jest sprawa floty, nie planu dnia.                 */
 /* Konto z Panelu Zarządczego GK (GK-KONTA.md) — jedna osoba, jedno konto we
-   wszystkich aplikacjach GK. Zakłada się je i zmienia w Panelu → Administracja;
+   wszystkich aplikacjach GK. Zakłada się je i zmienia w Panelu → Ustawienia → Pracownicy;
    tutaj tylko oglądamy. Hasło osoba zmienia sama w „Moje konto” (idzie do Panelu),
    auto przypisuje się dalej tutaj, na karcie auta.                          */
 function oknoKontaZPanelu(u) {
@@ -28,9 +28,9 @@ function oknoKontaZPanelu(u) {
     tytul: 'Konto ' + u.imie,
     tresc: `
       <div class="wstega info">Konto prowadzi <b>Panel Zarządczy GK</b> — imię i nazwisko,
-        rolę, telefon i wyłączenie zmieniasz w Panelu → <b>Administracja</b>${jestAdministratorem()
+        rolę, telefon i wyłączenie zmieniasz w Panelu → <b>Ustawienia → Pracownicy</b>${jestAdministratorem()
           ? '' : ' (albo prosisz o to administratora)'}. Hasło osoba
-        zmienia sama w oknie Konto. Auto przypisujesz tutaj: Flota → karta auta →
+        zmienia sama w Ustawienia → Moje konto. Auto przypisujesz tutaj: Flota → karta auta →
         <b>Kierowca</b>.${stan.zespolGk ? `<br>Ta osoba ma też role spoza GK Floty
         (albo jest administratorem), więc jej konta nie zmienisz tutaj.` : ''}</div>
       <div class="dwie-kolumny">
@@ -103,8 +103,8 @@ EKRANY.konta = {
 
     pole.innerHTML = `
       ${stan.kontaZPanelu ? `<div class="wstega info">Konta zakłada się w <b>Panelu
-        Zarządczym GK → Administracja</b> — jedna osoba, jedno konto we wszystkich aplikacjach
-        GK. GK Flota pobiera je sama co kilka minut (Administracja → Ustawienia → Zaawansowane → Konta GK). ${stan.zespolGk
+        Zarządczym GK → Ustawienia → Pracownicy</b> — jedna osoba, jedno konto we wszystkich aplikacjach
+        GK. GK Flota pobiera je sama co kilka minut (Ustawienia → Połączenia GK). ${stan.zespolGk
           ? `Konta <b>biura i kierowców</b> zakładasz też tutaj — „+ Dodaj konto” zapisuje
             je w Panelu.` : `Tutaj zostaje tylko awaryjny administrator.${zespol.powod
             ? `<br>${escHtml(zespol.powod)}` : ''}`}</div>` : ''}
@@ -157,7 +157,7 @@ EKRANY.konta = {
 /* „Konta kierowców” — ekran BIURA (R13, właściciel 2026-11-09): biuro GK Floty odblokowuje kierowców i zakłada
    ich konta, tak jak biuro GK Trasy. Konto powstaje w Panelu Zarządczym GK (POST /api/panel/osoba); konta biura
    i administratorów oraz ustawienia programu zostają przy administratorze (Administracja). Administrator ma
-   te same konta w Administracja → Konta, więc w jego menu tego ekranu nie ma.                                  */
+   te same konta w Ustawienia → Pracownicy, więc w jego menu tego ekranu nie ma.                                  */
 EKRANY.kierowcy = {
   tytul: 'Konta kierowców',
   tylkoBiuro: true,
@@ -250,15 +250,14 @@ function tylkoDoOdczytu(u) {
 
 /* D49: konto z Panelu, które administrator GK Floty zmienia tutaj (przez hub) — wszystkie
    role osoby są w jego zakresie (Biuro, Kierowca). Osoba z rolą spoza zakresu (kierownik,
-   biuro GK Trasy, administrator) zostaje przy „Zmień w Panelu → Administracja”. */
+   biuro GK Trasy, administrator) zostaje przy „Zmień w Panelu → Ustawienia → Pracownicy”. */
 function zmianaPrzezPanel(u) {
   return !!u && u.zrodlo === 'gk' && !!stan.kontaZPanelu && !!stan.zespolGk && !!u.edycja_w_programie;
 }
 
-/* Nazwa inna niż oknoKonta() z app.js, i to nie jest kosmetyka: funkcje
-   z kilku zwykłych <script> dzielą jedną przestrzeń nazw, a późniejsza
-   deklaracja nadpisuje wcześniejszą. Przy wspólnej nazwie przycisk 👤
-   („Moje konto") otwierał u administratora edytor cudzego konta. */
+/* Nazwa celowo inna niż funkcje konta osoby w app.js (dziś sekcjaMojegoKonta i oknoPersonalizacji; dawniej oknoKonta()):
+   funkcje z kilku zwykłych <script> dzielą jedną przestrzeń nazw, a późniejsza deklaracja nadpisuje wcześniejszą. Przy wspólnej
+   nazwie dawny przycisk konta w nagłówku otwierał u administratora edytor cudzego konta. */
 function oknoEdycjiKonta(u, adminow) {
   const nowy = !u;
   if (!nowy && u.zrodlo === 'trasex') return oknoKontaZTrasexu(u);
@@ -300,7 +299,7 @@ function oknoEdycjiKonta(u, adminow) {
         przypisz je komuś innemu.` : ''}</p>
         <fieldset><legend>Hasło i dostęp</legend>${u.zrodlo === 'gk' ? `
           <p class="slaby male">Hasło tego konta prowadzi Panel Zarządczy GK — hasło startowe ustawia się
-            w Panelu → Administracja.</p>` : `
+            w Panelu → Ustawienia → Pracownicy.</p>` : `
           <p class="slaby male">Hasła nikt tu nie wpisuje — osoba ustawia je sama przy logowaniu.
             Działa od razu, bez „Zapisz”.</p>
           <div class="konto-akcje">
@@ -389,7 +388,7 @@ function oknoKontaLokalnegoKierowcy(u) {
     tytul: 'Konto ' + u.imie,
     tresc: `
       <div class="wstega info">To konto prowadzi sam <b>GK Flota</b> (nie pochodzi z Panelu Zarządczego GK) — zmienia je
-        administrator: Administracja → Pracownicy. Auto przypisujesz tutaj: Flota → karta auta → <b>Kierowca</b>.</div>
+        administrator: Ustawienia → Pracownicy. Auto przypisujesz tutaj: Flota → karta auta → <b>Kierowca</b>.</div>
       <p class="slaby male">${escHtml(u.login)} · konto ${u.aktywny ? 'czynne' : 'wyłączone'}${u.pojazdy
         ? ` · auta: <b>${escHtml(u.pojazdy)}</b>` : ' · bez przypisanego auta'}.</p>`,
     przyciski: [{ napis: 'Zamknij', klik: z => z() }],
@@ -440,7 +439,7 @@ function oknoKontaZespolu(u) {
         <label class="plaska"><input type="checkbox" id="kz-aktywny"${u.aktywny ? ' checked' : ''}>
           Konto aktywne</label>
         <p class="slaby male">Wyłączone konto nie zaloguje się w żadnej aplikacji GK.
-          Usuwa administrator w Panelu → Administracja — tu możesz wyłączyć konto.${u.pojazdy
+          Usuwa administrator w Panelu → Ustawienia → Pracownicy — tu możesz wyłączyć konto.${u.pojazdy
           ? ` Auta <b>${escHtml(u.pojazdy)}</b> zostaną wtedy bez opiekuna.` : ''}</p>
         <fieldset><legend>Hasło i dostęp</legend>
           <p class="slaby male">Hasła nikt tu nie wpisuje — osoba ustawia je sama
@@ -455,7 +454,7 @@ function oknoKontaZespolu(u) {
 
     poOtwarciu: (tresc) => {
       const blad = tresc.querySelector('#kz-blad');
-      // Działania na koncie od razu w Panelu (jak przyciski w Panelu → Administracja).
+      // Działania na koncie od razu w Panelu (jak przyciski w Panelu → Ustawienia → Pracownicy).
       const dzialanie = (id, akcja, pytanie, opis, tak) => {
         const b = tresc.querySelector(id);
         if (!b) return;

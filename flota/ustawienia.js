@@ -21,28 +21,32 @@ const SZYFROWANIA = [['starttls', 'STARTTLS (najczęściej, port 587)'],
                      ['ssl', 'SSL/TLS (port 465)'],
                      ['brak', 'bez szyfrowania']];
 
+/* Zawartość części Ustawień administratora (decyzja właściciela 10.12.2026 wieczór: „Administrację zmień na Ustawienia […]
+   przyporządkuj odpowiednie ustawienia w odpowiednich miejscach”). Dawny jeden długi ekran z kartą „Zaawansowane” jest
+   rozłożony na części w grupach (administracja.js → czesciUstawien): Firma — „Firma” (nazwa, telefon do biura) i „Przeglądy
+   i terminy” (cykle, progi, checklista); Serwer — „Dostęp z telefonów” (tunel, GitHub Pages), „Kopie i dane” (kopie zapasowe,
+   trzymanie danych), „Połączenia GK” (Panel Zarządczy GK, Panel Zarządczy SP), „Poczta” (alarmy e-mailem). Każda część ma
+   swój „Zapisz” — zapis bierze tylko pola tej części (serwer przyjmuje zapis częściowy, format /api/ustawienia bez zmian).
+   Dawne „Zestawienia do Excela” zniknęły stąd: te same pliki są w „Pobierz” na ekranach Flota i Przeglądy (bez dublowania).
+   EKRANY.ustawienia zostaje w rejestrze (stare wejścia #ekran=ustawienia, alarmy) — pokazEkran kieruje je do części. */
+const CZESCI_SERWERA = ['firma', 'przeglady', 'dostep', 'kopie', 'polaczenia', 'poczta'];
+
 EKRANY.ustawienia = {
   tytul: 'Ustawienia',
   tylkoAdministrator: true,
 
-  /* Na wierzchu tylko to, co biuro zmienia na co dzień: firma, okno
-     ostrzegania i cykle, checklista, zestawienia do Excela. Wszystko
-     techniczne (poczta, tunel, GitHub Pages, kopie, klucze połączeń z Panelem
-     i GK Trasy, trzymanie danych) leży w jednej zwiniętej karcie
-     „Zaawansowane” (etap 2 poprawek UI, decyzja właściciela) — ustawia się to
-     raz, a na wierzchu straszyło i zasłaniało resztę. Alarm, który prowadzi
-     do takiej sekcji (kopia, tunel, adres na Pages), rozwija „Zaawansowane”
-     i przewija do niej: param.sekcja = id karty (pokazSekcjeUstawien).      */
   async rysuj(pole, param) {
+    param = param || {};
+    const czesc = CZESCI_SERWERA.includes(param.czesc) ? param.czesc : 'firma';
     const u = await sprobuj(() => API.get('/api/ustawienia'));
     if (!u) { pole.innerHTML = '<div class="pusto">Nie udało się wczytać ustawień.</div>'; return; }
+    odswiezAlarmyUstawien(u.alarmy_systemu);     // R1: wstęgi nad Ustawieniami z tej samej, świeżej odpowiedzi
     const pocztaStan = u.poczta_stan || {};
     const terminyStan = u.terminy_stan || {};
     const wlaczona = String(u.poczta_wlaczona) === '1';
 
-    pole.innerHTML = `
-      ${wstegiAlarmow(u.alarmy_systemu, true)}
-
+    const TRESC = {
+      firma: () => `
       <div class="karta">
         <h3>Firma</h3>
         <label class="pole">Nazwa firmy
@@ -53,8 +57,9 @@ EKRANY.ustawienia = {
                  value="${escHtml(u.telefon_biura || '')}" placeholder="np. 600 100 200">
           <span class="slaby male">Kierowca widzi go na ekranach bez auta i w menu
             (przycisk „Zadzwoń do biura”). Puste = nic nie pokazujemy.</span></label>
-      </div>
+      </div>`,
 
+      przeglady: () => `
       <div class="karta">
         <h3>Cykle i progi</h3>
         <div class="dwie-kolumny">
@@ -88,24 +93,33 @@ EKRANY.ustawienia = {
         <label class="pole"><textarea id="u-punkty" rows="10" maxlength="6000">${
           escHtml(u.punkty_przegladu
             || (u.punkty || []).map(p => `${p.kod}|${p.etykieta}`).join('\n'))}</textarea></label>
-      </div>
+      </div>`,
 
-      <div class="karta">
-        <h3>Zestawienia do Excela</h3>
-        <div class="chipy">
-          <button class="chip" data-eksport="flota">Flota</button>
-          <button class="chip" data-eksport="przeglady">Przeglądy</button>
-          <button class="chip" data-eksport="koszty">Koszty</button>
-          <button class="chip" data-eksport="tankowania">Tankowania</button>
+      dostep: () => kartaDostepu(u, sekcjaTunelu(u), sekcjaGithub(u)),
+
+      kopie: () => `${sekcjaKopii(u)}
+
+      <div class="karta" id="u-retencja">
+        <h3>Trzymanie danych</h3>
+        <div class="wstega uwaga">Starsze zdjęcia przeglądów znikają na zawsze — z serwera i z kopii. 0: nic nie kasujemy
+        (tak jest fabrycznie); zdjęcia usterek zostają.</div>
+        <div class="dwie-kolumny">
+          <label class="pole">Zdjęcia trzymaj (miesięcy)
+            <input id="u-retencja-zdjec" type="number" inputmode="numeric" min="0" max="240"
+                   value="${escHtml(u.retencja_zdjec_mies || '0')}"></label>
+          <label class="pole">Odczyty licznika trzymaj (dni)
+            <input id="u-retencja-odczytow" type="number" inputmode="numeric" min="0" max="3650"
+                   value="${escHtml(u.retencja_odczytow_dni || '0')}"></label>
         </div>
-        <p class="slaby male">Excel (.xlsx) i PDF tych zestawień — przycisk „Pobierz” na ekranach Auta i Przeglądy.</p>
-      </div>
+        ${jakDziala(`<p>Zdjęcia przeglądów są jedynym dowodem stanu auta z danego miesiąca i nie da się ich odtworzyć.
+          Przy najbliższej kopii znikają też z archiwów zdjęć (w <code>kopie/</code> i w folderze kopii poza komputerem).</p>`)}
+      </div>`,
 
-      <details class="karta karta-zwijana zaawansowane" id="u-zaawansowane">
-        <summary>Zaawansowane</summary>
-        <div class="zwijana-tresc">
-      <p class="slaby male" style="margin-top:0">Ustawia się je raz — zmiany w polach zapisuje przycisk „Zapisz ustawienia” na dole.</p>
+      polaczenia: () => `${sekcjaKontGk(u)}
 
+      ${sekcjaTrasexu(u)}`,
+
+      poczta: () => `
       <div class="karta" id="u-poczta">
         <div class="karta-gora"><h3>Poczta (alarmy o terminach e-mailem)</h3>
           <span class="plakietka p-${wlaczona ? 'wykonany' : 'oczekuje'}">${
@@ -163,95 +177,54 @@ EKRANY.ustawienia = {
         ${jakDziala(`<p>Program pilnuje terminów zawsze — widać je na pulpicie i w kalendarzu, także przy wyłączonym
           automacie. Przełącznik decyduje tylko o tym, czy program ma sam z siebie wysyłać e-maile; fabrycznie jest wyłączony,
           bo program nie pisze do ludzi bez wiedzy człowieka.</p>`)}
-      </div>
+      </div>`,
+    };
 
-      ${kartaDostepu(u, sekcjaTunelu(u), sekcjaGithub(u))}
-
-      ${sekcjaKopii(u)}
-
-      ${sekcjaKontGk(u)}
-
-      ${sekcjaTrasexu(u)}
-
-      <div class="karta" id="u-retencja">
-        <h3>Trzymanie danych</h3>
-        <div class="wstega uwaga">Starsze zdjęcia przeglądów znikają na zawsze — z serwera i z kopii. 0: nic nie kasujemy
-        (tak jest fabrycznie); zdjęcia usterek zostają.</div>
-        <div class="dwie-kolumny">
-          <label class="pole">Zdjęcia trzymaj (miesięcy)
-            <input id="u-retencja-zdjec" type="number" inputmode="numeric" min="0" max="240"
-                   value="${escHtml(u.retencja_zdjec_mies || '0')}"></label>
-          <label class="pole">Odczyty licznika trzymaj (dni)
-            <input id="u-retencja-odczytow" type="number" inputmode="numeric" min="0" max="3650"
-                   value="${escHtml(u.retencja_odczytow_dni || '0')}"></label>
-        </div>
-        ${jakDziala(`<p>Zdjęcia przeglądów są jedynym dowodem stanu auta z danego miesiąca i nie da się ich odtworzyć.
-          Przy najbliższej kopii znikają też z archiwów zdjęć (w <code>kopie/</code> i w folderze kopii poza komputerem).</p>`)}
-      </div>
-        </div>
-      </details>
-
+    pole.innerHTML = `${TRESC[czesc]()}
       <div class="przyciski">
-        <button class="glowny duzy" id="u-zapisz">Zapisz ustawienia</button>
+        <button class="glowny duzy" id="u-zapisz">Zapisz</button>
       </div>`;
 
-    podepnijTunel(pole);
-    podepnijKopie(pole);
-    podepnijKontaGk(pole);
-    podepnijTrasex(pole);
-    podepnijWstegiAlarmow(pole);
-    pole.querySelector('#u-zapisz').onclick = () => zapiszUstawienia();
-    pole.querySelector('#u-test').onclick = () => oknoProbnejWiadomosci();
-    pole.querySelectorAll('[data-eksport]').forEach(b => {
-      b.onclick = () => pobierzZestawienie(b.dataset.eksport);
-    });
-    // Karta „Zaawansowane” fabrycznie zwinięta; raz rozwinięte zostaje rozwinięte
-    // po zapisie i odświeżeniu ekranu (do końca tej wizyty w programie).
-    const zaawansowane = pole.querySelector('#u-zaawansowane');
-    zaawansowane.open = !!stan._zaawansowaneOtwarte;
-    zaawansowane.ontoggle = () => { stan._zaawansowaneOtwarte = zaawansowane.open; };
-    // Wejście z alarmu: rozwinąć kartę „Zaawansowane” i pokazać tę jedną sekcję —
-    // raz; odświeżenie po zapisie nie przewija drugi raz.
-    const p = param || {};
-    if (p.sekcja) {
-      const sekcja = p.sekcja;
-      delete p.sekcja;
-      pokazSekcjeUstawien(sekcja);
-    }
+    if (czesc === 'dostep') podepnijTunel(pole);
+    if (czesc === 'kopie') podepnijKopie(pole);
+    if (czesc === 'polaczenia') { podepnijKontaGk(pole); podepnijTrasex(pole); }
+    if (czesc === 'poczta') pole.querySelector('#u-test').onclick = () => oknoProbnejWiadomosci();
+    pole.querySelector('#u-zapisz').onclick = () => zapiszUstawienia(pole);
+    // Wejście z alarmu albo z „Otwórz ustawienie”: pokazać tę jedną kartę (raz; odświeżenie po zapisie nie przewija drugi raz).
+    if (param.sekcja) pokazSekcjeUstawien(param.sekcja);
   },
 };
 
-/* Sekcje karty „Zaawansowane”, do których prowadzą alarmy programu (alarmy_systemu
-   we flotex.py, pole `kod`). Alarm bez sekcji (mało miejsca na dysku) nie ma
-   czego otworzyć w Ustawieniach.                                             */
+/* Karty, do których prowadzą alarmy programu (alarmy_systemu we flotex.py, pole `kod`) i „Otwórz ustawienie” w Zaproś
+   kierowcę — i część Ustawień, w której leżą. Alarm bez karty (mało miejsca na dysku) nie ma czego otworzyć. */
 const SEKCJE_ALARMOW = {
   kopia: 'u-kopie', kopia_folder: 'u-kopie', pages: 'u-pages', tunel: 'u-tunel',
 };
+const CZESC_SEKCJI = {
+  'u-kopie': 'kopie', 'u-retencja': 'kopie', 'u-pages': 'dostep', 'u-tunel': 'dostep', 'u-dostep': 'dostep',
+  'u-poczta': 'poczta', 'u-konta-gk': 'polaczenia', 'u-polaczenie-gk': 'polaczenia',
+};
 
-/* Ustawienia są zakładką ekranu „Administracja” (administracja.js; STYL-GK §8), nie osobnym ekranem —
-   „jestem na Ustawieniach” znaczy więc: widać tę zakładkę. Samo `ustawienia` zostaje dla starego wejścia.  */
+/* „Jestem w Ustawieniach administratora” = na widoku jest jedna z części serwera/firmy (ekran „administracja”). */
 function naUstawieniach() {
-  return stan.ekran === 'ustawienia' || (stan.ekran === 'administracja' && stan.adminZakladka === 'ustawienia');
+  return stan.ekran === 'administracja' && CZESCI_SERWERA.includes(stan.ustawieniaCzesc);
 }
 
-/* Rozwija kartę „Zaawansowane” i przewija do karty `id`. Z innego ekranu (wstęga
-   alarmu na pulpicie) najpierw otwiera Ustawienia z tym samym celem.        */
+/* Pokazuje kartę `id` (rozwija zwinięte części nad nią i przewija). Z innego ekranu albo innej części — najpierw otwiera
+   właściwą część Ustawień z tym samym celem. */
 function pokazSekcjeUstawien(id) {
-  const zaawansowane = document.getElementById('u-zaawansowane');
-  if (!naUstawieniach() || !zaawansowane) {
-    pokazEkran('ustawienia', { sekcja: id });      // pokazEkran przekieruje do Administracja → Ustawienia
+  const czesc = CZESC_SEKCJI[id] || 'firma';
+  const karta = document.getElementById(id);
+  if (!naUstawieniach() || stan.ustawieniaCzesc !== czesc || !karta) {
+    pokazEkran('administracja', { czesc, sekcja: id });
     return;
   }
-  zaawansowane.open = true;
-  stan._zaawansowaneOtwarte = true;
-  const karta = document.getElementById(id);
   // Część może leżeć głębiej (np. „Dla serwisu” w karcie Dostęp z telefonów) — otwieramy każde zwinięte nad nią.
-  for (let d = karta && karta.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) d.open = true;
-  if (karta) karta.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  for (let d = karta.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) d.open = true;
+  karta.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
-/* Przycisk „Pokaż w Ustawieniach” we wstędze alarmu — na pulpicie
-   i w samych Ustawieniach. Ustawienia widzi tylko administrator.            */
+/* Przycisk „Pokaż w Ustawieniach” we wstędze alarmu — na pulpicie i nad Ustawieniami. Ustawienia widzi tylko administrator. */
 function podepnijWstegiAlarmow(pole) {
   pole.querySelectorAll('[data-do-sekcji]').forEach(b => {
     b.onclick = () => pokazSekcjeUstawien(b.dataset.doSekcji);
@@ -307,7 +280,7 @@ function sekcjaTunelu(u) {
       ${u.tunel_blokada_pinu ? `<div class="wstega blad">
         <b>Tunel nie ruszy, dopóki konta biura i administratora nie mają haseł
         min. 8 znaków (i nikt nie ma fabrycznego hasła „1234").</b><br>
-        Za tym adresem stoi cała kartoteka floty, a boty znajdują świeży tunel w kilkanaście minut. Popraw w zakładce Konta:
+        Za tym adresem stoi cała kartoteka floty, a boty znajdują świeży tunel w kilkanaście minut. Popraw w Ustawienia → Pracownicy:
         <ul>${(u.tunel_blokada_konta || []).map(k => `<li>${escHtml(k)}</li>`).join('')}</ul>
         </div>` : ''}
 
@@ -345,7 +318,7 @@ function sekcjaTunelu(u) {
         <input id="u-tunel-adres" maxlength="200" autocapitalize="none"
                value="${escHtml(u.tunel_adres || '')}"
                placeholder="np. https://flota.twojafirma.pl"></label>
-      <p class="slaby male" id="u-tunel-adres-opis">Tylko w trybie stałym: ten sam adres, który wpisałeś w panelu Cloudflare
+      <p class="slaby male" id="u-tunel-adres-opis">Tylko w trybie stałym: ten sam adres, który jest wpisany w panelu Cloudflare
       przy tunelu (<i>Public hostname</i>). Token generuje się raz w panelu Cloudflare (Zero Trust → Networks → Tunnels).</p>`,
         'u-tunel-serwis')}
       ${jakDziala(`<p>„Szybki” tunel ma adres losowy — Panel Zarządczy GK sam wpisuje go na stały adres i telefony znajdują go same; „Stały” wymaga własnej domeny w Cloudflare.</p>
@@ -406,7 +379,7 @@ function podepnijTunel(pole) {
 /* Konta GK — połączenie z Panelem Zarządczym GK (umowa GK-KONTA.md).
 
    Decyzja właściciela: jedna osoba ma jedno konto we wszystkich aplikacjach GK,
-   zakładane w Panelu → Administracja. GK Flota pobiera konta sama (co 5 minut),
+   zakładane w Panelu → Ustawienia → Pracownicy. GK Flota pobiera konta sama (co 5 minut),
    a ten ekran mówi, czy to działa i co z kontami, których nie dało się przenieść.
    Klucz jak inne sekrety: widać tylko, że jest ustawiony.                    */
 const STANY_KONT_GK = {
@@ -432,7 +405,7 @@ function sekcjaKontGk(u) {
       ${lok.auto ? `<div class="wstega ok">Połączono samo z Panelem na tym komputerze
         (<code>${escHtml(u.hub_adres || '')}</code>).</div>`
         : lok.plik === 'wylaczone' ? `<div class="wstega uwaga">Połączenie jest wyłączone w Panelu →
-          Administracja → Ustawienia → Połączenia GK — program nie łączy się sam, dopóki administrator Panelu go nie włączy.</div>`
+          Ustawienia → Serwer → Połączenia GK — program nie łączy się sam, dopóki administrator Panelu go nie włączy.</div>`
         : lok.plik === 'reczny' && !polaczone ? `<div class="wstega uwaga">W Panelu utworzono klucz ręcznie — wklej
           go w „Dla serwisu” albo w Panelu kliknij „Połącz na tym komputerze”.</div>`
         : lok.odlaczony ? '<p class="slaby male">Odłączono ręcznie — program nie łączy się sam.</p>' : ''}
@@ -448,7 +421,7 @@ function sekcjaKontGk(u) {
       ${lista('Bez konta — hasło do ustawienia w Panelu albo niech zaloguje się raz w aplikacji GK:',
               s.bez_pinu)}
       ${lista('Do wyjaśnienia:', s.konflikty)}
-      <p class="male">Konta wszystkich aplikacji GK zakłada się w <b>Panelu → Administracja</b>; program pobiera je co 5 minut
+      <p class="male">Konta wszystkich aplikacji GK zakłada się w <b>Panelu → Ustawienia → Pracownicy</b>; program pobiera je co 5 minut
         i logowanie działa dalej, gdy Panel chwilowo nie odpowiada.</p>
 
       ${dlaSerwisu(`<div class="dwie-kolumny">
@@ -456,14 +429,14 @@ function sekcjaKontGk(u) {
           <input id="u-hub-adres" maxlength="200" autocapitalize="none" spellcheck="false"
                  value="${escHtml(u.hub_adres || '')}"
                  placeholder="np. https://panel.twojafirma.pl"></label>
-        <label class="pole">Klucz z Panelu (Administracja → Ustawienia → Połączenia GK)
+        <label class="pole">Klucz z Panelu (Ustawienia → Połączenia GK)
           <input id="u-hub-klucz" type="password" autocomplete="off" spellcheck="false"
                  placeholder="${u.hub_klucz_ustawiony
                    ? 'klucz jest zapisany — zostaw puste, żeby go nie zmieniać'
                    : 'wklej klucz utworzony dla GK Flota'}"></label>
       </div>
       <p class="slaby male">Panel na tym komputerze łączy się sam — nic nie trzeba wklejać. Ręcznie (Panel na innym komputerze):
-        adres <code>https://…</code> i klucz z Panelu → Administracja → Ustawienia → Połączenia GK.
+        adres <code>https://…</code> i klucz z Panelu → Ustawienia → Serwer → Połączenia GK.
         Identyfikator tej instalacji: <code>${escHtml(u.hub_instancja || '—')}</code>.</p>`, 'u-konta-gk-serwis')}
 
       <div class="przyciski">
@@ -504,8 +477,8 @@ function podepnijKontaGk(pole) {
     const w = await sprobuj(() => API.post('/api/panel/lokalnie', {}));
     if (!w) return;
     komunikat(['polaczono', 'polaczony'].includes(w.wynik) ? 'Połączono z Panelem na tym komputerze — konta przyjdą za chwilę'
-      : w.wynik === 'wylaczone_w_panelu' ? 'Połączenie jest wyłączone w Panelu → Administracja → Ustawienia → Połączenia GK'
-        : 'Poprosiłem Panel o klucz — połączy się sam w ciągu minuty', w.wynik === 'wylaczone_w_panelu' ? 'blad' : 'ok');
+      : w.wynik === 'wylaczone_w_panelu' ? 'Połączenie jest wyłączone w Panelu → Ustawienia → Serwer → Połączenia GK'
+        : 'Prośba o klucz poszła do Panelu — połączy się sam w ciągu minuty', w.wynik === 'wylaczone_w_panelu' ? 'blad' : 'ok');
     setTimeout(() => { if (naUstawieniach()) odswiezEkran(); }, 1500);
   };
   we('u-hub-pobierz').onclick = async () => {
@@ -628,7 +601,7 @@ function podepnijTrasex(pole) {
       komunikat('Klucz skopiowany', 'ok');
     } catch (e) {
       poleKlucza.select();
-      komunikat('Nie udało się skopiować — zaznaczyłem klucz, skopiuj go ręcznie', 'blad');
+      komunikat('Nie udało się skopiować — klucz jest zaznaczony, skopiuj go ręcznie', 'blad');
     }
   };
   wylacz.onclick = async () => {
@@ -701,49 +674,52 @@ function stanPages(p, tunel) {
     ${p.opublikowano ? (p.aktualna ? '' : '<div class="wstega uwaga"><b>Panel wysyła nową wersję aplikacji.</b></div>')
       : '<div class="wstega uwaga">Panel Zarządczy GK jeszcze nie wysłał aplikacji na Pages.</div>'}
     ${p.adres_blad ? `<div class="wstega blad">Panel Zarządczy GK nie wysłał adresu na GitHub:
-      ${escHtml(p.adres_blad)} Panel ponawia sam — szczegóły w Panelu → Administracja →
-      Ustawienia → Dostęp z telefonów.</div>`
+      ${escHtml(p.adres_blad)} Panel ponawia sam — szczegóły w Panelu → Ustawienia →
+      Serwer → Dostęp z telefonów.</div>`
       : staryAdres ? `<div class="wstega uwaga">Na Pages jest jeszcze poprzedni adres
       tunelu (<code>${escHtml(p.adres_api)}</code>). Panel zwykle poprawia go sam w ciągu
       minuty.</div>` : ''}`;
 }
 
-async function zapiszUstawienia() {
-  const we = id => document.getElementById(id);
-  const dane = {
-    firma: we('u-firma').value.trim(),
-    telefon_biura: we('u-telefon-biura').value.trim(),
-    poczta_wlaczona: we('u-poczta-wlaczona').checked ? '1' : '0',
-    poranne_przypomnienia: we('u-poranne').checked ? '1' : '0',
-    mail_biura: we('u-mail-biura').value.trim(),
-    poczta_nadawca: we('u-poczta-nadawca').value.trim(),
-    poczta_serwer: we('u-poczta-serwer').value.trim(),
-    poczta_port: we('u-poczta-port').value.trim(),
-    poczta_szyfrowanie: we('u-poczta-szyfrowanie').value,
-    poczta_login: we('u-poczta-login').value.trim(),
-    poczta_stopka: we('u-poczta-stopka').value,
-    ostrzegaj_dni: we('u-ostrzegaj').value.trim(),
-    przeglad_dzien_miesiaca: we('u-dzien-protokolu').value.trim(),
-    dzien_ponaglenia: we('u-dzien-ponaglenia').value.trim(),
-    prog_skoku_km: we('u-prog-skoku').value.trim(),
-    punkty_przegladu: we('u-punkty').value,
-    retencja_zdjec_mies: we('u-retencja-zdjec').value.trim(),
-    retencja_odczytow_dni: we('u-retencja-odczytow').value.trim(),
-    tunel_tryb: we('u-tunel-tryb').value,
-    tunel_adres: we('u-tunel-adres').value.trim(),
-    hub_adres: we('u-hub-adres').value.trim(),
-    kopia_folder: we('u-kopia-folder').value.trim(),
-  };
+/* Zapis części Ustawień: tylko pola, które ta część pokazuje (pole === kontener części). Serwer przyjmuje zapis częściowy —
+   klucz, którego nie wysłano, zostaje jak był; format /api/ustawienia bez zmian. */
+async function zapiszUstawienia(pole) {
+  const we = id => (pole || document).querySelector('#' + id);
+  const dane = {};
+  const tekstPola = (klucz, id) => { const e = we(id); if (e) dane[klucz] = e.value.trim(); };
+  const zaznaczenie = (klucz, id) => { const e = we(id); if (e) dane[klucz] = e.checked ? '1' : '0'; };
+  tekstPola('firma', 'u-firma');
+  tekstPola('telefon_biura', 'u-telefon-biura');
+  zaznaczenie('poczta_wlaczona', 'u-poczta-wlaczona');
+  zaznaczenie('poranne_przypomnienia', 'u-poranne');
+  tekstPola('mail_biura', 'u-mail-biura');
+  tekstPola('poczta_nadawca', 'u-poczta-nadawca');
+  tekstPola('poczta_serwer', 'u-poczta-serwer');
+  tekstPola('poczta_port', 'u-poczta-port');
+  if (we('u-poczta-szyfrowanie')) dane.poczta_szyfrowanie = we('u-poczta-szyfrowanie').value;
+  tekstPola('poczta_login', 'u-poczta-login');
+  if (we('u-poczta-stopka')) dane.poczta_stopka = we('u-poczta-stopka').value;
+  tekstPola('ostrzegaj_dni', 'u-ostrzegaj');
+  tekstPola('przeglad_dzien_miesiaca', 'u-dzien-protokolu');
+  tekstPola('dzien_ponaglenia', 'u-dzien-ponaglenia');
+  tekstPola('prog_skoku_km', 'u-prog-skoku');
+  if (we('u-punkty')) dane.punkty_przegladu = we('u-punkty').value;
+  tekstPola('retencja_zdjec_mies', 'u-retencja-zdjec');
+  tekstPola('retencja_odczytow_dni', 'u-retencja-odczytow');
+  if (we('u-tunel-tryb')) dane.tunel_tryb = we('u-tunel-tryb').value;
+  tekstPola('tunel_adres', 'u-tunel-adres');
+  tekstPola('hub_adres', 'u-hub-adres');
+  tekstPola('kopia_folder', 'u-kopia-folder');
   // Klucz Panelu jak inne sekrety: puste pole znaczy „nie zmieniaj”.
-  const kluczPanelu = we('u-hub-klucz').value.trim();
+  const kluczPanelu = we('u-hub-klucz') ? we('u-hub-klucz').value.trim() : '';
   if (kluczPanelu) dane.hub_klucz = kluczPanelu;
   // Puste pole tokenu znaczy „nie zmieniaj", tak samo jak przy haśle poczty.
-  const token = we('u-tunel-token').value.trim();
+  const token = we('u-tunel-token') ? we('u-tunel-token').value.trim() : '';
   if (token) dane.tunel_token = token;
   // Puste pole hasła znaczy „nie zmieniaj", nie „skasuj". Serwer trzyma tę samą
   // zasadę, ale gdybyśmy wysłali tu pusty napis, jedno otwarcie i zapisanie
   // ekranu Ustawień skasowałoby firmie hasło do poczty.
-  const haslo = we('u-poczta-haslo').value;
+  const haslo = we('u-poczta-haslo') ? we('u-poczta-haslo').value : '';
   if (haslo) dane.poczta_haslo = haslo;
 
   if (dane.poczta_wlaczona === '1' && !dane.mail_biura) {
@@ -769,7 +745,7 @@ async function zapiszUstawienia() {
   // Zapis przestawia tunel od razu, ale cloudflared potrzebuje kilku sekund na
   // adres. Bez ponownego odczytu ekran zostałby na „łączy się…” i biuro
   // szukałoby błędu tam, gdzie go nie ma.
-  if (dane.tunel_tryb !== trybPrzed || token) czekajNaTunel();
+  if ((dane.tunel_tryb !== undefined && dane.tunel_tryb !== trybPrzed) || token) czekajNaTunel();
 }
 
 async function czekajNaTunel() {
@@ -820,14 +796,14 @@ async function pobierzZestawienie(nazwa, parametry) {
 /* Alarmy programu (kopia, adres na Pages, tunel, miejsce na dysku) —
    te same wstęgi na pulpicie administratora i na górze Ustawień. Serwer liczy
    je sam (alarmy_systemu) i wysyła też push do biura, raz na 6 godzin.       */
-function wstegiAlarmow(alarmy, wUstawieniach) {
+function wstegiAlarmow(alarmy, czescNaWidoku) {
   return (alarmy || []).map(a => {
-    // Sekcje techniczne leżą od etapu 2 w zwiniętej karcie „Zaawansowane” —
-    // bez tego przycisku administrator szukałby kopii czy tunelu po omacku.
-    // D1 (decyzja 8.12): w samych Ustawieniach odnośnik „Pokaż w Ustawieniach” prowadził do miejsca, w którym już jesteśmy — tam go nie ma.
-    const sekcja = jestAdministratorem() && !wUstawieniach ? SEKCJE_ALARMOW[a.kod] : '';
+    // Przycisk prowadzi do karty, w której się alarm naprawia (część Ustawień → Serwer). D1 (decyzja 8.12): w części, w której
+    // ta karta już jest, odnośnik prowadziłby do samego siebie — tam go nie ma.
+    const sekcja = jestAdministratorem() ? SEKCJE_ALARMOW[a.kod] : '';
+    const pokaz = sekcja && CZESC_SEKCJI[sekcja] !== czescNaWidoku;
     return `<div class="wstega ${a.push ? 'blad' : 'uwaga'}">
-    <b>${escHtml(a.tytul || '')}</b> — ${escHtml(a.tekst || '')}${sekcja
+    <b>${escHtml(a.tytul || '')}</b> — ${escHtml(a.tekst || '')}${pokaz
       ? ` <button class="tekstowy" data-do-sekcji="${escHtml(sekcja)}">Pokaż w Ustawieniach</button>` : ''}</div>`;
   }).join('');
 }

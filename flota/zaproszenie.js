@@ -34,8 +34,8 @@ EKRANY.zaproszenie = {
     const admin = jestAdministratorem();
     const otworz = sekcja => admin
       ? ` <button type="button" class="maly" data-zp-sekcja="${sekcja}">Otwórz ustawienie</button>` : '';
-    const TUNEL = 'Administracja → Ustawienia → Zaawansowane → Dostęp z telefonów → Tunel';
-    const PAGES = 'Administracja → Ustawienia → Zaawansowane → Dostęp z telefonów → Stały adres (GitHub Pages)';
+    const TUNEL = 'Ustawienia → Dostęp z telefonów → Tunel';
+    const PAGES = 'Ustawienia → Dostęp z telefonów → Stały adres (GitHub Pages)';
     pole.innerHTML = `
       ${z.skad === 'siec' ? `<div class="wstega uwaga wstega-zaproszenia">
         <b>Ten adres działa tylko w firmowym wifi.</b>
@@ -112,7 +112,7 @@ EKRANY.zaproszenie = {
 
         <div class="wstega info">Kierowca loguje się imieniem i nazwiskiem
         (albo loginem) i swoim hasłem — tak samo jak w innych aplikacjach GK.
-        Konto zakładasz w <b>Administracja → Pracownicy</b> (biuro: <b>Konta kierowców</b>)
+        Konto zakładasz w <b>Ustawienia → ${admin ? 'Pracownicy' : 'Konta kierowców'}</b>
         albo w Panelu Zarządczym GK, gdy konta przychodzą z Panelu.</div>${naGithubie ? `
 
         <div class="wstega info"><b>Ten krok robi się raz na zawsze.</b>
@@ -124,7 +124,7 @@ EKRANY.zaproszenie = {
 
     pole.querySelector('#zp-kopiuj').onclick = () => skopiujAdres(z.adres);
     pole.querySelector('#zp-drukuj').onclick = () => window.print();
-    // „Otwórz ustawienie” (tylko administrator): prosto do części „Tunel” albo „Stały adres” karty „Zaawansowane”.
+    // „Otwórz ustawienie” (tylko administrator): prosto do karty „Tunel” albo „Stały adres” w Ustawienia → Dostęp z telefonów.
     pole.querySelectorAll('[data-zp-sekcja]').forEach(b => {
       b.onclick = () => pokazSekcjeUstawien(b.dataset.zpSekcja);
     });

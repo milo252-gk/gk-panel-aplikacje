@@ -310,7 +310,7 @@ EKRANY.protokol = {
             escHtml(opisKodu(OPIS_USTERKI, u.status))}</span></span></div>`).join('')}</div>` : ''}
 
       ${biuro && (g.status === 'wykonany' || g.status === 'odrzucony') && wlasnyProtokol(g)
-        ? `<p class="slaby" id="pr-wlasny">Ten przegląd oddałeś(aś) Ty — zatwierdzić go musi ktoś inny z biura
+        ? `<p class="slaby" id="pr-wlasny">Ten przegląd oddało Twoje konto — zatwierdzić go musi ktoś inny z biura
             albo administrator.</p>` : ''}
       <div class="przyciski rozstaw">
         <button id="pr-wroc">${ikonka('strzalka-lewo')}Wróć</button>

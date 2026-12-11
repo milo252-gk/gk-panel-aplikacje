@@ -123,7 +123,9 @@
     kolejnosc: '<path d="M3 6h.01M3 12h.01M3 18h.01M8 6h13M8 12h13M8 18h13"/>',
     info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
     filtr: '<path d="M22 3H2l8 9.5V19l4 2v-8.5z"/>',
-    szukaj: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>'
+    szukaj: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
+    // 2026-12-11: przycisk „Personalizacja” w nagłówku (motyw, tryb, wielkość tekstu) — paleta malarska z trzema plamkami.
+    paleta: '<path d="M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4 4h-2.5a2 2 0 0 0-1.5 3.3c.4.5.5 1 .5 1.4 0 .8-.7 1.3-2.5 1.3z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10.5" cy="6.5" r="1"/><circle cx="15.5" cy="7.5" r="1"/>'
   };
 
   // Uproszczone rysunki na ≤ 16 px (tam, gdzie drobny detal zlewa się w plamę).
@@ -151,7 +153,7 @@
     wstecz: 'strzalka-lewo', dalej: 'strzalka-prawo',
     skaner: 'skan', lupa: 'szukaj', miejsce: 'znacznik-miejsca', pin: 'pinezka',
     stoper: 'klepsydra', kawa: 'przerwa', zarowka: 'podpowiedz', sluchawka: 'telefon-sluchawka',
-    inbox: 'pusto', obraz: 'galeria', play: 'odtworz'
+    inbox: 'pusto', obraz: 'galeria', play: 'odtworz', personalizacja: 'paleta', wyglad: 'paleta'
   };
   // Zabezpieczenie: alias nie może zasłonić własnej ikony ani wskazywać na nieistniejącą.
   Object.keys(ALIASY).forEach(function (k) { if (k === ALIASY[k] || IKONY[k] || !IKONY[ALIASY[k]]) delete ALIASY[k]; });

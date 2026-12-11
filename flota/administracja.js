@@ -1,71 +1,187 @@
-/* Administracja — ekran administratora (STYL-GK §8, 2026-11-04).
+/* Ustawienia (dawna „Administracja”; decyzja właściciela 10.12.2026 wieczór: „Administrację zmień na Ustawienia i przenieś tam
+   Konto […] przyporządkuj odpowiednie ustawienia w odpowiednich miejscach”). Kod ekranu w rejestrze zostaje „administracja”
+   (stare wejścia, push, testy) — zmieniają się napisy i układ.
 
-   Jedna pozycja menu administratora, wszędzie ta sama nazwa i ikona, a w środku zakładki-pigułki jak w Panelu
-   Zarządczy GK → Administracja: Pracownicy · Kody QR · Role i uprawnienia · Ustawienia (od 2026-11-27; Czyszczenie — na ekranie Usterki).
+   Jedna pozycja menu dla KAŻDEJ roli, w środku części w grupach (jak Panel Zarządczy GK i Panel SP):
+     Moje konto — Moje konto (każdy; kierowca ma w Ustawieniach tylko to)
+     Ludzie     — Pracownicy (administrator; dawne „Konta”) albo Konta kierowców (biuro, R13), Zaproś kierowcę (biuro
+                  i administrator; dawniej osobna pozycja menu), Role i uprawnienia (administrator) — okno
+     Firma      — Firma, Przeglądy i terminy (administrator)
+     Serwer     — Dostęp z telefonów, Kopie i dane, Połączenia GK, Poczta (administrator)
+   Kto co widzi — DOKŁADNIE jak dotąd (serwer i tak egzekwuje te same progi): Pracownicy, Firma i Serwer — administrator;
+   Konta kierowców — biuro bez administratora; Zaproś kierowcę — biuro i administrator; kierowca — tylko swoje konto.
+   „Moje uprawnienia” biura (bez administratora) — pozycja karty Moje konto, jak w GK Trasy (recenzja końcowa 11.12, D3); stare
+   wejścia do części „role” (czesc / zakladka) prowadzą biuro do Moje konto.
+   Komputer: chipy części w grupach z małym nagłówkiem grupy. Telefon (≤ 820 px, wzór K-P11 Panelu GK): lista dużych przycisków
+   pod nagłówkami grup, po wyborze część z „‹ Ustawienia” (powrót do listy). Osoba z jedną częścią (kierowca) — od razu ona.
+   Treść części rysują dotychczasowe ekrany: konta.js (EKRANY.konta, EKRANY.kierowcy), zaproszenie.js, ustawienia.js
+   (EKRANY.ustawienia z param.czesc); „Moje konto” — app.js → sekcjaMojegoKonta. Czyszczenie (POST /api/czyszczenie) mieszka
+   w tym pliku, ale otwiera je przycisk na ekranie Usterki (przyciskCzyszczenia/podepnijCzyszczenie niżej). */
 
-   To nowe WEJŚCIE do istniejących funkcji, nie nowe funkcje: Pracownicy (dawne Konta) i Ustawienia rysuje ten sam
-   kod co dotąd (EKRANY.konta w konta.js, EKRANY.ustawienia w ustawienia.js — rejestr zostaje, pokazEkran przekierowuje
-   stare wejścia tutaj), kody QR to to samo okno co w „Moje konto” (oknoKodowAplikacji). Czyszczenie
-   (POST /api/czyszczenie: wybór konkretnych usterek i wpisów historii przeglądów do usunięcia) mieszka w tym pliku,
-   ale od 27.11 otwiera je przycisk na ekranie Usterki (przyciskCzyszczenia/podepnijCzyszczenie niżej). */
+const GRUPY_USTAWIEN = ['Moje konto', 'Ludzie', 'Firma', 'Serwer'];
+const GRUPA_Z_KODU = { konto: 'Moje konto', ludzie: 'Ludzie', firma: 'Firma', serwer: 'Serwer' };
 
-// Przegląd UI 2026-11-27 (jak Panel i Panel Zarządczy SP, STYL-GK §8): każdy chip z ikoną liniową. Decyzje właściciela 27.11:
-// „Pracownicy” zamiast „Konta” (P11; kod części 'konta' bez zmian), bez chipu „Dane i czyszczenie” — Czyszczenie to przycisk na
-// ekranie Usterki (P12, jak Czyszczenie tras w SP), „Role i uprawnienia” jako chip-drzwi otwierający okno (P14, jak w SP).
-const ZAKLADKI_ADMINISTRACJI = [
-  { id: 'konta', napis: 'Pracownicy', ikona: 'konta' },
-  { id: 'kody', napis: 'Kody QR', ikona: 'kody' },
-  { id: 'role', napis: 'Role i uprawnienia', ikona: 'zamek', drzwi: true },
-  { id: 'ustawienia', napis: 'Ustawienia', ikona: 'ustawienia' },
-];
+/* Części dostępne zalogowanej osobie, w kolejności grup. */
+function czesciUstawien() {
+  const biuro = jestBiuro(), admin = jestAdministratorem();
+  return [
+    { id: 'konto', grupa: 'Moje konto', napis: 'Moje konto', ikona: 'osoba', jest: !!stan.uz },
+    { id: 'konta', grupa: 'Ludzie', napis: 'Pracownicy', ikona: 'konta', jest: admin },
+    { id: 'kierowcy', grupa: 'Ludzie', napis: 'Konta kierowców', ikona: 'konta', jest: biuro && !admin },
+    { id: 'zaproszenie', grupa: 'Ludzie', napis: 'Zaproś kierowcę', ikona: 'zaproszenie', jest: biuro },
+    { id: 'role', grupa: 'Ludzie', napis: 'Role i uprawnienia', ikona: 'zamek', jest: admin, drzwi: true },
+    { id: 'firma', grupa: 'Firma', napis: 'Firma', ikona: 'firma', jest: admin },
+    { id: 'przeglady', grupa: 'Firma', napis: 'Przeglądy i terminy', ikona: 'kalendarz', jest: admin },
+    { id: 'dostep', grupa: 'Serwer', napis: 'Dostęp z telefonów', ikona: 'telefon', jest: admin },
+    { id: 'kopie', grupa: 'Serwer', napis: 'Kopie i dane', ikona: 'dane', jest: admin },
+    { id: 'polaczenia', grupa: 'Serwer', napis: 'Połączenia GK', ikona: 'odswiez', jest: admin },
+    { id: 'poczta', grupa: 'Serwer', napis: 'Poczta', ikona: 'poczta', jest: admin },
+  ].filter(c => c.jest);
+}
+
+/* Stare wejścia do osobnych ekranów → część Ustawień (pokazEkran w app.js). null = nie przekierowujemy (ekran sam odmówi). */
+function czescZEkranu(nazwa, param) {
+  if (nazwa === 'konta') return jestAdministratorem() ? 'konta' : null;
+  if (nazwa === 'ustawienia') return jestAdministratorem() ? (CZESC_SEKCJI[(param || {}).sekcja] || (param || {}).czesc || 'firma') : null;
+  if (nazwa === 'kierowcy') return jestBiuro() ? (jestAdministratorem() ? 'konta' : 'kierowcy') : null;
+  if (nazwa === 'zaproszenie') return jestBiuro() ? 'zaproszenie' : null;
+  return null;
+}
+
+/* Wstęgi alarmów nad Ustawieniami (recenzja 10.12, R1): zawsze ze ŚWIEŻEJ odpowiedzi /api/ustawienia — nie z kopii z chwili
+   logowania (po „Zrób kopię teraz” „brak kopii” ma zniknąć, a alarm, który przyszedł w ciągu dnia, ma się pokazać bez przelogowania).
+   Woła ją EKRANY.ustawienia (części Serwera i Firmy) i — dla pozostałych części administratora — osobne zapytanie w tle. */
+function odswiezAlarmyUstawien(alarmy) {
+  if (stan.ustawienia) stan.ustawienia.alarmy_systemu = alarmy || [];
+  const el = document.querySelector('.ustawienia-ekran .ustawienia-alarmy');
+  if (!el) return;
+  el.innerHTML = wstegiAlarmow(alarmy, stan.ustawieniaCzesc);
+  podepnijWstegiAlarmow(el);
+}
+
+/* Niezapisane zmiany (recenzja 10.12, R2): części z „Zapisz” (Firma, Przeglądy, Serwer) i Moje konto (Zmień hasło). Dawniej był
+   jeden ekran z jednym „Zapisz”, więc ktoś wpisze telefon w „Firma” i kliknie „Poczta”, myśląc, że zapisze na końcu. Flagę stawia
+   pierwsze wpisanie przez człowieka (zdarzenia input/change — wartości wstawione przez program ich nie wywołują); zeruje ją każde
+   narysowanie części (także po udanym zapisie). Przed przejściem do innej części — okno „Odrzuć / Zostań”. */
+const CZESCI_Z_ZAPISEM = ['konto', 'firma', 'przeglady', 'dostep', 'kopie', 'polaczenia', 'poczta'];
+async function moznaOpuscicCzesc() {
+  // Moje konto: formularz hasła zwinięty (Anuluj albo udana zmiana czyści pola) = nic niezapisanego.
+  if (stan.ustawieniaCzesc === 'konto' && document.querySelector('#zmiana-hasla.ukryty')) stan._ustawieniaZmiany = false;
+  if (!stan._ustawieniaZmiany) return true;
+  const c = czesciUstawien().find(x => x.id === stan.ustawieniaCzesc);
+  const odrzuc = await potwierdz('Masz niezapisane zmiany',
+    `W części „${c ? c.napis : 'Ustawienia'}” są zmiany bez „Zapisz”. Odrzucić je i przejść dalej?`,
+    { tak: 'Odrzuć', nie: 'Zostań' });
+  if (odrzuc) stan._ustawieniaZmiany = false;
+  return odrzuc;
+}
+
+/* Okno poszerzone z telefonu do komputera (albo odwrotnie) na ekranie Ustawień: układ (lista / pigułki + treść) liczy się przy
+   rysowaniu, więc przy przejściu przez 820 px rysujemy jeszcze raz — inaczej na szerokim ekranie zostawała pusta treść. */
+let _progUstawien = null;
+function pilnujSzerokosciUstawien() {
+  if (_progUstawien || typeof window.matchMedia !== 'function') return;
+  _progUstawien = window.matchMedia('(min-width:821px)');
+  const zmiana = () => {
+    if (stan.ekran !== 'administracja') return;
+    const lista = !!document.querySelector('.ustawienia-ekran.na-liscie');
+    if (lista && naKomputerze()) pokazEkran('administracja', { czesc: stan.ustawieniaCzesc });
+  };
+  if (_progUstawien.addEventListener) _progUstawien.addEventListener('change', zmiana);
+  else if (_progUstawien.addListener) _progUstawien.addListener(zmiana);
+}
+
+/* Dawne zakładki Administracji ({ zakladka } z linków i testów) → części. */
+const DAWNE_ZAKLADKI = { konta: 'konta', kody: 'konto', ustawienia: 'firma', dane: 'konta', role: 'konta' };
 
 EKRANY.administracja = {
-  tytul: 'Administracja',
-  tylkoAdministrator: true,
+  tytul: 'Ustawienia',
 
   async rysuj(pole, param) {
     param = param || {};
-    // Zakładka spoza listy (także dawne { zakladka: 'dane' } z zakładek i linków) → pierwsza; drzwi nie są zakładką.
-    const zakladka = ZAKLADKI_ADMINISTRACJI.some(z => !z.drzwi && z.id === param.zakladka) ? param.zakladka : 'konta';
-    stan.adminZakladka = zakladka;
-    pole.innerHTML = `<div class="chipy chipy-admin" role="tablist" aria-label="Administracja">
-        ${ZAKLADKI_ADMINISTRACJI.map(z => `<button type="button" class="chip ${z.id === zakladka ? 'wybrany' : ''}"
-          role="tab" aria-selected="${z.id === zakladka}" data-zakladka="${z.id}">${ikonka(z.ikona)}${z.napis}</button>`).join('')}
-      </div>
-      <div id="admin-tresc"><div class="pusto">Wczytuję…</div></div>`;
-    pole.querySelectorAll('[data-zakladka]').forEach(b => {
-      b.onclick = () => {
-        if (b.dataset.zakladka === 'role') {     // drzwi: okno, bez zmiany zakładki; „Wróć” wraca na tę samą zakładkę
-          otworzRole(() => pokazEkran('administracja', { zakladka: stan.adminZakladka })).catch(e => komunikat(poLudzku(e), 'blad'));
+    const czesci = czesciUstawien();
+    const zwykle = czesci.filter(c => !c.drzwi);
+    const znana = id => zwykle.some(c => c.id === id);
+    // Część: wprost (czesc), pierwsza z grupy (grupa, np. z testu albo linku), dawna zakładka, ostatnio oglądana, pierwsza.
+    // „Moje uprawnienia” biura mieszkają w Moje konto (D3) — stare wejścia do „role” prowadzą tam.
+    const doKonta = k => (k === 'role' && !jestAdministratorem() ? 'konto' : null);
+    let wybrana = doKonta(param.czesc) || param.czesc;
+    if (!znana(wybrana) && param.grupa) wybrana = (zwykle.find(c => c.grupa === GRUPA_Z_KODU[param.grupa]) || {}).id;
+    if (!znana(wybrana) && param.zakladka) wybrana = doKonta(param.zakladka) || DAWNE_ZAKLADKI[param.zakladka];
+    const wprost = znana(wybrana);
+    if (!wprost) wybrana = znana(stan.ustawieniaCzesc) ? stan.ustawieniaCzesc : zwykle[0].id;
+    stan.ustawieniaCzesc = wybrana;
+    // Telefon: wejście z menu (bez wskazanej części) zaczyna się listą; jedna część (kierowca) — od razu ona.
+    const zLista = zwykle.length > 1;
+    const naLiscie = zLista && !wprost && !naKomputerze();
+    const biezaca = zwykle.find(c => c.id === wybrana);
+
+    const chip = c => `<button type="button" class="chip ${c.id === wybrana ? 'wybrany' : ''}" data-czesc="${c.id}"
+        ${c.drzwi ? 'aria-haspopup="dialog"' : `aria-pressed="${c.id === wybrana}"`}>${ikonka(c.ikona)}${escHtml(c.napis)}</button>`;
+    const przycisk = c => `<button type="button" class="ustawienia-pozycja" data-czesc="${c.id}">${ikonka(c.ikona, 20)}${escHtml(c.napis)}</button>`;
+    const wGrupach = (rysuj, naglowek) => GRUPY_USTAWIEN.map(g => {
+      const w = czesci.filter(c => c.grupa === g);
+      // Grupa z jedną częścią o tej samej nazwie (Moje konto) — bez nagłówka, żeby nie pisać dwa razy tego samego.
+      return w.length ? naglowek(w.length === 1 && w[0].napis === g ? '' : g, w.map(rysuj).join('')) : '';
+    }).join('');
+    const admin = jestAdministratorem();
+    // Pierwszy obraz z kopii (bez mrugania), zaraz potem świeże alarmy z serwera (odswiezAlarmyUstawien).
+    const alarmy = admin ? wstegiAlarmow((stan.ustawienia || {}).alarmy_systemu, wybrana) : '';
+    stan._ustawieniaZmiany = false;
+    pilnujSzerokosciUstawien();
+
+    pole.innerHTML = `<div class="ustawienia-ekran${zLista ? ' z-lista' : ''}${naLiscie ? ' na-liscie' : ''}">
+        ${admin ? `<div class="ustawienia-alarmy">${alarmy}</div>` : ''}
+        ${zLista ? `<nav class="ustawienia-chipy" aria-label="Ustawienia">${wGrupach(chip, (g, html) =>
+          `<div class="ustawienia-grupa">${g ? `<span class="ustawienia-grupa-nazwa">${escHtml(g)}</span>` : ''}${html}</div>`)}</nav>
+        <div class="ustawienia-lista">${wGrupach(przycisk, (g, html) => `${g ? `<h3 class="ustawienia-grupa-nazwa">${escHtml(g)}</h3>` : ''}${html}`)}</div>
+        <div class="ustawienia-powrot"><button type="button" id="ustawienia-wstecz">${ikonka('szewron-lewo')}Ustawienia</button>
+          <b>${escHtml(biezaca.napis)}</b></div>` : ''}
+        <div id="ustawienia-tresc">${naLiscie ? '' : '<div class="pusto">Wczytuję…</div>'}</div>
+      </div>`;
+    podepnijWstegiAlarmow(pole);
+    pole.querySelectorAll('[data-czesc]').forEach(b => {
+      b.onclick = async () => {
+        const c = czesci.find(x => x.id === b.dataset.czesc);
+        if (c && c.drzwi) {     // drzwi: okno nad Ustawieniami, bez zmiany części — „Zamknij” zostawia ten sam widok
+          otworzRole(null).catch(e => komunikat(poLudzku(e), 'blad'));
           return;
         }
-        if (b.dataset.zakladka !== stan.adminZakladka) pokazEkran('administracja', { zakladka: b.dataset.zakladka });
+        if (b.dataset.czesc === wybrana && !naLiscie) return;
+        if (!await moznaOpuscicCzesc()) return;
+        pokazEkran('administracja', { czesc: b.dataset.czesc });
       };
     });
-    const tresc = pole.querySelector('#admin-tresc');
-    if (zakladka === 'kody') {
-      tresc.innerHTML = kartaKodowQRAdmina();
-      const b = tresc.querySelector('#a-kody-qr');
-      if (b) b.onclick = oknoKodowAplikacji;
-    } else if (zakladka === 'ustawienia') {
-      await EKRANY.ustawienia.rysuj(tresc, param);
-    } else {
-      await EKRANY.konta.rysuj(tresc, param);
+    const wstecz = pole.querySelector('#ustawienia-wstecz');
+    if (wstecz) wstecz.onclick = async () => { if (await moznaOpuscicCzesc()) pokazEkran('administracja'); };
+    if (naLiscie) return;
+
+    const tresc = pole.querySelector('#ustawienia-tresc');
+    if (CZESCI_Z_ZAPISEM.includes(wybrana)) {
+      const zmieniono = e => {
+        const t = e.target;
+        if (!t || !t.matches || !t.matches('input, select, textarea') || ['search', 'file'].includes(t.type)) return;
+        stan._ustawieniaZmiany = true;
+      };
+      tresc.addEventListener('input', zmieniono);
+      tresc.addEventListener('change', zmieniono);
+    }
+    // Części bez EKRANY.ustawienia (Moje konto, Pracownicy, Zaproś…) nie pytają /api/ustawienia same — alarmy w tle.
+    if (admin && !CZESCI_SERWERA.includes(wybrana)) {
+      API.get('/api/ustawienia').then(u => odswiezAlarmyUstawien(u && u.alarmy_systemu)).catch(() => {});
+    }
+    if (wybrana === 'konto') sekcjaMojegoKonta(tresc);
+    else if (wybrana === 'konta') await EKRANY.konta.rysuj(tresc, param);
+    else if (wybrana === 'kierowcy') await EKRANY.kierowcy.rysuj(tresc, param);
+    else if (wybrana === 'zaproszenie') await EKRANY.zaproszenie.rysuj(tresc, param);
+    else {
+      // Cel z alarmu („Pokaż w Ustawieniach”) przewija raz: odświeżenie po zapisie (te same parametry ekranu) już nie przewija.
+      const sekcja = param.sekcja;
+      delete param.sekcja;
+      await EKRANY.ustawienia.rysuj(tresc, Object.assign({}, param, { czesc: wybrana, sekcja }));
     }
   },
 };
-
-function kartaKodowQRAdmina() {
-  return `<div class="karta" id="a-kody-qr-karta">
-    <h2>Kody QR aplikacji</h2>
-    <p class="male slaby">Kody do zeskanowania aparatem telefonu: aplikacje hali, Panel Zarządczy SP i GK Flota, z drukiem arkusza A4.
-      To samo okno co w menu (Kody QR aplikacji).</p>
-    ${maKodyQR()
-      ? `<div class="przyciski"><button class="glowny" id="a-kody-qr">${ikonka('telefon')}${napisKodowQR()}</button></div>`
-      : `<div class="wstega info">Kody QR są dla kont z Panelu Zarządczego GK. Zalogowano kontem awaryjnym tego programu —
-          zaloguj się swoim kontem z Panelu (imię i nazwisko), żeby je zobaczyć.</div>`}
-  </div>`;
-}
 
 /* ------------------------------------------------------ Czyszczenie (przycisk na ekranie Usterki)
 
@@ -191,7 +307,7 @@ function oknoCzyszczenia(dane) {
    Wzór: web/role.js w Panelu Zarządczym SP. Tylko odczyt; niczego nie zmienia. Tabela przychodzi z GET /api/role
    (flotex.py → tabela_rol) i jest LICZONA z progów ról przy adresach programu (TRASY_API), a nie wpisana drugi raz — nie
    rozjedzie się z kodem. Haczyk = wolno, pół koła = wolno w ograniczonym zakresie (opis w komórce), „—” = nie wolno.
-   Otwiera się z Administracji (chip) i z „Moje konto” (biuro i administrator). Rola zalogowanej osoby jest podświetlona;
+   Otwiera się z Ustawienia → Ludzie → „Role i uprawnienia” (administrator) i z Ustawienia → Moje konto → „Moje uprawnienia” (biuro). Rola zalogowanej osoby jest podświetlona;
    Menedżer widzi przy Administratorze Floty „Menedżer to Ty” (te same uprawnienia, inna nazwa konta). */
 const ZNAKI_ROLI = { tak: [ikonka('haczyk', 18), 'Wolno'], czesc: [ikonka('pol-kola', 18), 'Wolno w ograniczonym zakresie'], nie: ['—', 'Nie wolno'] };
 

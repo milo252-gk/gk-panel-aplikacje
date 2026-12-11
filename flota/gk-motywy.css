@@ -1,0 +1,101 @@
+/* GK — motywy firmowe: barwy. JEDNO źródło dla Panelu Zarządczego GK (hub) i Panelu SP (GK Trasy) — decyzje właściciela 2026-12-10.
+   Lista motywów, nazwy i miniatury: gk-motywy.js (obok). GK Trasy ma kopię 1:1 w web/ (pilnuje .github/spojnosc.py).
+
+   Ładuje się PO arkuszu aplikacji (hala.css / style.css). Motyw zmienia tylko barwy — tło, powierzchnie, tekst i akcent wzięte z kolorów
+   logo firmy; logo w aplikacji zostaje GK Factory. GK Factory (kod „gk”) = barwy bazowe aplikacji (bez atrybutu, tu nic). Każdy inny
+   motyw ma dwa bloki: jasny :root[data-gk-motyw="<kod>"] i ciemny :root[data-gk-motyw="<kod>"][data-motyw="ciemny"] (motyw.js przy
+   motywie firmowym zawsze ustawia data-motyw — „Jak w systemie” zamienia na jasny albo ciemny wg systemu). Blok ciemny nadpisuje
+   KAŻDĄ zmienną bloku jasnego (test). Wartości tylko literałami #RRGGBB: kontrast ≥ 4,5:1 każdej pary tekst/tło liczy test
+   wspolne/testy/t_konto_wyglad.py. Akcent: --akcent (kreska, fokus), --akcent-tekst (atrament), plama --pomarancz z napisem
+   --na-pomarancz (Panel), --pomarancz-tlo (Trasy); przycisk główny (--glowny-tlo) w barwie firmy. Alarm (--czerwony) w motywach czerwonych jest inny niż barwa firmy (jasnością, nie tylko odcieniem). */
+
+/* ---- Strefa Płyt (logo: czerwień #BB212D, czerwień jasna #E61F22, grafit #45525A) */
+:root[data-gk-motyw="sp"] {
+  --marka-tlo: #BB212D; --tlo: #F3F4F5; --karta: #FFFFFF; --tlo-podniesione: #FFFFFF; --pole-tlo: #FFFFFF;
+  --tlo-neutralne: #E9ECEE; --info-tlo: #E6EDF3; --nasze-tlo: #FBE7E8; --toast-tlo: #45525A;
+  --ramka: #DDE1E4; --ramka-mocna: #B5BCC2; --tekst: #22292E; --tekst-slaby: #59646B;
+  --granat: #45525A; --granat-tekst: #45525A; --granat-jasny: #56626A; --glowny-tlo: #BB212D; --glowny-tekst: #FFFFFF;
+  --akcent: #BB212D; --akcent-tekst: #A01B26; --pomarancz: #BB212D; --pomarancz-ciemny: #A01B26; --na-pomarancz: #FFFFFF; --pomarancz-tlo: #FBE7E8;
+  --czerwony: #8A0F19; --czerwony-tlo: #FBE6E8; --zolty: #8A5A0F; --zolty-tlo: #F8EACB;
+  --stan-czeka: #FFD166; --stan-blad: #FFC2C6;   /* kropki stanu na czerwonym nagłówku (Panel SP) */
+}
+:root[data-gk-motyw="sp"][data-motyw="ciemny"] {
+  --marka-tlo: #8E1822; --tlo: #1B1F22; --karta: #252A2E; --tlo-podniesione: #2E3438; --pole-tlo: #1F2427;
+  --tlo-neutralne: #353C41; --info-tlo: #2C3A48; --nasze-tlo: #43242A; --toast-tlo: #353C41;
+  --ramka: #3A4247; --ramka-mocna: #7C878E; --tekst: #ECEEF0; --tekst-slaby: #AEB6BC;
+  --granat: #56626A; --granat-tekst: #DDE2E5; --granat-jasny: #C2CAD0; --glowny-tlo: #E61F22; --glowny-tekst: #FFFFFF;
+  --akcent: #E61F22; --akcent-tekst: #FF8F8F; --pomarancz: #E61F22; --pomarancz-ciemny: #E61F22; --na-pomarancz: #FFFFFF; --pomarancz-tlo: #43242A;
+  --czerwony: #FFB0B4; --czerwony-tlo: #4A2026; --zolty: #EBB55A; --zolty-tlo: #43371C;
+  --stan-czeka: #FFD166; --stan-blad: #FFC2C6;   /* kropki stanu na czerwonym nagłówku (Panel SP) */
+}
+
+/* ---- Firma Grześkowiak (SP) — historyczny (logo z wektorów: czerwień piły #D8261C, szary #848282, prawie czarny napisu #1E1916).
+   Właściciel 10.12: ma się wyraźnie różnić od Strefy Płyt — nagłówek i menu CZARNE jak napis logo (z czerwonym paskiem piły pod nagłówkiem),
+   ciepłe kamienne tło; czerwień zostaje w przyciskach i akcencie. Strefa Płyt: czerwony nagłówek, chłodne szare tło. */
+:root[data-gk-motyw="grzeskowiak_sp"] {
+  --marka-tlo: #1E1916; --tlo: #F1ECE5; --karta: #FFFFFF; --tlo-podniesione: #FFFFFF; --pole-tlo: #FFFFFF;
+  --tlo-neutralne: #E7E0D7; --info-tlo: #E9EDF2; --nasze-tlo: #FBE6E3; --toast-tlo: #1E1916;
+  --ramka: #DCD3C8; --ramka-mocna: #ADA399; --tekst: #1E1916; --tekst-slaby: #5B534D;
+  --granat: #1E1916; --granat-tekst: #1E1916; --granat-jasny: #5E5B5A; --glowny-tlo: #D8261C; --glowny-tekst: #FFFFFF;
+  --akcent: #D8261C; --akcent-tekst: #B81F16; --pomarancz: #D8261C; --pomarancz-ciemny: #B81F16; --na-pomarancz: #FFFFFF; --pomarancz-tlo: #FBE6E3;
+  --czerwony: #8E140E; --czerwony-tlo: #FBE6E3; --zolty: #8A5A0F; --zolty-tlo: #F8EACB;
+}
+:root[data-gk-motyw="grzeskowiak_sp"][data-motyw="ciemny"] {
+  --marka-tlo: #0F0C0B; --tlo: #1E1A18; --karta: #2A2522; --tlo-podniesione: #342E2B; --pole-tlo: #221D1B;
+  --tlo-neutralne: #3E3734; --info-tlo: #2E3744; --nasze-tlo: #45211D; --toast-tlo: #3E3734;
+  --ramka: #3F3835; --ramka-mocna: #858282; --tekst: #F1EFEE; --tekst-slaby: #B5B1AF;
+  --granat: #5E5A58; --granat-tekst: #E4E1DF; --granat-jasny: #CFCBC9; --glowny-tlo: #D8261C; --glowny-tekst: #FFFFFF;
+  --akcent: #E8483F; --akcent-tekst: #FF8A80; --pomarancz: #D8261C; --pomarancz-ciemny: #D8261C; --na-pomarancz: #FFFFFF; --pomarancz-tlo: #45211D;
+  --czerwony: #FFB3AD; --czerwony-tlo: #4A1F1B; --zolty: #EBB55A; --zolty-tlo: #43371C;
+}
+
+/* ---- Firma Grześkowiak (GK) — historyczny; barwy ze zdjęcia elewacji: złote godło #E2B43A na grafitowej ścianie #5C5D60 / #4A4B4E,
+   białe litery. Czerwień odzieży (#B8262E) tylko jako alarm. Na złotej plamie napis CIEMNY. */
+:root[data-gk-motyw="grzeskowiak_gk"] {
+  --marka-tlo: #4A4B4E; --tlo: #F6EFDC; --karta: #FFFFFF; --tlo-podniesione: #FFFFFF; --pole-tlo: #FFFFFF;
+  --tlo-neutralne: #ECE3CB; --info-tlo: #E7EDF5; --nasze-tlo: #FBF1D6; --toast-tlo: #3A3B3E;
+  --ramka: #E2D8BE; --ramka-mocna: #BCB194; --tekst: #1F2022; --tekst-slaby: #5C5D60;
+  --granat: #4A4B4E; --granat-tekst: #3A3B3E; --granat-jasny: #6A6B6E; --glowny-tlo: #E2B43A; --glowny-tekst: #1E1916;
+  --akcent: #C99A22; --akcent-tekst: #7F5F0F; --pomarancz: #E2B43A; --pomarancz-ciemny: #C99A22; --na-pomarancz: #1E1916; --pomarancz-tlo: #FBF1D6;
+  --czerwony: #B8262E; --czerwony-tlo: #FBE7E8; --zolty: #8A5A0F; --zolty-tlo: #F8EACB;
+}
+:root[data-gk-motyw="grzeskowiak_gk"][data-motyw="ciemny"] {
+  --marka-tlo: #4A4B4E; --tlo: #2B2924; --karta: #3A3B3E; --tlo-podniesione: #444548; --pole-tlo: #333437;
+  --tlo-neutralne: #4A4B4E; --info-tlo: #34404E; --nasze-tlo: #4A3D1F; --toast-tlo: #4A4B4E;
+  --ramka: #4F5054; --ramka-mocna: #8A8B8F; --tekst: #F2F2F3; --tekst-slaby: #C8C9CC;
+  --granat: #5C5D60; --granat-tekst: #E4E4E6; --granat-jasny: #CDCED1; --glowny-tlo: #E2B43A; --glowny-tekst: #1E1916;
+  --akcent: #E2B43A; --akcent-tekst: #E8C062; --pomarancz: #E2B43A; --pomarancz-ciemny: #E2B43A; --na-pomarancz: #1E1916; --pomarancz-tlo: #4A3D1F;
+  --czerwony: #FF9DA2; --czerwony-tlo: #4F2A2E; --zolty: #EBC16A; --zolty-tlo: #4A3D1F;
+}
+
+/* Motywy różnią się WYŁĄCZNIE barwami (właściciel 10.12: „elementy te same, tylko kolory inne”) — żadnych reguł z innymi
+   właściwościami niż zmienne --…, żadnych pasków, obwódek ani znaków dodanych tylko w jednym motywie (pilnuje test). */
+
+/* ---- Wielkość tekstu (data-tekst) — skala całej strony: arkusze piszą w px, więc tylko zoom powiększa wszystko razem
+   (pismo, przyciski, odstępy) bez rozjeżdżania układu. --gk-zoom = ten sam współczynnik dla arkuszy: wysokości liczone od ekranu
+   (dvh/vh) w powiększonym body też rosną, więc okna dzielą je przez --gk-zoom (hala.css) — inaczej przy „Większy” okno od dołu wychodziło
+   nad ekran (tytuł i „×” poza ekranem). „Mniejszy” tylko na komputerze (≥ 821 px): na telefonie zoom .9 zszedłby poniżej standardu
+   (pismo 12 → 10,8 px, pole dotyku 44 → 40 px, pola formularzy 16 → 14,4 px — iPhone powiększa wtedy stronę przy wpisywaniu). */
+:root[data-tekst="wiekszy"] { --gk-zoom: 1.125; }
+:root[data-tekst="wiekszy"] body { zoom: 1.125; }
+@media (min-width: 821px) {
+  :root[data-tekst="mniejszy"] { --gk-zoom: .9; }
+  :root[data-tekst="mniejszy"] body { zoom: .9; }
+}
+
+/* ---- Karty „Motywy firmowe” w oknie konta: miniatura logo (tylko tu — nie w aplikacji), nazwa, plakietka „aktualny” / „historyczny”. */
+.gk-motywy-karty { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.gk-motywy-karty .gk-motyw-karta { display: grid; grid-template-columns: 56px 1fr; grid-template-rows: auto auto; align-items: center; gap: 2px 10px;
+  min-height: 64px; padding: 8px 10px; box-sizing: border-box; border: 1px solid var(--ramka-mocna); border-radius: 10px;
+  background: var(--karta); color: var(--tekst); text-align: left; font-weight: 600; box-shadow: none; }
+.gk-motywy-karty .gk-motyw-karta[aria-pressed="true"] { border: 2px solid var(--akcent); padding: 7px 9px; background: var(--tlo-podniesione); }
+.gk-motyw-logo { grid-row: 1 / span 2; display: flex; align-items: center; justify-content: center; width: 56px; height: 44px; border-radius: 6px;
+  box-shadow: 0 0 0 1px var(--ramka); overflow: hidden; }
+.gk-motyw-logo img { display: block; max-width: 48px; max-height: 36px; width: auto; height: auto; }
+.gk-motyw-nazwa { font-size: 14px; line-height: 1.25; }
+.gk-motyw-stan { justify-self: start; padding: 0 8px; border-radius: 999px; font-size: 12px; font-weight: 600; line-height: 20px;
+  background: var(--tlo-neutralne); color: var(--tekst-slaby); }
+.gk-motyw-stan.aktualny { background: var(--zielony-tlo); color: var(--zielony); }
+/* Telefon (personalizacja na każdym urządzeniu, 11.12): karty jedna pod drugą — w dwóch kolumnach na 320–375 px nazwa
+   „Firma Grześkowiak (SP)” łamała się na trzy linie obok miniatury. */
+@media (max-width: 480px) { .gk-motywy-karty { grid-template-columns: minmax(0, 1fr); } .gk-motywy-karty .gk-motyw-karta { min-height: 56px; } }

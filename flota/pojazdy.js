@@ -1631,18 +1631,26 @@ function oknoImportuFloty() {
           <button type="button" class="chip${st.rodzaj === 'tankowania' ? ' wybrany' : ''}" aria-pressed="${st.rodzaj === 'tankowania'}" data-imp-rodzaj="tankowania">Tankowania</button>
           <button type="button" class="chip${st.rodzaj === 'koszty' ? ' wybrany' : ''}" aria-pressed="${st.rodzaj === 'koszty'}" data-imp-rodzaj="koszty">Koszty</button>
         </div>
-        <label class="pole">1. Plik<input type="file" id="imp-plik" accept=".xlsx,.csv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
-        ${st.plik ? `<p class="male">Wczytano: <b>${escHtml(st.plik.nazwa)}</b>${st.plik.arkusze.length > 1 ? ` · arkusz <select id="imp-arkusz">${st.plik.arkusze.map((x, i) =>
-            `<option value="${i}"${i === st.arkusz ? ' selected' : ''}>${escHtml(x.nazwa)}</option>`).join('')}</select>` : ''} · wierszy z danymi: <b>${danych}</b></p>
+        ${st.plik
+          // Spójność 10.12 (decyzja właściciela, F2): po wczytaniu samo „Wczytano: nazwa” i „Wybierz inny plik” — bez pola przeglądarki,
+          // które po przerysowaniu okna mówiło „Nie wybrano pliku” obok „Wczytano: …”. Pole pliku zostaje ukryte (ten sam #imp-plik).
+          ? `<div class="pole">1. Plik
+            <div class="import-plik" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:4px">
+              <span>Wczytano: <b>${escHtml(st.plik.nazwa)}</b>${st.plik.arkusze.length > 1 ? ` · arkusz <select id="imp-arkusz">${st.plik.arkusze.map((x, i) =>
+            `<option value="${i}"${i === st.arkusz ? ' selected' : ''}>${escHtml(x.nazwa)}</option>`).join('')}</select>` : ''} · wierszy z danymi: <b>${danych}</b></span>
+              <button type="button" class="maly" id="imp-inny">Wybierz inny plik</button>
+            </div><input type="file" id="imp-plik" accept=".xlsx,.csv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></div>`
+          : `<label class="pole">1. Plik<input type="file" id="imp-plik" accept=".xlsx,.csv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>`}
+        ${st.plik ? `
           <h4>2. Kolumny</h4>
           <div class="import-kolumny" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:0 12px">${POLA_IMPORTU[st.rodzaj].map(p => `<label class="pole">${escHtml(p.napis)}${p.wymagane ? ' *' : ''}
             <select data-imp-pole="${p.klucz}">${opcjeKolumn(naglowki, st.mapa[p.klucz])}</select></label>`).join('')}</div>
           ${st.rodzaj === 'tankowania' ? '<p class="slaby male">Potrzebne: Rejestracja, Data i co najmniej Litry albo Kwota. Kierowca zostaje pusty — tankowanie z pliku nie ma autora.</p>' : ''}` : ''}
         ${p ? `<h4>3. Co się doda</h4>
           <div class="gk-kafelki bez-karty import-liczby">
-            <div class="gk-kafelek${p.nowe.length ? ' dobrze' : ' zero'}"><span class="etykieta">Doda się</span><b>${p.nowe.length}</b></div>
-            <div class="gk-kafelek${p.duplikaty.length ? '' : ' zero'}"><span class="etykieta">Pominięte — już są</span><b>${p.duplikaty.length}</b></div>
-            <div class="gk-kafelek${p.bledy.length ? ' pilne' : ' zero'}"><span class="etykieta">Złe wiersze</span><b>${p.bledy.length}</b></div>
+            <div class="gk-kafelek"><span class="etykieta">Doda się</span><b>${p.nowe.length}</b></div>
+            <div class="gk-kafelek"><span class="etykieta">Pominięte — już są</span><b>${p.duplikaty.length}</b></div>
+            <div class="gk-kafelek${p.bledy.length ? ' pilne' : ''}"><span class="etykieta">Złe wiersze</span><b>${p.bledy.length}</b></div>
           </div>
           ${p.nowe.length ? `<details class="karta-zwijana" open><summary>Doda się: ${p.nowe.length}</summary><ul class="import-lista" style="margin:4px 0 8px;padding-left:20px;max-height:240px;overflow:auto">${lista(p.nowe, opisWiersza)}</ul></details>` : ''}
           ${p.duplikaty.length ? `<details class="karta-zwijana"><summary>Pominięte, bo już są (to samo auto, dzień i ${st.rodzaj === 'tankowania' ? 'kwota albo litry' : 'kwota'}): ${p.duplikaty.length}</summary>
@@ -1664,6 +1672,8 @@ function oknoImportuFloty() {
       if (st.plik) ustawArkusz(st.arkusz); else st.podglad = null;
       rysuj();
     });
+    const inny = tresc.querySelector('#imp-inny');
+    if (inny) inny.onclick = () => tresc.querySelector('#imp-plik').click();
     tresc.querySelector('#imp-plik').onchange = async e => {
       const plik = e.target.files && e.target.files[0];
       if (!plik) return;

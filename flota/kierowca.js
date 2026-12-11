@@ -230,7 +230,7 @@ EKRANY.przeglad = {
       ${naSerwerze.length ? `<div class="wstega info">Biuro ma już zdjęcia:
         ${kadryWKolejnosci(naSerwerze).map(k => escHtml(Zdjecia.opisKadru(k).etykieta)).join(', ')}.
         Dorób tylko brakujące albo te, o które prosi biuro.</div>` : ''}
-      ${szkic ? `<div class="wstega info">Wróciłem do niedokończonego przeglądu —
+      ${szkic ? `<div class="wstega info">Niedokończony przegląd wrócił —
         zdjęcia i licznik czekały na tym urządzeniu.</div>` : ''}
       ${!stan.online ? `<div class="wstega uwaga">Nie ma teraz zasięgu.
         Zrób przegląd normalnie — wyślę go sam, gdy sieć wróci.</div>` : ''}
