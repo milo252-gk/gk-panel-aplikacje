@@ -314,7 +314,8 @@
   /* R3 (właściciel 2026-11-09): KPI i zestawienia CSV ma TYLKO kierownik zakładu i administrator — także w UR. Lider Utrzymania Ruchu
      i mechanik KPI nie widzą (wcześniej: lider UR; kierownik zakładu nie widział go w UR, choć hub mu pozwalał). Plan
      przeglądów zostaje przy liderze UR (kierownikUR). Serwer: tryb „tylko loguj” (HALA_KPI_CSV_TYLKO_KIEROWNIK=1 = odmowa). */
-  const mozeKpi = p => !!p && (p.role || []).some(r => r === 'kierownik' || r === 'admin');
+  // R3 po decyzji właściciela 2026-12-11 („tak, tylko swój dział”): Lider UR też — awarie to praca jego działu (serwer: ur/serwer, 200).
+  const mozeKpi = p => !!p && (p.role || []).some(r => r === 'kierownik' || r === 'admin' || r === 'kierownik_ur');
 
   /* Gotowe opisy naprawy — mechanik w rękawicach dotyka, a nie pisze (instrukcja §7). */
   const GOTOWE_OPISY = ['Wymiana części', 'Regulacja', 'Czyszczenie', 'Dokręcenie połączeń', 'Smarowanie',
@@ -514,18 +515,45 @@
 
   /* Okres KPI: od początku dnia zakładu sprzed N dni do teraz. Do 30 dni liczy telefon,
      dłużej — hub (telefon trzyma tylko 30 dni awarii, Hala.utworz dni: 30). */
-  const OKRESY = [{ kod: '7', nazwa: '7 dni', dni: 7 }, { kod: '30', nazwa: '30 dni', dni: 30 },
-                  { kod: '90', nazwa: '90 dni', dni: 90 }, { kod: '365', nazwa: 'Rok', dni: 365 }];
+  const OKRESY_DNI = [{ kod: '7', nazwa: '7 dni', dni: 7 }, { kod: '30', nazwa: '30 dni', dni: 30 },
+                      { kod: '90', nazwa: '90 dni', dni: 90 }, { kod: '365', nazwa: 'Rok', dni: 365 }];
+  /* Audyt Statystyk 11.12 (właściciel, U1): przyciski okresów jak Panel → Statystyki (Ta zmiana · Dziś · Tydzień · Miesiąc, te same okna
+     kalendarzowe co Panel — te same liczby), „Rok” zostaje dodatkowo (przegląd maszyn za rok). Stare kody 7/30/90 dalej działają
+     (pamięć telefonu hala.ur.kpi, testy) — kpi.js zamienia je przy odczycie na Tydzień/Miesiąc (KOD_Z_PAMIECI). */
+  const OKRESY = [{ kod: 'zmiana', nazwa: 'Ta zmiana' }, { kod: 'dzis', nazwa: 'Dziś' }, { kod: 'tydzien', nazwa: 'Tydzień' },
+                  { kod: 'miesiac', nazwa: 'Miesiąc' }, { kod: '365', nazwa: 'Rok', dni: 365 }];
+  const KOD_Z_PAMIECI = { 7: 'tydzien', 30: 'miesiac', 90: 'miesiac' };
+  /* Okno kalendarzowe jak HalaWyniki.okno / Panel (czas zakładu): dzień, tydzień od poniedziałku, miesiąc — od..do (do = początek następnego). */
+  function oknoKalendarza(kod, teraz) {
+    const l = H().lokalny(teraz), z = (r, m, d) => H().zLokalnego(r, m, d, 0, 0);
+    if (kod === 'dzis') return { od: z(l.rok, l.miesiac, l.dzien), do: z(l.rok, l.miesiac, l.dzien + 1) };
+    if (kod === 'tydzien') {
+      const dt = (new Date(Date.UTC(l.rok, l.miesiac - 1, l.dzien)).getUTCDay() + 6) % 7;
+      return { od: z(l.rok, l.miesiac, l.dzien - dt), do: z(l.rok, l.miesiac, l.dzien - dt + 7) };
+    }
+    return { od: z(l.rok, l.miesiac, 1), do: z(l.rok, l.miesiac + 1, 1) };
+  }
   /* zakres (D47, „Zakres” z datami): {od, do (ms — HalaMiary.zakres: od północy „od” do północy po „do”), opis}. Telefon
      liczy sam, gdy zakres zaczyna się nie wcześniej niż okres „30 dni” (tyle trzyma), inaczej hub. Plan przeglądów —
      do końca dnia „do”. */
-  function okresKpi(kod, teraz, zakres) {
+  function okresKpi(kod, teraz, zakres, zmiana) {
+    // Ta zmiana — okno bieżącej zmiany (hala.zmianaTeraz()); poza zmianą — Dziś (nie puste liczby).
+    if (kod === 'zmiana' && zmiana && zmiana.od && zmiana.do) {
+      const od = Date.parse(zmiana.od), do_ = Date.parse(zmiana.do);
+      return { kod, nazwa: 'Ta zmiana', od: new Date(od).toISOString(), do: new Date(do_).toISOString(), doPlanu: new Date(do_).toISOString(),
+               zHuba: od < Date.parse(okresKpi('30', teraz).od) };
+    }
+    if (kod === 'zmiana' || kod === 'dzis' || kod === 'tydzien' || kod === 'miesiac') {
+      const k = kod === 'zmiana' ? 'dzis' : kod, o = oknoKalendarza(k, teraz);
+      return { kod, nazwa: kod === 'zmiana' ? 'Dziś (teraz nie trwa żadna zmiana)' : (OKRESY.find(x => x.kod === k) || {}).nazwa, od: new Date(o.od).toISOString(), do: new Date(o.do).toISOString(),
+               doPlanu: new Date(o.do).toISOString(), zHuba: o.od < Date.parse(okresKpi('30', teraz).od) };
+    }
     if (kod === 'zakres' && zakres && typeof zakres.od === 'number' && typeof zakres.do === 'number' && zakres.od < zakres.do) {
       const od30 = Date.parse(okresKpi('30', teraz).od);
       return { kod: 'zakres', nazwa: zakres.opis || 'Zakres', od: new Date(zakres.od).toISOString(), do: new Date(zakres.do).toISOString(),
                doPlanu: new Date(zakres.do).toISOString(), zHuba: zakres.od < od30 };
     }
-    const o = OKRESY.find(x => x.kod === kod) || OKRESY[1];
+    const o = OKRESY_DNI.find(x => x.kod === kod) || OKRESY_DNI[1];
     const odDnia = dodajDni(dzienZakladu(teraz), -(o.dni - 1));
     const [r, m, d] = odDnia.split('-').map(Number);
     // doPlanu: przeglądy z terminem dziś (termin = koniec dnia) też należą do okresu — zrobiony rano liczy się od razu.
@@ -1083,7 +1111,7 @@
     wierszAwarii, listaAwarii, ostatnioZamkniete, akcjeAwarii, GOTOWE_OPISY, POWODY_ANULOWANIA, MAKS_POWODU, powodAnulowania, MAKS_ZDJEC,
     ukladAkcji, KROKI_WIECEJ, kierownikUR, mozeKpi,
     opisNaprawy, bledyZakonczenia, daneZakonczenia, kodZeSkanu, sprawdzMaszyne, mechanicy, komunikatKonfliktu, powiadomienie, historiaAwarii,
-    kpi, OKRESY, okresKpi,
+    kpi, OKRESY, KOD_Z_PAMIECI, okresKpi,
     statusPrzegladu, dniPoTerminie, etykietaListy, pulpit, kartaDla, kartyDlaMaszyny, wierszPrzegladu, listaPrzegladow, naglowekDnia, dniTygodniaPrzegladow, widocznePrzeglady, wynikPomiaru, zakres, danePunktu, postepPrzegladu,
     wykonaniePlanu, bledyPlanowania, kluczPrzegladu,
     INTERWALY, opisInterwalu, kartaZFormularza, harmonogramZFormularza, listaHarmonogramu, przykladowyPlan, WZORY_KART,

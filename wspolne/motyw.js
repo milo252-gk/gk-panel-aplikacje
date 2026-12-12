@@ -4,8 +4,8 @@
    <meta name="theme-color">). Inaczej pierwszy obraz jest zawsze jasny i ktoś, kto wybrał ciemny,
    dostaje w oczy białą kartkę przy każdym otwarciu.
 
-   Wybór trzyma URZĄDZENIE, nie konto: ekran logowania rysuje się, zanim wiadomo, kto się loguje,
-   a telefon bywa wspólny. Dlatego wylogowanie go nie kasuje.
+   `gk.motyw` to tryb URZĄDZENIA (ekran logowania, konto ekranu, strony bez personalizacji): ekran logowania rysuje się, zanim
+   wiadomo, kto się loguje, a telefon bywa wspólny — wylogowanie go nie kasuje. Wygląd osoby należy do konta (PERSONALIZACJA niżej).
 
    Klucz `gk.motyw` jest wspólny dla WSZYSTKICH programów GK (recenzja 2026-10-05, KONTRAKT §9): na GitHub Pages
    cztery aplikacje hali, GK Trasy i GK Flota leżą pod jednym adresem (milo252-gk.github.io), więc osoba z kilkoma
@@ -18,21 +18,13 @@
    „Jak w telefonie” = brak atrybutu data-motyw; wtedy hala.css sam idzie za prefers-color-scheme,
    także gdy telefon przełączy się o zmierzchu przy otwartej aplikacji.
 
-   PERSONALIZACJA (decyzje właściciela 2026-12-10; od 2026-12-11 na KAŻDYM urządzeniu i we wszystkich czterech aplikacjach hali —
-   „Personalizacja na telefonie = wszystko jak na komputerze”): <script src="../wspolne/motyw.js" data-personalizacja="<app>"> (panel, lider,
-   ur, kj), poprzedzony <script src="../wspolne/gk-motywy.js"> (jedno źródło motywów z Panelem SP), włącza
-   „Motywy firmowe” (GK Factory — domyślny, Strefa Płyt, Firma Grześkowiak SP i GK), tryb (Jak w systemie — domyślny, Jasny, Ciemny)
-   i wielkość tekstu. Motyw zmienia tylko barwy (gk-motywy.css); logo w aplikacji zostaje GK Factory. Wybór należy do KONTA (hub:
-   /api/v1/konto/wyglad — zapisuje i pobiera konto.js); tu jest tylko ostatnie ustawienie na tym urządzeniu, pod NOWYM kluczem
-   `hala.<app>.wyglad` ({motyw, tryb, tekst, kto, doWyslania}) — z niego pierwszy obraz po otwarciu (także bez sieci). Wybór z konta NIE
-   pisze do wspólnego `gk.motyw` (recenzja 11.12, R2: na wspólnym telefonie tryb osoby A przechodził na osobę B i na GK Trasy/GK Flotę) —
-   `gk.motyw` to tryb URZĄDZENIA: zmienia go tylko okno bez konta (konto ekranu, strona bez personalizacji). Wygląd urządzenia (GK Factory,
-   tryb z `gk.motyw`, zwykły tekst) obowiązuje bez zapisu wyglądu, po wylogowaniu, na koncie ekranu i u innej osoby niż ta z zapisu —
-   konto.js woła wtedy bezKonta() (zapis osoby zostaje w pamięci do jej powrotu), a zKontem() przy jej zalogowaniu. Który z nich był
-   ostatni, pamięta znacznik `hala.<app>.wygladUrzadzenia` — z niego pierwszy obraz po odświeżeniu (ekran logowania bez wyglądu ostatniej osoby).
-   Klucz Panelu `hala.panel.wyglad` bez zmian; GK Produkcja, UR i KJ
-   dostały własne (nowe) `hala.lider.wyglad`, `hala.ur.wyglad`, `hala.kj.wyglad` — zapis na koncie jest jeden, więc po zalogowaniu
-   wszystkie pokazują ten sam wybór.
+   PERSONALIZACJA (STYL-GK §3): <script src="../wspolne/motyw.js" data-personalizacja="<app>"> (panel, lider, ur, kj) po
+   ../wspolne/gk-motywy.js włącza motyw firmowy (tylko barwy, gk-motywy.css), tryb i wielkość tekstu. Wybór należy do KONTA (hub
+   /api/v1/konto/wyglad, zapis i odczyt w konto.js); tu tylko kopia z tego urządzenia w `hala.<app>.wyglad` ({motyw, tryb, tekst, kto,
+   doWyslania}) — z niej pierwszy obraz po otwarciu, także bez sieci. Wygląd konta nie pisze do `gk.motyw`, żeby na wspólnym telefonie
+   tryb osoby A nie przechodził na B ani na GK Trasy/GK Flotę. Bez zapisu osoby, po wylogowaniu, na koncie ekranu i u innej osoby niż
+   ta z kopii obowiązuje wygląd urządzenia (bezKonta(); zKontem() przy powrocie osoby); który był ostatni, pamięta
+   `hala.<app>.wygladUrzadzenia` — dzięki temu ekran logowania po odświeżeniu nie ma wyglądu ostatniej osoby.
    Atrybuty na <html>: data-motyw (jasny/ciemny; brak = jak w systemie), data-gk-motyw (motyw inny niż GK Factory), data-tekst.
 
    Każdy dostęp do localStorage w try/catch: w Safari w trybie prywatnym sam dostęp rzuca wyjątkiem.

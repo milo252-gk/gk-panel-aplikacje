@@ -75,12 +75,26 @@
     if (wczytujeAlarmy) return wczytujeAlarmy;        // trwające odczytanie — ten sam wynik (pokazAlarm czeka na niego)
     alarmyCzas = Date.now();
     wczytujeAlarmy = (async () => {
-      try { alarmy = W.alarmyAdmina((await hala.admin('GET', '/api/v1/admin/alarmy')).alarmy); }
+      try { alarmy = W.alarmyAdmina((await hala.admin('GET', '/api/v1/admin/alarmy')).alarmy); wpiszAlarmyDoDzwonka(); }
       catch (e) { /* bez sieci zostaje ostatnia wstęga — pasek połączenia i tak mówi, że huba nie ma */ }
       finally { wczytujeAlarmy = null; rysujAlarmy(); }
     })();
     return wczytujeAlarmy;
   }
+  /* A7 (decyzja właściciela 11.12: „w obu panelach w Ustawieniach + dzwonek”): alarm huba (kopia, adres na Pages, token, miejsce) zostaje
+     wstęgą w Ustawieniach i trafia też do dzwonka „Powiadomienia” tego, kto go dziś widzi (Menedżer — GET /api/v1/admin/alarmy jest tylko
+     dla niego). Raz dziennie na alarm (klucz z datą), dopóki trwa; wpis prowadzi do Ustawień, do części, w której się go naprawia (#administracja).
+     Alarmy sprawdzamy po zalogowaniu i co 10 minut także przy zamkniętych Ustawieniach (dotąd tylko przy otwartych). */
+  function wpiszAlarmyDoDzwonka() {
+    if (!window.HalaKonto || !HalaKonto.dodajPowiadomienie || !jestAdmin()) return;
+    const l = Hala.lokalny(hala.teraz ? hala.teraz() : Date.now());
+    const dzien = `${l.rok}-${String(l.miesiac).padStart(2, '0')}-${String(l.dzien).padStart(2, '0')}`;
+    for (const a of alarmy) {
+      HalaKonto.dodajPowiadomienie(hala, { klucz: `alarm|${a.kod}|${dzien}`, rodzaj: 'alarm', tytul: a.tytul, tresc: P.sciezka(a.opis || ''),
+                                           adres: '#administracja', pilne: true });
+    }
+  }
+  setInterval(() => { if (jestAdmin() && Date.now() - alarmyCzas >= 10 * 60000) wczytajAlarmy(); }, 60000);
   function rysujAlarmy() {
     const el = $('admin-alarmy');
     if (!el) return;
@@ -443,7 +457,7 @@
     if (!u.haslo) fp.haslo.value = '';
     $('osoba-reset').hidden = ekran || !u.resetHasla;
     $('osoba-o-hasle').textContent = ekran ? 'Konto ekranu (monitor w biurze) ma jedno hasło — wpisuje je Menedżer tutaj.'
-      : edytowany ? 'Hasło zmienia sama osoba (Konto → Zmień hasło). Zapomniane — „Resetuj hasło” niżej albo na liście.'
+      : edytowany ? 'Hasło zmienia sama osoba (Ustawienia → Moje konto → Zmień hasło). Zapomniane — „Resetuj hasło” niżej albo na liście.'
         : u.haslo ? 'Puste hasło startowe = haslo123. Przy pierwszym logowaniu osoba ustawi własne hasło (raz na 16 godzin na urządzeniu).'
           : 'Hasło startowe: haslo123. Przy pierwszym logowaniu osoba ustawi własne hasło (raz na 16 godzin na urządzeniu).';
   }
@@ -690,7 +704,7 @@
     const u = (hala.slowniki && hala.slowniki.ustawienia) || {};
     const wart = (k, d) => ((u[k] || {}).wartosc !== undefined ? u[k].wartosc : d);
     // „Sieć zakładu” (adresy IP) jest rzadko ruszana i techniczna, więc stoi po progach — na wierzchu są liczby, które kierownik rozumie.
-    el.innerHTML = P.sciezka(`
+    el.innerHTML = `
       <form id="formularz-ustawien" class="admin-ustawienia" novalidate>
         <h3>Alarmy i sieć zakładu</h3>
         ${USTAWIENIA.map(([k, opis, d]) => `<label>${esc(opis)}<input name="${k}" type="number" min="${W.ZAKRESY_USTAWIEN[k][0]}" max="${W.ZAKRESY_USTAWIEN[k][1]}" value="${esc(wart(k, d))}">
@@ -703,7 +717,8 @@
             (192.168…, 10…) liczą się zawsze. Najprościej: Ustawienia → Serwer → „Wpisz mój adres”.</p></details>
         <p class="blad" role="alert" hidden></p>
         <div class="przyciski"><button class="glowny" type="submit">Zapisz progi</button></div>
-      </form>`);
+      </form>`;
+    P.sciezkaWTekstach(el);
     if (lista === null) wczytajPracownikow();      // twoj_adres przychodzi z listą pracowników
     $('formularz-ustawien').addEventListener('submit', async ev => {
       ev.preventDefault();
@@ -1218,7 +1233,7 @@
     const link = a => (a ? `<a href="${esc(a)}" target="_blank" rel="noopener">${esc(a)}</a>` : '');
     /* Czytelność 2 (właściciel 2026-12-09, pkt 10 + 11): jedno zdanie + zwinięte „Jak to działa”; ta sama nazwa we wszystkich programach —
        „Dostęp z telefonów” z pozycjami „Tunel” i „Stały adres (GitHub Pages)”. Stan (znaczniki, opisy z W.dostepZTelefonow) bez zmian. */
-    el.innerHTML = P.sciezka(`
+    el.innerHTML = `
       <p class="slaby opis-widoku">Telefony otwierają aplikacje ze stałego adresu (GitHub Pages), a dane idą tunelem do serwera w biurze.</p>
       <details class="wiecej-opcji jak-dziala"><summary>Jak to działa</summary>
         <p class="slaby">Na stałym adresie leży sam wygląd aplikacji, bez danych firmy: cztery aplikacje hali, Panel Zarządczy SP, GK Flota, GK Szkolenia
@@ -1274,7 +1289,8 @@
           <span class="${p.kolor === 'alarm' ? 'tekst-alarm' : 'slaby'}">${esc(p.opis)}</span>
           ${p.adres ? `<span class="dostep-adres">Dla telefonów: ${link(p.adres)}</span>` : ''}
           ${p.adres_danych ? `<span class="slaby">Adres danych programu: ${esc(p.adres_danych)}</span>` : ''}</span></div>`).join('')}
-      </section>`);
+      </section>`;
+    P.sciezkaWTekstach(el);
     rysujKodyQR(el);
   }
 
@@ -1543,6 +1559,7 @@
   });
   for (const okno of [$('okno-osoby'), $('okno-pozycji')]) okno.querySelector('[data-zamknij]').addEventListener('click', () => okno.close());
 
+  hala.na('sesja', s => { if (s && s.zalogowany && jestAdmin()) setTimeout(wczytajAlarmy, 0); });   // A7: dzwonek wie o alarmie od razu po zalogowaniu
   // Po wylogowaniu lista pracowników nie może zostać w pamięci strony dla następnej osoby.
   hala.na('sesja', () => {
     lista = null; zakres = null; szukaj = ''; szukajMaszyn = ''; rodzajMaszyn = ''; polaczenia = null; nowyKlucz = null; dostepStan = null; bladDostepu = ''; bladListy = ''; bladPolaczen = '';

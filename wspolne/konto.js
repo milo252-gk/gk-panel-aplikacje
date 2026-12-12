@@ -215,25 +215,18 @@
   /* Wzorcowa ikona osoby (STYL-GK §3; do 10.12 na przycisku konta w nagłówku) — pilnują jej testy kopii w innych programach GK. */
   const IKONA_KONTA = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="currentColor"/><path d="M4 20c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5" fill="currentColor"/></svg>';
 
-  /* ---------------------------------------------------------------- Personalizacja i Moje konto (STYL-GK §3; od 2026-12-11)
+  /* ---------------------------------------------------------------- Personalizacja i Moje konto (STYL-GK §3)
 
-     Decyzje właściciela 10.12 (wieczór): w nagłówku w miejscu „Konto” stoi „Personalizacja” (ikona palety z gk-ikony.js) — okno z samym
-     wyglądem: motywy firmowe, tryb, wielkość tekstu; na KAŻDYM urządzeniu i w każdej z czterech aplikacji hali, zapisane na koncie.
-     Konto (kto, rola, program, Zmień hasło, Wyloguj) przeszło do Ustawienia → „Moje konto”; zapisy czekające na tym urządzeniu pokazuje
-     żółty pasek pod nagłówkiem (widać go także w Ustawieniach, więc Moje konto ich nie powtarza).
+     Nagłówek: „Personalizacja” (motyw firmowy, tryb, wielkość tekstu — zapis na koncie, hub /api/v1/konto/wyglad). Konto (kto, rola,
+     Zmień hasło, Wyloguj) jest w Ustawienia → Moje konto; zapisy czekające pokazuje żółty pasek, więc Moje konto ich nie powtarza.
        HalaKonto.przyciskPersonalizacji(b, hala, { aplikacja, komunikat, wyloguj })   // przycisk w nagłówku — Panel, Lider, UR, KJ
        HalaKonto.personalizacja(hala, { aplikacja, komunikat })                       // samo okno „Personalizacja”
        HalaKonto.sekcjaKonta(el, hala, { aplikacja, komunikat, wyloguj, odrzucone })   // „Moje konto” w Ustawieniach (konto ekranu — nic)
        HalaKonto.ekranUstawien(el, hala, { aplikacja, komunikat, wyloguj, grupy })      // ekran „Ustawienia” Lidera, UR i KJ (telefon)
-       HalaKonto.mojeKonto(hala, opcje)   // zgodność ze starym kodem: otwiera Personalizację (dawnego okna konta już nie ma)
-     wyloguj — wylogowanie aplikacji (pyta o kolejkę, rysuje ekran logowania).
-     Konto ekranu (monitor w biurze; recenzja 11.12, R5): ten sam przycisk „Personalizacja”, ale okno ma tylko Tryb TEGO URZĄDZENIA
-     (Jak w systemie / Jasny / Ciemny — wspólny klucz gk.motyw, jak dawne „Wygląd” w oknie konta monitora; bez motywów firmowych i bez
-     wielkości tekstu — konta ekranu nie ma gdzie ich zapisać) i „Wyloguj” na dole (menu monitora nie ma stopki ani Ustawień).
-     Wygląd z konta (motyw, tryb, tekst) obowiązuje tylko zalogowaną osobę i nie pisze do gk.motyw: po wylogowaniu, na koncie ekranu
-     i u innej osoby urządzenie wraca do własnego trybu z gk.motyw (HalaMotyw.bezKonta; recenzja 11.12, R2).
-     Zapis wyglądu: hub /api/v1/konto/wyglad (synchronizujWyglad, wyslijWyglad); listy i miniatury — wspolne/klient/gk-motywy.js (jedno
-     źródło z Panelem SP). Bez gk-motywy.js (stara kopia strony w pamięci telefonu) okno ma sam tryb urządzenia: Jak w systemie / Jasny / Ciemny. */
+       HalaKonto.mojeKonto(hala, opcje)   // zgodność ze starym kodem: otwiera Personalizację
+     Konto ekranu: okno ma tylko tryb urządzenia (gk.motyw) i „Wyloguj” — konta ekranu nie ma gdzie zapisać wyglądu, a menu monitora nie
+     ma Ustawień. Wygląd konta obowiązuje tylko zalogowaną osobę (HalaMotyw.bezKonta — dlaczego, w motyw.js). Bez gk-motywy.js (stara
+     kopia strony w pamięci telefonu) okno ma sam tryb urządzenia. */
 
   function naKomputerze() {
     return typeof global.matchMedia === 'function' && global.matchMedia('(min-width:821px)').matches;
@@ -313,7 +306,26 @@
 
   /* Wysyła wygląd z pamięci urządzenia na konto, gdy czeka (doWyslania) i należy do zalogowanej osoby. Bez sieci zostaje
      w pamięci z doWyslania — pilnujWygladu wyśle go po powrocie połączenia. Zwraca true, gdy serwer przyjął. */
-  async function wyslijWyglad(hala) {
+  /* Jeden zapis naraz (jak gk-personalizacja.js w Trasach i Flocie): dwa równoległe PUT-y mogły dojść w odwrotnej kolejności i na
+     koncie zostawał starszy wybór. Kliknięcia w trakcie wysyłki zostają w pamięci z doWyslania — po udanym zapisie wysyłamy jeszcze raz
+     (najwyżej kilka razy, żeby nie krążyć bez końca). */
+  let wysylkaWygladu = null;
+  function wyslijWyglad(hala) {
+    if (wysylkaWygladu) return wysylkaWygladu;
+    wysylkaWygladu = (async () => {
+      let ok = false;
+      for (let i = 0; i < 4; i++) {
+        ok = await wyslijWygladRaz(hala);
+        const M = global.HalaMotyw, p = M && M.pamiecWygladu ? M.pamiecWygladu() : null;
+        if (!ok || !p || !p.doWyslania) break;
+      }
+      return ok;
+    })();
+    const ta = wysylkaWygladu;
+    ta.then(() => { if (wysylkaWygladu === ta) wysylkaWygladu = null; }, () => { if (wysylkaWygladu === ta) wysylkaWygladu = null; });
+    return ta;
+  }
+  async function wyslijWygladRaz(hala) {
     const M = global.HalaMotyw, ja = hala && hala.pracownik && hala.pracownik.id;
     const p = M && M.pamiecWygladu ? M.pamiecWygladu() : null;
     if (!p || !p.doWyslania || !ja || p.kto !== ja || !hala.zapiszWygladKonta) return false;
@@ -1005,7 +1017,7 @@
      Komputer: dół menu bocznego — „Instrukcja”, pod nią „Wyloguj” (decyzja właściciela 10.12: jednakowo we wszystkich aplikacjach), pod
      nim wersja małym szarym tekstem (pełna w podpowiedzi). Wyloguj jest w index.html (#menu-wyloguj, kanoniczna ikona — STYL-GK §3);
      gdy go nie ma, a aplikacja poda opcje.wyloguj, stopka go dorysuje.
-     Telefon: ten sam blok na dole „Więcej” (Lider, UR, KJ) albo listy Administracji (Panel nie ma „Więcej”).
+     Telefon: ten sam blok na dole „Więcej” (Panel, Lider, UR, KJ).
        HalaKonto.stopkaMenu(hala, { aplikacja, instrukcja: 'instrukcja.html', wyloguj })
        HalaKonto.stopkaWiecej(el, hala, { aplikacja, instrukcja, kody: true, lista })   // kody — „Kody QR aplikacji” (dawniej w koncie) */
   function stopkaMenu(hala, opcje) {

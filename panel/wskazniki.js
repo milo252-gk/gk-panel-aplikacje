@@ -19,6 +19,7 @@
   const wToku = new Set();
   const bledyHuba = new Map();              // 'od|do' → {tekst, do} — po błędzie nie pytamy co sekundę
 
+  const ODSWIEZ_MS = 60000;
   const czas = ms => M.czas(ms);
   const info = klucz => M.przycisk(klucz);
 
@@ -26,12 +27,16 @@
     if (wToku.has(klucz)) return;
     const b = bledyHuba.get(klucz);
     if (b && Date.now() < b.do) return;
+    const stary = zHuba.get(klucz);
+    if (stary && hala.teraz() - stary.kiedy <= ODSWIEZ_MS) return;
     wToku.add(klucz);
     const q = new URLSearchParams({ od: new Date(okno.od).toISOString(), do: new Date(okno.do).toISOString() });
     try {
       const wynik = await hala.zapytaj('GET', `/api/v1/panel/wskazniki?${q}`);
-      zHuba.set(klucz, { wynik, kiedy: hala.teraz() });
-      setTimeout(() => zHuba.delete(klucz), 5 * 60000);     // nowe awarie i próby — po 5 min liczymy od nowa
+      const wpis = { wynik, kiedy: hala.teraz() };
+      zHuba.set(klucz, wpis);
+      // Sprzątanie pamięci po 5 min — tylko tego wpisu (nowszy z odświeżenia co minutę zostaje, bez „Liczę…” na ekranie).
+      setTimeout(() => { if (zHuba.get(klucz) === wpis) zHuba.delete(klucz); }, 5 * 60000);
       bledyHuba.delete(klucz);
     } catch (e) {
       const tekst = e && e.kod === 403 ? 'To konto nie widzi jakości i awarii z serwera.'
@@ -63,7 +68,7 @@
   function jakosc(w, otwarte) {
     return `<div class="wyniki-uklad-jakosc">
       <div class="gk-kafelki bez-karty hala-kafelki wyniki-kafle-boczne">
-        ${kafel('braki', w.brakiProc === null ? '—' : `${W.procent(w.brakiProc)} %`, w.brakiProc ? 'uwaga' : 'zero', w.sprawdzone ? `${w.braki} z ${w.sprawdzone} szt.` : '')}
+        ${kafel('braki', w.brakiProc === null ? '—' : `${W.procent(w.brakiProc)} %`, w.brakiProc ? 'pilne' : 'zero', w.sprawdzone ? `${w.braki} z ${w.sprawdzone} szt.` : '')}
         ${kafel('proby_okresu', w.proby, w.proby ? '' : 'zero', w.proby ? `sprawdzone ${w.sprawdzone} szt.` : '')}
       </div>
       <section class="wykres-karta">${naglowek('wady')}${wady(w, otwarte)}</section>
@@ -94,7 +99,8 @@
   function czesci(d, okno, opcje) {
     let gotowe = null, zrodlo = '';
     if (!W.zakresZPamieci(okno, d.teraz)) {
-      const klucz = `${okno.od}|${okno.do}`;
+      // Osoba w kluczu: wynik z serwera zależy od roli (kierownik działu dostaje swój dział) — po przelogowaniu nie bierzemy cudzego.
+      const klucz = `${(hala.pracownik && hala.pracownik.id) || ''}|${okno.od}|${okno.do}`;
       const z = zHuba.get(klucz);
       if (!z) {
         const b = bledyHuba.get(klucz);
@@ -103,12 +109,26 @@
       }
       gotowe = z.wynik;
       zrodlo = `policzone przez serwer o ${W.godzina(z.kiedy)}`;
+      // Audyt 11.12 (P6): „Dziś” liczy się na żywo z pamięci, a „Miesiąc” z serwera trzymał wynik 5 min — nowa awaria była w Dziś,
+      // a w Miesiącu nie. Starszy niż minuta wynik pokazujemy dalej, ale w tle liczymy od nowa (pobierz sam przerysuje ekran).
+      if (hala.teraz() - z.kiedy > ODSWIEZ_MS) pobierz(klucz, okno);
     }
     // Zadań tu nie liczymy (zlecenia: []) — robi to HalaWyniki; z serwera przychodzi gotowe podsumowanie (pole zadań pomijamy).
-    const w = W.wskazniki({ awarie: hala.obiekty('awaria'), proby: hala.obiekty('proba'), zlecenia: [],
+    // R3 (11.12, „tylko swój dział”): Lider UR — same awarie, Kierownik KJ — same próby; serwer zawęża tak samo (panel/serwer).
+    const tylko = (opcje && opcje.czesci) || null;
+    const w = W.wskazniki({ awarie: !tylko || tylko.includes('awarie') ? hala.obiekty('awaria') : [],
+                            proby: !tylko || tylko.includes('jakosc') ? hala.obiekty('proba') : [], zlecenia: [],
                             slowniki: d.slowniki, pracownicy: d.pracownicy, stale: d.stale, teraz: d.teraz, okno, gotowe });
     return { gotowe: true, jakosc: jakosc(w, !!(opcje && opcje.inneOtwarte)), awarie: awarie(w), zrodlo };
   }
 
-  P.wynikiZakladu = { czesci };
+  /* Które części (Jakość, Awarie) widzi ta osoba: kierownik zakładu, Menedżer, Prezes — obie (cały zakład); Lider UR — Awarie,
+     Kierownik KJ — Jakość (R3, decyzja właściciela 11.12: „tak, tylko swój dział”); reszta (także Lider Magazynu) — żadnej. */
+  function czesciDlaRol(role) {
+    const r = role || [];
+    if (r.some(x => x === 'kierownik' || x === 'admin') || Hala.jestPrezesem(r)) return ['jakosc', 'awarie'];
+    return [...(r.includes('kierownik_kj') ? ['jakosc'] : []), ...(r.includes('kierownik_ur') ? ['awarie'] : [])];
+  }
+
+  P.wynikiZakladu = { czesci, czesciDlaRol };
 })();

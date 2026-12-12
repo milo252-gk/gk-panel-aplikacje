@@ -284,8 +284,8 @@
     const c = W.checklista(k.lista, hala.teraz(), prog());
     const zamknieta = wyslany;          // Magazyn: k.zl zawsze puste, więc nigdy „raport wysłany”
     const pr = W.przyjecieChecklisty(k.lista, hala.pracownik, hala.pracownicy, L.opcjePrzyjecia(k.klucz));
-    // Jedna czynność przejęcia całej checklisty działu na tę zmianę; potem — kto i o której (kierownik i admin widzą to samo).
-    const przyjecie = !pr.stan ? '' : pr.moze && pr.doPrzyjecia.length
+    // Jedna czynność przejęcia całej checklisty działu na tę zmianę; napis zawsze mówi, kto wykonuje (właściciel 11.12).
+    const przyjecie = !pr.tekst ? '' : pr.moze && pr.doPrzyjecia.length
       ? `<article class="karta przyjecie"><p><b>${esc(pr.tekst)}</b></p>
           ${pr.odrzucone ? `<p class="tekst-alarm" role="alert">Serwer nie przyjął zadań: ${esc(pr.odrzucone)}</p>` : ''}
           <button type="button" class="glowny duzy szeroki" data-a="przyjmuje">Przyjmuję zadania</button>

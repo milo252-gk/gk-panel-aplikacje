@@ -123,6 +123,12 @@ details.grupa[open] > summary::before { -webkit-mask-image: var(--szew-dol); mas
 /* Wybrany = grafit, jak .chip.wybrany w GK Flota. */
 .wybor button { border-radius: 999px; }
 .wybor button[aria-pressed="true"] { background: var(--granat); border-color: var(--granat); color: var(--na-marce); }
+/* Statystyki (audyt 11.12, jak Panel → Statystyki): na telefonie okresy w jednym poziomo przewijanym rzędzie, nie w dwóch. */
+@media (max-width: 820px) {
+  .wybor.okresy-kpi { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .wybor.okresy-kpi::-webkit-scrollbar { display: none; }
+  .wybor.okresy-kpi > button { flex: none; }
+}
 
 .menu { display: grid; gap: 8px; }
 .menu .przycisk { min-height: 60px; font-size: 16px; justify-content: flex-start; padding: 0 16px; }

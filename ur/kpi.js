@@ -22,7 +22,10 @@
     zapisz(v) { try { localStorage.setItem(KLUCZ, JSON.stringify(v)); } catch (e) { /* bez pamięci też działa */ } },
   };
   const zHuba = new Map();          // 'okres|linia|maszyna' → {wynik, kiedy} — żeby przerysowanie nie pytało huba co sekundę
-  const czas = v => (v === null || v === undefined ? '—' : Hala.formatCzasu(v));
+  // U2 (audyt 11.12): „< 1 min” jak Panel (HalaMiary.czas) — naprawa w 20 s pokazywała „0 min”, jak brak danych.
+  const czas = v => M.czas(v);
+  // U1: nazwy kafelków z HalaMiary.DEFINICJE — te same słowa co Panel → Statystyki.
+  const nazwa = klucz => esc(M.DEFINICJE[klucz].nazwa);
 
   // Kafelek GK (blok GK-KAFELKI w hala.css, właściciel 2026-12-07 — zamiast osobnych białych kart): podpis wersalikami nad liczbą, dłuższy
   // opis pod liczbą (<small>), „i” w prawym górnym rogu (dotknięcie — dymek z definicją), cały kafelek z tą samą definicją w title (mysz).
@@ -31,12 +34,12 @@
   const kafel = (klucz, klasa, podpis, liczba, opis) => `<div class="gk-kafelek${klasa ? ' ' + klasa : ''}" ${tytul(klucz)}><span class="etykieta">${podpis}</span><b>${liczba}</b>${opis ? `<small>${opis}</small>` : ''}${M.przycisk(klucz)}</div>`;
   function kafle(k, plan) {
     return `<div class="gk-kafelki hala-kafelki kafle-liczb">
-      ${kafel('awarie', '', 'Awarie', k.liczba, `zakończone ${k.zakonczone} · ${W.wieleLinii(hala.slowniki) ? 'zatrzymania linii' : 'zatrzymania maszyn'} ${k.zatrzymania}`)}
-      ${kafel('mttr', '', 'Czas naprawy (MTTR)', esc(czas(k.mttrMs)), 'średnio, od zgłoszenia')}
-      ${kafel('mtbf', '', 'Między awariami (MTBF)', esc(czas(k.mtbfMs)), 'średni czas pracy między awariami zatrzymującymi')}
-      ${kafel('reakcja', '', 'Reakcja', esc(czas(k.reakcjaMs)), 'do przyjęcia')}
-      ${kafel('przestoj', k.przestojMs ? 'pilne' : '', 'Przestój', esc(czas(k.przestojMs)), 'łącznie')}
-      ${plan ? kafel('plan_przegladow', plan.proc !== null && plan.proc < 90 ? 'uwaga' : '', `Plan przeglądów${plan.tylko30 ? ' (30 dni)' : ''}`, plan.proc === null ? '—' : plan.proc + ' %',
+      ${kafel('awarie', '', nazwa('awarie'), k.liczba, `zakończone ${k.zakonczone} · ${W.wieleLinii(hala.slowniki) ? 'zatrzymania linii' : 'zatrzymania maszyn'} ${k.zatrzymania}`)}
+      ${kafel('mttr', '', nazwa('mttr'), esc(czas(k.mttrMs)), 'od zgłoszenia')}
+      ${kafel('mtbf', '', nazwa('mtbf'), esc(czas(k.mtbfMs)), 'czas pracy między awariami zatrzymującymi')}
+      ${kafel('reakcja', '', nazwa('reakcja'), esc(czas(k.reakcjaMs)), 'do przyjęcia')}
+      ${kafel('przestoj', k.przestojMs ? 'pilne' : '', nazwa('przestoj'), esc(czas(k.przestojMs)), '')}
+      ${plan ? kafel('plan_przegladow', plan.proc !== null && plan.proc < 90 ? 'uwaga' : '', `${nazwa('plan_przegladow')}${plan.tylko30 ? ' (30 dni)' : ''}`, plan.proc === null ? '—' : plan.proc + ' %',
         `w terminie ${plan.wTerminie}/${plan.wTerminie + plan.poTerminie + plan.opoznione + plan.usunietePoTerminie}${plan.usunietePoTerminie ? ` · usunięte po terminie ${plan.usunietePoTerminie}` : ''}`) : ''}
     </div>`;
   }
@@ -68,25 +71,30 @@
     rysuj(el) {
       // R3 (2026-11-09): KPI ogląda kierownik zakładu i administrator (zakładka schowana pozostałym) — stary adres #kpi
       // u lidera UR albo mechanika nic nie liczy i nie pyta serwera.
-      if (!UR.mozeKpi()) { el.innerHTML = '<p class="pusto">Statystyki ogląda Kierownik zakładu i Menedżer.</p>'; return; }
+      if (!UR.mozeKpi()) { el.innerHTML = '<p class="pusto">Statystyki ogląda Lider Utrzymania Ruchu, Kierownik zakładu i Menedżer.</p>'; return; }
       const k = UR.kontekst();
-      const u = Object.assign({ okres: '30', linia: '', maszyna: '' }, ustawienia.czytaj());
+      const u = Object.assign({ okres: 'miesiac', linia: '', maszyna: '' }, ustawienia.czytaj());
+      u.okres = W.KOD_Z_PAMIECI[u.okres] || u.okres;           // stare 7/30/90 dni z pamięci telefonu → Tydzień / Miesiąc (klucz bez zmian)
+      if (u.okres !== 'zakres' && !W.OKRESY.some(o => o.kod === u.okres)) u.okres = 'miesiac';
       // Filtr z pamięci telefonu sprawdzony ze słownikami: linia/maszyna, której już nie ma, dawała same zera przy
       // liście „Wszystkie” (audyt 2026-10-12). Przy jednej linii filtra linii nie ma (D51).
       const wiele = W.wieleLinii(k.slowniki);
       Object.assign(u, W.filtryKpi(u, k.slowniki));
-      // „Zakres” tylko z dziś (HalaMiary.pamiecZakresu); jutro KPI wraca do 30 dni.
+      // „Zakres” tylko z dziś (HalaMiary.pamiecZakresu); jutro Statystyki wracają do Miesiąca (jak Panel).
       const zd = pamiecZakresu.czytaj();
-      if (u.okres === 'zakres' && !zd.wybrany) u.okres = '30';
+      if (u.okres === 'zakres' && !zd.wybrany) u.okres = 'miesiac';
       const zakres = M.zakres(zd.od, zd.do);
       if (u.okres === 'zakres' && zakres.blad) bladZakresu = zakres.blad;
-      const okres = W.okresKpi(u.okres, k.teraz, zakres.blad ? null : zakres);
+      const okres = W.okresKpi(u.okres, k.teraz, zakres.blad ? null : zakres, u.okres === 'zmiana' ? hala.zmianaTeraz() : null);
       // Telefon trzyma przeglądy z ~30 dni: dla dłuższych okresów kafel planu mówi uczciwie „30 dni”,
       // zamiast pokazywać miesiąc pod etykietą roku (błąd z przeglądu kodu); zakres w całości starszy — bez kafla.
       const okno = W.oknoPlanuKpi(okres, k.teraz);
       const plan = okno ? Object.assign(W.wykonaniePlanu({ przeglady: hala.obiekty('przeglad'), od: okno.od, do: okno.do, teraz: k.teraz }),
         { tylko30: okno.tylko30 }) : null;
-      const klucz = `${u.okres === 'zakres' ? `${okres.od}~${okres.do}` : u.okres}|${u.linia}|${u.maszyna}`;
+      // Okno w kluczu: Ta zmiana / Dziś / Miesiąc przesuwają się z czasem — wynik z serwera z wczoraj nie może zostać pod „Dziś”.
+      // „Rok” (i stare 7/30/90 dni) kończy się „teraz”, więc jego okno zmienia się co rysowanie — klucz to sam kod (inaczej wynik
+      // z serwera nigdy by nie trafił i ekran stał na „Liczę na serwerze…”; złapane testem R3 11.12).
+      const klucz = `${/^\d+$/.test(okres.kod) ? okres.kod : `${okres.od}~${okres.do}`}|${u.linia}|${u.maszyna}`;
       let wynik = null, zrodlo = '';
       if (!okres.zHuba) {
         // stale (priorytety z „zatrzymuje”) — bez nich telefon liczył 0 zatrzymań, a hub (90 dni, rok) i Panel prawdziwą
@@ -101,20 +109,20 @@
       const maszyny = W.maszyny(k.slowniki).filter(m => !u.linia || m.linia === u.linia);
       el.innerHTML = `<a class="wstecz z-wiecej" href="#wiecej">${UR.ik('szewron-lewo', 18)}Więcej</a><h1>Statystyki Utrzymania Ruchu</h1>
         <div class="filtry">
-          <div class="wybor" id="okres">${W.OKRESY.map(o => `<button type="button" data-okres="${o.kod}" aria-pressed="${u.okres === o.kod}">${esc(o.nazwa)}</button>`).join('')}<button type="button" data-okres="zakres" aria-pressed="${u.okres === 'zakres'}">Zakres</button></div>
+          <div class="wybor okresy-kpi" id="okres">${W.OKRESY.map(o => `<button type="button" data-okres="${o.kod}" aria-pressed="${u.okres === o.kod}">${esc(o.nazwa)}</button>`).join('')}<button type="button" data-okres="zakres" aria-pressed="${u.okres === 'zakres'}">Zakres</button></div>
           <div class="filtry-listy">
             ${wiele ? `<select id="f-linia" aria-label="Linia"><option value="">Wszystkie linie</option>${W.linie(k.slowniki).map(l => `<option value="${esc(l.kod)}" ${u.linia === l.kod ? 'selected' : ''}>${esc(l.nazwa)}</option>`).join('')}</select>` : ''}
             <select id="f-maszyna" aria-label="Maszyna"><option value="">Wszystkie maszyny</option>${maszyny.map(m => `<option value="${esc(m.kod)}" ${u.maszyna === m.kod ? 'selected' : ''}>${esc(m.nazwa)}</option>`).join('')}</select>
           </div>
         </div>
         <div id="kpi-zakres">${u.okres === 'zakres' ? M.poleZakresu(wpisane || zd, bladZakresu) : ''}</div>
-        ${u.okres === 'zakres' && !bladZakresu ? `<p class="slaby">Zakres: ${esc(okres.nazwa)}</p>` : ''}
+        ${u.okres === 'zakres' && !bladZakresu ? `<p class="slaby">Zakres: ${esc(okres.nazwa)}</p>` : u.okres === 'zmiana' && okres.nazwa !== 'Ta zmiana' ? `<p class="slaby">${esc(okres.nazwa)}</p>` : ''}
         <div id="wynik-kpi">${bladZakresu && u.okres === 'zakres' ? '' : wynik ? `${kafle(wynik, plan)}
           <h2>Maszyny — najdłuższy przestój</h2>${tabelaMaszyn(wynik.maszyny)}
           ${u.linia || !wiele ? '' : `<h2>Linie</h2>${tabelaLinii(wynik.linie)}`}
           <h2>Typy usterek</h2>${tabelaTypow(wynik.typy, k.stale)}
           <p class="slaby stopka">${esc(zrodlo)} MTTR: od zgłoszenia do „Zakończona przez Utrzymanie Ruchu”. Przestój: do potwierdzenia lidera. Odwołane się nie liczą.</p>`
-          : `<p class="pusto" id="kpi-hub">${UR.online() ? 'Liczę na serwerze…' : 'Dłuższe okresy liczy serwer — potrzebna sieć. Bez sieci wybierz 7 albo 30 dni.'}</p>`}</div>
+          : `<p class="pusto" id="kpi-hub">${UR.online() ? 'Liczę na serwerze…' : 'Dłuższe okresy liczy serwer — potrzebna sieć. Bez sieci wybierz Tydzień albo Dziś.'}</p>`}</div>
         <div id="eksport-csv"></div>`;
       // Kierownik zakładu i administrator: awarie do Excela za dowolny okres (wspólny pasek ../wspolne/eksport.js, D32, R3).
       global.HalaEksport.rysuj(el.querySelector('#eksport-csv'), hala, { rodzaje: ['awarie'], komunikat: (t, r) => UR.komunikat(t, r) });
@@ -139,6 +147,8 @@
         UR.odswiez('wymus');
       });
       M.podlacz(el);
+      // Telefon: wybrany okres cały widoczny w przewijanym rzędzie (jak Panel i Moje wyniki).
+      if (global.HalaWyniki && global.HalaWyniki.pokazWybranyOkres) global.HalaWyniki.pokazWybranyOkres(el.querySelector('#okres'));
       if (wiele) el.querySelector('#f-linia').addEventListener('change', ev => { ustawienia.zapisz(Object.assign(u, { linia: ev.target.value, maszyna: '' })); UR.odswiez('wymus'); });
       el.querySelector('#f-maszyna').addEventListener('change', ev => { ustawienia.zapisz(Object.assign(u, { maszyna: ev.target.value })); UR.odswiez('wymus'); });
       if (okres.zHuba && !wynik && UR.online() && !(u.okres === 'zakres' && bladZakresu)) pobierz(klucz, okres, u);

@@ -41,7 +41,7 @@
       <button class="glowny" type="submit">Zaloguj</button>
     </form>
     <p id="blad-logowania" class="blad" role="alert" hidden></p>
-    <p class="hala-konto-skad">Konto zakłada Menedżer w Panelu Zarządczym GK&nbsp;→&nbsp;Ustawienia.</p>
+    <p class="hala-konto-skad">Konto zakłada Menedżer w Panelu Zarządczym GK&nbsp;→ Ustawienia&nbsp;→ Pracownicy.</p>
   </div>
 </main>
 
@@ -87,7 +87,7 @@
         <div class="filtry-biezace-pola">
         <label>Dział<select name="dzial"><option value="">wszystkie</option></select></label>
         <label>Osoba<select name="osoba"><option value="">wszyscy</option></select></label>
-        <label class="zaznacz"><input type="checkbox" name="spoznione"> <span class="ik" data-ikona="zegar" data-rozmiar="16"></span>tylko spóźnione</label>
+        <label class="zaznacz"><span class="podpis-telefon">Spóźnione</span><span class="zaznacz-pole"><input type="checkbox" name="spoznione"> <span class="ik" data-ikona="zegar" data-rozmiar="16"></span><span class="napis-komputer">tylko spóźnione</span></span></label>
         <button type="button" id="biezace-czysc" class="maly" hidden>Wyczyść filtry</button>
         </div>
         <!-- Właściciel 2026-11-10: to samo okno co „+ Nowe zlecenie” w Zleceniach i pod tym samym warunkiem (kierownik zakładu, admin).
@@ -173,6 +173,8 @@
         <!-- Wariant B (2026-11-24): zlecenia nie-checklistowe (zlecenia, zgłoszenia, narzędzia, BHP) są w jednym miejscu — Zlecenia → W toku / Do odbioru / Odebrane, z pełnymi akcjami; Pulpit pokazuje tylko karty checklist. -->
         <div class="chipy" id="filtr-zlecen" role="group" aria-label="Które zadania">
           <button type="button" class="chip" data-filtr="otwarte" aria-pressed="true">W toku</button>
+          <!-- B2 (decyzja właściciela 11.12): chip „Do odbioru” wraca obok „W toku” — sama lista do odbioru. -->
+          <button type="button" class="chip" data-filtr="do-zamkniecia" aria-pressed="false">Do odbioru</button>
           <button type="button" class="chip" data-filtr="zamkniete" aria-pressed="false">Odebrane</button>
           <button type="button" class="chip" data-filtr="przepadlo" aria-pressed="false">Przepadło</button>
         </div>
@@ -209,6 +211,11 @@
             <button type="button" id="filtry-czysc" class="maly" hidden>Wyczyść filtry</button>
           </div>
         </form>
+        <!-- C4 (decyzja właściciela 11.12): zbiorczy odbiór zadań bez uwag (panel.js → pokazPrzyciskBezUwag); widać go tylko, gdy N > 0. -->
+        <div id="odbior-zbiorczy" class="odbior-zbiorczy" hidden>
+          <button type="button" id="odbierz-bez-uwag" class="glowny">Odbierz wszystkie bez uwag</button>
+          <span class="slaby">Tylko zadania bez „Pilne”, bez „nie może” i bez notatki ponad wymaganą, z kompletem dowodów — resztę obejrzyj pojedynczo.</span>
+        </div>
         <div id="lista-zlecen" class="lista"></div>
       </div>
       <div id="zlecenia-stale" class="zlecenia-czesc" hidden>
@@ -266,15 +273,8 @@
     </section>
   </div>
 
-  <!-- Statystyki (właściciel 2026-12-10: „Raporty też do sekcji Wskaźniki… kompletna sekcja, gdzie można sprawdzić dane, statystyki i generować
-       pliki”; „Wskaźniki → Statystyki”). Kod widoku 'wyniki' i id części bez zmian (testy, pamięć ekranu, stare adresy). Trzy zakładki
-       z podkreśleniem jak w Zadaniach, bo każda część ma własny okres:
-         · Wyniki (wyniki-widok.js) — JEDEN okres na górze (Ta zmiana / Dziś / Tydzień / Miesiąc / Zakres), filtr Dział i Osoba, skróty
-           Zakład · Działy · Osoby · Jakość · Awarie; zadania liczy tylko HalaWyniki, jakość i awarie — Hala.wskaznikiOkresu (dłuższe okresy serwer).
-         · Raporty — raporty zmian z dwóch dni (panel.js: rysujRaporty) i próby jakościowe (proby.js, własny okres).
-         · Pliki — zestawienia „Do Excela” (HalaEksport, rodzaje według roli; własny zakres dat).
-       „Pobierz” wybranej zakładki stoi w nagłówku po prawej (Wyniki: Excel, PDF, CSV; Raporty: PDF, Word). Kierownik działu ma tylko Wyniki
-       swojego działu (bez zakładek), Prezes — Wyniki i Raporty bez plików (jak dotąd). -->
+  <!-- Statystyki: zakładki Wyniki (wyniki-widok.js) · Raporty (rysujRaporty, proby.js) · Pliki (HalaEksport) — każda ma własny okres,
+       więc zakładki, a „Pobierz” otwartej zakładki stoi w nagłówku. Kod widoku 'wyniki' bez zmian (pamięć ekranu, stare adresy). -->
   <div id="wyniki" class="administracja-widok" data-zakladka="wyniki" hidden>
     <section aria-labelledby="t-statystyki" class="sekcja-wynikow">
       <div class="naglowek-raportow"><h2 id="t-statystyki">Statystyki</h2><div id="wyniki-pobierz" hidden></div><div id="raporty-pobierz"></div></div>
@@ -309,6 +309,14 @@
       </div>
       <div id="raporty" data-czesc-statystyk="raporty" hidden>
         <h3 id="t-raporty">Raporty zmian</h3>
+        <!-- Audyt 11.12: okres raportów od–do (domyślnie wczoraj i dziś, najwyżej 31 dni) — rysuje wyniki-widok.js (Panel.zmianyRaportow). -->
+        <form id="raporty-okres" class="filtry-zlecen raporty-okres" autocomplete="off" novalidate aria-label="Okres raportów">
+          <label>od <input type="date" name="od"></label>
+          <label>do <input type="date" name="do"></label>
+          <button type="submit" class="maly">Pokaż</button>
+          <button type="button" class="maly" data-raporty-domyslnie hidden>Wczoraj i dziś</button>
+          <span class="blad-pola" data-raporty-blad role="alert"></span>
+        </form>
         <div id="bez-raportu" class="bez-raportu" hidden></div>
         <div id="lista-raportow" class="lista"></div>
         <!-- D56: próby jakościowe (Lider i KJ) widoczne dla kierownika zakładu, Menedżera i Prezesa. -->

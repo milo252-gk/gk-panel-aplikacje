@@ -57,6 +57,10 @@
      z ciemnym napisem (15,4:1) — szary #757575 na ciemnym tle wyglądał jak przycisk wyłączony. Wybrany chip zostaje na --granat. */
   --glowny-tlo: var(--granat); --glowny-tekst: var(--na-marce);
   --akcent: var(--pomarancz-ciemny);
+  /* --menu-akcent: akcent leżący NA --marka-tlo (kreska wybranej pozycji menu, ikona „Zgłoś awarię” w menu Panelu) — ocena motywów
+     11.12: w Strefie Płyt jasnej --akcent = barwa menu (#BB212D), więc kreska i ikona znikały; motyw daje tu własną barwę.
+     Domyślnie pomarańcz (#E0922E, 3,3:1 na grafitowym menu; ta sama barwa co ikona „Zgłoś awarię” obok). Test: t_konto_wyglad. */
+  --menu-akcent: var(--pomarancz);
   /* Przegląd graficzny 2026-12-06 (P-11): --akcent-tekst = ATRAMENT akcentu — tekst linków i przycisków tekstowych. Pomarańcz --akcent
      na białym ma 3,3:1; ten brąz marki ma 5,4:1 na karcie i ≥ 4,6:1 na każdym jasnym tle. Podkreślenia, ikony i kółko „dziś” zostają
      na --akcent. W ciemnym motywie = --akcent (5,7:1 na karcie, 6,5:1 na tle strony). Dawny alias o tej nazwie (= --na-pomarancz) nie był
@@ -320,6 +324,10 @@ body .hala-polaczenie:not(.ok) { opacity: 1; border: 0; border-radius: 0; }
 .hala-uklad > .naglowek .logo { display: none; }   /* znak GK stoi w menu (komputer) — w GK Trasy pasek nie ma logo */
 .hala-uklad > .naglowek .zmiana { font-size: 16px; font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hala-uklad > .naglowek .zmiana :is(span, .slaby) { font-size: 14px; font-weight: 400; opacity: .75; color: inherit; }
+/* A5 (audyt 11.12): nagłówek zmiany Panelu Zarządczego GK, UR i KJ ma dwie postaci godzin — pełną („06:00–14:00”, komputer) i krótką
+   („· do 14:00”, telefon niżej): pełne godziny ucinały się na telefonie obok Szukaj, dzwonka i Personalizacji. GK Produkcja ma własny
+   nagłówek („L1 · Zmiana III 22–06”) i tych klas nie używa. */
+.hala-uklad > .naglowek .zmiana .zm-do { display: none; }
 .hala-uklad > .naglowek button {
   min-height: var(--dotyk); padding: 0 8px;   /* D64: 52 px na telefonie (CLAUDE.md, D29), 44 px na komputerze */ border: 0; border-radius: 8px; background: none; color: var(--na-marce); font-weight: 600; box-shadow: none;
   font-size: 14px; display: inline-flex; align-items: center; justify-content: center;   /* .maly w pasku nie zmniejsza pisma */
@@ -344,7 +352,7 @@ body .hala-polaczenie:not(.ok) { opacity: 1; border: 0; border-radius: 0; }
   }
   .hala-uklad > .hala-menu > :is(a, button):hover { background: var(--menu-hover); }
   .hala-uklad > .hala-menu > :is([aria-current="page"], [aria-current="true"], [aria-selected="true"], .wybrany, .aktywny) {
-    background: var(--menu-wybrany); box-shadow: inset 3px 0 0 var(--akcent); color: var(--na-marce);
+    background: var(--menu-wybrany); box-shadow: inset 3px 0 0 var(--menu-akcent); color: var(--na-marce);
   }
   .hala-uklad > .hala-menu .ikona { width: 22px; flex: 0 0 22px; text-align: center; font-size: 15px; margin: 0; }
   /* STYL-GK §8: ikony menu liniowe z gk-ikony.js (`<span class="ikona" data-ikona="…">`), 20 px, kolor jak tekst pozycji
@@ -819,6 +827,8 @@ dialog.hala-okno label.hala-zespol-zaznacz > input { width: 20px; height: 20px; 
 .hala-eksport label { display: flex; align-items: center; gap: 4px; font-weight: 600; }
 .hala-eksport input, .hala-eksport select { width: auto; }
 .hala-eksport-uwaga { font-size: 12px; color: var(--tekst-slaby); }
+.hala-eksport-opis { flex: 1 1 100%; order: 9; font-size: 13px; color: var(--tekst-slaby); }
+.hala-eksport-uwaga { order: 10; }
 @media (max-width: 820px) { .hala-eksport > * { flex: 1 1 100%; } .hala-eksport input { flex: 1; } }
 
 /* ------------------------------------------------ jak liczymy wskaźnik (miary.js, D47): „i” przy kafelku i nagłówku */
@@ -1245,6 +1255,8 @@ dialog.ma-x :is(h2, h3):first-of-type { padding-right: 44px; }
   .hala-uklad > .naglowek .zmiana { flex-shrink: 1; white-space: normal; text-overflow: clip; line-height: 1.15; }
   /* Godziny („14:00–22:00”) schodzą do drugiej linii w całości — nie łamią się na myślniku (od podpisu „Personalizacja”, 11.12, także na 360–375 px). */
   .hala-uklad > .naglowek .zmiana :is(span, .slaby) { white-space: nowrap; }
+  .hala-uklad > .naglowek .zmiana .zm-godziny { display: none; }
+  .hala-uklad > .naglowek .zmiana .zm-do { display: inline; }
 }
 
 /* --- żółty pasek „Czeka na wysłanie” pod nagłówkiem (konto.js → pasekCzeka): widać go tylko, gdy coś czeka */

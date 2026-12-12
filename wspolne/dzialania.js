@@ -564,7 +564,7 @@
         try {
           const m = (sl.maszyny || {})[maszyna] || {};
           const linia = m.linia || Object.keys(sl.linie || {})[0];
-          if (!linia) throw new Error('Maszyna nie ma linii — popraw ją w Panelu (Ustawienia → Zakład → Maszyny i urządzenia).');
+          if (!linia) throw new Error('Maszyna nie ma linii — popraw ją w Panelu (Ustawienia → Maszyny i urządzenia).');
           const dane = { linia, maszyna, priorytet: (f.querySelector('input[name="priorytet"]:checked') || {}).value || 'drobna' };
           if (m.stanowisko) dane.stanowisko = m.stanowisko;
           if (f.opis.value.trim()) dane.opis = f.opis.value.trim();
@@ -594,6 +594,16 @@
     pasekCofnij.el.remove();
     pasekCofnij = null;
   }
+  function nowyPasekCofnij(doc, tekst) {
+    const el = doc.createElement('div');
+    el.className = 'hala-cofnij';
+    el.setAttribute('role', 'status');
+    el.setAttribute('popover', 'manual');   // jak .komunikaty: nad otwartymi oknami <dialog>
+    el.innerHTML = `<div class="hala-cofnij-karta"><span class="tekst">${esc(tekst)}</span><button type="button">Cofnij</button></div>`;
+    doc.body.appendChild(el);
+    try { el.showPopover(); } catch (e) { /* bez popovera zostaje zwykły fixed */ }
+    return el;
+  }
   /* przed — zlecenie sprzed czynności (hala.obiekt), zd — zdarzenie zwrócone przez hala.zapisz. opcje.komunikat(tekst, rodzaj) — błąd
      cofnięcia. Zwraca true, gdy pasek pokazano. */
   function zaproponujCofniecie(hala, zd, przed, opcje) {
@@ -602,13 +612,7 @@
     zdejmijCofnij();                        // nowa czynność zastępuje pasek poprzedniej — cofnąć można tylko ostatnią
     if (!doc || !zd || !H().mozeCofnac(hala.kontrakt, hala.pracownik, zd.typ, przed)) return false;
     const obiekt = zd.obiekt, statusPo = (hala.obiekt('zlecenie', obiekt) || {}).status;
-    const el = doc.createElement('div');
-    el.className = 'hala-cofnij';
-    el.setAttribute('role', 'status');
-    el.setAttribute('popover', 'manual');   // jak .komunikaty: nad otwartymi oknami <dialog>
-    el.innerHTML = `<div class="hala-cofnij-karta"><span class="tekst">${esc(o.tekst || TEKSTY_CZYNNOSCI[zd.typ] || 'Zrobione.')}</span><button type="button">Cofnij</button></div>`;
-    doc.body.appendChild(el);
-    try { el.showPopover(); } catch (e) { /* bez popovera zostaje zwykły fixed */ }
+    const el = nowyPasekCofnij(doc, o.tekst || TEKSTY_CZYNNOSCI[zd.typ] || 'Zrobione.');
     // Ktoś zmienił zlecenie po tej czynności — cofnąć jej już nie wolno, pasek znika. Status sprzed czynności jest dozwolony: gdy zapis
     // wychodzi z kolejki, widok telefonu na chwilę wraca do stanu serwera (jeszcze bez tej czynności), zanim dojdzie nowy stan.
     const zdejmij = hala.na('zmiana', ({ typ, id, obiekt: ob }) => {
@@ -625,6 +629,32 @@
           await hala.zapisz('zlecenie.cofniete', obiekt, { cofa: zd.typ, zdarzenie: zd.id, do: przed.status });
         if (o.cofnieto) o.cofnieto('Cofnięte.');
       } catch (e) { if (o.komunikat) o.komunikat((e && e.message) || 'Nie udało się cofnąć. Zrób to jeszcze raz ręcznie.', 'blad'); }
+    });
+    return true;
+  }
+  /* C4 (decyzja właściciela 11.12): jeden pasek „Odebrane: N. Cofnij” po „Odbierz wszystkie bez uwag” w Panelu. wpisy = [{ zd, przed }].
+     Cofnięcie idzie zlecenie po zleceniu tą samą drogą co pojedyncze (wycofanie z kolejki albo zlecenie.cofniete — hub pilnuje okna
+     czasu i tego, czy nikt nic nie zmienił); czego nie da się cofnąć, zostaje odebrane i komunikat mówi, ile. */
+  function zaproponujCofniecieWielu(hala, wpisy, opcje) {
+    const o = opcje || {};
+    const doc = global.document;
+    zdejmijCofnij();
+    const doCofniecia = (wpisy || []).filter(w => w && w.zd && w.przed && H().mozeCofnac(hala.kontrakt, hala.pracownik, w.zd.typ, w.przed));
+    if (!doc || !doCofniecia.length) return false;
+    const el = nowyPasekCofnij(doc, o.tekst || `Odebrane: ${doCofniecia.length}.`);
+    const zegar = setTimeout(zdejmijCofnij, CZAS_COFNIECIA_MS);
+    const moj = pasekCofnij = { el, zegar, zdejmij: () => {} };
+    el.querySelector('button').addEventListener('click', async () => {
+      if (pasekCofnij !== moj) return;
+      zdejmijCofnij();
+      let nieUdalo = 0;
+      for (const { zd, przed } of doCofniecia) {
+        try {
+          if (!(await hala.wycofajZKolejki(zd.id))) await hala.zapisz('zlecenie.cofniete', zd.obiekt, { cofa: zd.typ, zdarzenie: zd.id, do: przed.status });
+        } catch (e) { nieUdalo += 1; }
+      }
+      if (nieUdalo && o.komunikat) o.komunikat(`Nie udało się cofnąć ${nieUdalo} z ${doCofniecia.length} — zostały odebrane. Zwróć je pojedynczo.`, 'blad');
+      else if (o.cofnieto) o.cofnieto('Cofnięte.');
     });
     return true;
   }
@@ -831,6 +861,6 @@
   }
 
   global.HalaDzialania = { przyciskSkanu, historia, wierszeHistorii, zglos, odlozNarzedzia, odbierzNarzedzia, zglosAwarie, menuMaszyny,
-                           zadaniaMaszyny, skanujMaszyne, mojeZgloszenia, zapiszZCofnieciem, zaproponujCofniecie, dzialOsoby, OPISY_ZDARZEN, przekaz, rozdziel, osobyDzialu, zdjeciaPrzekazania };
+                           zadaniaMaszyny, skanujMaszyne, mojeZgloszenia, zapiszZCofnieciem, zaproponujCofniecie, zaproponujCofniecieWielu, dzialOsoby, OPISY_ZDARZEN, przekaz, rozdziel, osobyDzialu, zdjeciaPrzekazania };
   if (typeof module !== 'undefined' && module.exports) module.exports = { HalaDzwieki: global.HalaDzwieki, HalaDzialania: global.HalaDzialania };
 })(typeof window !== 'undefined' ? window : globalThis);

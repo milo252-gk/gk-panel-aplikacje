@@ -61,14 +61,10 @@
 
   // ------------------------------------------------------------ obchody liderów
 
-  /* „Przyjmuję zadania” w GK Produkcja (2026-11-16) = rozpoczęcie pracy na zmianie. Z zleceń checklisty (pola przyjal i czas_przyjecia
-     z zdarzenia zlecenie.przyjete — klient zna je bez zmian na hubie): { stan, tekst }; stan 'brak' (nikt jeszcze), 'czesc', 'przyjete'
-     albo null (brak checklisty / zrobiona bez przyjęcia). Bliźniak: LiderWidok.przyjecieChecklisty. */
-  /* Czerwony napis pod nazwą kafelka znaczy TYLKO „Nie otwarta” (nikt nie wziął checklisty i nie ma raportu). „Wirtualna” oznacza
-     jedynie, że lider nie kliknął „Otwórz zmianę” (D67: checklista to zlecenie, można je przyjąć bez tego) — napis „Przyjął: Imię · 22:03”
-     nie jest alarmem (właściciel 2026-11-24: czerwone imię lidera mylące). */
+  /* Karta listy (Obchody na Pulpicie): kto ją wykonuje — Hala.wykonawcyListy (wspólne z GK Produkcja). Czerwony napis „Nie otwarta”
+     tylko wtedy, gdy nikt nie otworzył zmiany, nie ma raportu i nie ma listy z napisem (właściciel 2026-11-24: imię nie jest alarmem). */
   function stanKafelkaCzerwony(k) {
-    return !!(k && k.wirtualna && !k.zamknieta && !(k.przyjecie && k.przyjecie.tekst));
+    return !!(k && k.wirtualna && !k.zamknieta && !(k.wykonanie && k.wykonanie.tekst));
   }
 
   /* „Pilne od zespołu” (właściciel 2026-11-25): wpisy z „Pilne — powiadom kierownika” przy „Zrobione” zlecenia (pilne_wykonania);
@@ -123,26 +119,7 @@
     const ms = Number(najnowszyMs) || 0;
     return Array.isArray(idy) ? { ms, idy: idy.slice(0, MAX_IDY_UKRYCIA).map(String) } : ms;
   }
-  function przyjecieListy(lista, pracownicy) {
-    const zl = (lista && lista.zlecenia) || [];
-    const doPrzyjecia = zl.filter(z => z.status === 'nowe').length;
-    const przyjete = zl.filter(z => (z.dane || {}).przyjal)
-      .sort((a, b) => (Date.parse((a.dane || {}).czas_przyjecia) || 0) - (Date.parse((b.dane || {}).czas_przyjecia) || 0));
-    const stan = doPrzyjecia && !przyjete.length ? 'brak' : doPrzyjecia ? 'czesc' : przyjete.length ? 'przyjete' : null;
-    if (!stan) return { stan: null, tekst: '' };
-    /* „Nikt jeszcze nie przyjął” kłamie, gdy lista ma już zrobione albo pominięte pozycje (2026-11-25, zrzut z produkcji: magazynier
-       odhaczył 2/7, a karta mówiła, że nikt nie przyjął) — przyjęcie jest tylko krokiem w aplikacji (hub go nie egzekwuje), a Magazyn
-       do 2026-11-26 nie miał przycisku przyjęcia (teraz ma go na karcie checklisty w Zleceniach). Dlatego: praca bez przyjęcia — „Praca w toku (bez przyjęcia)”. Stan ‘brak’ zostaje tylko dla listy
-       bez żadnej odhaczonej pozycji (Lider ma tę samą regułę bez zmian: tam przyjęcie jest warunkiem odhaczania). */
-    if (stan === 'brak') {
-      const maPostep = zl.some(z => { const d = z.dane || {};
-        return Object.values(d.wykonane || {}).some(Boolean) || Object.values(d.pominiete || {}).some(Boolean); });
-      if (maPostep) return { stan: 'bez', tekst: 'Praca w toku (bez przyjęcia)' };
-      return { stan, tekst: 'Nikt jeszcze nie zaczął' };          // P13 (audyt 10.12): krócej, bez rzeczownika
-    }
-    const d = przyjete[0].dane;
-    return { stan, tekst: `Przyjął: ${nazwaPracownika(pracownicy, d.przyjal)}${d.czas_przyjecia ? ' · ' + godzina(d.czas_przyjecia) : ''}${stan === 'czesc' ? ' (część zadań czeka)' : ''}` };
-  }
+  const wykonanieListy = (lista, pracownicy) => H().wykonawcyListy(lista, pracownicy);
 
   /* Działy zaznaczone domyślnie w oknie „Nowa checklista” (kody z kontraktu: „Lider” i „Mistrzowie”). */
   const DZIALY_NOWEJ_CHECKLISTY = ['produkcja', 'mistrz'];
@@ -194,7 +171,7 @@
     return {
       dzial, linia: null, nazwa, klucz: `${dzial}/${zmiana.id}`, naglowek,
       kolor: k.kolor, zrobione: k.zrobione, wszystkie: k.wszystkie,
-      przyjecie: przyjecieListy(lista, pracownicy),
+      wykonanie: wykonanieListy(lista, pracownicy),
       lider: nazwaPracownika(pracownicy, lista.zlecenia.map(z => (z.dane || {}).przyjal).find(Boolean)),
       najblizsza: k.najblizsza ? { nazwa: k.najblizsza.nazwa, godz: godzina(k.najblizsza.termin),
                                    zaMin: Math.max(0, Math.round((Date.parse(k.najblizsza.termin) - teraz) / MIN)) } : null,
@@ -230,7 +207,7 @@
         kolor: k.kolor, zrobione: k.zrobione, wszystkie: k.wszystkie,
         otwarta: !!(zl && zl.status === 'otwarta' && !wirtualna),
         zamknieta: !!(zl && zl.status === 'zamknieta'),
-        wirtualna, przyjecie: przyjecieListy(lista, pracownicy),
+        wirtualna, wykonanie: wykonanieListy(lista, pracownicy),
         lider: nazwaPracownika(pracownicy, (zl && zl.dane && zl.dane.lider) || lista.zlecenia.map(z => (z.dane || {}).przyjal).find(Boolean)),
         najblizsza: k.najblizsza ? { nazwa: k.najblizsza.nazwa, godz: godzina(k.najblizsza.termin),
                                      zaMin: Math.max(0, Math.round((Date.parse(k.najblizsza.termin) - teraz) / MIN)) } : null,
@@ -593,6 +570,7 @@
         odbior: Array.isArray(d.pozycje) && d.pozycje.length ? { wszystkie: odbior.wszystkie, odebrane: odbior.odebrane, doOdbioru: odbior.doOdbioru.length,
           zwrocone: odbior.zwrocone.length, pelne: odbior.pelne } : null,
         // Hub 1.29: pozycje odbiera się także w OTWARTEJ checkliście (nowe/przyjęte), nie tylko po oddaniu — reguła z klienta (Hala.STATUSY_ODBIORU_POZYCJI).
+        bezUwag: bezUwagDoOdbioru(z),
         mozeOdbieracPozycje: H().mozeOdbieracPozycje ? H().mozeOdbieracPozycje(z) : (z.status === 'wykonane' && Array.isArray(d.pozycje) && d.pozycje.length > 0),
         stale: d.stale || null, staleNazwa: d.stale ? ((szablony[d.stale] || {}).tytul || d.stale) : null,
         zdjeciaKierownika: [].concat(d.zdjecia || []),
@@ -634,6 +612,37 @@
       || (b.pilne - a.pilne) || String(b.czas).localeCompare(String(a.czas)));
   }
 
+  /* C4 (decyzja właściciela 11.12): „Odbierz wszystkie bez uwag (N)” obejmuje tylko zadania oddane bez śladu kłopotu — resztę kierownik
+     ogląda pojedynczo. Bez uwag = status „wykonane” (nie „nie może”) i nikt nigdy nie odpisał „nie może”; bez „Pilne” (priorytet
+     ani „Pilne — powiadom kierownika” przy zadaniu czy pozycji); bez notatki, której zadanie nie wymagało (wymagana notatka to dowód,
+     nie uwaga); bez pominiętych, niewykonanych i zwróconych pozycji, bez wcześniejszego zwrotu; z kompletem wymaganych dowodów
+     (zdjęcie, notatka, skan maszyny). Uprawnienia i karencję D87/D88 sprawdza osobno wiersz (moznaOdebrac) i hub przy każdym odbiorze. */
+  function bezUwagDoOdbioru(z) {
+    if (!z || z.status !== 'wykonane') return false;
+    const d = z.dane || {};
+    const pelne = o => !!(o && Object.keys(o).length);
+    const jest = v => (Array.isArray(v) ? v.length > 0 : !!(v && String(v).trim()));
+    if (d.priorytet === 'pilne' || d.pilne_wykonania || d.uwagi_zwrotu || d.powod_odrzucenia) return false;
+    if (Array.isArray(d.odrzucenia) && d.odrzucenia.length) return false;
+    if (pelne(d.pominiete) || (Array.isArray(d.niewykonane) && d.niewykonane.length) || pelne(d.pozycje_zwrocone)) return false;
+    const postep = postepZlecenia(d);
+    const notatki = [...(postep ? postep.notatki : []), d.uwagi_wykonania].filter(jest);
+    const zdjecia = [].concat(d.zdjecia_wykonania || [], postep ? postep.zdjecia : []);
+    if (notatki.length && d.wymagaj_notatki !== true) return false;
+    if (d.wymagaj_notatki === true && !notatki.length && !(Array.isArray(d.pozycje) && d.pozycje.length)) return false;
+    if (d.wymagaj_zdjecia === true && !zdjecia.length && !(Array.isArray(d.pozycje) && d.pozycje.length)) return false;
+    if (d.wymagaj_skanu === true && !d.skan_maszyny && !(Array.isArray(d.pozycje) && d.pozycje.length)) return false;
+    for (const p of Array.isArray(d.pozycje) ? d.pozycje : []) {
+      const w = p && (d.wykonane || {})[p.id];
+      if (!w) return false;                                        // pozycja niezrobiona — nie ma czego odbierać „bez uwag”
+      if (w.pilne) return false;
+      if (jest(w.uwagi) && p.wymagaj_notatki !== true) return false;
+      if (p.wymagaj_notatki === true && !jest(w.uwagi)) return false;
+      if (p.wymagaj_zdjecia === true && !jest(w.zdjecia)) return false;
+    }
+    return true;
+  }
+
   /* Napisy trzech chipów filtra zleceń (UI etap 2). Liczby jak dotąd przy „W toku” i „Do odbioru”; to, co miało
      własne czerwone chipy, zostaje sygnałem na chipie swojej listy — „W toku · 5 · ⏰ 2” (po terminie) i „Zamknięte ·
      przepadło 1” (D35, dwie ostatnie doby) na czerwono (alarm), żeby egzekwowanie nie zniknęło razem z filtrami. */
@@ -648,10 +657,12 @@
     // otwarte pilne BHP (incydent) — chip na czerwono.
     const doOdbioru = l.filter(z => DO_ZAMKNIECIA.has(z.status)).length + ((inne && inne.czeka) || 0);
     const przepadlo = l.filter(z => z.status === 'przepadlo').length;
-    // Właściciel 2026-11-24: bez chipa „Do odbioru” — pozycje do odbioru są w „W toku” (z akcjami Odbierz/Zwróć), przepadłe mają własny chip.
+    // Właściciel 2026-11-24: pozycje do odbioru są też w „W toku” (z akcjami Odbierz/Zwróć), przepadłe mają własny chip. B2 (decyzja
+    // właściciela 11.12): wraca chip „Do odbioru” — sama lista do odbioru (z „Odbierz wszystkie bez uwag”), obok „W toku”.
     const razem = wToku + doOdbioru;
     return [
       { filtr: 'otwarte', napis: `W toku${razem ? ` · ${razem}` : ''}`, po, doOdbioru, alarm: po > 0 || !!(inne && inne.alarm) },   // po — liczba po terminie; Panel rysuje ją z ikoną zegara
+      { filtr: 'do-zamkniecia', napis: `Do odbioru${doOdbioru ? ` · ${doOdbioru}` : ''}`, alarm: false },
       { filtr: 'zamkniete', napis: 'Odebrane', alarm: false },
       { filtr: 'przepadlo', napis: `Przepadło${przepadlo ? ` · ${przepadlo}` : ''}`, alarm: przepadlo > 0 },
     ];
@@ -1522,7 +1533,7 @@
     // 'wskazniki' i 'raporty' (do 2026-12-10 osobne ekrany) otwierają Statystyki (kod 'wyniki') na swojej zakładce.
     const zakladka = o.widok === 'raporty' ? 'raporty' : ZAKLADKI_STATYSTYK.includes(o.zakladka) ? o.zakladka : 'wyniki';
     return { widok: ['wskazniki', 'raporty'].includes(o.widok) ? 'wyniki' : o.widok, tryb: ['biezace', 'stale', 'kalendarz'].includes(o.tryb) ? o.tryb : 'biezace',
-             filtr: ['otwarte', 'zamkniete', 'przepadlo'].includes(o.filtr) ? o.filtr : 'otwarte',
+             filtr: ['otwarte', 'do-zamkniecia', 'zamkniete', 'przepadlo'].includes(o.filtr) ? o.filtr : 'otwarte',
              czesc: typeof o.czesc === 'string' && /^[a-z]{2,20}$/.test(o.czesc) ? o.czesc : '', naLiscie: o.naLiscie === true, zakladka };
   }
 
@@ -3189,6 +3200,19 @@
     return zakres === null ? dz.slice() : dz.filter(d => zakres.includes(d.kod));
   }
 
+  /* Filtr działu w Zadaniach i na Pulpicie. Kierownik działu bez pełnego wglądu dostaje od huba tylko swój dział i zadania z nim
+     jako osobą, więc „wszystkie” i cudze działy nic by nie dodały (właściciel 11.12) — zostaje „mój dział i moje” i jego działy.
+     opcjeDzialu → [[wartość, nazwa]]; dzialFiltra zamienia wartość spoza listy (np. zapamiętane „wszystkie”) na „mój dział i moje”. */
+  const tylkoMojeDzialy = (moje, pelnyWglad) => !!(moje && moje.length) && !pelnyWglad;
+  function opcjeDzialu(dzialy, moje, pelnyWglad) {
+    const tylkoMoje = tylkoMojeDzialy(moje, pelnyWglad);
+    return [].concat(moje && moje.length ? [[MOJE_DZIALY, 'mój dział i moje']] : [], tylkoMoje ? [] : [['', 'wszystkie']],
+      (dzialy || []).filter(x => !tylkoMoje || moje.includes(x.kod)).map(x => [x.kod, x.nazwa]));
+  }
+  function dzialFiltra(wartosc, moje, pelnyWglad) {
+    return tylkoMojeDzialy(moje, pelnyWglad) && wartosc !== MOJE_DZIALY && !moje.includes(wartosc) ? MOJE_DZIALY : wartosc;
+  }
+
   /* Osoby działu do wyboru w „Nowe zlecenie” i w zapisanych: [[id, nazwa]] aktywnych osób z rolą działu. Prezes (1.44.0) w dziale
      Kierownika zakładu widzi też Menedżerów (rola admin) — zleca obu; inni bez zmian (Menedżer nie jest w dziale „kierownik”). */
   const DZIAL_PREZESA = 'kierownik';
@@ -3797,7 +3821,7 @@
         dzial, linia: kodLinii, zlecenieId: z.id, nazwa: podpis, podpis, klucz: `${dzial}/${kodLinii || '-'}/${z.id}`,
         naglowek: String((z.dane || {}).tytul || '').trim() || 'Zadanie cykliczne',
         kolor: k.kolor, zrobione: k.zrobione, wszystkie: k.wszystkie,
-        przyjecie: przyjecieListy(lista, pracownicy),
+        wykonanie: wykonanieListy(lista, pracownicy),
         lider: nazwaPracownika(pracownicy, lista.zlecenia.map(x => (x.dane || {}).przyjal).find(Boolean)),
         najblizsza: k.najblizsza ? { nazwa: k.najblizsza.nazwa, godz: godzina(k.najblizsza.termin),
                                      zaMin: Math.max(0, Math.round((Date.parse(k.najblizsza.termin) - teraz) / MIN)) } : null,
@@ -4097,7 +4121,7 @@
   }
 
   const PanelWidok = { klasaWykonanych, opisBezNazwy, nazwyStatusowFiltra, OPIS_KOLEJNOSCI_DOMYSLNEJ, licznikListy, ktoPracowal, rcpCzas, rcpUwaga, RCP_FILTRY, rcpWiersze, rcpAkcjeDnia, RCP_WLASNY_CZAS, RCP_CZAS_KADRY, rcpCzytnikKrok, rcpCzytnikKoniec, RCP_CZYTNIK_CISZA_MS, rcpOdbicieOpis, rcpBiuroOpis, rcpDzis, rcpLiczby, rcpOkres, rcpPrzedzialy, rcpGodzinyOpis, rcpGodzinyLista, CZYNNOSCI_POZYCJI, GOTOWE_CZYNNOSCI, podpowiedziCzynnosci, gotowaCzynnosc, checklistaDoFormularza, pozycjaZZapisanego, zmianyPowiazane, zastosujPowiazane, nazwaPorownawcza, checklistaTeraz, wieluAdresatow, zleceniaTeraz, RODZAJE_ZADAN, nazwaRodzaju, rodzajZlecenia, polaczZadania, listaProb, postepZlecenia, maszynyPostepZlecenia, maszynyPostepPozycji, szczegolyPozycji, zadaniaDoChecklisty, nazwaPracownika, filtrujZlecenia, zleceniaWedlugFiltrow, zakresDat, sortujWgDaty, kluczFiltrow, filtryZPamieci, filtryDoPamieci, opisFiltrow, filtryAktywne, SORTOWANIA, OKRESY_DNI, naZmiane, zleceniaNaZmiane, statystykiOsob, urlopyLista, urlopZFormularza, osobyDoUrlopow, zgloszeniaLista, zlecenieZeZgloszenia, bhpLista, zlecenieZBhp,
-                       SEKCJE_PULPITU, sekcjaUkryta, wpisUkrycia, checklistaZFormularza, dzienZakladu, napisJeszcze, procent, czesciAdministracji, czescAdministracji, roznicaZegarow, osobyDoZlecenia, zapisaneDlaOsoby, moznaZmieniacZapisane, obchody, obchodyMistrza, obchodyDzialow, obchodyKarty, DZIALY_OBCHODOW, bezKopiiLiniiMistrza, przyjecieListy, pilneOdZespolu, stanKafelkaCzerwony, DZIALY_NOWEJ_CHECKLISTY, awarie, incydenty, raporty, zmianyBezRaportu, pasekPolaczenia, opisUrzadzen, autorNieZleca, staleAutora, ostrzezenieAutora,
+                       SEKCJE_PULPITU, sekcjaUkryta, wpisUkrycia, checklistaZFormularza, dzienZakladu, napisJeszcze, procent, czesciAdministracji, czescAdministracji, roznicaZegarow, osobyDoZlecenia, zapisaneDlaOsoby, moznaZmieniacZapisane, obchody, obchodyMistrza, obchodyDzialow, obchodyKarty, DZIALY_OBCHODOW, bezKopiiLiniiMistrza, wykonanieListy, pilneOdZespolu, stanKafelkaCzerwony, DZIALY_NOWEJ_CHECKLISTY, awarie, incydenty, raporty, zmianyBezRaportu, pasekPolaczenia, opisUrzadzen, autorNieZleca, staleAutora, ostrzezenieAutora,
                        pokrycieDoby, uzyciaZmian, ZAKRESY_USTAWIEN, ustawieniaZFormularza, wynikZapisu, opisBiezacejZmiany, godzina, dataKrotka, opisZmiany, licznik, noweAlarmy,
                        dlaKogoPoLudzku, adresaciPoLudzku, kierownicyStalego, czasZPola, uprawnienia, DZIALY_ROL, roleWDzialach, agendaZlecen, automatDlaStalego, ekranDoPamieci, ekranZPamieci, filtrujZapisane, godzinyZmianOpis, maWynikLogowania, BEZ_LINII_AWARII, liniePolaAwarii, maszynaPasujeDoLinii, opisNieZleca, juzZleconeNaZmianie, pytanieZlecTeraz, bezMinionychPozycji, zlecenieEdytowane, zdjeciaEdycji, pozycjeDlaInstancji, wzorzecZInstancji, instancjeWzorca, pozycjeZFormularza, siatkaMiesiaca, podgladKalendarza, przelaczDzien, najblizszeWystapienia,
                        zmianyDniZMacierzy, obslugujeZmianyWgDni, obslugujeWymogRcp, pozycjeZTekstu, pominDzisiajAkcja, doDodaniaSoboty, duplikatStalego, kalendarzZlecen, slowoZlecen, opisDniaKalendarza, sasiedniDzien, tydzienZlecen, poczatekTygodnia, zakresDniPoLudzku, powodPominiecia, ktoryDzienPoLudzku, MIESIACE, komunikatUciecia, logowania,
@@ -4105,7 +4129,7 @@
                        stalyDoFormularza, stalyZZlecenia, terminTeraz, wczytacPonownie, raz, przyWysylce, PONOW_PO_BLEDZIE_MS, zlecenieZeStalego, poleCzasu, loginZNazwy, pracownicyAdmin, nazwaRoliKrotka, pracownikZFormularza, stanHasla, bladHasla, pozycjaZFormularza, RODZAJE_URZADZEN, rodzajUrzadzenia, nazwaRodzajuUrzadzenia, miejsceAwarii, LINIA_HALI, wieleLinii, liniaDomyslna, grupyRol, biuroTransportu, polaczenieGK, programyNaPages, dostepZTelefonow, aktualizacjaSerwera, logowanieZInternetu, dostepZFormularza, kopieZFormularza, stanKopii, alarmyAdmina, chipyZlecen, wiecejOpcjiZlecenia,
                        planDoFormularza, planZeStanu, planZmianZapisy, skutkiPlanu, zmianyZFormularza, oknoWskaznikow, wskazniki, zakresZPamieci, planZFormularza, terminPoZFormularza, terminAktywacji, opisTerminuPlanu, dataDluga, startPierwszejZmiany, minutyZTekstu, godzinaPozycji,
                        brakMaszyn, pustyObchod, tekstBledu, kafelkiDoPokazania, czekaNaCiebie, zleceniaOdPrezesaDlaMnie, plakietkaZlecen, nazwaPriorytetu, priorytetyDoWyboru, MASZYNA_STOI,
-                       bezCzesci, rozdzialZlecenia, MOJE_DZIALY, szukaj, NAZWY_WYNIKOW, maszynyAdmin, dzialyDoZlecania, opisDlaKogo, podsumowanieDlaKogo, objasnienieDlaKogo, zleceniaDzialow, pustaListaZlecen };
+                       bezCzesci, rozdzialZlecenia, MOJE_DZIALY, opcjeDzialu, dzialFiltra, bezUwagDoOdbioru, szukaj, NAZWY_WYNIKOW, maszynyAdmin, dzialyDoZlecania, opisDlaKogo, podsumowanieDlaKogo, objasnienieDlaKogo, zleceniaDzialow, pustaListaZlecen };
 
   // ---- czytelność 2 — RCP (właściciel 2026-12-09, pkt 2): Grafik na telefonie (≤ 820 px) jako „jeden dzień” — nagłówek dnia ze
   // strzałkami ← →, osoby w wierszach, zmiana jako przyciski-segmenty „— I II III”. Komputer zostaje przy siatce osoba × 7 dni.

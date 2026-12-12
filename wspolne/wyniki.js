@@ -24,8 +24,9 @@
 
   const H = () => global.Hala;
   const M = () => global.HalaMiary;
-  /* „Do Excela (CSV)” w Wynikach: decyzja właściciela 26.11 — Prezes (sama rola Prezesa, Hala.jestPrezesem) bez „Do Excela”. Czysta funkcja (testy). */
-  const mozeEksport = role => !(H() && H().jestPrezesem && H().jestPrezesem(role));
+  /* „Do Excela” i „Pobierz” w Wynikach: decyzja właściciela 11.12 — pobierają Kierownik zakładu, Menedżer i Prezes (zmiana D106 z 26.11
+     „Prezes bez Do Excela”); kierownicy działów i reszta nie. Ta sama lista co HalaEksport.POBIERAJA i hub (ROLE_KPI_CSV). Czysta funkcja (testy). */
+  const mozeEksport = role => (role || []).some(r => r === 'admin' || r === 'kierownik' || r === 'prezes');
   const dwa = n => String(n).padStart(2, '0');
   const esc = s => String(s === null || s === undefined ? '' : s)
     .replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -191,7 +192,7 @@
       const x = klasyfikuj(z, o, teraz, o.dzialy ? new Set(o.dzialy) : null);
       if (!x || !x.wOkresie) continue;
       wynik.push({ id: z.id, numer: z.numer || null, tytul: x.d.tytul || '', t: x.t, termin: x.termin, wykonano: x.wykonano,
-                   stan: stanZadania(x), zwrocone: !!x.d.czas_zwrotu });
+                   stan: stanZadania(x), zwrocone: !!x.d.czas_zwrotu, ocena: x.ocena });
     }
     return wynik.sort((a, b) => KOLEJNOSC_STANU[a.stan] - KOLEJNOSC_STANU[b.stan] || b.t - a.t || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   }
@@ -361,7 +362,8 @@
   const STANY = { 'w-terminie': ['W terminie', 'ok'], 'po-terminie': ['Po terminie', 'alarm'], niewykonane: ['Niewykonane', 'alarm'],
                   'w-toku': ['W toku', 'neutral'], wykonane: ['Wykonane', 'info'] };
   const NA_START = 20;
-  function listaZadan(zadania, wszystkie) {
+  /* tytul — „Moje zadania” (pracownik) albo nazwa osoby (Panel → Statystyki, wybrana osoba; audyt 11.12). */
+  function listaZadan(zadania, wszystkie, tytul) {
     if (!zadania.length) return '';
     const widoczne = wszystkie ? zadania : zadania.slice(0, NA_START);
     const wiersz = x => {
@@ -372,13 +374,13 @@
       return `<li class="hala-moje-wiersz" data-stan="${esc(x.stan)}"><div class="gora"><b>${esc(x.tytul || (x.numer ? `Zadanie nr ${x.numer}` : 'Zadanie'))}</b>
           <span class="znacznik ${klasa}">${esc(slowo)}</span></div><span class="slaby">${esc(szczegoly)}</span></li>`;
     };
-    return `<section class="wyniki-moje-zadania" data-w-zadania><h3 class="wyniki-tytul">Moje zadania <span class="slaby">${zadania.length}</span></h3>
+    return `<section class="wyniki-moje-zadania" data-w-zadania><h3 class="wyniki-tytul">${esc(tytul || 'Moje zadania')} <span class="slaby">${zadania.length}</span></h3>
       <ul class="hala-moje">${widoczne.map(wiersz).join('')}</ul>
       ${zadania.length > widoczne.length ? `<button type="button" class="szeroki" data-w-wszystkie>Pokaż wszystkie (${zadania.length})</button>` : ''}</section>`;
   }
 
   /* Kafelek „Moje zadania w terminie” na pierwszym ekranie GK Produkcja (także GK Magazyn), UR i KJ (decyzja właściciela 10.12): ta sama liczba
-     co kafelek „Zadania w terminie” w Moich wynikach za Miesiąc (domyślny okres — premie liczy się za miesiąc), dotknięcie otwiera Moje
+     co kafelek „Zadania w terminie” w Moich wynikach za Miesiąc (domyślny okres — wyniki podsumowuje się za miesiąc), dotknięcie otwiera Moje
      wyniki. Dane — te same co ekranu (zadaniaOkresu, jedno pobranie na 5 min); `powtorz` przerysowuje ekran po pobraniu. Kafelek GK
      (blok GK-KAFELKI): link = <a class="gk-kafelek-cel">, „i” obok. Zwraca sam <div class="gk-kafelek"> — siatkę daje ekran. */
   function kafelekMoich(hala, opcje) {

@@ -1,5 +1,5 @@
-/* GK — motywy firmowe: barwy. JEDNO źródło dla Panelu Zarządczego GK (hub) i Panelu SP (GK Trasy) — decyzje właściciela 2026-12-10.
-   Lista motywów, nazwy i miniatury: gk-motywy.js (obok). GK Trasy ma kopię 1:1 w web/ (pilnuje .github/spojnosc.py).
+/* GK — motywy firmowe: barwy. JEDNO źródło dla aplikacji hali (hub), GK Trasy i GK Flota — decyzje właściciela 2026-12-10.
+   Lista motywów, nazwy i miniatury: gk-motywy.js (obok). GK Trasy i GK Flota mają kopie 1:1 w web/ (pilnuje .github/spojnosc.py).
 
    Ładuje się PO arkuszu aplikacji (hala.css / style.css). Motyw zmienia tylko barwy — tło, powierzchnie, tekst i akcent wzięte z kolorów
    logo firmy; logo w aplikacji zostaje GK Factory. GK Factory (kod „gk”) = barwy bazowe aplikacji (bez atrybutu, tu nic). Każdy inny
@@ -9,24 +9,29 @@
    wspolne/testy/t_konto_wyglad.py. Akcent: --akcent (kreska, fokus), --akcent-tekst (atrament), plama --pomarancz z napisem
    --na-pomarancz (Panel), --pomarancz-tlo (Trasy); przycisk główny (--glowny-tlo) w barwie firmy. Alarm (--czerwony) w motywach czerwonych jest inny niż barwa firmy (jasnością, nie tylko odcieniem). */
 
-/* ---- Strefa Płyt (logo: czerwień #BB212D, czerwień jasna #E61F22, grafit #45525A) */
+/* ---- Strefa Płyt (logo: czerwień #BB212D, czerwień jasna #E61F22, grafit #45525A)
+   Ocena 11.12: alarm jasny #7A0C15 (ciemniejszy od barwy firmy o ~16 L*, jak w Grześkowiak SP — wcześniej #8A0F19 był o 12 L* i plakietka
+   na czerwonym menu ledwo odstawała); w ciemnym akcent i plama #FF6066 z CIEMNYM napisem (jak pomarańcz GK Factory w ciemnym) — #E61F22 na
+   menu #8E1822 miał 2:1 (kreska wybranej pozycji i ikona „Zgłoś awarię” prawie znikały), #FF6066 ma 3,1:1 na menu i 4,9:1 na karcie. */
 :root[data-gk-motyw="sp"] {
   --marka-tlo: #BB212D; --tlo: #F3F4F5; --karta: #FFFFFF; --tlo-podniesione: #FFFFFF; --pole-tlo: #FFFFFF;
   --tlo-neutralne: #E9ECEE; --info-tlo: #E6EDF3; --nasze-tlo: #FBE7E8; --toast-tlo: #45525A;
   --ramka: #DDE1E4; --ramka-mocna: #B5BCC2; --tekst: #22292E; --tekst-slaby: #59646B;
   --granat: #45525A; --granat-tekst: #45525A; --granat-jasny: #56626A; --glowny-tlo: #BB212D; --glowny-tekst: #FFFFFF;
   --akcent: #BB212D; --akcent-tekst: #A01B26; --pomarancz: #BB212D; --pomarancz-ciemny: #A01B26; --na-pomarancz: #FFFFFF; --pomarancz-tlo: #FBE7E8;
-  --czerwony: #8A0F19; --czerwony-tlo: #FBE6E8; --zolty: #8A5A0F; --zolty-tlo: #F8EACB;
+  --czerwony: #7A0C15; --czerwony-tlo: #FBE6E8; --zolty: #8A5A0F; --zolty-tlo: #F8EACB;
   --stan-czeka: #FFD166; --stan-blad: #FFC2C6;   /* kropki stanu na czerwonym nagłówku (Panel SP) */
+  --menu-akcent: #FFFFFF;   /* kreska wybranej pozycji i ikona „Zgłoś awarię” na czerwonym menu — akcent #BB212D zlewał się z menu (1:1); biel 6,2:1 */
 }
 :root[data-gk-motyw="sp"][data-motyw="ciemny"] {
   --marka-tlo: #8E1822; --tlo: #1B1F22; --karta: #252A2E; --tlo-podniesione: #2E3438; --pole-tlo: #1F2427;
   --tlo-neutralne: #353C41; --info-tlo: #2C3A48; --nasze-tlo: #43242A; --toast-tlo: #353C41;
   --ramka: #3A4247; --ramka-mocna: #7C878E; --tekst: #ECEEF0; --tekst-slaby: #AEB6BC;
   --granat: #56626A; --granat-tekst: #DDE2E5; --granat-jasny: #C2CAD0; --glowny-tlo: #E61F22; --glowny-tekst: #FFFFFF;
-  --akcent: #E61F22; --akcent-tekst: #FF8F8F; --pomarancz: #E61F22; --pomarancz-ciemny: #E61F22; --na-pomarancz: #FFFFFF; --pomarancz-tlo: #43242A;
+  --akcent: #FF6066; --akcent-tekst: #FF8F8F; --pomarancz: #FF6066; --pomarancz-ciemny: #E61F22; --na-pomarancz: #1B1F22; --pomarancz-tlo: #43242A;
   --czerwony: #FFB0B4; --czerwony-tlo: #4A2026; --zolty: #EBB55A; --zolty-tlo: #43371C;
   --stan-czeka: #FFD166; --stan-blad: #FFC2C6;   /* kropki stanu na czerwonym nagłówku (Panel SP) */
+  --menu-akcent: #FF6066;   /* = akcent; 3,1:1 na menu #8E1822 */
 }
 
 /* ---- Firma Grześkowiak (SP) — historyczny (logo z wektorów: czerwień piły #D8261C, szary #848282, prawie czarny napisu #1E1916).
@@ -50,13 +55,14 @@
 }
 
 /* ---- Firma Grześkowiak (GK) — historyczny; barwy ze zdjęcia elewacji: złote godło #E2B43A na grafitowej ścianie #5C5D60 / #4A4B4E,
-   białe litery. Czerwień odzieży (#B8262E) tylko jako alarm. Na złotej plamie napis CIEMNY. */
+   białe litery. Czerwień odzieży (#B8262E) tylko jako alarm. Na złotej plamie napis CIEMNY. Ocena 11.12: akcent jasny #A38718 (kreska,
+   obwódka wybranej karty) — #C99A22 miał na białej karcie 2,6:1, poniżej 3:1 dla elementów nietekstowych; #A38718 (złoto przesunięte ku żółci, ΔE 15 od pomarańczu GK Factory) ma 3,5:1 na karcie i 3,0:1 na kremowym tle. */
 :root[data-gk-motyw="grzeskowiak_gk"] {
   --marka-tlo: #4A4B4E; --tlo: #F6EFDC; --karta: #FFFFFF; --tlo-podniesione: #FFFFFF; --pole-tlo: #FFFFFF;
   --tlo-neutralne: #ECE3CB; --info-tlo: #E7EDF5; --nasze-tlo: #FBF1D6; --toast-tlo: #3A3B3E;
   --ramka: #E2D8BE; --ramka-mocna: #BCB194; --tekst: #1F2022; --tekst-slaby: #5C5D60;
   --granat: #4A4B4E; --granat-tekst: #3A3B3E; --granat-jasny: #6A6B6E; --glowny-tlo: #E2B43A; --glowny-tekst: #1E1916;
-  --akcent: #C99A22; --akcent-tekst: #7F5F0F; --pomarancz: #E2B43A; --pomarancz-ciemny: #C99A22; --na-pomarancz: #1E1916; --pomarancz-tlo: #FBF1D6;
+  --akcent: #A38718; --akcent-tekst: #7F5F0F; --pomarancz: #E2B43A; --pomarancz-ciemny: #A38718; --na-pomarancz: #1E1916; --pomarancz-tlo: #FBF1D6;
   --czerwony: #B8262E; --czerwony-tlo: #FBE7E8; --zolty: #8A5A0F; --zolty-tlo: #F8EACB;
 }
 :root[data-gk-motyw="grzeskowiak_gk"][data-motyw="ciemny"] {

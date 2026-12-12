@@ -474,6 +474,36 @@
     return !isNaN(wd) ? Math.abs(wd - koniec) < 60000 : (!isNaN(czas) && czas >= start && czas < koniec);
   }
 
+  /* Kto wykonuje listę (właściciel 11.12: „przyjęcie mnie nie interesuje, tylko wykonywanie zadań i kto to robi”) — karta listy w Panelu
+     i w GK Produkcja. Osoby z odhaczeń i pominięć pozycji (wykonane/pominiete[pozycja].autor) i z oddania całości (wykonal); wpisy
+     bez znanej osoby (automat huba) się nie liczą. Najpierw ten, kto robił ostatnio; godzina = ostatnia czynność (czas zakładu).
+     lista — wynik checklistaZmiany albo { zlecenia }. → { stan: null | 'brak' | 'w-toku' | 'zrobione', osoby: [nazwy], tekst }. */
+  function wykonawcyListy(lista, pracownicy) {
+    const zl = (lista && lista.zlecenia) || [];
+    if (!zl.length) return { stan: null, osoby: [], tekst: '' };
+    const znani = new Map((pracownicy || []).filter(p => p && p.id).map(p => [p.id, p.nazwa || p.id]));
+    const ostatnio = new Map();
+    const dopisz = (autor, czas) => {
+      if (!znani.has(autor)) return;
+      const t = Date.parse(czas) || 0;
+      if (!ostatnio.has(autor) || ostatnio.get(autor) < t) ostatnio.set(autor, t);
+    };
+    for (const z of zl) {
+      const d = (z && z.dane) || {};
+      for (const w of [].concat(Object.values(d.wykonane || {}), Object.values(d.pominiete || {}))) if (w && typeof w === 'object') dopisz(w.autor, w.czas);
+      if (d.wykonal) dopisz(d.wykonal, d.czas_wykonania);
+    }
+    if (!ostatnio.size) return { stan: 'brak', osoby: [], tekst: 'Nikt jeszcze nie zaczął' };
+    const kolejno = [...ostatnio].sort((a, b) => b[1] - a[1]);
+    const osoby = kolejno.map(([id]) => znani.get(id));
+    const t = kolejno[0][1], l = t ? lokalny(t) : null;
+    const godz = l ? ` · ${String(l.godz).padStart(2, '0')}:${String(l.min).padStart(2, '0')}` : '';
+    const imiona = osoby.length > 3 ? `${osoby.slice(0, 3).join(', ')} i ${osoby.length - 3} inne` : osoby.join(', ');
+    const zrobione = zl.every(z => z && !['nowe', 'przyjete'].includes(z.status));
+    return { stan: zrobione ? 'zrobione' : 'w-toku', osoby,
+             tekst: `${zrobione ? 'Zrobione przez' : osoby.length > 1 ? 'Wykonują' : 'Wykonuje'}: ${imiona}${godz}` };
+  }
+
   /* Checklisty działu na linii i zmianie złożone w jedną listę pozycji. Id pozycji = „<id zlecenia>|<id pozycji>”
      (kilka checklist naraz nie miesza odhaczeń); mapa → { zlecenie, pozycja } do zapisu. typ jak w dawnej checkliście
      lidera (obsada, obchod, proba, bhp, przekazanie, zadanie) — ekrany Lidera rysują ikony i formularze po nim. */
@@ -1516,7 +1546,7 @@
   const czekaKrotko = n => liczebnik(n, 'zapis czeka', 'zapisy czekają', 'zapisów czeka');
   /* Ścieżki „Ustawienia → …” w tekstach (11.12). Na telefonie Panelu (≤ 820 px) Ustawienia leżą pod „Więcej” — każda ścieżka do nich
      dostaje „Więcej → ” („w Ustawieniach → X” → „w menu Więcej → Ustawienia → X”); na komputerze zostaje krótko. W GK Produkcja, UR i KJ
-     „Więcej → Ustawienia” ma tylko „Moje konto” (zakres 'konto') — „(Ustawienia → Zakład → Maszyny…)” w ich tekstach to Panel, bez zmian.
+     „Więcej → Ustawienia” ma tylko „Moje konto” (zakres 'konto') — „(Ustawienia → Maszyny…)” w ich tekstach to Panel, bez zmian.
      „Panel → Ustawienia → …” (przed Ustawieniami już strzałka) nigdy się nie zmienia, więc drugie przejście niczego nie dokleja.
      ustawieniaPodWiecej → 'wszystkie' | 'konto' | false; sciezkaUstawien(tekst, zakres) — true = 'wszystkie'. */
   function ustawieniaPodWiecej(aplikacja, telefon) {
@@ -3144,7 +3174,7 @@
 
   const Hala = {
     WERSJA: WERSJA_KLIENTA, utworz, uuid, zastosuj, brakWymagan, zmianaDla, zmianyDzialu, zmianaDzialu, dzialZmianOsoby, planBezGodzin, DZIALY_Z_WLASNYMI_ZMIANAMI, przesuniecieZakladu, lokalny, zLokalnego,
-    szablonDla, pozycjeZSzablonu, kolorChecklisty, checklistaZmiany, pozycjeWystapienia, maszynyPozycji, skanyPozycji, postepPozycji, odbiorPozycji, mozeOdbieracPozycje, STATUSY_ODBIORU_POZYCJI, koniecOdbioru, koniecZwrotu, karencjaOdbioru, minutyPytaniaZamkniecia, pozycjeBezWykonania, oknoZamknieciaZmiany, przestojMs, czasNaprawyMs, czasReakcjiMs, formatCzasu, formatLicznika,
+    szablonDla, pozycjeZSzablonu, kolorChecklisty, checklistaZmiany, wykonawcyListy, pozycjeWystapienia, maszynyPozycji, skanyPozycji, postepPozycji, odbiorPozycji, mozeOdbieracPozycje, STATUSY_ODBIORU_POZYCJI, koniecOdbioru, koniecZwrotu, karencjaOdbioru, minutyPytaniaZamkniecia, pozycjeBezWykonania, oknoZamknieciaZmiany, przestojMs, czasNaprawyMs, czasReakcjiMs, formatCzasu, formatLicznika,
     odczytajKod, kodZeSkanu, zmniejszZdjecie, pasekPolaczenia, sciezkaUstawien, ustawieniaPodWiecej, czekaNaWyslanie, nieWyslane, pusteNieWyslane, zdjeciaCzekaja, zdjeciaNieWyslane, wystapieniaStale, zmianyPlanowe, zmianyDnia, planDnia, dzienHarmonogramu, swietaPL, celeStalego, opisTerminu, jestKonflikt, UWAGA_CZASU, UWAGA_PO_PRZERWIE,
     kpiAwarii, OPIS_MTBF, przestojWOknieMs, alertAktywny, loginZNazwy, moznaAnulowacZlecenie, moznaAnulowacAwarie, skrotyDoPanelu, wierszeMoichZgloszen, mozeCofnac, skrotOsoby, otwartaAwariaMaszyny, podpowiedzODuplikacie, mozeDopisacDoAwarii, dzialyOsoby, nazwaRoliMenu, NAJWYZSZA_ROLA, mozeOdebracZlecenie, jestPrezesem, zlecilPrezes, mozeUrlopOsoby, naUrlopie, wskaznikiOkresu, terminowoscZlecenia, ktoPracowal, dzienZakladu, mozeUrlopyZespolu, urlopyLista, osobyDoUrlopow, urlopZFormularza,
     dzialyKierownika, czesciRozdzialu, postepRozdzialu, mozeRozdzielic, doKierownika, widziRozdzial, szczegolyRozdzialu,

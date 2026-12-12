@@ -13,12 +13,23 @@
   // ------------------------------------------------------------ Wyniki: te same kolumny i wiersze co „Do Excela (CSV)”
   const TYPY_WYNIKOW = ['tekst', 'tekst', 'tekst', 'liczba', 'liczba', 'procent', 'liczba', 'liczba', 'liczba', 'liczba', 'procent', 'liczba', 'liczba',
     'liczba', 'liczba', 'liczba'];
-  function dokumentWynikow(wiersze, okno, naglowki, kiedy) {
+  /* zadaniaOsob (audyt 11.12, właściciel): [{ osoba, dzial, zadania: HalaWyniki.mojeZadania(…, {osoba}) }] — drugi arkusz „Zadania osób”:
+     każde zadanie, które liczy się osobie w tym okresie (ta sama reguła co kafelki), z oceną tak/nie. CSV zostaje jedną tabelą Wyników. */
+  const STAN_ZADANIA = { 'w-terminie': 'W terminie', 'po-terminie': 'Po terminie', niewykonane: 'Niewykonane', 'w-toku': 'W toku', wykonane: 'Wykonane' };
+  function dokumentWynikow(wiersze, okno, naglowki, kiedy, zadaniaOsob) {
     const kol = (naglowki || []).map((n, i) => ({ nazwa: n, typ: TYPY_WYNIKOW[i] || 'tekst' }));
     const w = (wiersze || []).map(x => [x.rodzaj, x.nazwa, x.dzial, x.zadane, x.zrobione, x.procZrobionych, x.wTerminie, x.poTerminie, x.niewykonane,
       x.wToku, x.proc, x.srednio, x.wMiesiacu, x.wziete, x.zwrocone, x.zwroconePozycje]);
-    return { tytul: `Wyniki — ${(okno && okno.nazwa) || ''}`.replace(/ — $/, ''), podtytul: P().podpis('Panel Zarządczy GK', kiedy),
-             bloki: [{ typ: 'tabela', nazwa: 'Wyniki', kolumny: kol, wiersze: w, pusto: 'Brak zadań w tym okresie.' }] };
+    const bloki = [{ typ: 'tabela', nazwa: 'Wyniki', kolumny: kol, wiersze: w, pusto: 'Brak zadań w tym okresie.' }];
+    if (zadaniaOsob) {
+      const czas = ms => (typeof ms === 'number' ? P().dataCzasPl(new Date(ms).toISOString()) : '');
+      bloki.push({ typ: 'tabela', nazwa: 'Zadania osób', pusto: 'Brak zadań z osobą w tym okresie.',
+        kolumny: [{ nazwa: 'Osoba' }, { nazwa: 'Dział' }, { nazwa: 'Numer' }, { nazwa: 'Zadanie' }, { nazwa: 'Termin' }, { nazwa: 'Wykonano' },
+          { nazwa: 'W terminie' }, { nazwa: 'Stan' }],
+        wiersze: zadaniaOsob.flatMap(o => (o.zadania || []).map(z => [o.osoba, o.dzial || '', z.numer || '', z.tytul || '', czas(z.termin), czas(z.wykonano),
+          z.ocena === true ? 'tak' : z.ocena === false ? 'nie' : '', STAN_ZADANIA[z.stan] || z.stan])) });
+    }
+    return { tytul: `Wyniki — ${(okno && okno.nazwa) || ''}`.replace(/ — $/, ''), podtytul: P().podpis('Panel Zarządczy GK', kiedy), bloki };
   }
 
   // ------------------------------------------------------------ RCP: dni z serwera (godziny jako liczby — płace liczą w arkuszu)
@@ -45,12 +56,13 @@
 
   // ------------------------------------------------------------ Raporty zmian: zestawienie + szczegóły każdej zmiany
   const minuty = m => (+m > 0 ? `${Math.round(+m)} min` : '< 1 min');
-  function dokumentRaportow(lista, slowniki, kiedy) {
+  /* okres — opis okresu z ekranu („wczoraj i dziś”, „01.12.2026–10.12.2026”; audyt 11.12), bez niego jak dawniej „ostatnie dwa dni”. */
+  function dokumentRaportow(lista, slowniki, kiedy, okres) {
     const maszyny = (slowniki && slowniki.maszyny) || {};
     const nazwaMaszyny = k => ((maszyny[k] || {}).nazwa || k);
     const r = lista || [];
     const zestawienie = {
-      typ: 'tabela', nazwa: 'Raporty zmian', pokazNazwe: false, pusto: 'Brak raportów z ostatnich dwóch dni.',
+      typ: 'tabela', nazwa: 'Raporty zmian', pokazNazwe: false, pusto: okres ? 'Brak raportów w tym okresie.' : 'Brak raportów z ostatnich dwóch dni.',
       kolumny: [{ nazwa: 'Zmiana' }, { nazwa: 'Linia' }, { nazwa: 'Lider' }, { nazwa: 'Obsada' }, { nazwa: 'Zadanie cykliczne' }, { nazwa: 'Awarie', typ: 'liczba' },
         { nazwa: 'Przestój (min)', typ: 'liczba' }, { nazwa: 'Próby (braki)' }, { nazwa: 'BHP', typ: 'liczba' }, { nazwa: 'Zamknięta' }],
       wiersze: r.map(x => [x.zmianaOpis, x.liniaNazwa || '', x.lider || '', x.obsada ? `${x.obsada.obecna ?? '—'} z ${x.obsada.planowana ?? '—'}` : '',
@@ -73,7 +85,7 @@
         : { typ: 'akapit', tekst: 'Awarie: brak' });
       if (x.uwagi) bloki.push({ typ: 'akapit', tekst: `Uwagi lidera: ${x.uwagi}` });
     }
-    return { tytul: 'Raporty zmian', podtytul: P().podpis('Panel Zarządczy GK · ostatnie dwa dni', kiedy), poziomo: true, bloki };
+    return { tytul: 'Raporty zmian', podtytul: P().podpis(`Panel Zarządczy GK · ${okres || 'ostatnie dwa dni'}`, kiedy), poziomo: true, bloki };
   }
 
   const PanelPliki = { dzienZakladu, dokumentWynikow, dokumentRcpDni, dokumentRaportow };

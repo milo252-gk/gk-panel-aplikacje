@@ -35,7 +35,7 @@
 }
 @media (min-width: 821px) {
   .zakladki > button.menu-akcja { margin-top: 8px; color: var(--na-marce); }
-  .zakladki > button.menu-akcja .ikona { color: var(--pomarancz); }
+  .zakladki > button.menu-akcja .ikona { color: var(--menu-akcent); }
 }
 
 /* Przyklejony u góry jak w Liderze, UR i KJ (wcześniej przewijał się ze stroną, a menu komputera zasłaniało jego początek). */
@@ -98,6 +98,10 @@ body.tryb-ekran .pulpit-gora > .kafelki-liczb { flex: 1 1 320px; grid-auto-flow:
 .filtry-biezace label { display: grid; gap: 4px; font-size: 13px; font-weight: 700; color: var(--tekst-slaby); }
 .filtry-biezace label.zaznacz { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 400; color: var(--tekst); min-height: var(--dotyk); white-space: nowrap; }
 .filtry-biezace select { min-width: 0; width: 132px; }
+/* A1 (audyt 11.12): „tylko spóźnione” na komputerze w jednym wierszu; na telefonie podpis „Spóźnione” NAD polem, jak „Dział” i „Osoba”
+   (w przewijanym rzędzie widać było sam kwadrat i zegar — napis uciekał za prawą krawędź). */
+.filtry-biezace .zaznacz-pole { display: inline-flex; align-items: center; gap: 8px; }
+.filtry-biezace .podpis-telefon { display: none; }
 /* P30 (audyt 10.12, decyzja właściciela): na telefonie filtry Pulpitu w JEDNYM poziomo przewijanym rzędzie, jak w Zadaniach (zasada z CLAUDE.md §4;
    wcześniej — Recenzja 25.11 W1 — trzy rzędy). Przewijanie widać: prawa krawędź blednie, a odstęp na końcu odsłania ostatnie pole (W1: „tylko
    spóźnione” chowało się bez śladu). „+ Nowe” zostaje pod rzędem na całą szerokość (lista wyborów nie może być ucięta przewijaniem). */
@@ -110,7 +114,11 @@ body.tryb-ekran .pulpit-gora > .kafelki-liczb { flex: 1 1 320px; grid-auto-flow:
     -webkit-mask-image: linear-gradient(to right, black calc(100% - 36px), transparent); mask-image: linear-gradient(to right, black calc(100% - 36px), transparent); }
   .filtry-biezace-pola::-webkit-scrollbar { display: none; }
   .filtry-biezace-pola > :is(label, button) { flex: none; }
-  .filtry-biezace-pola select { width: 140px; }
+  .filtry-biezace-pola select { width: 120px; }
+  .filtry-biezace-pola > label.zaznacz { display: grid; gap: 4px; min-height: var(--dotyk); padding-right: 4px; }
+  .filtry-biezace-pola > label.zaznacz .podpis-telefon { display: block; font-size: 13px; font-weight: 700; color: var(--tekst-slaby); }
+  .filtry-biezace-pola > label.zaznacz .zaznacz-pole { min-height: var(--dotyk); }
+  .filtry-biezace-pola > label.zaznacz .napis-komputer { display: none; }
 }
 .awarie { grid-area: awarie; }
 /* „Czeka na Ciebie” (właściciel 2026-11-26): na samej górze Pulpitu, nad „Aktualna zmiana”. Wiersz siatki istnieje tylko, gdy sekcja jest
@@ -308,6 +316,12 @@ section h2 .licznik button { font-size: 14px; }   /* P-32: przycisk w nagłówku
 /* ---------------------------------------------------------------- zlecenia dla działów */
 
 .chipy { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+/* C4 (11.12): pasek „Odbierz wszystkie bez uwag (N)” nad listą Zadań — przycisk główny i krótkie wyjaśnienie, co obejmuje. */
+.odbior-zbiorczy { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0 0 8px; }
+.odbior-zbiorczy[hidden] { display: none; }
+.odbior-zbiorczy .slaby { font-size: 13px; flex: 1 1 260px; }
+/* B1 (11.12): zwinięte „7/7 zrobione” — zielony haczyk, zwykłe pismo (nie nagłówek sekcji). */
+.pozycje-zlecenia.zrobione-wszystkie > summary { font-weight: 600; color: var(--zielony); gap: 4px; }
 .chip { min-height: var(--dotyk); border-radius: 999px; padding: 0 16px; }
 .chip[aria-pressed="true"] { background: var(--granat); border-color: var(--granat); color: var(--na-marce); }
 /* K-P3 (wybór właściciela 2026-12-07): Zlecenia / Zapisane / Kalendarz to zakładki z podkreśleniem — wybraną znaczy pomarańczowa kreska
@@ -810,6 +824,11 @@ button.tytul-historii:focus-visible { outline: 2px solid var(--akcent); outline-
   #filtry-pola > label.zaznacz { width: auto; padding-right: 6px; white-space: nowrap; }
   #filtry-pola select, #filtry-pola input[type="date"] { min-width: 0; width: 100%; }
   .chipy { gap: 4px; }
+  /* B2 (11.12): cztery chipy Zadań (W toku, Do odbioru, Odebrane, Przepadło) w JEDNYM przewijanym rzędzie, jak filtry pod nimi. */
+  #filtr-zlecen { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding-bottom: 2px; }
+  #filtr-zlecen::-webkit-scrollbar { display: none; }
+  #filtr-zlecen > .chip { flex: none; padding: 0 12px; }
+  .odbior-zbiorczy > button { flex: 1 1 100%; }
   /* Administracja ma 8–12 chipów: w pięciu wierszach zasłaniały treść. Jeden rząd, przewijany palcem. */
   #admin-chipy { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding-bottom: 2px; }
   #admin-chipy::-webkit-scrollbar { display: none; }
@@ -1504,7 +1523,7 @@ body.tryb-ekran :is(.awarie.bez-awarii .pusto) { font-size: 18px; }
 body.tryb-ekran :is(.awaria.zwarta .licznik-przestoju) { font-size: 22px; }
 
 /* Audyt czytelności 2026-12-09: „Zlecenia na osobę” na telefonie — wiersz jako karta (wzór GK Flota .tabela-osob / GK Trasy
-   .tabela-karty): imię i dział, pod nimi liczby z podpisami; zera schowane (poza „W terminie”, od którego zależą premie). */
+   .tabela-karty): imię i dział, pod nimi liczby z podpisami; zera schowane (poza „W terminie” — główna liczba wyniku). */
 @media (max-width: 820px) {
   .wskazniki-osoby .tabela-przewijana { overflow: visible; }
   .tabela-osob thead { display: none; }

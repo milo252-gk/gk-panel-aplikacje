@@ -3,7 +3,7 @@
      * Wyniki — opis niżej;
      * Raporty — raporty zmian z dwóch dni i próby jakościowe (panel.js: rysujRaporty, proby.js), „Pobierz” PDF/Word w nagłówku;
      * Pliki — zestawienia „Do Excela” (HalaEksport; rysuje panel.js raz na sesję).
-   Raporty mają kierownik zakładu, Menedżer i Prezes (jak dawna zakładka Raporty), Pliki — role z HalaEksport.dlaRol (Prezes nie).
+   Raporty mają kierownik zakładu, Menedżer i Prezes (jak dawna zakładka Raporty), Pliki — role z HalaEksport.dlaRol (od 11.12 także Prezes; kierownicy działów nie).
    Kierownik działu ma tylko Wyniki swojego działu — wtedy rzędu zakładek nie ma.
 
    Wyniki (właściciel 2026-12-10: „Wskaźniki i Wyniki chyba powinny być w jednej rozbudowanej
@@ -17,8 +17,9 @@
      * Zadania (Zakład, Działy, Osoby, „Do Excela”) liczy WYŁĄCZNIE HalaWyniki (../wspolne/wyniki.js): jedna reguła „Zadania w terminie”
        — wg TERMINU w okresie, jak dotąd w Wynikach (to samo „Moje wyniki” w GK Produkcja, UR i KJ). Nic w bazie się nie zmienia.
      * Jakość i Awarie — wskazniki.js (Panel.wynikiZakladu: Hala.wskaznikiOkresu, dłuższe okresy serwer).
-   Kto: kierownik zakładu, Menedżer i Prezes — wszystko; kierownik działu (lider UR, kierownik KJ) — zadania swojego działu, bez Jakości
-   i Awarii (jak dawniej: Wskaźników nie widział, serwer i tak odmawia GET /api/v1/panel/wskazniki). Stare adresy (#wskazniki, #wyniki,
+   Kto: kierownik zakładu, Menedżer i Prezes — wszystko; kierownik działu — zadania swojego działu, a od 11.12 (R3, właściciel: „tak, tylko
+   swój dział”) Lider UR także Awarie, Kierownik KJ — Jakość; serwer liczy im tylko ich dział (GET /api/v1/panel/wskazniki, pole `dzialy`).
+   Lider Magazynu — same zadania działu. Raportów i Plików kierownik działu nie ma. Stare adresy (#wskazniki, #wyniki,
    #statystyki, #raporty) prowadzą tutaj — ADRESY niżej. Układ zakładek Statystyk: komentarz nad #wyniki w index.html. */
 (() => {
   'use strict';
@@ -29,8 +30,8 @@
 
   const pamiec = M.pamiecZakresu('panel', () => hala.teraz());
   const zapis = pamiec.czytaj();
-  // Właściciel 2026-12-10: domyślnie „Miesiąc” (premie liczy się za miesiąc); zapamiętany zakres ma pierwszeństwo.
-  const st = { okres: zapis.wybrany ? 'zakres' : 'miesiac', zakres: { od: zapis.od, do: zapis.do }, blad: '', dzial: '', osoba: '', zakladka: 'wyniki' };
+  // Właściciel 2026-12-10: domyślnie „Miesiąc” (wyniki zespołu podsumowuje się za miesiąc); zapamiętany zakres ma pierwszeństwo.
+  const st = { okres: zapis.wybrany ? 'zakres' : 'miesiac', zakres: { od: zapis.od, do: zapis.do }, blad: '', dzial: '', osoba: '', zakladka: 'wyniki', wszystkieZadania: false };
   const inneOtwarte = { tak: false };       // „Co jest w »Inne«” pod kołem wad — rozwinięcie przeżywa przerysowania
   let ostatnie = '';                        // ostatnio narysowany HTML — bez zmian nie podmieniamy (fokus, przewinięcie)
 
@@ -52,6 +53,10 @@
     return HW.okno(st.okres === 'dzis' ? 'dzien' : st.okres, d.teraz);
   }
 
+  /* Opcje HalaWyniki.licz dla ekranu (te same dla kafelków, listy zadań osoby i arkusza „Zadania osób”). */
+  const opcjeLicz = (d, dost, okno) => ({ od: okno.od, do: okno.do, teraz: d.teraz, miesiac: HW.okno('miesiac', d.teraz), slowniki: d.slowniki,
+    dzialy: dost.dzialy, dzial: st.dzial || '' });
+
   /* Tabela Działów albo Osób — te same kolumny i ta sama kolejność co kafelki zakładu (Zadania w terminie, Wykonane, Po terminie,
      Niewykonane, W toku, Średnio dziennie, Wzięte bez przypisania, Zwrócone); Osoby dodatkowo „Urlop” (dni urlopu w okresie —
      właściciel 2026-12-10; tylko na ekranie, CSV bez zmian). Telefon: wiersz jako karta (CSS .tabela-osob, data-et), zera schowane. */
@@ -59,6 +64,8 @@
   const liczbaPl = v => (v === null || v === undefined ? '' : String(v).replace('.', ','));
   const srednio = x => (x.srednio === null || x.srednio === undefined
     ? '<td data-et="Średnio dziennie" class="zero">—</td>' : `<td data-et="Średnio dziennie">${esc(liczbaPl(x.srednio))}</td>`);
+  // Audyt 11.12 (P3): „0” jako tekst był prawdą dla klasy zero — na telefonie wisiało „Zwrócone 0”. Zero zostaje liczbą 0.
+  const zwrocone = x => (x.zwrocone || x.zwroconePozycje ? `${x.zwrocone}${x.zwroconePozycje ? ` (+${x.zwroconePozycje} poz.)` : ''}` : 0);
   function tabela(wiersze, zDzialem, wybrana, urlop) {
     const td = (et, v, klasa) => `<td data-et="${esc(et)}" class="${v ? (klasa || '') : 'zero'}">${esc(v)}</td>`;
     return `<div class="tabela-przewijana"><table class="tabela-osob tabela-wynikow${zDzialem ? '' : ' bez-dzialu'}">
@@ -66,7 +73,7 @@
       <tbody>${wiersze.map(x => `<tr${wybrana && x.kod === wybrana ? ' class="wybrana"' : ''}><td class="osoba">${esc(x.nazwa)}</td>${zDzialem ? `<td class="dzial">${esc(x.dzial)}</td>` : ''}
         <td data-et="Zadania w terminie" class="termin ${x.proc === null ? '' : x.proc >= 80 ? 'dobrze' : 'zle'}" title="${esc(x.ocenione ? `${x.wTerminie} z ${x.ocenione}` : 'brak zadań z terminem do oceny')}">${esc(procent(x.proc))}<span class="wyniki-pasek" aria-hidden="true"><i class="${x.proc !== null && x.proc >= 80 ? 'dobrze' : ''}" style="width:${x.proc === null ? 0 : x.proc}%"></i></span></td>
         <td data-et="Wykonane">${esc(`${x.zrobione}/${x.zadane}`)}</td>${td('Po terminie', x.poTerminie)}${td('Niewykonane', x.niewykonane, 'zle')}${td('W toku', x.wToku)}${srednio(x)}
-        ${td('Wzięte bez przypisania', x.wziete)}${td('Zwrócone', x.zwrocone + (x.zwroconePozycje ? ` (+${x.zwroconePozycje} poz.)` : ''))}${urlop ? td('Urlop', (u => (u ? `${u} ${u === 1 ? 'dzień' : 'dni'}` : ''))(urlop(x))) : ''}</tr>`).join('')}</tbody></table></div>`;
+        ${td('Wzięte bez przypisania', x.wziete)}${td('Zwrócone', zwrocone(x))}${urlop ? td('Urlop', (u => (u ? `${u} ${u === 1 ? 'dzień' : 'dni'}` : ''))(urlop(x))) : ''}</tr>`).join('')}</tbody></table></div>`;
   }
 
   const czesc = (kod, tytul, tresc, dopisek) => `<section class="wyniki-czesc" data-czesc-wynikow="${kod}">
@@ -89,7 +96,8 @@
     return dz ? dz.nazwa : dost.dzialy ? 'Moje działy' : 'Cały zakład';
   }
 
-  let ostatnieWiersze = null, ostatnieOkno = null;      // do „Do Excela (CSV)” — te same liczby co na ekranie
+  // Do „Pobierz” — te same liczby co na ekranie; ostatnieDane — lista i opcje licz (arkusz „Zadania osób”).
+  let ostatnieWiersze = null, ostatnieOkno = null, ostatnieDane = null;
 
   /* Zakładki dostępne tej osobie (kolejność jak w index.html). */
   function zakladki() {
@@ -111,8 +119,20 @@
     for (const c of document.querySelectorAll('#wyniki [data-czesc-statystyk]')) c.hidden = c.dataset.czescStatystyk !== st.zakladka;
   }
 
+  /* Pliki: domyślne daty „od 1. do dziś” liczone przy otwarciu zakładki i po północy (audyt 11.12, P4 — rysowane raz przy logowaniu
+     zostawały z dnia logowania). Ręcznie wpisane daty zostają (HalaEksport.wybor). Nie co zdarzenie — przerysowanie zamyka kalendarz daty. */
+  let plikiNaDzien = '';
+  function odswiezPliki(zawsze) {
+    if (!window.HalaEksport || !$('eksport-raporty')) return;
+    const dzis = window.HalaEksport.okres(hala.teraz()).do;
+    if (!zawsze && dzis === plikiNaDzien) return;
+    plikiNaDzien = dzis;
+    window.HalaEksport.rysuj($('eksport-raporty'), hala, { komunikat: (t, r) => P.komunikat(t, r) });
+  }
+
   function rysuj(d) {
     ustawZakladke();
+    if (st.zakladka === 'pliki') odswiezPliki(false);
     if (st.zakladka === 'raporty') { P.rysujRaporty(d); return; }
     if (st.zakladka === 'wyniki') rysujWyniki(d);
   }
@@ -121,7 +141,9 @@
     const el = $('wyniki-tresc');
     const stale = d.stale || {};
     const dost = HW.dostep(role(), stale);
-    const zJakoscia = pelny();
+    // R3 (11.12): Lider UR widzi też Awarie, Kierownik KJ — Jakość (tylko swój dział); pełny wgląd — obie części.
+    const czesciZakladu = P.wynikiZakladu.czesciDlaRol ? P.wynikiZakladu.czesciDlaRol(role()) : (pelny() ? ['jakosc', 'awarie'] : []);
+    const zJakoscia = czesciZakladu.length > 0;
     const pob = $('wyniki-pobierz');
     if (pob) pob.hidden = true;      // wraca w rysujPobieranie(), gdy są policzone wiersze (inaczej plik ze starych liczb)
     for (const b of document.querySelectorAll('#wyniki-okresy [data-okres]')) b.setAttribute('aria-pressed', String(b.dataset.okres === st.okres));
@@ -155,10 +177,9 @@
     ostatnieWiersze = null;
     if (!dane) html += czesc('zaklad', 'Zakład', '<p class="pusto">Liczę na serwerze…</p>');
     else {
-      const wynik = HW.licz(dane.lista, { od: okno.od, do: okno.do, teraz: d.teraz, miesiac: HW.okno('miesiac', d.teraz), slowniki: d.slowniki,
-        dzialy: dost.dzialy, dzial: st.dzial || '' });
+      const wynik = HW.licz(dane.lista, opcjeLicz(d, dost, okno));
       const wiersze = HW.wiersze(wynik, { stale, pracownicy: d.pracownicy, nazwaRazem });
-      ostatnieWiersze = wiersze; ostatnieOkno = okno;
+      ostatnieWiersze = wiersze; ostatnieOkno = okno; ostatnieDane = { lista: dane.lista, opcje: opcjeLicz(d, dost, okno) };
       const wybrana = st.osoba ? wiersze.find(x => x.rodzaj === 'Osoba' && x.kod === st.osoba) : null;
       const glowne = wybrana || wiersze[0];
       let zaklad = dane.ostrzezenia.map(t => `<p class="wyniki-uwaga">${esc(t)}</p>`).join('');
@@ -166,7 +187,13 @@
       zaklad += glowne.zadane || glowne.wMiesiacu ? HW.kafelki(glowne, HW.MIESIACE[Hala.lokalny(d.teraz).miesiac - 1])
         : '<p class="pusto">Brak zadań w tym okresie.</p>';
       // Kierownik działu nie widzi zakładu — jego pierwsza część nazywa się „Dział” (skrót też), reszta ma „Zakład”.
-      html += czesc('zaklad', dost.dzialy ? 'Dział' : 'Zakład', zaklad, wybrana ? `— ${wybrana.nazwa}${wybrana.dzial ? ` (${wybrana.dzial})` : ''}` : nazwaRazem === 'Cały zakład' ? '' : `— ${nazwaRazem}`);
+      // Audyt 11.12 (P2, właściciel): wybrana osoba — nagłówek to jej imię (nie „Zakład — imię”), pod kafelkami lista jej zadań z okresu
+      // (te same zadania i ta sama reguła co kafelki — HW.mojeZadania), spóźnione i niewykonane na czerwono.
+      if (st.osoba) {
+        const nazwa = wybrana ? wybrana.nazwa : ((d.pracownicy || []).find(p => p.id === st.osoba) || {}).nazwa || st.osoba;
+        zaklad += HW.listaZadan(HW.mojeZadania(dane.lista, Object.assign(opcjeLicz(d, dost, okno), { osoba: st.osoba })), st.wszystkieZadania, 'Zadania');
+        html += czesc('zaklad', nazwa, zaklad, wybrana && wybrana.dzial ? wybrana.dzial : '');
+      } else html += czesc('zaklad', dost.dzialy ? 'Dział' : 'Zakład', zaklad, nazwaRazem === 'Cały zakład' ? '' : `— ${nazwaRazem}`);
       const dzialy = wiersze.filter(x => x.rodzaj === 'Dział'), osoby = wiersze.filter(x => x.rodzaj === 'Osoba');
       // Działy — gdy nie wybrano jednego działu i jest ich więcej niż jeden (jeden dział = to samo co kafelki wyżej).
       dzialyWidoczne = !st.dzial && dzialy.length > 1;
@@ -180,15 +207,16 @@
 
     // ---- Jakość i Awarie (dawne Wskaźniki) — tylko kierownik zakładu, Menedżer, Prezes. Nie zależą od filtra działu i osoby.
     if (zJakoscia) {
-      const c = P.wynikiZakladu.czesci(d, okno, { inneOtwarte: inneOtwarte.tak });
-      const dopisek = [c.zrodlo, st.dzial || st.osoba ? 'cały zakład' : ''].filter(Boolean).join(' · ');
-      html += c.gotowe ? czesc('jakosc', 'Jakość', c.jakosc, dopisek) + czesc('awarie', 'Awarie', c.awarie, dopisek)
-        : czesc('jakosc', 'Jakość', `<p class="pusto">${esc(c.tekst)}</p>`) + czesc('awarie', 'Awarie', `<p class="pusto">${esc(c.tekst)}</p>`);
+      const c = P.wynikiZakladu.czesci(d, okno, { inneOtwarte: inneOtwarte.tak, czesci: pelny() ? null : czesciZakladu });
+      const dopisek = [c.zrodlo, pelny() && (st.dzial || st.osoba) ? 'cały zakład' : ''].filter(Boolean).join(' · ');
+      for (const [kod, tytul] of [['jakosc', 'Jakość'], ['awarie', 'Awarie']]) {
+        if (czesciZakladu.includes(kod)) html += czesc(kod, tytul, c.gotowe ? c[kod] : `<p class="pusto">${esc(c.tekst)}</p>`, c.gotowe ? dopisek : '');
+      }
     }
     for (const b of document.querySelectorAll('#wyniki-kotwice [data-kotwica]')) {
       const k = b.dataset.kotwica;
-      b.hidden = k === 'dzialy' ? !dzialyWidoczne : (k === 'jakosc' || k === 'awarie') ? !zJakoscia : false;
-      if (k === 'zaklad') b.textContent = dost.dzialy ? 'Dział' : 'Zakład';
+      b.hidden = k === 'dzialy' ? !dzialyWidoczne : (k === 'jakosc' || k === 'awarie') ? !czesciZakladu.includes(k) : false;
+      if (k === 'zaklad') b.textContent = st.osoba ? 'Osoba' : dost.dzialy ? 'Dział' : 'Zakład';
     }
     pokaz(html);
     rysujPobieranie();
@@ -207,6 +235,81 @@
     }
     el.hidden = !moze || !ostatnieWiersze;
   }
+
+  /* Arkusz „Zadania osób” (audyt 11.12, właściciel): każda osoba z tabeli Osób i jej zadania z okresu — ta sama reguła co kafelki. */
+  function zadaniaOsob() {
+    if (!ostatnieDane || !ostatnieWiersze) return [];
+    return ostatnieWiersze.filter(x => x.rodzaj === 'Osoba' && (!st.osoba || x.kod === st.osoba)).map(x => ({ osoba: x.nazwa, dzial: x.dzial,
+      zadania: HW.mojeZadania(ostatnieDane.lista, Object.assign({}, ostatnieDane.opcje, { osoba: x.kod })) }));
+  }
+
+  // ------------------------------------------------------------ Raporty zmian: okres od–do (audyt 11.12, właściciel)
+  /* Domyślnie wczoraj i dziś z pamięci Panelu (jak dotąd, bez sieci też). Inny okres — najwyżej MAKS_DNI_RAPORTOW dni, zamknięte zmiany
+     z serwera (GET /api/v1/stan/zmiana_linii?od= — jak Próby), raport należy do dnia zmiany z jej numeru („RRRR-MM-DD/kod”).
+     Panel.zmianyRaportow() → { zmiany, filtr, opis, domyslny, tekst? } — rysuje panel.js (lista i „Pobierz” PDF/Word). */
+  const MAKS_DNI_RAPORTOW = 31;
+  const DOBA = 86400000;
+  const dwa = n => String(n).padStart(2, '0');
+  const dzienZ = ms => { const l = Hala.lokalny(ms); return `${l.rok}-${dwa(l.miesiac)}-${dwa(l.dzien)}`; };
+  const msDnia = t => { const [r, m, dz] = t.split('-').map(Number); return Hala.zLokalnego(r, m, dz, 0, 0); };
+  const dataPl = t => t.split('-').reverse().join('.');
+  const rap = { od: '', do: '', blad: '' };          // puste od/do = domyślny okres liczony przy każdym rysowaniu (po północy sam się przesuwa)
+  const rapSerwer = new Map(), rapWToku = new Set();
+  async function pobierzZmiany(odIso) {
+    if (rapWToku.has(odIso)) return;
+    rapWToku.add(odIso);
+    try {
+      const w = await hala.pobierzStan('zmiana_linii', { od: odIso, limit: 5000 });
+      rapSerwer.set(odIso, { zmiany: w.obiekty || [] });
+      const uciete = W.komunikatUciecia(w);
+      if (uciete) P.komunikat('Raporty: ' + uciete, 'uwaga');
+      setTimeout(() => rapSerwer.delete(odIso), 5 * 60000);
+    } catch (e) {
+      rapSerwer.set(odIso, { zmiany: null, blad: P.komunikatBledu(e) });
+      setTimeout(() => rapSerwer.delete(odIso), 60000);
+    } finally { rapWToku.delete(odIso); P.narysuj(); }
+  }
+  function okresRaportow(teraz) {
+    const l = Hala.lokalny(teraz);
+    const dzis = dzienZ(teraz), wczoraj = dzienZ(Hala.zLokalnego(l.rok, l.miesiac, l.dzien - 1, 12, 0));
+    return rap.od && rap.do ? { od: rap.od, do: rap.do, domyslny: false, wczoraj } : { od: wczoraj, do: dzis, domyslny: true, wczoraj };
+  }
+  function formularzRaportow(o) {
+    const f = $('raporty-okres');
+    if (!f) return;
+    if (!f.contains(document.activeElement)) { if (f.od.value !== o.od) f.od.value = o.od; if (f.do.value !== o.do) f.do.value = o.do; }
+    f.querySelector('[data-raporty-domyslnie]').hidden = o.domyslny;
+    const b = f.querySelector('[data-raporty-blad]');
+    if (b.textContent !== rap.blad) b.textContent = rap.blad;
+  }
+  /* Sprawdzenie okresu (czysta funkcja — test w testuj.py przez Panel.okresRaportowZPol). */
+  function okresRaportowZPol(od, do_) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(od || '') || !/^\d{4}-\d{2}-\d{2}$/.test(do_ || '')) return { blad: 'Podaj daty od i do.' };
+    if (od > do_) return { blad: 'Data „od” jest po dacie „do”.' };
+    const dni = Math.round((msDnia(do_) - msDnia(od)) / DOBA) + 1;
+    if (dni > MAKS_DNI_RAPORTOW) return { blad: `Najwyżej ${MAKS_DNI_RAPORTOW} dni naraz.` };
+    return { od, do: do_ };
+  }
+  P.okresRaportowZPol = okresRaportowZPol;
+  P.zmianyRaportow = () => {
+    const teraz = hala.teraz();
+    const o = okresRaportow(teraz);
+    formularzRaportow(o);
+    const opis = o.domyslny ? 'wczoraj i dziś' : o.od === o.do ? dataPl(o.od) : `${dataPl(o.od)}–${dataPl(o.do)}`;
+    if (o.domyslny) return { zmiany: hala.obiekty('zmiana_linii'), filtr: null, opis, domyslny: true };
+    const filtr = r => { const dzien = String(r.zmiana || '').slice(0, 10); return dzien >= o.od && dzien <= o.do; };
+    let zmiany = hala.obiekty('zmiana_linii');
+    if (o.od < o.wczoraj) {
+      // Raport zamyka zmianę po jej końcu — szukamy od dnia wcześniej (zmieniono >= od), resztę wybiera filtr po dniu zmiany.
+      const odIso = new Date(msDnia(o.od) - DOBA).toISOString();
+      const z = rapSerwer.get(odIso);
+      if (!z) { pobierzZmiany(odIso); return { zmiany: [], filtr, opis, domyslny: false, tekst: 'Wczytuję raporty z serwera…' }; }
+      if (!z.zmiany) return { zmiany: [], filtr, opis, domyslny: false, tekst: z.blad || 'Brak danych z serwera.' };
+      const jest = new Set(zmiany.map(x => x.id));
+      zmiany = zmiany.concat(z.zmiany.filter(x => !jest.has(x.id)));
+    }
+    return { zmiany, filtr, opis, domyslny: false };
+  };
 
   // ------------------------------------------------------------ zdarzenia (kontenery stałe — przerysowanie podmienia tylko treść)
   $('wyniki-okresy').addEventListener('click', ev => {
@@ -227,7 +330,8 @@
     $('wyniki-zakres').innerHTML = M.poleZakresu(z.blad ? { od: f.od.value, do: f.do.value } : st.zakres, st.blad);
     P.narysuj();
   });
-  $('wyniki-filtry').addEventListener('change', () => { const f = $('wyniki-filtry'); st.dzial = f.dzial.value; st.osoba = f.osoba.value; P.narysuj(); });
+  $('wyniki-filtry').addEventListener('change', () => { const f = $('wyniki-filtry'); st.dzial = f.dzial.value; st.osoba = f.osoba.value; st.wszystkieZadania = false; P.narysuj(); });
+  $('wyniki-tresc').addEventListener('click', ev => { if (ev.target.closest('[data-w-wszystkie]')) { st.wszystkieZadania = true; P.narysuj(); } });
   $('wyniki-filtry').addEventListener('submit', ev => ev.preventDefault());
   $('wyniki-kotwice').addEventListener('click', ev => {
     const b = ev.target.closest('[data-kotwica]');
@@ -243,18 +347,34 @@
   if (window.GKPliki && window.PanelPliki) window.GKPliki.podepnij($('wyniki-pobierz'), async w => {
     if (w.format === 'csv' || !ostatnieWiersze) return;
     const PP = window.PanelPliki;
-    const dok = PP.dokumentWynikow(ostatnieWiersze, ostatnieOkno, HW.NAGLOWKI);
+    const dok = PP.dokumentWynikow(ostatnieWiersze, ostatnieOkno, HW.NAGLOWKI, undefined, zadaniaOsob());
     const plik = `gk-wyniki-${PP.dzienZakladu(ostatnieOkno.od)}-${PP.dzienZakladu(ostatnieOkno.do - 1)}`;
     try { const r = await window.GKPliki.zapisz(w.format, dok, plik); if (!r.druk) P.komunikat(`Pobrano: ${r.nazwa}`, 'ok'); }
     catch (e) { P.komunikat((e && e.message) || 'Nie udało się zapisać pliku.', 'blad'); }
   });
   M.podlacz($('wyniki'));
 
+  if ($('raporty-okres')) {
+    $('raporty-okres').addEventListener('submit', ev => {
+      ev.preventDefault();
+      const f = ev.target, w = okresRaportowZPol(f.od.value, f.do.value);
+      rap.blad = w.blad || '';
+      if (!w.blad) { rap.od = w.od; rap.do = w.do; }
+      P.narysuj();
+    });
+    $('raporty-okres').addEventListener('click', ev => {
+      if (!ev.target.closest('[data-raporty-domyslnie]')) return;
+      rap.od = ''; rap.do = ''; rap.blad = '';
+      P.narysuj();
+    });
+  }
+
   $('statystyki-zakladki').addEventListener('click', ev => {
     const b = ev.target.closest('[data-zakladka]');
     if (!b || b.hidden) return;
     st.zakladka = b.dataset.zakladka;
     ustawZakladke();
+    if (st.zakladka === 'pliki') odswiezPliki(true);
     if (P.zapamietajEkran) P.zapamietajEkran();     // P29: po F5 ta sama zakładka
     P.narysuj();
   });

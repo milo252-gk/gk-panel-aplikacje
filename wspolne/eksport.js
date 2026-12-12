@@ -13,16 +13,22 @@
 (function (global) {
   'use strict';
 
-  // R3 (2026-11-09): wszystkie rodzaje tylko dla kierownika zakładu (admin może wszystko). Hub (EKSPORTY w hala.py) na
-  // razie przepuszcza też liderów UR i kierowników KJ — tylko z ostrzeżeniem w dzienniku (starsze telefony); aplikacje ich już nie pytają.
+  /* Decyzja właściciela 2026-12-11: „pobierać może szef sprzedaży, kierownik zakładu, menedżerowie i prezes” — w hali Kierownik zakładu,
+     Menedżer (admin, zawsze) i Prezes (zmiana D106). Kierownicy działów i reszta nie pobierają; hub odmawia tak samo (ROLE_KPI_CSV). */
+  const POBIERAJA = ['kierownik', 'prezes'];
+  // R3 (2026-11-09): rodzaje tylko dla ról z POBIERAJA (admin może wszystko); hub od 2026-11-26 odmawia reszcie 403 (polityka_kpi_csv).
+  // opis — jedno zdanie pod wyborem: co jest w pliku (audyt Statystyk 11.12, właściciel; kolumny w hala.py → _eksport_<rodzaj>).
   const RODZAJE = {
-    awarie: { nazwa: 'Awarie', role: ['kierownik'] },
-    zlecenia: { nazwa: 'Zadania', role: ['kierownik'] },
-    zmiany: { nazwa: 'Zmiany i zadania cykliczne', role: ['kierownik'] },
-    proby: { nazwa: 'Próby KJ', role: ['kierownik'] },
-    partie: { nazwa: 'Partie brakowe', role: ['kierownik'] },
-    bhp: { nazwa: 'Zgłoszenia BHP', role: ['kierownik'] },      // D59 — hub miał ten rodzaj, pasek „Do Excela” go nie pokazywał
+    awarie: { nazwa: 'Awarie', role: POBIERAJA, opis: 'Każda awaria z okresu: maszyna, godziny zgłoszenia i naprawy, przestój w minutach, kto naprawiał.' },
+    zlecenia: { nazwa: 'Zadania', role: POBIERAJA, opis: 'Zadania z terminem w okresie, liczone jak w Wynikach: kto, termin, kiedy zrobione, czy w terminie.' },
+    zmiany: { nazwa: 'Zmiany i zadania cykliczne', role: POBIERAJA, opis: 'Każda zmiana każdej linii: lider, wykonane, opóźnione i pominięte pozycje, raport i uwagi.' },
+    proby: { nazwa: 'Próby KJ', role: POBIERAJA, opis: 'Próby Kontroli Jakości: wyrób, kto kontrolował, sprawdzone, braki i wady.' },
+    partie: { nazwa: 'Partie brakowe', role: POBIERAJA, opis: 'Partie oznaczone jako brakowe: wyrób, ilość, powód, kto oznaczył i decyzja.' },
+    bhp: { nazwa: 'Zgłoszenia BHP', role: POBIERAJA, opis: 'Zgłoszenia BHP: kiedy, gdzie, opis, kto zgłosił, stan i działania.' },      // D59
   };
+
+  /* Czy osoba pobiera pliki ze Statystyk (zestawienia CSV, Excel/PDF Wyników, Raporty zmian PDF/Word)? */
+  const mozePobierac = role => (role || []).some(r => r === 'admin' || POBIERAJA.includes(r));
 
   function dlaRol(role, rodzaje) {
     const moje = role || [];
@@ -86,6 +92,7 @@
           // Excel/PDF/Word robi przeglądarka z tego samego CSV z serwera (hala.pobierz … tylkoDane) — dane i uprawnienia te same.
           ? global.GKPliki.menu({ grupy: [{ co: 'zestawienie', formaty: ['xlsx', 'pdf', 'docx', 'csv'] }] })
           : `<button type="submit" class="glowny">${global.GKIkony ? `<span class="ik">${global.GKIkony.html('pobierz', 16)}</span>` : ''}Pobierz CSV</button>`}
+        <span class="hala-eksport-opis" data-eksport-opis>${esc(RODZAJE[s.rodzaj].opis || '')}</span>
         <span class="hala-eksport-uwaga">${hala.polaczenie && hala.polaczenie.online === false ? 'Brak sieci — pobieranie wymaga połączenia z serwerem.' : 'Wymaga połączenia z serwerem.'}</span>
       </form>`;
     const f = el.querySelector('form');
@@ -94,6 +101,8 @@
       const pole = ev && ev.target && ev.target.name;
       if (pole === 'od' || pole === 'do') wpisane[pole] = true;      // od teraz ta data nie idzie za „dziś”
       stan.set(klucz, { rodzaj: f.rodzaj ? f.rodzaj.value : moje[0], od: f.od.value, do: f.do.value, wpisane });
+      const opis = f.querySelector('[data-eksport-opis]');
+      if (opis) opis.textContent = (RODZAJE[stan.get(klucz).rodzaj] || {}).opis || '';
     });
     const powiedz = (t, r) => (o.komunikat ? o.komunikat(t, r) : null);
     /* format: 'csv' (plik z serwera bez zmian) albo 'xlsx' / 'pdf' / 'docx' (GKPliki z tego samego CSV). */
@@ -130,6 +139,6 @@
     return { tytul: `${nazwa} — ${P.dataPl(od)}–${P.dataPl(do_)}`, podtytul: P.podpis('Panel Zarządczy GK', kiedy), bloki: [t] };
   }
 
-  global.HalaEksport = { RODZAJE, dlaRol, okres, wybor, adres, rysuj, tekstBledu, dokument };
+  global.HalaEksport = { RODZAJE, POBIERAJA, mozePobierac, dlaRol, okres, wybor, adres, rysuj, tekstBledu, dokument };
   if (typeof module !== 'undefined' && module.exports) module.exports = global.HalaEksport;
 })(typeof window !== 'undefined' ? window : globalThis);

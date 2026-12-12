@@ -25,7 +25,8 @@
 
   const api = (metoda, sciezka, cialo) => hala.zapytaj(metoda, '/api/v1/panel/rcp/' + sciezka, cialo);
   // 1.44.0 (właściciel 2026-11-26): Prezes — RCP tylko do podglądu: lista dni (godziny, spóźnienia, braki odbić) bez zatwierdzania,
-  // korekt, grafiku, breloków, wniosków i pliku dla płac. Serwer i tak odmawia mu każdego POST i GET poza dniami i brakami odbić.
+  // korekt, grafiku, breloków i wniosków. Od 2026-12-11 („Tak, Prezes pobiera RCP”) pobiera te same pliki co Kierownik zakładu:
+  // lista dni do Excela/PDF i „Plik dla płac” (GET rcp/eksport). Serwer odmawia mu każdego POST i GET poza dniami, brakami odbić i plikiem.
   const podglad = () => !!(hala.pracownik && Hala.jestPrezesem(hala.pracownik.role));
   // 10.12: Menedżer (rola admin) — jedyny, kto zatwierdza czas kadry i zmienia godziny biura (serwer: 403 dla innych).
   const menedzer = () => !!(hala.pracownik && (hala.pracownik.role || []).includes('admin'));
@@ -216,10 +217,10 @@
       <div class="lista">${wiersze.map(wierszDnia).join('') || `<p class="pusto${S.dni && S.filtr === 'do_zatwierdzenia' && !l.razem ? '' : ''}">${S.dni === null ? 'Wczytuję…' : (l.razem ? 'Nic w tym filtrze.' : 'Brak odbić w tym okresie.')}</p>`}</div>`;
   }
 
-  /* Właściciel 2026-12-10 (decyzja 4): lista dni do Excela i PDF — dokładnie to, co widać (okres, filtr, szukaj). Prezes (podgląd) bez pobierania,
-     jak bez zestawień CSV (t_prezes). „Plik dla płac” zostaje osobną częścią, bez zmian. */
+  /* Właściciel 2026-12-10 (decyzja 4): lista dni do Excela i PDF — dokładnie to, co widać (okres, filtr, szukaj). Od 11.12 także Prezes
+     (właściciel: „Tak, Prezes pobiera RCP”). „Plik dla płac” zostaje osobną częścią. */
   function menuPobierz() {
-    if (podglad() || !window.GKPliki || !window.PanelPliki) return '';
+    if (!window.GKPliki || !window.PanelPliki) return '';
     return window.GKPliki.menu({ grupy: [{ co: 'rcp-dni', formaty: ['xlsx', 'pdf'] }], otwarte: S.pobierzOtwarte, klasa: 'rcp-pobierz' });
   }
   async function pobierzDni(w) {
@@ -470,7 +471,7 @@
 
   // ---- szkielet i rysowanie
   const CZESCI_PELNE = [['dzis', 'Dziś'], ['dni', 'Dni'], ['grafik', 'Grafik'], ['karty', 'Breloki'], ['wnioski', 'Wnioski urlopowe'], ['eksport', 'Plik dla płac']];
-  const czesci = () => (podglad() ? CZESCI_PELNE.filter(([k]) => k === 'dzis' || k === 'dni') : CZESCI_PELNE);
+  const czesci = () => (podglad() ? CZESCI_PELNE.filter(([k]) => k === 'dzis' || k === 'dni' || k === 'eksport') : CZESCI_PELNE);
 
   function rysujTresc() {
     if (!korzen) return;
@@ -499,7 +500,7 @@
       <h2 id="t-rcp">RCP — godziny pracy</h2>
       ${/* P27 (audyt 10.12): części RCP to zakładki z podkreśleniem jak w Zadaniach (K-P3) — owalne pigułki zostają dla filtrów stanu dni. */ ''}
       <div class="tryb-zlecen rcp-zakladki" role="group" aria-label="Część RCP"${czesci().length < 2 ? ' hidden' : ''}>${czesci().map(([k, n]) => `<button type="button" class="zakladka-trybu" data-rcp-czesc="${k}" aria-pressed="${k === S.czesc}">${esc(n)}</button>`).join('')}</div>
-      ${podglad() ? '<p class="slaby opis-widoku">Tylko podgląd: godziny pracy, spóźnienia i braki odbić. Dni zatwierdza i poprawia Kierownik zakładu, a dni kadry — Menedżer.</p>' : ''}
+      ${podglad() ? '<p class="slaby opis-widoku">Tylko podgląd i pobieranie plików: godziny pracy, spóźnienia i braki odbić. Dni zatwierdza i poprawia Kierownik zakładu, a dni kadry — Menedżer.</p>' : ''}
       <div class="rcp-tresc"></div></section>`;
     korzen = el.querySelector('.rcp');
     korzen.dataset.podglad = String(podglad());

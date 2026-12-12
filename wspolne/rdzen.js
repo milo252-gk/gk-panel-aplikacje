@@ -250,7 +250,8 @@
     return () => {
       const z = hala.zmianaTeraz();
       // D64: „Poza zmianą” jak w Liderze; w nagłówku sama ikona konta (STYL-GK §3) — imię tylko w menu na komputerze.
-      pobierz('zmiana').innerHTML = z ? `<b>${esc(z.nazwa)}</b> <span>${esc(opcje.godzina(z.od))}–${esc(opcje.godzina(z.do))}</span>` : '<span>Poza zmianą</span>';
+      // A5 (audyt 11.12): na telefonie „Zmiana I · do 14:00” (.zm-do), na komputerze pełne godziny — jak Panel Zarządczy GK (hala.css).
+      pobierz('zmiana').innerHTML = z ? `<b>${esc(z.nazwa)}</b> <span class="zm-godziny">${esc(opcje.godzina(z.od))}–${esc(opcje.godzina(z.do))}</span><span class="zm-do"> · do ${esc(opcje.godzina(z.do))}</span>` : '<span>Poza zmianą</span>';
       pobierz('menu-kto').textContent = hala.pracownik ? hala.pracownik.nazwa : '';   // nagłówek menu na komputerze, jak w Panelu Zarządczym SP
       pobierz('menu-rola').textContent = hala.pracownik ? global.Hala.nazwaRoliMenu(hala.pracownik, hala.kontrakt, opcje.aplikacja) : '';   // 2026-11-23: rola pod imieniem, program stały
     };

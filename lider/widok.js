@@ -224,7 +224,9 @@
      opcje: { odrzucone: { <id zlecenia>: powód z huba } — zlecenie.przyjete odrzucone przez serwer; dotkniecia: ile razy dotknięto
        zablokowanej pozycji; bezPrzyjecia: osoba wybrała „Pracuję bez przyjęcia” }.
        awaryjne: pokaż „Pracuję bez przyjęcia” — gdy hub odrzucił przyjęcie albo osoba dotknęła zablokowanej pozycji drugi raz;
-       odrzucone: powód z huba (pierwszy) albo null; podpis: tekst nad listą w stanie zablokowanym. */
+       odrzucone: powód z huba (pierwszy) albo null; podpis: tekst nad listą w stanie zablokowanym.
+       tekst: kto wykonuje listę (Hala.wykonawcyListy, ten sam napis co karta w Panelu). Właściciel 11.12: nikt nie widzi już
+         „Przyjął: …” — przycisk „Przyjmuję zadania” działa jak dotąd, ale napis mówi tylko, kto wykonuje (kto/godz — dane przyjęcia). */
   function przyjecieChecklisty(lista, pracownik, pracownicy, opcje) {
     const o = opcje || {};
     const ja = pracownik && pracownik.id;
@@ -239,8 +241,7 @@
     const stan = doPrzyjecia.length && !przyjete.length ? 'brak' : doPrzyjecia.length ? 'czesc' : przyjete.length ? 'przyjete' : null;
     const d = przyjete.length ? przyjete[0].dane : null;
     const kto = d ? nazwaPracownika(pracownicy, d.przyjal) : null, godz = d && d.czas_przyjecia ? godzina(d.czas_przyjecia) : null;
-    const tekst = stan === 'brak' ? 'Nikt jeszcze nie przyjął zadań'
-      : stan ? `Przyjął: ${kto}${godz ? ' · ' + godz : ''}${stan === 'czesc' ? ' (część zadań czeka)' : ''}` : '';
+    const tekst = H().wykonawcyListy(lista, pracownicy).tekst;      // także lista zrobiona bez przyjęcia (stan null)
     const odrz = o.odrzucone || {};
     const powod = zl.map(z => odrz[z.id]).find(Boolean) || null;
     // Magazyn przyjmuje, ale odhaczanie nie czeka na przyjęcie (decyzja D92 zostaje: Magazyn pracuje jak dotąd).

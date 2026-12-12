@@ -33,6 +33,11 @@
   // Ścieżki „Ustawienia → …” w tekstach Panelu (11.12): na telefonie (≤ 820 px) Ustawienia leżą pod „Więcej” — Hala.sciezkaUstawien
   // w chwili wyświetlania (komunikaty, pytania, puste listy, Ustawienia → Serwer); na komputerze napis zostaje krótki.
   Panel.sciezka = t => Hala.sciezkaUstawien(t, Hala.ustawieniaPodWiecej('panel', !!(window.matchMedia && window.matchMedia('(max-width: 820px)').matches)));
+  // To samo w gotowym fragmencie strony — tylko w węzłach tekstowych, żeby nie ruszać atrybutów, adresów i wartości pól.
+  Panel.sciezkaWTekstach = el => {
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n = w.nextNode(); n; n = w.nextNode()) if (n.nodeValue.includes('Ustawieni')) n.nodeValue = Panel.sciezka(n.nodeValue);
+  };
 
   // ------------------------------------------------------------ komunikaty (toast jak w GK Trasy i pozostałych aplikacjach)
 
@@ -207,6 +212,10 @@
   HalaKonto.stopkaMenu(hala, { aplikacja: 'panel', instrukcja: 'instrukcja.html' });
   // Telefon: Kody QR aplikacji, Instrukcja i wersja na dole „Więcej” (STYL-GK §8; do 10.12 na dole listy Administracji).
   HalaKonto.stopkaWiecej($('wiecej-stopka'), hala, { aplikacja: 'panel', instrukcja: 'instrukcja.html', kody: true, klasa: 'przycisk admin-drzwi-przycisk', ikona: 16 });
+  // A6 (audyt 11.12): „Wyloguj” na dole „Więcej”, nad wersją — jak w Panelu SP; na komputerze jest w stopce menu po lewej.
+  $('wiecej-stopka').querySelector('[data-wersja]').insertAdjacentHTML('beforebegin',
+    `<button type="button" class="przycisk admin-drzwi-przycisk" id="wiecej-wyloguj">${ik('wyloguj', 16)}Wyloguj</button>`);
+  $('wiecej-wyloguj').addEventListener('click', wyloguj);
 
   /* Odrzucone przez hub: nic nie znika samo — kierownik czyta powód i sam usuwa z listy (KONTRAKT §5.2). Osobne okno
      (jak „Odrzucone” w Liderze) — „Moje konto” ma tylko przycisk „Odrzucone przez hub: N”. */
@@ -313,7 +322,8 @@
 
   Panel.pokazOdrzucone = () => pokazOdrzucone();
   /* Statystyki (wykresy, KPI, raporty, pliki) i RCP — kierownik zakładu, administrator i Prezes (wgląd); serwer też odmawia
-     (GET /api/v1/panel/wskazniki → 403). Kierownik działu ma Statystyki tylko z wynikami swojego działu (wyniki-widok.js). */
+     (pliki CSV → 403). Kierownik działu ma Statystyki tylko swojego działu: Wyniki zadań, a Lider UR też Awarie, Kierownik KJ — Jakość
+     (R3 11.12; wyniki-widok.js, serwer zawęża GET /api/v1/panel/wskazniki do działu). */
   function pokazAnalityke() {
     // 1.44.0: Prezes też (wgląd); RCP ma u niego tylko podgląd (rcp.js), serwer odmawia zapisów.
     const ok = !!(hala.pracownik && ((hala.pracownik.role || []).some(r => r === 'kierownik' || r === 'admin') || Hala.jestPrezesem(hala.pracownik.role)));
@@ -349,10 +359,11 @@
     };
   }
 
+  // A5 (audyt 11.12): na telefonie „Zmiana I · do 14:00” (.zm-do), na komputerze pełne godziny (.zm-godziny) — hala.css.
   function rysujNaglowek(d) {
     const z = W.opisBiezacejZmiany(d.zmiana, d.teraz);
     $('zmiana').innerHTML = z
-      ? `<b>${esc(z.nazwa)}</b> <span>${esc(z.od)}–${esc(z.do)}</span> <span class="slaby">${z.pozaPlanem ? 'Poza planem zakładu' : `zostało ${esc(Hala.formatCzasu(z.zostaloMs))}`}</span>`
+      ? `<b>${esc(z.nazwa)}</b> <span class="zm-godziny">${esc(z.od)}–${esc(z.do)}</span><span class="zm-do"> · do ${esc(z.do)}</span> <span class="slaby">${z.pozaPlanem ? 'Poza planem zakładu' : `zostało ${esc(Hala.formatCzasu(z.zostaloMs))}`}</span>`
       : '<span class="slaby">Poza zmianą</span>';                // D64: ten sam tekst co Lider, UR i KJ
     $('zegar').textContent = W.godzina(d.teraz);
   }
@@ -463,7 +474,7 @@
     };
     $('kafelki').innerHTML = karty.filter(kartaPasuje).map(k => {
       const proc = k.wszystkie ? Math.round(k.zrobione * 100 / k.wszystkie) : 0;
-      const stan = k.zamknieta ? 'Raport wysłany' : k.przyjecie && k.przyjecie.tekst ? k.przyjecie.tekst : k.wirtualna ? 'Nie otwarta' : (k.lider || 'Otwarta');
+      const stan = k.zamknieta ? 'Raport wysłany' : k.wykonanie && k.wykonanie.tekst ? k.wykonanie.tekst : k.wirtualna ? 'Nie otwarta' : (k.lider || 'Otwarta');
       const pod = podglady.get(k.klucz) || [], podOtwarty = pod.length > 0 && pozycjeKarty.get(k.klucz) === true;
       const opoz = k.opoznione.slice(0, 3).map(p => `<li>${esc(p.godz)} ${esc(p.nazwa)}</li>`).join('')
         + (k.opoznione.length > 3 ? `<li>${pod.length ? `<button type="button" class="link-wiecej" data-karta-pozycje aria-expanded="${podOtwarty}" aria-controls="pk-${esc(k.klucz)}">+${k.opoznione.length - 3} więcej</button>` : `+${k.opoznione.length - 3} więcej`}</li>` : '');
@@ -669,7 +680,9 @@
         <ul class="lista-bez-raportu">${otw.map(wiersz).join('')}</ul>` : ''}
       ${nieotw.length ? `<details class="nieotwarte" ${nieotwarteRozwiniete ? 'open' : ''}><summary>Nieotwarte (z zadaniem cyklicznym): ${nieotw.length}</summary>
         <ul class="lista-bez-raportu">${nieotw.map(wiersz).join('')}</ul></details>` : ''}`;
-    const lista = W.raporty({ zmianyLinii: hala.obiekty('zmiana_linii'), slowniki: d.slowniki, pracownicy: d.pracownicy });
+    // Audyt 11.12: okres od–do (Panel.zmianyRaportow w wyniki-widok.js; domyślnie wczoraj i dziś z pamięci jak dotąd).
+    const zr = Panel.zmianyRaportow ? Panel.zmianyRaportow() : { zmiany: hala.obiekty('zmiana_linii'), domyslny: true };
+    const lista = zr.tekst ? [] : W.raporty({ zmianyLinii: zr.zmiany, slowniki: d.slowniki, pracownicy: d.pracownicy }).filter(r => !zr.filtr || zr.filtr(r));
     $('lista-raportow').innerHTML = lista.map(r => `
       <details class="raport" data-klucz="${esc(r.klucz)}" ${otwarteRaporty.has(r.klucz) ? 'open' : ''}>
         <summary>
@@ -692,19 +705,21 @@
           ${r.uwagi ? `<dt>Uwagi lidera</dt><dd>${esc(r.uwagi)}</dd>` : ''}
           <dt>Zamknięta</dt><dd>${esc(W.dataKrotka(r.czas))} ${esc(W.godzina(r.czas))}</dd>
         </dl>
-      </details>`).join('') || '<p class="pusto">Brak raportów z ostatnich dwóch dni</p>';
+      </details>`).join('') || `<p class="pusto">${esc(zr.tekst || (zr.domyslny ? 'Brak raportów z ostatnich dwóch dni' : 'Brak raportów w tym okresie'))}</p>`;
   }
 
   /* Właściciel 2026-12-10 (decyzja 4): Raporty zmian do PDF i Worda — te same raporty co lista (W.raporty, dwa dni). Pobierają te role, które
-     mają zestawienia „Do Excela” (HalaEksport.dlaRol): konto ekranu i Prezes nie (jak bez zestawień CSV). Rysowane raz na sesję. */
+     mają zestawienia „Do Excela” (HalaEksport.dlaRol): od 11.12 Kierownik zakładu, Menedżer i Prezes; konto ekranu nie. Rysowane raz na sesję. */
   function rysujPobieranieRaportow(zalogowany) {
     const el = $('raporty-pobierz');
     if (!el) return;
     const moze = zalogowany && window.GKPliki && window.PanelPliki && HalaEksport.dlaRol((hala.pracownik && hala.pracownik.role) || []).length > 0;
     el.innerHTML = moze ? GKPliki.menu({ grupy: [{ co: 'raporty-zmian', formaty: ['pdf', 'docx'] }], klasa: 'do-prawej' }) : '';
     if (moze) GKPliki.podepnij(el, async w => {
-      const lista = W.raporty({ zmianyLinii: hala.obiekty('zmiana_linii'), slowniki: hala.slowniki, pracownicy: hala.pracownicy });
-      const dok = PanelPliki.dokumentRaportow(lista, hala.slowniki);
+      const zr = Panel.zmianyRaportow ? Panel.zmianyRaportow() : { zmiany: hala.obiekty('zmiana_linii') };     // ten sam okres co lista
+      if (zr.tekst) { komunikat(zr.tekst, 'uwaga'); return; }
+      const lista = W.raporty({ zmianyLinii: zr.zmiany, slowniki: hala.slowniki, pracownicy: hala.pracownicy }).filter(r => !zr.filtr || zr.filtr(r));
+      const dok = PanelPliki.dokumentRaportow(lista, hala.slowniki, undefined, zr.opis);
       try { const r = await GKPliki.zapisz(w.format, dok, `gk-raporty-zmian-${PanelPliki.dzienZakladu(hala.teraz())}`); if (!r.druk) komunikat(`Pobrano: ${r.nazwa}`, 'ok'); }
       catch (e) { komunikat((e && e.message) || 'Nie udało się zapisać pliku.', 'blad'); }
     });
@@ -865,7 +880,8 @@
   $('kafelki-liczb').addEventListener('click', ev => {
     if (ev.target.closest('.gk-i')) return;
     const k = ev.target.closest('[data-kafel]');
-    if (k && k.dataset.kafel === 'zlecenia') Panel.pokazZlecenia('otwarte', 'biezace');
+    // B2 (11.12): kafelek z dopiskiem „N do odbioru” (jedyny <small> kafelka Zadania) otwiera chip „Do odbioru”, bez niego — „W toku”.
+    if (k && k.dataset.kafel === 'zlecenia') Panel.pokazZlecenia(k.querySelector('small') ? 'do-zamkniecia' : 'otwarte', 'biezace');
     if (k && k.dataset.kafel === 'po-terminie') Panel.pokazZlecenia('otwarte', 'biezace');
     if (k && k.dataset.kafel === 'bez-raportu' && k.querySelector('.gk-kafelek-cel')) Panel.pokazStatystyki('raporty');      // Statystyki → Raporty (na telefonie pozycja w „Więcej” — klik programowy działa)
     if (k && k.dataset.kafel === 'urzadzenia') pokazUrzadzenia();
@@ -909,8 +925,8 @@
      Rodzaj podany — tylko ten (np. BHP); bez rodzaju — filtr rodzaju czyszczony, żeby kafelek pokazał wszystko. */
   Panel.pokazZlecenia = (filtr, tryb, rodzaj, zachowaj) => {
     // Wariant B (2026-11-24): „W toku” i „Do odbioru” wracają na ekran Zlecenia (pełne akcje); Pulpit ma tylko karty checklist.
-    // Właściciel 2026-11-24: chipa „Do odbioru” nie ma — pozycje do odbioru (z Odbierz/Zwróć) są w „W toku”.
-    if (filtr) filtrZlecen = filtr === 'do-zamkniecia' ? 'otwarte' : filtr;
+    // B2 (decyzja właściciela 11.12): „Do odbioru” ma znowu swój chip — filtr 'do-zamkniecia' otwiera go wprost.
+    if (filtr) filtrZlecen = filtr;
     if (tryb) trybZlecen = tryb;
     filtry.rodzaj = rodzaj || '';
     const fr = $('filtry-zlecen');
@@ -951,7 +967,7 @@
       if (widokAktywny !== 'rcp') t.click();       // bez części „Wnioski” (Prezes — podgląd) — samo RCP
       return;
     }
-    // #urlopy — przejście z „Więcej” w UR i KJ (D3, 2026-11-25): Ustawienia → Urlopy.
+    // #urlopy (stary adres skrótów z UR i KJ) → Ustawienia → Urlopy.
     if (adres === '#urlopy') {
       if ($('menu-administracja').hidden) return;
       $('menu-administracja').click();
@@ -1126,7 +1142,7 @@
      dział i moje”). Konto „ekran” (monitor) tej sekcji nie ma. */
   const ZERO_BIEZACYCH = { dzial: null, osoba: '', rodzaj: '', linia: '', maszyna: '', spoznione: false };   // maszyna: bez pola w filtrach, ustawia ją tylko Szukaj
   const biezace = Object.assign({}, ZERO_BIEZACYCH);
-  const biezaceDzial = () => (biezace.dzial === null ? dzialDomyslny() : biezace.dzial);
+  const biezaceDzial = () => W.dzialFiltra(biezace.dzial === null ? dzialDomyslny() : biezace.dzial, mojeDzialy(), pelnyWgladZadan());
   // Pulpit pokazuje tylko karty checklist i „Zlecenia na tę zmianę” — filtra rodzaju nie ma (właściciel 2026-11-23); dawne Panel.pokazBiezace
   // (przejście na tę sekcję z zewnątrz) nikt nie wołał — usunięte w audycie kodu 2026-11-30.
   function wypelnijSelect(select, html, wartosc) {
@@ -1139,8 +1155,7 @@
     const dz = (d.stale && d.stale.dzialy) || [];
     const moje = mojeDzialy();
     const dzial = biezaceDzial();
-    wypelnijSelect(f.dzial, (moje ? `<option value="${W.MOJE_DZIALY}">mój dział i moje</option>` : '') + '<option value="">wszystkie</option>'
-      + dz.map(x => `<option value="${esc(x.kod)}">${esc(x.nazwa)}</option>`).join(''), dzial);
+    wypelnijSelect(f.dzial, opcjeDzialuHtml(dz, moje), dzial);
     const rolaDzialu = dzial === W.MOJE_DZIALY ? dz.filter(x => (moje || []).includes(x.kod)).flatMap(x => x.role || [])
       : dzial ? ((dz.find(x => x.kod === dzial) || {}).role || []) : null;
     const osoby = (d.pracownicy || []).filter(p => p.aktywny !== false && (!rolaDzialu || (p.role || []).some(r => rolaDzialu.includes(r))))
@@ -1214,8 +1229,9 @@
     const zapis = W.filtryZPamieci(pamiec.czytaj('hala.panel.filtry.' + ja));
     Object.assign(filtry, { dzial: dzialDomyslny(), osoba: '', rodzaj: '', status: '', linia: '', maszyna: '', od: '', doDnia: '', spoznione: false,
                             sort: '', okres: 2, pulpitSort: '' }, zapis || {});
-    if (zapis && !zapis.dzial) filtry.dzial = '';                         // zapisane „wszystkie” zostaje „wszystkie”
+    if (zapis && !zapis.dzial) filtry.dzial = '';                         // zapisane „wszystkie” zostaje „wszystkie” (kierownik działu: niżej)
     if (filtry.dzial === W.MOJE_DZIALY && !mojeDzialy()) filtry.dzial = '';
+    filtry.dzial = W.dzialFiltra(filtry.dzial, mojeDzialy(), pelnyWgladZadan());
   }
   const zapiszFiltry = () => { const ja = hala.pracownik && hala.pracownik.id; if (ja) pamiec.zapisz('hala.panel.filtry.' + ja, W.filtryDoPamieci(filtry)); };
   /* Ile dni wstecz dociągnąć Zamknięte: Okres, a przy „Od dnia” — tyle, ile trzeba, żeby ta data była w pamięci. */
@@ -1244,17 +1260,17 @@
   }
   /* D76: lider UR i kierownik KJ widzą domyślnie zlecenia swojego działu i to, co sam zlecił („Mój dział i moje”). Od 10.12
      (właściciel) hub oddaje kierownikowi działu tylko zadania jego działu i te z nim jako osobą — na liście działów zostają więc
-     tylko jego działy (cudze dawałyby pustą listę). Kierownik zakładu, Menedżer i Prezes — wszystkie działy jak dotąd. */
+     tylko jego działy, bez „wszystkie” (W.opcjeDzialu). Kierownik zakładu, Menedżer i Prezes — wszystkie działy jak dotąd. */
   const mojeDzialy = () => { const z = Hala.dzialyKierownika(roleJa(), (hala.kontrakt.stale || {}).dzialy || []); return z && z.length ? z : null; };
+  const pelnyWgladZadan = () => roleJa().some(r => ['admin', 'kierownik', 'prezes', 'ekran'].includes(r));
+  const opcjeDzialuHtml = (dz, moje) => W.opcjeDzialu(dz, moje, pelnyWgladZadan()).map(([k, n]) => `<option value="${esc(k)}">${esc(n)}</option>`).join('');
   function rysujFiltry(d) {
     const f = $('filtry-zlecen');
     const dz = (d.stale && d.stale.dzialy) || [];
     const moje = mojeDzialy();
-    const pelnyWglad = roleJa().some(r => ['admin', 'kierownik', 'prezes', 'ekran'].includes(r));
-    const dzWidoczne = moje && !pelnyWglad ? dz.filter(x => moje.includes(x.kod)) : dz;
     zadbajOFiltry();                    // domyślny dział raz na osobę (D76) albo to, co ta osoba zapamiętała (2026-11-17)
-    const nowe = (moje ? `<option value="${W.MOJE_DZIALY}">mój dział i moje</option>` : '') + '<option value="">wszystkie</option>'
-      + dzWidoczne.map(x => `<option value="${esc(x.kod)}">${esc(x.nazwa)}</option>`).join('');
+    filtry.dzial = W.dzialFiltra(filtry.dzial, moje, pelnyWgladZadan());   // np. „wszystkie” z Szukaj u kierownika działu
+    const nowe = opcjeDzialuHtml(dz, moje);
     if (f.dzial.dataset.html !== nowe) { f.dzial.innerHTML = nowe; f.dzial.dataset.html = nowe; }
     if (f.dzial.value !== filtry.dzial) f.dzial.value = filtry.dzial;
     const rolaDzialu = filtry.dzial === W.MOJE_DZIALY ? dz.filter(x => (moje || []).includes(x.kod)).flatMap(x => x.role || [])
@@ -1384,6 +1400,51 @@
       if (k && rozwiniecia.has(k)) det.open = rozwiniecia.get(k);
     }
   }
+  /* C4 (decyzja właściciela 11.12): nad „W toku” i „Do odbioru” przycisk „Odbierz wszystkie bez uwag (N)” — jak „Zatwierdź dostarczone (N)”
+     w Panelu SP. Liczy tylko to, co widać na liście po filtrach (dział, osoba…), z prawem odbioru i przed końcem odbioru D88 (moznaOdebrac —
+     zakres kierownika działu, Prezes tylko swoje) i bez uwag (W.bezUwagDoOdbioru: bez notatki, „Pilne”, „nie może”, z dowodami). Wysyła
+     po kolei te same zlecenie.zamkniete co „Odbierz” w wierszu — hub sprawdza każde (uprawnienia, karencja). Potem jeden pasek „Cofnij”. */
+  let doOdbioruBezUwag = [];
+  function pokazPrzyciskBezUwag(wiersze) {
+    const el = $('odbior-zbiorczy');
+    if (!el) return;
+    const kier = mozeWyslac('zlecenie.zamkniete');
+    doOdbioruBezUwag = kier && (filtrZlecen === 'otwarte' || filtrZlecen === 'do-zamkniecia')
+      ? wiersze.filter(z => z.bezUwag === true && z.doZamkniecia && z.moznaOdebrac).map(z => z.id) : [];
+    const n = doOdbioruBezUwag.length;
+    el.hidden = !n;
+    const napis = `Odbierz wszystkie bez uwag (${n})`;
+    if ($('odbierz-bez-uwag').textContent !== napis) $('odbierz-bez-uwag').textContent = napis;
+  }
+  $('odbierz-bez-uwag').addEventListener('click', async ev => {
+    const b = ev.currentTarget;
+    const ids = doOdbioruBezUwag.slice();
+    if (!ids.length || b.disabled) return;
+    const tytuly = ids.map(id => (zlecBufor.get(id) || {}).tytul).filter(Boolean);
+    const lista = tytuly.slice(0, 6).join(', ') + (tytuly.length > 6 ? ` i ${tytuly.length - 6} innych` : '');
+    const n = ids.length, j = n % 10, d = n % 100;
+    const ile = `${n} ${n === 1 ? 'zadanie' : j >= 2 && j <= 4 && !(d >= 12 && d <= 14) ? 'zadania' : 'zadań'}`;
+    if (!(await Panel.potwierdz(`Odebrać ${ile} bez uwag?`,
+      `Zrobione bez „Pilne”, bez „nie może” i bez notatki ponad wymaganą, z kompletem dowodów: ${lista}. Resztę obejrzyj pojedynczo.`, `Odbierz (${ids.length})`))) return;
+    b.disabled = true;
+    const wpisy = [];
+    let bledy = 0;
+    try {
+      for (const id of ids) {
+        const z = zlecBufor.get(id);
+        if (!z || !z.bezUwag || !z.doZamkniecia || !z.moznaOdebrac) continue;       // ktoś w międzyczasie zwrócił, odebrał albo minęła karencja
+        try {
+          const przed = hala.obiekt('zlecenie', id);
+          wpisy.push({ zd: await hala.zapisz('zlecenie.zamkniete', id, {}), przed });
+        } catch (e) { bledy += 1; }
+      }
+    } finally { b.disabled = false; }
+    const tekst = `Odebrane: ${wpisy.length}.`;
+    const pasek = wpisy.length && window.HalaDzialania && window.HalaDzialania.zaproponujCofniecieWielu
+      ? window.HalaDzialania.zaproponujCofniecieWielu(hala, wpisy, { tekst, komunikat, cofnieto: t => komunikat(t, 'ok') }) : false;
+    if (bledy) komunikat(`Odebrane: ${wpisy.length}, nie udało się: ${bledy} — odbierz je pojedynczo.`, 'blad');
+    else if (!pasek && wpisy.length) komunikat(tekst, 'ok');
+  });
   let ostatniHtmlListy = null;
   function rysujZlecenia(d, lista) {
     for (const b of document.querySelectorAll('#tryb-zlecen [data-tryb]')) b.setAttribute('aria-pressed', String(b.dataset.tryb === trybZlecen));
@@ -1409,13 +1470,14 @@
     rysujFiltry(d);
     const zlecenia = W.zlecenia({ zlecenia: listaZOkresem(lista), slowniki: d.slowniki, pracownicy: d.pracownicy, stale: d.stale,
                                   teraz: d.teraz, filtr: filtrZlecen === 'otwarte' ? 'w-toku' : filtrZlecen, ja: hala.pracownik }).map(z => Object.assign(z, { html: wierszZlecenia(z) }));
-    // Zgłoszenia, narzędzia i BHP czekające na kierownika (dawny „Do odbioru”) są teraz w „W toku”; Przepadło ich nie dotyczy.
-    const inne = !ZG ? [] : filtrZlecen === 'otwarte' ? ZG.wiersze(d, 'do-zamkniecia') : filtrZlecen === 'zamkniete' ? ZG.wiersze(d, 'zamkniete') : [];
+    // Zgłoszenia, narzędzia i BHP czekające na kierownika są w „W toku” i w „Do odbioru”; Przepadło ich nie dotyczy.
+    const inne = !ZG ? [] : filtrZlecen === 'otwarte' || filtrZlecen === 'do-zamkniecia' ? ZG.wiersze(d, 'do-zamkniecia') : filtrZlecen === 'zamkniete' ? ZG.wiersze(d, 'zamkniete') : [];
     const fm = Object.assign({}, filtry, { mojeDzialy: mojeDzialy() || [], ja: hala.pracownik && hala.pracownik.id });
     // „Więcej filtrów”: sortowanie wybrane przez osobę zastępuje kolejność domyślną całej listy; M = wszystko w tej zakładce.
     const nazwyFiltrow = rysujFiltryDodatkowe(d, zlecenia);
     const wiersze = W.sortujWgDaty(W.polaczZadania(W.filtrujZlecenia(zlecenia, fm), W.filtrujZlecenia(inne, fm)), filtry.sort);
     rysujStanFiltrow(nazwyFiltrow, wiersze.length, zlecenia.length + inne.length);
+    pokazPrzyciskBezUwag(wiersze);
     // Zamknięte starsze niż 2 dni (Okres albo „Od dnia”) — dociągamy raz; po błędzie nie ponawiamy w pętli rysowania.
     if (wZamknietych() && okresDni() > 2 && okresDni() > probaStarszych) { probaStarszych = okresDni(); wczytajStarsze(okresDni()); }
     // Liczby na chipach — kierownik widzi od razu, ile jest w toku (⏰ ile po terminie) i ile czeka na niego (także
@@ -1615,7 +1677,13 @@
     const odbiorListy = kier && z.doZamkniecia && z.moznaOdebrac && z.status === 'wykonane' && z.mozeOdbieracPozycje && z.pozycje.length > 0;
     const odbiorGora = odbiorListy && telefon
       ? `<div class="odbior-calej">${z.zwrotDozwolony !== false ? '<button type="button" class="maly" data-akcja="zwroc">Zwróć całą</button>' : ''}<button type="button" class="maly glowny" data-akcja="zamknij">${z.odbior && z.odbior.odebrane > 0 ? 'Odbierz resztę' : 'Odbierz całą'}</button></div>` : '';
-    const pozycje = z.pozycje.length ? `<details class="pozycje-zlecenia"${z.doZamkniecia && !telefon ? ' open' : ''}><summary>${naglowekPozycji}</summary>
+    /* B1 (decyzja właściciela 11.12, „Zwiń + Odbierz wszystkie”): zadanie cykliczne do odbioru z WSZYSTKIMI pozycjami zrobionymi (bez pominiętych
+       i niewykonanych) ma pozycje zwinięte do jednej linii „7/7 zrobione” — obok stoją „Odbierz całą / Zwróć całą”. Rozwinięcie (klik) pokazuje
+       pozycje z Odbierz/Zwróć jak dotąd i zostaje zapamiętane (przywrocRozwiniecia). Pozycja z kłopotem (pominięta, niewykonana) — rozwinięte. */
+    const wszystkieZrobione = odbiorListy && z.pozycje.every(p => p.stan === 'wykonana');
+    const naglowekZwiniety = wszystkieZrobione
+      ? `${ik('haczyk', 14)}${z.pozycje.length}/${z.pozycje.length} zrobione${z.odbior && z.odbior.odebrane ? `, ${z.odbior.odebrane} odebrane` : ''} · rozwiń, by odbierać pojedynczo` : '';
+    const pozycje = z.pozycje.length ? `<details class="pozycje-zlecenia${wszystkieZrobione ? ' zrobione-wszystkie' : ''}"${z.doZamkniecia && !telefon && !wszystkieZrobione ? ' open' : ''}><summary>${naglowekZwiniety || naglowekPozycji}</summary>
       <ul>${z.pozycje.map(liPozycji).join('')}</ul></details>` : '';
     return `
       <article class="zlecenie ${z.pilne ? 'pilne' : ''} ${z.poTerminie ? 'po-terminie' : ''}${odbiorGora ? ' odbior-u-gory' : ''}" data-rodzaj="zlecenie" data-id="${esc(z.id)}">
@@ -2480,8 +2548,9 @@
     odblokujDzwiek();
     if (dzwiekWlaczony()) setTimeout(() => { if (GD()) GD().zagraj('pilne'); rysujDzwiek(); }, 150);
   };
-  // Wpis z listy powiadomień → ten sam ekran co dotknięte powiadomienie (obsluzAdres): awaria — Pulpit, BHP — lista BHP, reszta — Zadania.
-  const ADRESY_POWIADOMIEN = { awaria: '#pilne', bhp: '#bhp', zlecenie: '#zlecenia' };
+  // Wpis z listy powiadomień → ten sam ekran co dotknięte powiadomienie (obsluzAdres): awaria — Pulpit, BHP — lista BHP, alarm huba (A7,
+  // administracja.js) — Ustawienia z częścią do naprawy, reszta — Zadania.
+  const ADRESY_POWIADOMIEN = { awaria: '#pilne', bhp: '#bhp', zlecenie: '#zlecenia', alarm: '#administracja' };
   function otworzPowiadomienia() {
     HalaKonto.oknoPowiadomien(hala, {
       opis: 'Gdy Twoje zadanie jest po terminie — także przy zamkniętym Panelu.', lokalne: false, komunikat,
