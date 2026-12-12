@@ -6,7 +6,7 @@
    API, sprobuj). Pliki ekranow nic wlasnego w tych sprawach nie robia.
    Instrukcja "jak dodac ekran" stoi na samym koncu pliku.                   */
 
-const WERSJA_SKRYPTU = 'flotex-fc0d1eaa4bde';   // stempluje zbuduj.py
+const WERSJA_SKRYPTU = 'flotex-00fe41b143f4';   // stempluje zbuduj.py
 
 /* localStorage tylko przez te trzy funkcje.
 
@@ -102,20 +102,6 @@ function wybranyMotyw() {
   return przypomnijSobie('motyw');
 }
 
-/* '' = „jak w telefonie” (oba klucze znikają). Zwraca false, gdy przeglądarka
-   nie pozwala zapisać — Motyw.ustaw mówi to wtedy człowiekowi. */
-function zapamietajMotyw(wybor) {
-  try {
-    if (wybor) {
-      localStorage.setItem(KLUCZ_MOTYWU_GK, wybor);
-      localStorage.setItem(PRZEDROSTEK_PAMIECI + 'motyw', wybor);
-    } else {
-      localStorage.removeItem(KLUCZ_MOTYWU_GK);
-      localStorage.removeItem(PRZEDROSTEK_PAMIECI + 'motyw');
-    }
-    return true;
-  } catch (e) { return false; }
-}
 przeniesStareKlucze();
 
 const stan = {
@@ -190,13 +176,8 @@ function poLudzku(e) {
   return tekst || 'Nie udało się wykonać operacji. Spróbuj jeszcze raz.';
 }
 
-/* Wybór motywu: jasny, ciemny albo „jak w telefonie”.
-
-   Trzyma się TEGO URZĄDZENIA, a nie konta, i to jest celowe. Ekran logowania
-   rysuje się, zanim serwer zdąży powiedzieć, kto się loguje; telefon w busie
-   bywa wspólny; a kierowca w słońcu na placu i biuro po zmroku chcą czego
-   innego na tym samym koncie. Z tego samego powodu wyloguj() NIE kasuje tego
-   klucza — inaczej każde wylogowanie oślepiałoby następną osobę.
+/* Tryb urządzenia: jasny, ciemny albo „jak w telefonie” („gk.motyw”, ustawia go hala). Tu tylko do odczytu — obowiązuje
+   na ekranie logowania i u osoby bez własnego wyboru; wybór osoby trzyma Personalizacja (na koncie).
 
    Reguła „który motyw” istnieje w programie DWA razy: tutaj i w skrypcie
    w <head> index.html, bo tamten musi wykonać się jeszcze przed arkuszem.
@@ -235,185 +216,23 @@ const Motyw = {
     if (pasek) pasek.setAttribute('content', wym && wym.pasek ? wym.pasek : (motyw === 'ciemny' ? '#191817' : '#4E4E4E'));
     return motyw;
   },
-  /* Mówi wprost, gdy zapis się nie udał. Cicha porażka daje motyw wracający
-     po każdym odświeżeniu i nikt nie wie dlaczego. */
-  ustaw(wybor) {
-    const udalo = zapamietajMotyw((wybor === 'jasny' || wybor === 'ciemny') ? wybor : '');
-    if (!udalo) {
-      komunikat('Nie mogę zapamiętać wyboru w tej przeglądarce — wróci po odświeżeniu', 'blad');
-    }
-    return this.zastosuj();
-  },
 };
 
-/* ------------------------------------------- Personalizacja (decyzja właściciela 10.12.2026 wieczór)
+/* ------------------------------------------- Personalizacja (wygląd konta)
 
-   „W miejscu Konta zrób Personalizację” — przycisk w nagłówku otwiera okno „Personalizacja”: karty „Motywy firmowe”
-   (GK Factory — domyślny, Strefa Płyt, Firma Grześkowiak (SP), Firma Grześkowiak (GK)), pod nimi Jak w systemie / Jasny /
-   Ciemny i wielkość tekstu. Na telefonie i komputerze to samo, każda rola (kierowca też). Motyw zmienia TYLKO barwy — logo
-   w aplikacji zawsze GK Factory (miniatura logo firmy jest tylko na karcie wyboru). LISTY I BARWY NIE STOJĄ TU: wspólny plik
-   rodziny GK gk-motywy.js (window.GKMotywy) i gk-motywy.css — kopie 1:1 z huba (wspolne/klient, pilnuje .github/spojnosc.py).
-   Tu tylko zapis i atrybuty <html>: data-gk-motyw (motyw inny niż GK Factory), data-motyw, data-tekst.
-   Zapis NA KONCIE (GET/POST /api/personalizacja, każdy tylko swój wiersz — te same kody co GK Trasy i hub). Kopia w urządzeniu
-   pod NOWYM kluczem „gk-flota.personalizacja”: z niej rysuje się pierwszy obraz (skrypt w <head> index.html) i z niej
-   pracujemy bez sieci; zmiana bez połączenia czeka (`doWyslania`) i idzie po powrocie sieci albo przy następnym wejściu.
-   WYGLĄD OSOBY A WYGLĄD URZĄDZENIA (koordynator 11.12, jak hala 6d18f247): wybór z konta NIE pisze wspólnego „gk.motyw” —
-   to tryb URZĄDZENIA (tylko do odczytu tutaj; dawniej D33 zapisywaliśmy go i tryb osoby A przechodził na osobę B i na inne
-   aplikacje GK na tym urządzeniu). Wygląd urządzenia (GK Factory, tryb z „gk.motyw”, zwykły tekst) obowiązuje bez zapisu
-   wyglądu, na ekranie logowania, po wylogowaniu i u innej osoby niż ta z kopii (kopia ma `uz` = id osoby). Kopia zostaje
-   w urządzeniu do powrotu tej osoby; spóźniona odpowiedź serwera po wylogowaniu niczego nie przywraca (pobierz/wyslij
-   sprawdzają, czy zalogowana jest nadal ta sama osoba). bezKonta() / zKontem() — jak motyw.js hali. */
-const MOTYWY_GK = window.GKMotywy || {
-  // Bez gk-motywy.js (nie powinno się zdarzyć — jest w paczce i w sw.js): sam dzisiejszy wygląd.
-  MOTYWY: [{ kod: 'gk', nazwa: 'GK Factory', stan: 'aktualny', logo: 'logo-gkf.png', plytka: '#FFFFFF',
-    pasek: { jasny: '#4E4E4E', ciemny: '#191817' } }],
-  TRYBY: [['system', 'Jak w systemie'], ['jasny', 'Jasny'], ['ciemny', 'Ciemny']],
-  TEKSTY: [['zwykly', 'Zwykły']],
-  DOMYSLNY: 'gk',
-  motyw(kod) { return this.MOTYWY.find(m => m.kod === kod) || null; },
-  pasek(kod, ciemny) { const m = this.motyw(kod) || this.MOTYWY[0]; return ciemny ? m.pasek.ciemny : m.pasek.jasny; },
-};
-const Personalizacja = {
-  KLUCZ: 'personalizacja',
-  /* Kopia z urządzenia: { uz, motyw, tryb, tekst, doWyslania }. Zepsuty zapis = brak. */
-  czytaj() {
-    try {
-      const p = JSON.parse(przypomnijSobie(this.KLUCZ) || 'null');
-      return p && typeof p === 'object' && !Array.isArray(p) ? p : null;
-    } catch (e) { return null; }
-  },
-  /* Tryb urządzenia („gk.motyw”: auto → system) — gdy osoba nic nie wybrała. */
-  trybUrzadzenia() {
-    const w = Motyw.odczytaj();
-    return w === 'jasny' || w === 'ciemny' ? w : 'system';
-  },
-  /* Bieżące wartości: nieznany motyw → domyślny (GK Factory). */
-  obecne() {
-    const p = this.czytaj() || {};
-    const jest = (lista, k) => lista.some(x => x[0] === k);
-    return {
-      motyw: MOTYWY_GK.motyw(p.motyw) ? p.motyw : MOTYWY_GK.DOMYSLNY,
-      tryb: jest(MOTYWY_GK.TRYBY, p.tryb) ? p.tryb : this.trybUrzadzenia(),
-      tekst: jest(MOTYWY_GK.TEKSTY, p.tekst) ? p.tekst : 'zwykly',
-    };
-  },
-  /* Czy pokazywać zapisany wygląd osoby. Na starcie tak (pierwszy obraz zalogowanej osoby bez mignięcia); ekran logowania
-     i wylogowanie wyłączają (bezKonta), wejście osoby włącza (zKontem w pobierz). */
-  zKonta: true,
-  bezKonta() { if (this.zKonta) { this.zKonta = false; this.zastosuj(); } },
-  zKontem() { if (!this.zKonta) { this.zKonta = true; this.zastosuj(); } },
-  /* Ustalone personalizacją: { motyw, firmowy, baza, pasek, tekst } albo null (wygląd urządzenia: GK Factory, „gk.motyw”). */
-  wymuszony() {
-    try {
-      if (!this.zKonta) return null;
-      const p = this.czytaj();
-      if (!p) return null;
-      if (stan.uz && p.uz !== stan.uz.id) return null;      // kopia innej osoby — nie jej wygląd
-      const o = this.obecne();
-      const baza = o.tryb === 'jasny' || o.tryb === 'ciemny' ? o.tryb : (Motyw.systemCiemny() ? 'ciemny' : 'jasny');
-      return { motyw: o.motyw, firmowy: o.motyw !== MOTYWY_GK.DOMYSLNY, baza, tekst: o.tekst,
-               pasek: MOTYWY_GK.pasek(o.motyw, baza === 'ciemny') };
-    } catch (e) { return null; }
-  },
-  zastosuj() {
-    const korzen = document.documentElement;
-    const w = this.wymuszony();
-    if (w && w.firmowy) korzen.setAttribute('data-gk-motyw', w.motyw); else korzen.removeAttribute('data-gk-motyw');
-    if (w && w.tekst !== 'zwykly') korzen.setAttribute('data-tekst', w.tekst); else korzen.removeAttribute('data-tekst');
-    return Motyw.zastosuj();
-  },
-  /* Zmiana z okna „Personalizacja”. Zapis od razu w urządzeniu (obraz się zmienia), potem na koncie; bez połączenia — czeka. */
-  ustaw(zmiana, bezZapisuNaKoncie) {
-    const p = Object.assign({}, this.obecne(), this.czytaj() || {}, zmiana || {});
-    if (stan.uz) p.uz = stan.uz.id;
-    if (!bezZapisuNaKoncie && stan.uz) p.doWyslania = true;
-    pamietaj(this.KLUCZ, JSON.stringify(p));
-    // „gk.motyw” (tryb urządzenia) NIE zmienia się — patrz opis wyżej (koordynator 11.12, jak hala).
-    this.zastosuj();
-    if (!bezZapisuNaKoncie && stan.uz) this.wyslij();
-  },
-  /* Na konto idzie komplet — inne urządzenie odtworzy to samo. Zapisy jeden po drugim (kilka szybkich kliknięć nie może dojść
-     do serwera w odwrotnej kolejności i zostawić na koncie wcześniejszego wyboru); każdy wysyła stan z chwili wysłania. */
-  wyslij() {
-    this._kolejka = (this._kolejka || Promise.resolve()).then(() => this._wyslijTeraz());
-    return this._kolejka;
-  },
-  async _wyslijTeraz() {
-    const kto = stan.uz ? stan.uz.id : null;
-    const kopia = this.czytaj();
-    if (kto == null || !kopia || kopia.uz !== kto) return false;      // nikt / inna osoba — nie wysyłamy cudzego wyglądu
-    const o = this.obecne();
-    try {
-      await API.post('/api/personalizacja', { motyw: o.motyw, tryb: o.tryb, tekst: o.tekst });
-      const p = this.czytaj() || {};
-      if (p.uz === kto) { delete p.doWyslania; pamietaj(this.KLUCZ, JSON.stringify(p)); }
-      return true;
-    } catch (e) {
-      // Recenzja 11.12: obietnica „po powrocie połączenia” ma być prawdziwa — zapis ponawia się sam przy zdarzeniu „online”
-      // (i tak czy inaczej przy następnym otwarciu aplikacji, pobierz()). Dymek raz na brak połączenia, nie przy każdym kliknięciu.
-      if (!this._czekaNaSiec) {
-        this._czekaNaSiec = true;
-        komunikat(`Wygląd zapisany w ${slowoUrzadzenia('miejscownik')} — na koncie zapisze się, gdy wróci połączenie `
-          + '(najpóźniej przy następnym otwarciu aplikacji)', '');
-        window.addEventListener('online', () => {
-          this._czekaNaSiec = false;
-          const p = this.czytaj();
-          if (stan.uz && p && p.uz === stan.uz.id && p.doWyslania) this.wyslij();
-        }, { once: true });
-      }
-      return false;
-    }
-  },
-  /* Po zalogowaniu: ustawienia z konta. Zmiana zrobiona bez połączenia (doWyslania tej samej osoby) wygrywa i idzie na konto.
-     Bez połączenia — kopia z urządzenia, ale tylko tej osoby (wspólny telefon w busie); konto bez zapisu — nic nie wymuszamy
-     (GK Factory, tryb z „gk.motyw”), nie wybór poprzedniej osoby. */
-  async pobierz() {
-    if (!stan.uz) { this.bezKonta(); return; }
-    const kto = stan.uz.id;
-    const p = this.czytaj();
-    const moja = p && p.uz === kto;
-    this.zKonta = true;
-    this._odczyt = Date.now();
-    if (moja && p.doWyslania) { this.zastosuj(); await this.wyslij(); return; }
-    this.zastosuj();
-    try {
-      const w = await API.get('/api/personalizacja');
-      // Spóźniona odpowiedź: w międzyczasie wylogowanie albo inna osoba — nic nie zapisujemy i nie rysujemy.
-      if (!stan.uz || stan.uz.id !== kto) return;
-      // Osoba zdążyła zmienić wygląd, zanim przyszła odpowiedź (recenzja 11.12) — jej wybór jest nowszy niż konto: nie cofamy go
-      // (i tak właśnie idzie na konto przez wyslij()).
-      const teraz = this.czytaj();
-      if (teraz && teraz.uz === stan.uz.id && teraz.doWyslania) { this.zastosuj(); return; }
-      const z = (w && w.personalizacja) || {};
-      if (w && w.zapisana) pamietaj(this.KLUCZ, JSON.stringify(Object.assign({ uz: stan.uz.id }, z)));
-      else if (!moja) zapomnijKlucz(this.KLUCZ);
-    } catch (e) {
-      if (!stan.uz || stan.uz.id !== kto) return;
-      if (!moja) zapomnijKlucz(this.KLUCZ);
-    }
-    this.zastosuj();
-  },
-  /* 11.12.2026: jeden wybór wyglądu na koncie we wszystkich aplikacjach GK (przez hub) — zmiana zrobiona w innej aplikacji
-     przychodzi po powrocie do karty, najwyżej raz na 30 s. Rysujemy tylko, gdy coś się zmieniło (bez mignięcia). */
-  ODSWIEZ_CO_MS: 30000,
-  async odswiez() {
-    if (!stan.uz || !this.zKonta || Date.now() - (this._odczyt || 0) < this.ODSWIEZ_CO_MS) return;
-    this._odczyt = Date.now();
-    const kto = stan.uz.id;
-    const p = this.czytaj();
-    if (p && p.uz === kto && p.doWyslania) { await this.wyslij(); return; }
-    let w;
-    try { w = await API.get('/api/personalizacja'); } catch (e) { return; }
-    if (!stan.uz || stan.uz.id !== kto || !w || !w.zapisana) return;
-    const teraz = this.czytaj();
-    if (teraz && teraz.uz === kto && teraz.doWyslania) return;          // osoba zmieniła wygląd w międzyczasie
-    const z = w.personalizacja || {};
-    const stare = teraz && teraz.uz === kto ? [teraz.motyw, teraz.tryb, teraz.tekst] : null;
-    if (JSON.stringify(stare) === JSON.stringify([z.motyw, z.tryb, z.tekst])) return;
-    pamietaj(this.KLUCZ, JSON.stringify(Object.assign({ uz: kto }, z)));
-    this.zastosuj();
-  },
-};
+   Okno „Personalizacja” (przycisk w nagłówku): karty „Motywy firmowe”, Jak w systemie / Jasny / Ciemny, wielkość tekstu — każda
+   rola, telefon i komputer. Logika (kopia w urządzeniu pod „gk-flota.personalizacja”, zapis na koncie GET/POST /api/personalizacja,
+   wspólny telefon, kolejka zapisów) jest we wspólnym gk-personalizacja.js — kopia 1:1 z huba (wspolne/klient), ta sama w GK Trasy
+   i GK Flota; tu tylko podłączenie pamięci, API i osoby. Listy i barwy: gk-motywy.js. */
+const Personalizacja = window.GKPersonalizacja.utworz({
+  pamiec: { czytaj: k => przypomnijSobie(k), zapisz: (k, v) => pamietaj(k, v), usun: k => zapomnijKlucz(k) },
+  api: { get: a => API.get(a), post: (a, d) => API.post(a, d) },
+  osoba: () => (stan.uz ? stan.uz.id : null),
+  motyw: Motyw,
+  komunikat: (t, r) => komunikat(t, r),
+  slowoUrzadzenia: f => slowoUrzadzenia(f),
+});
+const MOTYWY_GK = Personalizacja.MOTYWY_GK;
 
 /* Dymek — jeden wzór wszystkich aplikacji GK (2026-10-16, jak hala.css → .komunikat):
    '' informacja (grafit) · 'ok' zielony · 'uwaga' żółty · 'blad' czerwony. 4 s, błąd 7 s:
@@ -2459,6 +2278,12 @@ async function pokazEkran(nazwa, parametry) {
   }
   if (ekran.tylkoBiuro && !jestBiuro()) return;
   if (ekran.tylkoAdministrator && !jestAdministratorem()) return;
+  // Wyjście z Ustawień przez menu, pasek albo powiadomienie — to samo pytanie o niezapisane zmiany co między częściami.
+  if (stan.uz && stan.ekran === 'administracja' && nazwa !== 'administracja' && typeof moznaOpuscicCzesc === 'function'
+      && document.querySelector('#tresc .ustawienia-ekran')) {
+    zamknijMenu();
+    if (!await moznaOpuscicCzesc()) return;
+  }
   stan.ekran = nazwa;
   stan.parametryEkranu = parametry || {};
   document.getElementById('tytul-ekranu').textContent = ekran.tytul;
@@ -2944,7 +2769,7 @@ function odswiezPasekPolaczenia() {
 /* „Personalizacja” (decyzja właściciela 10.12.2026 wieczór: „Administrację zmień na Ustawienia i przenieś tam Konto, w miejscu
    Konta zrób Personalizację”). Przycisk w nagłówku (paleta, podpis „Personalizacja”) otwiera okno TYLKO z wyglądem: karty
    „Motywy firmowe”, Jak w systemie / Jasny / Ciemny i wielkość tekstu — na telefonie i komputerze to samo, każda rola. NIC
-   o koncie: osoba, rola, Zmień hasło, Wyloguj, zapisy czekające i Kody QR aplikacji są w Ustawienia → Moje konto
+   o koncie: osoba, rola, Zmień hasło, Wyloguj, zapisy czekające i Kody QR aplikacji są w Ustawieniach → Moje konto
    (sekcjaMojegoKonta niżej, administracja.js). Powiadomienia i dźwięki — okno pod dzwonkiem (oknoPowiadomien). */
 function oknoPersonalizacji() {
   okno({
@@ -3015,9 +2840,9 @@ function sekcjaMojegoKonta(el) {
   const przyciskWyloguj = `<button type="button" class="glowny" id="mk-wyloguj">${ikonka('wyloguj')}Wyloguj</button>`;
   el.innerHTML = `<div class="karta moje-konto">
       <p class="konto-kto"><b>${escHtml(stan.uz.imie)}</b><span>${escHtml(etykietaRoli(stan.uz))}</span><span class="konto-program">GK Flota</span></p>
-      <button type="button" class="mk-pozycja" id="mk-dane">${ikonka('dane')}Dane w ${escHtml(slowoUrzadzenia('miejscownik'))}</button>
-      ${jestBiuro() && !jestAdministratorem() ? `<button type="button" class="mk-pozycja" id="mk-role">${ikonka('zamek')}Moje uprawnienia</button>` : ''}
+      <button type="button" class="mk-pozycja" id="mk-dane">${ikonka('dane')}Dane w tym urządzeniu</button>
       ${maKodyQR() ? `<button type="button" class="mk-pozycja" id="mk-kody">${ikonka('kody')}${napisKodowQR()}</button>` : ''}
+      ${jestBiuro() && !jestAdministratorem() ? `<button type="button" class="mk-pozycja" id="mk-role">${ikonka('zamek')}Moje uprawnienia</button>` : ''}
       ${stan.uz.zrodlo === 'trasex'
         ? `<p class="konto-drobne">Twoje konto prowadzi Panel Zarządczy SP — tam zmieniasz hasło.
              Nowe zadziała tutaj samo po kilku minutach.</p>

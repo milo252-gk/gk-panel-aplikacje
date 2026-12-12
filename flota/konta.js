@@ -30,7 +30,7 @@ function oknoKontaZPanelu(u) {
       <div class="wstega info">Konto prowadzi <b>Panel Zarządczy GK</b> — imię i nazwisko,
         rolę, telefon i wyłączenie zmieniasz w Panelu → <b>Ustawienia → Pracownicy</b>${jestAdministratorem()
           ? '' : ' (albo prosisz o to administratora)'}. Hasło osoba
-        zmienia sama w Ustawienia → Moje konto. Auto przypisujesz tutaj: Flota → karta auta →
+        zmienia sama w Ustawieniach → Moje konto. Auto przypisujesz tutaj: Flota → karta auta →
         <b>Kierowca</b>.${stan.zespolGk ? `<br>Ta osoba ma też role spoza GK Floty
         (albo jest administratorem), więc jej konta nie zmienisz tutaj.` : ''}</div>
       <div class="dwie-kolumny">

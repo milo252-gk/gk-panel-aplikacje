@@ -6,9 +6,9 @@
      Moje konto — Moje konto (każdy; kierowca ma w Ustawieniach tylko to)
      Ludzie     — Pracownicy (administrator; dawne „Konta”) albo Konta kierowców (biuro, R13), Zaproś kierowcę (biuro
                   i administrator; dawniej osobna pozycja menu), Role i uprawnienia (administrator) — okno
-     Firma      — Firma, Przeglądy i terminy (administrator)
+     Zakład     — Firma, Przeglądy i terminy (administrator)
      Serwer     — Dostęp z telefonów, Kopie i dane, Połączenia GK, Poczta (administrator)
-   Kto co widzi — DOKŁADNIE jak dotąd (serwer i tak egzekwuje te same progi): Pracownicy, Firma i Serwer — administrator;
+   Kto co widzi — DOKŁADNIE jak dotąd (serwer i tak egzekwuje te same progi): Pracownicy, Zakład i Serwer — administrator;
    Konta kierowców — biuro bez administratora; Zaproś kierowcę — biuro i administrator; kierowca — tylko swoje konto.
    „Moje uprawnienia” biura (bez administratora) — pozycja karty Moje konto, jak w GK Trasy (recenzja końcowa 11.12, D3); stare
    wejścia do części „role” (czesc / zakladka) prowadzą biuro do Moje konto.
@@ -18,8 +18,8 @@
    (EKRANY.ustawienia z param.czesc); „Moje konto” — app.js → sekcjaMojegoKonta. Czyszczenie (POST /api/czyszczenie) mieszka
    w tym pliku, ale otwiera je przycisk na ekranie Usterki (przyciskCzyszczenia/podepnijCzyszczenie niżej). */
 
-const GRUPY_USTAWIEN = ['Moje konto', 'Ludzie', 'Firma', 'Serwer'];
-const GRUPA_Z_KODU = { konto: 'Moje konto', ludzie: 'Ludzie', firma: 'Firma', serwer: 'Serwer' };
+const GRUPY_USTAWIEN = ['Moje konto', 'Ludzie', 'Zakład', 'Serwer'];
+const GRUPA_Z_KODU = { konto: 'Moje konto', ludzie: 'Ludzie', firma: 'Zakład', serwer: 'Serwer' };
 
 /* Części dostępne zalogowanej osobie, w kolejności grup. */
 function czesciUstawien() {
@@ -30,8 +30,8 @@ function czesciUstawien() {
     { id: 'kierowcy', grupa: 'Ludzie', napis: 'Konta kierowców', ikona: 'konta', jest: biuro && !admin },
     { id: 'zaproszenie', grupa: 'Ludzie', napis: 'Zaproś kierowcę', ikona: 'zaproszenie', jest: biuro },
     { id: 'role', grupa: 'Ludzie', napis: 'Role i uprawnienia', ikona: 'zamek', jest: admin, drzwi: true },
-    { id: 'firma', grupa: 'Firma', napis: 'Firma', ikona: 'firma', jest: admin },
-    { id: 'przeglady', grupa: 'Firma', napis: 'Przeglądy i terminy', ikona: 'kalendarz', jest: admin },
+    { id: 'firma', grupa: 'Zakład', napis: 'Firma', ikona: 'firma', jest: admin },
+    { id: 'przeglady', grupa: 'Zakład', napis: 'Przeglądy i terminy', ikona: 'kalendarz', jest: admin },
     { id: 'dostep', grupa: 'Serwer', napis: 'Dostęp z telefonów', ikona: 'telefon', jest: admin },
     { id: 'kopie', grupa: 'Serwer', napis: 'Kopie i dane', ikona: 'dane', jest: admin },
     { id: 'polaczenia', grupa: 'Serwer', napis: 'Połączenia GK', ikona: 'odswiez', jest: admin },

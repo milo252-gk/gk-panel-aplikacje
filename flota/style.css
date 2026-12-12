@@ -17,7 +17,7 @@
 
 :root{
   color-scheme:light;
-  --wersja-arkusza:'flotex-fc0d1eaa4bde';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
+  --wersja-arkusza:'flotex-00fe41b143f4';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
 
   /* ---- A) BARWY MARKI -------------------------------------------------
      Wzięte wprost z firmowych znaków — próbkowane z plików logo, nie dobrane
@@ -76,6 +76,8 @@
   --granat-tekst:var(--grafit);
   --granat-jasny:var(--grafit-jasny);
   --akcent:var(--pomarancz-ciemny);
+  --menu-akcent:var(--pomarancz);   /* akcent NA --marka-tlo (kreska wybranej pozycji menu) — motyw firmowy daje własną barwę, gdy
+                                       jego --akcent zlewa się z menu (Strefa Płyt jasna: ten sam #BB212D); jak hala.css, ocena 11.12 */
   --akcent-tekst:#9A5B0E;     /* ATRAMENT akcentu (jak GK Trasy i hala.css): linki i przyciski tekstowe — sam --akcent ma 3,3:1 */
 
   /* ---- B) STANY ------------------------------------------------------- */
@@ -398,7 +400,7 @@ button.ikona-btn{border:0; background:none; font-size:18px; padding:0 8px; line-
 }
 /* A3 (decyzja 8.12): pozycje menu 14 px / 600, odstęp 12 × 16 — skala R-3 (STYL-GK §1a), jak menu hali. */
 .menu button:hover{background:var(--menu-hover)}
-.menu button.wybrany{background:var(--menu-wybrany); box-shadow:inset 3px 0 0 var(--akcent)}
+.menu button.wybrany{background:var(--menu-wybrany); box-shadow:inset 3px 0 0 var(--menu-akcent)}
 .menu .ikona-menu{flex:none; width:22px; text-align:center}
 /* „Wyloguj” na dole to zwykły wiersz menu — kolor menu i ikona, oddzielony
    kreską — a nie goły pomarańczowy napis (STYL-GK §3, runda 2). */
@@ -1371,7 +1373,7 @@ details.dla-serwisu>div{padding:4px 0 0 12px; border-left:2px solid var(--ramka)
 }
 
 /* ==================================== USTAWIENIA + PERSONALIZACJA (10.12.2026 wieczór) ===
-   Decyzje właściciela: „Administracja” → „Ustawienia” w grupach (Moje konto · Ludzie · Firma · Serwer; administracja.js),
+   Decyzje właściciela: „Administracja” → „Ustawienia” w grupach (Moje konto · Ludzie · Zakład · Serwer; administracja.js),
    w nagłówku w miejscu „Konto” — „Personalizacja” (okno z motywami firmowymi, trybem i wielkością tekstu; barwy motywów
    i karty wyboru w gk-motywy.css — kopia 1:1 z huba). Komputer: chipy części w grupach z małym nagłówkiem (jak Panel
    Zarządczy GK). Telefon (≤ 820 px, wzór K-P11 Panelu GK): lista dużych przycisków pod nagłówkami grup, po wyborze część
@@ -1447,18 +1449,9 @@ details.dla-serwisu>div{padding:4px 0 0 12px; border-left:2px solid var(--ramka)
   /* Długi tytuł na 320 px: 13 px (skala R-3), do trzech krótkich wierszy — nadal w wysokości nagłówka. */
   .tytul.dlugi{font-size:13px; line-height:1.1; -webkit-line-clamp:3}
 }
-/* Okno Personalizacja na telefonie: karty motywów jedna pod drugą (jak GK Trasy). Selektor z .okno — gk-motywy.css ładuje się
-   PO style.css i sama klasa przegrywała (na telefonie zostawały dwie kolumny z uciętymi nazwami). */
-@media (max-width:480px){ .okno .gk-motywy-karty{grid-template-columns:minmax(0,1fr)} .okno .gk-motywy-karty .gk-motyw-karta{min-height:56px} }
-
-/* Wielkość tekstu na telefonie (recenzja 11.12, R3 — ten sam efekt co w hali): gk-motywy.css skaluje body przez zoom, a wtedy
-   wysokości liczone od ekranu (vh/dvh) też rosną — przy „Większy” okno od dołu wychodziło nad ekran (tytuł poza ekranem na
-   320–375 px). --gk-zoom = ten sam współczynnik; okna, lista szukania i powiadomień dzielą przez niego swoje vh/dvh (wyżej).
-   „Mniejszy” tylko na komputerze (≥ 821 px): na telefonie zoom .9 zszedłby poniżej standardu (pismo 12 → 10,8 px, dotyk 52 → 47 px,
-   pola 16 → 14,4 px — iPhone powiększa wtedy stronę przy wpisywaniu); tam przycisk znika, a zapisany na komputerze wybór nie
-   zmniejsza. Gdy hub dopisze --gk-zoom w gk-motywy.css (kopia 1:1), te reguły zostają zgodne (te same wartości). Wysokości tu,
-   a nie w miejscu pierwotnych reguł: bloki wspólne z GK Trasy (okno konta, powiadomienia) muszą zostać bajt w bajt (t_web). */
-:root[data-tekst="wiekszy"]{--gk-zoom:1.125}
+/* Wielkość tekstu: gk-motywy.css skaluje body przez zoom i ustawia --gk-zoom; wysokości liczone od ekranu (vh/dvh) dzielimy przez
+   niego, inaczej przy „Większy” okno wychodzi nad ekran. Tu, a nie w pierwotnych regułach: bloki wspólne z GK Trasy (okno konta,
+   powiadomienia) zostają bajt w bajt (t_web). „Mniejszy” tylko na komputerze — na telefonie bez przycisku. */
 /* „Zmień hasło” w Ustawienia → Moje konto (poza oknem): te same odstępy pól co w dawnym oknie konta (recenzja 11.12). */
 .moje-konto fieldset{padding:8px 12px 12px; border-radius:8px}
 .moje-konto legend{padding:0 4px; color:var(--tekst-slaby)}
@@ -1470,9 +1463,7 @@ details.dla-serwisu>div{padding:4px 0 0 12px; border-left:2px solid var(--ramka)
 .okno-tlo.okno-konta .okno{max-height:calc((100dvh - 38px) / var(--gk-zoom, 1))}
 #okno .lista-powiadomien{max-height:calc(46vh / var(--gk-zoom, 1))}
 .gora .szukaj-wyniki{max-height:calc(70vh / var(--gk-zoom, 1))}
-@media (min-width:821px){ :root[data-tekst="mniejszy"]{--gk-zoom:.9} }
 @media (max-width:820px){
-  html:root[data-tekst="mniejszy"] body{zoom:1}
   .wybor-wygladu [data-personalizacja="tekst"][data-wartosc="mniejszy"]{display:none}
 }
 /* ==================================== koniec USTAWIENIA + PERSONALIZACJA === */

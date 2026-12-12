@@ -280,7 +280,7 @@ function sekcjaTunelu(u) {
       ${u.tunel_blokada_pinu ? `<div class="wstega blad">
         <b>Tunel nie ruszy, dopóki konta biura i administratora nie mają haseł
         min. 8 znaków (i nikt nie ma fabrycznego hasła „1234").</b><br>
-        Za tym adresem stoi cała kartoteka floty, a boty znajdują świeży tunel w kilkanaście minut. Popraw w Ustawienia → Pracownicy:
+        Za tym adresem stoi cała kartoteka floty, a boty znajdują świeży tunel w kilkanaście minut. Popraw w Ustawieniach → Pracownicy:
         <ul>${(u.tunel_blokada_konta || []).map(k => `<li>${escHtml(k)}</li>`).join('')}</ul>
         </div>` : ''}
 
@@ -429,7 +429,7 @@ function sekcjaKontGk(u) {
           <input id="u-hub-adres" maxlength="200" autocapitalize="none" spellcheck="false"
                  value="${escHtml(u.hub_adres || '')}"
                  placeholder="np. https://panel.twojafirma.pl"></label>
-        <label class="pole">Klucz z Panelu (Ustawienia → Połączenia GK)
+        <label class="pole">Klucz z Panelu (Panel → Ustawienia → Serwer → Połączenia GK)
           <input id="u-hub-klucz" type="password" autocomplete="off" spellcheck="false"
                  placeholder="${u.hub_klucz_ustawiony
                    ? 'klucz jest zapisany — zostaw puste, żeby go nie zmieniać'

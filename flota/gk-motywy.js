@@ -1,11 +1,12 @@
-/* GK — motywy wyglądu: JEDNO źródło dla Panelu Zarządczego GK (hub) i Panelu SP (GK Trasy) — decyzje właściciela 2026-12-10.
+/* GK — motywy wyglądu: JEDNO źródło dla aplikacji hali (hub), GK Trasy i GK Flota — decyzje właściciela 2026-12-10.
 
    Plik żyje w hubie (wspolne/klient/gk-motywy.js) razem z barwami (wspolne/klient/gk-motywy.css) i miniaturami logo
-   (wspolne/klient/logo-strefa.svg, logo-grzeskowiak-sp.svg, logo-grzeskowiak-gk.svg; GK Factory — logo-gkf.png); GK Trasy ma kopie
-   1:1 w web/ (pilnuje .github/spojnosc.py). Personalizacja jest tylko na komputerze i zapisuje się NA KONCIE — hub
-   (GET/PUT /api/v1/konto/wyglad: {motyw, tryb, tekst}) przyjmuje wyłącznie kody z tej listy (WYGLAD_* w hala.py; test pilnuje).
+   (wspolne/klient/logo-strefa.svg, logo-grzeskowiak-sp.svg, logo-grzeskowiak-gk.svg; GK Factory — logo-gkf.png); GK Trasy i GK Flota
+   mają kopie 1:1 w web/ (pilnuje .github/spojnosc.py). Personalizacja jest na każdym urządzeniu i zapisuje się NA KONCIE — hub
+   (/api/v1/konto/wyglad w hali, /api/v1/gk/wyglad dla GK Trasy i GK Floty: {motyw, tryb, tekst}) przyjmuje wyłącznie kody z tej listy
+   (WYGLAD_* w hala.py; test pilnuje).
 
-   Okno konta → Wygląd: karty „Motywy firmowe” (miniatura logo, nazwa, plakietka „aktualny” / „historyczny”), pod nimi przełącznik
+   Okno „Personalizacja”: karty „Motywy firmowe” (miniatura logo, nazwa, plakietka „aktualny” / „historyczny”), pod nimi przełącznik
    Jak w systemie (domyślnie) / Jasny / Ciemny i Wielkość tekstu. Motyw zmienia TYLKO barwy (tło, powierzchnie, tekst, akcent — z kolorów logo firmy); logo
    w aplikacji zostaje GK Factory, miniatura logo jest wyłącznie na karcie wyboru. Domyślnie (osoba nic nie wybrała) — GK Factory,
    Jak w systemie (albo wspólny wybór gk.motyw z tego komputera), czyli dzisiejszy wygląd. Kody API: motyw gk | sp | grzeskowiak_sp |
@@ -16,9 +17,9 @@
         obok tego), barwa płytki pod miniaturą, barwy paska przeglądarki dla trybu jasnego i ciemnego (= --marka-tlo z gk-motywy.css);
      2) dwa bloki barw w gk-motywy.css: :root[data-gk-motyw="<kod>"] (jasny) i :root[data-gk-motyw="<kod>"][data-motyw="ciemny"]
         — w nich też akcent motywu; kontrast ≥ 4,5:1 liczy test sam (8 kombinacji i każda nowa);
-     3) kod w WYGLAD_MOTYWY w hubie (hala.py) i w GK Trasy (trasex.py);
-   potem skopiuj gk-motywy.js, gk-motywy.css i miniaturę logo do GK Trasy (web/) i dopisz miniaturę do list service workerów
-   (panel/web/sw.js, sw.js GK Trasy).
+     3) kod w WYGLAD_MOTYWY w hubie (hala.py) i w PERSONALIZACJA_WARTOSCI w GK Trasy (trasex.py) i GK Flocie (flotex.py);
+   potem skopiuj gk-motywy.js, gk-motywy.css i miniaturę logo do GK Trasy i GK Floty (web/) i dopisz miniaturę do list service workerów
+   (panel/web/sw.js i sw.js aplikacji hali, sw.js GK Trasy i GK Floty).
 
    Same dane i drobne funkcje (bez DOM) — ładowany w <head> przed motyw.js; działa też w Node (testy). */
 
