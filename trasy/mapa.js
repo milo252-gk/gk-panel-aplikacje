@@ -119,6 +119,13 @@ const Mapa = (() => {
     // i wystarczyła jedna zapomniana, żeby mapa przykryła okno modalne.
     element.classList.add('mapa');
     usunOsierocone();
+    // Ten sam kontener drugi raz (dwa nakładające się rysowania ekranu, 11.12): starą mapę z niego zdejmujemy, zamiast
+    // wywrócić ekran błędem Leafletu „Map container is already initialized”.
+    for (let i = WSZYSTKIE.length - 1; i >= 0; i--) {
+      if (WSZYSTKIE[i].getContainer() !== element) continue;
+      try { WSZYSTKIE[i].remove(); } catch (e) { /* i tak jej nie będzie */ }
+      WSZYSTKIE.splice(i, 1);
+    }
     const mapa = L.map(element, Object.assign({
       zoomControl: true, attributionControl: true, tap: true,
     }, opcje || {})).setView(SRODEK_PL, 6);

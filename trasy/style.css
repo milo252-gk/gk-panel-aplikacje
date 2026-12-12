@@ -13,7 +13,7 @@
 
 :root{
   color-scheme:light;
-  --wersja-arkusza:'trasex-2a388a1bf816';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
+  --wersja-arkusza:'trasex-f2bb4c471509';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
 
   /* ---- A) BARWY MARKI -------------------------------------------------
      Wzięte wprost z firmowych znaków — próbkowane z plików logo, nie dobrane
@@ -78,6 +78,8 @@
   --granat-tekst:var(--grafit);
   --granat-jasny:var(--grafit-jasny);
   --akcent:var(--pomarancz-ciemny);
+  --menu-akcent:var(--pomarancz);   /* akcent NA --marka-tlo (kreska wybranej pozycji menu) — motyw firmowy daje własną barwę, gdy
+                                       jego --akcent zlewa się z menu (Strefa Płyt jasna: ten sam #BB212D); jak hala.css, ocena 11.12 */
   --akcent-tekst:#9A5B0E;     /* ATRAMENT akcentu: linki i przyciski tekstowe — 5,5:1 na karcie, 5,0:1 na tle strony (sam --akcent ma 3,3:1) */
 
   /* ---- B) STANY ------------------------------------------------------- */
@@ -398,7 +400,7 @@ button.ikona-btn{border:0; background:none; font-size:20px; padding:0 8px; line-
 }
 /* A3 (decyzja 8.12): pozycje menu 14 px / 600, odstęp 12 × 16 — skala R-3 (STYL-GK §1a), jak menu hali. */
 .menu button:hover{background:var(--menu-hover)}
-.menu button.wybrany{background:var(--menu-wybrany); box-shadow:inset 3px 0 0 var(--akcent)}
+.menu button.wybrany{background:var(--menu-wybrany); box-shadow:inset 3px 0 0 var(--menu-akcent)}
 .menu .ikona-menu{flex:none; width:22px; text-align:center}
 /* „Wyloguj” na dole to zwykły wiersz menu — kolor menu i ikona, oddzielony
    kreską — a nie goły pomarańczowy napis (STYL-GK §3, runda 2). */
@@ -875,6 +877,12 @@ body.okno-otwarte .mapa{visibility:hidden}
 .komunikat.ok{background:var(--zielony); color:var(--na-barwie)}
 .komunikat.uwaga{background:var(--zolty); color:var(--na-barwie)}
 @keyframes wjazd{from{opacity:0; transform:translateY(10px)}}
+/* Pasek „Zatwierdzono. Cofnij” (11.12) — jak .hala-cofnij-karta w Panelu GK: „Cofnij” spokojnym napisem z pomarańczowym
+   podkreśleniem, pole dotyku 44 px; kliknięcie w tekst nie zamyka paska (zniknie sam po 5 s). */
+.komunikat.cofnij-pasek{display:flex; align-items:center; gap:12px; padding:8px 8px 8px 16px; cursor:default}
+.cofnij-pasek button{min-height:44px; padding:0 8px; border:0; border-radius:var(--promien-6); background:transparent; color:var(--toast-tekst);
+  font:inherit; font-weight:700; cursor:pointer; text-decoration:underline; text-decoration-color:var(--pomarancz);
+  text-decoration-thickness:2px; text-underline-offset:4px}
 
 .zajetosc{position:fixed; inset:0; z-index:1130; background:var(--zaslona-czekanie);
           display:flex; align-items:center; justify-content:center}
@@ -1858,4 +1866,10 @@ details.dla-serwisu>div{padding:4px 0 0 12px; border-left:2px solid var(--ramka)
 .okres-i-pobierz .okres-opis{margin:0}
 /* Okno konta przy „Większy” (--gk-zoom): tu, nie we wspólnym z GK Flota bloku „Moje konto” (ten musi zostać 1:1 z Flotą). */
 .okno-konta .okno{max-height:calc((100dvh - 38px) / var(--gk-zoom, 1))}
+/* B4 (audyt 11.12.2026): „Ukryj” / „Pokaż” przy sekcjach Pulpitu jak w Panelu Zarządczym GK (biuro.js: zastosujUkryciaPulpitu).
+   Ukryta sekcja zostawia nagłówek, treść znika; „Ostatnio zatwierdzone” to zwijana sekcja — przycisk ją otwiera i zamyka. */
+.przelacz-sekcje{float:right; margin-left:8px; font-size:14px; font-weight:600; letter-spacing:0; text-transform:none}
+summary .przelacz-sekcje{float:none; margin-left:auto}
+.sekcja-zwinieta > :not(h2):not(.gdzie-auta-gora){display:none !important}
+.sekcja-zwinieta .gdzie-auta-gora > :not(h2){display:none !important}
 /* ==================================== koniec STATYSTYKI + USTAWIENIA W GRUPACH === */

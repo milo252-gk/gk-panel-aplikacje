@@ -1,11 +1,11 @@
 /* GK Trasy — ekran „Statystyki” (noc 10/11.12.2026, decyzja właściciela 1: dawne Wskaźniki + Raporty biura w jednym miejscu,
    ten sam układ co Statystyki w Panelu Zarządczym GK: części-chipy u góry, w każdej liczby, tabele i „Pobierz” z napisem).
    Części i kto je widzi (uprawnienia jak dotąd — serwer egzekwuje te same 403):
-   - Dostawy — biuro i administrator (dawne Wskaźniki; podział na kierowców tylko administrator) + „Pobierz dostawy”;
+   - Dostawy — biuro i administrator (dawne Wskaźniki; podział na kierowców tylko administrator) + „Pobierz dostawy” (tylko administrator, 11.12);
    - Godziny i kilometry — Szef Sprzedaży i Menedżer (dawny Raport pracy: kafelki, tabela dni, „Do sprawdzenia”, Pobierz: raport
      pracy, raporty kierowców, dostawy);
    - Terminowość planowania — Szef Sprzedaży i Menedżer (planowanie.js, „Pobierz CSV”);
-   - Do sprawdzenia — biuro (braki w danych + „Pobierz dostawy”).
+   - Do sprawdzenia — biuro (braki w danych; plików biuro nie pobiera od 11.12).
    Każda część ma swój okres, jak dotąd (Dostawy: Dziś…Zakres zapamiętany do końca dnia; raport pracy: od–do; planowanie: miesiące).
    Stare adresy #wskazniki, #raporty (biuro), #planowanie → tutaj (app.js → STARE_EKRANY). Nowy jest tylko kod ekranu i parametr
    „czesc” — bez nowych kluczy pamięci (wybrana część pamiętana do odświeżenia strony). */
@@ -14,6 +14,10 @@ const CZESCI_STATYSTYK = [
   { id: 'praca', napis: 'Godziny i kilometry', ikona: 'zegar', admin: true },
   { id: 'planowanie', napis: 'Terminowość planowania', ikona: 'kalendarz', admin: true },
   { id: 'sprawdzenie', napis: 'Do sprawdzenia', ikona: 'ostrzezenie', biuro: true },
+  // Poprawki 11.12 (decyzje właściciela 4 i 5): klienci bez dostaw (biuro i administrator) i wszystkie pliki w jednym miejscu —
+  // pliki tylko Szef Sprzedaży i Menedżer (decyzja 11.12: biuro nie pobiera, serwer 403).
+  { id: 'klienci', napis: 'Klienci', ikona: 'firma' },
+  { id: 'pliki', napis: 'Pliki', ikona: 'pobierz', admin: true },
 ];
 function czesciStatystyk() {
   return CZESCI_STATYSTYK.filter(c => (jestAdministratorem() ? !c.biuro : !c.admin));
@@ -44,6 +48,8 @@ EKRANY.statystyki = {
     if (czesc === 'praca') return rysujPraceKierowcow(tresc, p);
     if (czesc === 'planowanie') return rysujTerminowoscPlanowania(tresc);
     if (czesc === 'sprawdzenie') return rysujDoSprawdzenia(tresc, p);
+    if (czesc === 'klienci') return rysujKlientowBezDostaw(tresc, p);
+    if (czesc === 'pliki') return rysujPlikiStatystyk(tresc, p);
     return rysujDostawy(tresc, p);
   },
 };
@@ -95,7 +101,7 @@ async function rysujDostawy(pole, param) {
     try {
       d = await API.get(`/api/wskazniki?od=${z.od}&do=${z.do}`);
     } catch (e) {
-      tresc.innerHTML = `<div class="karta"><h2>Nie udało się policzyć wskaźników</h2><p class="slaby">${escHtml(poLudzku(e))}</p>
+      tresc.innerHTML = `<div class="karta"><h2>Nie udało się policzyć statystyk</h2><p class="slaby">${escHtml(poLudzku(e))}</p>
         <button class="glowny" id="w-ponow">Spróbuj ponownie</button></div>`;
       tresc.querySelector('#w-ponow').onclick = narysuj;
       return;
@@ -107,7 +113,7 @@ async function rysujDostawy(pole, param) {
         <p class="slaby okres-opis">Zakres: ${escHtml(z.opis)} (${z.dni} ${z.dni === 1 ? 'dzień' : 'dni'})</p>
         ${menuPobierz(['dostawy'], { napis: 'Pobierz dostawy', klasa: 'do-prawej' })}
       </div>
-      <div class="kafelki-liczb gk-kafelki wskazniki-kafelki" aria-label="Wskaźniki dostaw">
+      <div class="kafelki-liczb gk-kafelki wskazniki-kafelki" aria-label="Statystyki dostaw">
         ${kafel('trasy', d.trasy, d.trasy ? '' : 'zero')}
         ${kafel('punkty', d.punkty, d.punkty ? '' : 'zero')}
         ${kafel('dostarczone', d.dostarczone, d.dostarczone ? 'dobrze' : 'zero')}
@@ -133,12 +139,20 @@ async function rysujDostawy(pole, param) {
       </div>
       ${d.podzial_na_kierowcow === false ? '' : `<section class="karta">${naglowek('kierowcy')}
         ${d.kierowcy.length ? `<div class="tabela-przewijana"><table class="tabela-wsk">
-          <thead><tr><th>Kierowca</th><th>Tras</th><th>Punktów</th><th>Dostarczone</th><th>Nieudane</th><th>Za pierwszym razem</th></tr></thead>
-          <tbody>${d.kierowcy.map(k => `<tr><td>${escHtml(k.imie)}</td><td>${k.trasy}</td><td>${k.punkty}</td><td>${k.dostarczone}</td>
+          <thead><tr><th>Kierowca</th><th>Tras</th><th>Punktów</th><th>Dostarczone</th><th>Nieudane</th><th>Za pierwszym razem</th>
+            <th title="${escHtml(MiaryTras.title('w_terminie'))}">W terminie</th></tr></thead>
+          <tbody>${d.kierowcy.map(k => `<tr><td>${k.id ? `<a href="#" data-osoba="${k.id}">${escHtml(k.imie)}</a>` : escHtml(k.imie)}</td>
+            <td>${k.trasy}</td><td>${k.punkty}</td><td>${k.dostarczone}</td>
             <td class="${k.nieudane ? 'zle' : ''}">${k.nieudane}</td>
-            <td class="${k.proc_za_pierwszym === null ? '' : k.proc_za_pierwszym >= 80 ? 'dobrze' : 'zle'}">${proc(k.proc_za_pierwszym)}</td></tr>`).join('')}</tbody>
-        </table></div>` : '<p class="pusto">Brak punktów w tym zakresie</p>'}
+            <td class="${k.proc_za_pierwszym === null ? '' : k.proc_za_pierwszym >= 80 ? 'dobrze' : 'zle'}">${proc(k.proc_za_pierwszym)}</td>
+            <td class="${k.proc_w_terminie === null ? '' : k.proc_w_terminie >= 80 ? 'dobrze' : 'zle'}">${k.w_terminie} z ${k.zamkniete} · ${proc(k.proc_w_terminie)}</td></tr>`).join('')}</tbody>
+        </table></div><p class="male slaby">Kliknij kierowcę, żeby zobaczyć jego dostawy.</p>` : '<p class="pusto">Brak punktów w tym zakresie</p>'}
+        <div id="w-osoba"></div>
       </section>`}`;
+    tresc.querySelectorAll('[data-osoba]').forEach(a => a.onclick = ev => {
+      ev.preventDefault();
+      rysujWynikiOsoby(tresc.querySelector('#w-osoba'), Number(a.dataset.osoba), z.od, z.do);
+    });
     tresc.querySelectorAll('[data-eksport]').forEach(b => b.onclick = () => pobierzCsv('dostawy', z.od, z.do));
     if (typeof GKPliki !== 'undefined') GKPliki.podepnij(tresc, w => pobierzZestawienie(w.co, w.format, z.od, z.do));
   }
@@ -167,4 +181,124 @@ async function rysujDostawy(pole, param) {
     narysuj();
   });
   await narysuj();
+}
+
+
+/* Wyniki osobiste kierowcy (poprawki 11.12, decyzja 3): dostawy w terminie / zamknięte, nieudane i lista jego dostaw z okresu.
+   Serwer: GET /api/wskazniki/osoba — tylko Szef Sprzedaży i Menedżer (jak „Wg kierowcy”). Kierowca w swojej aplikacji tego nie widzi. */
+async function rysujWynikiOsoby(pole, kierowca, od, doDnia) {
+  if (!pole) return;
+  pole.innerHTML = '<div class="pusto">Liczę…</div>';
+  let o;
+  try {
+    o = await API.get(`/api/wskazniki/osoba?od=${od}&do=${doDnia}&kierowca=${kierowca}`);
+  } catch (e) {
+    pole.innerHTML = `<p class="slaby">${escHtml(poLudzku(e))}</p>`;
+    return;
+  }
+  const proc = p => (p === null || p === undefined ? '—' : `${String(p).replace('.', ',')} %`);
+  const WYNIK = { dostarczone: 'Dostarczone', nieudane: 'Nieudane', otwarte: 'Otwarte' };
+  pole.innerHTML = `<h3 class="wyniki-osoby">${escHtml(o.imie)}: ${o.w_terminie} z ${o.zamkniete} w terminie (${proc(o.proc_w_terminie)}),
+      nieudane ${o.nieudane}, za pierwszym razem ${proc(o.proc_za_pierwszym)}</h3>
+    ${o.proby.length ? `<div class="tabela-przewijana"><table class="tabela-wsk">
+      <thead><tr><th>Dzień</th><th>Klient</th><th>Wynik</th><th>Okno godzin</th><th>Godzina</th><th>W terminie</th></tr></thead>
+      <tbody>${o.proby.map(x => `<tr><td>${escHtml(polskaData(x.data))}</td><td>${escHtml(x.klient)}</td>
+        <td class="${x.wynik === 'nieudane' ? 'zle' : ''}">${WYNIK[x.wynik] || ''}${x.powod ? ' — ' + escHtml(x.powod) : ''}${x.przeniesiona ? ' <span class="slaby">(przeniesiona)</span>' : ''}</td>
+        <td>${escHtml(x.okno || '—')}</td><td>${escHtml(x.godzina || '')}</td>
+        <td class="${x.w_terminie === false ? 'zle' : x.w_terminie ? 'dobrze' : ''}">${x.w_terminie === null ? '' : x.w_terminie ? 'tak' : 'nie'}</td></tr>`).join('')}</tbody>
+    </table></div>` : '<p class="pusto">Brak dostaw w tym okresie</p>'}`;
+}
+
+/* „Klienci” (poprawki 11.12, decyzja 5): aktywni klienci bez dostawy od 30 / 60 / 90 dni — ostatnia dostawa, dostawy i nieudane
+   w ostatnich 30 dniach, następna zaplanowana. Serwer: GET /api/wskazniki/klienci (biuro i administrator), plik „klienci-bez-dostaw”. */
+async function rysujKlientowBezDostaw(pole, param) {
+  const dni = [30, 60, 90].includes(Number(param && param.dni)) ? Number(param.dni) : 30;
+  pole.innerHTML = `<div class="okres-i-pobierz">
+      <div class="chipy" role="group" aria-label="Bez dostawy od">
+        ${[30, 60, 90].map(n => `<button type="button" class="chip${n === dni ? ' wybrany' : ''}" aria-pressed="${n === dni}" data-dni="${n}">Bez dostawy od ${n} dni</button>`).join('')}
+      </div>
+      ${menuPobierz([{ co: 'klienci-bez-dostaw', nazwa: '', formaty: ['xlsx', 'pdf', 'csv'], atrybuty: { csv: 'data-eksport="klienci-bez-dostaw"' } }],
+        { napis: 'Pobierz', klasa: 'do-prawej' })}
+    </div><div id="kb-tresc"><div class="pusto">Liczę…</div></div>`;
+  pole.querySelectorAll('[data-dni]').forEach(b => b.onclick = () => pokazEkran('statystyki', { czesc: 'klienci', dni: b.dataset.dni }));
+  pole.querySelectorAll('[data-eksport]').forEach(b => b.onclick = () => pobierzCsv('klienci-bez-dostaw', '', '', '', `&dni=${dni}`));
+  if (typeof GKPliki !== 'undefined') GKPliki.podepnij(pole, w => pobierzZestawienie(w.co, w.format, '', '', `&dni=${dni}`));
+  let d;
+  try {
+    d = await API.get(`/api/wskazniki/klienci?dni=${dni}`);
+  } catch (e) {
+    pole.querySelector('#kb-tresc').innerHTML = `<p class="slaby">${escHtml(poLudzku(e))}</p>`;
+    return;
+  }
+  pole.querySelector('#kb-tresc').innerHTML = `<section class="karta">
+      <h3>Klienci bez dostawy od ${dni} dni <span class="slaby male">(${d.klienci.length})</span></h3>
+      ${d.klienci.length ? `<div class="tabela-przewijana"><table class="tabela-wsk">
+        <thead><tr><th>Klient</th><th>Miasto</th><th>Ostatnia dostawa</th><th>Dostawy w 30 dni</th><th>Nieudane w 30 dni</th><th>Następna zaplanowana</th></tr></thead>
+        <tbody>${d.klienci.map(k => `<tr><td>${escHtml(k.nazwa)}</td><td>${escHtml(k.miasto)}</td>
+          <td>${k.ostatnia ? `${escHtml(polskaData(k.ostatnia))} <span class="slaby male">(${k.dni_od_ostatniej} dni temu)</span>` : '<span class="slaby">nigdy</span>'}</td>
+          <td>${k.dostawy_30}</td><td class="${k.nieudane_30 ? 'zle' : ''}">${k.nieudane_30}</td>
+          <td>${k.nastepna ? escHtml(polskaData(k.nastepna)) : ''}</td></tr>`).join('')}</tbody>
+      </table></div>` : `<p class="pusto ok">Każdy aktywny klient miał dostawę w ostatnich ${dni} dniach</p>`}
+    </section>`;
+}
+
+/* „Pliki” (poprawki 11.12, decyzja 4; wzór: Statystyki → Pliki w Panelu Zarządczym GK): wszystkie zestawienia SP w jednym
+   miejscu, każde z jednym zdaniem opisu, wspólny okres i kierowca. Tylko Szef Sprzedaży i Menedżer (11.12: biuro nie pobiera
+   plików — serwer, moze_pobierac_zestawienia). Pliki bez okresu (klienci) ignorują daty. */
+const PLIKI_STATYSTYK = [
+  { co: 'dostawy', nazwa: 'Dostawy', opis: 'Każda próba dostawy u klienta z okresu: stan, powód nieudanej, dowody, okno godzin i czy w terminie.', kierowca: true },
+  { co: 'trasy', nazwa: 'Trasy', opis: 'Wiersz na trasę: kierowca, auto, stan, start i koniec oraz liczby dostaw.', kierowca: true },
+  { co: 'terminowosc-dostaw', nazwa: 'Terminowość dostaw kierowców', opis: 'Wyniki osobiste: każda dostawa kierowcy z oknem godzin, godziną i oceną „w terminie”.', kierowca: true, admin: true },
+  { co: 'raport-pracy-pelny', nazwa: 'Raport pracy', opis: 'Dzień po dniu: godziny, kilometry, paliwo i dostawy każdego kierowcy.', kierowca: true, admin: true },
+  { co: 'raporty', nazwa: 'Raporty kierowców', opis: 'Same raporty wpisane przez kierowców: start, koniec, przerwa, licznik, paliwo, usterki.', kierowca: true, admin: true },
+  { co: 'planowanie-tras', nazwa: 'Terminowość planowania', opis: 'Wiersz na trasę: kto i kiedy ją zaplanował oraz czy przed terminem.', admin: true },
+  { co: 'klienci-bez-dostaw', nazwa: 'Klienci bez dostaw', opis: 'Aktywni klienci bez dostawy od 30 dni (bez okresu): ostatnia dostawa i nieudane w 30 dni.', bezOkresu: true, dodatki: '&dni=30' },
+  { co: 'klienci', nazwa: 'Klienci', opis: 'Kartoteka aktywnych klientów z adresem, osobą i godzinami (bez okresu).', bezOkresu: true },
+];
+if (typeof NAZWY_ZESTAWIEN !== 'undefined') {     // biuro.js (bez niego, np. w teście samego ekranu, plików nie ma)
+  Object.assign(NAZWY_ZESTAWIEN, { 'terminowosc-dostaw': 'Terminowość dostaw kierowców', 'planowanie-tras': 'Terminowość planowania',
+    'klienci-bez-dostaw': 'Klienci bez dostaw' });
+}
+
+async function rysujPlikiStatystyk(pole, param) {
+  const p = param || {};
+  const d = new Date();
+  const od = p.od || dataLokalna(new Date(d.getFullYear(), d.getMonth(), 1));
+  const doDnia = p.do || dzisiaj();
+  const kierowcaId = p.kierowca ? String(p.kierowca) : '';
+  const admin = jestAdministratorem();
+  const kierowcy = await listaKierowcow();
+  const pliki = PLIKI_STATYSTYK.filter(x => admin || !x.admin);
+  pole.innerHTML = `
+    <div class="pasek-narzedzi">
+      <label>Od<input type="date" id="pl-od" value="${escHtml(od)}"></label>
+      <label>Do<input type="date" id="pl-do" value="${escHtml(doDnia)}"></label>
+      ${kierowcy.length ? `<label>Kierowca<select id="pl-kierowca"><option value="">— wszyscy —</option>
+        ${kierowcy.map(k => `<option value="${k.id}"${String(k.id) === kierowcaId ? ' selected' : ''}>${escHtml(k.imie)}</option>`).join('')}
+      </select></label>` : ''}
+    </div>
+    <section class="karta pliki-statystyk">
+      ${pliki.map(x => `<div class="plik-statystyk">
+        <div class="plik-opis"><b>${escHtml(x.nazwa)}</b><span class="male slaby">${escHtml(x.opis)}${
+          x.kierowca && kierowcaId ? ' Tylko wybrany kierowca.' : ''}</span></div>
+        ${menuPobierz([{ co: x.co, nazwa: '', formaty: ['xlsx', 'pdf', 'csv'], atrybuty: { csv: `data-eksport="${x.co}"` } }], { napis: 'Pobierz' })}
+      </div>`).join('')}
+    </section>`;
+  const parametry = x => ({ od: x.bezOkresu ? '' : od, do: x.bezOkresu ? '' : doDnia,
+                            dodatki: (x.kierowca && kierowcaId ? '&kierowca=' + kierowcaId : '') + (x.dodatki || '') });
+  pole.querySelectorAll('[data-eksport]').forEach(b => b.onclick = () => {
+    const x = PLIKI_STATYSTYK.find(y => y.co === b.dataset.eksport);
+    const q = parametry(x);
+    pobierzCsv(x.co, q.od, q.do, '', q.dodatki);
+  });
+  if (typeof GKPliki !== 'undefined') GKPliki.podepnij(pole, w => {
+    const q = parametry(PLIKI_STATYSTYK.find(y => y.co === w.co));
+    pobierzZestawienie(w.co, w.format, q.od, q.do, q.dodatki);
+  });
+  const odswiez = () => pokazEkran('statystyki', { czesc: 'pliki', od: pole.querySelector('#pl-od').value,
+    do: pole.querySelector('#pl-do').value, kierowca: (pole.querySelector('#pl-kierowca') || {}).value || '' });
+  pole.querySelector('#pl-od').onchange = odswiez;
+  pole.querySelector('#pl-do').onchange = odswiez;
+  const wybor = pole.querySelector('#pl-kierowca');
+  if (wybor) wybor.onchange = odswiez;
 }

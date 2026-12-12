@@ -1,7 +1,7 @@
 /* Rdzen aplikacji: logowanie, przelaczanie ekranow, rozmowa z serwerem
    i wysylanie kolejki offline.                                              */
 
-const WERSJA_SKRYPTU = 'trasex-2a388a1bf816';   // stempluje zbuduj.py
+const WERSJA_SKRYPTU = 'trasex-f2bb4c471509';   // stempluje zbuduj.py
 
 /* Pamięć przeglądarki (localStorage) — wyłącznie przez Pamiec i ZAWSZE
    z przedrostkiem „gk-trasy.”.
@@ -221,177 +221,24 @@ const Motyw = {
     if (pasek) pasek.setAttribute('content', wym && wym.pasek ? wym.pasek : (motyw === 'ciemny' ? '#191817' : '#4E4E4E'));
     return motyw;
   },
-  ustaw(wybor) {
-    if (wybor === 'jasny' || wybor === 'ciemny') {
-      if (Pamiec.zapiszWspolny(MOTYW_WSPOLNY, wybor)) {
-        Pamiec.usun('motyw');
-      } else {
-        komunikat('Nie mogę zapamiętać wyboru w tej przeglądarce — wróci po odświeżeniu', 'blad');
-      }
-    } else {
-      // „Jak w telefonie” = brak klucza, tak samo jak w pozostałych programach GK.
-      Pamiec.usunWspolny(MOTYW_WSPOLNY);
-      Pamiec.usun('motyw');
-    }
-    return this.zastosuj();
-  },
 };
 Motyw.przejmij();
 
-/* ------------------------------------------- personalizacja Panelu SP (10.12.2026)
+/* ------------------------------------------- Personalizacja (wygląd konta)
 
-   Decyzja właściciela (10.12.2026, ten sam układ w Panelu Zarządczym GK i Panelu SP; od nocy 10/11.12 każda rola i każde
-   urządzenie, także kierowca na telefonie). Okno „Personalizacja” (przycisk w nagłówku): karty „Motywy firmowe” (GK Factory — domyślny, Strefa Płyt, Firma Grześkowiak (SP), Firma Grześkowiak (GK)),
-   pod nimi Jak w systemie / Jasny / Ciemny i wielkość tekstu. Motyw zmienia TYLKO barwy — logo w aplikacji zawsze GK Factory
-   (miniatura logo firmy jest tylko na karcie wyboru). LISTY I BARWY NIE STOJĄ TU: wspólny plik rodziny GK gk-motywy.js
-   (window.GKMotywy) i gk-motywy.css — kopie 1:1 z huba (wspolne/klient). Tu tylko zapis i atrybuty <html>: data-gk-motyw
-   (motyw inny niż GK Factory), data-motyw (jasny/ciemny — „Jak w systemie” rozstrzygamy tu), data-tekst.
-   Zapis NA KONCIE (program w biurze: GET/POST /api/personalizacja, każdy tylko swój wiersz: motyw, tryb, tekst — te same kody co
-   hub). Kopia w urządzeniu pod NOWYM kluczem Pamiec 'personalizacja' („gk-trasy.personalizacja”): z niej rysuje się pierwszy
-   obraz (skrypt w <head> index.html) i z niej pracujemy bez sieci; zmiana bez połączenia czeka (`doWyslania`) i idzie przy
-   następnym wejściu. Nic nie wybrane — GK Factory w trybie z „gk.motyw” (dzisiejszy wygląd), jak w hali.
-   WYGLĄD OSOBY A WYGLĄD URZĄDZENIA (koordynator 11.12, jak hala 6d18f247 i GK Flota): wybór z okna NIE pisze wspólnego „gk.motyw”
-   (tryb urządzenia). Wygląd urządzenia (GK Factory, tryb z „gk.motyw”, zwykły tekst) obowiązuje na ekranie logowania, po
-   wylogowaniu, bez zapisu wyglądu i u innej osoby niż ta z kopii (kopia ma `uz` = id osoby; zostaje w urządzeniu do powrotu tej
-   osoby). Spóźniona odpowiedź serwera po wylogowaniu albo przy innej osobie niczego nie zapisuje ani nie rysuje.
-   bezKonta() / zKontem() — jak motyw.js hali. */
-const MOTYWY_GK = window.GKMotywy || {
-  // Bez gk-motywy.js (nie powinno się zdarzyć — jest w paczce i w sw.js): sam dzisiejszy wygląd.
-  MOTYWY: [{ kod: 'gk', nazwa: 'GK Factory', stan: 'aktualny', logo: 'logo-gkf.png', plytka: '#FFFFFF',
-    pasek: { jasny: '#4E4E4E', ciemny: '#191817' } }],
-  TRYBY: [['system', 'Jak w systemie'], ['jasny', 'Jasny'], ['ciemny', 'Ciemny']],
-  TEKSTY: [['zwykly', 'Zwykły']],
-  DOMYSLNY: 'gk',
-  motyw(kod) { return this.MOTYWY.find(m => m.kod === kod) || null; },
-  pasek(kod, ciemny) { const m = this.motyw(kod) || this.MOTYWY[0]; return ciemny ? m.pasek.ciemny : m.pasek.jasny; },
-};
-const Personalizacja = {
-  KLUCZ: 'personalizacja',
-  /* Kopia z urządzenia: { uz, motyw, tryb, tekst, doWyslania }. Zepsuty zapis = brak. */
-  czytaj() {
-    try {
-      const p = JSON.parse(Pamiec.czytaj(this.KLUCZ) || 'null');
-      return p && typeof p === 'object' && !Array.isArray(p) ? p : null;
-    } catch (e) { return null; }
-  },
-  /* Od nocy 10/11.12.2026 (decyzja właściciela 4: „Personalizacja na telefonie = wszystko jak na komputerze”) personalizacja
-     działa na każdym urządzeniu i dla każdej roli. Osoba, która nic nie wybrała, ekran logowania i wylogowane urządzenie mają
-     wygląd urządzenia: GK Factory i tryb z „gk.motyw” (obecne → trybUrzadzenia). */
-  /* Tryb urządzenia („gk.motyw”: auto → system) — gdy osoba nic nie wybrała. */
-  trybUrzadzenia() {
-    const w = Motyw.odczytaj();
-    return w === 'jasny' || w === 'ciemny' ? w : 'system';
-  },
-  /* Kopia z urządzenia, ale tylko zalogowanej osoby (przed zalogowaniem — kopia jak jest, liczy się zKonta). */
-  kopiaOsoby() {
-    const p = this.czytaj();
-    if (!p) return null;
-    return stan.uz && p.uz !== stan.uz.id ? null : p;
-  },
-  /* Czy pokazywać zapisany wygląd osoby. Na starcie tak (pierwszy obraz zalogowanej osoby bez mignięcia); ekran logowania
-     i wylogowanie wyłączają (bezKonta), wejście osoby włącza (pobierz). */
-  zKonta: true,
-  bezKonta() { if (this.zKonta) { this.zKonta = false; this.zastosuj(); } },
-  zKontem() { if (!this.zKonta) { this.zKonta = true; this.zastosuj(); } },
-  /* Bieżące wartości: nieznany motyw → domyślny (GK Factory); kopia innej osoby się nie liczy. */
-  obecne() {
-    const p = this.kopiaOsoby() || {};
-    const jest = (lista, k) => lista.some(x => x[0] === k);
-    return {
-      motyw: MOTYWY_GK.motyw(p.motyw) ? p.motyw : MOTYWY_GK.DOMYSLNY,
-      tryb: jest(MOTYWY_GK.TRYBY, p.tryb) ? p.tryb : this.trybUrzadzenia(),
-      tekst: jest(MOTYWY_GK.TEKSTY, p.tekst) ? p.tekst : 'zwykly',
-    };
-  },
-  /* Ustalone personalizacją: { motyw, firmowy, baza, pasek, tekst } albo null (nieaktywna — wygląd z „gk.motyw” jak dotąd). */
-  wymuszony() {
-    try {
-      if (!this.zKonta || !this.kopiaOsoby()) return null;   // wygląd urządzenia
-      const o = this.obecne();
-      const baza = o.tryb === 'jasny' || o.tryb === 'ciemny' ? o.tryb : (Motyw.systemCiemny() ? 'ciemny' : 'jasny');
-      return { motyw: o.motyw, firmowy: o.motyw !== MOTYWY_GK.DOMYSLNY, baza, tekst: o.tekst,
-               pasek: MOTYWY_GK.pasek(o.motyw, baza === 'ciemny') };
-    } catch (e) { return null; }   // przed startem aplikacji (stan jeszcze nie gotowy) — motyw jak dotąd
-  },
-  zastosuj() {
-    const korzen = document.documentElement;
-    const w = this.wymuszony();
-    if (w && w.firmowy) korzen.setAttribute('data-gk-motyw', w.motyw); else korzen.removeAttribute('data-gk-motyw');
-    if (w && w.tekst !== 'zwykly') korzen.setAttribute('data-tekst', w.tekst); else korzen.removeAttribute('data-tekst');
-    return Motyw.zastosuj();
-  },
-  /* Zmiana z okna konta. Zapis od razu w urządzeniu (obraz się zmienia), potem na koncie; bez połączenia — czeka. */
-  ustaw(zmiana, bezZapisuNaKoncie) {
-    // Z obecne(), nie z surowej kopii: kopia innej osoby (wspólny telefon) nie może dołożyć swojego motywu do tej zmiany.
-    const p = Object.assign({}, this.obecne(), zmiana || {});
-    if (stan.uz) p.uz = stan.uz.id;
-    if (!bezZapisuNaKoncie && stan.uz) p.doWyslania = true;
-    Pamiec.zapisz(this.KLUCZ, JSON.stringify(p));
-    this.zastosuj();
-    if (!bezZapisuNaKoncie && stan.uz) this.wyslij();
-  },
-  /* Na konto idzie komplet — inny komputer odtworzy to samo. */
-  async wyslij() {
-    const kto = stan.uz ? stan.uz.id : null;
-    const kopia = this.czytaj();
-    if (kto == null || !kopia || kopia.uz !== kto) return false;      // nikt / inna osoba — nie wysyłamy cudzego wyglądu
-    const o = this.obecne();
-    try {
-      await API.post('/api/personalizacja', { motyw: o.motyw, tryb: o.tryb, tekst: o.tekst });
-      const p = this.czytaj() || {};
-      if (p.uz === kto) { delete p.doWyslania; Pamiec.zapisz(this.KLUCZ, JSON.stringify(p)); }
-      return true;
-    } catch (e) {
-      komunikat(`Wygląd zapisany w ${slowoUrzadzenia('miejscownik')} — na koncie zapisze się po powrocie połączenia`, '');
-      return false;
-    }
-  },
-  /* Po zalogowaniu (każda rola, telefon i komputer): wygląd z konta. Zmiana zrobiona bez połączenia (doWyslania tej samej
-     osoby) wygrywa i idzie na konto. Bez połączenia — kopia z urządzenia, ale tylko tej osoby (wspólny komputer);
-     konto bez zapisu — nic nie wymuszamy (GK Factory, tryb z „gk.motyw”), nie wybór poprzedniej osoby. */
-  async pobierz() {
-    if (!stan.uz) { this.bezKonta(); return; }
-    const kto = stan.uz.id;
-    const p = this.czytaj();
-    const moja = p && p.uz === kto;
-    this.zKonta = true;
-    this._odczyt = Date.now();
-    if (moja && p.doWyslania) { this.zastosuj(); await this.wyslij(); return; }
-    this.zastosuj();
-    try {
-      const w = await API.get('/api/personalizacja');
-      // Spóźniona odpowiedź: w międzyczasie wylogowanie albo inna osoba — nic nie zapisujemy i nie rysujemy.
-      if (!stan.uz || stan.uz.id !== kto) return;
-      const z = (w && w.personalizacja) || {};
-      if (w && w.zapisana) Pamiec.zapisz(this.KLUCZ, JSON.stringify(Object.assign({ uz: stan.uz.id }, z)));
-      else if (!moja) Pamiec.usun(this.KLUCZ);
-    } catch (e) {
-      if (!stan.uz || stan.uz.id !== kto) return;
-      if (!moja) Pamiec.usun(this.KLUCZ);
-    }
-    this.zastosuj();
-  },
-  /* 11.12.2026: jeden wybór wyglądu na koncie we wszystkich aplikacjach GK (przez hub) — zmiana zrobiona w innej aplikacji
-     przychodzi po powrocie do karty, najwyżej raz na 30 s. Rysujemy tylko, gdy coś się zmieniło (bez mignięcia). */
-  ODSWIEZ_CO_MS: 30000,
-  async odswiez() {
-    if (!stan.uz || !this.zKonta || Date.now() - (this._odczyt || 0) < this.ODSWIEZ_CO_MS) return;
-    this._odczyt = Date.now();
-    const kto = stan.uz.id;
-    const p = this.czytaj();
-    if (p && p.uz === kto && p.doWyslania) { await this.wyslij(); return; }
-    let w;
-    try { w = await API.get('/api/personalizacja'); } catch (e) { return; }
-    if (!stan.uz || stan.uz.id !== kto || !w || !w.zapisana) return;
-    const teraz = this.czytaj();
-    if (teraz && teraz.uz === kto && teraz.doWyslania) return;          // osoba zmieniła wygląd w międzyczasie
-    const z = w.personalizacja || {};
-    const stare = teraz && teraz.uz === kto ? [teraz.motyw, teraz.tryb, teraz.tekst] : null;
-    if (JSON.stringify(stare) === JSON.stringify([z.motyw, z.tryb, z.tekst])) return;
-    Pamiec.zapisz(this.KLUCZ, JSON.stringify(Object.assign({ uz: kto }, z)));
-    this.zastosuj();
-  },
-};
+   Okno „Personalizacja” (przycisk w nagłówku): karty „Motywy firmowe”, Jak w systemie / Jasny / Ciemny, wielkość tekstu — każda
+   rola, telefon i komputer. Logika (kopia w urządzeniu pod „gk-trasy.personalizacja”, zapis na koncie GET/POST /api/personalizacja,
+   wspólny telefon, kolejka zapisów) jest we wspólnym gk-personalizacja.js — kopia 1:1 z huba (wspolne/klient), ta sama w GK Trasy
+   i GK Flota; tu tylko podłączenie pamięci, API i osoby. Listy i barwy: gk-motywy.js. */
+const Personalizacja = window.GKPersonalizacja.utworz({
+  pamiec: { czytaj: k => Pamiec.czytaj(k), zapisz: (k, v) => Pamiec.zapisz(k, v), usun: k => Pamiec.usun(k) },
+  api: { get: a => API.get(a), post: (a, d) => API.post(a, d) },
+  osoba: () => (stan.uz ? stan.uz.id : null),
+  motyw: Motyw,
+  komunikat: (t, r) => komunikat(t, r),
+  slowoUrzadzenia: f => slowoUrzadzenia(f),
+});
+const MOTYWY_GK = Personalizacja.MOTYWY_GK;
 
 /* Dymek — jeden wzór wszystkich aplikacji GK (2026-10-16, jak hala.css → .komunikat):
    '' informacja (grafit) · 'ok' zielony · 'uwaga' żółty · 'blad' czerwony. 4 s, błąd 7 s:
@@ -411,6 +258,34 @@ function komunikat(tresc, rodzaj, trwaly) {
   // `trwaly` — dymek zostaje, dopóki człowiek go nie dotknie (etap 3: „NIE ZAPISANO” nie może zniknąć sam
   // po kilku sekundach, bo kierowca patrzy wtedy na klienta, a nie na telefon).
   if (!trwaly) setTimeout(schowaj, rodzaj === 'blad' ? CZAS_BLEDU_MS : CZAS_KOMUNIKATU_MS);
+}
+
+/* Pasek „Zatwierdzono. Cofnij” (decyzja właściciela 11.12, jak „Odebrane. Cofnij” w Panelu GK): jeden naraz — nowa decyzja
+   zastępuje pasek poprzedniej — przez CZAS_COFNIECIA_MS. Serwer przyjmuje cofnięcie trochę dłużej (zapas na wolne łącze). */
+const CZAS_COFNIECIA_MS = 5000;
+let pasekCofnij = null;
+function zdejmijCofnij() {
+  if (!pasekCofnij) return;
+  clearTimeout(pasekCofnij.zegar);
+  pasekCofnij.el.remove();
+  pasekCofnij = null;
+}
+function zaproponujCofniecie(tresc, cofnij) {
+  zdejmijCofnij();
+  const pole = document.getElementById('komunikaty');
+  if (!pole) return false;
+  const el = document.createElement('div');
+  el.className = 'komunikat cofnij-pasek';
+  el.innerHTML = '<span class="tekst"></span><button type="button">Cofnij</button>';
+  el.querySelector('.tekst').textContent = tresc;
+  pole.appendChild(el);
+  const moj = pasekCofnij = { el, zegar: setTimeout(zdejmijCofnij, CZAS_COFNIECIA_MS) };
+  el.querySelector('button').addEventListener('click', () => {
+    if (pasekCofnij !== moj) return;
+    zdejmijCofnij();
+    cofnij();
+  });
+  return true;
 }
 
 /* ---------------------------------------------- dźwięki (GKDzwieki, 2026-10-16)
@@ -2489,6 +2364,12 @@ async function pokazEkran(nazwa, parametry) {
   if (jestPodgladem() && !EKRANY_PODGLADU.includes(nazwa)) return;      // podgląd: tylko Pulpit i Trasy
   if (ekran.tylkoBiuro && !jestBiuro()) return;
   if (ekran.tylkoAdministrator && !jestAdministratorem()) return;
+  // Wyjście z Ustawień przez menu, pasek albo powiadomienie — to samo pytanie o niezapisane zmiany co między częściami.
+  if (stan.uz && stan.ekran === 'ustawienia' && nazwa !== 'ustawienia' && typeof moznaOpuscicGrupe === 'function'
+      && document.querySelector('#tresc .ustawienia-ekran')) {
+    zamknijMenu();
+    if (!await moznaOpuscicGrupe()) return;
+  }
   stan.ekran = nazwa;
   stan.parametryEkranu = parametry || {};
   document.getElementById('tytul-ekranu').textContent = tytulEkranu(ekran);
@@ -2499,14 +2380,19 @@ async function pokazEkran(nazwa, parametry) {
   Szkice.odepnij(tresc);                 // szkic poprzedniego ekranu (np. formularz trasy) nie słucha już nowego
   tresc.innerHTML = '<div class="pusto">Wczytuję…</div>';
   window.scrollTo(0, 0);
+  const nr = ++numerRysowaniaEkranu;
   try {
     await ekran.rysuj(tresc, parametry || {});
   } catch (e) {
+    // Błąd starszego rysowania nie zasłania ekranu, który już narysowało nowsze (szybkie przejścia, 11.12).
+    if (nr !== numerRysowaniaEkranu) return;
     tresc.innerHTML = `<div class="karta"><h2>Nie udało się wczytać</h2>
       <p class="slaby">${escHtml(poLudzku(e))}</p>
       <button class="glowny" onclick="pokazEkran('${nazwa}')">Spróbuj ponownie</button></div>`;
   }
 }
+
+let numerRysowaniaEkranu = 0;
 
 /* Przerysowanie tego, co stoi na widoku, z tymi samymi parametrami
    (np. po powrocie połączenia z programem — ta sama trasa, nie pulpit). */
@@ -2762,7 +2648,7 @@ function naKomputerze() {
   return typeof window.matchMedia === 'function' && window.matchMedia('(min-width:821px)').matches;
 }
 function napisKodowQR() {
-  return ikonka('telefon') + 'Kody QR aplikacji';     // jedna nazwa na telefonie i komputerze, jak w hali (przegląd 2026-11-27)
+  return 'Kody QR aplikacji';     // jedna nazwa na telefonie i komputerze, jak w hali (przegląd 2026-11-27)
 }
 function maKodyQR() { return !!stan.uz && stan.uz.zrodlo === 'gk'; }
 
@@ -2951,15 +2837,14 @@ function oknoKonta() {
    Ludzie) → na dole [Zmień hasło] [Wyloguj] obok siebie (≤ 340 px jeden pod drugim). Formularz hasła rozwija się pod tym
    rzędem; chowa się wtedy sam „Zmień hasło”. Te same funkcje co dawne okno konta — nic nowego po stronie programu. */
 function rysujMojeKonto(el) {
-  const czeka = (stan.wKolejce || 0) + (zapisyBiura.ile || 0);
+  // Zapisów czekających Moje konto nie powtarza — pokazuje je żółty pasek (STYL-GK §3, jak GK Flota).
   const wyloguj = `<button type="button" class="glowny" id="mk-wyloguj">${ikonka('wyloguj')}Wyloguj</button>`;
   el.innerHTML = `<div class="karta moje-konto">
       <p class="konto-kto"><b>${escHtml(stan.uz.imie)}</b><span>${escHtml(etykietaRoli(stan.uz))}</span><span
         class="konto-program">Panel Zarządczy SP</span></p>
       <div class="moje-konto-pozycje" id="mk-przyciski">
-        <button type="button" id="mk-dane">${ikonka('dane')}Dane w tym urządzeniu <span class="plakietka p-oczekuje" id="mk-czeka"${
-          czeka ? '' : ' hidden'}>czeka ${czeka}</span></button>
-        ${maKodyQR() ? `<button type="button" id="mk-kody">${napisKodowQR()}</button>` : ''}
+        <button type="button" id="mk-dane">${ikonka('dane')}Dane w tym urządzeniu</button>
+        ${maKodyQR() ? `<button type="button" id="mk-kody">${ikonka('kody')}${napisKodowQR()}</button>` : ''}
         ${kontoBiura() && !jestAdministratorem() ? `<button type="button" id="mk-role">${ikonka('zamek')}Moje uprawnienia</button>` : ''}
       </div>
       ${!maKodyQR() && jestAdministratorem() ? `<p class="male slaby">Kody QR aplikacji są dla kont z Panelu Zarządczego GK.
@@ -3186,9 +3071,6 @@ function odswiezPasekCzeka() {
   if (!pasek) return;
   const moje = (stan.uz ? (stan.wKolejce || 0) + (zapisyBiura.ile || 0) : 0);
   const obce = stan.uz ? (stan.obceWKolejce || 0) : 0;
-  // Plakietka „czeka N” przy „Dane w tym urządzeniu” (Ustawienia → Moje konto) — ta sama liczba, odświeżana razem z paskiem.
-  const plakietka = document.getElementById('mk-czeka');
-  if (plakietka) { plakietka.hidden = !moje; plakietka.textContent = `czeka ${moje}`; }
   const tekst = tekstPaskaCzeka(moje, obce);
   pasek.hidden = !tekst;
   const t = document.getElementById('pasek-czeka-tekst');

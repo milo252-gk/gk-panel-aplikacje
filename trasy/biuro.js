@@ -24,7 +24,7 @@ EKRANY.pulpit = {
     const nieudaneWidoczne = podglad ? p.nieudane
       : filtrujPulpit(p.nieudane, czytajFiltryPulpitu(), AKCESORIA_PULPITU.nieudane(p.trasy));
     pulpitSprawy = {
-      alarmy: [], pilne: 0, zalegle: null, odrzucone: 0, braki: null,
+      pilne: 0, zalegle: null, odrzucone: 0, braki: null,
       punkty: razem.ile, dostarczone: razem.ok, nieudane: razem.nie,
       // Lista „Do zatwierdzenia” obejmuje dostawy ze wszystkich dni, więc kafelek bierze liczbę z niej (niżej, po jej
       // wczytaniu). Konto „podgląd” tej listy nie dostaje — ma liczbę dnia z pulpitu.
@@ -34,8 +34,7 @@ EKRANY.pulpit = {
       // Trasa bez kierowcy to codzienna kontrola biura; w dniach minionych nie ma już czego przydzielać.
       bezKierowcy: data >= dzisiaj() ? p.trasy.filter(t => !t.kierowca_imie && t.status === 'planowana').length : 0,
       // konto „podgląd” nie ma dostępu do zaległych, odrzuconych i braków (serwer odpowiada 403) — nie pytamy
-      oczekiwane: new Set(['zywo'].concat(podglad ? [] : ['przyjecie', 'zalegle', 'odrzucone', 'braki'],
-        jestAdministratorem() ? ['alarmy'] : [])),
+      oczekiwane: new Set(['zywo'].concat(podglad ? [] : ['przyjecie', 'zalegle', 'odrzucone', 'braki'])),
     };
 
     pole.innerHTML = `
@@ -49,9 +48,9 @@ EKRANY.pulpit = {
 
       ${podglad ? '' : htmlFiltrowPulpitu(czytajFiltryPulpitu())}
 
-      <div id="p-do-przyjecia"></div>
+      <div id="p-do-przyjecia" data-sekcja-pulpitu="przyjecie"></div>
 
-      <div id="p-zywo"></div>
+      <div id="p-zywo" data-sekcja-pulpitu="zywo"></div>
 
       ${p.nieudane.length ? `
         <h2 style="margin-top:20px" id="p-nieudane">Nieudane dostawy — do decyzji</h2>
@@ -67,24 +66,30 @@ EKRANY.pulpit = {
             </div>`).join('')}
         </div>` : ''}
 
-      ${podglad ? '' : `<details class="zaawansowane" id="p-zatwierdzone">
-        <summary><span class="znak-zwiniecia">${ikonka('szewron-prawo')}</span> Ostatnio zatwierdzone (24 h) <span class="filtry-licznik" id="p-zatwierdzone-licznik" hidden></span></summary>
+      ${podglad ? '' : `<details class="zaawansowane" id="p-zatwierdzone" data-sekcja-pulpitu="zatwierdzone">
+        <summary><span class="znak-zwiniecia">${ikonka('szewron-prawo')}</span> Ostatnio zatwierdzone (24 h) <span class="filtry-licznik" id="p-zatwierdzone-licznik" hidden></span>${przyciskUkryjSekcje('zatwierdzone', false)}</summary>
         <div id="p-zatwierdzone-tresc" class="male slaby">Otwórz, żeby zobaczyć dostawy zatwierdzone w ostatniej dobie.</div>
       </details>`}
 
+      <div id="p-auta" data-sekcja-pulpitu="auta">
       <div class="gdzie-auta-gora">
         <h2 style="margin:0">Gdzie są auta
           <span class="male slaby" style="font-weight:400">
-            ${p.ostatnie_pozycje.length || !p.ikol ? '' : '— brak dziś pozycji z lokalizatorów'}</span>
+            ${p.ostatnie_pozycje.length || !p.ikol ? '' : '— brak dziś pozycji z lokalizatorów'}</span>${przyciskUkryjSekcje('auta')}
         </h2>
         ${chipyAutHtml(p.auta_ikol)}
       </div>
       ${p.ostatnie_pozycje.length ? '' : `<div class="male slaby mapa-podpowiedz">${p.ikol
-        ? 'Auta pojawią się na mapie, gdy lokalizator w aucie przekaże pozycję (Ustawienia → Serwer → Połączenia GK → Lokalizatory w autach: przypisz lokalizator do kierowcy). Do tego czasu mapa jest zmniejszona.'
+        ? 'Auta pojawią się na mapie, gdy lokalizator w aucie przekaże pozycję' + (jestAdministratorem() ? ' (Ustawienia → Serwer → Połączenia GK → Lokalizatory w autach: przypisz lokalizator do kierowcy)' : ' — lokalizatory przypisuje Szef Sprzedaży') + '. Do tego czasu mapa jest zmniejszona.'
         : 'Auta pojawią się na mapie, gdy lokalizatory w autach (IKOL) przekażą pozycje. Do tego czasu mapa jest zmniejszona.'}
         <button type="button" class="maly" id="p-mapa-rozmiar" aria-expanded="false">Powiększ mapę</button></div>`}
-      <div class="mapa${p.ostatnie_pozycje.length ? '' : ' zwinieta'}" id="p-mapa"></div>`;
+      <div class="mapa${p.ostatnie_pozycje.length ? '' : ' zwinieta'}" id="p-mapa"></div>
+      </div>`;
 
+    // Nowsze rysowanie Pulpitu (szybkie pokazEkran, odświeżenie po „Cofnij”) podmienia treść, zanim to dojdzie do mapy —
+    // wtedy to kończy pracę i nie dotyka cudzych elementów (zrzuty 11.12: „Map container is already initialized”).
+    const kontenerMapy = pole.querySelector('#p-mapa');
+    const nieaktualne = () => !kontenerMapy.isConnected;
     pole.querySelector('#p-data').onchange = e => pokazEkran('pulpit', { data: e.target.value });
     pole.querySelector('#p-wczoraj').onclick = () => pokazEkran('pulpit', { data: przesunDate(data, -1) });
     pole.querySelector('#p-jutro').onclick = () => pokazEkran('pulpit', { data: przesunDate(data, 1) });
@@ -92,8 +97,10 @@ EKRANY.pulpit = {
     pole.querySelector('#p-planuj').onclick = () => pokazEkran('trasy', { data });
     rysujKafelkiPulpitu();
     const ileDoPrzyjecia = await rysujDoPrzyjecia(pole.querySelector('#p-do-przyjecia'), () => pokazEkran('pulpit', { data }));
+    if (nieaktualne()) return;
     if (!podglad) { pulpitSprawy.doPrzyjecia = ileDoPrzyjecia; pulpitSprawy.oczekiwane.delete('przyjecie'); rysujKafelkiPulpitu(); }
     await rysujZywo(pole.querySelector('#p-zywo'), data);
+    if (nieaktualne()) return;
     odswiezajZywo(data);
     wzbogacNieudane(pole.querySelector('#p-nieudane-karta'), nieudaneWidoczne);
     podepnijPrzenosinyNaJutro(pole, p.trasy, () => pokazEkran('pulpit', { data }));
@@ -101,13 +108,11 @@ EKRANY.pulpit = {
       podepnijFiltryPulpitu(pole, () => pokazEkran('pulpit', { data }));
       podepnijZatwierdzone(pole.querySelector('#p-zatwierdzone'));
     }
+    podepnijUkryciaPulpitu(pole);
 
-    // Alarmy (kopie, adres na Pages, tunel, dysk) — tylko administrator
-    // może coś z nimi zrobić, więc tylko on je widzi.
+    // A7 (właściciel 11.12.2026): alarmy serwera (kopie, stały adres, tunel, dysk) nie stoją na Pulpicie — jak w Panelu GK
+    // są wstęgą w Ustawienia → Serwer i wpisem pod dzwonkiem Szefa Sprzedaży i Menedżera (trasex.py: dzwonek_alarmow).
     const gotowe = klucz => { pulpitSprawy.oczekiwane.delete(klucz); rysujKafelkiPulpitu(); };
-    if (jestAdministratorem()) API.get('/api/alarmy').then(w => {
-      pulpitSprawy.alarmy = w.alarmy || [];
-    }).catch(() => {}).then(() => gotowe('alarmy'));
 
     // Zaległości są pierwszą rzeczą, o którą pyta klient przez telefon
     // („mieliście przywieźć wczoraj"), więc widać je od razu na pulpicie.
@@ -125,7 +130,7 @@ EKRANY.pulpit = {
       pulpitSprawy.braki = w.braki.length ? w : null;
     }).catch(() => {}).then(() => gotowe('braki'));
 
-    const mapa = Mapa.zaloz(pole.querySelector('#p-mapa'));
+    const mapa = Mapa.zaloz(kontenerMapy);
     const przyciskRozmiaru = pole.querySelector('#p-mapa-rozmiar');
     if (przyciskRozmiaru) przyciskRozmiaru.onclick = () => {
       const mala = pole.querySelector('#p-mapa').classList.toggle('zwinieta');
@@ -447,11 +452,7 @@ function kafelkiPulpitu(s) {
   // Zwykła liczba (bez klasy koloru) = po prostu ile czegoś jest; zieleń tylko we Wskaźnikach, nigdy na Pulpicie (słownik GK).
   lista.push({ kod: 'punkty', etykieta: s.dzisiaj ? 'Punkty na dziś' : 'Punkty tego dnia', liczba: s.punkty || 0, klasa: '' });
   lista.push({ kod: 'dostarczone', etykieta: 'Dostarczone', liczba: s.dostarczone || 0, klasa: '' });
-  // Alarmy administratora (kopie, tunel, dysk) pod liczbami dnia, jak w Panelu: liczby są tym, po co się otwiera Pulpit.
-  (s.alarmy || []).forEach(a => lista.push({
-    kod: 'alarm', etykieta: a.tytul, opis: a.tresc || '', liczba: 1, klasa: a.poziom === 'blad' ? 'pilne' : 'uwaga',
-    doUstawien: a.kod || '',
-  }));
+  // A7 (11.12): alarmów serwera tu nie ma — są w Ustawienia → Serwer i pod dzwonkiem (jak w Panelu Zarządczym GK).
   // Tak jak W.kafelkiDoPokazania w Panelu: zera to szum, w którym ginie jedyna ważna liczba.
   const widoczne = lista.filter(k => k.liczba > 0);
   // „Wszystko w porządku” dopiero, gdy wrócą wszystkie odpowiedzi — przed tym to byłoby zgadywanie.
@@ -462,17 +463,14 @@ function rysujKafelkiPulpitu() {
   const el = document.getElementById('p-kafelki');
   if (!el) return;
   const w = kafelkiPulpitu(pulpitSprawy);
-  const klik = k => k.doUstawien !== undefined || !!k.idzie;
+  const klik = k => !!k.idzie;
   // Kafelek GK (blok GK-KAFELKI w style.css): stan = tylko kolor liczby. Klikalny kafelek z „i” to <div> z przyciskiem
   // .gk-kafelek-cel (obejmuje podpis i liczbę) i osobnym „i” obok — nigdy przycisk w przycisku.
   const maI = k => typeof MiaryTras !== 'undefined' && !!MiaryTras.DEFINICJE['p-' + k.kod];
   el.innerHTML = w.spokoj ? ('<p class="spokoj">' + ikonka('haczyk') + 'Wszystko w porządku — nic nie czeka na decyzję</p>') : w.kafelki.map((k, i) => {
-    // Alarm nie ma liczby: ikona stoi w linii z tytułem, a pod nim — pełny opis (dawniej tylko w dymku, kafelek wyglądał na pusty).
-    const wnetrze = k.kod === 'alarm'
-      ? `<span class="etykieta">${ikonka('ostrzezenie')}${escHtml(k.etykieta)}</span>${k.opis ? `<span class="kafel-opis">${escHtml(k.opis)}</span>` : ''}`
-      : `<span class="etykieta">${escHtml(k.etykieta)}</span><b>${escHtml(k.liczba)}</b>`;
+    const wnetrze = `<span class="etykieta">${escHtml(k.etykieta)}</span><b>${escHtml(k.liczba)}</b>`;
     const tytul = k.opis ? ` title="${escHtml(k.opis)}"` : '';
-    const klasa = ['gk-kafelek', k.klasa, k.kod === 'alarm' ? 'alarm' : ''].filter(Boolean).join(' ');
+    const klasa = ['gk-kafelek', k.klasa].filter(Boolean).join(' ');
     const caly = klik(k) && !maI(k);          // cały kafelek jest przyciskiem (bez „i”)
     const cel = klik(k) && maI(k);            // <div> + przycisk .gk-kafelek-cel, „i” dołoży dolaczDoKafli
     return (caly ? `<button type="button" class="${escHtml(klasa)}" data-kafel="${escHtml(i)}"` : `<div class="${escHtml(klasa)}"`) + tytul + '>'
@@ -485,10 +483,7 @@ function rysujKafelkiPulpitu() {
     const k = w.kafelki[Number(b.dataset.kafel)];
     b.onclick = () => {
       const przewin = id => { const c = document.getElementById(id); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
-      if (k.doUstawien !== undefined) {
-        // Prosto do sekcji, która alarm naprawia (Ustawienia → Serwer).
-        pokazEkran('ustawienia', { grupa: 'serwer', sekcja: SEKCJA_ALARMU[k.doUstawien] });
-      } else if (k.idzie === 'zywo') przewin('p-zywo');
+      if (k.idzie === 'zywo') przewin('p-zywo');
       else if (k.idzie === 'nieudane') przewin('p-nieudane');
       else if (k.idzie === 'przyjecie') przewin('p-do-przyjecia');
       else if (k.idzie === 'zalegle') pokazEkran('zalegle');
@@ -1237,9 +1232,34 @@ function podepnijRozwijanieKart(pole) {
 async function przyjmijDostawe(id, poZmianie, trasaId, punkt) {
   const w = await sprobuj(() => zapisBiura('POST', `/api/przystanki/${id}/przyjmij-dostawe`, {}, {
     opis: 'zatwierdzenie dostawy', zrodla: zrodloPunktu(trasaId, punkt), popraw: poprawDostawe(id, trasaId, 'przyjete'),
-  }), 'Zatwierdzono');
-  if (w && window.ReakcjeTras) ReakcjeTras.biuroZatwierdzilo();     // bez nakładki przy każdym kliknięciu — tylko „zero” (reakcje-trasy.js)
-  if (w && poZmianie) poZmianie();
+  }));
+  if (!w) return;
+  // „Cofnij” tylko po zatwierdzeniu, które serwer zrobił teraz (mozna_cofnac). Zapis czekający w komputerze — zwykły komunikat.
+  if (w.mozna_cofnac && !w.wKolejce) zaproponujCofniecie('Zatwierdzono.', () => cofnijZatwierdzenie([id], poZmianie));
+  else komunikat(w.wKolejce ? KOMUNIKAT_KOLEJKI_BIURA : 'Zatwierdzono', 'ok');
+  if (window.ReakcjeTras) ReakcjeTras.biuroZatwierdzilo();     // bez nakładki przy każdym kliknięciu — tylko „zero” (reakcje-trasy.js)
+  if (poZmianie) poZmianie();
+}
+
+/* „Cofnij” po „Zatwierdź”: tylko z połączeniem (cofnięcie nie czeka w komputerze — po powrocie sieci byłoby za późno), punkt po
+   punkcie. Serwer pilnuje: ta sama osoba, krótka chwila, nic się potem nie zmieniło. Czego nie dało się cofnąć, zostaje zatwierdzone. */
+async function cofnijZatwierdzenie(ids, poZmianie) {
+  let nieUdalo = 0, blad = null;
+  zajety(true);
+  try {
+    for (const id of ids) {
+      try { await API.zadanie('POST', `/api/przystanki/${id}/cofnij-przyjecie`, {}); }
+      catch (e) { nieUdalo++; blad = e; }
+    }
+  } finally { zajety(false); }
+  if (!nieUdalo) {
+    komunikat(ids.length > 1 ? `Cofnięto: ${ids.length} — wróciły do „Do zatwierdzenia”` : 'Cofnięto — dostawa wróciła do „Do zatwierdzenia”', 'ok');
+  } else {
+    const powod = bezPolaczeniaZProgramem(blad) ? 'Bez połączenia z programem — nie cofnięto. Gdy trzeba poprawić dostawę, użyj „Zwróć”.'
+      : poLudzku(blad);
+    komunikat(ids.length > 1 ? `Nie udało się cofnąć ${nieUdalo} z ${ids.length} — zostały zatwierdzone. ${powod}` : powod, 'blad');
+  }
+  if (poZmianie) poZmianie();
 }
 
 /* Źródło zapisu „Zatwierdź” / „Zwróć”, gdy czeka w komputerze (recenzja 5.12, T7): trasa punktu i stan punktu, który biuro
@@ -1307,6 +1327,7 @@ async function przyjmijDostawyTrasy(g, poZmianie) {
     (g.pozycje.length > ile ? `Pozostałe ${g.pozycje.length - ile} (nieudane) zostają do Twojej decyzji. ` : '') +
     'Zdjęcia i podpisy sprawdzone?')) return;
   let zrobione = 0, wKolejce = 0;
+  const doCofniecia = [];
   for (const x of g.dostarczone) {
     const w = await sprobuj(() => zapisBiura('POST', `/api/przystanki/${x.id}/przyjmij-dostawe`, {}, {
       opis: 'zatwierdzenie dostawy ' + (x.klient_nazwa || ''), zrodla: zrodloPunktu(g.trasa, x),
@@ -1315,9 +1336,13 @@ async function przyjmijDostawyTrasy(g, poZmianie) {
     if (!w) break;                       // błąd pokazał już komunikat — reszta zostaje do zatwierdzenia
     zrobione++;
     if (w.wKolejce) wKolejce++;
+    else if (w.mozna_cofnac) doCofniecia.push(x.id);
   }
   if (zrobione && window.ReakcjeTras) ReakcjeTras.biuroZatwierdzilo();
-  if (zrobione) komunikat(`Zatwierdzono ${zrobione} z ${ile}` + (wKolejce ? ' — zapisane w tym komputerze, wyślę, gdy program odpowie' : ''),
+  // Wszystko zatwierdzone teraz, z połączeniem — jeden pasek „Zatwierdzono: N. Cofnij” na całą paczkę (jak Panel GK).
+  if (zrobione === ile && doCofniecia.length === ile) {
+    zaproponujCofniecie(`Zatwierdzono: ${ile}.`, () => cofnijZatwierdzenie(doCofniecia, poZmianie));
+  } else if (zrobione) komunikat(`Zatwierdzono ${zrobione} z ${ile}` + (wKolejce ? ' — zapisane w tym komputerze, wyślę, gdy program odpowie' : ''),
     zrobione === ile ? 'ok' : 'blad');
   if (poZmianie) poZmianie();
 }
@@ -1762,6 +1787,7 @@ async function rysujDoPrzyjecia(el, poZmianie) {
   try { lista = await API.get('/api/do-przyjecia'); } catch (e) { el.innerHTML = ''; return 0; }
   if (!lista.length) {
     el.innerHTML = '';
+    idyDoPrzyjeciaPulpitu = [];
     // Lista spadła do zera zaraz po ręcznym „Zatwierdź” — jedna reakcja dziennie (nie po automacie serwera; reakcje-trasy.js).
     if (window.ReakcjeTras) { try { ReakcjeTras.biuroListaPusta(dzisiaj()); } catch (e2) { /* bez reakcji */ } }
     return 0;
@@ -1769,10 +1795,12 @@ async function rysujDoPrzyjecia(el, poZmianie) {
   // Filtry Pulpitu (kierowca, auto, klient, sortowanie) ograniczają tylko to, co widać; liczba dla kafelka zostaje pełna.
   const wszystkie = lista;
   const widoczna = filtrujPulpit(wszystkie, czytajFiltryPulpitu(), AKCESORIA_PULPITU.przyjecie);
+  idyDoPrzyjeciaPulpitu = wszystkie.map(x => x.id);     // B4: nowa dostawa (id spoza zapamiętanych) odsłania ukrytą sekcję
   if (!widoczna.length) {
     el.innerHTML = `<h2 style="margin-top:20px">Do zatwierdzenia
-      <span class="plakietka p-oczekuje" style="margin-left:6px">0 z ${wszystkie.length}</span></h2>
+      <span class="plakietka p-oczekuje" style="margin-left:6px">0 z ${wszystkie.length}</span>${przyciskUkryjSekcje('przyjecie')}</h2>
       <p class="male slaby">Filtry ukrywają wszystkie dostawy czekające na zatwierdzenie (${wszystkie.length}) — kliknij „Wyczyść filtry”.</p>`;
+    zastosujUkryciaPulpitu();
     return wszystkie.length;
   }
   lista = widoczna;
@@ -1780,7 +1808,7 @@ async function rysujDoPrzyjecia(el, poZmianie) {
   let token = '';
   try { token = await tokenDoPlikow(); } catch (e) { token = ''; }
   el.innerHTML = `<h2 style="margin-top:20px">Do zatwierdzenia
-      <span class="plakietka p-oczekuje" style="margin-left:6px">${lista.length === wszystkie.length ? lista.length : lista.length + ' z ' + wszystkie.length}</span></h2>
+      <span class="plakietka p-oczekuje" style="margin-left:6px">${lista.length === wszystkie.length ? lista.length : lista.length + ' z ' + wszystkie.length}</span>${przyciskUkryjSekcje('przyjecie')}</h2>
     <p class="male slaby" style="margin:0 0 6px">Dostawy zatwierdzają się same 15 minut po zamknięciu całej trasy
       — do tego czasu możesz zwrócić kierowcy to, co trzeba poprawić.</p>
     <div class="karta">${grupyDoPrzyjecia(lista).map(g => `${g.pozycje.length > 1 ? `
@@ -1806,6 +1834,7 @@ async function rysujDoPrzyjecia(el, poZmianie) {
   });
   el.querySelectorAll('[data-do-trasy]').forEach(bt => bt.onclick = () => pokazEkran('trasa', { id: Number(bt.dataset.doTrasy) }));
   el.querySelectorAll('[data-powieksz]').forEach(bt => bt.onclick = () => oknoPowiekszenia(bt.dataset.powieksz, bt.dataset.podpis));
+  zastosujUkryciaPulpitu();
   return wszystkie.length;                // pulpit pokazuje tę liczbę jako kafelek „Do zatwierdzenia” (pełną, bez filtrów)
 }
 
@@ -2151,6 +2180,7 @@ EKRANY.trasa = {
     // …a zegar musi liczyć od świeżego postępu punktów, nie od chwili otwarcia ekranu (odswiezTraseZProgramu).
     if (!zegarTrasyBiura) zegarTrasyBiura = setInterval(odswiezTraseZProgramu, 120000);
     const zywo = czasTrasyNaZywo(t);
+    const przebieg = przebiegZakonczonej(t);       // A2: zakończona — to, co było naprawdę, zamiast planu
 
     pole.innerHTML = `
       <div class="pasek-narzedzi pasek-wstecz"><button type="button" id="tr-wroc">${ikonka('strzalka-lewo')}Wszystkie trasy</button></div>
@@ -2255,7 +2285,7 @@ EKRANY.trasa = {
         </div>
       </div>
 
-      ${t.szacunek ? `<div class="karta" id="tr-czas-realizacji">
+      ${przebieg ? kartaPrzebiegu(t, przebieg) : t.szacunek ? `<div class="karta" id="tr-czas-realizacji">
         <div class="karta-gora"><h2 style="margin:0">Przewidywany czas realizacji</h2>
           <span class="plakietka ${t.szacunek.doba_przekroczona
             || t.szacunek.limit_jazdy_przekroczony || (zywo ? zywo.poKoncuZmiany : t.szacunek.po_koncu_zmiany) ? 'p-nieudane' : 'p-dostarczone'}"
@@ -2541,6 +2571,52 @@ function czasTrasyNaZywo(t) {
   const granica = ETA.naMinuty(s.koniec_zmiany);
   return { start: t.start_o ? samaGodzina(t.start_o) : (k.start || s.wyjazd || ''), koniec: k.godzina + ETA.dzienEta({ eta_dni: k.dni }),
     trwa: k.trwa_min, zegar: true, zakonczona: false, poKoncuZmiany: granica != null && k.minuty > granica };
+}
+
+/* A2 (audyt 11.12.2026): zakończona trasa pokazywała poranny plan („Jazda 0 min”, koniec 16:00) albo — bez start_o — sam plan.
+   „Rzeczywisty przebieg” bierze wyłącznie pola trasy z serwera: start_o (pierwszy ruch: „Rozpocznij” albo pierwsza dostawa),
+   koniec_o (klik „w bazie” albo ostatnia dostawa; koniec_klik) i zamkniete_o punktów. Bez start_o/koniec_o — z pierwszego
+   i ostatniego zamknięcia punktu. Godziny przyjazdu do punktu program nie zapisuje, więc jazdy i postojów osobno nie dzielimy.
+   Trasa w toku bez zmian (właściciel 3.12: bez „+40 min” w trakcie). */
+function przebiegZakonczonej(t) {
+  if (!t || t.status !== 'zakonczona') return null;
+  const zamkniete = (t.przystanki || []).filter(p => p.zamkniete_o && (p.status === 'dostarczone' || p.status === 'nieudane'))
+    .map(p => ({ czas: String(p.zamkniete_o), nasze: !!p.nasze })).sort((a, b) => (a.czas < b.czas ? -1 : a.czas > b.czas ? 1 : 0));
+  const klienta = zamkniete.filter(x => !x.nasze);
+  const ostatnia = (klienta.length ? klienta : zamkniete).slice(-1)[0];
+  const start = t.start_o || (zamkniete[0] && zamkniete[0].czas) || '';
+  const koniec = t.koniec_o || (ostatnia && ostatnia.czas) || '';
+  if (!start || !koniec) return null;
+  const minuty = c => ETA.minutyOdPoczatkuDnia(c, t.data);
+  const godzina = c => samaGodzina(c) + ETA.dzienEta({ eta_dni: Math.floor((minuty(c) || 0) / 1440) });
+  const od = minuty(start), doK = minuty(koniec);
+  const trwa = od != null && doK != null ? Math.max(0, doK - od) : null;
+  const plan = t.szacunek && Number.isFinite(Number(t.szacunek.minuty)) ? Number(t.szacunek.minuty) : null;
+  return { wyjazd: godzina(start), wyjazdZPunktu: !t.start_o, ostatnia: ostatnia ? godzina(ostatnia.czas) : '',
+    koniec: godzina(koniec), koniecKlik: !!(t.koniec_o && t.koniec_klik), trwa, plan,
+    roznica: trwa != null && plan != null ? trwa - plan : null };
+}
+
+function kartaPrzebiegu(t, pr) {
+  const r = pr.roznica;
+  const porownanie = r == null ? ''
+    : Math.abs(r) < 5 ? `tyle, ile zakładał plan (${godzinyMinuty(pr.plan)})`
+    : `o ${godzinyMinuty(Math.abs(r))} ${r > 0 ? 'dłużej' : 'krócej'} niż plan (${godzinyMinuty(pr.plan)})`;
+  return `<div class="karta" id="tr-przebieg-rzeczywisty">
+        <div class="karta-gora"><h2 style="margin:0">Rzeczywisty przebieg</h2>
+          <span class="plakietka ${r != null && r >= 5 ? 'p-oczekuje' : 'p-dostarczone'}">${escHtml(pr.trwa == null ? '—' : godzinyMinuty(pr.trwa))}</span></div>
+        <div class="gk-kafelki bez-karty kafelki-czasu">
+          <div class="gk-kafelek"><span class="etykieta">Wyjazd</span><b>${escHtml(pr.wyjazd)}</b></div>
+          <div class="gk-kafelek"><span class="etykieta">Ostatnia dostawa</span><b>${escHtml(pr.ostatnia || '—')}</b></div>
+          <div class="gk-kafelek"><span class="etykieta">Koniec</span><b>${escHtml(pr.koniec)}</b></div>
+          <div class="gk-kafelek"><span class="etykieta">Czas trasy</span><b>${escHtml(pr.trwa == null ? '—' : godzinyMinuty(pr.trwa))}</b></div>
+        </div>
+        <p class="male slaby" style="margin-top:10px">
+          ${porownanie ? `Trasa trwała ${escHtml(porownanie)}.` : 'Planu czasu tej trasy nie ma — porównania brak.'}
+          ${pr.wyjazdZPunktu ? '<br>Wyjazd = pierwszy zamknięty punkt — kierowca nie kliknął „Rozpocznij pracę”.' : ''}
+          ${pr.koniecKlik ? '' : '<br>Koniec = ostatni zamknięty punkt — kierowca nie kliknął „Zakończ pracę”.'}
+        </p>
+      </div>`;
 }
 
 function wierszPrzystanku(p, indeks, ile, admin, statusTrasy) {
@@ -3489,7 +3565,7 @@ async function rysujZywo(cel, data) {
     <h2 style="margin-top:20px">${data && data !== dzisiaj() ? 'Trasy ' + escHtml(polskaData(data)) : 'Trasy dziś'}${dane.trasy.length < wszystkieTrasy.length
       ? ` <span class="plakietka p-oczekuje" style="margin-left:6px">${dane.trasy.length} z ${wszystkieTrasy.length}</span>` : ''}
       <span class="male slaby" style="font-weight:400">— stan na ${escHtml(dane.teraz)},
-        odświeża się co 30&nbsp;s</span></h2>
+        odświeża się co 30&nbsp;s</span>${przyciskUkryjSekcje('zywo')}</h2>
     ${dane.trasy.length ? dane.trasy.map(t => kartaNaZywo(t, dane.data)).join('')
       : wszystkieTrasy.length ? `<p class="male slaby">Filtry ukrywają wszystkie trasy (${wszystkieTrasy.length}) — kliknij „Wyczyść filtry”.</p>`
       : `<div class="karta"><div class="pusto"><span class="duza-ikona">${GKIkony.html('kalendarz', 38)}</span>
@@ -3515,6 +3591,91 @@ async function rysujZywo(cel, data) {
   podepnijPunktyZywo(cel, data);
   const planuj2 = cel.querySelector('#p-planuj-2');
   if (planuj2) planuj2.onclick = () => pokazEkran('trasy', { data: dane.data });
+  zastosujUkryciaPulpitu();              // odświeżenie co 30 s rysuje nagłówek od nowa — ukrycie zostaje
+}
+
+/* B4 (audyt 11.12.2026): „Ukryj” / „Pokaż” przy sekcjach Pulpitu SP — jak w Panelu Zarządczym GK (7.12): ukryta zostawia nagłówek,
+   treść znika. Pamięć na osobę w tej przeglądarce pod NOWYM kluczem gk-trasy.pulpitUkryte = { <id osoby>: { sekcja: wpis } }
+   (istniejące klucze bez zmian). Wpis: true = ukryta do „Pokaż”; { idy } przy „Do zatwierdzenia” = dostawy widoczne w chwili
+   ukrycia — nowa dostawa odsłania sekcję sama (jak nowa awaria w Panelu). „Ostatnio zatwierdzone” było zwinięte od zawsze:
+   tam przycisk otwiera i zamyka tę samą sekcję, a pamięć trzyma „pokaz” (domyślnie zwinięta, jak dotąd). */
+const SEKCJE_PULPITU_SP = ['przyjecie', 'zywo', 'zatwierdzone', 'auta'];
+const MAX_IDY_UKRYCIA_SP = 300;
+let idyDoPrzyjeciaPulpitu = [];
+function kluczOsobyPulpitu() { return stan.uz && stan.uz.id != null ? String(stan.uz.id) : ''; }
+function wszystkieUkryciaPulpitu() {
+  try { const w = JSON.parse(Pamiec.czytaj('pulpitUkryte') || '{}'); return w && typeof w === 'object' && !Array.isArray(w) ? w : {}; }
+  catch (e) { return {}; }
+}
+function ukryteSekcjePulpitu() {
+  const s = wszystkieUkryciaPulpitu()[kluczOsobyPulpitu()];
+  return s && typeof s === 'object' ? s : {};
+}
+function zapiszUkryteSekcjePulpitu(s) {
+  const ja = kluczOsobyPulpitu();
+  if (!ja) return;
+  const w = wszystkieUkryciaPulpitu();
+  if (Object.keys(s).length) w[ja] = s; else delete w[ja];
+  Pamiec.zapisz('pulpitUkryte', JSON.stringify(w));
+}
+function sekcjaPulpituUkryta(wpis, idyTeraz) {
+  if (wpis === true) return true;
+  if (wpis && typeof wpis === 'object' && Array.isArray(wpis.idy)) {
+    const byly = new Set(wpis.idy.map(String));
+    return !(idyTeraz || []).some(id => !byly.has(String(id)));
+  }
+  return false;
+}
+function przyciskUkryjSekcje(sekcja, widoczna) {
+  const w = widoczna !== false;
+  return `<button type="button" class="maly przelacz-sekcje" data-przelacz="${escHtml(sekcja)}" aria-expanded="${escHtml(String(w))}">${escHtml(w ? 'Ukryj' : 'Pokaż')}</button>`;
+}
+function zastosujUkryciaPulpitu() {
+  const s = ukryteSekcjePulpitu();
+  let zmiana = false;
+  for (const sekcja of SEKCJE_PULPITU_SP) {
+    const el = document.querySelector(`[data-sekcja-pulpitu="${sekcja}"]`);
+    if (!el) continue;
+    const b = el.querySelector(`[data-przelacz="${sekcja}"]`);
+    if (sekcja === 'zatwierdzone') {
+      if (b) { b.textContent = el.open ? 'Ukryj' : 'Pokaż'; b.setAttribute('aria-expanded', String(el.open)); }
+      continue;
+    }
+    const ukryta = sekcjaPulpituUkryta(s[sekcja], sekcja === 'przyjecie' ? idyDoPrzyjeciaPulpitu : null);
+    if (sekcja in s && !ukryta) { delete s[sekcja]; zmiana = true; }      // nowa dostawa odsłoniła sekcję
+    el.classList.toggle('sekcja-zwinieta', ukryta);
+    if (b) { b.textContent = ukryta ? 'Pokaż' : 'Ukryj'; b.setAttribute('aria-expanded', String(!ukryta)); }
+  }
+  if (zmiana) zapiszUkryteSekcjePulpitu(s);
+}
+function podepnijUkryciaPulpitu(pole) {
+  const zatw = pole.querySelector('[data-sekcja-pulpitu="zatwierdzone"]');
+  if (zatw) {
+    if (ukryteSekcjePulpitu().zatwierdzone === 'pokaz') zatw.open = true;     // „toggle” wczyta listę (podepnijZatwierdzone)
+    zatw.addEventListener('toggle', () => {
+      const s = ukryteSekcjePulpitu();
+      if (zatw.open) s.zatwierdzone = 'pokaz'; else delete s.zatwierdzone;
+      zapiszUkryteSekcjePulpitu(s);
+      zastosujUkryciaPulpitu();
+    });
+  }
+  pole.querySelectorAll('[data-sekcja-pulpitu]').forEach(el => el.addEventListener('click', ev => {
+    const b = ev.target.closest('[data-przelacz]');
+    if (!b || !el.contains(b) || !kluczOsobyPulpitu()) return;
+    ev.preventDefault();                 // w <summary> sam przycisk nie przełącza <details> — robimy to niżej
+    ev.stopPropagation();
+    const sekcja = b.dataset.przelacz;
+    if (sekcja === 'zatwierdzone') { el.open = !el.open; return; }
+    const s = ukryteSekcjePulpitu();
+    if (b.getAttribute('aria-expanded') === 'true') {
+      s[sekcja] = sekcja === 'przyjecie' ? { idy: idyDoPrzyjeciaPulpitu.slice(0, MAX_IDY_UKRYCIA_SP).map(String) } : true;
+    } else delete s[sekcja];
+    zapiszUkryteSekcjePulpitu(s);
+    zastosujUkryciaPulpitu();
+    // Mapa Leaflet schowana pod display:none po odsłonięciu ma zły rozmiar.
+    if (sekcja === 'auta' && pulpitAuta && pulpitAuta.mapa && pulpitAuta.mapa.invalidateSize) setTimeout(() => pulpitAuta.mapa.invalidateSize(), 0);
+  }));
+  zastosujUkryciaPulpitu();
 }
 
 /* ---- Rozwijana lista punktów trasy w toku (2026-11-18, decyzja właściciela)
@@ -4157,7 +4318,7 @@ async function pobierzCsv(nazwa, od, doDnia, kierowcaId, dodatki) {
   if (!w) return;
   const link = document.createElement('a');
   link.href = adresDanych(`/api/eksport/${nazwa}.csv?od=${od}&do=${doDnia}`
-    + (nazwa === 'raport-pracy-pelny' && kierowcaId ? '&kierowca=' + kierowcaId : '') + (dodatki || '')
+    + (kierowcaId ? '&kierowca=' + kierowcaId : '') + (dodatki || '')   // T3 (11.12): filtr kierowcy w każdym pliku
     + `&t=${encodeURIComponent(w.token)}`);
   link.download = '';
   document.body.appendChild(link);
@@ -4169,8 +4330,11 @@ async function pobierzCsv(nazwa, od, doDnia, kierowcaId, dodatki) {
    wspólny moduł gk-pliki.js). Excel i PDF robi przeglądarka z TEGO SAMEGO pliku CSV z serwera (ten sam token, te same uprawnienia:
    tylko biuro), więc w każdym formacie są te same wiersze. CSV — bez zmian (pobierzCsv). */
 const NAZWY_ZESTAWIEN = { dostawy: 'Dostawy', trasy: 'Trasy', klienci: 'Klienci', raporty: 'Raporty kierowców', 'raport-pracy-pelny': 'Raport pracy' };
+/* Pliki ze Statystyk (Excel, PDF, CSV) pobiera tylko Szef Sprzedaży i Menedżer (decyzja właściciela 11.12) — biuro ogląda
+   Statystyki bez „Pobierz”; serwer i tak odmawia (403). */
+function mozePobieracPliki() { return jestAdministratorem(); }
 function menuPobierz(grupy, opcje) {
-  if (typeof GKPliki === 'undefined' || jestPodgladem()) return '';
+  if (typeof GKPliki === 'undefined' || jestPodgladem() || !mozePobieracPliki()) return '';
   return GKPliki.menu(Object.assign({ grupy: grupy.map(g => (typeof g === 'string'
     ? { co: g, nazwa: grupy.length > 1 ? NAZWY_ZESTAWIEN[g] : '', formaty: ['xlsx', 'pdf', 'csv'], atrybuty: { csv: `data-eksport="${g}"` } } : g)) }, opcje || {}));
 }
@@ -4208,12 +4372,13 @@ async function rysujDoSprawdzenia(pole, param) {
       <label>Do<input type="date" id="rb-do" value="${doDnia}"></label>
       <button id="rb-14">Ostatnie 14 dni</button>
       <button id="rb-miesiac">Ten miesiąc</button>
-      ${menuPobierz(['dostawy'], { napis: 'Pobierz dostawy' }) || `<button data-eksport="dostawy">${ikonka('pobierz')}Dostawy do Excela</button>`}
+      ${mozePobieracPliki() ? menuPobierz(['dostawy'], { napis: 'Pobierz dostawy' }) || `<button data-eksport="dostawy">${ikonka('pobierz')}Dostawy do Excela</button>` : ''}
     </div>
-    <div class="wstega info" style="margin-bottom:12px">Godziny, kilometry i paliwo wszystkich kierowców oglądają
-      Szef Sprzedaży i Menedżer.</div>
+    <div class="wstega info" style="margin-bottom:12px">Godziny, kilometry i paliwo wszystkich kierowców oglądają, a pliki
+      ze Statystyk pobierają Szef Sprzedaży i Menedżer.</div>
     <div id="rb-braki"></div>`;
-  pole.querySelector('[data-eksport]').onclick = () => pobierzCsv('dostawy', od, doDnia);
+  const csv = pole.querySelector('[data-eksport]');
+  if (csv) csv.onclick = () => pobierzCsv('dostawy', od, doDnia);
   if (typeof GKPliki !== 'undefined') GKPliki.podepnij(pole, w => pobierzZestawienie(w.co, w.format, od, doDnia));
   rysujBraki(pole.querySelector('#rb-braki'), od, doDnia);
   const odswiez = (o, d) => pokazEkran('statystyki', { czesc: 'sprawdzenie', od: o, do: d });
@@ -4299,7 +4464,7 @@ async function rysujPraceKierowcow(pole, param) {
   pole.querySelectorAll('[data-eksport]').forEach(przycisk =>
     przycisk.onclick = () => pobierzCsv(przycisk.dataset.eksport, od, doDnia, kierowcaId));
   if (typeof GKPliki !== 'undefined') GKPliki.podepnij(pole, w => pobierzZestawienie(w.co, w.format, od, doDnia,
-    w.co === 'raport-pracy-pelny' && kierowcaId ? '&kierowca=' + kierowcaId : ''));
+    kierowcaId ? '&kierowca=' + kierowcaId : ''));
 
   rysujBraki(pole.querySelector('#rb-braki'), od, doDnia);
 
@@ -4634,25 +4799,14 @@ async function rysujUstawieniaBiura(pole, czesc) {
 
 /* ===================================================== USTAWIENIA (wszystkie role)
 
-   Noc 10/11.12.2026 (decyzja właściciela 5, ten sam układ co Panel Zarządczy GK): dawna „Administracja” (Szef Sprzedaży,
-   Menedżer), „Ustawienia firmy” (biuro), okno „Konto” i pozycje menu „Kody QR aplikacji” / „Moje uprawnienia” to jedno
-   „Ustawienia” w grupach. Każda rola widzi swoje grupy (serwer i tak egzekwuje to samo — te same endpointy i te same 403):
-   - Moje konto — każdy (kierowca i Podgląd tylko tę grupę): kto, Zmień hasło, Dane w tym urządzeniu, Kody QR, Moje uprawnienia, Wyloguj;
-   - Ludzie — biuro: konta kierowców i Zaproś kierowcę; Szef Sprzedaży i Menedżer: Pracownicy, Zaproś kierowcę, Role i uprawnienia;
-   - Firma — firma i baza, godziny dojazdu, przerwy kierowcy, auta, powiadamianie klienta, Miejsca wyjazdu (biuro: bez aut i poczty,
-     do odczytu, gdy serwer tak mówi);
-   - Serwer — tylko Szef Sprzedaży i Menedżer: kopie, dostęp z telefonów, połączenia (Panel, GK Flota, IKOL, trasy po drogach),
-     przechowywanie danych. Wstęgi alarmów (kopie, tunel, stały adres) stoją na górze tej grupy.
-   Kody grup są nowe tylko w parametrach ekranu (bez kluczy pamięci). Stare adresy: #administracja i { zakladka } → STARE_EKRANY
-   w app.js; #ustawienia z pushu alarmu → Serwer (administrator) albo Firma (biuro); { sekcja } wstęg alarmów → Serwer. */
-/* Części Ustawień (runda ujednolicenia 11.12 — standard Panelu Zarządczego GK i GK Flota): pigułka otwiera JEDNĄ część, nie całą
-   grupę. Na komputerze rząd pigułek: „Moje konto”, potem podpis grupy (Ludzie / Firma / Serwer) i pigułki jej części; na telefonie
-   lista K-P11 z nagłówkami grup i pozycjami części, „‹ Ustawienia” wraca do listy. `drzwi` — okno nad Ustawieniami (Role
-   i uprawnienia), bez zmiany części. `dla`: admin (Szef Sprzedaży, Menedżer), biuro (konto biura), wszyscy. */
+   Jeden ekran dla każdej roli, części w grupach Moje konto · Ludzie · Zakład · Serwer (jak Panel Zarządczy GK i GK Flota,
+   STYL-GK §8). Pigułka (komputer) albo pozycja listy (telefon) otwiera jedną część; `drzwi` — okno nad Ustawieniami (Role
+   i uprawnienia). `dla`: admin (Szef Sprzedaży, Menedżer), biuro, wszyscy — serwer i tak egzekwuje te same progi. Kody grup
+   i części żyją tylko w parametrach ekranu; stare adresy (#administracja, { zakladka }) prowadzi tu STARE_EKRANY w app.js. */
 const GRUPY_USTAWIEN = [
   { id: 'konto', napis: 'Moje konto', ikona: 'osoba' },
   { id: 'ludzie', napis: 'Ludzie', ikona: 'konta' },
-  { id: 'firma', napis: 'Firma', ikona: 'firma' },
+  { id: 'firma', napis: 'Zakład', ikona: 'firma' },
   { id: 'serwer', napis: 'Serwer', ikona: 'dane' },
 ];
 const CZESCI_USTAWIEN = [
@@ -4801,7 +4955,7 @@ function wrocDoUstawien() {
   pokazEkran('ustawienia', { czesc: stan.ustawieniaCzesc });
 }
 
-/* Ustawienia Szefa Sprzedaży i Menedżera: grupy Ludzie, Firma i Serwer z jednego zestawu danych (te same karty, te same
+/* Ustawienia Szefa Sprzedaży i Menedżera: grupy Ludzie, Zakład i Serwer z jednego zestawu danych (te same karty, te same
    endpointy co dawne zakładki Administracji — rozdzielone na grupy, nic nie kopiujemy). */
 async function rysujUstawieniaAdmina(pole, param, czesc) {
   const [u, ustawienia] = await Promise.all([
@@ -5034,8 +5188,12 @@ async function rysujUstawieniaAdmina(pole, param, czesc) {
     d.addEventListener('toggle', () => { if (d.open) otwarte.add(d.id); else otwarte.delete(d.id); });
   });
   if (param && param.sekcja) otworzSekcjeUstawien(pole, param.sekcja);
-  pole.querySelectorAll('[data-do-ustawien]').forEach(e => e.onclick = () =>
-    otworzSekcjeUstawien(pole, SEKCJA_ALARMU[e.dataset.doUstawien]));
+  // Każda część rysuje tylko swoje karty: sekcji alarmu z innej części tu nie ma — otwieramy tamtą część.
+  pole.querySelectorAll('[data-do-ustawien]').forEach(e => e.onclick = async () => {
+    const sekcja = SEKCJA_ALARMU[e.dataset.doUstawien];
+    if (otworzSekcjeUstawien(pole, sekcja)) return;
+    if (await moznaOpuscicGrupe()) pokazEkran('ustawienia', { sekcja });
+  });
 
   podepnijKopie(pole);
 
@@ -5573,8 +5731,8 @@ function oknoBusa(b) {
 /* --------------------------------------------- alarmy dla administratora */
 
 /* Wstęgi alarmów (ETAP 2): kopia, adres na Pages (wpisuje go hub), tunel, dysk.
-   Klikalne — na pulpicie prowadzą do Ustawień, w Ustawieniach otwierają
-   sekcję w Ustawieniach → Serwer, która alarm naprawia (data-do-ustawien = kod). */
+   Klikalne — w Ustawieniach otwierają sekcję w Ustawieniach → Serwer, która alarm
+   naprawia (data-do-ustawien = kod). Na Pulpicie ich nie ma (A7, 11.12) — jest wpis pod dzwonkiem. */
 function wstegiAlarmow(alarmy, doUstawien) {
   return (alarmy || []).map(a => `<div class="wstega ${a.poziom === 'blad' ? 'blad' : 'uwaga'}"
       style="margin-bottom:10px${doUstawien ? ';cursor:pointer' : ''}"
@@ -5665,7 +5823,7 @@ function menuPobierzTras(od, doDnia) {
   return menuPobierz(['trasy', 'dostawy'], { okres: { od, do: doDnia }, klasa: 'pobierz-tras' });
 }
 function pozycjaPobierzWWiecej() {
-  if (typeof GKPliki === 'undefined' || jestPodgladem()) return '';
+  if (typeof GKPliki === 'undefined' || jestPodgladem() || !mozePobieracPliki()) return '';
   return `<button type="button" class="wiecej-pobierz" data-wiecej-pobierz>${ikonka('pobierz')}Pobierz</button>`;
 }
 
@@ -6530,6 +6688,11 @@ async function rysujBraki(pole, od, doDnia) {
           ${lista.length > 25 ? `<p class="male slaby">…i jeszcze ${lista.length - 25}</p>` : ''}`;
       }).join('') : '<p class="male slaby">Wszystko się zgadza — żadnych braków w tym okresie.</p>'}
 
+      ${(w.usterki || []).length ? `<h3 style="margin:18px 0 4px">Usterki w raportach kierowców (${w.usterki.length})</h3>
+        ${w.usterki.slice(0, 25).map(u => `<div class="brak"><span class="znak uwaga">${ikonka('ostrzezenie')}</span>
+          <span style="flex:1"><span class="male">${escHtml(u.opis)}</span>
+            <span class="male slaby" style="display:block">${escHtml(polskaData(u.data))} · ${escHtml(u.kto)}${u.auto ? ' · ' + escHtml(u.auto) : ''}</span></span>
+          ${u.trasa ? `<button class="maly" data-trasa-brak="${u.trasa}">Trasa</button>` : ''}</div>`).join('')}` : ''}
       ${w.spalanie.length ? `<h3 style="margin:18px 0 4px">Spalanie</h3>
         <div class="male">${w.spalanie.map(s =>
           `<b>${escHtml(s.bus)}</b>: ${liczbaPl(s.srednia)} l/100 km
