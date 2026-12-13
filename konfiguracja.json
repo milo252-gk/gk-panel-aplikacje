@@ -1,6 +1,6 @@
 {
   "hub": "https://insider-flyer-economies-all.trycloudflare.com",
-  "zmieniono": "2026-12-13T20:18:58.950Z",
+  "zmieniono": "2026-12-13T20:19:55.227Z",
   "wersje": {
     "wspolne": "wspolne-28e513b69a24",
     "panel": "panel-26c21a105cc6",
@@ -9,6 +9,7 @@
     "kj": "kj-3237ab2e4b0f"
   },
   "programy": {
-    "szkolenia": "https://significant-geometry-civil-certificates.trycloudflare.com"
+    "szkolenia": "https://significant-geometry-civil-certificates.trycloudflare.com",
+    "wycena": "https://smilies-fixed-emissions-minimum.trycloudflare.com"
   }
 }
