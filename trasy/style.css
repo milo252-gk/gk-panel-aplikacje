@@ -13,7 +13,7 @@
 
 :root{
   color-scheme:light;
-  --wersja-arkusza:'trasex-3d9f8221d493';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
+  --wersja-arkusza:'trasex-044a0b913b47';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
 
   /* ---- A) BARWY MARKI -------------------------------------------------
      Wzięte wprost z firmowych znaków — próbkowane z plików logo, nie dobrane
@@ -1481,6 +1481,9 @@ a.gk-kafelek-cel { text-decoration: none; }
 .rcp-zestawienie td.rcp-czas{font-weight:700}
 .rcp-zestawienie td.rcp-zle:not(.zero){color:var(--czerwony); font-weight:600}
 .rcp-zestawienie tr.rcp-razem th,.rcp-zestawienie tr.rcp-razem td{border-top:2px solid var(--ramka-mocna); border-bottom:0; font-weight:700}
+/* 13.12 (właściciel): nagłówki kolumn jak w Panelu GK — zwykłe litery (wielkie z odstępami łamały „Ponad 8 h” na dwa wiersze). */
+.rcp-zestawienie th{text-transform:none; letter-spacing:0}
+.rcp-zestawienie thead th{font-size:13px; line-height:1.25; vertical-align:bottom}
 @media (max-width:700px){
   /* telefon: każda osoba jako karta z podpisanymi liczbami — strona nie przewija się w bok */
   .rcp-zestawienie .tabela-wsk{min-width:0; display:block}

@@ -272,10 +272,12 @@ EKRANY.rcp = {
       // 10.12 (właściciel): czas kadry (Szef Sprzedaży — `w.kadra`) zatwierdza tylko Menedżer; Szef Sprzedaży widzi takie dni bez przycisków.
       const wlasny = !!S.ja && String(w.pracownik) === String(S.ja);
       const kadra = !wlasny && !!w.kadra && !S.jaMenedzer;
+      // 13.12 (właściciel): kolejność jak w Panelu GK — „Odbicia” po lewej, Zatwierdź / Wycofaj po prawej (decyzja zawsze na końcu rzędu).
       if (wlasny || kadra) akcje.appendChild(el('span', 'slaby rcp-wlasny', wlasny ? WLASNY_CZAS : CZAS_KADRY));
+      akcje.appendChild(przycisk(otwarty ? 'Zwiń' : 'Odbicia', 'maly', 'popraw'));
+      if (wlasny || kadra) { /* bez decyzji przy własnym dniu i czasie kadry */ }
       else if (zat) akcje.appendChild(przycisk('Wycofaj', 'maly', 'wycofaj'));
       else if (!wPracy && (w.odbicia || []).length) akcje.appendChild(przycisk((w.anomalie || []).length ? 'Zatwierdź mimo uwag' : 'Zatwierdź', 'maly', 'zatwierdz'));
-      akcje.appendChild(przycisk(otwarty ? 'Zwiń' : 'Odbicia', 'maly', 'popraw'));
       gora.append(opis, akcje);
       karta.appendChild(gora);
       if (otwarty) {
@@ -305,15 +307,15 @@ EKRANY.rcp = {
       return karta;
     }
 
-    // Pasek zakresu (Od, Do, Szukaj, Pokaż) i gotowe okresy — wspólne dla Dni i Zestawienia. poSzukaj — co odświeżyć przy pisaniu.
+    // Pasek zakresu (Od, Do, Szukaj, Odśwież) i gotowe okresy — wspólne dla Dni i Zestawienia. poSzukaj — co odświeżyć przy pisaniu.
     function pasekOkresu(poSzukaj) {
       const pasek = el('form', 'rcp-pasek', '', { autocomplete: 'off' });
       const od = el('input', '', '', { type: 'date', name: 'od', required: 'required', value: S.od });
       const dd = el('input', '', '', { type: 'date', name: 'do', required: 'required', value: S.do });
       const szukaj = el('input', '', '', { type: 'search', name: 'szukaj', placeholder: 'nazwisko', value: S.szukaj });
       for (const [t, c] of [['Od', od], ['Do', dd], ['Szukaj', szukaj]]) { const lab = el('label', '', t); lab.appendChild(c); pasek.appendChild(lab); }
-      // „Pokaż” zwykły (12.12, „mniej pomarańczu”): główna na ekranie Dni jest jedna czynność — „Zatwierdź dni bez uwag”.
-      pasek.appendChild(el('button', '', 'Pokaż', { type: 'submit' }));
+      // „Odśwież” zwykły (12.12, „mniej pomarańczu”; nazwa jak w Panelu GK od 13.12): główna na ekranie Dni jest jedna czynność — „Zatwierdź dni bez uwag”.
+      pasek.appendChild(el('button', '', 'Odśwież', { type: 'submit' }));
       pasek.addEventListener('submit', ev => {
         ev.preventDefault();
         if (!od.value || !dd.value || dd.value < od.value) { komunikat('Sprawdź daty: „do” nie może być przed „od”.', 'blad'); return; }
@@ -328,13 +330,13 @@ EKRANY.rcp = {
       return [pasek, gotowe];
     }
     // „Zatwierdź dni bez uwag”: dni z widocznej listy, przy których i tak stoi zwykłe „Zatwierdź” — bez uwag, z odbiciami, nie „w pracy”,
-    // nie własny dzień i nie kadra u Szefa Sprzedaży. Dni z uwagami zostają do świadomego kliknięcia.
+    // nie własny dzień i nie kadra u Szefa Sprzedaży. Dni z uwagami i (właściciel 2026-12-13) ze spóźnieniem zostają do świadomego kliknięcia.
     const hurtem = () => wiersze(S.dni, S.filtr, S.szukaj).filter(w => status(w) === 'do_zatwierdzenia' && (w.odbicia || []).length
-      && !(S.ja && String(w.pracownik) === String(S.ja)) && !(w.kadra && !S.jaMenedzer));
+      && !(w.spoznienie_min > 0) && !(S.ja && String(w.pracownik) === String(S.ja)) && !(w.kadra && !S.jaMenedzer));
     async function zatwierdzHurtem() {
       const lista = hurtem();
       if (lista.length < 2) return;
-      if (!(await potwierdz('Zatwierdzić dni bez uwag?', 'Zatwierdzisz ' + lista.length + ' dni z tej listy — te, przy których nie ma uwag. Każde zatwierdzenie możesz potem wycofać.',
+      if (!(await potwierdz('Zatwierdzić dni bez uwag?', 'Zatwierdzisz ' + lista.length + ' dni z tej listy — bez uwag i bez spóźnienia. Każde zatwierdzenie możesz potem wycofać.',
                             { tak: 'Zatwierdź', nie: 'Nie' }))) return;
       let ok = 0, zly = null, powod = '';
       for (const w of lista) {
@@ -355,7 +357,7 @@ EKRANY.rcp = {
         const w = wiersze(S.dni, S.filtr, S.szukaj);
         const ile = hurtem().length;
         if (ile > 1) pasekHurtu.append(przycisk('Zatwierdź dni bez uwag · ' + ile, 'glowny maly', 'zatwierdz-hurtem'),
-                                       el('span', 'slaby', 'Tylko dni z tej listy, przy których nie ma uwag. Dni z uwagami zatwierdzasz osobno.'));
+                                       el('span', 'slaby', 'Tylko dni z tej listy bez uwag i bez spóźnienia. Pozostałe zatwierdzasz osobno.'));
         if (!w.length) lista.appendChild(el('div', 'karta', l.wszystkie ? 'Nic w tym filtrze.' : 'Brak odbić w tym okresie.'));
         for (const x of w) lista.appendChild(wierszDnia(x));
       };
