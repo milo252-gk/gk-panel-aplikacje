@@ -214,7 +214,7 @@
     if (!lista.length || zatwierdzamHurtem) return;
     const osob = new Set(lista.map(w => w.pracownik)).size;
     if (!(await P.potwierdz(`Zatwierdzić ${lista.length} ${lista.length === 1 ? 'dzień' : 'dni'} bez uwag?`,
-      `Okres ${dataPl(S.od)} – ${dataPl(S.do)}, osób: ${osob}. Dni z uwagami (np. brak wyjścia) zostają do osobnego sprawdzenia. Zatwierdzenie każdego dnia można wycofać.`, 'Zatwierdź'))) return;
+      `Okres ${dataPl(S.od)} – ${dataPl(S.do)}, osób: ${osob}. Dni z uwagami (np. brak wyjścia) i ze spóźnieniem zostają do osobnego sprawdzenia. Zatwierdzenie każdego dnia można wycofać.`, 'Zatwierdź'))) return;
     zatwierdzamHurtem = true;
     let ok = 0, zly = null, powod = '';
     try {
@@ -268,7 +268,7 @@
       <div class="chipy karta-chipy" role="group" aria-label="Filtr dni">${W.RCP_FILTRY.map(([k, nazwa]) =>
         `<button type="button" class="chip${(k === 'z_uwagami' || k === 'spoznienia') && licznik[k] ? ' spoznione' : ''}" data-filtr="${k}" aria-pressed="${S.filtr === k}">${esc(nazwa)}${licznik[k] ? ` · ${licznik[k]}` : ''}</button>`).join('')}</div>
       ${hurtem().length > 1 ? `<div class="rcp-hurtem"><button type="button" class="glowny maly" data-akcja="zatwierdz-hurtem">Zatwierdź dni bez uwag · ${hurtem().length}</button>
-        <span class="slaby">Tylko dni z tej listy, przy których nie ma uwag. Dni z uwagami zatwierdzasz osobno.</span></div>` : ''}
+        <span class="slaby">Tylko dni z tej listy bez uwag i bez spóźnienia. Pozostałe zatwierdzasz osobno.</span></div>` : ''}
       <div class="lista">${wiersze.map(wierszDnia).join('') || `<p class="pusto${S.dni && S.filtr === 'do_zatwierdzenia' && !l.razem ? '' : ''}">${S.dni === null ? 'Wczytuję…' : (l.razem ? 'Nic w tym filtrze.' : 'Brak odbić w tym okresie.')}</p>`}</div>`;
   }
 

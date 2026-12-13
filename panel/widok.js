@@ -4225,8 +4225,9 @@
     return { rodzaj: 'blad', tekst: `Zatwierdzono ${ok} z ${razem}. Zatrzymano na: ${wiersz.nazwa} ${wiersz.dzienOpis} — ${powodZKropka} `
       + `Pozostałe dni (${razem - ok}) nie są zatwierdzone — popraw ten dzień i kliknij jeszcze raz.` };
   }
+  /* Właściciel 2026-12-13: dzień ze spóźnieniem też nie idzie hurtem — kierownik zatwierdza go osobno, świadomie. */
   function rcpDoZatwierdzeniaHurtem(wiersze, opcje) {
-    return (wiersze || []).filter(w => { const a = rcpAkcjeDnia(w, opcje); return a.zatwierdz === 'Zatwierdź' && a.glowny; });
+    return (wiersze || []).filter(w => { const a = rcpAkcjeDnia(w, opcje); return a.zatwierdz === 'Zatwierdź' && a.glowny && !(w.spoznienie > 0); });
   }
 
   const PanelWidok = { klasaWykonanych, opisBezNazwy, nazwyStatusowFiltra, OPIS_KOLEJNOSCI_DOMYSLNEJ, licznikListy, ktoPracowal, rcpCzas, rcpUwaga, RCP_FILTRY, rcpWiersze, rcpAkcjeDnia, RCP_WLASNY_CZAS, RCP_CZAS_KADRY, rcpCzytnikKrok, rcpCzytnikKoniec, RCP_CZYTNIK_CISZA_MS, rcpOdbicieOpis, rcpBiuroOpis, rcpDzis, rcpLiczby, rcpZNieobecnosciami, rcpRodzajNieobecnosci, rcpOkres, rcpOkresy, rcpPodsumowanie, rcpDoZatwierdzeniaHurtem, rcpWynikHurtu, rcpPrzedzialy, rcpGodzinyOpis, rcpGodzinyLista, CZYNNOSCI_POZYCJI, GOTOWE_CZYNNOSCI, podpowiedziCzynnosci, gotowaCzynnosc, checklistaDoFormularza, pozycjaZZapisanego, zmianyPowiazane, zastosujPowiazane, nazwaPorownawcza, checklistaTeraz, wieluAdresatow, zleceniaTeraz, RODZAJE_ZADAN, nazwaRodzaju, rodzajZlecenia, polaczZadania, listaProb, postepZlecenia, maszynyPostepZlecenia, maszynyPostepPozycji, szczegolyPozycji, zadaniaDoChecklisty, nazwaPracownika, filtrujZlecenia, zleceniaWedlugFiltrow, zakresDat, sortujWgDaty, kluczFiltrow, filtryZPamieci, filtryDoPamieci, opisFiltrow, filtryAktywne, SORTOWANIA, OKRESY_DNI, naZmiane, zleceniaNaZmiane, statystykiOsob, urlopyLista, urlopZFormularza, osobyDoUrlopow, zgloszeniaLista, zlecenieZeZgloszenia, bhpLista, zlecenieZBhp,
