@@ -100,7 +100,7 @@ const MiaryFloty = (() => {
       document.addEventListener('click', ev => { if (dymek && !dymek.showPopover && !dymek.contains(ev.target)) zamknij(); });
     }
   }
-  return { DEFINICJE, dolaczDoKafli, zamknij };
+  return { DEFINICJE, dolaczDoKafli, zamknij, tytul };
 })();
 
 /* ------------------------------------------------------------ narzędzia */
@@ -154,6 +154,7 @@ EKRANY.pulpit = {
     const d = await sprobuj(() => API.get('/api/pulpit'));
     if (!d) { pole.innerHTML = '<div class="pusto">Nie udało się wczytać pulpitu.</div>'; return; }
     const kaf = d.kafelki || {};
+    const liczby = liczbyPulpitu(kaf, d.usterki);
 
     // Karta zostaje z nagłówkiem (firma · miesiąc) i stopką (auta w kartotece) — to opis całej floty, nie kafelki;
     // same kafelki to siatka GK-KAFELKI bez własnej karty (karta w karcie dawałaby podwójną ramkę).
@@ -166,7 +167,7 @@ EKRANY.pulpit = {
           <h2>${escHtml(d.firma || 'Flota')}</h2>
           <span class="slaby male">${escHtml(miesiacSlownie(d.okres))}</span>
         </div>
-        <div class="gk-kafelki bez-karty">${htmlKafelkowPulpitu(kafelkiPulpitu(kaf, d.usterki), kaf.auta)}</div>
+        ${htmlLiniiPulpitu(liczby, kaf.auta)}
         <p class="slaby male stopka-pulpitu">
           Aut w kartotece: <b>${kaf.auta || 0}</b>${(d.bez_kierowcy || []).length
             ? ` · bez przypisanego kierowcy: <b>${d.bez_kierowcy.length}</b>` : ''}
@@ -189,14 +190,14 @@ EKRANY.pulpit = {
         ${d.do_sprawdzenia.map(w => escHtml(w.rejestracja)).join(', ')}.
         Sprawdź, czy to nie pomyłka w odczycie.</div>` : ''}
 
-      <h3>Terminy do pilnowania${d.alarmow > (d.alarmy || []).length
+      <h3>Terminy do pilnowania${htmlLiczbSekcji(liczby.terminy)}${d.alarmow > (d.alarmy || []).length
         ? ` <span class="slaby male">(pokazuję ${d.alarmy.length} z ${d.alarmow})</span>` : ''}</h3>
       <div id="p-alarmy">${listaAlarmow(d.alarmy || [])}</div>
 
-      <h3>Przeglądy zaległe za ${escHtml(d.okres ? miesiacSlownie(d.okres) : 'ten miesiąc')}</h3>
+      <h3>Przeglądy zaległe za ${escHtml(d.okres ? miesiacSlownie(d.okres) : 'ten miesiąc')}${htmlLiczbSekcji(liczby.zalegle)}</h3>
       <div id="p-zalegle">${listaZaleglych(d.zalegle || [])}</div>
 
-      ${(d.usterki || []).length ? `<h3>Otwarte usterki</h3>
+      ${(d.usterki || []).length ? `<h3>Otwarte usterki${htmlLiczbSekcji(liczby.usterki)}</h3>
         <div id="p-usterki">${listaUsterekPulpitu(d.usterki)}</div>` : ''}
     `;
 
@@ -207,7 +208,6 @@ EKRANY.pulpit = {
       b.onclick = () => otworzKafelPulpitu(b.dataset.kafel, pole);
     });
     pole.querySelectorAll('[data-do-floty]').forEach(b => { b.onclick = () => pokazEkran('pojazdy'); });   // E2
-    MiaryFloty.dolaczDoKafli(pole.querySelector('.gk-kafelki'));     // P13: „i” (jak liczymy) przy każdym kafelku
     podepnijWstegiAlarmow(pole);
     const doInstrukcji = pole.querySelector('#p-do-instrukcji');
     if (doInstrukcji) doInstrukcji.onclick = () => pokazEkran('awaria');
@@ -241,16 +241,39 @@ function kafelkiPulpitu(kaf, usterki) {
   return { kafelki, spokoj: !kafelki.length };
 }
 
-/* Kafelek klikalny z „i”: <div class="gk-kafelek"> z przyciskiem .gk-kafelek-cel (podpis i liczba; jego ::before pokrywa
-   cały kafelek), a „i” (MiaryFloty.dolaczDoKafli) staje obok — nigdy przycisk w przycisku. */
-function htmlKafelkowPulpitu(w, auta) {
-  if (w.spokoj) {
-    return `<p class="spokoj">${ikonka('haczyk', 18)}${auta
-      ? 'Wszystko w porządku — nic nie jest po terminie, nic nie czeka' : 'Kartoteka jest pusta — nie ma czego pilnować'}</p>`;
-  }
-  return w.kafelki.map(k => `<div class="gk-kafelek ${k.klasa}" data-miara="${k.miara}">
-          <button type="button" class="gk-kafelek-cel" data-kafel="${k.kafel}"><span class="etykieta">${
-            escHtml(k.etykieta)}</span><b>${k.ile}</b></button></div>`).join('');
+/* Pulpit bez kafelków (właściciel 13.12.2026 — jak Panel Zarządczy GK od 12.12): te same liczby co dotąd (kafelkiPulpitu),
+   ale w nagłówkach list, których dotyczą: „Po terminie” i „Terminy w ciągu N dni” przy „Terminy do pilnowania”, zaległe
+   przeglądy przy „Przeglądy zaległe…”, usterki przy „Otwarte usterki”. Liczba bez własnej listy na Pulpicie („Do zatwierdzenia”)
+   stoi w cichej linii karty i prowadzi tam, dokąd prowadził kafelek. Czysta funkcja (testowana bez okna). */
+function liczbyPulpitu(kaf, usterki) {
+  const w = kafelkiPulpitu(kaf, usterki);
+  const maUsterki = (usterki || []).length > 0;
+  const wynik = { linia: [], terminy: [], zalegle: [], usterki: [], spokoj: w.spokoj };
+  w.kafelki.forEach(k => {
+    const miejsce = k.kafel === 'terminy' || k.kafel === 'zalegle' ? k.kafel : (k.kafel === 'usterki' && maUsterki ? 'usterki' : 'linia');
+    const cel = celKafelkaPulpitu(k.kafel);
+    // W nagłówku o tej samej nazwie („Otwarte usterki”, „Przeglądy zaległe”) wystarczy sama liczba.
+    const sama = miejsce === 'zalegle' || miejsce === 'usterki';
+    wynik[miejsce].push(Object.assign({}, k, { napis: sama ? String(k.ile) : `${k.etykieta}: ${k.ile}`, klik: !!(cel && cel.ekran) }));
+  });
+  return wynik;
+}
+
+/* Stan to kolor plakietki wg słownika GK: pilne = czerwona, uwaga = bursztynowa. „Jak liczymy” (dawne „i” kafelka) jest w podpowiedzi. */
+function znakLiczbyPulpitu(k) {
+  const klasa = 'plakietka ' + (k.klasa === 'pilne' ? 'p-zalegly' : 'p-blisko');
+  const opis = MiaryFloty.tytul(k.miara);
+  const tytul = opis ? ` title="${escHtml(opis)}"` : '';
+  return k.klik ? `<button type="button" class="${klasa} liczba-sekcji" data-kafel="${escHtml(k.kafel)}" data-miara="${escHtml(k.miara)}"${tytul}>${escHtml(k.napis)}</button>`
+    : `<span class="${klasa}" data-miara="${escHtml(k.miara)}"${tytul}>${escHtml(k.napis)}</span>`;
+}
+function htmlLiczbSekcji(lista) {
+  return lista.length ? ` <span class="liczby-sekcji">${lista.map(znakLiczbyPulpitu).join(' ')}</span>` : '';
+}
+function htmlLiniiPulpitu(l, auta) {
+  const spokoj = l.spokoj ? `<span class="spokoj">${ikonka('haczyk', 18)}${auta
+    ? 'Wszystko w porządku — nic nie jest po terminie, nic nie czeka' : 'Kartoteka jest pusta — nie ma czego pilnować'}</span>` : '';
+  return spokoj || l.linia.length ? `<p class="pulpit-liczby">${spokoj}${l.linia.map(znakLiczbyPulpitu).join(' ')}</p>` : '';
 }
 
 /* „Na start” (UI etap 3) — świeży program miał pusty pulpit z samymi zerami

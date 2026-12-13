@@ -108,7 +108,7 @@ function numeryPunktu(surowe) {
   return `<div class="chipy">${numery.map(n => {
     // tel: nie znosi spacji ani myślników — do wybrania idą same cyfry i „+”.
     const doWybrania = n.replace(/[^\d+]/g, '');
-    return `<a class="chip glowny" href="tel:${escHtml(doWybrania)}">${ikonka('telefon-sluchawka')}${escHtml(n)}</a>`;
+    return `<a class="chip" href="tel:${escHtml(doWybrania)}">${ikonka('telefon-sluchawka')}${escHtml(n)}</a>`;
   }).join('')}</div>`;
 }
 

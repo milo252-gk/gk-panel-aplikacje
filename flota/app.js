@@ -6,7 +6,7 @@
    API, sprobuj). Pliki ekranow nic wlasnego w tych sprawach nie robia.
    Instrukcja "jak dodac ekran" stoi na samym koncu pliku.                   */
 
-const WERSJA_SKRYPTU = 'flotex-00fe41b143f4';   // stempluje zbuduj.py
+const WERSJA_SKRYPTU = 'flotex-26a76a337247';   // stempluje zbuduj.py
 
 /* localStorage tylko przez te trzy funkcje.
 
@@ -220,8 +220,8 @@ const Motyw = {
 
 /* ------------------------------------------- Personalizacja (wygląd konta)
 
-   Okno „Personalizacja” (przycisk w nagłówku): karty „Motywy firmowe”, Jak w systemie / Jasny / Ciemny, wielkość tekstu — każda
-   rola, telefon i komputer. Logika (kopia w urządzeniu pod „gk-flota.personalizacja”, zapis na koncie GET/POST /api/personalizacja,
+   Ustawienia → Moje konto → „Wygląd” (od 12.12.2026; wcześniej okno „Personalizacja” z przycisku w nagłówku): Jak w systemie /
+   Jasny / Ciemny / Wysoki kontrast, wielkość tekstu — każda rola, telefon i komputer. Logika (kopia w urządzeniu pod „gk-flota.personalizacja”, zapis na koncie GET/POST /api/personalizacja,
    wspólny telefon, kolejka zapisów) jest we wspólnym gk-personalizacja.js — kopia 1:1 z huba (wspolne/klient), ta sama w GK Trasy
    i GK Flota; tu tylko podłączenie pamięci, API i osoby. Listy i barwy: gk-motywy.js. */
 const Personalizacja = window.GKPersonalizacja.utworz({
@@ -2766,42 +2766,27 @@ function odswiezPasekPolaczenia() {
   odswiezBanerDzwieku();
 }
 
-/* „Personalizacja” (decyzja właściciela 10.12.2026 wieczór: „Administrację zmień na Ustawienia i przenieś tam Konto, w miejscu
-   Konta zrób Personalizację”). Przycisk w nagłówku (paleta, podpis „Personalizacja”) otwiera okno TYLKO z wyglądem: karty
-   „Motywy firmowe”, Jak w systemie / Jasny / Ciemny i wielkość tekstu — na telefonie i komputerze to samo, każda rola. NIC
-   o koncie: osoba, rola, Zmień hasło, Wyloguj, zapisy czekające i Kody QR aplikacji są w Ustawieniach → Moje konto
-   (sekcjaMojegoKonta niżej, administracja.js). Powiadomienia i dźwięki — okno pod dzwonkiem (oknoPowiadomien). */
-function oknoPersonalizacji() {
-  okno({
-    tytul: 'Personalizacja',
-    konto: true,
-    tresc: wyborPersonalizacji(),
-    przyciski: [{ napis: 'Zamknij', klik: z => z() }],
-    poOtwarciu: pole => podepnijPersonalizacje(pole),
-  });
-}
+/* Wygląd (właściciel 12.12.2026: „przenieśmy personalizację do ustawień”): przycisku „Personalizacja” w nagłówku i okna już
+   nie ma — Tryb (Jak w systemie / Jasny / Ciemny / Wysoki kontrast) i Wielkość tekstu są częścią „Wygląd” karty
+   Ustawienia → Moje konto (sekcjaMojegoKonta niżej, administracja.js). Każda rola, telefon i komputer; zapis na koncie.
+   Powiadomienia i dźwięki — okno pod dzwonkiem (oknoPowiadomien). */
 
-/* Karty „Motywy firmowe” (miniatura logo — tylko tutaj, nazwa, plakietka „aktualny” / „historyczny”; ten sam wzór i klasy
-   co w Panelu Zarządczym GK i Panelu SP, wygląd w gk-motywy.css), pod nimi tryb i wielkość tekstu. Wybór zapisuje się od razu
-   (Personalizacja.ustaw), okno przerysowuje swoją część. */
+/* Część „Wygląd” karty Moje konto: Tryb i Wielkość tekstu — ten sam wzór co w Panelu Zarządczym GK i Panelu SP (lista
+   w gk-motywy.js, wygląd w gk-motywy.css). Motywów firmowych nie ma (12.12.2026). Wybór zapisuje się od razu
+   (Personalizacja.ustaw), część przerysowuje się sama. */
 function wyborPersonalizacji() {
   const o = Personalizacja.obecne();
   const pigulki = (pole, lista, wybrany) => lista.map(([kod, nazwa]) => `<button type="button" data-personalizacja="${pole}"
     data-wartosc="${escHtml(kod)}" aria-pressed="${wybrany === kod}">${escHtml(nazwa)}</button>`).join('');
-  const karta = m => `<button type="button" class="gk-motyw-karta" data-personalizacja="motyw" data-wartosc="${escHtml(m.kod)}"
-    aria-pressed="${o.motyw === m.kod}"><span class="gk-motyw-logo" style="background:${escHtml(m.plytka)}" aria-hidden="true"><img
-    src="${escHtml(m.logo)}?v=${typeof WERSJA_SKRYPTU === 'string' ? WERSJA_SKRYPTU : ''}" alt=""></span><span class="gk-motyw-nazwa">${escHtml(m.nazwa)}</span><span
-    class="gk-motyw-stan ${m.stan === 'aktualny' ? 'aktualny' : ''}">${escHtml(m.stan)}</span></button>`;
-  return `<div class="wybor-personalizacji">
-    <p class="konto-podtytul" id="wyglad-motyw">Motywy firmowe</p>
-    <div class="gk-motywy-karty" role="group" aria-labelledby="wyglad-motyw">${MOTYWY_GK.MOTYWY.map(karta).join('')}</div>
+  return `<section class="wybor-personalizacji gk-wyglad" aria-labelledby="wyglad-tytul">
+    <h3 id="wyglad-tytul">Wygląd</h3>
     <p class="konto-podtytul" id="wyglad-tryb">Tryb</p>
     <div class="wybor-wygladu" role="group" aria-labelledby="wyglad-tryb">${pigulki('tryb', MOTYWY_GK.TRYBY, o.tryb)}</div>
     <p class="konto-podtytul" id="wyglad-tekst">Wielkość tekstu</p>
     <div class="wybor-wygladu" role="group" aria-labelledby="wyglad-tekst">${pigulki('tekst', MOTYWY_GK.TEKSTY,
       // Telefon (jak hala, recenzja 11.12): „Mniejszy” schowany (style.css), a zapisany na komputerze działa i świeci jak „Zwykły”.
       !naKomputerze() && o.tekst === 'mniejszy' ? 'zwykly' : o.tekst)}</div>
-    <p class="konto-drobne">Motyw zmienia tylko kolory, logo zostaje. Zapisane na Twoim koncie — to samo na każdym urządzeniu.</p></div>`;
+    <p class="konto-drobne">Zapisane na Twoim koncie — to samo na każdym urządzeniu.</p></section>`;
 }
 
 /* Tytuł ekranu w nagłówku: długi (karta przeglądu „WZ 1000A · grudzień 2026”) dostaje klasę .dlugi — na telefonie 14 px,
@@ -2837,12 +2822,13 @@ function podepnijPersonalizacje(pole) {
    [Wyloguj (ciemny)], równe, na ≤ 340 px jeden pod drugim (style.css → .mk-dol). Konto z Panelu SP — zdanie, gdzie zmienić hasło.
    Zapisów czekających karta nie powtarza — pokazuje je żółty pasek z „Wyślij” (recenzja końcowa 11.12, R2). */
 function sekcjaMojegoKonta(el) {
-  const przyciskWyloguj = `<button type="button" class="glowny" id="mk-wyloguj">${ikonka('wyloguj')}Wyloguj</button>`;
+  const przyciskWyloguj = `<button type="button" id="mk-wyloguj">${ikonka('wyloguj')}Wyloguj</button>`;
   el.innerHTML = `<div class="karta moje-konto">
       <p class="konto-kto"><b>${escHtml(stan.uz.imie)}</b><span>${escHtml(etykietaRoli(stan.uz))}</span><span class="konto-program">GK Flota</span></p>
       <button type="button" class="mk-pozycja" id="mk-dane">${ikonka('dane')}Dane w tym urządzeniu</button>
       ${maKodyQR() ? `<button type="button" class="mk-pozycja" id="mk-kody">${ikonka('kody')}${napisKodowQR()}</button>` : ''}
       ${jestBiuro() && !jestAdministratorem() ? `<button type="button" class="mk-pozycja" id="mk-role">${ikonka('zamek')}Moje uprawnienia</button>` : ''}
+      ${wyborPersonalizacji()}
       ${stan.uz.zrodlo === 'trasex'
         ? `<p class="konto-drobne">Twoje konto prowadzi Panel Zarządczy SP — tam zmieniasz hasło.
              Nowe zadziała tutaj samo po kilku minutach.</p>
@@ -2855,6 +2841,7 @@ function sekcjaMojegoKonta(el) {
   const role = el.querySelector('#mk-role');
   if (role) role.onclick = () => otworzRole(null).catch(e => komunikat(poLudzku(e), 'blad'));
   el.querySelector('#mk-wyloguj').onclick = () => wyloguj();
+  podepnijPersonalizacje(el);
   if (stan.uz.zrodlo !== 'trasex') podepnijZmianeHasla(el);
 }
 
@@ -3444,7 +3431,6 @@ async function uruchom() {
   document.getElementById('okno-tlo').onclick = e => {
     if (e.target.id === 'okno-tlo') zamknijZPytaniem();
   };
-  document.getElementById('btn-personalizacja').onclick = oknoPersonalizacji;
   // Podpowiedź w atrybucie title jest na telefonie niewidzialna, a to właśnie
   // kierowca ma się dowiedzieć, że coś nie przeszło. Kropka musi być klikalna.
   document.getElementById('stan-sieci-btn').onclick = oknoDanychUrzadzenia;

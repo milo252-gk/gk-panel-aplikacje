@@ -17,7 +17,7 @@
 
 :root{
   color-scheme:light;
-  --wersja-arkusza:'flotex-00fe41b143f4';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
+  --wersja-arkusza:'flotex-26a76a337247';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
 
   /* ---- A) BARWY MARKI -------------------------------------------------
      Wzięte wprost z firmowych znaków — próbkowane z plików logo, nie dobrane
@@ -622,9 +622,10 @@ main h3{scroll-margin-top:calc(var(--gora-wys) + 12px)}
    „blisko" a żółtą pigułką „pilne" nikt na liście stu aut nie odróżnia.     */
 .p-pilne{background:var(--pomarancz); color:var(--na-pomarancz)}
 /* Auto po terminie badania albo bez OC nie ma prawa wyjechać z placu, a koszt
-   pomyłki to mandat i odpowiedzialność firmy. Jedyna plakietka terminu, która
-   jest PEŁNĄ plamą — ma się rzucać w oczy z drugiego końca listy.           */
-.p-po_terminie{background:var(--czerwony); color:var(--na-barwie)}
+   pomyłki to mandat i odpowiedzialność firmy. Od 13.12.2026 (S-05, decyzja właściciela)
+   blada z czerwonym tekstem jak „alarm” w Panelu GK i „nieudane” w Trasach —
+   czerwień zostaje jedynym kolorem alarmu, ale nie jest już pełną plamą.     */
+.p-po_terminie{background:var(--czerwony-tlo); color:var(--czerwony)}
 
 /* --- protokół miesięczny (przeglady.status) --- */
 .p-oczekuje{background:var(--tlo-neutralne); color:var(--tekst-slaby)}
@@ -643,8 +644,8 @@ main h3{scroll-margin-top:calc(var(--gora-wys) + 12px)}
 /* --- usterki (waga) — ta sama konwencja nazw, inna kolumna w bazie --- */
 .p-drobna{background:var(--tlo-neutralne); color:var(--tekst-slaby)}
 .p-powazna{background:var(--zolty-tlo); color:color-mix(in srgb, var(--zolty) 88%, black)}
-/* Usterka unieruchamiająca znaczy: tym autem nikt dziś nie jedzie. */
-.p-unieruchamiajaca{background:var(--czerwony); color:var(--na-barwie)}
+/* Usterka unieruchamiająca znaczy: tym autem nikt dziś nie jedzie. Blada z czerwonym tekstem jak „po terminie” (S-05, 13.12). */
+.p-unieruchamiajaca{background:var(--czerwony-tlo); color:var(--czerwony)}
 
 /* -------------------------------------------------------------- wstęgi */
 .wstega{padding:12px 12px; border-radius:8px; font-size:13px; margin-bottom:12px;
@@ -725,7 +726,7 @@ main h3{scroll-margin-top:calc(var(--gora-wys) + 12px)}
 .pozycja .prawo{flex:0 1 auto; min-width:0; max-width:45%;
                 display:flex; flex-direction:column; align-items:flex-end; gap:4px}
 .uchwyty{display:flex; flex-direction:column; gap:2px}
-.uchwyty button{min-height:36px; padding:0 8px; font-size:12px; line-height:1}
+.uchwyty button{min-height:36px; padding:0 8px; font-size:13px; line-height:1}   /* 13 px jak małe przyciski Panelu GK i Tras (było 12) */
 /* Zdjęcie kierowcy przy usterce: miniatura w wierszu listy (dotknięcie =
    podgląd) i zdjęcia w oknie „Zajmij się”. Mata jak .kadr — zdjęcie nie
    jest przycinane, bo rysa na krawędzi kadru to właśnie to, co ważne.      */
@@ -746,8 +747,8 @@ main h3{scroll-margin-top:calc(var(--gora-wys) + 12px)}
 /* --------------------------------------------------------------- chipy */
 .chipy{display:flex; flex-wrap:wrap; gap:8px; margin:4px 0 4px}
 .chipy+label.pole{margin-top:12px}   /* audyt 7.12: „Zdjęcie (opcjonalnie)” kleiło się do wyboru „Jak pilne” (formularz usterki) */
-.chip{padding:12px 12px; border-radius:999px; border:1px solid var(--ramka-mocna);
-      background:var(--pole-tlo); color:var(--tekst); font-size:14px; min-height:44px}
+.chip{display:inline-flex; align-items:center; justify-content:center; padding:0 12px; border-radius:999px; border:1px solid var(--ramka-mocna);
+      background:var(--pole-tlo); color:var(--tekst); font-size:14px; min-height:var(--dotyk)}   /* równo 44 px (telefon 52) jak w Panelu GK — było 47 (S-03, 13.12) */
 .chip.wybrany{background:var(--granat); color:var(--na-marce); border-color:var(--granat)}
 
 /* -------------------------------------------------- postęp i oś czasu */
@@ -1371,6 +1372,51 @@ details.dla-serwisu>div{padding:4px 0 0 12px; border-left:2px solid var(--ramka)
 @media (max-width:820px){
   details.jak-dziala>summary,details.dla-serwisu>summary,.co-zrobic>summary{min-height:44px}
 }
+
+/* ============================================================ WYGLĄD 12.12.2026 (wybory właściciela po audycie) ===
+   ZWARTE LISTY NA KOMPUTERZE (od 821 px; telefon bez zmian): terminy, usterki, przeglądy i lista aut — nazwa i druga linia
+   obok siebie, mniejsze odstępy, plakietki i przyciski wiersza w jednym rzędzie (dotąd jedno pod drugim: wiersz usterki
+   miał ok. 120 px, teraz ok. 55 px). Na telefonie zostają pola dotyku i układ w słupku. */
+@media (min-width:821px){
+  #tresc .pozycja{padding:8px 12px; margin-bottom:4px; align-items:center}
+  #tresc .pozycja .nazwa,#tresc .pozycja .adres{display:inline}
+  #tresc .pozycja .adres{margin-left:12px}
+  #tresc .pozycja .dopisek{margin-top:2px}
+  #tresc .pozycja .prawo{flex-direction:row; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:8px; max-width:60%}
+  #tresc .pozycja .uchwyty{flex-direction:row; gap:8px}
+  /* Lista aut: rodzaj i rocznik w tym samym wierszu co nazwa auta (wiersz ok. 34 px zamiast 59). */
+  .flota-tabela td{padding-top:4px; padding-bottom:4px}
+  .flota-tabela td br{display:none}
+  .flota-tabela td>.slaby.male{margin-left:8px}
+}
+/* SPÓJNOŚĆ 12.12 (przegląd scalonej wersji; wzór: Panel GK, hala.css → .szukaj-stale): pole Szukaj w nagłówku na komputerze jest
+   półprzezroczyste na ciemnym pasku (biały tekst, jasna ramka, pigułka) — dotąd białe pole z rogiem 12 px. Telefon bez zmian. */
+@media (min-width:821px){
+  .gora .gora-szukaj input{min-height:40px; padding:0 16px; border-radius:999px; color:var(--na-marce);
+    background:rgba(255,255,255,.10); border:1px solid rgba(255,255,255,.32)}
+  .gora .gora-szukaj input::placeholder{color:rgba(255,255,255,.78); opacity:1}
+  .gora .gora-szukaj input:focus-visible{outline:2px solid var(--na-marce); outline-offset:2px; background:rgba(255,255,255,.16); border-color:rgba(255,255,255,.32)}
+}
+/* ---- 13.12.2026: decyzje właściciela po przeglądzie spójności (S-02, S-03, S-04) ----
+   S-02  Pulpit bez kafelków liczb, jak Panel Zarządczy GK od 12.12: liczby stoją w nagłówkach sekcji (plakietki; pilne = czerwona),
+         liczby bez własnej sekcji i zdanie „Wszystko w porządku” — w jednej cichej linii. Liczba, która prowadzi do listy, jest
+         przyciskiem (podkreślona, jak .liczba-sekcji w Panelu). Blok GK-KAFELKI zostaje dla podsumowań (Statystyki, karta trasy). */
+.pulpit-liczby{display:flex; flex-wrap:wrap; gap:4px 8px; align-items:center; margin:8px 0 0}
+.pulpit-liczby[hidden]{display:none}
+.pulpit-liczby>.spokoj{display:inline-flex; align-items:center; gap:8px; color:var(--zielony); font-weight:600}
+.liczby-sekcji{display:inline-flex; flex-wrap:wrap; gap:4px 8px; align-items:center; vertical-align:middle; margin-left:8px}
+.liczby-sekcji:empty{display:none}
+button.plakietka.liczba-sekcji{min-height:32px; padding:4px 12px; border:0; box-shadow:none; cursor:pointer; text-decoration:underline; text-underline-offset:2px}
+button.plakietka.liczba-sekcji:hover{filter:brightness(.96)}
+@media (max-width:820px){ button.plakietka.liczba-sekcji{min-height:var(--dotyk)} }
+/* S-03  Jedna wysokość pól, list wyboru i pola daty: 44 px na komputerze, 52 px na telefonie (--dotyk) — zmierzone w Panelu GK.
+         Dotąd 45–49 px obok przycisków 44 px. Pola wielowierszowe, pola wyboru i plik bez zmian. */
+#tresc select:not([multiple]),#tresc input:where(:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]):not([type=color])),
+.okno-tresc select:not([multiple]),.okno-tresc input:where(:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]):not([type=color])){
+  height:var(--dotyk); padding-top:0; padding-bottom:0}
+/* S-04  Podpis nad polem w pasku (Dzień, Szukaj, Sortowanie…) jak podpis filtra w Panelu GK: 13 px / 700 / szary. */
+.pasek-narzedzi label:has(>select),.pasek-narzedzi label:has(>input:not([type=checkbox]):not([type=radio])){font-weight:700; color:var(--tekst-slaby)}
+/* ====================================================================================== koniec WYGLĄD 12.12.2026 === */
 
 /* ==================================== USTAWIENIA + PERSONALIZACJA (10.12.2026 wieczór) ===
    Decyzje właściciela: „Administracja” → „Ustawienia” w grupach (Moje konto · Ludzie · Zakład · Serwer; administracja.js),
