@@ -34,16 +34,18 @@
 
   // ------------------------------------------------------------ RCP: dni z serwera (godziny jako liczby — płace liczą w arkuszu)
   const godzinyZMin = m => (typeof m === 'number' && isFinite(m) ? Math.round(m / 60 * 100) / 100 : '');
-  const STATUS_RCP = { zatwierdzony: 'Zatwierdzony', w_pracy: 'W pracy', uwagi: 'Z uwagami', do_zatwierdzenia: 'Do zatwierdzenia' };
+  const STATUS_RCP = { zatwierdzony: 'Zatwierdzony', w_pracy: 'W pracy', uwagi: 'Z uwagami', do_zatwierdzenia: 'Do zatwierdzenia', nieobecnosc: 'Nieobecność' };
   /* dni — surowe dni z GET /api/v1/panel/rcp/dni; widoczne — wiersze W.rcpWiersze (filtr i szukaj jak na ekranie; ta sama kolejność). */
   function dokumentRcpDni(dni, widoczne, o) {
     const opcje = o || {};
     const wgKlucza = new Map((dni || []).map(d => [`${d.pracownik}|${d.dzien}`, d]));
     const wiersze = (widoczne || []).map(w => {
       const d = wgKlucza.get(w.klucz) || {};
+      // 12.12: nieobecność z „Urlopów” — w uwagach „Urlop: L4”; wiersz samej nieobecności bez czasu pracy.
+      const uwagi = (w.uwagi || []).concat(w.nieobecnosc ? [w.nieobecnosc + (w.nieobecnoscOpis && w.nieobecnoscOpis.toLowerCase() !== w.nieobecnosc.toLowerCase() ? ': ' + w.nieobecnoscOpis : '')] : []);
       return [w.dzien, w.nazwa, w.zmiana, w.godziny, godzinyZMin(d.czas_pracy_min), w.spoznienie || '', godzinyZMin(d.nad50_min || 0) || '',
         godzinyZMin(d.nad100_min || 0) || '', godzinyZMin(d.godziny_nocne_min || 0) || '',
-        (STATUS_RCP[w.status] || w.status) + (w.zatwierdzil ? ` (${w.zatwierdzil})` : ''), (w.uwagi || []).join(', ')];
+        (STATUS_RCP[w.status] || w.status) + (w.zatwierdzil ? ` (${w.zatwierdzil})` : ''), uwagi.join(', ')];
     });
     const kol = [{ nazwa: 'Dzień', typ: 'data' }, { nazwa: 'Osoba' }, { nazwa: 'Zmiana' }, { nazwa: 'Odbicia' }, { nazwa: 'Czas pracy (h)', typ: 'liczba' },
       { nazwa: 'Spóźnienie (min)', typ: 'liczba' }, { nazwa: 'Nadgodziny 50% (h)', typ: 'liczba' }, { nazwa: 'Nadgodziny 100% (h)', typ: 'liczba' },
@@ -52,6 +54,26 @@
     return { tytul: `RCP — godziny pracy${okres ? ' · ' + okres : ''}`,
              podtytul: P().podpis(['Panel Zarządczy GK', opcje.filtr ? `filtr: ${opcje.filtr}` : '', opcje.szukaj ? `szukaj: ${opcje.szukaj}` : ''].filter(Boolean).join(' · '), opcje.kiedy),
              bloki: [{ typ: 'tabela', nazwa: 'RCP', kolumny: kol, wiersze, pusto: 'Brak dni w tym filtrze.' }] };
+  }
+
+  /* RCP komplet (12.12): zestawienie okresu na osobę — z = wynik PanelWidok.rcpPodsumowanie (te same liczby co na ekranie); godziny jako
+     liczby, zera puste, ostatni wiersz „Razem”. */
+  function dokumentRcpZestawienia(z, o) {
+    const opcje = o || {};
+    const n = v => v || '';
+    const wiersz = (nazwa, x) => [nazwa, n(x.dni), n(x.nieobecnosci), godzinyZMin(x.czasMin || 0), n(x.spoznien), n(x.spoznienieMin), n(godzinyZMin(x.ponadMin || 0)),
+      n(godzinyZMin(x.wolneMin || 0)), n(godzinyZMin(x.nocneMin || 0)), n(x.zatwierdzone), n(x.doZatwierdzenia), n(x.zUwagami), n(x.brakOdbic)];
+    const osoby = (z && z.osoby) || [];
+    const wiersze = osoby.map(x => wiersz(x.nazwa, x));
+    if (osoby.length) wiersze.push(wiersz('Razem', (z && z.razem) || {}));
+    const kol = [{ nazwa: 'Osoba' }, { nazwa: 'Dni pracy', typ: 'liczba' }, { nazwa: 'Nieobecności (dni)', typ: 'liczba' }, { nazwa: 'Czas pracy (h)', typ: 'liczba' }, { nazwa: 'Spóźnienia', typ: 'liczba' },
+      { nazwa: 'Spóźnienia (min)', typ: 'liczba' }, { nazwa: 'Ponad 8 h (h)', typ: 'liczba' }, { nazwa: 'Niedziela/święto (h)', typ: 'liczba' },
+      { nazwa: 'Godziny nocne (h)', typ: 'liczba' }, { nazwa: 'Dni zatwierdzone', typ: 'liczba' }, { nazwa: 'Dni do zatwierdzenia', typ: 'liczba' },
+      { nazwa: 'w tym z uwagami', typ: 'liczba' }, { nazwa: 'Brak odbić w grafiku', typ: 'liczba' }];
+    const okres = opcje.od && opcje.do ? `${P().dataPl(opcje.od)}–${P().dataPl(opcje.do)}` : '';
+    return { tytul: `RCP — zestawienie godzin${okres ? ' · ' + okres : ''}`, poziomo: true,
+             podtytul: P().podpis(['Panel Zarządczy GK', opcje.szukaj ? `szukaj: ${opcje.szukaj}` : ''].filter(Boolean).join(' · '), opcje.kiedy),
+             bloki: [{ typ: 'tabela', nazwa: 'RCP zestawienie', kolumny: kol, wiersze, pusto: 'Brak odbić w tym okresie.' }] };
   }
 
   // ------------------------------------------------------------ Raporty zmian: zestawienie + szczegóły każdej zmiany
@@ -88,7 +110,7 @@
     return { tytul: 'Raporty zmian', podtytul: P().podpis(`Panel Zarządczy GK · ${okres || 'ostatnie dwa dni'}`, kiedy), poziomo: true, bloki };
   }
 
-  const PanelPliki = { dzienZakladu, dokumentWynikow, dokumentRcpDni, dokumentRaportow };
+  const PanelPliki = { dzienZakladu, dokumentWynikow, dokumentRcpDni, dokumentRcpZestawienia, dokumentRaportow };
   global.PanelPliki = PanelPliki;
   if (typeof module !== 'undefined' && module.exports) module.exports = PanelPliki;
 })(typeof window !== 'undefined' ? window : globalThis);

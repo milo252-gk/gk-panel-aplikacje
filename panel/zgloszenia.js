@@ -49,7 +49,7 @@
         <div class="akcje${g.nowe && kier ? ' akcje-siatka' : ''}">${g.nowe && kier ? `
           <button type="button" class="maly" data-akcja="przyjmij" title="Przyjmij — bez zadania (zgłaszający dostanie odpowiedź)">Przyjmij</button>
           <button type="button" class="maly" data-akcja="odrzuc" title="Odrzuć z powodem">Odrzuć</button>
-          <button type="button" class="maly glowny" data-akcja="zlecenie" title="Utwórz zadanie — przyjmuje zgłoszenie i od razu zleca zadanie">Utwórz zadanie</button>
+          <button type="button" class="maly odbierz" data-akcja="zlecenie" title="Utwórz zadanie — przyjmuje zgłoszenie i od razu zleca zadanie">Utwórz zadanie</button>
           ${P.mozeZapisacStale() ? '<button type="button" class="maly" data-akcja="stale" title="Utwórz zapisane — przyjmuje zgłoszenie i zapisuje zadanie na później">Utwórz zapisane</button>' : ''}` : ''}
         </div>
       </article>`;

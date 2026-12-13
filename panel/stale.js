@@ -21,7 +21,7 @@
   function akcjeStalego(s, { zlecaj, pisze, qr, pomin }) {
     const p = (akcja, napis, klasa, title) => `<button type="button" class="maly${klasa ? ` ${klasa}` : ''}" data-akcja="${akcja}"${title ? ` title="${esc(title)}"` : ''}>${napis}</button>`;
     const zmien = pisze ? p('zmien', 'Zmień') : '';
-    const widoczne = [zlecaj ? p('zlec', 'Zleć teraz', 'glowny') : zmien].filter(Boolean);
+    const widoczne = [zlecaj ? p('zlec', 'Zleć teraz', 'odbierz') : zmien].filter(Boolean);
     const ukryte = [zlecaj ? zmien : '',
       pisze && pomin ? p('pomin-dzis', pomin === 'pomin' ? 'Pomiń dzisiaj' : 'Przywróć dzisiaj', '', pomin === 'pomin' ? 'Dziś serwer jej już nie zleci (zlecone dziś zostają), kolejne dni bez zmian' : 'Dziś znowu się zleci') : '',
       qr ? p('kody-qr', 'Drukuj QR', '', `Drukuj kody QR punktów: ${qr.etykiety.map(e => e.kod).join(', ')}`) : '',

@@ -1306,6 +1306,9 @@ dialog.ma-x :is(h2, h3):first-of-type { padding-right: 44px; }
    specyficzności, przykrywała ją i zostawiała pas po prawej). */
 @media (min-width: 821px) { dialog.hala-okno.hala-okno-personalizacji { width: min(560px, calc(100vw - 24px)); } }
 .hala-konto-wyglad { display: grid; gap: 8px; }
+/* „Wygląd” w karcie „Moje konto” (12.12.2026 — personalizacja w Ustawieniach): mały nagłówek i kreska oddzielająca od pozycji konta. */
+.hala-konto-wyglad-karta { padding-top: 12px; border-top: 1px solid var(--ramka); }
+.hala-konto-wyglad-karta > h3 { margin: 0; font-size: 16px; }   /* 12.12: jak pozostałe h3 */
 .hala-wyglad-podpis { margin: 4px 0 0; font-size: 13px; font-weight: 700; color: var(--tekst-slaby); }
 
 /* --- Ustawienia → „Moje konto” (konto.js → sekcjaKonta) i ekran „Ustawienia” GK Produkcja, UR i KJ (ekranUstawien): grupy z nagłówkiem.

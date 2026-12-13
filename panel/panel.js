@@ -529,6 +529,8 @@
       ? `${stoi ? `<span class="znacznik alarm">${esc(stoi)}</span> ` : ''}<span class="znacznik info">Aktywne: ${wiersze.length}</span>` : '';
     // Zwarty pasek (właściciel 2026-11-18): bez awarii jedna cienka linia, przy awariach zwarte wiersze (maszyna, licznik, status, mechanik, miniatura).
     $('lista-awarii').closest('section').classList.toggle('bez-awarii', !wiersze.length);
+    // Właściciel 2026-12-12: są awarie → sekcja „Awarie” stoi na samej górze Pulpitu (pod rzędem filtrów); bez awarii zostaje cienką linią na dole.
+    $('na-zywo').classList.toggle('sa-awarie', !!wiersze.length);
     $('lista-awarii').innerHTML = wiersze.map(w => `
       <article class="awaria zwarta ${w.zatrzymuje ? 'zatrzymanie' : ''} ${w.czeka && w.czeka.alarm ? 'alarm-potwierdzenia' : ''} ${swieze('awaria|' + w.id) ? 'nowy' : ''}">
         <div class="licznik-przestoju" data-od="${esc(Date.parse(w.czasZgloszenia) || '')}">${esc(W.licznik(w.przestojMs))}</div>
@@ -853,39 +855,41 @@
     });
   }
 
-  // ------------------------------------------------------------ pulpit: kafelki liczb (jak GK Flota)
+  // ------------------------------------------------------------ pulpit: liczby w nagłówkach sekcji
 
-  // Tylko kafelki z liczbą > 0 (W.kafelkiDoPokazania); same zera — jedno spokojne zdanie zamiast rzędu szarych „0”.
-  // Kafelek GK (blok GK-KAFELKI w hala.css, właściciel 2026-12-07): stan = tylko kolor liczby, „i” z definicją w prawym górnym rogu.
-  // Klikalny = <div> z <button class="gk-kafelek-cel"> (przycisk „i” nie może leżeć w przycisku); „Stoi linii”, „Aktywne awarie”
-  // i „Opóźnione checklisty” nic nie otwierają (są na tym samym ekranie) — zwykły <div>.
-  // „Zmiany bez raportu” prowadzi do Statystyki → Raporty — klikalny tylko u tych, którzy mają tę zakładkę (kierownik działu, ekran: zwykły kafelek).
-  const KAFELKI_KLIKALNE = new Set(['czeka', 'zlecenia', 'po-terminie', 'bez-raportu', 'urzadzenia']);
+  /* Właściciel 2026-12-12: Pulpit BEZ kafelków liczb — u wszystkich, także na monitorze (konto „ekran”). Pulpit zaczyna się od awarii,
+     a liczby stoją w nagłówkach sekcji: „Awarie” (stoi / aktywne — rysujAwarie), „Czeka na Ciebie” (rysujCzeka), „Aktualna zmiana”
+     (opóźnione zadania cykliczne, po terminie, do odbioru) i w jednej linii pod filtrami (zmiany bez raportu, urządzenia). Te same
+     wyliczenia co dotąd (W.kafelki) i te same cele dotknięcia; definicja „i” została jako podpowiedź (title).
+     „Zmiany bez raportu” prowadzi do Statystyki → Raporty tylko u tych, którzy mają tę zakładkę (kierownik działu, ekran: sama liczba).
+     Gdy nic nie stoi i nic nie jest spóźnione — jedno spokojne zdanie „Wszystko w porządku” w tej samej linii pod filtrami. */
   const maRaporty = () => !document.querySelector('.zakladki [data-widok="wyniki"]').hidden && !!(Panel.widoki.wyniki && Panel.widoki.wyniki.zakladki().includes('raporty'));
-  const klikalny = kod => KAFELKI_KLIKALNE.has(kod) && (kod !== 'bez-raportu' || maRaporty());
-  function rysujLiczby(lista) {
-    const w = W.kafelkiDoPokazania(lista);
+  function liczbaSekcji(x) {
     const M = window.HalaMiary;
-    $('kafelki-liczb').innerHTML = w.spokoj ? '<p class="spokoj">' + ik('haczyk', 18) + 'Wszystko w porządku — nic nie stoi, nic nie czeka</p>' : w.kafelki.map(k => {
-      const tresc = `<span class="etykieta">${esc(k.etykieta)}</span><b>${k.liczba}</b>${k.dopisek ? `<small>${esc(k.dopisek)}</small>` : ''}`;
-      const info = M && k.info ? M.przycisk(k.info) : '';
-      return `
-      <div class="gk-kafelek${k.klasa ? ' ' + esc(k.klasa) : ''}" data-kafel="${esc(k.kod)}"${M && k.info ? ` title="${esc(M.title(k.info))}"` : ''}>${klikalny(k.kod)
-        ? `<button type="button" class="gk-kafelek-cel">${tresc}</button>` : tresc}${info}</div>`;
-    }).join('');
+    const mozna = x.cel && (x.cel !== 'bez-raportu' || maRaporty());
+    const tresc = esc(x.napis) + (x.dopisek ? ` <span class="dopisek">· ${esc(x.dopisek)}</span>` : '');
+    const opis = M && x.info ? ` title="${esc(M.title(x.info))}"` : '';
+    return mozna ? `<button type="button" class="znacznik ${esc(x.klasa)} liczba-sekcji" data-liczba="${esc(x.cel)}"${opis}>${tresc}</button>`
+      : `<span class="znacznik ${esc(x.klasa)}"${opis}>${tresc}</span>`;
   }
-  if (window.HalaMiary) window.HalaMiary.podlacz($('kafelki-liczb'));
-  // Kafelki zleceń prowadzą do zleceń — „po terminie” do „W toku”, gdzie spóźnione stoją na górze z ⏰ (UI etap 2:
-  // osobnego filtra „Po terminie” już nie ma). Reszta jest na tym samym ekranie. Dotknięcie „i” pokazuje tylko definicję.
-  $('kafelki-liczb').addEventListener('click', ev => {
-    if (ev.target.closest('.gk-i')) return;
-    const k = ev.target.closest('[data-kafel]');
-    // B2 (11.12): kafelek z dopiskiem „N do odbioru” (jedyny <small> kafelka Zadania) otwiera chip „Do odbioru”, bez niego — „W toku”.
-    if (k && k.dataset.kafel === 'zlecenia') Panel.pokazZlecenia(k.querySelector('small') ? 'do-zamkniecia' : 'otwarte', 'biezace');
-    if (k && k.dataset.kafel === 'po-terminie') Panel.pokazZlecenia('otwarte', 'biezace');
-    if (k && k.dataset.kafel === 'bez-raportu' && k.querySelector('.gk-kafelek-cel')) Panel.pokazStatystyki('raporty');      // Statystyki → Raporty (na telefonie pozycja w „Więcej” — klik programowy działa)
-    if (k && k.dataset.kafel === 'urzadzenia') pokazUrzadzenia();
-    if (k && k.dataset.kafel === 'czeka') pokazCzeka();
+  function rysujLiczby(lista) {
+    const l = W.liczbyPulpitu(lista);
+    $('liczby-zmiany').innerHTML = l.zmiana.map(liczbaSekcji).join(' ');
+    const spokoj = l.spokoj ? '<span class="spokoj">' + ik('haczyk', 18) + 'Wszystko w porządku — nic nie stoi, nic nie jest spóźnione</span>' : '';
+    $('pulpit-uwagi').hidden = !spokoj && !l.uwagi.length;
+    $('pulpit-uwagi').innerHTML = spokoj + l.uwagi.map(liczbaSekcji).join(' ');
+    // Monitor nie ma filtrów ani „+ Nowe” — pusta górna karta nie zajmuje miejsca.
+    $('pulpit-gora').hidden = document.body.classList.contains('tryb-ekran') && $('pulpit-uwagi').hidden;
+  }
+  // Liczby w nagłówkach sekcji (Pulpit bez kafelków) prowadzą tam, dokąd prowadziły kafelki.
+  $('na-zywo').addEventListener('click', ev => {
+    const b = ev.target.closest('[data-liczba]');
+    if (!b) return;
+    const cel = b.dataset.liczba;
+    if (cel === 'do-odbioru') Panel.pokazZlecenia('do-zamkniecia', 'biezace');
+    if (cel === 'po-terminie') Panel.pokazZlecenia('otwarte', 'biezace');
+    if (cel === 'bez-raportu') Panel.pokazStatystyki('raporty');
+    if (cel === 'urzadzenia') pokazUrzadzenia();
   });
 
   /* D78: „Urządzenia z niewysłanymi zapisami” — telefony meldują swoją kolejkę (hala.js → /api/v1/urzadzenie/kolejka),
@@ -1571,14 +1575,17 @@
     if (z.doKierownika && przekaz) { glowne.push(przekaz); if (rozdziel) obok.push(rozdziel); } else reszta.push(przekaz, rozdziel);
     const edytuj = kier && z.moznaEdytowac && mozeWyslac('zlecenie.edytowane')
       ? p('edytuj', 'Zmień', '', 'Popraw treść, opis, pozycje, godziny — także w zapisanym zadaniu') : '';
-    if (z.moznaZmienic) { glowne.push(p('zlec-teraz', 'Zleć teraz', 'glowny', 'Zleć od razu — dział dostanie powiadomienie')); reszta.push(p('zmien-plan', 'Zmień')); }
+    if (z.moznaZmienic) { glowne.push(p('zlec-teraz', 'Zleć teraz', 'odbierz', 'Zleć od razu — dział dostanie powiadomienie')); reszta.push(p('zmien-plan', 'Zmień')); }
     if (kier && z.doZamkniecia && z.moznaOdebrac) {
       // D87: checklista oddana pozycja po pozycji — „Odbierz całą” (albo resztę, gdy część już odebrana) i „Zwróć całą”.
       const lista = z.status === 'wykonane' && z.mozeOdbieracPozycje;
       // K-P8 (wybór właściciela 2026-12-07): przy zleceniu odrzuconym „Nie mogę” przycisk nazywa się „Zakończ zlecenie” — samo „Zamknij”
       // brzmiało jak zamknięcie okna, a kończy zlecenie (zdarzenie to samo: zlecenie.zamkniete).
-      glowne.push(p('zamknij', z.status !== 'wykonane' ? 'Zakończ zadanie' : lista ? (z.odbior && z.odbior.odebrane > 0 ? 'Odbierz resztę' : 'Odbierz całą') : 'Odbierz', 'glowny'));
-      if (z.zwrotDozwolony !== false) obok.push(p('zwroc', lista ? 'Zwróć całą' : 'Zwróć'));
+      // H-06 (decyzja właściciela 2026-12-12): „Zwróć” zawsze po lewej, „Odbierz” po prawej — w wierszu, w pozycjach i w oknie
+      // (dotąd w wierszu Odbierz stało pierwsze, a w odbiorze listy na telefonie drugie). Kolejność w znacznikach = kolejność na ekranie.
+      // D88 bez zmian: w karencji „Zwróć” nie ma (zwrotDozwolony === false) — zostaje samo „Odbierz”, po prawej (panel.css).
+      if (z.zwrotDozwolony !== false) glowne.push(p('zwroc', lista ? 'Zwróć całą' : 'Zwróć'));
+      glowne.push(p('zamknij', z.status !== 'wykonane' ? 'Zakończ zadanie' : lista ? (z.odbior && z.odbior.odebrane > 0 ? 'Odbierz resztę' : 'Odbierz całą') : 'Odbierz', 'odbierz'));   // 12.12: w wierszu zwykły przycisk z ciemną ramką — pomarańcz tylko „+ Nowe” i „Odbierz wszystkie bez uwag”
     }
     // Audyt ról 2026-11-09 (D80): „Odwołaj” tylko tam, gdzie kontrakt pozwala roli (zlecenie.anulowane — kierownik zakładu
     // i admin). Lider Utrzymania Ruchu i Kierownik Kontroli Jakości widzieli przycisk, a hub odpowiadał 403.
@@ -1606,7 +1613,7 @@
   function przyciskiPozycjiHtml(z, p, wolno) {
     if (!wolno || p.stan === 'czeka') return '';
     return p.odebrana ? `<span class="znacznik ok poz-odebrana" title="${esc(p.odebranaPrzez ? `Odebrana przez ${p.odebranaPrzez}${p.odebranaGodz ? `, ${p.odebranaGodz}` : ''}` : 'Odebrana')}">Odebrana</span>`
-      : `<span class="poz-przyciski"><button type="button" class="maly glowny" data-akcja="poz-odbierz" data-pozycja="${esc(p.id)}" title="Odbierz tę pozycję" aria-label="Odbierz: ${esc(p.nazwa)}">Odbierz</button>${z.zwrotDozwolony === false ? '' : `<button type="button" class="maly" data-akcja="poz-zwroc" data-pozycja="${esc(p.id)}" title="Wróci do działu tylko ta pozycja" aria-label="Zwróć: ${esc(p.nazwa)}">Zwróć</button>`}</span>`;
+      : `<span class="poz-przyciski">${z.zwrotDozwolony === false ? '' : `<button type="button" class="maly" data-akcja="poz-zwroc" data-pozycja="${esc(p.id)}" title="Wróci do działu tylko ta pozycja" aria-label="Zwróć: ${esc(p.nazwa)}">Zwróć</button>`}<button type="button" class="maly odbierz" data-akcja="poz-odbierz" data-pozycja="${esc(p.id)}" title="Odbierz tę pozycję" aria-label="Odbierz: ${esc(p.nazwa)}">Odbierz</button></span>`;   // H-06: Zwróć po lewej, Odbierz po prawej
   }
   /* Dowody jednej pozycji checklisty (kto i kiedy, notatka, zdjęcia, powód pominięcia) — tylko odczyt. Ten sam kod w wierszu zlecenia
      (Do odbioru, wgląd w zamknięte) i w podglądzie pozycji w karcie obchodu na Pulpicie. */
@@ -1676,7 +1683,7 @@
     const telefon = !!(window.matchMedia && window.matchMedia('(max-width: 820px)').matches);
     const odbiorListy = kier && z.doZamkniecia && z.moznaOdebrac && z.status === 'wykonane' && z.mozeOdbieracPozycje && z.pozycje.length > 0;
     const odbiorGora = odbiorListy && telefon
-      ? `<div class="odbior-calej">${z.zwrotDozwolony !== false ? '<button type="button" class="maly" data-akcja="zwroc">Zwróć całą</button>' : ''}<button type="button" class="maly glowny" data-akcja="zamknij">${z.odbior && z.odbior.odebrane > 0 ? 'Odbierz resztę' : 'Odbierz całą'}</button></div>` : '';
+      ? `<div class="odbior-calej">${z.zwrotDozwolony !== false ? '<button type="button" class="maly" data-akcja="zwroc">Zwróć całą</button>' : ''}<button type="button" class="maly odbierz" data-akcja="zamknij">${z.odbior && z.odbior.odebrane > 0 ? 'Odbierz resztę' : 'Odbierz całą'}</button></div>` : '';
     /* B1 (decyzja właściciela 11.12, „Zwiń + Odbierz wszystkie”): zadanie cykliczne do odbioru z WSZYSTKIMI pozycjami zrobionymi (bez pominiętych
        i niewykonanych) ma pozycje zwinięte do jednej linii „7/7 zrobione” — obok stoją „Odbierz całą / Zwróć całą”. Rozwinięcie (klik) pokazuje
        pozycje z Odbierz/Zwróć jak dotąd i zostaje zapamiętane (przywrocRozwiniecia). Pozycja z kłopotem (pominięta, niewykonana) — rozwinięte. */
@@ -2599,7 +2606,17 @@
   // „rozpinać” przed pomiarem, a rozpięta na ostatniej stronie cofnęłaby przewinięcie i ucięła górny wiersz.
   function miejsceListy(el, znak) {
     const sekcja = el.parentElement, s = getComputedStyle(sekcja);
-    let dol = sekcja.getBoundingClientRect().bottom - parseFloat(s.paddingBottom) - parseFloat(s.borderBottomWidth);
+    let dolSekcji = sekcja.getBoundingClientRect().bottom;
+    // 2026-12-12: awarie stoją NAD kartami zmiany (panel.css: kolumna flex) i sekcja ma wysokość swojej listy — jej dołu nie da się więc
+    // zmierzyć (przycięta lista sama by ją zmniejszała). Liczymy go z ekranu: wszystko nad kartami zmiany w ich pełnej wysokości (K-P2:
+    // karty zawsze całe), ale nie mniej niż 122 px sekcji (nagłówek, jeden wiersz, dopisek — to samo minimum co w CSS).
+    const kol = sekcja.parentElement, ks = getComputedStyle(kol);
+    if (ks.display === 'flex') {
+      const karty = kol.querySelector(':scope > .obchody'), srodek = karty && karty.querySelector('#kafelki');
+      const pelne = karty && !karty.hidden ? karty.offsetHeight + (srodek ? srodek.scrollHeight - srodek.clientHeight : 0) + (parseFloat(ks.rowGap) || 0) : 0;
+      dolSekcji = Math.max(sekcja.getBoundingClientRect().top + 122, kol.getBoundingClientRect().bottom - parseFloat(ks.paddingBottom) - pelne);
+    }
+    let dol = dolSekcji - parseFloat(s.paddingBottom) - parseFloat(s.borderBottomWidth);
     if (znak && !znak.hidden) { const z = getComputedStyle(znak); dol -= znak.offsetHeight + parseFloat(z.marginTop) + parseFloat(z.marginBottom); }
     return Math.floor(dol - el.getBoundingClientRect().top);
   }

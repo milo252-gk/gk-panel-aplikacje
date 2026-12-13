@@ -19,13 +19,16 @@
    także gdy telefon przełączy się o zmierzchu przy otwartej aplikacji.
 
    PERSONALIZACJA (STYL-GK §3): <script src="../wspolne/motyw.js" data-personalizacja="<app>"> (panel, lider, ur, kj) po
-   ../wspolne/gk-motywy.js włącza motyw firmowy (tylko barwy, gk-motywy.css), tryb i wielkość tekstu. Wybór należy do KONTA (hub
+   ../wspolne/gk-motywy.js włącza wygląd konta: tryb (Jak w systemie / Jasny / Ciemny / Wysoki kontrast) i wielkość tekstu. Od 12.12.2026
+   motyw jest jeden — GK Factory; kod dawnego motywu firmowego w starym zapisie (sp, grzeskowiak_*) czyta się jak GK Factory, a tryb
+   i wielkość tekstu z takiego zapisu działają dalej. Wybór należy do KONTA (hub
    /api/v1/konto/wyglad, zapis i odczyt w konto.js); tu tylko kopia z tego urządzenia w `hala.<app>.wyglad` ({motyw, tryb, tekst, kto,
    doWyslania}) — z niej pierwszy obraz po otwarciu, także bez sieci. Wygląd konta nie pisze do `gk.motyw`, żeby na wspólnym telefonie
    tryb osoby A nie przechodził na B ani na GK Trasy/GK Flotę. Bez zapisu osoby, po wylogowaniu, na koncie ekranu i u innej osoby niż
    ta z kopii obowiązuje wygląd urządzenia (bezKonta(); zKontem() przy powrocie osoby); który był ostatni, pamięta
    `hala.<app>.wygladUrzadzenia` — dzięki temu ekran logowania po odświeżeniu nie ma wyglądu ostatniej osoby.
-   Atrybuty na <html>: data-motyw (jasny/ciemny; brak = jak w systemie), data-gk-motyw (motyw inny niż GK Factory), data-tekst.
+   Atrybuty na <html>: data-motyw (jasny/ciemny; brak = jak w systemie), data-gk-kontrast="tak" (wysoki kontrast — zawsze z
+   data-motyw="jasny"; barwy w gk-motywy.css), data-tekst. Dawnego data-gk-motyw już nie ma (zdejmujemy, gdyby został).
 
    Każdy dostęp do localStorage w try/catch: w Safari w trybie prywatnym sam dostęp rzuca wyjątkiem.
 
@@ -35,7 +38,7 @@
    Personalizacja: HalaMotyw.personalizacja() → czy ta strona ją ma (aplikacja z atrybutem i gk-motywy.js);
    wyglad() → {motyw, tryb, tekst}; ustawWyglad(w, {kto, doWyslania}) → true, gdy zapamiętane; pamiecWygladu() → zapis albo null;
    wyczyscWyglad(); bezKonta() / zKontem() — wygląd urządzenia / zapisany wygląd osoby; MOTYWY, TRYBY, TEKSTY — dozwolone kody
-   (z gk-motywy.js; te same w hubie: WYGLAD_MOTYWY…).              */
+   (z gk-motywy.js; te same w hubie: WYGLAD_MOTYWY…). tryb: system | jasny | ciemny | kontrast.              */
 
 (function (global) {
   'use strict';
@@ -144,14 +147,16 @@
     },
     zastosuj: function () {
       var korzen = global.document.documentElement, wg = M.wyglad();
-      var firmowy = M.personalizacja() && wg.motyw !== DOMYSLNY;
-      // Motyw firmowy ma osobny blok jasny i ciemny (gk-motywy.css) — „Jak w systemie” rozstrzygamy tu (zmianę systemu łapie czujnik niżej).
-      var tryb = firmowy && wg.tryb === 'system' ? (systemCiemny() ? 'ciemny' : 'jasny') : wg.tryb;
+      // Wysoki kontrast (12.12) stoi na jasnej bazie: data-motyw="jasny" wyłącza reguły ciemnego trybu z arkuszy (także przy ciemnym
+      // systemie), a data-gk-kontrast włącza blok barw z gk-motywy.css. Tylko wygląd konta — tryb urządzenia (gk.motyw) go nie ma.
+      var kontrast = M.personalizacja() && wg.tryb === 'kontrast';
+      var tryb = kontrast ? 'jasny' : wg.tryb;
       if (tryb === 'jasny' || tryb === 'ciemny') korzen.setAttribute('data-motyw', tryb); else korzen.removeAttribute('data-motyw');
-      if (firmowy) korzen.setAttribute('data-gk-motyw', wg.motyw); else korzen.removeAttribute('data-gk-motyw');
+      if (kontrast) korzen.setAttribute('data-gk-kontrast', 'tak'); else korzen.removeAttribute('data-gk-kontrast');
+      korzen.removeAttribute('data-gk-motyw');   // atrybut motywów firmowych sprzed 12.12 (mógł zostać po starszej kopii skryptu)
       if (M.personalizacja() && wg.tekst !== 'zwykly') korzen.setAttribute('data-tekst', wg.tekst); else korzen.removeAttribute('data-tekst');
       var pasek = global.document.querySelector('meta[name="theme-color"]');
-      if (pasek) pasek.setAttribute('content', GM && M.personalizacja() ? GM.pasek(wg.motyw, M.ciemny()) : (M.ciemny() ? PASEK.ciemny : PASEK.jasny));
+      if (pasek) pasek.setAttribute('content', GM && M.personalizacja() ? GM.pasek(DOMYSLNY, M.ciemny(), kontrast) : (M.ciemny() ? PASEK.ciemny : PASEK.jasny));
     },
     ustaw: function (w) {
       var tryb = (w === 'jasny' || w === 'ciemny') ? w : 'system';

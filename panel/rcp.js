@@ -44,9 +44,10 @@
     try {
       if (!S.od) Object.assign(S, W.rcpOkres(hala.teraz()));
       if (S.czesc === 'dzis') S.dzis = await api('GET', 'dzis');
-      if (S.czesc === 'dni' || S.dni === null) {
+      if (S.czesc === 'dni' || S.czesc === 'zestawienie' || S.dni === null) {
         const r = await api('GET', `dni?od=${S.od}&do=${S.do}`);
-        S.dni = r.dni; S.potwierdzenia = r.potwierdzenia || [];
+        // 12.12 (właściciel): nieobecności z „Urlopów” — nowe pole serwera; S.dni to dni już z nimi (starszy serwer bez pola — bez zmian).
+        S.dni = W.rcpZNieobecnosciami(r.dni, r.nieobecnosci); S.potwierdzenia = r.potwierdzenia || [];
       }
       if (!podglad() && (S.czesc === 'karty' || S.czesc === 'grafik' || S.karty === null)) {
         const r = await api('GET', 'karty');
@@ -92,8 +93,8 @@
     return `<article class="zlecenie rcp-dzien" data-klucz="${esc(w.klucz)}" data-pracownik="${esc(w.pracownik)}" data-dzien="${esc(w.dzien)}">
       <div class="opis">
         <div class="tytul"><b>${esc(w.nazwa)}</b> <span class="slaby">${esc(w.dzienOpis)}</span></div>
-        <div class="szczegoly"><span>${esc(w.godziny || '—')}</span><span><b>${esc(w.czas)}</b></span>${nad}
-          ${zat ? znacznik(`Zatwierdzone (${w.zatwierdzil})`, 'ok') : ''}${w.zmiana ? znacznik('Zmiana ' + w.zmiana) : ''}${w.spoznienie ? znacznik(`Spóźnienie ${w.spoznienie} min`, 'uwaga') : ''}${wPracy ? znacznik('W pracy', 'uwaga') : ''}${w.uwagi.map(u => znacznik(u, 'uwaga')).join('')}${(w.biuro || []).map(u => `<span class="slaby">${esc(u)}</span>`).join('')}${w.poPolnocy ? `<span class="slaby">${esc(w.poPolnocy)}</span>` : ''}</div>
+        <div class="szczegoly">${w.status === 'nieobecnosc' ? '' : `<span>${esc(w.godziny || '—')}</span><span><b>${esc(w.czas)}</b></span>`}${nad}
+          ${zat ? znacznik(`Zatwierdzone (${w.zatwierdzil})`, 'ok') : ''}${w.nieobecnosc ? znacznik(w.nieobecnosc, 'info') + (w.nieobecnoscOpis && w.nieobecnoscOpis.toLowerCase() !== w.nieobecnosc.toLowerCase() && w.nieobecnosc.indexOf('Urlop ') !== 0 ? `<span class="slaby">${esc(w.nieobecnoscOpis)}</span>` : '') : ''}${w.zmiana ? znacznik('Zmiana ' + w.zmiana) : ''}${w.spoznienie ? znacznik(`Spóźnienie ${w.spoznienie} min`, 'uwaga') : ''}${wPracy ? znacznik('W pracy', 'uwaga') : ''}${w.uwagi.map(u => znacznik(u, 'uwaga')).join('')}${(w.biuro || []).map(u => `<span class="slaby">${esc(u)}</span>`).join('')}${w.poPolnocy ? `<span class="slaby">${esc(w.poPolnocy)}</span>` : ''}</div>
         ${sprawdzone(w)}
         ${otwarty ? `<div class="rcp-popraw">
           <ul class="rcp-odbicia">${odbicia}</ul>
@@ -108,7 +109,7 @@
       <div class="akcje">
         ${a.napis ? `<span class="slaby rcp-wlasny">${esc(a.napis)}</span>` : ''}
         ${a.wycofaj ? '<button type="button" class="maly" data-akcja="wycofaj">Wycofaj</button>' : ''}
-        ${a.zatwierdz ? `<button type="button" class="${a.glowny ? 'glowny maly' : 'maly'}" data-akcja="zatwierdz">${esc(a.zatwierdz)}</button>` : ''}
+        ${a.zatwierdz ? `<button type="button" class="maly" data-akcja="zatwierdz">${esc(a.zatwierdz)}</button>` : ''}
         <button type="button" class="maly" data-akcja="popraw" aria-expanded="${otwarty}">${otwarty ? 'Zwiń' : 'Odbicia'}</button>
       </div></article>`;
   }
@@ -139,7 +140,7 @@
     const odbicia = d.odbicia.map(o => `<li><b>${esc(o.godzina)}</b> ${esc(o.nazwa)} — ${esc(o.rodzaj)} <span class="slaby">· ${esc(o.skad)}</span></li>`).join('');
     return `<div class="rcp-pasek"><b>${esc(String(S.dzis.dzien || '').split('-').reverse().join('.'))}</b>
         <button type="button" class="maly" data-akcja="odswiez">Odśwież</button>
-        ${podglad() ? '' : `<button type="button" class="maly${trybCzytnika() ? ' glowny' : ''}" data-akcja="tryb-czytnika" aria-pressed="${trybCzytnika()}">Tryb czytnika: ${trybCzytnika() ? 'włączony' : 'wyłączony'}</button>`}
+        ${podglad() ? '' : `<button type="button" class="maly" data-akcja="tryb-czytnika" aria-pressed="${trybCzytnika()}">Tryb czytnika: ${trybCzytnika() ? 'włączony' : 'wyłączony'}</button>`}
         <a class="przycisk maly" href="terminal.html" target="_blank" rel="noopener">Otwórz terminal (czytnik)</a></div>
       ${trescPotwierdzenia()}
       ${jakDziala('dzis', `<p class="slaby"><b>Tryb czytnika</b> (włączony): przyłóż brelok do czytnika przy tym komputerze — odbicie zapisze się jak na terminalu
@@ -201,9 +202,60 @@
     if (czytnik.bufor) czytnikCisza = setTimeout(() => { const o = W.rcpCzytnikKoniec(czytnik); czytnik = { bufor: '', ostatni: 0 }; if (o) odbijZCzytnika(o); }, W.RCP_CZYTNIK_CISZA_MS);
   });
 
+  // RCP komplet (12.12): gotowe okresy (7 dni / ten miesiąc / poprzedni miesiąc) nad Dniami i Zestawieniem — zamknięcie miesiąca bez wpisywania dat.
+  const okresy = () => `<div class="chipy rcp-okresy" role="group" aria-label="Okres">${W.rcpOkresy(hala.teraz()).map(o =>
+    `<button type="button" class="chip" data-rcp-okres="${o.kod}" aria-pressed="${S.od === o.od && S.do === o.do}">${esc(o.nazwa)}</button>`).join('')}</div>`;
+  const opcjeAkcji = () => ({ ja: hala.pracownik && hala.pracownik.id, podglad: podglad(), menedzer: menedzer() });
+  // Dni bez uwag z bieżącej listy (okres, filtr, szukaj) — te, przy których i tak stoi zwykłe „Zatwierdź” (W.rcpDoZatwierdzeniaHurtem).
+  const hurtem = () => W.rcpDoZatwierdzeniaHurtem(W.rcpWiersze(S.dni || [], { filtr: S.filtr, szukaj: S.szukaj }), opcjeAkcji());
+  let zatwierdzamHurtem = false;
+  async function zatwierdzHurtem() {
+    const lista = hurtem();
+    if (!lista.length || zatwierdzamHurtem) return;
+    const osob = new Set(lista.map(w => w.pracownik)).size;
+    if (!(await P.potwierdz(`Zatwierdzić ${lista.length} ${lista.length === 1 ? 'dzień' : 'dni'} bez uwag?`,
+      `Okres ${dataPl(S.od)} – ${dataPl(S.do)}, osób: ${osob}. Dni z uwagami (np. brak wyjścia) zostają do osobnego sprawdzenia. Zatwierdzenie każdego dnia można wycofać.`, 'Zatwierdź'))) return;
+    zatwierdzamHurtem = true;
+    let ok = 0, zly = null, powod = '';
+    try {
+      // Po kolei, tym samym zapisem co pojedyncze „Zatwierdź” — serwer sprawdza każdy dzień osobno (uprawnienia, uwagi, „w pracy”).
+      for (const w of lista) {
+        try { await api('POST', 'zatwierdz', { pracownik: w.pracownik, dzien: w.dzien, swiadomie: false }); ok++; }
+        catch (e) { zly = w; powod = tekstBledu(e); break; }
+      }
+    } finally { zatwierdzamHurtem = false; }
+    const wynik = W.rcpWynikHurtu(lista.length, ok, zly, powod);
+    P.komunikat(wynik.tekst, wynik.rodzaj);
+    await wczytaj();
+  }
+
+  // ---- widok „Zestawienie”: jeden wiersz na osobę za okres (W.rcpPodsumowanie) — suma godzin, spóźnienia, co jeszcze nie zatwierdzone.
+  function trescZestawienia() {
+    const z = W.rcpPodsumowanie(S.dni || [], { szukaj: S.szukaj });
+    const kom = (et, v, klasa) => `<td data-et="${et}"${v ? (klasa ? ` class="${klasa}"` : '') : ' class="zero"'}>${v ? esc(String(v)) : '—'}</td>`;
+    const wiersz = (o, razem) => `<tr${razem ? ' class="rcp-razem"' : ''}>
+        <td class="osoba">${razem ? `Razem · osób: ${o.osob}` : `<button type="button" class="rcp-osoba-link" data-osoba-dni="${esc(o.nazwa)}" title="Pokaż dni tej osoby">${esc(o.nazwa)}</button>`}</td>
+        ${kom('dni pracy', o.dni)}${kom('nieobecności', o.nieobecnosci)}<td data-et="czas pracy" class="termin">${esc(o.czas)}</td>
+        ${kom('spóźnienia', o.spoznien ? `${o.spoznien} × · ${o.spoznienieMin} min` : '', 'zle')}${kom('ponad 8 h', o.ponad)}${kom('niedziela/święto', o.wolne)}${kom('nocne', o.nocne)}
+        ${kom('zatwierdzone', o.zatwierdzone)}${kom('do zatwierdzenia', o.doZatwierdzenia ? `${o.doZatwierdzenia}${o.zUwagami ? ` (z uwagami ${o.zUwagami})` : ''}` : '', o.zUwagami ? 'zle' : '')}${kom('brak odbić', o.brakOdbic, 'zle')}</tr>`;
+    return `<div class="rcp-pasek">
+        <label>Od<input type="date" data-pole="od" value="${esc(S.od)}"></label>
+        <label>Do<input type="date" data-pole="do" value="${esc(S.do)}"></label>
+        <label class="rcp-szukaj">Szukaj<input type="search" data-pole="szukaj" value="${esc(S.szukaj)}" placeholder="nazwisko"></label>
+        <button type="button" class="maly" data-akcja="odswiez">Odśwież</button>
+        ${menuPobierz('rcp-zestawienie')}
+      </div>
+      ${okresy()}
+      <p class="slaby opis-widoku">Suma godzin każdej osoby w wybranym okresie. Do pliku dla płac trafiają tylko dni zatwierdzone — kolumna „Do zatwierdzenia” mówi, co jeszcze czeka.</p>
+      ${S.dni === null ? '<p class="pusto">Wczytuję…</p>' : !z.osoby.length ? `<p class="pusto">${S.szukaj ? 'Nikogo o takim nazwisku w tym okresie.' : 'Brak odbić w tym okresie.'}</p>`
+        : `<div class="tabela-przewijana rcp-zestawienie"><table class="tabela-osob tabela-wynikow bez-dzialu">
+        <thead><tr><th>Osoba</th><th>Dni pracy</th><th>Nieobecności</th><th>Czas pracy</th><th>Spóźnienia</th><th>Ponad 8 h</th><th>Niedziela / święto</th><th>Nocne</th><th>Zatwierdzone</th><th>Do zatwierdzenia</th><th>Brak odbić</th></tr></thead>
+        <tbody>${z.osoby.map(o => wiersz(o)).join('')}${wiersz(z.razem, true)}</tbody></table></div>`}`;
+  }
+
   function trescDniLista() {
     const l = W.rcpLiczby(S.dni || []);
-    const licznik = { do_zatwierdzenia: l.doZatwierdzenia, z_uwagami: l.zUwagami, spoznienia: l.spoznienia, zatwierdzone: l.zatwierdzone, wszystkie: l.razem };
+    const licznik = { do_zatwierdzenia: l.doZatwierdzenia, z_uwagami: l.zUwagami, spoznienia: l.spoznienia, zatwierdzone: l.zatwierdzone, nieobecnosci: l.nieobecnosci, wszystkie: l.razem };
     const wiersze = W.rcpWiersze(S.dni || [], { filtr: S.filtr, szukaj: S.szukaj });
     return `<div class="rcp-pasek">
         <label>Od<input type="date" data-pole="od" value="${esc(S.od)}"></label>
@@ -212,18 +264,27 @@
         <button type="button" class="maly" data-akcja="odswiez">Odśwież</button>
         ${menuPobierz()}
       </div>
+      ${okresy()}
       <div class="chipy karta-chipy" role="group" aria-label="Filtr dni">${W.RCP_FILTRY.map(([k, nazwa]) =>
         `<button type="button" class="chip${(k === 'z_uwagami' || k === 'spoznienia') && licznik[k] ? ' spoznione' : ''}" data-filtr="${k}" aria-pressed="${S.filtr === k}">${esc(nazwa)}${licznik[k] ? ` · ${licznik[k]}` : ''}</button>`).join('')}</div>
+      ${hurtem().length > 1 ? `<div class="rcp-hurtem"><button type="button" class="glowny maly" data-akcja="zatwierdz-hurtem">Zatwierdź dni bez uwag · ${hurtem().length}</button>
+        <span class="slaby">Tylko dni z tej listy, przy których nie ma uwag. Dni z uwagami zatwierdzasz osobno.</span></div>` : ''}
       <div class="lista">${wiersze.map(wierszDnia).join('') || `<p class="pusto${S.dni && S.filtr === 'do_zatwierdzenia' && !l.razem ? '' : ''}">${S.dni === null ? 'Wczytuję…' : (l.razem ? 'Nic w tym filtrze.' : 'Brak odbić w tym okresie.')}</p>`}</div>`;
   }
 
   /* Właściciel 2026-12-10 (decyzja 4): lista dni do Excela i PDF — dokładnie to, co widać (okres, filtr, szukaj). Od 11.12 także Prezes
      (właściciel: „Tak, Prezes pobiera RCP”). „Plik dla płac” zostaje osobną częścią. */
-  function menuPobierz() {
+  function menuPobierz(co) {
     if (!window.GKPliki || !window.PanelPliki) return '';
-    return window.GKPliki.menu({ grupy: [{ co: 'rcp-dni', formaty: ['xlsx', 'pdf'] }], otwarte: S.pobierzOtwarte, klasa: 'rcp-pobierz' });
+    return window.GKPliki.menu({ grupy: [{ co: co || 'rcp-dni', formaty: ['xlsx', 'pdf'] }], otwarte: S.pobierzOtwarte, klasa: 'rcp-pobierz' });
   }
   async function pobierzDni(w) {
+    if (S.czesc === 'zestawienie') {           // RCP komplet (12.12): zestawienie okresu — dokładnie to, co widać (okres, szukaj)
+      const dokZ = window.PanelPliki.dokumentRcpZestawienia(W.rcpPodsumowanie(S.dni || [], { szukaj: S.szukaj }), { od: S.od, do: S.do, szukaj: S.szukaj });
+      try { const r = await window.GKPliki.zapisz(w.format, dokZ, `gk-rcp-zestawienie-${S.od}-${S.do}`); if (!r.druk) P.komunikat(`Pobrano: ${r.nazwa}`, 'ok'); }
+      catch (e) { P.komunikat((e && e.message) || 'Nie udało się zapisać pliku.', 'blad'); }
+      return;
+    }
     const widoczne = W.rcpWiersze(S.dni || [], { filtr: S.filtr, szukaj: S.szukaj });
     const filtr = (W.RCP_FILTRY.find(([k]) => k === S.filtr) || [])[1] || '';
     const dok = window.PanelPliki.dokumentRcpDni(S.dni || [], widoczne, { od: S.od, do: S.do, filtr, szukaj: S.szukaj });
@@ -470,8 +531,8 @@
   }
 
   // ---- szkielet i rysowanie
-  const CZESCI_PELNE = [['dzis', 'Dziś'], ['dni', 'Dni'], ['grafik', 'Grafik'], ['karty', 'Breloki'], ['wnioski', 'Wnioski urlopowe'], ['eksport', 'Plik dla płac']];
-  const czesci = () => (podglad() ? CZESCI_PELNE.filter(([k]) => k === 'dzis' || k === 'dni' || k === 'eksport') : CZESCI_PELNE);
+  const CZESCI_PELNE = [['dzis', 'Dziś'], ['dni', 'Dni'], ['zestawienie', 'Zestawienie'], ['grafik', 'Grafik'], ['karty', 'Breloki'], ['wnioski', 'Wnioski urlopowe'], ['eksport', 'Plik dla płac']];
+  const czesci = () => (podglad() ? CZESCI_PELNE.filter(([k]) => k === 'dzis' || k === 'dni' || k === 'zestawienie' || k === 'eksport') : CZESCI_PELNE);
 
   function rysujTresc() {
     if (!korzen) return;
@@ -479,7 +540,7 @@
     const aktywny = document.activeElement;
     const zapamietaj = aktywny && t.contains(aktywny) && aktywny.dataset ? aktywny.dataset.pole : null;
     const html = S.blad ? `<p class="blad" role="alert">${esc(S.blad)}</p>${S.czesc === 'dni' ? trescDni() : ''}`
-      : (S.czesc === 'dzis' ? trescDzis() : S.czesc === 'dni' ? trescDni() : S.czesc === 'grafik' ? trescGrafiku() : S.czesc === 'karty' ? trescKart() : S.czesc === 'wnioski' ? trescWnioskow() : trescEksportu());
+      : (S.czesc === 'dzis' ? trescDzis() : S.czesc === 'dni' ? trescDni() : S.czesc === 'zestawienie' ? trescZestawienia() : S.czesc === 'grafik' ? trescGrafiku() : S.czesc === 'karty' ? trescKart() : S.czesc === 'wnioski' ? trescWnioskow() : trescEksportu());
     if (t.innerHTML !== html) {
       t.innerHTML = html;
       if (zapamietaj) { const el = t.querySelector(`[data-pole="${zapamietaj}"]`); if (el) { el.focus(); if (el.setSelectionRange && el.type === 'search') el.setSelectionRange(el.value.length, el.value.length); } }
@@ -513,6 +574,11 @@
       if (cz) { S.czesc = cz.dataset.rcpCzesc; S.blad = ''; rysujTresc(); if (S.czesc !== 'eksport') { if (S.czesc === 'grafik') S.grafik = null; wczytaj(); } return; }
       const f = ev.target.closest('[data-filtr]');
       if (f) { S.filtr = f.dataset.filtr; rysujTresc(); return; }
+      const ok = ev.target.closest('[data-rcp-okres]');
+      if (ok) { const o = W.rcpOkresy(hala.teraz()).find(x => x.kod === ok.dataset.rcpOkres); if (o) { S.od = o.od; S.do = o.do; rysujTresc(); await wczytaj(); } return; }
+      // Zestawienie → klik w osobę: jej dni w tym samym okresie (wszystkie stany), żeby od razu poprawić albo zatwierdzić.
+      const os = ev.target.closest('[data-osoba-dni]');
+      if (os) { S.szukaj = os.dataset.osobaDni; S.filtr = 'wszystkie'; S.czesc = 'dni'; rysujTresc(); await wczytaj(); return; }
       // czytelność 2 — RCP: segment „— I II III” w widoku jednego dnia — ten sam zapis co lista wyboru w siatce (zdarzenie `change` niżej).
       const seg = ev.target.closest('[data-grafik-segment]');
       if (seg) {
@@ -528,6 +594,7 @@
       const pracownik = wiersz && wiersz.dataset.pracownik, dzien = wiersz && wiersz.dataset.dzien;
       switch (b.dataset.akcja) {
         case 'odswiez': await wczytaj(); break;
+        case 'zatwierdz-hurtem': await zatwierdzHurtem(); break;
         case 'tryb-czytnika': ustawTrybCzytnika(!trybCzytnika()); b.blur(); rysujTresc(); break;
         case 'tydzien-wstecz': S.tydzien = dodajDni(S.tydzien, -7); S.grafik = null; rysujTresc(); await wczytaj(); break;
         case 'tydzien-dalej': S.tydzien = dodajDni(S.tydzien, 7); S.grafik = null; rysujTresc(); await wczytaj(); break;
@@ -667,7 +734,7 @@
       korzen = null; zbudujSzkielet(el); rysujTresc(); wczytaj(); return;
     }
     // Panel woła rysuj() przy każdym zdarzeniu z huba — dane odświeżamy tylko co minutę i tylko na liście dni.
-    if ((S.czesc === 'dzis' || S.czesc === 'dni' || S.czesc === 'wnioski') && Date.now() - ostatnieOdswiezenie > ODSWIEZ_MS) wczytaj();
+    if ((S.czesc === 'dzis' || S.czesc === 'dni' || S.czesc === 'zestawienie' || S.czesc === 'wnioski') && Date.now() - ostatnieOdswiezenie > ODSWIEZ_MS) wczytaj();
   }
 
   /* P21 (audyt 10.12): wejście w RCP od razu na wybranej części (np. z Ustawień → Urlopy i z powiadomienia o wniosku #rcp na „Wnioski urlopowe”). */

@@ -282,9 +282,25 @@ details.wiecej > summary::before { content: ''; width: 1.2em; height: 16px; marg
 details.wiecej[open] > summary::before { -webkit-mask-image: var(--szew-dol); mask-image: var(--szew-dol); }
 details.wiecej[open] { display: grid; gap: 12px; }
 
-/* Ekran Awaria (UI etap 2): zgłoszenie na górze, od razu do wypełnienia, pod nim awarie linii. */
+/* Ekran Awaria (UI etap 2; H-23 2026-12-12): na górze jeden czerwony przycisk „Zgłoś awarię”, pod nim awarie linii. Przycisk trzyma się
+   góry ekranu przy przewijaniu długiej listy (sticky, tło strony pod spodem, żeby karty nie prześwitywały); formularz rozwija się w jego miejscu. */
+/* Przykleja się POD nagłówkiem (jak wspólny pasek .hala-czeka w hala.css), nie na nim. */
+.zglos-pasek { position: sticky; top: calc(var(--pasek-wys, 0px) + var(--gora-wys, 56px) + env(safe-area-inset-top, 0px)); z-index: 20; background: var(--tlo); padding: 8px 0; margin: 0 0 4px; }
+.zglos-pasek[hidden] { display: none; }
+.zglos-pasek > button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 60px; font-size: 18px; font-weight: 800; }
 .karta.zgloszenie-awarii { border-top: 6px solid var(--czerwony); }
-.karta.zgloszenie-awarii > h2 { margin-top: 0; }
+.karta.zgloszenie-awarii > h2 { margin-top: 0; display: flex; align-items: center; gap: 8px; }
+.karta.zgloszenie-awarii > h2 > .zwin-zgloszenie { margin-left: auto; flex: none; font-size: 14px; }
+.naglowek-awarii { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+/* Potwierdzenie „ruszyła”: pytanie nad przyciskami, „Nadal nie działa” z lewej, zielone potwierdzenie z prawej (czynność główna po prawej). */
+.karta.awaria .akcje > .pytanie-potwierdzenia { flex: 1 1 100%; margin: 0; font-weight: 700; }
+/* Zakończone na tej zmianie — zwinięte pod jedną linią z liczbą. */
+details.zakonczone-awarie { margin-top: 12px; }
+details.zakonczone-awarie > summary { list-style: none; cursor: pointer; font-weight: 700; font-size: 18px; min-height: var(--dotyk); display: flex; align-items: center; gap: 8px; }
+details.zakonczone-awarie > summary::-webkit-details-marker { display: none; }
+details.zakonczone-awarie > summary::before { content: ''; width: 1.2em; height: 16px; background: currentColor;
+  -webkit-mask: var(--szew-prawo) center / 16px no-repeat; mask: var(--szew-prawo) center / 16px no-repeat; }
+details.zakonczone-awarie[open] > summary::before { -webkit-mask-image: var(--szew-dol); mask-image: var(--szew-dol); }
 
 .audyt { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .audyt li { display: grid; gap: 4px; }

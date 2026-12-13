@@ -215,13 +215,15 @@
   /* Wzorcowa ikona osoby (STYL-GK §3; do 10.12 na przycisku konta w nagłówku) — pilnują jej testy kopii w innych programach GK. */
   const IKONA_KONTA = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="currentColor"/><path d="M4 20c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5" fill="currentColor"/></svg>';
 
-  /* ---------------------------------------------------------------- Personalizacja i Moje konto (STYL-GK §3)
+  /* ---------------------------------------------------------------- Wygląd i Moje konto (STYL-GK §3)
 
-     Nagłówek: „Personalizacja” (motyw firmowy, tryb, wielkość tekstu — zapis na koncie, hub /api/v1/konto/wyglad). Konto (kto, rola,
-     Zmień hasło, Wyloguj) jest w Ustawienia → Moje konto; zapisy czekające pokazuje żółty pasek, więc Moje konto ich nie powtarza.
-       HalaKonto.przyciskPersonalizacji(b, hala, { aplikacja, komunikat, wyloguj })   // przycisk w nagłówku — Panel, Lider, UR, KJ
-       HalaKonto.personalizacja(hala, { aplikacja, komunikat })                       // samo okno „Personalizacja”
-       HalaKonto.sekcjaKonta(el, hala, { aplikacja, komunikat, wyloguj, odrzucone })   // „Moje konto” w Ustawieniach (konto ekranu — nic)
+     Właściciel 12.12.2026: personalizacja jest w USTAWIENIACH — część „Wygląd” karty „Moje konto” (Tryb: Jak w systemie / Jasny / Ciemny /
+     Wysoki kontrast, Wielkość tekstu; zapis na koncie, hub /api/v1/konto/wyglad). Przycisku „Personalizacja” w nagłówku osoba już nie ma;
+     motywów firmowych i wyboru koloru też nie. Konto (kto, rola, Zmień hasło, Wyloguj) jest w tej samej karcie; zapisy czekające pokazuje
+     żółty pasek, więc Moje konto ich nie powtarza.
+       HalaKonto.przyciskPersonalizacji(b, hala, { aplikacja, komunikat, wyloguj })   // przycisk w nagłówku — widoczny TYLKO na koncie ekranu
+       HalaKonto.personalizacja(hala, { aplikacja, komunikat })                       // okno „Personalizacja” (konto ekranu; zgodność)
+       HalaKonto.sekcjaKonta(el, hala, { aplikacja, komunikat, wyloguj, odrzucone })   // „Moje konto” z „Wyglądem” w Ustawieniach (konto ekranu — nic)
        HalaKonto.ekranUstawien(el, hala, { aplikacja, komunikat, wyloguj, grupy })      // ekran „Ustawienia” Lidera, UR i KJ (telefon)
        HalaKonto.mojeKonto(hala, opcje)   // zgodność ze starym kodem: otwiera Personalizację
      Konto ekranu: okno ma tylko tryb urządzenia (gk.motyw) i „Wyloguj” — konta ekranu nie ma gdzie zapisać wyglądu, a menu monitora nie
@@ -263,45 +265,79 @@
       </span>`;
   }
 
-  /* Zdanie pod wyborami okna „Personalizacja” — jedno w całej rodzinie GK (koordynator 11.12; GK Trasy i GK Flota mają ten sam tekst).
+  /* Zdanie pod wyborami „Wyglądu” — jedno w całej rodzinie GK (GK Trasy i GK Flota mają ten sam tekst).
      Konto ekranu ma zamiast niego „Dotyczy tego urządzenia.”. */
-  const ZDANIE_PERSONALIZACJI = 'Motyw zmienia tylko kolory, logo zostaje. Zapisane na Twoim koncie — to samo na każdym urządzeniu.';
+  const ZDANIE_PERSONALIZACJI = 'Zapisane na Twoim koncie — to samo na każdym urządzeniu.';
 
-  /* Karta motywu firmowego: miniatura logo (tylko tutaj — w aplikacji logo zostaje GK Factory), nazwa i plakietka stanu. */
-  const kartaMotywu = wybrany => m =>
-    `<button type="button" class="gk-motyw-karta" data-motyw="${esc(m.kod)}" aria-pressed="${wybrany === m.kod}">
-      <span class="gk-motyw-logo" style="background:${esc(m.plytka)}" aria-hidden="true"><img src="../wspolne/${esc(m.logo)}" alt=""></span>
-      <span class="gk-motyw-nazwa">${esc(m.nazwa)}</span><span class="gk-motyw-stan ${m.stan === 'aktualny' ? 'aktualny' : ''}">${esc(m.stan)}</span>
-    </button>`;
-
-  /* Treść okna „Personalizacja” (czysta funkcja — testy: reduktor-testy.js). dane: {personalizacja: {motyw, tryb, tekst} albo nic,
-     wyglad: 'auto'|'jasny'|'ciemny' (tylko bez personalizacji)} → HTML. Nic o koncie — samo wyglądanie aplikacji. */
-  function trescPersonalizacji(dane) {
+  /* Wybory „Wyglądu” (czysta funkcja — testy: reduktor-testy.js): Tryb i Wielkość tekstu, bez nagłówka. Ta sama treść stoi w karcie
+     „Moje konto” w Ustawieniach (sekcjaKonta) i w oknie konta ekranu. dane: {personalizacja: {tryb, tekst} albo nic, wyglad:
+     'auto'|'jasny'|'ciemny' (tryb urządzenia — tylko bez personalizacji), telefon, id} → HTML. Motywów firmowych nie ma (12.12.2026).
+     dane.telefon — bez „Mniejszy”: na telefonie nie działa (gk-motywy.css, STYL-GK §1a), więc zapis „mniejszy” z komputera widać tu
+     jako „Zwykły”. dane.id — przedrostek identyfikatorów podpisów (okno i karta mogą stać na stronie naraz). */
+  function trescWygladu(dane) {
     const d = dane || {};
-    // dane.wyloguj — konto ekranu: „Wyloguj” w oknie (monitor nie ma Ustawień ani stopki menu). dane.telefon — bez „Mniejszy”: na telefonie
-    // nie działa (gk-motywy.css, STYL-GK §1a), więc zapis „mniejszy” z komputera widać tu jako „Zwykły”.
     const p = d.personalizacja;
     const GM = motywy();
+    const id = d.id || 'hala-wyglad';
     const pigulki = (atr, lista, wybrany) => lista.map(([k, n]) => `<button type="button" data-${atr}="${k}" aria-pressed="${wybrany === k}">${n}</button>`).join('');
-    const wyglad = p
-      ? `<p class="hala-wyglad-podpis" id="hala-wyglad-motyw">Motywy firmowe</p>
-          <div class="gk-motywy-karty" role="group" aria-labelledby="hala-wyglad-motyw">${GM.MOTYWY.map(kartaMotywu(p.motyw)).join('')}</div>
-          <p class="hala-wyglad-podpis" id="hala-wyglad-tryb">Tryb</p>
-          <div class="hala-wybor" role="group" aria-labelledby="hala-wyglad-tryb">${pigulki('tryb', GM.TRYBY, p.tryb)}</div>
-          <p class="hala-wyglad-podpis" id="hala-wyglad-tekst">Wielkość tekstu</p>
-          <div class="hala-wybor" role="group" aria-labelledby="hala-wyglad-tekst">${d.telefon
+    return p
+      ? `<p class="hala-wyglad-podpis" id="${id}-tryb">Tryb</p>
+          <div class="hala-wybor" role="group" aria-labelledby="${id}-tryb">${pigulki('tryb', GM.TRYBY, p.tryb)}</div>
+          <p class="hala-wyglad-podpis" id="${id}-tekst">Wielkość tekstu</p>
+          <div class="hala-wybor" role="group" aria-labelledby="${id}-tekst">${d.telefon
             ? pigulki('tekst', GM.TEKSTY.filter(([k]) => k !== 'mniejszy'), p.tekst === 'mniejszy' ? 'zwykly' : p.tekst)
             : pigulki('tekst', GM.TEKSTY, p.tekst)}</div>
           <p class="hala-konto-drobne">${ZDANIE_PERSONALIZACJI}</p>`
-      : `<p class="hala-wyglad-podpis" id="hala-wyglad-tryb">Tryb</p>
-          <div class="hala-wybor" role="group" aria-labelledby="hala-wyglad-tryb">${WYGLADY.map(([k, n]) =>
+      : `<p class="hala-wyglad-podpis" id="${id}-tryb">Tryb</p>
+          <div class="hala-wybor" role="group" aria-labelledby="${id}-tryb">${WYGLADY.map(([k, n]) =>
             `<button type="button" data-wyglad="${k}" aria-pressed="${d.wyglad === k}">${n}</button>`).join('')}</div>
           <p class="hala-konto-drobne">Dotyczy tego urządzenia.</p>`;
+  }
+
+  /* Treść okna „Personalizacja” (czysta funkcja — testy: reduktor-testy.js): wybory „Wyglądu” w oknie. Od 12.12.2026 okno otwiera
+     tylko konto ekranu (monitor nie ma Ustawień) — dane.wyloguj dokłada mu „Wyloguj”; osoba ma „Wygląd” w Ustawieniach. */
+  function trescPersonalizacji(dane) {
+    const d = dane || {};
     return `<form method="dialog" autocomplete="off">
         <h2 id="hala-okno-personalizacji-tytul">Personalizacja</h2>
-        <div class="hala-konto-wyglad">${wyglad}</div>
+        <div class="hala-konto-wyglad">${trescWygladu(d)}</div>
         <div class="hala-okno-przyciski">${d.wyloguj ? '<button type="button" data-wyloguj>Wyloguj</button>' : ''}<button type="button" data-zamknij>Zamknij</button></div>
       </form>`;
+  }
+
+  /* Wygląd przyszedł z konta (wybór z innego urządzenia albo aplikacji GK), a karta „Moje konto” jest właśnie otwarta: zaznaczenie
+     pigułek idzie za nowym wyglądem — karta nie rysuje się od nowa (fokus i formularz hasła zostają). */
+  function odswiezWybory() {
+    const M = global.HalaMotyw;
+    if (!M || !M.wyglad || typeof document === 'undefined' || !document.querySelectorAll) return;
+    const w = M.wyglad();
+    for (const x of document.querySelectorAll('[data-wyglad-konta] [data-tryb]')) x.setAttribute('aria-pressed', String(x.dataset.tryb === w.tryb));
+    // Na telefonie nie ma pigułki „Mniejszy” — zapis „mniejszy” świeci tam jako „Zwykły” (jak w trescWygladu).
+    const maMniejszy = !!document.querySelector('[data-wyglad-konta] [data-tekst="mniejszy"]');
+    const tekst = w.tekst === 'mniejszy' && !maMniejszy ? 'zwykly' : w.tekst;
+    for (const x of document.querySelectorAll('[data-wyglad-konta] [data-tekst]')) x.setAttribute('aria-pressed', String(x.dataset.tekst === tekst));
+  }
+
+  /* Kliknięcia wyborów „Wyglądu” w kontenerze (okno albo karta „Moje konto”): tryb urządzenia (data-wyglad — konto ekranu, strona bez
+     personalizacji) albo wygląd konta (data-tryb, data-tekst): najpierw rysujemy i zapamiętujemy na urządzeniu, potem wysyłamy na konto
+     (bez sieci — później). Wybór osoby widać od razu. */
+  function podlaczWyglad(kontener, hala, o) {
+    const motyw = global.HalaMotyw;
+    const prywatny = () => { if (o.komunikat) o.komunikat('Urządzenie nie zapamięta wyboru (tryb prywatny?) — działa do zamknięcia karty.', 'uwaga'); };
+    kontener.addEventListener('click', ev => {
+      const b = ev.target.closest('[data-wyglad], [data-tryb], [data-tekst]');
+      if (!b || !motyw || !kontener.contains(b)) return;
+      const pole = ['wyglad', 'tryb', 'tekst'].find(k => b.hasAttribute('data-' + k));
+      if (pole === 'wyglad') {
+        if (!motyw.ustaw(b.dataset.wyglad)) prywatny();
+      } else {
+        const p = hala.pracownik || {};
+        if (motyw.zKontem) motyw.zKontem();
+        if (!motyw.ustawWyglad({ [pole]: b.dataset[pole] }, { kto: p.id || null, doWyslania: true })) prywatny();
+        wyslijWyglad(hala);
+      }
+      for (const x of kontener.querySelectorAll(`[data-${pole}]`)) x.setAttribute('aria-pressed', String(x === b));
+    });
   }
 
   /* Wysyła wygląd z pamięci urządzenia na konto, gdy czeka (doWyslania) i należy do zalogowanej osoby. Bez sieci zostaje
@@ -364,9 +400,10 @@
     // W trakcie odczytu osoba coś wybrała w Personalizacji — jej nowszy wybór idzie na konto, odczyt go nie cofa.
     if (teraz && teraz.kto === ja && teraz.doWyslania) return;
     if (w) {
-      // To samo co na urządzeniu (zwykły powrót do karty) — bez zapisu i przerysowania.
-      const bezZmian = teraz && teraz.kto === ja && teraz.motyw === w.motyw && teraz.tryb === w.tryb && teraz.tekst === w.tekst;
-      if (!bezZmian) M.ustawWyglad(w, { kto: ja, doWyslania: false });
+      // To samo co na urządzeniu (zwykły powrót do karty) — bez zapisu i przerysowania. Motywu nie porównujemy: jest jeden (12.12),
+      // a konto może jeszcze trzymać kod dawnego motywu firmowego — inaczej każdy powrót do karty zapisywałby pamięć od nowa.
+      const bezZmian = teraz && teraz.kto === ja && teraz.tryb === w.tryb && teraz.tekst === w.tekst;
+      if (!bezZmian) { M.ustawWyglad(w, { kto: ja, doWyslania: false }); odswiezWybory(); }
       if (M.zKontem) M.zKontem();
     } else if (lok && lok.kto !== ja) M.wyczyscWyglad();
   }
@@ -413,21 +450,8 @@
     const zKontem = !monitor && !!(motyw && motyw.personalizacja && motyw.personalizacja());
     d.innerHTML = trescPersonalizacji({ wyglad: motyw ? motyw.odczytaj() : 'auto', personalizacja: zKontem ? motyw.wyglad() : null,
                                         wyloguj: monitor && typeof o.wyloguj === 'function', telefon: !naKomputerze() });
-    const prywatny = () => { if (o.komunikat) o.komunikat('Urządzenie nie zapamięta wyboru (tryb prywatny?) — działa do zamknięcia karty.', 'uwaga'); };
-    d.querySelector('.hala-konto-wyglad').addEventListener('click', ev => {
-      const b = ev.target.closest('[data-wyglad], [data-motyw], [data-tryb], [data-tekst]');
-      if (!b || !motyw) return;
-      const pole = ['wyglad', 'motyw', 'tryb', 'tekst'].find(k => b.hasAttribute('data-' + k));
-      if (pole === 'wyglad') {
-        if (!motyw.ustaw(b.dataset.wyglad)) prywatny();
-      } else {
-        // Najpierw rysujemy i zapamiętujemy na urządzeniu, potem wysyłamy na konto (bez sieci — później). Wybór osoby widać od razu.
-        if (motyw.zKontem) motyw.zKontem();
-        if (!motyw.ustawWyglad({ [pole]: b.dataset[pole] }, { kto: p.id || null, doWyslania: true })) prywatny();
-        wyslijWyglad(hala);
-      }
-      for (const x of d.querySelectorAll(`[data-${pole}]`)) x.setAttribute('aria-pressed', String(x === b));
-    });
+    // innerHTML wyżej daje nowy kontener przy każdym otwarciu — słuchacz nie dubluje się.
+    podlaczWyglad(d.querySelector('.hala-konto-wyglad'), hala, o);
     d.querySelector('[data-zamknij]').addEventListener('click', () => d.close());
     const wyl = d.querySelector('[data-wyloguj]');
     if (wyl) wyl.addEventListener('click', () => o.wyloguj());   // pytanie „Wylogować ekran?” zadaje aplikacja; okno zamyka jej wyloguj
@@ -438,13 +462,14 @@
   /* Zgodność: dawne „Konto i personalizacja” (do 2026-12-10 „Moje konto”) — dziś to samo co Personalizacja; konto jest w Ustawieniach. */
   function mojeKonto(hala, opcje) { return personalizacja(hala, opcje); }
 
-  /* Przycisk w nagłówku (STYL-GK §3): ikona palety i podpis „Personalizacja” — u każdego, także na koncie ekranu (okno ma wtedy tryb
-     urządzenia i „Wyloguj”). Aplikacja ma go w index.html (ikona z GKIkony.html('paleta', 22) wpisana na sztywno — pierwszy obraz bez
-     czekania na skrypty). Tu: kliknięcie i zamknięcie okna przy zmianie sesji (okno poprzedniej osoby nie zostaje nad logowaniem). */
+  /* Przycisk w nagłówku (STYL-GK §3): od 12.12.2026 (właściciel: „przenieśmy personalizację do ustawień”) widać go TYLKO na koncie
+     ekranu — monitor nie ma Ustawień ani stopki menu, więc okno z trybem urządzenia i „Wyloguj” zostaje jego jedynym dojściem. Osoba ma
+     „Wygląd” w Ustawieniach → Moje konto, a przycisk jest ukryty (atrybut hidden; aplikacja dalej ma go w index.html — bez zmian w jej
+     plikach). Tu: widoczność, kliknięcie i zamknięcie okna przy zmianie sesji (okno poprzedniej osoby nie zostaje nad logowaniem). */
   function przyciskPersonalizacji(b, hala, opcje) {
     if (!b) return null;
     const o = Object.assign({ aplikacja: hala.aplikacja, komunikat: null, wyloguj: null }, opcje || {});
-    const rysuj = () => { b.dataset.tryb = ekran(hala.pracownik) ? 'ekran' : 'osoba'; };
+    const rysuj = () => { const monitor = ekran(hala.pracownik); b.dataset.tryb = monitor ? 'ekran' : 'osoba'; b.hidden = !monitor; };
     b.addEventListener('click', () => personalizacja(hala, o));
     if (hala.na) {
       hala.na('sesja', () => {
@@ -463,7 +488,8 @@
      dane: {nazwa, role: [nazwy], program, dodatki: [{tekst, ikona, plakietka, tylkoKomputer, kod, odrzucone}]}.
      Kolejność: kto (imię i nazwisko, rola, program) → miejsce na zapisy czekające (data-czeka; sekcjaKonta zdejmuje je, gdy strona ma
      żółty pasek) → dodatki pełnej szerokości z ikoną (`tylkoKomputer` znika na telefonie, `kod` → data-kod, `odrzucone` = „Nie wysłane”,
-     ukryte, dopóki nic nie odrzucono) → [Zmień hasło | Wyloguj], równe, na ≤ 340 px jeden pod drugim. */
+     ukryte, dopóki nic nie odrzucono) → „Wygląd” (dane.wyglad — gotowy HTML z trescWygladu; pusty = bez tej części) → [Zmień hasło |
+     Wyloguj], równe, na ≤ 340 px jeden pod drugim. */
   function trescSekcjiKonta(dane) {
     const d = dane || {};
     const dodatki = (d.dodatki || []).map((x, i) => `<button type="button" class="hala-konto-dodatek${x.tylkoKomputer ? ' tylko-komputer' : ''}" data-dodatek="${i}"${
@@ -473,7 +499,8 @@
     return `<p class="hala-konto-kto"><b>${esc(d.nazwa || '—')}</b>${(d.role || []).length ? `<span>${esc(d.role.join(', '))}</span>` : ''}${d.program ? `<span class="hala-konto-program">${esc(d.program)}</span>` : ''}</p>
       <div class="hala-konto-czeka" data-czeka role="status" hidden></div>
       ${dodatki ? `<div class="hala-konto-dodatki">${dodatki}</div>` : ''}
-      <div class="hala-konto-akcje"><button type="button" class="hala-zmien-haslo">Zmień hasło</button><button type="button" class="glowny" data-wyloguj>${ikonaKonta('wyloguj', 18)}Wyloguj</button></div>`;
+      ${d.wyglad ? `<section class="hala-konto-wyglad hala-konto-wyglad-karta" data-wyglad-konta aria-labelledby="hala-konto-wyglad-tytul"><h3 id="hala-konto-wyglad-tytul">Wygląd</h3>${d.wyglad}</section>` : ''}
+      <div class="hala-konto-akcje"><button type="button" class="hala-zmien-haslo">Zmień hasło</button><button type="button" data-wyloguj>${ikonaKonta('wyloguj', 18)}Wyloguj</button></div>`;   // 12.12 (P3): zwykły, jak „Zmień hasło” — wylogowanie nie jest główną czynnością
   }
 
   /* Rysuje „Moje konto” w el. Konto ekranu (i brak zalogowanej osoby) — nic (el pusty, wynik null). Stare podpięcia zdarzeń odpadają
@@ -493,8 +520,14 @@
     const zPaskiem = !!document.getElementById('hala-czeka');
     if (typeof o.odrzucone === 'function' && !zPaskiem) dodatki.push({ tekst: 'Nie wysłane', ikona: 'uwaga', akcja: o.odrzucone, odrzucone: true });
     el.classList.add('hala-sekcja-konta');
+    // „Wygląd” (12.12.2026): Tryb i Wielkość tekstu w karcie konta — tylko na stronie z personalizacją (motyw.js z atrybutem i gk-motywy.js).
+    const motyw = global.HalaMotyw;
+    const zWygladem = !!(motyw && motyw.personalizacja && motyw.personalizacja());
     el.innerHTML = trescSekcjiKonta({ nazwa: p.nazwa, program: NAZWY_PROGRAMOW[o.aplikacja] || '', dodatki,
-                                      role: (p.role || []).map(r => String(nazwyRol[r] || r).split(' (')[0]) });   /* H29 (27.11): bez nawiasu z kontraktu, jak menu */
+                                      role: (p.role || []).map(r => String(nazwyRol[r] || r).split(' (')[0]),   /* H29 (27.11): bez nawiasu z kontraktu, jak menu */
+                                      wyglad: zWygladem ? trescWygladu({ personalizacja: motyw.wyglad(), telefon: !naKomputerze(), id: 'hala-konto-wyglad' }) : '' });
+    const wyglad = el.querySelector('[data-wyglad-konta]');
+    if (wyglad) podlaczWyglad(wyglad, hala, o);
     el.querySelector('.hala-zmien-haslo').addEventListener('click', () => zmienHaslo(hala, { komunikat: o.komunikat }));
     el.querySelector('[data-wyloguj]').addEventListener('click', () => { if (o.wyloguj) o.wyloguj(); });
     for (const b of el.querySelectorAll('[data-dodatek]')) b.addEventListener('click', () => dodatki[Number(b.dataset.dodatek)].akcja());
@@ -728,7 +761,7 @@
      tylko w bezpiecznym kontekście (pod http://192.168… przeglądarka zgłasza „denied”, choć nikt niczego nie zablokował). */
   function trescPowiadomien({ stan, zgoda, lokalne }) {
     const ok = t => `<p class="hala-push-ok">${t}</p>`;
-    // P26 (audyt Panelu 2026-12-10): przyciski powiadomień obrysowane — w Moje konto jedynym głównym (wypełnionym) jest „Wyloguj”.
+    // P26 (audyt Panelu 2026-12-10): przyciski powiadomień obrysowane — w Moje konto nie ma przycisku głównego (od 12.12 także „Wyloguj” jest zwykły).
     const przycisk = (co, t) => `<button type="button" data-push="${co}">${t}</button>`;
     const zablokowane = '<p class="hala-push-uwaga">Zablokowane — zezwól na powiadomienia w ustawieniach przeglądarki dla tej strony.</p>';
     const https = 'potrzebny adres https, a na iPhonie aplikacja dodana do ekranu początkowego (iOS 16.4+).';
@@ -1067,7 +1100,7 @@
   }
 
   global.HalaKonto = { aplikacjeNaTelefon, wierszeAplikacji, arkuszKodow, bezKodu, drukujKodyAplikacji, drukujKody, drukujArkusz, wczytajZXing, svgQR, zmienHaslo, ustawKonto, zaloguj, poleLogowania, przycisk, bledyHasla, trescUstawienia,
-                       bezSieci, mojeKonto, personalizacja, trescPersonalizacji, przyciskPersonalizacji, sekcjaKonta, trescSekcjiKonta, ekranUstawien,
+                       bezSieci, mojeKonto, personalizacja, trescPersonalizacji, trescWygladu, przyciskPersonalizacji, sekcjaKonta, trescSekcjiKonta, ekranUstawien,
                        opisSynchronizacji, trescCudzych, IKONA_KONTA, powiadomienia, trescPowiadomien, ETYKIETY,
                        synchronizujWyglad, wyslijWyglad, pilnujWygladu,
                        oknoPowiadomien, dzwonek, dodajPowiadomienie, oznaczPrzeczytane, dopiszPowiadomienie, nowychPowiadomien, trescListyPowiadomien,

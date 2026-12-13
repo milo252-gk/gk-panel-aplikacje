@@ -761,7 +761,7 @@
 
   /* Pusty stan listy awarii. Magazyn (D92) nie ma linii i zgłasza wózki — „awarii wózków”, nie „na linii” (przegląd graficzny 2026-12-06). */
   function pustyStanAwarii(wieleLinii, magazyn) {
-    return `Brak aktywnych awarii${magazyn ? ' wózków' : wieleLinii ? ' na linii' : ''}. Gdy coś stanie, zgłoś awarię na górze ekranu.`;
+    return `Brak aktywnych awarii${magazyn ? ' wózków' : wieleLinii ? ' na linii' : ''}. Gdy coś stanie, zgłoś awarię na górze ekranu.`;   // „na górze” = czerwony przycisk „Zgłoś awarię”
   }
 
   /* Nazwa priorytetu awarii na ekranie. Przy jednej linii (D51) stoi maszyna, nie „linia” — „Zatrzymanie linii”
@@ -858,6 +858,20 @@
     return obecny.zmianaId !== zmianaId && !zgloszenieZaczete(obecny.dane);
   }
 
+  /* Ekran Awaria od 2026-12-12 (audyt H-23, decyzja właściciela): aktywne awarie stoją na górze, a formularz zgłoszenia jest zwinięty pod
+     jednym czerwonym przyciskiem „Zgłoś awarię”. wybor = co lider sam wybrał (true rozwinął, false zwinął, null nic) — bez wyboru formularz
+     jest rozwinięty tylko wtedy, gdy zgłoszenie jest zaczęte (brudnopis z maszyną, priorytetem, notatką albo zdjęciem nie może się schować). */
+  const zgloszenieRozwiniete = (wybor, dane) => (wybor === null || wybor === undefined ? zgloszenieZaczete(dane) : !!wybor);
+  const napisZgloszenia = dane => (zgloszenieZaczete(dane) ? 'Dokończ zgłoszenie awarii' : 'Zgłoś awarię');
+  /* Aktywne awarie na ekranie: najpierw te, które czekają na TĘ osobę („Czy maszyna ruszyła?” — naprawa skończona, przestój dalej się liczy),
+     potem reszta w dotychczasowej kolejności (W.awarie). stoi = ile z nich zatrzymuje maszynę albo linię. */
+  function awarieNaEkranie(aktywne) {
+    const lista = aktywne || [];
+    const doPotwierdzenia = lista.filter(w => w.doPotwierdzenia && w.mozePotwierdzic);
+    const reszta = lista.filter(w => !(w.doPotwierdzenia && w.mozePotwierdzic));
+    return { doPotwierdzenia, reszta, razem: lista.length, stoi: lista.filter(w => w.zatrzymuje).length };
+  }
+
   /* Próba (UI etap 2): braki = suma kafelków wad — bez osobnego pola „Braki” (lider liczył je dwa razy: w kafelkach
      i w polu), zgodne = sprawdzone − braki. Pole `braki` w zdarzeniu zostaje (kontrakt, raport §6.4, Panel) — z sumą.
      Za dużo braków → zgodne NaN, a sprawdzProbe mówi, co poprawić. */
@@ -881,7 +895,7 @@
   global.LiderWidok = {
     kafelekMaszyny, bezOdrzuconych,
     wieleLinii, nazwaPriorytetu, coStoi, ruszyl, rodzajeZdarzenObsady, skanProby, punktyAudytuBhp, kluczBrudnopisu, zmianaFormularza, czekaNaWyslanie,
-    opisCzekajacych, zakonczonaNaZmianie, przyciskiZmiany, zgloszenieZaczete, przebudowacZgloszenie, liczbyProby,
+    opisCzekajacych, zakonczonaNaZmianie, przyciskiZmiany, zgloszenieZaczete, przebudowacZgloszenie, zgloszenieRozwiniete, napisZgloszenia, awarieNaEkranie, liczbyProby,
     maksPola, licznikZnakow, sprawdzOdpowiedz, ekranZAdresu, nazwaTypu,
     godzina, godzinyKrotko, dataKrotka, opisZmiany, liczebnik, nazwaPracownika, nazwaLinii, liniePosortowane, liniaStartowa, dzialZlecen, listaChecklisty, przyjecieChecklisty, stanKonca, profilMagazynu, ukryteEkrany, ekranStartowy, wozkiMagazynu, LINIA_AWARII_MAGAZYNU, mozeRcp, rcpOsoba, rcpPodsumowanie, NAJPIERW_PRZYJMIJ, PODPIS_BLOKADY, bezKopiiLinii, kategorieOsoby, mojRaportWyslany,
     linieMistrza, liniaWidoczna, linieDoWyboru, maszynyLinii, stanowiskaLinii, wyrobyLinii, katalogWad, wadyDoProby, WADA_INNA,

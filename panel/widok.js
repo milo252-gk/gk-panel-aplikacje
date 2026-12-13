@@ -859,7 +859,7 @@
       // Właściciel 2026-11-18: BHP i jakości nie ma na Pulpicie (są w checklistach); zgłoszenia BHP są w Zlecenia → rodzaj „BHP”.
       // „do odbioru” — tak samo jak chip w Zleceniach (kierownik odbiera albo zwraca); dwie nazwy jednej listy myliły.
       // UI etap 3: krótka etykieta „Zlecenia” + dopisek pod liczbą — „ZLECENIA · 1 DO ODBIORU” łamało się w wąskim kafelku.
-      { kod: 'zlecenia', etykieta: 'Zadania', dopisek: doZamkniecia ? `${doZamkniecia} do odbioru` : null, info: 'pulpit_zlecenia',
+      { kod: 'zlecenia', etykieta: 'Zadania', dopisek: doZamkniecia ? `${doZamkniecia} do odbioru` : null, info: 'pulpit_zlecenia', doOdbioru: doZamkniecia,
         liczba: otwarte + doZamkniecia, klasa: klasa(otwarte + doZamkniecia, '') },
       { kod: 'po-terminie', etykieta: 'Zadania po terminie', liczba: spoznione, klasa: klasa(spoznione, 'pilne'), info: 'pulpit_po_terminie' },
     ].concat(bezRaportu === undefined ? [] : [
@@ -915,6 +915,27 @@
   function kafelkiDoPokazania(lista) {
     const widoczne = (lista || []).filter(k => k && k.liczba > 0);
     return { kafelki: widoczne, spokoj: !widoczne.length };
+  }
+
+  /* Pulpit bez kafelków (decyzja właściciela 2026-12-12: „po co mi te kafelki na górze”, gdy awarie stoją na samej górze).
+     Liczby, które nie mają własnej sekcji, idą do nagłówka „Aktualna zmiana” (zmiana) i do jednej cichej linii pod filtrami (uwagi).
+     „Stoi linii” i „Aktywne awarie” są w nagłówku „Awarie”, „Czeka na Ciebie” ma własny licznik — tu ich nie powtarzamy.
+     Wejście: lista z W.kafelki (te same wyliczenia i filtry co dotąd). Zera pomijamy. `cel` = dokąd prowadzi dotknięcie
+     (panel.js; brak = sama liczba). Tak samo na monitorze (konto „ekran”) — kafelków liczb Panel już nie rysuje. */
+  function liczbyPulpitu(lista) {
+    const k = kod => (lista || []).find(x => x && x.kod === kod) || {};
+    const zmiana = [], uwagi = [];
+    const dodaj = (gdzie, kod, napis, liczba, klasa, cel, info, dopisek) => {
+      if (liczba > 0) gdzie.push({ kod, napis: `${napis}: ${liczba}`, liczba, klasa, cel: cel || null, info: info || null, dopisek: dopisek || null });
+    };
+    dodaj(zmiana, 'obchody', 'Opóźnione zadania cykliczne', k('obchody').liczba, 'alarm', null, k('obchody').info);
+    dodaj(zmiana, 'po-terminie', 'Po terminie', k('po-terminie').liczba, 'alarm', 'po-terminie', k('po-terminie').info);
+    dodaj(zmiana, 'do-odbioru', 'Do odbioru', k('zlecenia').doOdbioru, 'uwaga', 'do-odbioru', k('zlecenia').info);
+    dodaj(uwagi, 'bez-raportu', 'Zmiany bez raportu', k('bez-raportu').liczba, 'uwaga', 'bez-raportu', k('bez-raportu').info);
+    dodaj(uwagi, 'urzadzenia', 'Urządzenia z niewysłanymi zapisami', k('urzadzenia').liczba, 'uwaga', 'urzadzenia', k('urzadzenia').info, k('urzadzenia').dopisek);
+    // Spokojne zdanie „Wszystko w porządku”: nic nie stoi, nie ma aktywnych awarii ani spóźnień (zadania do odbioru mu nie przeszkadzają).
+    const spokoj = !['stoi', 'awarie', 'obchody', 'po-terminie'].some(kod => k(kod).liczba > 0);
+    return { zmiana, uwagi, spokoj };
   }
 
   // ------------------------------------------------------------ zlecenia stałe (D31)
@@ -3946,7 +3967,7 @@
   const RCP_UWAGI = { brak_wyjscia: 'Brak wyjścia', wyjscie_bez_wejscia: 'Wyjście bez wejścia', podwojne_wejscie: 'Podwójne wejście',
                       za_dluga_doba: 'Doba dłuższa niż 13 h',
                       poza_grafikiem: 'Poza grafikiem', brak_odbic_w_grafiku: 'Brak odbić w grafiku' };
-  const RCP_FILTRY = [['do_zatwierdzenia', 'Do zatwierdzenia'], ['z_uwagami', 'Z uwagami'], ['spoznienia', 'Spóźnienia'], ['zatwierdzone', 'Zatwierdzone'], ['wszystkie', 'Wszystkie']];
+  const RCP_FILTRY = [['do_zatwierdzenia', 'Do zatwierdzenia'], ['z_uwagami', 'Z uwagami'], ['spoznienia', 'Spóźnienia'], ['zatwierdzone', 'Zatwierdzone'], ['nieobecnosci', 'Nieobecności'], ['wszystkie', 'Wszystkie']];
   const rcpUwaga = kod => RCP_UWAGI[kod] || String(kod);
   /* Minuty → „8:05” (godziny:minuty, jak na kartach czasu); brak liczby → kreska. */
   function rcpCzas(min) {
@@ -3965,10 +3986,37 @@
     if (otwarte !== null) wynik.push(`${otwarte}–?`);
     return wynik.join(', ');
   }
-  function rcpStatus(d) { return d.zatwierdzono ? 'zatwierdzony' : (d.w_trakcie ? 'w_pracy' : (d.anomalie && d.anomalie.length ? 'uwagi' : 'do_zatwierdzenia')); }
+  /* Nieobecności z „Urlopów” (właściciel 2026-12-12): `nieobecnosci` — nowe pole z GET dni ({pracownik, nazwa, dzien, opis}, dni robocze).
+     Zwraca listę dni jak z serwera, tylko uzupełnioną: dzień z odbiciami dostaje `nieobecnosc` (plakietka), dzień bez odbić staje się
+     wierszem samej nieobecności (`sama_nieobecnosc` — nie jest „do zatwierdzenia” ani „z uwagami”), a uwaga „Brak odbić w grafiku”
+     w dniu z nieobecnością znika. Dane z serwera zostają nietknięte (kopie); bez pola z serwera — ta sama lista. Sam odczyt. */
+  /* Rodzaj nieobecności na plakietce. „Urlopy” nie mają pola rodzaju — jest tylko tekst uwag: wniosek z terminala RCP wpisuje tam
+     „Wniosek z terminala RCP (Wypoczynkowy)”, a zwolnienie lekarskie ludzie wpisują jako „L4”. Czego nie da się rozpoznać, to „Urlop”. */
+  function rcpRodzajNieobecnosci(opis) {
+    const t = String(opis || '').trim();
+    const w = /^Wniosek z terminala RCP \((Wypoczynkowy|Na żądanie)\)/.exec(t);
+    if (w) return 'Urlop ' + w[1].toLowerCase();
+    if (/^(l-?4\b|zwolnienie|chorob)/i.test(t)) return 'L4';
+    return 'Urlop';
+  }
+  function rcpZNieobecnosciami(dni, nieobecnosci) {
+    const nb = new Map((nieobecnosci || []).map(n => [`${n.pracownik}|${n.dzien}`, n]));
+    if (!nb.size) return dni || [];
+    const wynik = (dni || []).map(d => {
+      const n = nb.get(`${d.pracownik}|${d.dzien}`);
+      if (!n) return d;
+      nb.delete(`${d.pracownik}|${d.dzien}`);
+      const anomalie = (d.anomalie || []).filter(a => a !== 'brak_odbic_w_grafiku');
+      return Object.assign({}, d, { anomalie, nieobecnosc: { opis: n.opis || '' }, sama_nieobecnosc: !(d.odbicia || []).length && !anomalie.length && !d.zatwierdzono });
+    });
+    for (const n of nb.values()) wynik.push({ pracownik: n.pracownik, nazwa: n.nazwa || n.pracownik, dzien: n.dzien, odbicia: [], anomalie: [], czas_pracy_min: 0,
+                                              nieobecnosc: { opis: n.opis || '' }, sama_nieobecnosc: true });
+    return wynik;
+  }
+  function rcpStatus(d) { return d.sama_nieobecnosc ? 'nieobecnosc' : d.zatwierdzono ? 'zatwierdzony' : (d.w_trakcie ? 'w_pracy' : (d.anomalie && d.anomalie.length ? 'uwagi' : 'do_zatwierdzenia')); }
   function rcpLiczby(dni) {
-    const l = { doZatwierdzenia: 0, zUwagami: 0, zatwierdzone: 0, wPracy: 0, spoznienia: 0, razem: (dni || []).length };
-    for (const d of dni || []) { const s = rcpStatus(d); if (d.spoznienie_min > 0) l.spoznienia++; if (s === 'zatwierdzony') l.zatwierdzone++; else if (s === 'uwagi') l.zUwagami++; else if (s === 'w_pracy') l.wPracy++; else l.doZatwierdzenia++; }
+    const l = { doZatwierdzenia: 0, zUwagami: 0, zatwierdzone: 0, wPracy: 0, spoznienia: 0, nieobecnosci: 0, razem: (dni || []).length };
+    for (const d of dni || []) { const s = rcpStatus(d); if (d.nieobecnosc) l.nieobecnosci++; if (s === 'nieobecnosc') continue; if (d.spoznienie_min > 0) l.spoznienia++; if (s === 'zatwierdzony') l.zatwierdzone++; else if (s === 'uwagi') l.zUwagami++; else if (s === 'w_pracy') l.wPracy++; else l.doZatwierdzenia++; }
     return l;
   }
   /* Wiersze tabeli „Dni”: filtr (RCP_FILTRY) + szukaj po nazwisku; najnowsze dni na górze, w dniu alfabetycznie. */
@@ -3979,11 +4027,13 @@
       const s = rcpStatus(d);
       if (q && !String(d.nazwa || '').toLowerCase().includes(q)) return false;
       return !filtr || filtr === 'wszystkie' || (filtr === 'do_zatwierdzenia' && s === 'do_zatwierdzenia')
-        || (filtr === 'z_uwagami' && s === 'uwagi') || (filtr === 'spoznienia' && d.spoznienie_min > 0) || (filtr === 'zatwierdzone' && s === 'zatwierdzony');
+        || (filtr === 'z_uwagami' && s === 'uwagi') || (filtr === 'spoznienia' && d.spoznienie_min > 0) || (filtr === 'zatwierdzone' && s === 'zatwierdzony') || (filtr === 'nieobecnosci' && !!d.nieobecnosc);
     }).map(d => ({
       klucz: `${d.pracownik}|${d.dzien}`, pracownik: d.pracownik, nazwa: d.nazwa, dzien: d.dzien,
       dzienOpis: String(d.dzien).split('-').reverse().join('.'),
-      godziny: rcpPrzedzialy(d.odbicia), czas: rcpCzas(d.czas_pracy_min),
+      godziny: rcpPrzedzialy(d.odbicia), czas: d.sama_nieobecnosc ? '' : rcpCzas(d.czas_pracy_min),
+      // 12.12: nieobecność z „Urlopów” — plakietka „Urlop” i uwagi wpisu (np. „L4”); Urlopy nie mają osobnego pola rodzaju.
+      nieobecnosc: d.nieobecnosc ? rcpRodzajNieobecnosci(d.nieobecnosc.opis) : '', nieobecnoscOpis: (d.nieobecnosc && d.nieobecnosc.opis) || '',
       ponadNorme: (d.nad50_min || 0) + (d.nad_nocne_min || 0) > 0 ? rcpCzas((d.nad50_min || 0) + (d.nad_nocne_min || 0)) : '',
       dzienWolny: d.dzien_wolny || '', wDzienWolny: d.nad100_min ? rcpCzas(d.nad100_min) : '', nad50: d.nad50_min ? rcpCzas(d.nad50_min) : '', nad100: d.nad100_min ? rcpCzas(d.nad100_min) : '',
       nadNocne: d.nad_nocne_min ? rcpCzas(d.nad_nocne_min) : '', nocne: d.godziny_nocne_min ? rcpCzas(d.godziny_nocne_min) : '',
@@ -4119,8 +4169,67 @@
     const ms = typeof teraz === 'number' ? teraz : Date.parse(teraz);
     return { od: dzienZakladu(ms - 6 * 86400000), do: dzienZakladu(ms) };
   }
+  /* RCP komplet (12.12, porównanie z programami RCP): gotowe okresy nad listą dni i zestawieniem — zamknięcie miesiąca bez wpisywania dat.
+     Dni zakładu „RRRR-MM-DD”; poprzedni miesiąc cały, bieżący od 1. do dziś. */
+  function rcpOkresy(teraz) {
+    const ms = typeof teraz === 'number' ? teraz : Date.parse(teraz);
+    const dzis = dzienZakladu(ms);
+    const [rok, mies] = dzis.split('-').map(Number);
+    const dwa = n => String(n).padStart(2, '0');
+    const pRok = mies === 1 ? rok - 1 : rok, pMies = mies === 1 ? 12 : mies - 1;
+    const ostatni = new Date(Date.UTC(rok, mies - 1, 0)).getUTCDate();          // dzień 0 bieżącego miesiąca = ostatni dzień poprzedniego
+    return [{ kod: 'tydzien', nazwa: 'Ostatnie 7 dni', od: dzienZakladu(ms - 6 * 86400000), do: dzis },
+            { kod: 'miesiac', nazwa: 'Ten miesiąc', od: `${rok}-${dwa(mies)}-01`, do: dzis },
+            { kod: 'poprzedni', nazwa: 'Poprzedni miesiąc', od: `${pRok}-${dwa(pMies)}-01`, do: `${pRok}-${dwa(pMies)}-${dwa(ostatni)}` }];
+  }
+  /* RCP → „Zestawienie”: jeden wiersz na osobę za wybrany okres (odpowiednik „raportu czasu pracy” z programów RCP). Sumujemy wyłącznie
+     liczby, które serwer policzył dla dni (czas pracy, spóźnienie, ponad 8 h, niedziela/święto, nocne) — żadnej własnej reguły czasu.
+     dni — surowe dni z GET /api/v1/panel/rcp/dni; szukaj — po nazwisku jak w Dniach. „Do zatwierdzenia” obejmuje też dni z uwagami
+     (to wszystko, co jeszcze nie trafi do pliku dla płac); osoba „w pracy” nie liczy się do żadnego z nich. */
+  function rcpPodsumowanie(dni, opcje) {
+    const q = String((opcje && opcje.szukaj) || '').trim().toLowerCase();
+    const POLA = ['dni', 'nieobecnosci', 'czasMin', 'spoznien', 'spoznienieMin', 'ponadMin', 'wolneMin', 'nocneMin', 'zatwierdzone', 'doZatwierdzenia', 'zUwagami', 'brakOdbic', 'wPracy'];
+    const pusty = () => Object.fromEntries(POLA.map(p => [p, 0]));
+    const wg = new Map();
+    for (const d of dni || []) {
+      if (q && !String(d.nazwa || '').toLowerCase().includes(q)) continue;
+      if (!wg.has(d.pracownik)) wg.set(d.pracownik, Object.assign({ pracownik: d.pracownik, nazwa: d.nazwa || d.pracownik }, pusty()));
+      const o = wg.get(d.pracownik), s = rcpStatus(d);
+      if (d.nieobecnosc) o.nieobecnosci++;
+      if (s === 'nieobecnosc') continue;                       // sama nieobecność: bez czasu, bez „do zatwierdzenia”
+      if ((d.odbicia || []).length) o.dni++;
+      o.czasMin += d.czas_pracy_min || 0;
+      if (d.spoznienie_min > 0) { o.spoznien++; o.spoznienieMin += d.spoznienie_min; }
+      o.ponadMin += (d.nad50_min || 0) + (d.nad_nocne_min || 0);
+      o.wolneMin += d.nad100_min || 0;
+      o.nocneMin += d.godziny_nocne_min || 0;
+      if ((d.anomalie || []).includes('brak_odbic_w_grafiku')) o.brakOdbic++;
+      if (s === 'zatwierdzony') o.zatwierdzone++;
+      else if (s === 'w_pracy') o.wPracy++;
+      else { o.doZatwierdzenia++; if (s === 'uwagi') o.zUwagami++; }
+    }
+    const opis = o => Object.assign(o, { czas: rcpCzas(o.czasMin), ponad: o.ponadMin ? rcpCzas(o.ponadMin) : '', wolne: o.wolneMin ? rcpCzas(o.wolneMin) : '',
+                                         nocne: o.nocneMin ? rcpCzas(o.nocneMin) : '' });
+    const osoby = [...wg.values()].map(opis).sort((a, b) => String(a.nazwa).localeCompare(String(b.nazwa), 'pl'));
+    const razem = Object.assign({ osob: osoby.length }, pusty());
+    for (const o of osoby) for (const p of POLA) razem[p] += o[p];
+    return { osoby, razem: opis(razem) };
+  }
+  /* RCP → Dni, „Zatwierdź dni bez uwag”: wiersze (z rcpWiersze), przy których i tak stoi zwykłe „Zatwierdź” — bez uwag, z odbiciami,
+     nie „w pracy”, nie własny dzień i nie kadra u Kierownika zakładu (rcpAkcjeDnia). Dni z uwagami zostają do świadomego kliknięcia. */
+  /* Komunikat po zatwierdzaniu hurtem: `razem` dni na liście, `ok` zatwierdzonych, `wiersz` + `powod` — dzień, na którym serwer odmówił
+     (zapis idzie po kolei i staje na pierwszym błędzie; dni zatwierdzone wcześniej zostają zatwierdzone, reszta czeka). */
+  function rcpWynikHurtu(razem, ok, wiersz, powod) {
+    if (!wiersz) return { rodzaj: 'ok', tekst: `Zatwierdzono dni: ${ok}` };
+    const powodZKropka = String(powod || 'serwer odmówił').replace(/\.?\s*$/, '.');
+    return { rodzaj: 'blad', tekst: `Zatwierdzono ${ok} z ${razem}. Zatrzymano na: ${wiersz.nazwa} ${wiersz.dzienOpis} — ${powodZKropka} `
+      + `Pozostałe dni (${razem - ok}) nie są zatwierdzone — popraw ten dzień i kliknij jeszcze raz.` };
+  }
+  function rcpDoZatwierdzeniaHurtem(wiersze, opcje) {
+    return (wiersze || []).filter(w => { const a = rcpAkcjeDnia(w, opcje); return a.zatwierdz === 'Zatwierdź' && a.glowny; });
+  }
 
-  const PanelWidok = { klasaWykonanych, opisBezNazwy, nazwyStatusowFiltra, OPIS_KOLEJNOSCI_DOMYSLNEJ, licznikListy, ktoPracowal, rcpCzas, rcpUwaga, RCP_FILTRY, rcpWiersze, rcpAkcjeDnia, RCP_WLASNY_CZAS, RCP_CZAS_KADRY, rcpCzytnikKrok, rcpCzytnikKoniec, RCP_CZYTNIK_CISZA_MS, rcpOdbicieOpis, rcpBiuroOpis, rcpDzis, rcpLiczby, rcpOkres, rcpPrzedzialy, rcpGodzinyOpis, rcpGodzinyLista, CZYNNOSCI_POZYCJI, GOTOWE_CZYNNOSCI, podpowiedziCzynnosci, gotowaCzynnosc, checklistaDoFormularza, pozycjaZZapisanego, zmianyPowiazane, zastosujPowiazane, nazwaPorownawcza, checklistaTeraz, wieluAdresatow, zleceniaTeraz, RODZAJE_ZADAN, nazwaRodzaju, rodzajZlecenia, polaczZadania, listaProb, postepZlecenia, maszynyPostepZlecenia, maszynyPostepPozycji, szczegolyPozycji, zadaniaDoChecklisty, nazwaPracownika, filtrujZlecenia, zleceniaWedlugFiltrow, zakresDat, sortujWgDaty, kluczFiltrow, filtryZPamieci, filtryDoPamieci, opisFiltrow, filtryAktywne, SORTOWANIA, OKRESY_DNI, naZmiane, zleceniaNaZmiane, statystykiOsob, urlopyLista, urlopZFormularza, osobyDoUrlopow, zgloszeniaLista, zlecenieZeZgloszenia, bhpLista, zlecenieZBhp,
+  const PanelWidok = { klasaWykonanych, opisBezNazwy, nazwyStatusowFiltra, OPIS_KOLEJNOSCI_DOMYSLNEJ, licznikListy, ktoPracowal, rcpCzas, rcpUwaga, RCP_FILTRY, rcpWiersze, rcpAkcjeDnia, RCP_WLASNY_CZAS, RCP_CZAS_KADRY, rcpCzytnikKrok, rcpCzytnikKoniec, RCP_CZYTNIK_CISZA_MS, rcpOdbicieOpis, rcpBiuroOpis, rcpDzis, rcpLiczby, rcpZNieobecnosciami, rcpRodzajNieobecnosci, rcpOkres, rcpOkresy, rcpPodsumowanie, rcpDoZatwierdzeniaHurtem, rcpWynikHurtu, rcpPrzedzialy, rcpGodzinyOpis, rcpGodzinyLista, CZYNNOSCI_POZYCJI, GOTOWE_CZYNNOSCI, podpowiedziCzynnosci, gotowaCzynnosc, checklistaDoFormularza, pozycjaZZapisanego, zmianyPowiazane, zastosujPowiazane, nazwaPorownawcza, checklistaTeraz, wieluAdresatow, zleceniaTeraz, RODZAJE_ZADAN, nazwaRodzaju, rodzajZlecenia, polaczZadania, listaProb, postepZlecenia, maszynyPostepZlecenia, maszynyPostepPozycji, szczegolyPozycji, zadaniaDoChecklisty, nazwaPracownika, filtrujZlecenia, zleceniaWedlugFiltrow, zakresDat, sortujWgDaty, kluczFiltrow, filtryZPamieci, filtryDoPamieci, opisFiltrow, filtryAktywne, SORTOWANIA, OKRESY_DNI, naZmiane, zleceniaNaZmiane, statystykiOsob, urlopyLista, urlopZFormularza, osobyDoUrlopow, zgloszeniaLista, zlecenieZeZgloszenia, bhpLista, zlecenieZBhp,
                        SEKCJE_PULPITU, sekcjaUkryta, wpisUkrycia, checklistaZFormularza, dzienZakladu, napisJeszcze, procent, czesciAdministracji, czescAdministracji, roznicaZegarow, osobyDoZlecenia, zapisaneDlaOsoby, moznaZmieniacZapisane, obchody, obchodyMistrza, obchodyDzialow, obchodyKarty, DZIALY_OBCHODOW, bezKopiiLiniiMistrza, wykonanieListy, pilneOdZespolu, stanKafelkaCzerwony, DZIALY_NOWEJ_CHECKLISTY, awarie, incydenty, raporty, zmianyBezRaportu, pasekPolaczenia, opisUrzadzen, autorNieZleca, staleAutora, ostrzezenieAutora,
                        pokrycieDoby, uzyciaZmian, ZAKRESY_USTAWIEN, ustawieniaZFormularza, wynikZapisu, opisBiezacejZmiany, godzina, dataKrotka, opisZmiany, licznik, noweAlarmy,
                        dlaKogoPoLudzku, adresaciPoLudzku, kierownicyStalego, czasZPola, uprawnienia, DZIALY_ROL, roleWDzialach, agendaZlecen, automatDlaStalego, ekranDoPamieci, ekranZPamieci, filtrujZapisane, godzinyZmianOpis, maWynikLogowania, BEZ_LINII_AWARII, liniePolaAwarii, maszynaPasujeDoLinii, opisNieZleca, juzZleconeNaZmianie, pytanieZlecTeraz, bezMinionychPozycji, zlecenieEdytowane, zdjeciaEdycji, pozycjeDlaInstancji, wzorzecZInstancji, instancjeWzorca, pozycjeZFormularza, siatkaMiesiaca, podgladKalendarza, przelaczDzien, najblizszeWystapienia,
@@ -4128,7 +4237,7 @@
                        zlecenia, odbiorObchodu, pozycjeObchodu, pozycjaPasujeDoFiltru, FILTRY_POZYCJI, zmianaWKarencji, zmianaKarty, czyZamknacPoOdbiorze, kafelki, DNI_NAZWY, dniPoLudzku, harmonogramPoLudzku, nastepneWystapienie, zleceniaStale, stalyZFormularza, ZESTAW_STARTOWY, brakujaceZestawu, LINIA_KAZDA,
                        stalyDoFormularza, stalyZZlecenia, terminTeraz, wczytacPonownie, raz, przyWysylce, PONOW_PO_BLEDZIE_MS, zlecenieZeStalego, poleCzasu, loginZNazwy, pracownicyAdmin, nazwaRoliKrotka, pracownikZFormularza, stanHasla, bladHasla, pozycjaZFormularza, RODZAJE_URZADZEN, rodzajUrzadzenia, nazwaRodzajuUrzadzenia, miejsceAwarii, LINIA_HALI, wieleLinii, liniaDomyslna, grupyRol, biuroTransportu, polaczenieGK, programyNaPages, dostepZTelefonow, aktualizacjaSerwera, logowanieZInternetu, dostepZFormularza, kopieZFormularza, stanKopii, alarmyAdmina, chipyZlecen, wiecejOpcjiZlecenia,
                        planDoFormularza, planZeStanu, planZmianZapisy, skutkiPlanu, zmianyZFormularza, oknoWskaznikow, wskazniki, zakresZPamieci, planZFormularza, terminPoZFormularza, terminAktywacji, opisTerminuPlanu, dataDluga, startPierwszejZmiany, minutyZTekstu, godzinaPozycji,
-                       brakMaszyn, pustyObchod, tekstBledu, kafelkiDoPokazania, czekaNaCiebie, zleceniaOdPrezesaDlaMnie, plakietkaZlecen, nazwaPriorytetu, priorytetyDoWyboru, MASZYNA_STOI,
+                       brakMaszyn, pustyObchod, tekstBledu, kafelkiDoPokazania, liczbyPulpitu, czekaNaCiebie, zleceniaOdPrezesaDlaMnie, plakietkaZlecen, nazwaPriorytetu, priorytetyDoWyboru, MASZYNA_STOI,
                        bezCzesci, rozdzialZlecenia, MOJE_DZIALY, opcjeDzialu, dzialFiltra, bezUwagDoOdbioru, szukaj, NAZWY_WYNIKOW, maszynyAdmin, dzialyDoZlecania, opisDlaKogo, podsumowanieDlaKogo, objasnienieDlaKogo, zleceniaDzialow, pustaListaZlecen };
 
   // ---- czytelność 2 — RCP (właściciel 2026-12-09, pkt 2): Grafik na telefonie (≤ 820 px) jako „jeden dzień” — nagłówek dnia ze

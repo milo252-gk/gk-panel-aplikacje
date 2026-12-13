@@ -1,5 +1,6 @@
-/* GKPersonalizacja — wygląd konta (motyw firmowy, tryb, wielkość tekstu) w GK Trasy i GK Flota: kopia w urządzeniu, zapis na
-   koncie, wspólny telefon. Plik żyje w hubie (wspolne/klient/gk-personalizacja.js); GK Trasy i GK Flota mają kopie 1:1 w web/
+/* GKPersonalizacja — wygląd konta (tryb: Jak w systemie / Jasny / Ciemny / Wysoki kontrast, wielkość tekstu) w GK Trasy i GK Flota:
+   kopia w urządzeniu, zapis na koncie, wspólny telefon. Od 12.12.2026 motyw jest jeden (GK Factory): kod dawnego motywu firmowego
+   w kopii albo na koncie czyta się jak GK Factory, a wybór jest w Ustawieniach → Moje konto → „Wygląd” (bez przycisku w nagłówku). Plik żyje w hubie (wspolne/klient/gk-personalizacja.js); GK Trasy i GK Flota mają kopie 1:1 w web/
    (pilnuje .github/spojnosc.py). Poprawiaj tutaj, potem skopiuj do obu programów i przestempluj je.
 
    Listy i barwy: gk-motywy.js (window.GKMotywy). Aplikacja tworzy obiekt raz, przy starcie:
@@ -18,12 +19,12 @@
 
   // Bez gk-motywy.js (nie powinno się zdarzyć — jest w paczce i w sw.js): sam dzisiejszy wygląd.
   const ZAPAS = {
-    MOTYWY: [{ kod: 'gk', nazwa: 'GK Factory', stan: 'aktualny', logo: 'logo-gkf.png', plytka: '#FFFFFF',
-      pasek: { jasny: '#4E4E4E', ciemny: '#191817' } }],
+    MOTYWY: [{ kod: 'gk', nazwa: 'GK Factory', pasek: { jasny: '#4E4E4E', ciemny: '#191817', kontrast: '#000000' } }],
     TRYBY: [['system', 'Jak w systemie'], ['jasny', 'Jasny'], ['ciemny', 'Ciemny']],
     TEKSTY: [['zwykly', 'Zwykły']],
     DOMYSLNY: 'gk',
     motyw(kod) { return this.MOTYWY.find(m => m.kod === kod) || null; },
+    rozwiaz(tryb, systemCiemny) { return { baza: tryb === 'ciemny' || (tryb !== 'jasny' && systemCiemny) ? 'ciemny' : 'jasny', kontrast: false }; },
     pasek(kod, ciemny) { const m = this.motyw(kod) || this.MOTYWY[0]; return ciemny ? m.pasek.ciemny : m.pasek.jasny; },
   };
 
@@ -66,20 +67,22 @@
          i wylogowanie wyłączają (bezKonta), wejście osoby włącza (pobierz). */
       zKonta: true,
       bezKonta() { if (this.zKonta) { this.zKonta = false; this.zastosuj(); } },
-      /* Ustalone personalizacją: { motyw, firmowy, baza, pasek, tekst } albo null (wygląd urządzenia). */
+      /* Ustalone personalizacją: { motyw, baza, kontrast, pasek, tekst } albo null (wygląd urządzenia). baza = 'jasny' | 'ciemny'
+         (to trafia do data-motyw przez Motyw.zastosuj aplikacji); wysoki kontrast stoi na jasnej bazie (gk-motywy.js → rozwiaz). */
       wymuszony() {
         try {
           if (!this.zKonta || !this.kopiaOsoby()) return null;
           const w = this.obecne();
-          const baza = w.tryb === 'jasny' || w.tryb === 'ciemny' ? w.tryb : (o.motyw.systemCiemny() ? 'ciemny' : 'jasny');
-          return { motyw: w.motyw, firmowy: w.motyw !== MOTYWY_GK.DOMYSLNY, baza, tekst: w.tekst,
-                   pasek: MOTYWY_GK.pasek(w.motyw, baza === 'ciemny') };
+          const r = MOTYWY_GK.rozwiaz(w.tryb, o.motyw.systemCiemny());
+          return { motyw: w.motyw, baza: r.baza, kontrast: r.kontrast, tekst: w.tekst,
+                   pasek: MOTYWY_GK.pasek(w.motyw, r.baza === 'ciemny', r.kontrast) };
         } catch (e) { return null; }   // przed startem aplikacji — wygląd urządzenia
       },
       zastosuj() {
         const korzen = document.documentElement;
         const w = this.wymuszony();
-        if (w && w.firmowy) korzen.setAttribute('data-gk-motyw', w.motyw); else korzen.removeAttribute('data-gk-motyw');
+        if (w && w.kontrast) korzen.setAttribute('data-gk-kontrast', 'tak'); else korzen.removeAttribute('data-gk-kontrast');
+        korzen.removeAttribute('data-gk-motyw');   // atrybut motywów firmowych sprzed 12.12 (mógł zostać po starszej kopii skryptu)
         if (w && w.tekst !== 'zwykly') korzen.setAttribute('data-tekst', w.tekst); else korzen.removeAttribute('data-tekst');
         return o.motyw.zastosuj();
       },

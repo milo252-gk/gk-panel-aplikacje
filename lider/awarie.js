@@ -195,6 +195,21 @@
      tylko wtedy, gdy każe W.przebudowacZgloszenie (pierwszy raz, inna linia, nowa zmiana przy pustym formularzu);
      inaczej tylko odświeżamy pytanie o duplikat. naEkranie = { linia, zmianaId, dane, odswiez, miejsce }. */
   let naEkranie = null, budowa = 0;
+  /* H-23 (decyzja właściciela 2026-12-12): formularz jest zwinięty pod jednym czerwonym przyciskiem „Zgłoś awarię”, a lista aktywnych awarii
+     stoi zaraz pod nim — lider widzi od razu, co stoi i co czeka na jego „ruszyła”. rozwiniete = wybór lidera (null = bez wyboru:
+     rozwinięte tylko przy zaczętym zgłoszeniu — W.zgloszenieRozwiniete). Po wysłaniu i po „Wyczyść” wraca do null (zwinięte). */
+  let rozwiniete = null;
+  function pokazZgloszenie(el) {
+    const sekcja = el.querySelector('.zgloszenie-awarii'), pasek = el.querySelector('.zglos-pasek');
+    if (!sekcja || !pasek) return;
+    const dane = naEkranie && naEkranie.dane;
+    const otwarte = W.zgloszenieRozwiniete(rozwiniete, dane);
+    sekcja.hidden = !otwarte;
+    pasek.hidden = otwarte;
+    const b = pasek.querySelector('[data-zglos]');
+    b.setAttribute('aria-expanded', String(otwarte));
+    b.querySelector('[data-napis]').textContent = W.napisZgloszenia(dane);
+  }
   function rysujZgloszenie(miejsce) {
     const linia = L.magazyn() ? W.LINIA_AWARII_MAGAZYNU : L.linia(), zmianaId = (hala.zmianaTeraz() || {}).id || '';
     if (naEkranie && naEkranie.miejsce === miejsce && !W.przebudowacZgloszenie(naEkranie, linia, zmianaId)) {
@@ -206,13 +221,15 @@
     L.formularz(W.kluczBrudnopisu('awaria', linia, zmianaId), pusteZgloszenie()).then(f => {
       if (nr !== budowa) return;                  // w międzyczasie zbudowany od nowa (np. zmiana linii)
       stan.dane = f.dane;
+      pokazZgloszenie(L.$('ekran-awarie'));       // wczytany brudnopis z zaczętym zgłoszeniem rozwija formularz
       stan.odswiez = zbudujFormularz({ kontener: miejsce, f, linia, wOknie: false, poWyslaniu: tekst => {
         naEkranie = null;                         // pusty formularz na następne zgłoszenie
+        rozwiniete = null;                        // … i znów zwinięty pod przyciskiem
         L.narysuj();
         if (!tekst) return;                       // „Wyczyść”
         L.poZapisie(tekst);
-        // Nowa awaria jest na liście pod formularzem — pokazujemy ją, żeby lider widział status („Zgłoszona”, mechanik).
-        setTimeout(() => { const h = L.$('ekran-awarie').querySelector('[data-lista]'); if (h) h.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 80);
+        // Nowa awaria jest na liście pod przyciskiem — wracamy na górę ekranu, żeby lider widział jej status („Zgłoszona”, mechanik).
+        setTimeout(() => { const h = L.$('ekran-awarie'); if (h) h.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 80);
       } }).odswiez;
     });
   }
@@ -293,28 +310,41 @@
       <div class="przestoj">Przestój <b ${w.aktywny ? `data-od="${esc(Date.parse(w.czasZgloszenia) || '')}"` : ''}>${esc(Hala.formatLicznika(w.przestojMs))}</b>
         <span class="slaby">od ${esc(w.godzZgloszenia)}</span></div>
       ${w.aktywny ? `<div class="akcje">
-        ${w.doPotwierdzenia && w.mozePotwierdzic ? `<button type="button" class="zielony" data-a="potwierdz">${ruszyl().charAt(0).toUpperCase() + ruszyl().slice(1)}</button>
-                               <button type="button" data-a="odrzuc">Nadal nie działa</button>` : ''}
+        ${w.doPotwierdzenia && w.mozePotwierdzic ? `<p class="pytanie-potwierdzenia">Naprawa zakończona — czy ${esc(ruszyl())}? Przestój liczy się do potwierdzenia.</p>
+                               <button type="button" data-a="odrzuc">Nadal nie działa</button>
+                               <button type="button" class="zielony" data-a="potwierdz">${ruszyl().charAt(0).toUpperCase() + ruszyl().slice(1)}</button>` : ''}
         <button type="button" class="maly" data-a="komentarz">Notatka</button>
         ${w.mozeAnulowac ? '<button type="button" class="maly" data-a="anuluj">Odwołaj</button>' : ''}
       </div>` : ''}
     </article>`;
   }
 
-  /* Ekran Awaria (UI etap 2, „jedna AWARIA”): dawny czerwony przycisk AWARIA i zakładka „Awarie” to teraz jedna
-     zakładka. Na górze od razu formularz zgłoszenia (maszyna → priorytet → Wyślij, bez otwierania okna), pod nim awarie
-     linii z „Czy maszyna ruszyła?”. Szkielet ekranu powstaje raz — kolejne rysowania zmieniają tylko listę, żeby
-     przerysowanie co 20 s nie kasowało tego, co lider właśnie wybiera. */
+  /* Ekran Awaria (UI etap 2, „jedna AWARIA”): dawny czerwony przycisk AWARIA i zakładka „Awarie” to jedna zakładka.
+     Od 2026-12-12 (H-23, decyzja właściciela): na górze JEDEN czerwony przycisk „Zgłoś awarię” (trzyma się góry ekranu przy przewijaniu długiej
+     listy), zaraz pod nim aktywne awarie linii z „Czy maszyna ruszyła?”. Przycisk rozwija w tym samym miejscu ten sam formularz co dotąd
+     (maszyna → priorytet → Wyślij, bez okna; „Zwiń” go chowa, brudnopis zostaje). Szkielet ekranu powstaje raz — kolejne rysowania
+     zmieniają tylko listę, żeby przerysowanie co 20 s nie kasowało tego, co lider właśnie wybiera. */
   L.ekrany.awarie = {
     rysuj(el) {
       let miejsce = el.querySelector('.zgloszenie-awarii [data-formularz]');
       if (!miejsce) {
-        el.innerHTML = `<section class="karta zgloszenie-awarii" aria-labelledby="zgloszenie-tytul">
-            <h2 id="zgloszenie-tytul">${window.GKIkony ? `<span class="ik">${window.GKIkony.html('awaria', 22)}</span>` : ''}Zgłoś awarię</h2><div data-formularz></div></section>
+        const ikona = window.GKIkony ? `<span class="ik">${window.GKIkony.html('awaria', 22)}</span>` : '';
+        el.innerHTML = `<div class="zglos-pasek"><button type="button" class="alarm szeroki duzy" data-zglos aria-expanded="false" aria-controls="zgloszenie-awarii">${ikona}<span data-napis>Zgłoś awarię</span></button></div>
+          <section class="karta zgloszenie-awarii" id="zgloszenie-awarii" aria-labelledby="zgloszenie-tytul" hidden>
+            <h2 id="zgloszenie-tytul">${ikona}Zgłoś awarię<button type="button" class="maly zwin-zgloszenie" data-zwin>Zwiń</button></h2><div data-formularz></div></section>
           <div data-lista></div>`;
         miejsce = el.querySelector('[data-formularz]');
+        el.querySelector('[data-zglos]').addEventListener('click', () => {
+          rozwiniete = true;
+          pokazZgloszenie(el);
+          // Przycisk bywa dotknięty w połowie długiej listy (trzyma się góry ekranu) — formularz jest na górze ekranu, więc tam wracamy.
+          const gora = (document.querySelector('.naglowek') || el).getBoundingClientRect().bottom;      // nagłówek jest przyklejony — formularz staje tuż pod nim
+          window.scrollTo(0, Math.max(0, el.querySelector('.zgloszenie-awarii').getBoundingClientRect().top + window.scrollY - Math.max(0, gora) - 8));
+        });
+        el.querySelector('[data-zwin]').addEventListener('click', () => { rozwiniete = false; pokazZgloszenie(el); });
       }
       rysujZgloszenie(miejsce);
+      pokazZgloszenie(el);
       rysujListe(el.querySelector('[data-lista]'));
     },
   };
@@ -325,10 +355,15 @@
     const aktywne = wiersze(a => a.aktywny);
     // Po chwili zamknięcia, nie po `zmieniono` — notatka do wczoraj zamkniętej awarii nie wraca jej na listę.
     const zakonczone = wiersze(a => W.zakonczonaNaZmianie(a, od));
+    // H-23: najpierw awarie czekające na „ruszyła” tej osoby, potem reszta aktywnych; zakończone na tej zmianie zwinięte pod jedną linią
+    // (lista potrafiła mieć kilkanaście kart i spychała aktywne). Rozwinięcie pamiętamy — ekran przerysowuje się co 20 s.
+    const ne = W.awarieNaEkranie(aktywne);
+    const otwarteZakonczone = !!(el.querySelector('details.zakonczone-awarie') || {}).open;
     el.innerHTML = `
-      <h2>Aktywne awarie <span class="slaby">${aktywne.length || ''}</span></h2>
-      ${aktywne.map(karta).join('') || `<p class="pusto">${esc(W.pustyStanAwarii(W.wieleLinii(hala.slowniki), L.magazyn()))}</p>`}
-      ${zakonczone.length ? `<h2>Zakończone na tej zmianie</h2>${zakonczone.map(karta).join('')}` : ''}`;
+      <h2 class="naglowek-awarii">Aktywne awarie <span class="slaby">${ne.razem || ''}</span>${ne.stoi ? ` <span class="znacznik alarm">Stoi: ${ne.stoi}</span>` : ''}${
+        ne.doPotwierdzenia.length ? ` <span class="znacznik ok">Do potwierdzenia: ${ne.doPotwierdzenia.length}</span>` : ''}</h2>
+      ${ne.doPotwierdzenia.concat(ne.reszta).map(karta).join('') || `<p class="pusto">${esc(W.pustyStanAwarii(W.wieleLinii(hala.slowniki), L.magazyn()))}</p>`}
+      ${zakonczone.length ? `<details class="zakonczone-awarie"${otwarteZakonczone ? ' open' : ''}><summary>Zakończone na tej zmianie <span class="slaby">${zakonczone.length}</span></summary>${zakonczone.map(karta).join('')}</details>` : ''}`;
     // Zdjęcia ze zgłoszenia (D47) — lokalne (jeszcze w kolejce) albo z huba; dotknięcie otwiera całe zdjęcie.
     for (const g of el.querySelectorAll('.galeria-awarii')) L.galeria(g, g.dataset.zdjecia.split(',').filter(Boolean));
     for (const k of el.querySelectorAll('.karta.awaria')) {
