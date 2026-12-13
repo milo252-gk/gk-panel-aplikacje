@@ -44,16 +44,16 @@ EKRANY.pulpit = {
         <button class="glowny" id="p-planuj">+ Nowa trasa</button>
       </div>
 
-      <div id="p-kafelki" class="kafelki-liczb gk-kafelki" aria-label="Najważniejsze liczby dnia"></div>
-
       ${podglad ? '' : htmlFiltrowPulpitu(czytajFiltryPulpitu())}
+
+      <p id="p-liczby" class="pulpit-liczby" aria-label="Najważniejsze liczby dnia" hidden></p>
 
       <div id="p-do-przyjecia" data-sekcja-pulpitu="przyjecie"></div>
 
       <div id="p-zywo" data-sekcja-pulpitu="zywo"></div>
 
       ${p.nieudane.length ? `
-        <h2 style="margin-top:20px" id="p-nieudane">Nieudane dostawy — do decyzji</h2>
+        <h2 style="margin-top:20px" id="p-nieudane">Nieudane dostawy — do decyzji <span class="liczby-sekcji" data-liczby="nieudane"></span></h2>
         ${nieudaneWidoczne.length < p.nieudane.length ? `<p class="male slaby" style="margin:0 0 6px">Filtry ukrywają ${p.nieudane.length - nieudaneWidoczne.length} z ${p.nieudane.length}.</p>` : ''}
         <div class="karta" id="p-nieudane-karta"${nieudaneWidoczne.length ? '' : ' hidden'}>
           ${nieudaneWidoczne.map(n => `<div style="padding:9px 0;border-bottom:1px solid var(--ramka)" data-nieudany="${n.id}">
@@ -95,10 +95,10 @@ EKRANY.pulpit = {
     pole.querySelector('#p-jutro').onclick = () => pokazEkran('pulpit', { data: przesunDate(data, 1) });
     pole.querySelector('#p-dzis').onclick = () => pokazEkran('pulpit', { data: dzisiaj() });
     pole.querySelector('#p-planuj').onclick = () => pokazEkran('trasy', { data });
-    rysujKafelkiPulpitu();
+    rysujLiczbyPulpitu();
     const ileDoPrzyjecia = await rysujDoPrzyjecia(pole.querySelector('#p-do-przyjecia'), () => pokazEkran('pulpit', { data }));
     if (nieaktualne()) return;
-    if (!podglad) { pulpitSprawy.doPrzyjecia = ileDoPrzyjecia; pulpitSprawy.oczekiwane.delete('przyjecie'); rysujKafelkiPulpitu(); }
+    if (!podglad) { pulpitSprawy.doPrzyjecia = ileDoPrzyjecia; pulpitSprawy.oczekiwane.delete('przyjecie'); rysujLiczbyPulpitu(); }
     await rysujZywo(pole.querySelector('#p-zywo'), data);
     if (nieaktualne()) return;
     odswiezajZywo(data);
@@ -112,7 +112,7 @@ EKRANY.pulpit = {
 
     // A7 (właściciel 11.12.2026): alarmy serwera (kopie, stały adres, tunel, dysk) nie stoją na Pulpicie — jak w Panelu GK
     // są wstęgą w Ustawienia → Serwer i wpisem pod dzwonkiem Szefa Sprzedaży i Menedżera (trasex.py: dzwonek_alarmow).
-    const gotowe = klucz => { pulpitSprawy.oczekiwane.delete(klucz); rysujKafelkiPulpitu(); };
+    const gotowe = klucz => { pulpitSprawy.oczekiwane.delete(klucz); rysujLiczbyPulpitu(); };
 
     // Zaległości są pierwszą rzeczą, o którą pyta klient przez telefon
     // („mieliście przywieźć wczoraj"), więc widać je od razu na pulpicie.
@@ -459,39 +459,62 @@ function kafelkiPulpitu(s) {
   return { kafelki: widoczne, spokoj: !widoczne.length && !(s.oczekiwane && s.oczekiwane.size) };
 }
 
-function rysujKafelkiPulpitu() {
-  const el = document.getElementById('p-kafelki');
-  if (!el) return;
-  const w = kafelkiPulpitu(pulpitSprawy);
-  const klik = k => !!k.idzie;
-  // Kafelek GK (blok GK-KAFELKI w style.css): stan = tylko kolor liczby. Klikalny kafelek z „i” to <div> z przyciskiem
-  // .gk-kafelek-cel (obejmuje podpis i liczbę) i osobnym „i” obok — nigdy przycisk w przycisku.
-  const maI = k => typeof MiaryTras !== 'undefined' && !!MiaryTras.DEFINICJE['p-' + k.kod];
-  el.innerHTML = w.spokoj ? ('<p class="spokoj">' + ikonka('haczyk') + 'Wszystko w porządku — nic nie czeka na decyzję</p>') : w.kafelki.map((k, i) => {
-    const wnetrze = `<span class="etykieta">${escHtml(k.etykieta)}</span><b>${escHtml(k.liczba)}</b>`;
-    const tytul = k.opis ? ` title="${escHtml(k.opis)}"` : '';
-    const klasa = ['gk-kafelek', k.klasa].filter(Boolean).join(' ');
-    const caly = klik(k) && !maI(k);          // cały kafelek jest przyciskiem (bez „i”)
-    const cel = klik(k) && maI(k);            // <div> + przycisk .gk-kafelek-cel, „i” dołoży dolaczDoKafli
-    return (caly ? `<button type="button" class="${escHtml(klasa)}" data-kafel="${escHtml(i)}"` : `<div class="${escHtml(klasa)}"`) + tytul + '>'
-      + (cel ? `<button type="button" class="gk-kafelek-cel" data-kafel="${escHtml(i)}">${wnetrze}</button>` : wnetrze)
-      + (caly ? '</button>' : '</div>');
-  }).join('');
-  if (typeof MiaryTras !== 'undefined') MiaryTras.dolaczDoKafli(el, w.spokoj ? [] : w.kafelki);   // „i” z definicją (miary.js)
+/* Pulpit bez kafelków (właściciel 13.12.2026 — jak Panel Zarządczy GK od 12.12): te same liczby co dotąd (kafelkiPulpitu),
+   ale w nagłówkach sekcji, których dotyczą; liczby bez własnej sekcji stoją w jednej cichej linii pod filtrami.
+   Czysta funkcja (testowana bez okna). Miejsce: 'zywo' = nagłówek „Trasy dziś”, 'nieudane' = nagłówek „Nieudane dostawy”,
+   'przyjecie' = nagłówek „Do zatwierdzenia” (ma własną liczbę z listy — tam jej nie powtarzamy), 'linia' = pod filtrami.
+   `klik` = liczba prowadzi tam, dokąd prowadził kafelek; liczba w nagłówku własnej sekcji nie ma dokąd prowadzić. */
+const MIEJSCE_LICZBY_PULPITU = { pilne: 'zywo', 'uwagi-trasy': 'zywo', 'bez-kierowcy': 'zywo', punkty: 'zywo', dostarczone: 'zywo',
+                                 nieudane: 'nieudane', 'do-zatwierdzenia': 'przyjecie' };
+function liczbyPulpitu(s) {
+  const w = kafelkiPulpitu(s);
+  const wynik = { linia: [], zywo: [], nieudane: [], przyjecie: [] };
+  w.kafelki.forEach(k => {
+    // konto „podgląd” nie ma listy „Do zatwierdzenia” — jego liczba dnia zostaje w linii
+    const miejsce = k.kod === 'do-zatwierdzenia' && !k.idzie ? 'linia' : (MIEJSCE_LICZBY_PULPITU[k.kod] || 'linia');
+    wynik[miejsce].push({ ...k, napis: `${k.etykieta}: ${k.liczba}`, klik: !!k.idzie && k.idzie !== miejsce });
+  });
+  // Jak W.liczbyPulpitu w Panelu: spokojne zdanie, gdy nic nie czeka na decyzję (zwykłe liczby dnia mu nie przeszkadzają);
+  // dopiero gdy wrócą wszystkie odpowiedzi — przed tym to byłoby zgadywanie.
+  wynik.spokoj = !(s.oczekiwane && s.oczekiwane.size) && !w.kafelki.some(k => k.klasa);
+  return wynik;
+}
 
-  el.querySelectorAll('[data-kafel]').forEach(b => {
-    const k = w.kafelki[Number(b.dataset.kafel)];
-    b.onclick = () => {
-      const przewin = id => { const c = document.getElementById(id); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
-      if (k.idzie === 'zywo') przewin('p-zywo');
-      else if (k.idzie === 'nieudane') przewin('p-nieudane');
-      else if (k.idzie === 'przyjecie') przewin('p-do-przyjecia');
-      else if (k.idzie === 'zalegle') pokazEkran('zalegle');
-      else if (k.idzie === 'odrzucone') pokazEkran('odrzucone');
-      else if (k.idzie === 'bez-kierowcy') pokazTrasyBezKierowcy(k.dzien);
-      // ten sam zakres, żeby liczba z pulpitu zgadzała się z listą po kliknięciu
-      else if (k.idzie === 'braki') pokazEkran('statystyki', { czesc: jestAdministratorem() ? 'praca' : 'sprawdzenie', od: k.od, do: k.do });
-    };
+/* Dokąd prowadzi liczba Pulpitu — te same przejścia, które dawały kafelki. */
+function idzZLiczbyPulpitu(k) {
+  if (!k) return;
+  if (k.idzie === 'zalegle') pokazEkran('zalegle');
+  else if (k.idzie === 'odrzucone') pokazEkran('odrzucone');
+  else if (k.idzie === 'bez-kierowcy') pokazTrasyBezKierowcy(k.dzien);
+  // ten sam zakres, żeby liczba z pulpitu zgadzała się z listą po kliknięciu
+  else if (k.idzie === 'braki') pokazEkran('statystyki', { czesc: jestAdministratorem() ? 'praca' : 'sprawdzenie', od: k.od, do: k.do });
+}
+
+function rysujLiczbyPulpitu() {
+  const linia = document.getElementById('p-liczby');
+  if (!linia) return;
+  const l = liczbyPulpitu(pulpitSprawy);
+  // Stan to kolor plakietki wg słownika GK: pilne = czerwona, uwaga = bursztynowa, zwykła liczba dnia = szara.
+  const KLASY = { pilne: 'p-nieudane', uwaga: 'p-w_toku' };
+  const znak = k => {
+    const klasa = 'plakietka ' + (KLASY[k.klasa] || 'p-oczekuje');
+    const opis = (typeof MiaryTras !== 'undefined' && MiaryTras.title('p-' + k.kod)) || k.opis || '';   // „jak liczymy” — dawne „i” kafelka
+    return k.klik ? `<button type="button" class="${escHtml(klasa)} liczba-sekcji" data-liczba="${escHtml(k.kod)}" title="${escHtml(opis)}">${escHtml(k.napis)}</button>`
+      : `<span class="${escHtml(klasa)}" data-liczba-kod="${escHtml(k.kod)}" title="${escHtml(opis)}">${escHtml(k.napis)}</span>`;
+  };
+  const doLinii = l.linia.slice();
+  for (const sekcja of ['zywo', 'nieudane']) {
+    const miejsce = document.querySelector(`[data-liczby="${sekcja}"]`);
+    if (miejsce) miejsce.innerHTML = l[sekcja].map(znak).join(' ');
+    // Sekcji nie ma na stronie (np. nieudane już rozstrzygnięte) — liczba nie znika, staje w linii; na „Trasy dziś” czekamy.
+    else if (!(sekcja === 'zywo' && pulpitSprawy.oczekiwane && pulpitSprawy.oczekiwane.has('zywo'))) doLinii.push(...l[sekcja]);
+  }
+  linia.innerHTML = (l.spokoj ? `<span class="spokoj">${ikonka('haczyk')}Wszystko w porządku — nic nie czeka na decyzję</span>` : '')
+    + doLinii.map(znak).join(' ');
+  linia.hidden = !linia.innerHTML;
+  const wszystkie = [].concat(l.linia, l.zywo, l.nieudane, l.przyjecie);
+  document.querySelectorAll('button.liczba-sekcji[data-liczba]').forEach(b => {
+    b.onclick = () => idzZLiczbyPulpitu(wszystkie.find(k => k.kod === b.dataset.liczba));
   });
 }
 
@@ -568,8 +591,9 @@ EKRANY.trasy = {
         <label class="pole-dnia">Dzień<input type="date" id="t-data" value="${data}"></label>
         ${nawigacjaOkresu({ wstecz: 't-wczoraj', srodek: 't-dzis', dalej: 't-jutro' }, 'dzień', 'Dziś', data === dzisiaj())}
         <button type="button" class="glowny" id="t-nowa">+ Nowa trasa</button>
+        ${przyciskImportuTras()}
         ${menuPobierzTras(data, data)}
-        ${menuWiecejTras([pozycjaPobierzWWiecej(), `<button type="button" id="t-import">${ikonka('raporty')}Wczytaj z Excela</button>`,
+        ${menuWiecejTras([pozycjaPobierzWWiecej(), pozycjaImportuWWiecej(),
           kontoBiura() ? `<button type="button" id="t-powtorz" title="Kopiuje trasy ostatniego dnia, w którym były, na ${polskaData(data)}">${ikonka('powtarzaj')}Powtórz wczoraj</button>` : '',
           przyciskCzyszczeniaTras()])}
       </div>
@@ -581,8 +605,7 @@ EKRANY.trasy = {
              ${!bezFiltrow && trasy.length ? `Na ${polskaData(data)} żadna trasa nie pasuje do wybranych filtrów.
                <div style="margin-top:8px"><button type="button" class="maly" data-filtr-wyczysc>Wyczyść filtry</button></div>`
                : `Na ${polskaData(data)} nie ma jeszcze trasy.`}
-             <div class="male${jestPodgladem() ? ' ukryty' : ''}" style="margin-top:8px">Kliknij „+ Nowa trasa” albo „Więcej” → „Wczytaj z Excela”.
-               Powtarzalny kurs zrobisz jednym kliknięciem z zapisanej trasy (przełącznik „Zapisane trasy” nad listą).</div></div></div>`}`;
+             ${bezFiltrow || !trasy.length ? przyciskiPustegoDnia() : ''}</div></div>`}`;
 
     podepnijPrzelacznikWidokuTras(pole, data);
     podepnijFiltry(pole, 'trasy', f, def, () => pokazEkran('trasy', { data, widok: 'dzien' }));
@@ -591,6 +614,12 @@ EKRANY.trasy = {
     pole.querySelector('#t-jutro').onclick = () => pokazEkran('trasy', { data: przesunDate(data, 1) });
     pole.querySelector('#t-dzis').onclick = () => pokazEkran('trasy', { data: dzisiaj() });
     pole.querySelector('#t-nowa').onclick = () => oknoNowejTrasy(data, kierowcy);
+    // T-08: przyciski pustego dnia robią to samo co pasek („+ Nowa trasa”, import) i przełącznik („Zapisane trasy”).
+    pole.querySelectorAll('[data-pusty]').forEach(b => b.onclick = () => {
+      if (b.dataset.pusty === 'nowa') oknoNowejTrasy(data, kierowcy);
+      else if (b.dataset.pusty === 'import') pokazEkran('import');
+      else pokazEkran('szablony');
+    });
     podepnijImportTras(pole);
     podepnijCzyszczenieTras(pole);
     podepnijPobieranieTras(pole);
@@ -671,7 +700,7 @@ function nawigacjaOkresu(id, okres, srodek, biezacy) {
     + `<button type="button" class="strzalka" id="${id.dalej}" aria-label="Następny ${okres}" title="Następny ${okres}"><span class="napis">Następny</span>${ikonka('strzalka-prawo', 16, true)}</button></span>`;
 }
 
-/* „Więcej”: rzadziej używane przyciski paska („Wczytaj z Excela”, „Powtórz wczoraj”, „Czyszczenie”) pod jednym przyciskiem —
+/* „Więcej”: rzadziej używane przyciski paska („Powtórz wczoraj”, „Czyszczenie”; na telefonie także „Wczytaj zamówienia”) pod jednym przyciskiem —
    te same przyciski z tymi samymi identyfikatorami i uprawnieniami, jedno kliknięcie dalej. Konto „podgląd” nie ma żadnego
    z nich, więc nie dostaje też pustego „Więcej”. */
 function menuWiecejTras(przyciski) {
@@ -704,9 +733,28 @@ document.addEventListener('keydown', e => {
   const otwarty = document.querySelector('.menu-wiecej > button[aria-expanded="true"]');
   if (otwarty) { zamknijMenuWiecej(null); otwarty.focus(); }
 });
+/* T-08 (wybór właściciela 12.12.2026): „Wczytaj zamówienia” stoi w pasku obok „+ Nowa trasa” (dotąd pozycja „Więcej” —
+   biuro zaczyna dzień od importu, a było to schowane jedno kliknięcie dalej). Identyfikator #t-import bez zmian. Na telefonie
+   pasek zostaje jak był (data, „+ Nowa trasa”, trzy kropki), więc tam import jest dalej pozycją „Więcej” (style.css chowa jedno
+   albo drugie). Konto „podgląd” nie importuje — jak dotąd nie dostaje przycisku. */
+function przyciskImportuTras() {
+  if (jestPodgladem()) return '';
+  return `<button type="button" id="t-import" class="import-w-pasku" data-import-tras>${ikonka('raporty')}Wczytaj zamówienia</button>`;
+}
+function pozycjaImportuWWiecej() {
+  return `<button type="button" class="wiecej-import" data-import-tras>${ikonka('raporty')}Wczytaj zamówienia</button>`;
+}
+/* T-08: pusty dzień ma gotowe przyciski zamiast opisu, gdzie kliknąć. Podgląd niczego nie zakłada — nie dostaje ich. */
+function przyciskiPustegoDnia() {
+  if (jestPodgladem()) return '';
+  return `<div class="przyciski pusto-akcje">
+               <button type="button" data-pusty="nowa">+ Nowa trasa</button>
+               <button type="button" data-pusty="import">${ikonka('raporty')}Wczytaj zamówienia z Excela</button>
+               <button type="button" data-pusty="zapisane">${ikonka('zapisane')}Z zapisanej trasy</button>
+             </div>`;
+}
 function podepnijImportTras(pole) {
-  const b = pole.querySelector('#t-import');
-  if (b) b.onclick = () => pokazEkran('import');
+  pole.querySelectorAll('[data-import-tras]').forEach(b => b.onclick = () => pokazEkran('import'));
 }
 
 function podepnijPrzelacznikWidokuTras(pole, data) {
@@ -994,8 +1042,9 @@ async function rysujListeTras(pole, data, kierowcy) {
     <div class="pasek-narzedzi">
       ${przelacznikWidokuTras('lista')}
       <button type="button" class="glowny" id="t-nowa">+ Nowa trasa</button>
+      ${przyciskImportuTras()}
       ${menuPobierzTras(od, doDnia)}
-      ${menuWiecejTras([pozycjaPobierzWWiecej(), `<button type="button" id="t-import">${ikonka('raporty')}Wczytaj z Excela</button>`, przyciskCzyszczeniaTras()])}
+      ${menuWiecejTras([pozycjaPobierzWWiecej(), pozycjaImportuWWiecej(), przyciskCzyszczeniaTras()])}
     </div>
     ${htmlFiltrow(f, def, widoczne.length, trasy.length)}
     <div class="male slaby" id="t-zakres-listy" style="margin-bottom:10px">${escHtml(opisZakresuListy(od, doDnia, !!(f.od || f.do), dni > MAKS_DNI))}</div>
@@ -1112,7 +1161,7 @@ function kartaTrasyTydzien(t, dzis) {
     </button>`;
   if (!dluga) return karta;
   return `<div class="kt-opak">${karta}
-      <div class="kt-akcje"><button type="button" class="maly glowny" data-trasa="${t.id}">Otwórz trasę</button><button type="button" class="maly" data-zwin>Zwiń</button></div>
+      <div class="kt-akcje"><button type="button" class="maly" data-trasa="${t.id}">Otwórz trasę</button><button type="button" class="maly" data-zwin>Zwiń</button></div>
     </div>`;
 }
 
@@ -1154,8 +1203,9 @@ async function rysujTydzienTras(pole, data, kierowcy) {
       <label class="pole-dnia">Dzień w tygodniu<input type="date" id="t-data" value="${data}"></label>
       ${nawigacjaOkresu({ wstecz: 't-wczoraj', srodek: 't-ten-tydzien', dalej: 't-jutro' }, 'tydzień', 'Ten tydzień', dni.includes(dzis))}
       <button type="button" class="glowny" id="t-nowa">+ Nowa trasa</button>
+      ${przyciskImportuTras()}
       ${menuPobierzTras(pon, niedz)}
-      ${menuWiecejTras([pozycjaPobierzWWiecej(), `<button type="button" id="t-import">${ikonka('raporty')}Wczytaj z Excela</button>`, przyciskCzyszczeniaTras()])}
+      ${menuWiecejTras([pozycjaPobierzWWiecej(), pozycjaImportuWWiecej(), przyciskCzyszczeniaTras()])}
     </div>
     ${htmlFiltrow(f, def, widoczne.length, trasy.length)}
     <div class="tydzien-nawigacja">
@@ -1760,7 +1810,7 @@ function wierszDoPrzyjecia(x, token) {
         </div>
         ${miniatury ? `<div class="dp-media dp-bok">${miniatury}</div>` : ''}
         <div class="przyciski dp-akcje">
-          <button class="maly glowny" data-przyjmij="${x.id}">${ikonka('haczyk')}Zatwierdź</button>
+          <button class="maly" data-przyjmij="${x.id}">${ikonka('haczyk')}Zatwierdź</button>
           <button class="maly" data-zwroc="${x.id}">${ikonka('cofnij')}Zwróć kierowcy</button>
           <button class="maly" data-do-trasy="${x.trasa}">Trasa</button>
           ${wiecej ? `<button type="button" class="maly" data-dp-wiecej="${x.id}" aria-expanded="${otwarte ? 'true' : 'false'}" aria-controls="dp-wiecej-${x.id}">${otwarte ? 'Mniej' : 'Więcej'}</button>` : ''}
@@ -1798,7 +1848,7 @@ async function rysujDoPrzyjecia(el, poZmianie) {
   idyDoPrzyjeciaPulpitu = wszystkie.map(x => x.id);     // B4: nowa dostawa (id spoza zapamiętanych) odsłania ukrytą sekcję
   if (!widoczna.length) {
     el.innerHTML = `<h2 style="margin-top:20px">Do zatwierdzenia
-      <span class="plakietka p-oczekuje" style="margin-left:6px">0 z ${wszystkie.length}</span>${przyciskUkryjSekcje('przyjecie')}</h2>
+      <span class="plakietka p-w_toku" style="margin-left:6px">0 z ${wszystkie.length}</span>${przyciskUkryjSekcje('przyjecie')}</h2>
       <p class="male slaby">Filtry ukrywają wszystkie dostawy czekające na zatwierdzenie (${wszystkie.length}) — kliknij „Wyczyść filtry”.</p>`;
     zastosujUkryciaPulpitu();
     return wszystkie.length;
@@ -1808,7 +1858,7 @@ async function rysujDoPrzyjecia(el, poZmianie) {
   let token = '';
   try { token = await tokenDoPlikow(); } catch (e) { token = ''; }
   el.innerHTML = `<h2 style="margin-top:20px">Do zatwierdzenia
-      <span class="plakietka p-oczekuje" style="margin-left:6px">${lista.length === wszystkie.length ? lista.length : lista.length + ' z ' + wszystkie.length}</span>${przyciskUkryjSekcje('przyjecie')}</h2>
+      <span class="plakietka p-w_toku" style="margin-left:6px">${lista.length === wszystkie.length ? lista.length : lista.length + ' z ' + wszystkie.length}</span>${przyciskUkryjSekcje('przyjecie')}</h2>
     <p class="male slaby" style="margin:0 0 6px">Dostawy zatwierdzają się same 15 minut po zamknięciu całej trasy
       — do tego czasu możesz zwrócić kierowcy to, co trzeba poprawić.</p>
     <div class="karta">${grupyDoPrzyjecia(lista).map(g => `${g.pozycje.length > 1 ? `
@@ -3564,19 +3614,20 @@ async function rysujZywo(cel, data) {
   cel.innerHTML = `
     <h2 style="margin-top:20px">${data && data !== dzisiaj() ? 'Trasy ' + escHtml(polskaData(data)) : 'Trasy dziś'}${dane.trasy.length < wszystkieTrasy.length
       ? ` <span class="plakietka p-oczekuje" style="margin-left:6px">${dane.trasy.length} z ${wszystkieTrasy.length}</span>` : ''}
+      <span class="liczby-sekcji" data-liczby="zywo"></span>
       <span class="male slaby" style="font-weight:400">— stan na ${escHtml(dane.teraz)},
         odświeża się co 30&nbsp;s</span>${przyciskUkryjSekcje('zywo')}</h2>
     ${dane.trasy.length ? dane.trasy.map(t => kartaNaZywo(t, dane.data)).join('')
       : wszystkieTrasy.length ? `<p class="male slaby">Filtry ukrywają wszystkie trasy (${wszystkieTrasy.length}) — kliknij „Wyczyść filtry”.</p>`
       : `<div class="karta"><div class="pusto"><span class="duza-ikona">${GKIkony.html('kalendarz', 38)}</span>
            Na ten dzień nie ma jeszcze żadnej trasy.
-           <div style="margin-top:12px"><button class="glowny" id="p-planuj-2">+ Nowa trasa</button></div>
+           <div style="margin-top:12px"><button id="p-planuj-2">+ Nowa trasa</button></div>
          </div></div>`}`;
 
-  // Liczba spraw do decyzji jest kafelkiem nad tą sekcją, nie wstęgą w niej.
+  // Liczba spraw do decyzji stoi w nagłówku tej sekcji (Pulpit bez kafelków), nie wstęgą w niej.
   pulpitSprawy.pilne = pilne;
   pulpitSprawy.oczekiwane.delete('zywo');
-  rysujKafelkiPulpitu();
+  rysujLiczbyPulpitu();
 
   cel.querySelectorAll('[data-trasa-zywo]').forEach(b =>
     b.onclick = () => pokazEkran('trasa', { id: Number(b.dataset.trasaZywo) }));
@@ -3729,7 +3780,7 @@ function htmlPunktuZywo(x, token, podglad) {
       ${!podglad ? htmlZaladunkuPozniej(x) : ''}
       ${zamkniety && !podglad ? htmlDowodow(x, token, true) : ''}
       ${czeka && !podglad ? `<div class="przyciski" style="margin-top:6px">
-        <button class="maly glowny" data-zywo-przyjmij="${x.id}">${ikonka('haczyk')}Zatwierdź</button>
+        <button class="maly" data-zywo-przyjmij="${x.id}">${ikonka('haczyk')}Zatwierdź</button>
         <button class="maly" data-zywo-zwroc="${x.id}">${ikonka('cofnij')}Zwróć kierowcy</button></div>` : ''}
     </div>`;
 }
@@ -4706,7 +4757,7 @@ function blokKierowcowZablokowanych(konta) {
     (z firmowego wifi wchodzą normalnie):
     ${zablokowani.map(x => `<div style="display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:6px">
       <span><b>${escHtml(x.imie)}</b>${opisBlokadyZInternetu(x.z_internetu)}</span>
-      <button class="maly glowny" data-odblokuj="${x.id}">Odblokuj</button></div>`).join('')}</div>`;
+      <button class="maly" data-odblokuj="${x.id}">Odblokuj</button></div>`).join('')}</div>`;
 }
 
 /* Biuro: część Konta kierowców (grupa Ludzie) albo Firma (firma i baza, godziny, przerwy). Zaproś kierowcę i Miejsca
@@ -5367,7 +5418,7 @@ function kartaKontAdmina(ustawienia, u) {
             <td data-etykieta="Telefon">${escHtml(x.telefon || '')}</td>
             <td class="kol-akcji"><div class="przyciski"><button class="maly" data-konto="${x.id}">${ikonka('edytuj')}Zmień</button>
               ${(x.z_internetu || {}).blokada
-                ? `<button class="maly glowny" data-odblokuj="${x.id}">Odblokuj</button>` : ''}</div></td>
+                ? `<button class="maly" data-odblokuj="${x.id}">Odblokuj</button>` : ''}</div></td>
           </tr>`).join('')}</tbody>
         </table></div>
       </div>`;

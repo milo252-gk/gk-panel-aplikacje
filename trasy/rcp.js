@@ -16,9 +16,10 @@ EKRANY.rcp = {
                     za_dluga_doba: 'Doba dłuższa niż 13 h',
                     poza_grafikiem: 'Poza grafikiem', brak_odbic_w_grafiku: 'Brak odbić w grafiku' };
     const FILTRY = [['do_zatwierdzenia', 'Do zatwierdzenia'], ['z_uwagami', 'Z uwagami'], ['spoznienia', 'Spóźnienia'],
-                    ['zatwierdzone', 'Zatwierdzone'], ['wszystkie', 'Wszystkie']];
+                    ['zatwierdzone', 'Zatwierdzone'], ['nieobecnosci', 'Nieobecności'], ['wszystkie', 'Wszystkie']];
     // 10.12 (właściciel): pierwszy ekran „Dziś” — kto w pracy, kto wyszedł, kogo brakuje i dzisiejsze odbicia (jak Panel GK → RCP).
-    const CZESCI = [['dzis', 'Dziś'], ['dni', 'Dni'], ['grafik', 'Grafik'], ['karty', 'Breloki'], ['plik', 'Plik dla płac']];
+    // 12.12 (właściciel): „Zestawienie” — jeden wiersz na osobę za okres, jak w Panelu GK → RCP.
+    const CZESCI = [['dzis', 'Dziś'], ['dni', 'Dni'], ['zestawienie', 'Zestawienie'], ['grafik', 'Grafik'], ['karty', 'Breloki'], ['plik', 'Plik dla płac']];
     const WLASNY_CZAS = 'Twój czas zatwierdza Menedżer w Panelu Zarządczym GK.';
     const CZAS_KADRY = 'Czas kadry zatwierdza Menedżer.';
     const krotko = t => String(t || '').replace(/^0(\d)/, '$1');
@@ -36,7 +37,7 @@ EKRANY.rcp = {
     const poPolsku = iso => iso.split('-').reverse().join('.');
     const godz = iso => new Date(iso).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Warsaw' });
     const hm = min => (typeof min === 'number' && min >= 0 ? Math.floor(min / 60) + ':' + dwie(Math.round(min) % 60) : '—');
-    const status = d => (d.zatwierdzono ? 'zatwierdzony' : (d.w_trakcie ? 'w_pracy' : (d.anomalie && d.anomalie.length ? 'uwagi' : 'do_zatwierdzenia')));
+    const status = d => (d.sama_nieobecnosc ? 'nieobecnosc' : d.zatwierdzono ? 'zatwierdzony' : (d.w_trakcie ? 'w_pracy' : (d.anomalie && d.anomalie.length ? 'uwagi' : 'do_zatwierdzenia')));
     const sortCzasu = lista => (lista || []).slice().sort((a, b) => String(a.czas).localeCompare(String(b.czas)));
     const przedzialy = odbicia => {
       const wyniki = [];
@@ -50,9 +51,11 @@ EKRANY.rcp = {
       return wyniki.join(', ');
     };
     const liczby = dni => {
-      const l = { do_zatwierdzenia: 0, z_uwagami: 0, spoznienia: 0, zatwierdzone: 0, wszystkie: (dni || []).length };
+      const l = { do_zatwierdzenia: 0, z_uwagami: 0, spoznienia: 0, zatwierdzone: 0, nieobecnosci: 0, wszystkie: (dni || []).length };
       for (const d of dni || []) {
         const s = status(d);
+        if (d.nieobecnosc) l.nieobecnosci++;
+        if (s === 'nieobecnosc') continue;                 // sama nieobecność: nie czeka na zatwierdzenie i nie jest uwagą
         if (d.spoznienie_min > 0) l.spoznienia++;
         if (s === 'zatwierdzony') l.zatwierdzone++; else if (s === 'uwagi') l.z_uwagami++; else if (s === 'do_zatwierdzenia') l.do_zatwierdzenia++;
       }
@@ -64,8 +67,90 @@ EKRANY.rcp = {
         const s = status(d);
         if (q && !String(d.nazwa || '').toLowerCase().includes(q)) return false;
         return !filtr || filtr === 'wszystkie' || (filtr === 'do_zatwierdzenia' && s === 'do_zatwierdzenia') || (filtr === 'z_uwagami' && s === 'uwagi')
-          || (filtr === 'spoznienia' && d.spoznienie_min > 0) || (filtr === 'zatwierdzone' && s === 'zatwierdzony');
+          || (filtr === 'spoznienia' && d.spoznienie_min > 0) || (filtr === 'zatwierdzone' && s === 'zatwierdzony') || (filtr === 'nieobecnosci' && !!d.nieobecnosc);
       }).sort((a, b) => String(b.dzien).localeCompare(a.dzien) || String(a.nazwa).localeCompare(String(b.nazwa), 'pl'));
+    };
+    // ---- 12.12 (właściciel): te same nowości co Panel GK → RCP (kopie W.rcpRodzajNieobecnosci, rcpZNieobecnosciami, rcpOkresy,
+    // rcpPodsumowanie, rcpWynikHurtu z panel/web/widok.js). Liczb czasu nie liczymy sami — sumujemy to, co policzył hub.
+    // Rodzaj nieobecności: „Urlopy” w Panelu nie mają pola rodzaju, jest tylko tekst uwag (wniosek z terminala RCP albo np. „L4”).
+    const rodzajNieobecnosci = opis => {
+      const t = String(opis || '').trim();
+      const w = /^Wniosek z terminala RCP \((Wypoczynkowy|Na żądanie)\)/.exec(t);
+      if (w) return 'Urlop ' + w[1].toLowerCase();
+      if (/^(l-?4\b|zwolnienie|chorob)/i.test(t)) return 'L4';
+      return 'Urlop';
+    };
+    // Nowe, opcjonalne pole `nieobecnosci` z huba ({pracownik, nazwa, dzien, opis}): dzień z odbiciami dostaje plakietkę, dzień bez odbić
+    // staje się wierszem samej nieobecności, a „Brak odbić w grafiku” w takim dniu przestaje być uwagą. Starszy hub — lista bez zmian.
+    const zNieobecnosciami = (dni, nieobecnosci) => {
+      const nb = new Map((nieobecnosci || []).map(n => [n.pracownik + '|' + n.dzien, n]));
+      if (!nb.size) return dni || [];
+      const wynik = (dni || []).map(d => {
+        const k = d.pracownik + '|' + d.dzien, n = nb.get(k);
+        if (!n) return d;
+        nb.delete(k);
+        const anomalie = (d.anomalie || []).filter(a => a !== 'brak_odbic_w_grafiku');
+        return Object.assign({}, d, { anomalie, nieobecnosc: { opis: n.opis || '' }, sama_nieobecnosc: !(d.odbicia || []).length && !anomalie.length && !d.zatwierdzono });
+      });
+      for (const n of nb.values()) wynik.push({ pracownik: n.pracownik, nazwa: n.nazwa || n.pracownik, dzien: n.dzien, odbicia: [], anomalie: [], czas_pracy_min: 0,
+                                                nieobecnosc: { opis: n.opis || '' }, sama_nieobecnosc: true });
+      return wynik;
+    };
+    // Gotowe okresy nad Dniami i Zestawieniem; start zostaje „Ostatnie 7 dni”.
+    const okresy = dzis => {
+      const [rok, mies] = dzis.split('-').map(Number);
+      const pRok = mies === 1 ? rok - 1 : rok, pMies = mies === 1 ? 12 : mies - 1;
+      const ostatni = new Date(Date.UTC(rok, mies - 1, 0)).getUTCDate();        // dzień 0 bieżącego miesiąca = ostatni dzień poprzedniego
+      return [{ kod: 'tydzien', nazwa: 'Ostatnie 7 dni', od: dodajDni(dzis, -6), do: dzis },
+              { kod: 'miesiac', nazwa: 'Ten miesiąc', od: rok + '-' + dwie(mies) + '-01', do: dzis },
+              { kod: 'poprzedni', nazwa: 'Poprzedni miesiąc', od: pRok + '-' + dwie(pMies) + '-01', do: pRok + '-' + dwie(pMies) + '-' + dwie(ostatni) }];
+    };
+    // Zestawienie: jeden wiersz na osobę. „Do zatwierdzenia” obejmuje też dni z uwagami (wszystko, co jeszcze nie trafi do pliku dla płac).
+    const POLA_SUM = ['dni', 'nieobecnosci', 'czasMin', 'spoznien', 'spoznienieMin', 'ponadMin', 'wolneMin', 'nocneMin', 'zatwierdzone', 'doZatwierdzenia', 'zUwagami', 'brakOdbic'];
+    const podsumowanie = (dni, szukaj) => {
+      const q = String(szukaj || '').trim().toLowerCase();
+      const pusty = () => Object.fromEntries(POLA_SUM.map(x => [x, 0]));
+      const wg = new Map();
+      for (const d of dni || []) {
+        if (q && !String(d.nazwa || '').toLowerCase().includes(q)) continue;
+        if (!wg.has(d.pracownik)) wg.set(d.pracownik, Object.assign({ pracownik: d.pracownik, nazwa: d.nazwa || d.pracownik }, pusty()));
+        const o = wg.get(d.pracownik), s = status(d);
+        if (d.nieobecnosc) o.nieobecnosci++;
+        if (s === 'nieobecnosc') continue;
+        if ((d.odbicia || []).length) o.dni++;
+        o.czasMin += d.czas_pracy_min || 0;
+        if (d.spoznienie_min > 0) { o.spoznien++; o.spoznienieMin += d.spoznienie_min; }
+        o.ponadMin += (d.nad50_min || 0) + (d.nad_nocne_min || 0);
+        o.wolneMin += d.nad100_min || 0;
+        o.nocneMin += d.godziny_nocne_min || 0;
+        if ((d.anomalie || []).includes('brak_odbic_w_grafiku')) o.brakOdbic++;
+        if (s === 'zatwierdzony') o.zatwierdzone++;
+        else if (s !== 'w_pracy') { o.doZatwierdzenia++; if (s === 'uwagi') o.zUwagami++; }
+      }
+      const osoby = [...wg.values()].sort((a, b) => String(a.nazwa).localeCompare(String(b.nazwa), 'pl'));
+      const razem = Object.assign({ osob: osoby.length }, pusty());
+      for (const o of osoby) for (const x of POLA_SUM) razem[x] += o[x];
+      return { osoby, razem };
+    };
+    // Komunikat po „Zatwierdź dni bez uwag”: zapis idzie po kolei i staje na pierwszym błędzie; wcześniejsze dni zostają zatwierdzone.
+    const wynikHurtu = (razem, ok, wiersz, powod) => {
+      if (!wiersz) return { rodzaj: 'ok', tekst: 'Zatwierdzono dni: ' + ok };
+      return { rodzaj: 'blad', tekst: 'Zatwierdzono ' + ok + ' z ' + razem + '. Zatrzymano na: ' + wiersz.nazwa + ' ' + poPolsku(wiersz.dzien) + ' — '
+        + String(powod || 'serwer odmówił').replace(/\.?\s*$/, '.') + ' Pozostałe dni (' + (razem - ok) + ') nie są zatwierdzone — popraw ten dzień i kliknij jeszcze raz.' };
+    };
+    const godzinyZMin = m => Math.round((m || 0) / 60 * 100) / 100;
+    // Plik Zestawienia (Excel/PDF przez wspólny gk-pliki.js) — te same liczby co na ekranie; godziny jako liczby, zera puste.
+    const dokumentZestawienia = (z, od, doDnia, szukaj) => {
+      const n = v => v || '';
+      const wiersz = (nazwa, x) => [nazwa, n(x.dni), n(x.nieobecnosci), godzinyZMin(x.czasMin), n(x.spoznien), n(x.spoznienieMin), n(godzinyZMin(x.ponadMin)),
+        n(godzinyZMin(x.wolneMin)), n(godzinyZMin(x.nocneMin)), n(x.zatwierdzone), n(x.doZatwierdzenia), n(x.zUwagami), n(x.brakOdbic)];
+      const wierszeP = z.osoby.map(x => wiersz(x.nazwa, x));
+      if (z.osoby.length) wierszeP.push(wiersz('Razem', z.razem));
+      const kolumny = [{ nazwa: 'Osoba' }].concat(['Dni pracy', 'Nieobecności (dni)', 'Czas pracy (h)', 'Spóźnienia', 'Spóźnienia (min)', 'Ponad 8 h (h)', 'Niedziela/święto (h)',
+        'Godziny nocne (h)', 'Dni zatwierdzone', 'Dni do zatwierdzenia', 'w tym z uwagami', 'Brak odbić w grafiku'].map(nazwa => ({ nazwa, typ: 'liczba' })));
+      return { tytul: 'RCP — zestawienie godzin · ' + poPolsku(od) + '–' + poPolsku(doDnia), poziomo: true,
+               podtytul: GKPliki.podpis(['Panel Zarządczy SP', szukaj ? 'szukaj: ' + szukaj : ''].filter(Boolean).join(' · ')),
+               bloki: [{ typ: 'tabela', nazwa: 'RCP zestawienie', kolumny, wiersze: wierszeP, pusto: 'Brak odbić w tym okresie.' }] };
     };
     // datetime-local („2026-11-18T14:00”) → ISO z przesunięciem strefy komputera (bez toISOString — daty liczy przeglądarka lokalnie)
     const zOffsetem = v => {
@@ -118,7 +203,10 @@ EKRANY.rcp = {
       tresc.appendChild(el('div', 'pusto', 'Wczytuję…'));
       try {
         if (S.czesc === 'dzis') S.dzis = await api.dzis();
-        if (S.czesc === 'dni') { const d = await api.dni(); S.dni = d.dni; S.ja = d.ja_pracownik || ''; S.jaMenedzer = !!d.ja_menedzer; }
+        if (S.czesc === 'dni' || S.czesc === 'zestawienie') {
+          const d = await api.dni();
+          S.dni = zNieobecnosciami(d.dni, d.nieobecnosci); S.ja = d.ja_pracownik || ''; S.jaMenedzer = !!d.ja_menedzer;
+        }
         if (S.czesc === 'karty' || S.czesc === 'grafik') { const k = await api.karty(); S.karty = k.karty; S.osoby = k.osoby || []; }
         if (S.czesc === 'grafik') S.grafik = await api.grafik();
         S.blad = '';
@@ -160,7 +248,12 @@ EKRANY.rcp = {
       const tytul = el('h3', '', w.nazwa + ' ');
       tytul.appendChild(el('span', 'slaby', poPolsku(w.dzien)));
       const info = el('div', 'rcp-szczegoly');
-      info.append(el('span', '', przedzialy(w.odbicia) || '—'), el('b', '', hm(w.czas_pracy_min)));
+      if (st !== 'nieobecnosc') info.append(el('span', '', przedzialy(w.odbicia) || '—'), el('b', '', hm(w.czas_pracy_min)));
+      if (w.nieobecnosc) {           // 12.12: nieobecność z „Urlopów” — plakietka z rodzajem; tekst uwag obok, gdy mówi coś więcej
+        const rodzaj = rodzajNieobecnosci(w.nieobecnosc.opis);
+        info.appendChild(plakietka(rodzaj, 'p-planowana rcp-nieobecnosc'));
+        if (w.nieobecnosc.opis && w.nieobecnosc.opis.toLowerCase() !== rodzaj.toLowerCase() && rodzaj.indexOf('Urlop ') !== 0) info.appendChild(el('span', 'slaby', w.nieobecnosc.opis));
+      }
       const ponad = (w.nad50_min || 0) + (w.nad_nocne_min || 0);
       if (ponad > 0) info.appendChild(el('span', 'slaby', 'ponad 8 h: ' + hm(ponad)));
       if (w.nad100_min > 0) info.appendChild(el('span', 'slaby', (w.dzien_wolny || 'dzień wolny') + ': ' + hm(w.nad100_min)));
@@ -181,7 +274,7 @@ EKRANY.rcp = {
       const kadra = !wlasny && !!w.kadra && !S.jaMenedzer;
       if (wlasny || kadra) akcje.appendChild(el('span', 'slaby rcp-wlasny', wlasny ? WLASNY_CZAS : CZAS_KADRY));
       else if (zat) akcje.appendChild(przycisk('Wycofaj', 'maly', 'wycofaj'));
-      else if (!wPracy && (w.odbicia || []).length) akcje.appendChild(przycisk((w.anomalie || []).length ? 'Zatwierdź mimo uwag' : 'Zatwierdź', (w.anomalie || []).length ? 'maly' : 'glowny maly', 'zatwierdz'));
+      else if (!wPracy && (w.odbicia || []).length) akcje.appendChild(przycisk((w.anomalie || []).length ? 'Zatwierdź mimo uwag' : 'Zatwierdź', 'maly', 'zatwierdz'));
       akcje.appendChild(przycisk(otwarty ? 'Zwiń' : 'Odbicia', 'maly', 'popraw'));
       gora.append(opis, akcje);
       karta.appendChild(gora);
@@ -212,34 +305,115 @@ EKRANY.rcp = {
       return karta;
     }
 
-    function rysujDni() {
-      const l = liczby(S.dni || []);
+    // Pasek zakresu (Od, Do, Szukaj, Pokaż) i gotowe okresy — wspólne dla Dni i Zestawienia. poSzukaj — co odświeżyć przy pisaniu.
+    function pasekOkresu(poSzukaj) {
       const pasek = el('form', 'rcp-pasek', '', { autocomplete: 'off' });
       const od = el('input', '', '', { type: 'date', name: 'od', required: 'required', value: S.od });
       const dd = el('input', '', '', { type: 'date', name: 'do', required: 'required', value: S.do });
       const szukaj = el('input', '', '', { type: 'search', name: 'szukaj', placeholder: 'nazwisko', value: S.szukaj });
       for (const [t, c] of [['Od', od], ['Do', dd], ['Szukaj', szukaj]]) { const lab = el('label', '', t); lab.appendChild(c); pasek.appendChild(lab); }
-      pasek.appendChild(el('button', 'glowny', 'Pokaż', { type: 'submit' }));
+      // „Pokaż” zwykły (12.12, „mniej pomarańczu”): główna na ekranie Dni jest jedna czynność — „Zatwierdź dni bez uwag”.
+      pasek.appendChild(el('button', '', 'Pokaż', { type: 'submit' }));
       pasek.addEventListener('submit', ev => {
         ev.preventDefault();
         if (!od.value || !dd.value || dd.value < od.value) { komunikat('Sprawdź daty: „do” nie może być przed „od”.', 'blad'); return; }
         S.od = od.value; S.do = dd.value; wczytaj();
       });
+      szukaj.addEventListener('input', () => { S.szukaj = szukaj.value; poSzukaj(); });
+      const gotowe = el('div', 'chipy rcp-okresy', '', { role: 'group', 'aria-label': 'Gotowe okresy' });
+      for (const o of okresy(dzisiaj())) {
+        const jest = o.od === S.od && o.do === S.do;
+        gotowe.appendChild(el('button', 'chip' + (jest ? ' wybrany' : ''), o.nazwa, { type: 'button', 'data-rcp-okres': o.kod, 'aria-pressed': String(jest) }));
+      }
+      return [pasek, gotowe];
+    }
+    // „Zatwierdź dni bez uwag”: dni z widocznej listy, przy których i tak stoi zwykłe „Zatwierdź” — bez uwag, z odbiciami, nie „w pracy”,
+    // nie własny dzień i nie kadra u Szefa Sprzedaży. Dni z uwagami zostają do świadomego kliknięcia.
+    const hurtem = () => wiersze(S.dni, S.filtr, S.szukaj).filter(w => status(w) === 'do_zatwierdzenia' && (w.odbicia || []).length
+      && !(S.ja && String(w.pracownik) === String(S.ja)) && !(w.kadra && !S.jaMenedzer));
+    async function zatwierdzHurtem() {
+      const lista = hurtem();
+      if (lista.length < 2) return;
+      if (!(await potwierdz('Zatwierdzić dni bez uwag?', 'Zatwierdzisz ' + lista.length + ' dni z tej listy — te, przy których nie ma uwag. Każde zatwierdzenie możesz potem wycofać.',
+                            { tak: 'Zatwierdź', nie: 'Nie' }))) return;
+      let ok = 0, zly = null, powod = '';
+      for (const w of lista) {
+        try { await api.post('zatwierdz', { pracownik: w.pracownik, dzien: w.dzien, swiadomie: false }); ok++; }
+        catch (e) { zly = w; powod = komunikatBledu(e); break; }           // po pierwszym błędzie nie wysyłamy następnych dni
+      }
+      const wynik = wynikHurtu(lista.length, ok, zly, powod);
+      komunikat(wynik.tekst, wynik.rodzaj);
+      await wczytaj();
+    }
+
+    function rysujDni() {
+      const l = liczby(S.dni || []);
+      const lista = el('div', 'rcp-lista');
+      const pasekHurtu = el('div', 'rcp-hurtem');
+      const odswiezListe = () => {
+        lista.textContent = ''; pasekHurtu.textContent = '';
+        const w = wiersze(S.dni, S.filtr, S.szukaj);
+        const ile = hurtem().length;
+        if (ile > 1) pasekHurtu.append(przycisk('Zatwierdź dni bez uwag · ' + ile, 'glowny maly', 'zatwierdz-hurtem'),
+                                       el('span', 'slaby', 'Tylko dni z tej listy, przy których nie ma uwag. Dni z uwagami zatwierdzasz osobno.'));
+        if (!w.length) lista.appendChild(el('div', 'karta', l.wszystkie ? 'Nic w tym filtrze.' : 'Brak odbić w tym okresie.'));
+        for (const x of w) lista.appendChild(wierszDnia(x));
+      };
+      const [pasek, gotowe] = pasekOkresu(odswiezListe);
       const filtry = el('div', 'chipy', '', { role: 'group', 'aria-label': 'Filtr dni' });
       for (const [k, n] of FILTRY) {
         const b = el('button', 'chip' + (S.filtr === k ? ' wybrany' : ''), n + ' · ' + l[k], { type: 'button', 'data-filtr': k, 'aria-pressed': String(S.filtr === k) });
         filtry.appendChild(b);
       }
-      const lista = el('div', 'rcp-lista');
-      const odswiezListe = () => {
-        lista.textContent = '';
-        const w = wiersze(S.dni, S.filtr, S.szukaj);
-        if (!w.length) lista.appendChild(el('div', 'karta', l.wszystkie ? 'Nic w tym filtrze.' : 'Brak odbić w tym okresie.'));
-        for (const x of w) lista.appendChild(wierszDnia(x));
-      };
-      szukaj.addEventListener('input', () => { S.szukaj = szukaj.value; odswiezListe(); });
       odswiezListe();
-      tresc.append(pasek, filtry, lista);
+      tresc.append(pasek, gotowe, filtry, pasekHurtu, lista);
+    }
+
+    // ------------------------------------------------------------ widok „Zestawienie” (12.12) — suma godzin każdej osoby w okresie
+    function rysujZestawienie() {
+      const pole_ = el('div');
+      const komorka = (etykieta, wartosc, klasa) => el('td', (wartosc ? '' : 'zero ') + (klasa || ''), wartosc || '—', { 'data-et': etykieta });
+      const wierszOsoby = (o, razem) => {
+        const tr = el('tr', razem ? 'rcp-razem' : '');
+        const th = el('th', '', '', { scope: 'row' });
+        if (razem) th.textContent = 'Razem · osób: ' + o.osob;
+        else th.appendChild(el('button', 'rcp-osoba-link', o.nazwa, { type: 'button', 'data-osoba-dni': o.nazwa, title: 'Pokaż dni tej osoby' }));
+        tr.append(th, komorka('dni pracy', o.dni), komorka('nieobecności', o.nieobecnosci), komorka('czas pracy', hm(o.czasMin), 'rcp-czas'),
+                  komorka('spóźnienia', o.spoznien ? o.spoznien + ' × · ' + o.spoznienieMin + ' min' : '', 'rcp-zle'),
+                  komorka('ponad 8 h', o.ponadMin ? hm(o.ponadMin) : ''), komorka('niedziela / święto', o.wolneMin ? hm(o.wolneMin) : ''),
+                  komorka('nocne', o.nocneMin ? hm(o.nocneMin) : ''), komorka('zatwierdzone', o.zatwierdzone),
+                  komorka('do zatwierdzenia', o.doZatwierdzenia ? o.doZatwierdzenia + (o.zUwagami ? ' (z uwagami ' + o.zUwagami + ')' : '') : '', o.zUwagami ? 'rcp-zle' : ''),
+                  komorka('brak odbić', o.brakOdbic, 'rcp-zle'));
+        return tr;
+      };
+      const odswiez = () => {
+        pole_.textContent = '';
+        const z = podsumowanie(S.dni, S.szukaj);
+        if (!z.osoby.length) { pole_.appendChild(el('div', 'karta', (S.dni || []).length ? 'Nikt nie pasuje do wyszukiwania.' : 'Brak odbić w tym okresie.')); return; }
+        const pud = tabela(['Osoba', 'Dni pracy', 'Nieobecności', 'Czas pracy', 'Spóźnienia', 'Ponad 8 h', 'Niedziela / święto', 'Nocne', 'Zatwierdzone', 'Do zatwierdzenia', 'Brak odbić'], []);
+        pud.classList.add('rcp-zestawienie');
+        const cialo = pud.querySelector('tbody');
+        for (const o of z.osoby) cialo.appendChild(wierszOsoby(o, false));
+        cialo.appendChild(wierszOsoby(z.razem, true));
+        pole_.appendChild(pud);
+      };
+      const [pasek, gotowe] = pasekOkresu(odswiez);
+      // „Pobierz” (Excel, PDF) — wspólne menu gk-pliki.js; treść menu jest stała (bez tekstu z serwera).
+      if (typeof GKPliki !== 'undefined') {
+        const pobierz_ = el('div', 'rcp-pobierz');
+        pobierz_.innerHTML = GKPliki.menu({ grupy: [{ co: 'rcp-zestawienie', formaty: ['xlsx', 'pdf'] }] });
+        GKPliki.podepnij(pobierz_, async w => {
+          try {
+            const r = await GKPliki.zapisz(w.format, dokumentZestawienia(podsumowanie(S.dni, S.szukaj), S.od, S.do, S.szukaj), 'rcp-zestawienie-' + S.od + '-' + S.do);
+            if (!r.druk) komunikat('Pobrano: ' + r.nazwa, 'ok');
+          } catch (e) { komunikat((e && e.message) || 'Nie udało się zapisać pliku.', 'blad'); }
+        });
+        pasek.appendChild(pobierz_);
+      }
+      odswiez();
+      tresc.append(pasek, gotowe,
+        el('p', 'slaby', 'Suma godzin każdej osoby w wybranym okresie. Do pliku dla płac trafiają tylko dni zatwierdzone — kolumna „Do zatwierdzenia” mówi, co jeszcze czeka.'),
+        pole_);
     }
 
     // ------------------------------------------------------------ „Tryb czytnika” (właściciel 2026-12-10)
@@ -500,7 +674,7 @@ EKRANY.rcp = {
         tresc.appendChild(k);
         return;
       }
-      if (S.czesc === 'dzis') rysujDzis(); else if (S.czesc === 'dni') rysujDni(); else if (S.czesc === 'grafik') rysujGrafik(); else if (S.czesc === 'karty') rysujKarty(); else rysujPlik();
+      if (S.czesc === 'dzis') rysujDzis(); else if (S.czesc === 'dni') rysujDni(); else if (S.czesc === 'zestawienie') rysujZestawienie(); else if (S.czesc === 'grafik') rysujGrafik(); else if (S.czesc === 'karty') rysujKarty(); else rysujPlik();
     }
 
     // ------------------------------------------------------------ zdarzenia
@@ -514,12 +688,17 @@ EKRANY.rcp = {
     tresc.addEventListener('click', async ev => {
       const f = ev.target.closest('[data-filtr]');
       if (f) { S.filtr = f.dataset.filtr; rysujTresc(); return; }
+      const okres = ev.target.closest('[data-rcp-okres]');
+      if (okres) { const o = okresy(dzisiaj()).find(x => x.kod === okres.dataset.rcpOkres); if (o) { S.od = o.od; S.do = o.do; await wczytaj(); } return; }
+      const osoba = ev.target.closest('[data-osoba-dni]');
+      if (osoba) { S.czesc = 'dni'; S.szukaj = osoba.dataset.osobaDni; S.filtr = 'wszystkie'; rysujTresc(); return; }
       const b = ev.target.closest('[data-akcja]');
       if (!b) return;
       const wiersz = b.closest('[data-pracownik]');
       const pracownik = wiersz && wiersz.dataset.pracownik, dzien = wiersz && wiersz.dataset.dzien;
       switch (b.dataset.akcja) {
         case 'ponow': case 'odswiez': await wczytaj(); break;
+        case 'zatwierdz-hurtem': await zatwierdzHurtem(); break;
         case 'tryb-czytnika': if (typeof Pamiec !== 'undefined') Pamiec.zapisz('rcp.trybCzytnika', trybCzytnika() ? '0' : '1'); b.blur(); rysujTresc(); break;
         case 'popraw': { const k = pracownik + '|' + dzien; if (S.otwarte.has(k)) S.otwarte.delete(k); else S.otwarte.add(k); rysujTresc(); break; }
         case 'zatwierdz': {

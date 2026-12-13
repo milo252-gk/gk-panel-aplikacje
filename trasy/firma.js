@@ -310,7 +310,7 @@ EKRANY.odrzucone = {
             <button class="maly" data-pokaz-podglad="${escHtml(o.nazwa)}">Pokaż podpis i zdjęcia</button></div>` : ''}
           <div class="przyciski" style="margin-top:8px">
             <button class="maly" data-pobierz="${escHtml(o.nazwa)}">Pobierz</button>
-            ${o.mozna_przyjac ? `<button class="maly glowny" data-przyjmij="${escHtml(o.nazwa)}">
+            ${o.mozna_przyjac ? `<button class="maly" data-przyjmij="${escHtml(o.nazwa)}">
               Przyjmij</button>` : ''}
           </div>
         </div>`).join('')}`;

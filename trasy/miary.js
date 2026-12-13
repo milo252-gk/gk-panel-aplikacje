@@ -145,7 +145,7 @@ const MiaryTras = (() => {
 
   /* „i” do kafelków Pulpitu: zwykły <button class="miara-i gk-i"> jako ostatnie dziecko kafelka — blok GK-KAFELKI stawia go
      w prawym górnym rogu (właściciel 2026-12-07: jedno „i” w całej rodzinie). Klikalny kafelek z „i” jest <div> z przyciskiem
-     .gk-kafelek-cel (rysujKafelkiPulpitu w biuro.js), więc „i” nigdy nie trafia do środka innego przycisku; kafelek, który sam jest
+     .gk-kafelek-cel, więc „i” nigdy nie trafia do środka innego przycisku; kafelek, który sam jest
      przyciskiem albo odnośnikiem, „i” nie dostaje. Wołane po zbudowaniu rzędu; kafelki = ta sama lista, z której rysowano rząd. */
   function dolaczDoKafli(el, kafelki) {
     if (!el || !Array.isArray(kafelki)) return;

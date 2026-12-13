@@ -50,7 +50,7 @@ EKRANY.szablony = {
             <div class="przyciski">
               <button class="maly" data-usun="${s.id}">${ikonka('kosz')}Usuń</button>
               <button class="maly" data-edytuj="${s.id}">${ikonka('edytuj')}Zmień</button>
-              <button class="maly glowny" data-uzyj="${s.id}">Zrób z tego trasę</button>
+              <button class="maly" data-uzyj="${s.id}">Zrób z tego trasę</button>
             </div>
           </div>
           <div class="male">${s.punkty.map((p, i) =>

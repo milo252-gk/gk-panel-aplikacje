@@ -200,6 +200,35 @@ function wymogiPunktu(p) {
     .filter(w => w && !WYMOGI_WYCOFANE.includes(w) && (w !== 'dokument' || !!p.nasze)) : [];
 }
 
+/* T-05 (wybór właściciela 12.12.2026): kierowca w trasie widzi od razu NASTĘPNY PUNKT z dużymi przyciskami — nie szuka go
+   na liście i nie otwiera okna, żeby ruszyć nawigację, zadzwonić albo zamknąć dostawę. Dane z tej samej kopii trasy co lista
+   (działa bez zasięgu); „Nawiguj” i „Zadzwoń” to te same odnośniki co w oknie punktu, „Dostarczone” otwiera to samo okno
+   dowodów. Karta jest tylko w trasie rozpoczętej — przed wyjazdem pierwszą czynnością jest „Rozpocznij…”. Lista punktów
+   niżej zostaje bez zmian („Nie udało się”, uwagi i reszta są w oknie punktu, jak dotąd). */
+function kartaNastepnegoPunktu(trasa) {
+  if (!trasa || trasa.status !== 'w_toku') return '';
+  const p = nastepnyPrzystanek(trasa);
+  if (!p) return '';
+  const lista = trasa.przystanki || [];
+  const dopiski = [];
+  if (p.okno_od || p.okno_do) dopiski.push(ikonka('zegar') + escHtml(p.okno_od || '…') + '–' + escHtml(p.okno_do || '…'));
+  if (p.towar) dopiski.push(ikonka('paczka') + escHtml(p.towar));
+  if (p.dokument && !p.nasze) dopiski.push(ikonka('raporty') + escHtml(p.dokument));
+  if (p.uwagi) dopiski.push(ikonka('notatka') + escHtml(p.uwagi));
+  const tel = String(p.telefon || '').replace(/\s/g, '');
+  return `<div class="karta scisla nastepny-punkt" id="nastepny-punkt" data-punkt="${escHtml(p.id)}">
+        <div class="np-naglowek">Następny punkt · ${lista.indexOf(p) + 1} z ${lista.length}</div>
+        <button type="button" class="np-nazwa" id="np-szczegoly" title="Szczegóły punktu">${p.nasze ? ikonka('fabryka') : ''}${escHtml(p.klient_nazwa)}</button>
+        <div class="np-adres">${adresHtml(p) || '<i>brak adresu</i>'}</div>
+        ${dopiski.length ? `<div class="dopiski np-dopiski">${dopiski.map(d => `<span class="dopis">${d}</span>`).join('')}</div>` : ''}
+        <div class="np-przyciski${tel ? '' : ' np-bez-telefonu'}">
+          <a class="np-odnosnik" id="np-nawiguj" href="${linkNawigacji(p)}" target="_blank" rel="noopener">${ikonka('mapa')}Nawiguj</a>
+          ${tel ? `<a class="np-odnosnik" id="np-zadzwon" href="tel:${escHtml(tel)}">${ikonka('telefon-sluchawka')}Zadzwoń</a>` : ''}
+          <button type="button" class="zielony" id="np-dostarczone">${ikonka('haczyk')}${p.nasze ? 'Załatwione' : 'Dostarczone'}</button>
+        </div>
+      </div>`;
+}
+
 function kartaPrzystanku(p, numer, klikalny, nastepny) {
   const okno = (p.okno_od || p.okno_do)
     ? `<span class="plakietka p-planowana">${ikonka('zegar')}${escHtml(p.okno_od || '…')}–${escHtml(p.okno_do || '…')}</span>` : '';
@@ -326,6 +355,7 @@ EKRANY.moja = {
         <b>${stan.odrzucone} ${odmiana(stan.odrzucone, 'zapis nie przeszedł',
           'zapisy nie przeszły', 'zapisów nie przeszło')}.</b>
         Nic nie zostało skasowane — pokaż to biuru. Dotknij, żeby zobaczyć.</div>` : ''}
+      ${kartaNastepnegoPunktu(mojaTrasa)}
       <div class="karta scisla">
         <div class="karta-gora">
           <div>
@@ -390,10 +420,16 @@ EKRANY.moja = {
     // mu ten punkt sami. Wzorzec ten sam co w biurze (zapamiętana pozycja).
     // (Ten kawałek stał wcześniej w gałęzi „brak trasy”, przed deklaracją
     // `nastepny` — dzień bez zlecenia kończył się wtedy błędem ekranu.)
+    // T-05 (12.12): w trasie następny punkt stoi na górze ekranu jako karta z przyciskami — wtedy zostajemy na górze.
+    const kartaNP = pole.querySelector('#nastepny-punkt');
+    if (kartaNP && nastepny) {
+      pole.querySelector('#np-dostarczone').onclick = () => zacznijDostarczone(nastepny);
+      pole.querySelector('#np-szczegoly').onclick = () => oknoPrzystanku(nastepny.id);
+    }
     const kartaNastepnego = nastepny && pole.querySelector('.przystanek.nastepny');
     if (kartaNastepnego && stan.pokazNastepny) {
       stan.pokazNastepny = false;
-      setTimeout(() => kartaNastepnego.scrollIntoView({ block: 'center' }), 0);
+      if (!kartaNP) setTimeout(() => kartaNastepnego.scrollIntoView({ block: 'center' }), 0);
     }
 
     const btnStart = pole.querySelector('#btn-start');
@@ -536,6 +572,29 @@ EKRANY.mojeauto = {
 
 /* ------------------------------------------------- okno jednego przystanku */
 
+/* „Dostarczone” / „Załatwione” — jedno wejście dla okna punktu i dla karty „Następny punkt” (T-05, 12.12.2026):
+   te same kontrole przed oknem dowodów i to samo okno (zapis idzie tą samą kolejką co dotąd). */
+function zacznijDostarczone(p) {
+  // Trasa jeszcze nie ruszyła, a załadunek ma braki (numer zamówienia albo „Zabrane”): najpierw Załadunek.
+  // Dostawy do klienta przed wyjazdem program i tak nie przyjmie (kontrola numerów — bez zmian).
+  if (!p.nasze && mojaTrasa && mojaTrasa.status === 'planowana' && typeof brakiDoWyjazdu === 'function') {
+    const braki = brakiDoWyjazdu(mojaTrasa);
+    if (braki.numer || braki.zabrane || braki.plyty) {
+      komunikat(tekstBrakowDoWyjazdu(braki), 'uwaga');
+      pokazEkran('zaladunek', { data: mojaTrasa.data });
+      return;
+    }
+  }
+  // „Załaduję później” (10.12): odłożona pozycja nie jest załadowana — dostawę zamyka się po wpisaniu numeru
+  // (program i tak by jej nie przyjął). „Nie udało się” zostaje dostępne.
+  if (!p.nasze && typeof odlozonaNaPozniej === 'function' && odlozonaNaPozniej(p)) {
+    komunikat('Najpierw załaduj tę dostawę — wpisz numer zamówienia na ekranie Załadunek.', 'uwaga');
+    pokazEkran('zaladunek', { data: mojaTrasa.data });
+    return;
+  }
+  oknoDostarczone(p);
+}
+
 function oknoPrzystanku(id) {
   const p = mojaTrasa.przystanki.find(x => x.id === id);
   if (!p) return;
@@ -600,27 +659,7 @@ function oknoPrzystanku(id) {
     przyciski: zamkniety ? [{ napis: 'Zamknij', klik: z => z() }] : [
       { napis: 'Nie udało się', ikona: 'zamknij', klasa: 'czerwony', klik: z => { z(); oknoNieudanej(p); } },
       { napis: p.nasze ? 'Załatwione' : 'Dostarczone', ikona: 'haczyk', klasa: 'zielony',
-        klik: z => {
-          z();
-          // Trasa jeszcze nie ruszyła, a załadunek ma braki (numer zamówienia albo „Zabrane”): najpierw Załadunek.
-          // Dostawy do klienta przed wyjazdem program i tak nie przyjmie (kontrola numerów — bez zmian).
-          if (!p.nasze && mojaTrasa && mojaTrasa.status === 'planowana' && typeof brakiDoWyjazdu === 'function') {
-            const braki = brakiDoWyjazdu(mojaTrasa);
-            if (braki.numer || braki.zabrane || braki.plyty) {
-              komunikat(tekstBrakowDoWyjazdu(braki), 'uwaga');
-              pokazEkran('zaladunek', { data: mojaTrasa.data });
-              return;
-            }
-          }
-          // „Załaduję później” (10.12): odłożona pozycja nie jest załadowana — dostawę zamyka się po wpisaniu numeru
-          // (program i tak by jej nie przyjął). „Nie udało się” zostaje dostępne.
-          if (!p.nasze && typeof odlozonaNaPozniej === 'function' && odlozonaNaPozniej(p)) {
-            komunikat('Najpierw załaduj tę dostawę — wpisz numer zamówienia na ekranie Załadunek.', 'uwaga');
-            pokazEkran('zaladunek', { data: mojaTrasa.data });
-            return;
-          }
-          oknoDostarczone(p);
-        } },
+        klik: z => { z(); zacznijDostarczone(p); } },
     ],
     poOtwarciu: pole => {
       if (doZabrania) wstawZdjeciaDoZabrania(pole, p);
