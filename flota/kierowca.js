@@ -339,9 +339,7 @@ async function podsumowanieOddanego(pole, p, auta, pr, okres) {
     </div>
     <p style="text-align:center;margin:14px 0 0">
       <button class="tekstowy" id="pg-historia">Moje wcześniejsze przeglądy</button></p>`;
-  pole.querySelectorAll('[data-podglad]').forEach(b => {
-    b.onclick = () => Zdjecia.podglad(b.dataset.podglad, b.dataset.opis);
-  });
+  Zdjecia.podepnijPodglady(pole);     // 14.12: powiększenie nad oknem, strzałki po zdjęciach przeglądu
   if (auta.length > 1) {
     pole.querySelector('#pg-pojazd').onchange = e => pokazEkran('przeglad', { pojazd: Number(e.target.value) });
   }

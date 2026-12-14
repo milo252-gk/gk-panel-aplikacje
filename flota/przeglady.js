@@ -323,9 +323,7 @@ EKRANY.protokol = {
       </div>`;
 
     pole.querySelector('#pr-wroc').onclick = () => pokazEkran('przeglady');
-    pole.querySelectorAll('[data-podglad]').forEach(b => {
-      b.onclick = () => Zdjecia.podglad(b.dataset.podglad, b.dataset.opis);
-    });
+    Zdjecia.podepnijPodglady(pole);     // 14.12: powiększenie nad oknem, strzałki po zdjęciach grupy
     const zatw = pole.querySelector('#pr-zatwierdz');
     if (zatw) zatw.onclick = () => zatwierdzProtokol(g);
     const odrzuc = pole.querySelector('#pr-odrzuc');
@@ -604,9 +602,7 @@ EKRANY.usterki = {
     pole.querySelectorAll('[data-zamknij]').forEach(b => {
       b.onclick = () => oknoUsterki(lista.find(u => u.id === Number(b.dataset.zamknij)), token);
     });
-    pole.querySelectorAll('[data-podglad]').forEach(b => {
-      b.onclick = () => Zdjecia.podglad(b.dataset.podglad, b.dataset.opis);
-    });
+    Zdjecia.podepnijPodglady(pole);     // 14.12: powiększenie nad oknem, strzałki po zdjęciach grupy
     const formularz = pole.querySelector('#us-formularz');
     // Formularz zgłoszenia mieszka w kierowca.js — jest częścią telefonu,
     // a nie ekranu biura, i musi umieć zapisać usterkę bez zasięgu.
@@ -632,7 +628,8 @@ function oknoUsterki(u, token) {
         <p class="opis-usterki">${escHtml(u.opis)}</p>
         ${zdjecia.length ? `<div class="zdjecia-usterki">${zdjecia.map((plik, i) => `
           <a href="${escHtml(adresZdjecia(plik, token))}" target="_blank" rel="noopener"
-             title="Otwórz zdjęcie w pełnym rozmiarze"><img loading="lazy"
+             data-podglad="${escHtml(adresZdjecia(plik, token))}" data-opis="${escHtml('Usterka: ' + u.opis.slice(0, 60))}"
+             title="Powiększ zdjęcie"><img loading="lazy"
              src="${escHtml(adresZdjecia(plik, token))}" alt="Zdjęcie usterki ${i + 1}"></a>`).join('')}
           </div>` : '<p class="slaby male">Kierowca nie dołączył zdjęcia.</p>'}
       </div>
@@ -648,6 +645,8 @@ function oknoUsterki(u, token) {
       <label class="pole">Koszt naprawy (zł)
         <input id="us-koszt" type="number" step="0.01" inputmode="decimal"
                value="${u.koszt != null ? u.koszt : ''}"></label>`,
+    // 14.12: zdjęcie usterki powiększa się NAD tym oknem (dawniej nowa karta przeglądarki), strzałki po zdjęciach usterki.
+    poOtwarciu: p => Zdjecia.podepnijPodglady(p),
     przyciski: [
       { napis: 'Anuluj', klik: z => z() },
       { napis: 'Zapisz', klasa: 'glowny', klik: async (zamknij) => {

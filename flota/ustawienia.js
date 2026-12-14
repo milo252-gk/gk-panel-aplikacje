@@ -98,6 +98,7 @@ EKRANY.ustawienia = {
       dostep: () => kartaDostepu(u, sekcjaTunelu(u), sekcjaGithub(u)),
 
       kopie: () => `${sekcjaKopii(u)}
+      ${kartaOdrzuconychZapisow()}
 
       <div class="karta" id="u-retencja">
         <h3>Trzymanie danych</h3>
@@ -186,7 +187,7 @@ EKRANY.ustawienia = {
       </div>`;
 
     if (czesc === 'dostep') podepnijTunel(pole);
-    if (czesc === 'kopie') podepnijKopie(pole);
+    if (czesc === 'kopie') { podepnijKopie(pole); wczytajOdrzuconeZapisy(pole); }
     if (czesc === 'polaczenia') { podepnijKontaGk(pole); podepnijTrasex(pole); }
     if (czesc === 'poczta') pole.querySelector('#u-test').onclick = () => oknoProbnejWiadomosci();
     pole.querySelector('#u-zapisz').onclick = () => zapiszUstawienia(pole);
@@ -851,6 +852,49 @@ function sekcjaKopii(u) {
         <p>Brak udanej kopii przez ponad dobę albo niedostępny folder włącza alarm: wstęgę na pulpicie i powiadomienie
         administratora (najwyżej raz na 6 godzin). Jak przywrócić dane z kopii — Instrukcja, punkt 12.</p>`)}
     </div>`;
+}
+
+/* Odrzucone zapisy (właściciel 2026-12-14: „Nie chcę widzieć odrzuconych zapisów z telefonów nigdzie i nie informować
+   o tym. Do sprawdzenia niech zostanie”). Cicha karta w Kopie i dane — tylko administrator (jak cała część). Sam odczyt
+   półki pliki/odrzucone (GET /api/odrzucone-zapisy): data, kto, rodzaj zapisu, powód. Bez liczby, plakietki i powiadomień,
+   bez kasowania i ponawiania — pliki na dysku zostają. */
+const RODZAJE_ODRZUCONYCH = { przeglad: 'Przegląd', zdjecia: 'Zdjęcia do przeglądu', usterka: 'Zgłoszenie usterki',
+                              przebieg: 'Odczyt licznika' };
+function kartaOdrzuconychZapisow() {
+  return `
+    <div class="karta" id="u-odrzucone-zapisy">
+      <div class="karta-gora"><h3>Odrzucone zapisy</h3>
+        <button type="button" class="maly" id="u-odrzucone-odswiez">Odśwież</button></div>
+      <p class="slaby male">Zapisy z telefonów, których program nie przyjął. Nikt nie dostaje o nich powiadomień —
+        kierowca widział tylko krótki komunikat, żeby zrobić zapis jeszcze raz. Treść ze zdjęciami leży w folderze
+        <code>pliki/odrzucone</code> obok programu.</p>
+      <div id="u-odrzucone-lista"><p class="slaby male">Wczytuję…</p></div>
+      <div id="u-odrzucone-biuro"></div>
+    </div>`;
+}
+function wierszeOdrzuconychZapisow(odp) {
+  return ((odp && odp.zapisy) || []).map(z => ({
+    kiedy: z.czas ? `${polskaData(z.czas)} ${samaGodzina(z.czas)}` : '',
+    osoba: z.osoba || '—',
+    rodzaj: RODZAJE_ODRZUCONYCH[z.typ] || z.typ || '—',
+    powod: String(z.powod || ''),
+  }));
+}
+async function wczytajOdrzuconeZapisy(pole) {
+  const lista = pole.querySelector('#u-odrzucone-lista');
+  const odswiez = pole.querySelector('#u-odrzucone-odswiez');
+  if (!lista) return;
+  if (odswiez) odswiez.onclick = () => wczytajOdrzuconeZapisy(pole);
+  // Zapisy biura z TEGO komputera, których program nie przyjął (konflikt, odmowa) — dawna wstęga, teraz tylko tutaj (F, 14.12).
+  rysujZapisyBiuraOdrzucone(pole.querySelector('#u-odrzucone-biuro'));
+  let wiersze;
+  try { wiersze = wierszeOdrzuconychZapisow(await API.get('/api/odrzucone-zapisy')); }
+  catch (e) { lista.innerHTML = `<p class="slaby male">${escHtml(e.message || 'Nie udało się wczytać listy.')}</p>`; return; }
+  lista.innerHTML = !wiersze.length ? '<p class="slaby male">Brak odrzuconych zapisów.</p>'
+    : wiersze.map(z => `<div class="karta scisla">
+        <div class="male"><b>${escHtml(z.osoba)}</b> <span class="slaby">${escHtml(z.kiedy)} · ${escHtml(z.rodzaj)}</span></div>
+        ${z.powod ? `<div class="male slaby">${escHtml(z.powod)}</div>` : ''}
+      </div>`).join('');
 }
 
 function podepnijKopie(pole) {

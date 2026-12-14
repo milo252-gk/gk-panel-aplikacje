@@ -157,8 +157,11 @@ const Zdjecia = (() => {
           aria-label="Usuń zdjęcie ${i + 1}">${ikonka('zamknij', 14)}</button>`}
       </div>`).join('');
 
-    pojemnik.querySelectorAll('[data-podejrzyj]').forEach(o => o.onclick =
-      () => podglad(lista[Number(o.dataset.podejrzyj)], opcje.nazwa || 'Zdjęcie'));
+    // 14.12.2026: powiększenie NAD oknem formularza (nie zastępuje go), strzałki po wszystkich zdjęciach tego pola.
+    pojemnik.querySelectorAll('[data-podejrzyj]').forEach(o => o.onclick = () => {
+      const nr = Number(o.dataset.podejrzyj);
+      podglad(lista[nr], opcje.nazwa || 'Zdjęcie', lista.map(adres => ({ adres, podpis: opcje.nazwa || 'Zdjęcie' })), nr, o);
+    });
 
     if (opcje.tylkoPodglad) return;
     pojemnik.querySelectorAll('[data-usun]').forEach(b => b.onclick = async () => {
@@ -174,14 +177,97 @@ const Zdjecia = (() => {
 
   /* Podgląd na cały ekran. Kierowca sprawdza w słońcu, czy licznik jest
      czytelny — na miniaturze 92 px nie da się tego zobaczyć, a drugi raz
-     na plac nikt nie wróci po to, żeby powtórzyć nieostre zdjęcie. */
-  function podglad(dataURL, tytul) {
-    if (!dataURL) return;
-    okno({
-      tytul: tytul || 'Zdjęcie',
-      szerokie: true,
-      tresc: `<div class="dowod"><img src="${dataURL}" alt="${escHtml(tytul || 'Zdjęcie')}"></div>`,
-      przyciski: [{ napis: 'Zamknij', klik: z => z() }],
+     na plac nikt nie wróci po to, żeby powtórzyć nieostre zdjęcie.
+
+     14.12.2026 (właściciel, jak Panel SP — oknoPowiekszenia w biuro.js): dawniej podgląd był zwykłym okno(), a okno jest
+     jedno — zdjęcie z okna usterki albo formularza ZASTĘPOWAŁO to okno (wpisany tekst i stan znikały). Teraz <dialog>
+     przez showModal() w warstwie górnej przeglądarki, ponad oknem i pytaniem; zamknięcie wraca do tego samego okna (fokus na
+     miniaturę). Galeria: strzałki (przyciski, klawisze strzałek, przesunięcie palcem) po zdjęciach tej samej grupy, licznik
+     „2 z 5”. Bez showModal (stara przeglądarka) — div z z-index ponad oknem.
+     galeria = [{ adres, podpis }] (bez niej: jedno zdjęcie), nr = które otworzyć, zrodlo = element, na który wraca fokus. */
+  function podglad(adres, tytul, galeria, nr, zrodlo) {
+    if (!adres) return null;
+    const stare = document.getElementById('podglad-zdjecia');
+    if (stare && stare._zamknij) stare._zamknij(); else if (stare) stare.remove();
+    const lista = galeria && galeria.length ? galeria : [{ adres, podpis: tytul }];
+    let biezacy = Number.isInteger(nr) ? nr : lista.findIndex(z => z.adres === adres);
+    biezacy = Math.min(Math.max(0, biezacy), lista.length - 1);
+    const wiele = lista.length > 1;
+    const zDialogiem = typeof document.createElement('dialog').showModal === 'function';
+    const tlo = document.createElement(zDialogiem ? 'dialog' : 'div');
+    tlo.id = 'podglad-zdjecia';
+    tlo.className = 'podglad-zdjecia';
+    if (!zDialogiem) { tlo.setAttribute('role', 'dialog'); tlo.setAttribute('aria-modal', 'true'); }
+    const strzalka = (krok, ikona, opis) => `<button type="button" class="maly podglad-strzalka" data-krok="${krok}"
+      aria-label="${opis}" title="${opis}">${ikonka(ikona, 20)}</button>`;
+    tlo.innerHTML = `<div class="podglad-pasek"><span class="podglad-podpis"></span>
+        ${wiele ? '<span class="podglad-licznik" aria-live="polite"></span>' : ''}
+        <button type="button" class="maly" id="podglad-zamknij">${ikonka('zamknij')}Zamknij</button></div>
+      <div class="podglad-ramka">${wiele ? strzalka(-1, 'szewron-lewo', 'Poprzednie zdjęcie') : ''}<img alt="">${
+        wiele ? strzalka(1, 'szewron-prawo', 'Następne zdjęcie') : ''}</div>`;
+    const obraz = tlo.querySelector('img');
+    const pokaz = () => {
+      const z = lista[biezacy];
+      obraz.src = z.adres;
+      obraz.alt = z.podpis || 'Zdjęcie';
+      tlo.querySelector('.podglad-podpis').textContent = z.podpis || '';
+      tlo.setAttribute('aria-label', z.podpis || 'Podgląd zdjęcia');
+      const licznik = tlo.querySelector('.podglad-licznik');
+      if (licznik) licznik.textContent = `${biezacy + 1} z ${lista.length}`;
+    };
+    const krok = k => { if (!wiele) return; biezacy = (biezacy + k + lista.length) % lista.length; pokaz(); };
+    const powrot = zrodlo || document.activeElement;
+    // Esc i strzałki łapiemy na window w fazie przechwytywania — PRZED obsługą okna (document), więc Esc zamyka tylko podgląd.
+    const naKlawisz = e => {
+      if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); zamknij(); }
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.stopPropagation(); e.preventDefault(); krok(e.key === 'ArrowLeft' ? -1 : 1); }
+    };
+    function zamknij() {
+      window.removeEventListener('keydown', naKlawisz, true);
+      if (zDialogiem && tlo.open) tlo.close();
+      tlo.remove();
+      if (powrot && document.contains(powrot) && powrot.focus) powrot.focus({ preventScroll: true });
+    }
+    tlo._zamknij = zamknij;
+    tlo.addEventListener('cancel', e => { e.preventDefault(); zamknij(); });
+    let przesuniete = false;
+    tlo.addEventListener('click', e => {
+      if (przesuniete) { przesuniete = false; return; }
+      const s = e.target.closest('.podglad-strzalka');
+      if (s) { krok(Number(s.dataset.krok)); return; }
+      if (e.target === tlo || e.target.closest('#podglad-zamknij') || e.target === obraz
+          || e.target.classList.contains('podglad-ramka')) zamknij();
+    });
+    // Telefon: przesunięcie palcem w bok = następne / poprzednie (pionowe przewijanie nie zmienia zdjęcia).
+    let dotyk = null;
+    tlo.addEventListener('pointerdown', e => { dotyk = e.pointerType === 'mouse' ? null : [e.clientX, e.clientY]; });
+    tlo.addEventListener('pointerup', e => {
+      if (!dotyk) return;
+      const dx = e.clientX - dotyk[0], dy = e.clientY - dotyk[1];
+      dotyk = null;
+      if (wiele && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { przesuniete = true; krok(dx < 0 ? 1 : -1); }
+    });
+    window.addEventListener('keydown', naKlawisz, true);
+    pokaz();
+    document.body.appendChild(tlo);
+    if (zDialogiem) tlo.showModal();
+    else tlo.style.setProperty('z-index', String(Number(NAJWYZSZY_ZINDEX) - 5), 'important');
+    const przycisk = tlo.querySelector('#podglad-zamknij');
+    if (przycisk) przycisk.focus();
+    return zamknij;
+  }
+
+  /* Wszystkie [data-podglad] w kontenerze (adres zdjęcia, data-opis = podpis): galerią są zdjęcia tej samej grupy (najbliższy
+     [data-galeria], .kadry albo .zdjecia-usterki), inaczej cały kontener. */
+  function podepnijPodglady(kontener) {
+    if (!kontener) return;
+    kontener.querySelectorAll('[data-podglad]').forEach(b => b.onclick = e => {
+      if (e && (e.ctrlKey || e.metaKey || e.shiftKey)) return;   // odnośnik z Ctrl = nowa karta, jak dotąd
+      if (e) e.preventDefault();
+      const grupa = b.closest('[data-galeria], .kadry, .zdjecia-usterki') || kontener;
+      const elementy = Array.from(grupa.querySelectorAll('[data-podglad]'));
+      podglad(b.dataset.podglad, b.dataset.opis, elementy.map(x => ({ adres: x.dataset.podglad, podpis: x.dataset.opis })),
+        elementy.indexOf(b), b);
     });
   }
 
@@ -407,7 +493,7 @@ const Zdjecia = (() => {
 
   return {
     UJECIA, UJECIA_OBOWIAZKOWE, UJECIA_PROTOKOLU, MAKS_ZDJEC, MAKS_W_KADRZE,
-    zmniejsz, odcisk, dodaj, miniatury, podglad,
+    zmniejsz, odcisk, dodaj, miniatury, podglad, podepnijPodglady,
     pustyKomplet, brakujace, kompletny, ile, pasekPostepu,
     doPaczki, doPaczkiUsterki, opisKadru, kafelki, podepnijKafelki,
     kluczSzkicu, zapiszSzkic, wczytajSzkic, skasujSzkic, pilnujSzkicu,

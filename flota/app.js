@@ -6,7 +6,7 @@
    API, sprobuj). Pliki ekranow nic wlasnego w tych sprawach nie robia.
    Instrukcja "jak dodac ekran" stoi na samym koncu pliku.                   */
 
-const WERSJA_SKRYPTU = 'flotex-26a76a337247';   // stempluje zbuduj.py
+const WERSJA_SKRYPTU = 'flotex-c8bcf8eb64de';   // stempluje zbuduj.py
 
 /* localStorage tylko przez te trzy funkcje.
 
@@ -1241,7 +1241,9 @@ async function wyslijZapisyBiura() {
   try {
     for (const op of await zapisyBiuraOsoby()) {
       if (op.blad) continue;                       // czeka na człowieka, nie blokuje
-      if (op.konflikt) break;                       // kolejka stoi do decyzji
+      // 14.12.2026 (właściciel, F): zapis z konfliktem już nie zatrzymuje kolejki i nie wisi na wstędze — autor dostał
+      // jednorazowy komunikat, a wpis leży (bez zmian) do wglądu w Ustawienia → Kopie i dane → Odrzucone zapisy.
+      if (op.konflikt) continue;
       if (!op.mimoTo) {
         let zmienione = false;
         for (const z of op.zrodla || []) {
@@ -1253,7 +1255,8 @@ async function wyslijZapisyBiura() {
         if (zmienione) {
           op.konflikt = new Date().toISOString();
           await Kolejka.zapamietaj(PAMIEC_ZAPISOW + op.uuid, op);
-          break;
+          zapisNieWszedl();
+          continue;
         }
       }
       try {
@@ -1263,6 +1266,7 @@ async function wyslijZapisyBiura() {
         if (bezPolaczeniaZProgramem(e) || !e.kod || e.kod >= 500 || e.kod === 401) return;
         op.blad = poLudzku(e);
         await Kolejka.zapamietaj(PAMIEC_ZAPISOW + op.uuid, op);
+        zapisNieWszedl();
         continue;
       }
       await Kolejka.zapomnij(PAMIEC_ZAPISOW + op.uuid);
@@ -1280,51 +1284,53 @@ async function wyslijZapisyBiura() {
   }
 }
 
-/* Wstęga zapisów biura: konflikt i odrzucone (z decyzją człowieka); liczba
-   czekających idzie do wstęgi „bez połączenia”. */
+/* 14.12.2026 (właściciel, F): „Nie chcę widzieć odrzuconych zapisów z telefonów nigdzie i nie informować o tym”. Autor
+   zapisu na swoim urządzeniu dostaje JEDEN krótki komunikat (bez wstęgi i licznika); wpis zostaje w pamięci urządzenia
+   bez zmian, do wglądu w Ustawienia → Kopie i dane → Odrzucone zapisy (administrator). Te same słowa co Hala.ZAPIS_NIE_WSZEDL
+   i Panel SP (zapisNieWszedl). */
+const ZAPIS_NIE_WSZEDL = 'Ten zapis nie wszedł — zrób go jeszcze raz';
+function zapisNieWszedl() { komunikat(ZAPIS_NIE_WSZEDL, 'blad'); }
+
+/* Zapisy biura: liczba czekających idzie do wstęgi „bez połączenia” i żółtego paska. Nieprzyjęte (konflikt, odmowa) nie
+   są już pokazywane na wierzchu (F, 14.12) — tylko w karcie „Odrzucone zapisy” (rysujZapisyBiuraOdrzucone). */
 async function pokazZapisyBiura() {
   const lista = await zapisyBiuraOsoby().catch(() => []);
   zapisyBiura.lista = lista;
-  zapisyBiura.ile = lista.filter(op => !op.blad).length;
+  zapisyBiura.ile = lista.filter(op => !op.blad && !op.konflikt).length;
   // Żółty pasek „czeka na wysłanie” (10.12.2026). typeof: ten blok (API i zapisy biura) działa też sam, bez reszty
   // aplikacji — w stronach testów pracy bez programu.
   if (typeof odswiezPasekCzeka === 'function') odswiezPasekCzeka();
   if (bezProgramu.od) pokazWstegeBezProgramu(false);
-  const tresc = document.getElementById('tresc');
-  let wstega = document.getElementById('wstega-zapisy-biura');
-  const sprawy = lista.filter(op => op.blad || op.konflikt);
-  if (!sprawy.length) {
-    if (wstega) wstega.remove();
-    return;
-  }
-  if (!wstega) {
-    if (!tresc || !tresc.parentNode) return;
-    wstega = document.createElement('div');
-    wstega.id = 'wstega-zapisy-biura';
-    tresc.parentNode.insertBefore(wstega, tresc);
-  }
-  wstega.className = 'wstega blad';
-  wstega.innerHTML = sprawy.map(op => op.konflikt
-    ? `<div>Nie wysłano „${escHtml(op.opis)}”: w programie ktoś to zmienił, gdy nie było połączenia.
+  const stara = document.getElementById('wstega-zapisy-biura');
+  if (stara) stara.remove();
+}
+
+/* Nieprzyjęte zapisy biura z TEGO komputera — cicha lista w karcie „Odrzucone zapisy” (bez licznika), z tymi samymi
+   decyzjami co dawna wstęga: „Wyślij mimo to” (konflikt) i „Porzuć” / „Usuń z listy”. Jak w Panelu SP. */
+async function rysujZapisyBiuraOdrzucone(pole, poZmianie) {
+  if (!pole) return;
+  const sprawy = (await zapisyBiuraOsoby().catch(() => [])).filter(op => op.blad || op.konflikt);
+  if (!sprawy.length) { pole.innerHTML = ''; return; }
+  const odswiez = async () => { await pokazZapisyBiura(); await rysujZapisyBiuraOdrzucone(pole, poZmianie); if (poZmianie) poZmianie(); };
+  pole.innerHTML = sprawy.map(op => op.konflikt
+    ? `<div class="karta scisla male">Nie wysłano „${escHtml(op.opis)}”: w programie ktoś to zmienił, gdy nie było połączenia.
         <button class="maly" data-mimo-to="${escHtml(op.uuid)}">Wyślij mimo to</button>
         <button class="maly" data-porzuc="${escHtml(op.uuid)}">Porzuć</button></div>`
-    : `<div>Program nie przyjął „${escHtml(op.opis)}”: ${escHtml(op.blad)}
+    : `<div class="karta scisla male">Program nie przyjął „${escHtml(op.opis)}”: ${escHtml(op.blad)}
         <button class="maly" data-porzuc="${escHtml(op.uuid)}">Usuń z listy</button></div>`).join('');
-  wstega.querySelectorAll('[data-mimo-to]').forEach(b => b.onclick = async () => {
+  pole.querySelectorAll('[data-mimo-to]').forEach(b => b.onclick = async () => {
     const op = await Kolejka.przypomnij(PAMIEC_ZAPISOW + b.dataset.mimoTo).catch(() => null);
     if (!op) return;
     op.konflikt = '';
     op.mimoTo = true;
     await Kolejka.zapamietaj(PAMIEC_ZAPISOW + op.uuid, op);
-    await pokazZapisyBiura();
     await wyslijZapisyBiura();
-    odswiezEkran();
+    await odswiez();
   });
-  wstega.querySelectorAll('[data-porzuc]').forEach(b => b.onclick = async () => {
+  pole.querySelectorAll('[data-porzuc]').forEach(b => b.onclick = async () => {
     await Kolejka.zapomnij(PAMIEC_ZAPISOW + b.dataset.porzuc);
-    await pokazZapisyBiura();          // wysyłka w tle mogła właśnie trwać — wstęga od razu
     await wyslijZapisyBiura();
-    odswiezEkran();
+    await odswiez();
   });
 }
 
@@ -1477,20 +1483,26 @@ async function synchronizuj(cicho = true) {
     // Zdjęcia z placu są nie do odtworzenia; komunikat znikający po pięciu
     // sekundach nie jest wystarczającym śladem.
     const wgUuid = Object.fromEntries(paczka.map(o => [o.uuid, o]));
+    let odlozone = 0;
     for (const o of wynik.odrzucone) {
       const op = wgUuid[o.uuid];
       if (!op) continue;
       if (o.trwaly) {
         await Kolejka.odrzuc(op, o.blad);
+        odlozone++;
       } else {
         await Kolejka.oznaczProbe(op);
         // Po kilku nieudanych próbach też odkładamy, żeby nie kręcić się
         // w kółko i nie dublować zdjęć przy każdym podejściu.
         if ((op.prob || 0) >= MAKS_PROB) {
           await Kolejka.odrzuc(op, `${o.blad} (nie udało się wysłać ${MAKS_PROB} razy)`);
+          odlozone++;
         }
       }
     }
+    // 14.12 (właściciel): autor widzi raz krótki komunikat — bez licznika, wstęgi i listy (te same słowa co aplikacje hali).
+    // Kolejka wysyła zapisy zalogowanej osoby, więc ten dymek widzi tylko autor na swoim urządzeniu.
+    if (odlozone) zapisNieWszedl();
     if (wynik.przyjete.length && !cicho) {
       const n = wynik.przyjete.length;
       komunikat(`Wysłano ${n} ${odmiana(n, 'zapis', 'zapisy', 'zapisów')}`, 'ok');
@@ -1540,7 +1552,8 @@ async function odswiezStanSieci() {
   }
   const kropka = document.getElementById('stan-sieci');
   if (!kropka) return;
-  kropka.className = 'stan-sieci' + ((stan.odrzucone || stan.bezPamieci) ? ' odrzucone'
+  // 14.12 (właściciel): odrzucone zapisy nie zmieniają kropki ani paska — tylko jednorazowy komunikat autorowi.
+  kropka.className = 'stan-sieci' + (stan.bezPamieci ? ' odrzucone'
     : (!stan.online ? ' offline' : (stan.wKolejce ? ' czeka' : '')));
   kropka.title = tytulKropkiSieci({ online: stan.online, wKolejce: stan.wKolejce, odrzucone: stan.odrzucone,
     bezPamieci: stan.bezPamieci, komputer: naKomputerze(), zdjecia: stan.zdjecWKolejce });
@@ -2713,10 +2726,8 @@ function tytulKropkiSieci({ online, wKolejce, odrzucone, bezPamieci, komputer, z
   const n = wKolejce || 0;
   const wTym = zdjecia ? ` (w tym ${zdjecia} ${odmiana(zdjecia, 'zdjęcie', 'zdjęcia', 'zdjęć')})` : '';
   if (bezPamieci) return `Pamięć ${slowoUrzadzenia('dopelniacz', komputer)} nie odpowiada — dotknij kropki`;
-  if (odrzucone) {
-    return `${odrzucone} ${odmiana(odrzucone, 'zapis nie przeszedł', 'zapisy nie przeszły',
-      'zapisów nie przeszło')} — dotknij kropki`;
-  }
+  // 14.12 (właściciel: „Nie chcę widzieć odrzuconych zapisów z telefonów nigdzie”): parametr `odrzucone` zostaje w podpisie
+  // (wywołania bez zmian), ale nic już nie zmienia.
   if (!online) {
     return n ? `Brak sieci — ${n} ${odmiana(n, 'zapis czeka', 'zapisy czekają', 'zapisów czeka')} na wysłanie${wTym}`
       : `Brak sieci — zapisy zostają w ${slowoUrzadzenia('', komputer)}`;
@@ -2745,7 +2756,7 @@ function tekstPaskaPolaczenia({ online, wKolejce, odrzucone, komputer, serwer, b
     klasa = 'kolejka';
     czesci.push(`Wysyłanie: ${n}${wTym}`);
   }
-  if (odrzucone) { klasa = 'odrzucone'; czesci.push(`Nie wysłane: ${odrzucone} — dotknij`); }
+  // 14.12 (właściciel): bez „Nie wysłane: N” — odrzucone zapisy nie świecą na pasku (parametr zostaje, nic nie zmienia).
   return { klasa, tekst: czesci.join(' · ') };
 }
 function odswiezPasekPolaczenia() {
@@ -2760,7 +2771,7 @@ function odswiezPasekPolaczenia() {
   if (p.klasa === 'offline' && p.tekst) el.innerHTML = ikonka('ostrzezenie', 20) + escHtml(p.tekst);
   else el.textContent = p.tekst;
   // 10.12.2026: zwykłą kolejkę („Wysyłanie: N”) pokazuje żółty pasek „czeka na wysłanie” z „Wyślij” — dwa paski o tym samym
-  // byłyby szumem. Brak sieci, brak serwera i odrzucone zostają na tym pasku jak dotąd.
+  // byłyby szumem. Brak sieci i brak serwera zostają na tym pasku jak dotąd (odrzuconych od 14.12 nie pokazujemy).
   const zoltyPasek = !!document.getElementById('pasek-czeka') && !!stan.uz;
   el.hidden = !p.tekst || (p.klasa === 'kolejka' && zoltyPasek);
   odswiezBanerDzwieku();
@@ -2949,7 +2960,6 @@ function oknoDanychUrzadzenia() {
         </div>` : ''}
       <p class="konto-drobne">Czeka na wysłanie: <span id="ile-w-kolejce">…</span></p>
       <p class="konto-drobne ${stan.obceWKolejce ? '' : 'ukryty'}" id="obce-w-kolejce"></p>
-      <div id="odrzucone-zapisy"></div>
       <p class="konto-drobne">${escHtml(trybOffline().wyjasnienie)}</p>
       <div class="ukryty"><button type="button" id="btn-wyslij-teraz">Wyślij teraz</button></div>
       ${stopkaWersji()}
@@ -2979,7 +2989,8 @@ function oknoDanychUrzadzenia() {
            która pracowała na tym urządzeniu. Wyślą się, gdy ta osoba się tu zaloguje —
            nie kasuj danych aplikacji, bo przepadną.`;
       }
-      rysujOdrzucone(pole.querySelector('#odrzucone-zapisy'));
+      // 14.12 (właściciel): listy odrzuconych zapisów w urządzeniu już nie pokazujemy (rysujOdrzucone zostaje nieużywane);
+      // zapisy leżą dalej w IndexedDB (magazyn „odrzucone”) i na półce biura pliki/odrzucone — nic nie jest kasowane.
       pole.querySelector('#btn-wyslij-teraz').onclick = async () => {
         await synchronizuj(false);
         pokazKolejkeWKoncie(pole);
