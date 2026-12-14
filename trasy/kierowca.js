@@ -50,6 +50,21 @@ async function wczytajMojaTrase(data, zPamieci) {
    dnia bez zasięgu (garaż, trasa w polu) kończyło się „Nie udało się wczytać” — trasy dnia w telefonie jeszcze nie było.
    Tylko kierowca i tylko z sesją (nie w trybie bez połączenia). Trasa usunięta przez biuro znika też z telefonu. */
 let jutroPobrano = 0;
+/* Drogi płatne u kierowcy (14.12.2026): domyślnie trasa jedzie drogami darmowymi; odcinek płatny (wybrany ręcznie przez biuro
+   albo gdy drogi bez opłat nie ma) — wyraźna wstęga z kilometrami. platne_km = ostatnie sprawdzenie biura (null = nie sprawdzano).
+   Starszy serwer nie ma drogi_platne — nic nie pokazujemy. */
+function napisDrogKierowcy(t) {
+  if (!t || t.drogi_platne == null) return '';
+  const km = Number(t.platne_km);
+  if (t.platne_km != null && km > 0) {
+    return `<div class="wstega uwaga" style="margin:4px 0 10px">${ikonka('ostrzezenie')}Uwaga: trasa z odcinkiem płatnym (${
+      String(Math.round(km * 10) / 10).replace('.', ',')} km)</div>`;
+  }
+  if (Number(t.drogi_platne) === 1 && t.platne_km == null) return '<div class="male slaby">Trasa może prowadzić drogami płatnymi.</div>';
+  return `<div class="male slaby">Trasa drogami darmowymi${Number(t.drogi_platne) === 1 ? ''
+    : ' — w Google Maps: Opcje trasy → Unikaj płatnych dróg'}.</div>`;
+}
+
 function dataJutra(teraz) {
   const d = new Date(teraz === undefined ? Date.now() : teraz);
   d.setDate(d.getDate() + 1);
@@ -92,7 +107,7 @@ async function nalozKolejke(trasa) {
       czas_serwera: (o.czas || '').replace('T', ' '), czeka_na_wyslanie: true,
     })));
   }
-  const czekajace = wszystkie.filter(o => o.typ === 'dostawa' || o.typ === 'zaladunek' || o.typ === 'zaladunek_pozniej');
+  const czekajace = wszystkie.filter(o => o.typ === 'dostawa' || o.typ === 'zaladunek' || o.typ === 'zaladunek_pozniej' || o.typ === 'wz');
   if (!czekajace.length) return trasa;
   const wgId = Object.fromEntries(trasa.przystanki.map(p => [p.id, p]));
   for (const o of czekajace) {
@@ -100,6 +115,10 @@ async function nalozKolejke(trasa) {
     if (!p) continue;
     // „Załaduję później” (10.12) zrobione bez zasięgu: pozycja ma być odłożona także po odświeżeniu listy — inaczej wracałaby
     // na „bez numeru” i blokowała wyjazd. Pozycja już załadowana (zapis załadunku był wcześniej w kolejce) zostaje załadowana.
+    if (o.typ === 'wz') {             // potwierdzenia WZ z Załadunku czekają na wysłanie (15.12, web/wz.js)
+      if (typeof nalozWzZKolejki === 'function') nalozWzZKolejki(p, o);
+      continue;
+    }
     if (o.typ === 'zaladunek_pozniej') {
       if (!p.zaladowano_o && p.status === 'oczekuje') {
         Object.assign(p, { zaladuje_pozniej_o: p.zaladuje_pozniej_o || o.czas, czeka_na_wyslanie: true });
@@ -351,23 +370,22 @@ EKRANY.moja = {
     const widac = przyciskiKartyTrasy(mojaTrasa, dzisiaj());
 
     pole.innerHTML = wybor + `
-      ${stan.odrzucone ? `<div class="wstega uwaga" id="w-odrzucone" style="cursor:pointer">
-        <b>${stan.odrzucone} ${odmiana(stan.odrzucone, 'zapis nie przeszedł',
-          'zapisy nie przeszły', 'zapisów nie przeszło')}.</b>
-        Nic nie zostało skasowane — pokaż to biuru. Dotknij, żeby zobaczyć.</div>` : ''}
+      <!-- 14.12.2026 (właściciel, F): bez wstęgi o zapisach, które nie przeszły — kierowca dostał jednorazowy komunikat
+           „Ten zapis nie wszedł — zrób go jeszcze raz”, a zapis leży bez zmian w pamięci telefonu. -->
       ${kartaNastepnegoPunktu(mojaTrasa)}
       <div class="karta scisla">
         <div class="karta-gora">
           <div>
-            <h2 style="margin:0">${escHtml(mojaTrasa.nazwa || 'Trasa ' + polskaData(mojaTrasa.data))}</h2>
+            <h2 class="nazwa-trasy" style="margin:0">${plakietkaNrTrasy(mojaTrasa)}${mojaTrasa.nazwa ? `<span>${escHtml(mojaTrasa.nazwa)}</span>` : ''}</h2>
             <div class="male slaby">
-              ${escHtml(mojaTrasa.pojazd_nazwa || 'bez przypisanego auta')}
+              ${opisTrasyHtml(mojaTrasa, { kierowca: mojaTrasa.kierowca_imie || (stan.uz && stan.uz.imie) })}
               ${mojaTrasa.rejestracja ? '· ' + escHtml(mojaTrasa.rejestracja) : ''}
               ${mojaTrasa.start_o && mojaTrasa.status !== 'planowana' ? '· start ' + samaGodzina(mojaTrasa.start_o) : ''}
             </div>
           </div>
           <span class="plakietka p-${mojaTrasa.status}">${escHtml(etykietaStatusuTrasy(mojaTrasa.status))}</span>
         </div>
+        ${napisDrogKierowcy(mojaTrasa)}
         ${mojaTrasa.flotex && !mojaTrasa.flotex.sprawny ? `<div class="wstega blad"
             style="margin:4px 0 10px">${ikonka('ostrzezenie')}Auto według GK Flota: ${escHtml(
             (mojaTrasa.flotex.powody || []).join('; ') || 'niesprawne')} — zadzwoń do biura</div>` : ''}
@@ -463,9 +481,6 @@ EKRANY.moja = {
     if (btnUwaga) btnUwaga.onclick = () => oknoUwagiTrasy(mojaTrasa, nastepny);
     const btnPozniej = pole.querySelector('#btn-zaladunek-pozniej');
     if (btnPozniej) btnPozniej.onclick = () => pokazEkran('zaladunek', { data });
-    const wstegaOdrzuconych = pole.querySelector('#w-odrzucone');
-    // Lista „Nie wysłane” jest w oknie „Dane w tym urządzeniu” (od 10.12 nie w oknie konta).
-    if (wstegaOdrzuconych) wstegaOdrzuconych.onclick = oknoDanychUrzadzenia;
     pole.querySelector('#btn-mapa-link').onclick = () => oknoLinkuDoMap(mojaTrasa.id, true);
 
     pole.querySelector('#btn-mapa').onclick = () => {
@@ -521,8 +536,9 @@ async function rozpocznijZlecenie(trasa, data) {
       await Kolejka.zapamietaj('moja-trasa-' + data, trasa);
       mojaTrasa = trasa;
       komunikat('Czas pracy liczy się. Wyjazd po potwierdzeniu załadunku.', 'ok');
-    } else if (brakiDoWyjazdu(trasa).zabrane || brakiDoWyjazdu(trasa).plyty) {
-      // Brakuje (także) „Zabrane” przy „Do zabrania dodatkowo” albo „Sprawdzone: brak uszkodzeń” — jedno zdanie ze wszystkimi liczbami.
+    } else if (brakiDoWyjazdu(trasa).zabrane || brakiDoWyjazdu(trasa).plyty || brakiDoWyjazdu(trasa).wz_biura || brakiDoWyjazdu(trasa).wz
+               || brakiDoWyjazdu(trasa).ladunek) {
+      // Brakuje (także) „Zabrane” przy „Do zabrania dodatkowo” albo „Sprawdzone — brak widocznych uszkodzeń” — jedno zdanie ze wszystkimi liczbami.
       komunikat('Czas pracy już liczy się. ' + tekstBrakowDoWyjazdu(brakiDoWyjazdu(trasa)), 'uwaga');
     } else {
       // Czas pracy już leci — to podpowiedź, co jeszcze zostało do wyjazdu, a nie błąd (bez czerwieni).
@@ -579,7 +595,7 @@ function zacznijDostarczone(p) {
   // Dostawy do klienta przed wyjazdem program i tak nie przyjmie (kontrola numerów — bez zmian).
   if (!p.nasze && mojaTrasa && mojaTrasa.status === 'planowana' && typeof brakiDoWyjazdu === 'function') {
     const braki = brakiDoWyjazdu(mojaTrasa);
-    if (braki.numer || braki.zabrane || braki.plyty) {
+    if (braki.numer || braki.zabrane || braki.plyty || braki.wz_biura) {
       komunikat(tekstBrakowDoWyjazdu(braki), 'uwaga');
       pokazEkran('zaladunek', { data: mojaTrasa.data });
       return;
@@ -588,7 +604,9 @@ function zacznijDostarczone(p) {
   // „Załaduję później” (10.12): odłożona pozycja nie jest załadowana — dostawę zamyka się po wpisaniu numeru
   // (program i tak by jej nie przyjął). „Nie udało się” zostaje dostępne.
   if (!p.nasze && typeof odlozonaNaPozniej === 'function' && odlozonaNaPozniej(p)) {
-    komunikat('Najpierw załaduj tę dostawę — wpisz numer zamówienia na ekranie Załadunek.', 'uwaga');
+    komunikat(typeof wzNaTrasie === 'function' && wzNaTrasie(mojaTrasa)
+      ? 'Najpierw załaduj tę dostawę — potwierdź każdy WZ na ekranie Załadunek.'
+      : 'Najpierw załaduj tę dostawę — wpisz numer zamówienia na ekranie Załadunek.', 'uwaga');
     pokazEkran('zaladunek', { data: mojaTrasa.data });
     return;
   }
@@ -819,7 +837,7 @@ function brakiDowoduDostawy(wymogi, dane, nasze) {
    w notatce — punkt zamyka się z notatką zaczynającą się od PREFIKS_BEZ_DOWODU, a biuro widzi czerwony znacznik. */
 const PREFIKS_BEZ_DOWODU = 'Bez dowodu: ';
 /* Sprawdzanie płyt przy postoju w NASZYM miejscu (decyzja właściciela 7.12): kierowca wybiera jedno z dwóch —
-   „Sprawdzone: brak uszkodzeń…” (1) albo „Nic stąd nie zabieram” (2). Gdy biuro ustawiło rodzaj „Dostawa” (kierowca tylko
+   „Sprawdzone — brak widocznych uszkodzeń…” (1) albo „Nic stąd nie zabieram” (2). Gdy biuro ustawiło rodzaj „Dostawa” (kierowca tylko
    zostawia towar), pytania nie ma. Czyste funkcje; brakiTwardeDostawy zostaje bez zmian. */
 const NAPIS_BRAKU_PLYT = 'potwierdzenie płyt (zaznacz jedno z dwóch)';
 function pytaOPlyty(p) {
@@ -899,6 +917,8 @@ function oknoDostarczone(p) {
   // Wymogi ustawione przez biuro dla naszego punktu (np. odbiór z podpisem). Bez nich — jak dotąd.
   const wymogi = wymogiPunktu(p);
   const plyty = pytaOPlyty(p);
+  // Trasa od 15.12 (web/wz.js): jedno zdjęcie WZ ze zgodnym numerem, jedno zdjęcie ładunku, u klienta podpis — twardo.
+  const wz = typeof wzDostawy === 'function' ? wzDostawy(p, mojaTrasa) : null;
   const zbierzDane = () => {
     const wart = id => (document.getElementById(id) || {}).value || '';
     const dane = {
@@ -914,6 +934,7 @@ function oknoDostarczone(p) {
       const wybrane = document.querySelector('input[name="d-plyty"]:checked');
       if (wybrane) dane.plyty_sprawdzone = Number(wybrane.value);
     }
+    if (wz) wz.dane(dane);
     return dane;
   };
   const pokazBrakiTwarde = twarde => {
@@ -936,6 +957,14 @@ function oknoDostarczone(p) {
     const dane = zbierzDane();
     const twarde = brakiTwardeDostawy(wymogi, dane, nasze);
     if (brakSprawdzeniaPlyt(p, dane)) twarde.push(NAPIS_BRAKU_PLYT);
+    // Numer WZ musi się zgadzać także tu — „Nie mogę zakończyć” zwalnia ze zdjęć i podpisu, nie z WZ (właściciel 14.12).
+    if (wz && wz.brakNumeru().length) {
+      wz.oznaczBrak();
+      komunikat('Bez zgodnych WZ nie wydasz towaru — każdy WZ: zdjęcie albo numer z dokumentu (albo zapisz dostawę jako nieudaną). '
+        + 'Nie masz WZ? Zadzwoń do biura po numer.', 'blad');
+      return;
+    }
+    if (wz) twarde.push(...wz.braki(dane, nasze));
     const powodTekst = dane.notatka.replace(/^Bez dowodu:\s*/i, '').trim();
     if (powodTekst.length < 5) {
       komunikat('Wpisz w notatce powód (np. aparat nie działa)', 'blad');
@@ -950,6 +979,7 @@ function oknoDostarczone(p) {
     if (brakSprawdzeniaPlyt(p, dane)) dane.plyty_sprawdzone = 0;      // biuro widzi: płyty NIE potwierdzone
     zamknijOkno();
     if (oknoDostarczone.odepnij) oknoDostarczone.odepnij();
+    if (wz) wz.po(p);
     await zapiszDostawe(p, dane);
     try { await Kolejka.zapomnij(kluczSzkicu(p)); } catch (e) { /* trudno */ }
   };
@@ -975,6 +1005,19 @@ function oknoDostarczone(p) {
         return;
       }
     }
+    // Trasa od 15.12: i tu numer WZ musi się zgadzać (zdjęcie albo wpis w oknie) — wczorajsze zdjęcia przechodzą, numer nie.
+    if (wz && wz.brakNumeru(true).length) {
+      wz.oznaczBrak();
+      komunikat('Najpierw potwierdź każdy WZ — zdjęcie albo numer z dokumentu. Nie masz WZ? Zadzwoń do biura po numer.', 'blad');
+      return;
+    }
+    // Właściciel 14.12: i przy „Załadowane wczoraj” rano jest jedno zdjęcie całego ładunku (ekran Załadunek).
+    if (wz && mojaTrasa && !mojaTrasa.ladunek_zdjecie && !mojaTrasa.zdjecia_ladunku
+        && !Number(await Kolejka.przypomnij('zdjecia-ladunku-' + mojaTrasa.id).catch(() => 0))) {
+      komunikat('Najpierw zrób jedno zdjęcie całego ładunku — ekran Załadunek, „Zdjęcie ładunku”.', 'blad');
+      return;
+    }
+    if (wz) wz.po(p, true);
     dane.zdjecia_z = p.poprzedni_postoj.id;      // serwer sprawdza go sam i przypina tamte zdjęcia
     zamknijOkno();
     if (oknoDostarczone.odepnij) oknoDostarczone.odepnij();
@@ -1002,9 +1045,9 @@ function oknoDostarczone(p) {
         <label class="plaska pole-plyt"><input type="radio" name="d-plyty" value="2"><span>Nic stąd nie zabieram</span></label>
       </div>` : ''}
       ${plyty ? htmlPrzypomnieniaDoZabrania(mojaTrasa) : ''}
-      <label style="margin-top:16px">Zdjęcia <span class="slaby">(${wymogi.includes('zdjecie') ? 'wymagane co najmniej jedno — ' : ''}towar, dokument, miejsce)</span></label>
+      ${wz ? wz.htmlWz() + wz.htmlLadunku() : `<label style="margin-top:16px">Zdjęcia <span class="slaby">(${wymogi.includes('zdjecie') ? 'wymagane co najmniej jedno — ' : ''}towar, dokument, miejsce)</span></label>
       ${przyciskAparatu('d-zdjecia')}
-      <div class="miniatury" id="d-miniatury"></div>
+      <div class="miniatury" id="d-miniatury"></div>`}
       ${!nasze && wymogi.length ? `<div class="male slaby" style="margin-top:10px">Biuro prosi o: ${wymogi.map(w => escHtml(w === 'podpis' ? 'podpis klienta' : (ETYKIETY_WYMOGOW[w] || w))).join(', ')}.</div>` : ''}
       <label style="margin-top:12px">Notatka <span class="slaby">(${wymogi.includes('notatka') ? 'wymagana przez biuro' : 'nieobowiązkowa'})</span>
         <textarea id="d-notatka" placeholder="np. zostawione w magazynie od podwórza"></textarea>
@@ -1022,8 +1065,10 @@ function oknoDostarczone(p) {
         // Twardy wymóg (2026-11-26): bez wymaganych dowodów punktu nie da się zakończyć — zostaje okno z listą braków
         // i wyjściem „Nie mogę zakończyć” (powód w notatce). Zapis w kolejce bez zasięgu nie przepada: blokada działa tylko tu.
         const twarde = brakiTwardeDostawy(wymogi, dane, nasze);
-        // Postój w naszym miejscu: bez wyboru „Sprawdzone: brak uszkodzeń…” / „Nic stąd nie zabieram” nie da się zapisać (7.12).
+        // Postój w naszym miejscu: bez wyboru „Sprawdzone — brak widocznych uszkodzeń…” / „Nic stąd nie zabieram” nie da się zapisać (7.12).
         if (brakSprawdzeniaPlyt(p, dane)) twarde.push(NAPIS_BRAKU_PLYT);
+        if (wz) twarde.push(...wz.braki(dane, nasze));
+        if (wz && wz.brakNumeru().length) wz.oznaczBrak();
         if (twarde.length) { pokazBrakiTwarde(twarde); return; }
         // Ostrzeżenie o braku dowodu ma sens tylko przy dostawie do odbiorcy.
         // Przy własnym magazynie pokazywałoby się ZAWSZE, a ostrzeżenie, które
@@ -1039,6 +1084,7 @@ function oknoDostarczone(p) {
           'Biuro prosi o to przy tym punkcie. Zapisać mimo to?')) return;
         z();
         if (oknoDostarczone.odepnij) oknoDostarczone.odepnij();
+        if (wz) wz.po(p);
         await zapiszDostawe(p, dane);
         // Brudnopis kasujemy DOPIERO po włożeniu dostawy do kolejki.
         try { await Kolejka.zapomnij(kluczSzkicu(p)); } catch (e) { /* trudno */ }
@@ -1084,6 +1130,7 @@ function oknoDostarczone(p) {
         await dodajZdjecia(e.target.files, zdjecia, pole.querySelector('#d-miniatury'), e.target);
         zapiszSzkic();
       };
+      if (wz) wz.podlacz(pole, zdjecia, zapiszSzkic);     // 15.12: jedno zdjęcie ładunku (zastępuje) i pole WZ
       // Zapisujemy w czterech momentach, a NIE na zegarze: przepisywanie
       // kilku megabajtów zdjęć po każdym naciśnięciu klawisza zadławiłoby
       // tani telefon. 'visibilitychange' pokrywa przełączenie do aparatu.
@@ -1116,6 +1163,7 @@ function oknoDostarczone(p) {
       wstaw('d-odebral', szkic.odebral);
       wstaw('d-notatka', szkic.notatka);
       (szkic.zdjecia || []).forEach(z => zdjecia.push(z));
+      if (wz && zdjecia.length > 1) zdjecia.length = 1;          // 15.12: jedno zdjęcie ładunku
       if (zdjecia.length) await dodajZdjecia([], zdjecia, pole.querySelector('#d-miniatury'), null);
       if (podpisPole && szkic.podpis) podpisPole.wstaw(szkic.podpis);
       const wstega = document.createElement('div');

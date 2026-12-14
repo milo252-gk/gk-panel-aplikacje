@@ -1,7 +1,7 @@
 /* Rdzen aplikacji: logowanie, przelaczanie ekranow, rozmowa z serwerem
    i wysylanie kolejki offline.                                              */
 
-const WERSJA_SKRYPTU = 'trasex-044a0b913b47';   // stempluje zbuduj.py
+const WERSJA_SKRYPTU = 'trasex-97931f9f8f3d';   // stempluje zbuduj.py
 
 /* Pamięć przeglądarki (localStorage) — wyłącznie przez Pamiec i ZAWSZE
    z przedrostkiem „gk-trasy.”.
@@ -404,6 +404,34 @@ function liczbaPl(x) { return String(x).replace('.', ','); }
 function etykietaStatusuTrasy(s) {
   return ({ planowana: 'planowana', w_toku: 'w toku', zakonczona: 'zakończona', odwolana: 'odwołana' })[s]
     || String(s || '').replace('_', ' ');
+}
+/* Numer trasy (właściciel 14.12.2026): stały numer z programu (trasy.id) — ten sam na karcie, u kierowcy, w Szukaj, w plikach
+   eksportu i w nazwach folderów ze zdjęciami. Jedno miejsce zamiast powtórzeń. Trasa, której program jeszcze nie zapisał
+   (brak numeru), dostaje „Nr — (czeka na zapis)”, nigdy „Nr undefined”. */
+function numerTrasy(t) {
+  const n = Number(t && t.id);
+  return Number.isInteger(n) && n > 0 ? n : 0;
+}
+function napisNrTrasy(t) {
+  const n = numerTrasy(t);
+  return n ? 'Nr ' + n : 'Nr — (czeka na zapis)';
+}
+/* Plakietka „Nr 413” w kolorze GK — ten sam kształt co plakietka stanu (.plakietka), nie łamie się w środku. */
+function plakietkaNrTrasy(t) {
+  return `<span class="plakietka p-nr${numerTrasy(t) ? '' : ' p-nr-czeka'}" title="Numer trasy w programie">${escHtml(napisNrTrasy(t))}</span>`;
+}
+/* Jedna linia pod nazwą: data, kierowca i auto pogrubione. Pola mają różne nazwy w odpowiedziach (lista tras: kierowca_imie,
+   pojazd_nazwa; „Na żywo”: kierowca, pojazd; Szukaj: auto_nazwa) — wołający podaje je w `o`, gdy są inne. */
+function opisTrasyHtml(t, o) {
+  const x = Object.assign({ data: t.data, kierowca: t.kierowca_imie, auto: t.pojazd_nazwa || t.auto_nazwa }, o || {});
+  return [x.data ? polskaData(x.data) : '', x.kierowca || 'bez kierowcy', x.auto || 'bez auta']
+    .filter(Boolean).map(s => `<b>${escHtml(s)}</b>`).join(' · ');
+}
+/* Ten sam opis zwykłym tekstem (listy wyboru, tytuł ekranu): „Nr 413 · Kalisz – Ostrów · 14.12.2026 · Jan Kowalski · DAF”. */
+function etykietaTrasy(t, o) {
+  const x = Object.assign({ data: t.data, kierowca: t.kierowca_imie, auto: t.pojazd_nazwa || t.auto_nazwa }, o || {});
+  return [napisNrTrasy(t), t.nazwa || '', x.data ? polskaData(x.data) : '', x.kierowca || 'bez kierowcy', x.auto || 'bez auta']
+    .filter(Boolean).join(' · ');
 }
 /* Chwila z programu („2026-10-06 14:20:33”, czas biura) albo z telefonu (ISO z „Z”)
    → „06.10.2026 14:20” (STYL-GK §6). B4 2026-10-16: biuro widziało surowe
@@ -1105,7 +1133,12 @@ function odcisk(dane) {
    (godzina okna, kolejność, auto) nie staje już w „konflikcie” tylko dlatego, że kierowca w tym czasie zamknął inny punkt.
    To, czego biuro nie może zrobić na zamkniętym punkcie (usunąć, przenieść), odrzuca serwer — wraca jako „Program nie przyjął”. */
 const POLA_POSTEPU_TRASY = ['status', 'start_o', 'koniec_o', 'koniec_klik', 'zmieniono', 'przypomniano', 'licznik',
-  'szacunek', 'flotex', 'uwagi_trasy', 'ile_uwag'];
+  'szacunek', 'flotex', 'uwagi_trasy', 'ile_uwag',
+  // drogi płatne i opis auta (14.12.2026): wybór ma własny zapis (/drogi), a km i opis liczy serwer — nie są planem z formularza,
+  // a pominięte tu nie zmieniają odcisku zapisów biura czekających w kolejce od przed aktualizacji (brak fałszywych konfliktów)
+  'drogi_platne', 'platne_km', 'droga_auta', 'drogi_do_sprawdzenia', 'drogi_odcisk', 'drogi_sprawdz',
+  // wizyty IKOL (14.12.2026, G): liczy serwer z pozycji lokalizatora — to nie plan z formularza
+  'ikol_przebieg'];
 const POLA_POSTEPU_PUNKTU = ['status', 'powod', 'notatka', 'odebral', 'zamkniete_o', 'lat', 'lon', 'mapa_lat', 'mapa_lon',
   'ile_zalacznikow', 'zalaczniki', 'przyjete_auto', 'zamkniete_auto_o', 'zamkniete_auto', 'otwarto_o', 'numer_kierowcy',
   'zaladowano_o', 'zaladunek_zgodny', 'zaladunek_prob', 'zamknal', 'do_przyjecia', 'przyjal', 'przyjeto_o', 'zwrot_powod',
@@ -1113,7 +1146,9 @@ const POLA_POSTEPU_PUNKTU = ['status', 'powod', 'notatka', 'odebral', 'zamkniete
   // sprawdzanie płyt i „Zabrane” (2026-12-07): zaznaczenie w telefonie to postęp kierowcy, nie zmiana planu
   'plyty_sprawdzone', 'plyty_sprawdzone_o', 'plyty_sprawdzil', 'zabrane_o', 'zabral', 'plyty_sprawdzil_imie', 'zabral_imie',
   // „Załaduję później” i notatka pozycji (2026-12-10) — też postęp kierowcy
-  'zaladuje_pozniej_o', 'notatka_zaladunku'];
+  'zaladuje_pozniej_o', 'notatka_zaladunku',
+  // kiedy auto było przy punkcie wg IKOL (14.12.2026, G) — liczy serwer, nie zmiana planu
+  'ikol_od', 'ikol_do', 'ikol_stan'];
 function planTrasy(dane) {
   if (!dane || typeof dane !== 'object' || Array.isArray(dane)) return dane;
   const bez = (obiekt, pola) => {
@@ -1250,7 +1285,9 @@ async function wyslijZapisyBiura() {
   try {
     for (const op of await zapisyBiuraOsoby()) {
       if (op.blad) continue;                       // czeka na człowieka, nie blokuje
-      if (op.konflikt) break;                       // kolejka stoi do decyzji
+      // 14.12.2026 (właściciel, F): zapis z konfliktem już nie zatrzymuje kolejki i nie wisi na wstędze — autor dostał
+      // jednorazowy komunikat, a wpis leży (bez zmian) do wglądu w Ustawienia → Serwer → Odrzucone zapisy.
+      if (op.konflikt) continue;
       if (!op.mimoTo) {
         let zmienione = false;
         let bladZrodla = null;
@@ -1283,12 +1320,14 @@ async function wyslijZapisyBiura() {
         if (bladZrodla) {
           op.blad = 'nie da się sprawdzić danych, na których zrobiono zmianę — ' + poLudzku(bladZrodla);
           await Kolejka.zapamietaj(PAMIEC_ZAPISOW + op.uuid, op);
+          zapisNieWszedl();
           continue;
         }
         if (zmienione) {
           op.konflikt = new Date().toISOString();
           await Kolejka.zapamietaj(PAMIEC_ZAPISOW + op.uuid, op);
-          break;
+          zapisNieWszedl();
+          continue;
         }
       }
       try {
@@ -1305,6 +1344,7 @@ async function wyslijZapisyBiura() {
         // (nowe, opcjonalne pole), żeby wstęga dała „Wyślij mimo to” — ten sam znacznik mimo_to co okno „Przenieść mimo to?”.
         if (e.kod === 428) op.kod = 428;
         await Kolejka.zapamietaj(PAMIEC_ZAPISOW + op.uuid, op);
+        zapisNieWszedl();
         continue;
       }
       await Kolejka.zapomnij(PAMIEC_ZAPISOW + op.uuid);
@@ -1330,46 +1370,49 @@ function mimoToPoOdmowie(op) {
   return !!(op && op.blad && op.kod === 428 && op.dane && typeof op.dane === 'object' && !Array.isArray(op.dane));
 }
 
-/* Wstęga zapisów biura: konflikt i odrzucone (z decyzją człowieka); liczba
-   czekających idzie do wstęgi „bez połączenia”. */
+/* 14.12.2026 (właściciel, F): „Nie chcę widzieć odrzuconych zapisów z telefonów nigdzie i nie informować o tym”. Autor
+   zapisu na swoim urządzeniu dostaje JEDEN krótki komunikat (bez wstęgi i licznika); wpis zostaje w pamięci urządzenia
+   bez zmian, do wglądu w Ustawienia → Serwer → Odrzucone zapisy (Szef Sprzedaży, Menedżer). */
+const NAPIS_ZAPIS_NIE_WSZEDL = 'Ten zapis nie wszedł — zrób go jeszcze raz';
+function zapisNieWszedl() { komunikat(NAPIS_ZAPIS_NIE_WSZEDL, 'blad'); }
+
+/* Zapisy biura: liczba czekających idzie do wstęgi „bez połączenia” i żółtego paska. Nieprzyjęte (konflikt, odmowa) nie
+   są już pokazywane na wierzchu (F, 14.12) — tylko w części „Odrzucone zapisy” (rysujZapisyBiuraOdrzucone). */
 async function pokazZapisyBiura() {
   const lista = await zapisyBiuraOsoby().catch(() => []);
   zapisyBiura.lista = lista;
-  zapisyBiura.ile = lista.filter(op => !op.blad).length;
+  zapisyBiura.ile = lista.filter(op => !op.blad && !op.konflikt).length;
   // Żółty pasek „czeka na wysłanie” (10.12.2026). typeof: ten blok (API i zapisy biura) działa też sam, bez reszty
   // aplikacji — w stronach testów pracy bez programu (t_bez_programu.kod_api).
   if (typeof odswiezPasekCzeka === 'function') odswiezPasekCzeka();
   if (bezProgramu.od) pokazWstegeBezProgramu(false);
-  const tresc = document.getElementById('tresc');
-  let wstega = document.getElementById('wstega-zapisy-biura');
-  const sprawy = lista.filter(op => op.blad || op.konflikt);
-  if (!sprawy.length) {
-    if (wstega) wstega.remove();
-    return;
-  }
-  if (!wstega) {
-    if (!tresc || !tresc.parentNode) return;
-    wstega = document.createElement('div');
-    wstega.id = 'wstega-zapisy-biura';
-    tresc.parentNode.insertBefore(wstega, tresc);
-  }
-  wstega.className = 'wstega blad';
+  const stara = document.getElementById('wstega-zapisy-biura');
+  if (stara) stara.remove();
+}
+
+/* Nieprzyjęte zapisy biura z TEGO komputera — cicha lista w części „Odrzucone zapisy” (bez licznika), z tymi samymi
+   decyzjami co dawna wstęga: „Wyślij mimo to” (konflikt, odmowa 428) i „Usuń z listy”. */
+async function rysujZapisyBiuraOdrzucone(wstega, poZmianie) {
+  if (!wstega) return;
+  const sprawy = (await zapisyBiuraOsoby().catch(() => [])).filter(op => op.blad || op.konflikt);
+  if (!sprawy.length) { wstega.innerHTML = ''; return; }
+  const odswiez = async () => { await pokazZapisyBiura(); await rysujZapisyBiuraOdrzucone(wstega, poZmianie); if (poZmianie) poZmianie(); };
   wstega.innerHTML = sprawy.map(op => op.konflikt
     ? `<div>Nie wysłano „${escHtml(op.opis)}”: w programie ktoś to zmienił, gdy nie było połączenia.
         <button class="maly" data-mimo-to="${escHtml(op.uuid)}">Wyślij mimo to</button>
         <button class="maly" data-porzuc="${escHtml(op.uuid)}">Porzuć</button></div>`
     : `<div>Program nie przyjął „${escHtml(op.opis)}”: ${escHtml(op.blad)}
         ${mimoToPoOdmowie(op) ? `<button class="maly" data-mimo-to-ryzyko="${escHtml(op.uuid)}">Wyślij mimo to</button>` : ''}
-        <button class="maly" data-porzuc="${escHtml(op.uuid)}">Usuń z listy</button></div>`).join('');
+        <button class="maly" data-porzuc="${escHtml(op.uuid)}">Usuń z listy</button></div>`)
+    .map(h => h.replace('<div>', '<div class="karta scisla male">')).join('');
   wstega.querySelectorAll('[data-mimo-to]').forEach(b => b.onclick = async () => {
     const op = await Kolejka.przypomnij(PAMIEC_ZAPISOW + b.dataset.mimoTo).catch(() => null);
     if (!op) return;
     op.konflikt = '';
     op.mimoTo = true;
     await Kolejka.zapamietaj(PAMIEC_ZAPISOW + op.uuid, op);
-    await pokazZapisyBiura();
     await wyslijZapisyBiura();
-    odswiezEkran();
+    await odswiez();
   });
   wstega.querySelectorAll('[data-mimo-to-ryzyko]').forEach(b => b.onclick = async () => {
     const op = await Kolejka.przypomnij(PAMIEC_ZAPISOW + b.dataset.mimoToRyzyko).catch(() => null);
@@ -1380,15 +1423,13 @@ async function pokazZapisyBiura() {
     delete op.kod;
     op.mimoTo = true;                  // człowiek zdecydował — bez ponownego porównania źródeł
     await Kolejka.zapamietaj(PAMIEC_ZAPISOW + op.uuid, op);
-    await pokazZapisyBiura();
     await wyslijZapisyBiura();
-    odswiezEkran();
+    await odswiez();
   });
   wstega.querySelectorAll('[data-porzuc]').forEach(b => b.onclick = async () => {
     await Kolejka.zapomnij(PAMIEC_ZAPISOW + b.dataset.porzuc);
-    await pokazZapisyBiura();          // wysyłka w tle mogła właśnie trwać — wstęga od razu
     await wyslijZapisyBiura();
-    odswiezEkran();
+    await odswiez();
   });
 }
 
@@ -1678,11 +1719,14 @@ async function synchronizuj(cicho = true) {
     // Podpis i zdjecia z rampy sa nie do odtworzenia; komunikat znikajacy
     // po pieciu sekundach nie jest wystarczajacym sladem.
     const wgUuid = Object.fromEntries(paczka.map(o => [o.uuid, o]));
+    let nieWeszlo = false;               // F (14.12): jeden komunikat autora na wysyłkę, bez wstęgi i licznika
+    const mojZapis = op => !stan.uz || op.uzytkownik == null || op.uzytkownik === stan.uz.id;
     for (const o of wynik.odrzucone) {
       const op = wgUuid[o.uuid];
       if (!op) continue;
       if (o.trwaly) {
         await Kolejka.odrzuc(op, o.blad);
+        if (mojZapis(op)) nieWeszlo = true;
       } else if (o.serwer) {
         // Blad serwera: zapis zostaje w kolejce, proba NIE liczy sie do MAKS_PROB — tylko dluzszy odstep.
         await Kolejka.oznaczBladSerwera(op, odstepBleduSerwera((op.serw || 0) + 1));
@@ -1692,9 +1736,11 @@ async function synchronizuj(cicho = true) {
         // w kolko i nie dublowac zdjec przy kazdym podejsciu
         if ((op.prob || 0) >= MAKS_PROB) {
           await Kolejka.odrzuc(op, `${o.blad} (nie udało się wysłać ${MAKS_PROB} razy)`);
+          if (mojZapis(op)) nieWeszlo = true;
         }
       }
     }
+    if (nieWeszlo) zapisNieWszedl();
     if (wynik.przyjete.length && !cicho) {
       const n = wynik.przyjete.length;
       komunikat(`Wysłano ${n} ${odmiana(n, 'zapis', 'zapisy', 'zapisów')}`, 'ok');
@@ -1714,9 +1760,6 @@ async function synchronizuj(cicho = true) {
   }
 }
 
-/* Ile odrzuconych należy do zalogowanej osoby — liczone od nowa tylko po zmianie liczby na półce albo osoby. */
-const pamiecOdrzuconych = { ile: -1, uz: null, moje: 0 };
-
 /* `lista` — kolejka już przeczytana przez wołającego (synchronizuj); bez niej czytamy sami. */
 async function odswiezStanSieci(lista) {
   stan.online = navigator.onLine;
@@ -1726,19 +1769,9 @@ async function odswiezStanSieci(lista) {
     stan.wKolejce = moje.length;
     stan.zdjecWKolejce = moje.reduce((suma, o) => suma + ((o && Array.isArray(o.zdjecia)) ? o.zdjecia.length : 0), 0);
     stan.obceWKolejce = wszystkie.length - moje.length;
-    // Czerwona kropka tylko za WŁASNE odrzucone (T5). Półkę (odrzucony zapis ze zdjęciami waży megabajty) czytamy całą
-    // tylko wtedy, gdy zmieniła się liczba leżących na niej zapisów (odrzuc / ponow / zapomnijOdrzucona) albo osoba —
-    // nie przy każdym odświeżeniu co 25 s.
-    const ileOdrzuconych = await Kolejka.ileOdrzuconych();
-    if (ileOdrzuconych && stan.uz) {
-      if (pamiecOdrzuconych.ile !== ileOdrzuconych || pamiecOdrzuconych.uz !== stan.uz.id) {
-        const moje = odrzuconeOsoby(await Kolejka.listaOdrzuconych(), stan.uz.id).length;
-        Object.assign(pamiecOdrzuconych, { ile: ileOdrzuconych, uz: stan.uz.id, moje });
-      }
-      stan.odrzucone = pamiecOdrzuconych.moje;
-    } else {
-      stan.odrzucone = ileOdrzuconych;
-    }
+    // 14.12.2026 (właściciel, F): odrzuconych zapisów nie liczymy i nie pokazujemy (kropka, pasek połączenia, wstęgi) —
+    // leżą bez zmian na półce urządzenia, a autor dostał jednorazowy komunikat przy wysyłce (zapisNieWszedl).
+    stan.odrzucone = 0;
     stan.bezPamieci = false;
   } catch (e) {
     // Padnięte IndexedDB (tryb prywatny, zablokowane dane witryny, pełna pamięć)
@@ -2063,6 +2096,16 @@ async function wyloguj(cicho) {
 function pokazLogowanie() {
   // Ekran logowania (start bez sesji, wylogowanie, sesja odrzucona) — wygląd URZĄDZENIA, nie poprzedniej osoby.
   Personalizacja.bezKonta();
+  if (typeof zamknijNoweZasady === 'function') zamknijNoweZasady();   // 15.12.2026: okno poprzedniej osoby znika (web/wz.js)
+  // 14.12.2026: każde otwarte okno poprzedniej osoby (np. „Ustaw nowe hasło” konta biura) znika razem z nią — inaczej
+  // zostawało nad ekranem logowania i nad aplikacją następnej osoby na tym samym urządzeniu. Szkicu formularza NIE kasujemy
+  // (zamknijOkno by go usunął): po wygaśnięciu sesji ta sama osoba odzyska wpisane dane po ponownym zalogowaniu.
+  const tloOkna = document.getElementById('okno-tlo');
+  if (tloOkna && !tloOkna.classList.contains('ukryty')) {
+    szkicOkna = '';
+    tloOkna.classList.add('ukryty');
+    odswiezZnacznikOkna();
+  }
   document.getElementById('aplikacja').classList.add('ukryty');
   document.getElementById('ekran-logowania').classList.remove('ukryty');
   document.getElementById('blad-logowania').textContent = '';
@@ -2253,7 +2296,7 @@ async function poZalogowaniuPonownie(poprzedni, ekran) {
 /* Nazwy ról widoczne w Moim koncie (decyzja właściciela 2026-11-19) — kody ról bez zmian. `admin` programu pochodzi z roli
    huba trasy_admin (Szef Sprzedaży) albo admin huba (Menedżer). Uprawnienia te same; nazwę KONTA podaje serwer
    (`etykieta_roli`: „Menedżer” dla Menedżera z Panelu). Bez niej (starszy serwer, profil sprzed zmiany) — ta lista. */
-const NAZWA_ROLI = { admin: 'Szef Sprzedaży', biuro: 'Biuro', kierowca: 'Kierowca', podglad: 'Podgląd' };
+const NAZWA_ROLI = { admin: 'Szef Sprzedaży', biuro: 'Biuro', kierowca: 'Kierowca', podglad: 'Podgląd', prezes: 'Prezes' };
 function etykietaRoli(u) {
   return (u && u.etykieta_roli) || NAZWA_ROLI[u && u.rola] || (u && u.rola) || '';
 }
@@ -2267,10 +2310,18 @@ function jestAdministratorem() { return stan.uz && stan.uz.rola === 'admin'; }
    „hasło biura krótsze niż 8 znaków” dotyczy tylko biura i admina — stąd osobne kontoBiura(). Od 2026-11-26
    (logowanie bez PIN-ów) nowy sekret każdego konta to hasło min. 8 znaków, także kierowcy (jak GK Flota; serwer:
    sprawdz_dlugosc_pinu) — już nadany krótszy sekret dalej loguje. */
-function jestPodgladem() { return !!stan.uz && stan.uz.rola === 'podglad'; }
+/* Prezes (14.12.2026, właściciel): konto z Panelu Zarządczego GK — ogląda to, co Menedżer, pobiera Eksport i pliki Statystyk,
+   widzi Odrzucone zapisy, niczego nie zmienia. W widoku jest „podglądem” (te same schowane przyciski zmian), z wyjątkami:
+   Statystyki (części Szefa — czytaJakSzef), pliki (mozePobieracPliki), dowody dostaw i karta „Odrzucone zapisy”. Serwer
+   egzekwuje to samo (trasex.py: PREZES_ODCZYT, PREZES_ZAPISY). */
+function jestPrezesem() { return !!stan.uz && stan.uz.rola === 'prezes'; }
+function jestPodgladem() { return !!stan.uz && (stan.uz.rola === 'podglad' || stan.uz.rola === 'prezes'); }
+function czytaJakSzef() { return jestAdministratorem() || jestPrezesem(); }
 function kontoBiura() { return jestBiuro() && !jestPodgladem(); }
 // Podgląd ogląda Pulpit i Trasy; „Ustawienia” ma, ale tylko z grupą Moje konto (Zmień hasło, Wyloguj).
 const EKRANY_PODGLADU = ['pulpit', 'trasy', 'trasa', 'ustawienia'];
+const EKRANY_PREZESA = EKRANY_PODGLADU.concat(['statystyki']);
+function ekranyPodgladu() { return jestPrezesem() ? EKRANY_PREZESA : EKRANY_PODGLADU; }
 
 function menuDlaRoli() {
   const biuro = jestBiuro();
@@ -2288,7 +2339,7 @@ function menuDlaRoli() {
   document.body.classList.toggle('rola-podglad', jestPodgladem());
   // Osobna klasa (nie 'ukryty'), żeby po wylogowaniu podglądu i wejściu biura nic nie zostało schowane.
   document.querySelectorAll('.menu button[data-ekran]').forEach(b =>
-    b.classList.toggle('podglad-ukryte', jestPodgladem() && !EKRANY_PODGLADU.includes(b.dataset.ekran)));
+    b.classList.toggle('podglad-ukryte', jestPodgladem() && !ekranyPodgladu().includes(b.dataset.ekran)));
   // Jedno pole „Szukaj” w nagłówku (D4) widzi też konto podglądu — to czysty odczyt planu (serwer: PODGLAD_ODCZYT).
   // „Moje auto" otwiera GK Flota — ma sens tylko wtedy, gdy programy są połączone.
   const mojeAuto = !biuro && !!(stan.uz && stan.uz.flotex);
@@ -2299,7 +2350,9 @@ function menuDlaRoli() {
   // D65: najwyżej cztery ekrany + „☰ Więcej” (jak w hali). Kierowca z GK Flota
   // ma „Moje auto” zamiast „Klientów” — Klienci są w menu „Więcej”.
   // Ikony liniowe GKIkony (24 px, currentColor) zamiast emoji — STYL-GK §8.
-  const dolne = jestPodgladem()
+  const dolne = jestPrezesem()
+    ? [['pulpit', 'pulpit', 'Pulpit'], ['trasy', 'mapa', 'Trasy'], ['statystyki', 'wskazniki', 'Statystyki']]
+    : jestPodgladem()
     ? [['pulpit', 'pulpit', 'Pulpit'], ['trasy', 'mapa', 'Trasy']]
     : biuro
     ? [['pulpit', 'pulpit', 'Pulpit'], ['trasy', 'mapa', 'Trasy'],
@@ -2343,6 +2396,8 @@ const STARE_EKRANY = {
   // linki z wstęg i odświeżenie po zapisie (firma.js) otwierają tę część. Bez konta biura — ekran jak dawniej (i tak odmówi).
   lokalizacje: p => (kontoBiura() ? ['ustawienia', Object.assign({}, p, { czesc: 'miejsca' })] : ['lokalizacje', p]),
   zaproszenie: p => (kontoBiura() ? ['ustawienia', Object.assign({}, p, { czesc: 'zaproszenie' })] : ['zaproszenie', p]),
+  // 14.12.2026 (F): „Odrzucone zapisy” to cicha część Ustawień → Serwer (Szef Sprzedaży, Menedżer); stare adresy #odrzucone tu.
+  odrzucone: p => (czytaJakSzef() ? ['ustawienia', Object.assign({}, p, { czesc: 'odrzucone' })] : ['pulpit', {}]),
 };
 const GRUPA_ZAKLADKI = { konta: 'ludzie', dane: 'ludzie', kody: 'konto', ustawienia: 'firma' };
 
@@ -2361,7 +2416,7 @@ async function pokazEkran(nazwa, parametry) {
   if (STARE_EKRANY[nazwa]) [nazwa, parametry] = STARE_EKRANY[nazwa](parametry);
   const ekran = EKRANY[nazwa];
   if (!ekran) return;
-  if (jestPodgladem() && !EKRANY_PODGLADU.includes(nazwa)) return;      // podgląd: tylko Pulpit i Trasy
+  if (jestPodgladem() && !ekranyPodgladu().includes(nazwa)) return;     // podgląd: tylko Pulpit i Trasy (Prezes: + Statystyki)
   if (ekran.tylkoBiuro && !jestBiuro()) return;
   if (ekran.tylkoAdministrator && !jestAdministratorem()) return;
   // Wyjście z Ustawień przez menu, pasek albo powiadomienie — to samo pytanie o niezapisane zmiany co między częściami.
@@ -2996,7 +3051,6 @@ function oknoDanychUrzadzenia() {
         </div>` : ''}
       <p class="konto-drobne">Czeka na wysłanie: <span id="ile-w-kolejce">…</span></p>
       <p class="konto-drobne ${stan.obceWKolejce ? '' : 'ukryty'}" id="obce-w-kolejce"></p>
-      <div id="odrzucone-zapisy"></div>
       <p class="konto-drobne">${escHtml(trybOffline().wyjasnienie)}</p>
       <div class="ukryty"><button type="button" id="btn-wyslij-teraz">Wyślij teraz</button></div>
       ${stopkaWersji()}
@@ -3019,7 +3073,6 @@ function oknoDanychUrzadzenia() {
            która pracowała na tym urządzeniu. Wyślą się, gdy ta osoba się tu zaloguje —
            nie kasuj danych aplikacji, bo przepadną.`;
       }
-      rysujOdrzucone(pole.querySelector('#odrzucone-zapisy'));
       pole.querySelector('#btn-wyslij-teraz').onclick = async () => {
         await wyslijZapisyBiura();
         await synchronizuj(false);
@@ -3278,9 +3331,9 @@ async function rysujOdrzucone(pole) {
   const naUrzadzeniu = await Kolejka.listaOdrzuconych();
   const lista = stan.uz ? odrzuconeOsoby(naUrzadzeniu, stan.uz.id) : naUrzadzeniu;
   const obce = naUrzadzeniu.length - lista.length;
-  const napisObcych = obce ? `<p class="konto-drobne">${ikonka('ostrzezenie')}Na tym urządzeniu ${obce === 1 ? 'leży'
-    : 'leżą'} jeszcze ${obce} ${odmiana(obce, 'odrzucony zapis', 'odrzucone zapisy', 'odrzuconych zapisów')} innej osoby —
-    zobaczy ${obce === 1 ? 'go' : 'je'} ona po zalogowaniu się tutaj. Nie kasuj danych aplikacji.</p>` : '';
+  // 14.12.2026 (F): bez liczników — cicha lista w części „Odrzucone zapisy” (dawniej w „Dane w tym urządzeniu”).
+  const napisObcych = obce ? `<p class="male slaby">Na tym urządzeniu leżą też zapisy innej osoby — zobaczy je ona po
+    zalogowaniu się tutaj. Nie kasuj danych aplikacji.</p>` : '';
   if (!lista.length) { pole.innerHTML = napisObcych; return; }
 
   const opis = (o) => {
@@ -3299,12 +3352,8 @@ async function rysujOdrzucone(pole) {
   };
 
   pole.innerHTML = `
-    <div class="wstega uwaga" style="margin-top:12px">
-      <b>${lista.length} ${odmiana(lista.length, 'zapis nie przeszedł', 'zapisy nie przeszły',
-        'zapisów nie przeszło')}.</b> Nic nie zostało skasowane — leżą w tym urządzeniu.
-      Pokaż to biuru; gdy usuną przyczynę, dotknij „Spróbuj ponownie”.
-      ${lista.length > 1 ? '<div class="przyciski" style="margin-top:8px"><button class="maly" id="ponow-wszystkie">Spróbuj ponownie wszystkie</button></div>' : ''}
-    </div>
+    <p class="male slaby">Nic nie zostało skasowane — leżą w tym urządzeniu. Gdy przyczyna zniknie, dotknij „Spróbuj ponownie”.</p>
+    ${lista.length > 1 ? '<div class="przyciski" style="margin:0 0 8px"><button class="maly" id="ponow-wszystkie">Spróbuj ponownie wszystkie</button></div>' : ''}
     ${lista.map(o => `<div class="karta scisla" style="margin-bottom:8px">
         <div class="male"><b>${escHtml(opis(o))}</b></div>
         <div class="male slaby">${escHtml(o.blad)}</div>
@@ -3562,8 +3611,7 @@ async function ponowOdrzuconePoAktualizacji() {
     if (!doPonowienia.length) return;
     for (const o of doPonowienia) await Kolejka.ponow(o.uuid);
     await odswiezStanSieci();
-    const n = doPonowienia.length;
-    komunikat(`Po aktualizacji ponawiam ${n} ${odmiana(n, 'zapis', 'zapisy', 'zapisów')}, które się nie wysłały.`, 'ok');
+    // 14.12.2026 (F): bez komunikatu z liczbą — ponowienie jest ciche (przyjęte zapisy pokaże zwykłe „Wysłano”).
     await synchronizuj(true);
   } catch (e) { /* dodatek: błąd (np. zablokowane IndexedDB) nie może zatrzymać wejścia do aplikacji */ }
 }
@@ -3597,6 +3645,7 @@ async function wejdzDoAplikacji() {
   }
   if (!otworzAdres(zPowiadomienia)) pokazEkran(jestBiuro() ? 'pulpit' : 'moja');
   if (stan.uz.haslo_startowe && jestBiuro()) oknoStartowegoHasla();
+  if (typeof pokazNoweZasady === 'function') pokazNoweZasady();     // 15.12.2026: raz na osobę (web/wz.js)
 }
 
 /* Konto z Panelu przy działającym połączeniu — opis w formularzu „Zmień hasło” (nowe hasło działa wszędzie). */

@@ -13,7 +13,7 @@
 
 :root{
   color-scheme:light;
-  --wersja-arkusza:'trasex-044a0b913b47';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
+  --wersja-arkusza:'trasex-97931f9f8f3d';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
 
   /* ---- A) BARWY MARKI -------------------------------------------------
      Wzięte wprost z firmowych znaków — próbkowane z plików logo, nie dobrane
@@ -1429,11 +1429,27 @@ a.gk-kafelek-cel { text-decoration: none; }
 }
 
 /* Powiększenie zdjęcia z „Do zatwierdzenia” / karty punktu: nakładka ponad oknem, nie zamyka karty pod spodem. */
-.dp-lightbox{position:fixed; inset:0; z-index:1200; background:rgba(0,0,0,.82); display:flex; flex-direction:column}
-.dp-lightbox-pasek{display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 12px; color:#fff;
+/* 14.12.2026: <dialog> w warstwie górnej (showModal) — ponad każdym z-index; z-index zostaje dla zapasu bez showModal (app.js
+   podnosi go wtedy inline ponad okno). Domyślne marginesy, ramka i limity rozmiaru <dialog> zdjęte — nakładka na cały ekran. */
+.dp-lightbox{position:fixed; inset:0; z-index:1200; background:rgba(0,0,0,.82); display:flex; flex-direction:column;
+             margin:0; padding:0; border:0; width:auto; height:auto; max-width:none; max-height:none; color:#fff; overflow:hidden}
+dialog.dp-lightbox:not([open]){display:none}
+.dp-lightbox::backdrop{background:transparent}
+.dp-lightbox-pasek{display:flex; justify-content:space-between; align-items:center; gap:var(--odstep-8); padding:var(--odstep-8) var(--odstep-12); color:#fff;
                    padding-top:calc(10px + env(safe-area-inset-top))}
-.dp-lightbox-ramka{flex:1; min-height:0; display:flex; align-items:center; justify-content:center; padding:8px 12px calc(12px + env(safe-area-inset-bottom)); cursor:zoom-out}
-.dp-lightbox-ramka img{max-width:100%; max-height:100%; object-fit:contain; background:var(--mata-zdjecia); border-radius:var(--promien-8)}
+.dp-lightbox-podpis{flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:var(--pismo-14)}
+.dp-lightbox-licznik{flex:none; font-size:var(--pismo-14); font-variant-numeric:tabular-nums}
+.dp-lightbox-ramka{flex:1; min-height:0; display:flex; align-items:center; justify-content:center; gap:var(--odstep-8);
+                   padding:var(--odstep-8) var(--odstep-12) calc(12px + env(safe-area-inset-bottom)); cursor:zoom-out; touch-action:pan-y}
+.dp-lightbox-ramka img{flex:1 1 auto; min-width:0; max-width:100%; max-height:100%; object-fit:contain; background:var(--mata-zdjecia); border-radius:var(--promien-8)}
+.dp-lightbox-strzalka{flex:none; cursor:pointer; min-width:var(--dotyk); min-height:var(--dotyk)}
+/* Telefon: strzałki nad zdjęciem przy krawędziach (zdjęcie zajmuje całą szerokość), przesunięcie palcem też działa. */
+@media (max-width:820px){
+  .dp-lightbox-ramka{position:relative}
+  .dp-lightbox-strzalka{position:absolute; top:50%; transform:translateY(-50%); z-index:1}
+  .dp-lightbox-strzalka[data-krok="-1"]{left:var(--odstep-8)}
+  .dp-lightbox-strzalka[data-krok="1"]{right:var(--odstep-8)}
+}
 /* „📎 N” na kafelku trasy w toku (Pulpit) otwiera galerię dowodów — mały przycisk w linii tekstu. */
 .dowody-zywo{min-height:0; padding:1px 8px; font-size:var(--pismo-13); vertical-align:baseline}
 
@@ -1841,6 +1857,20 @@ button.plakietka.liczba-sekcji:hover{filter:brightness(.96)}
 .historia-dostaw{max-height:60vh; overflow-y:auto}
 @media (max-width:820px){ .historia-dostaw{max-height:none; overflow:visible} }
 
+/* 15.12.2026 — okno „Nowe zasady od 15 grudnia” i pole „Dokument WZ” (web/wz.js) */
+/* Ikona przed nazwą punktu (fabryka = nasze miejsce) i przed tytułem okna to jedyny ELEMENT w rodzicu, więc
+   `.ik:only-child{margin-right:0}` zerowało odstęp („SP Wolsztyn” sklejone z ikoną). Odstęp 6 px jak przy ikonie zegara obok. */
+:where(.nazwa, .np-nazwa, .okno-tytul, .male) > .ik:only-child{margin-right:6px}
+.lista-zasad{margin:0; padding-left:20px; display:flex; flex-direction:column; gap:10px; line-height:1.45}
+.pole-wz.wz-brak{outline:2px solid var(--czerwony); outline-offset:4px; border-radius:var(--promien-12)}
+.wz-wiersz{display:flex; flex-wrap:wrap; gap:6px; margin-top:6px}
+.lista-wz{list-style:none; margin:0 0 8px; padding:0; display:flex; flex-direction:column; gap:6px}
+.lista-wz li{display:flex; align-items:center; gap:6px; padding:8px 10px; border:1px solid var(--ramka); border-radius:var(--promien-12)}
+.lista-wz li.wz-ok{border-color:var(--zielony)}
+.lista-wz li.wz-ok > .ik{color:var(--zielony)}
+.wz-wpis{display:flex; flex-wrap:wrap; align-items:flex-end; gap:8px; margin-top:8px}
+.wz-wpis > label{flex:1 1 200px; margin:0}
+
 /* ==================================== KONTO-I-POWIADOMIENIA + PERSONALIZACJA (10.12.2026) ===
    Decyzje właściciela 10.12.2026 (wszystkie aplikacje GK; nazwy i układ jak w rodzinie hali — konto.js, hala.css):
    1) Nagłówek: dzwonek z podpisem „Powiadomienia” (okno: lista u góry, ustawienia na dole) i paleta z podpisem
@@ -2001,3 +2031,34 @@ summary .przelacz-sekcje{float:none; margin-left:auto}
 .sekcja-zwinieta > :not(h2):not(.gdzie-auta-gora){display:none !important}
 .sekcja-zwinieta .gdzie-auta-gora > :not(h2){display:none !important}
 /* ==================================== koniec STATYSTYKI + USTAWIENIA W GRUPACH === */
+
+/* ==================================== NUMER TRASY I EKSPORT (14.12.2026) ===
+   Numer trasy = stały numer z programu (trasy.id). Plakietka „Nr 413” ma kształt i pismo plakietki stanu (.plakietka:
+   padding 4/8, --pismo-13, pełne zaokrąglenie) i kolor GK (pomarańcz z napisem --na-pomarancz, kontrast jak .p-nastepny).
+   Nie łamie się w środku i nie kurczy — kurczy się nazwa obok (zawija po słowach), więc na 375 px karta się nie rozpycha. */
+.p-nr{background:var(--pomarancz); color:var(--na-pomarancz); white-space:nowrap; flex:none}
+.p-nr-czeka{background:var(--tlo-neutralne); color:var(--tekst-slaby)}
+.nazwa-trasy,.przystanek .nazwa-trasy,.kt-tytul.nazwa-trasy{display:flex; flex-wrap:wrap; align-items:center;
+  gap:var(--odstep-4) var(--odstep-8); min-width:0}
+.nazwa-trasy>span:not(.plakietka){min-width:0; overflow-wrap:break-word}
+.trasa-skrot-glowne>.p-nr{margin-right:var(--odstep-4)}
+/* Nagłówek karty z numerem (u kierowcy, „Na żywo”): tekst zajmuje resztę wiersza, plakietka stanu zostaje po prawej
+   (bez tego na 375 px stan spadał pod tytuł). */
+.karta-gora>div:has(>.nazwa-trasy){flex:1 1 0}
+/* Zwarte listy na komputerze stawiają nazwę i drugą linię obok siebie — karta TRASY ma (decyzja właściciela) numer z nazwą
+   w pierwszym wierszu i datę · kierowcę · auto w drugim; odstęp drugiej linii jak w zwykłej karcie (.przystanek .adres). */
+@media (min-width:821px){
+  body:not(.rola-kierowca) #tresc .przystanek .nazwa-trasy{display:flex}
+  body:not(.rola-kierowca) #tresc .przystanek .nazwa-trasy+.adres{display:block; margin-left:0}
+}
+/* Okno „Eksport” (Statystyki → Eksport): trzy pliki jak wiersze „Pliki” (.plik-statystyk), filtry w .pasek-narzedzi. */
+.eksport-tras{display:grid; gap:0; padding-top:var(--odstep-4); padding-bottom:var(--odstep-4)}
+.eksport-podsumowanie{margin:0 0 var(--odstep-12)}
+/* Droga dla ciężarówki i drogi płatne (14.12.2026): zdanie nad mapą trasy i dwa warianty pod nią — tokeny odstępów jak w kartach. */
+.drogi-trasy{margin:0 0 var(--odstep-8)}
+.drogi-trasy .wstega{margin:0 0 var(--odstep-8)}
+.drogi-trasy .tekst-uwaga{color:var(--zolty); font-weight:600}
+.drogi-warianty{display:grid; gap:var(--odstep-4); margin-top:var(--odstep-8)}
+.drogi-warianty .wstega{margin:0}
+.drogi-wariant{display:flex; align-items:center; gap:var(--odstep-8); margin:0}
+/* ==================================== koniec NUMER TRASY I EKSPORT === */

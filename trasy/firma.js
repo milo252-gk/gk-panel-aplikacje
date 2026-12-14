@@ -276,22 +276,36 @@ EKRANY.zalegle = {
 /* Zapisy, których serwer nie przyjął (punkt przeniesiony do kogoś innego,
    odwołany, brak załadunku…). Kopia leży na serwerze od pierwszej odmowy —
    telefon może zginąć. Biuro je pobiera albo przyjmuje jednym przyciskiem. */
+/* 14.12.2026 (właściciel, F): „Nie chcę widzieć odrzuconych zapisów z telefonów nigdzie i nie informować o tym. Do sprawdzenia
+   niech zostanie”. Cicha część Ustawienia → Serwer → „Odrzucone zapisy” (Szef Sprzedaży, Menedżer; serwer: próg „admin”), bez
+   liczników: data, osoba, rodzaj zapisu i powód. Niżej to, co leży w TYM urządzeniu: półka zapisów telefonu (ponowienie)
+   i nieprzyjęte zapisy biura (decyzje dawnej wstęgi). Niczego nie kasujemy sami. */
 EKRANY.odrzucone = {
   tytul: 'Odrzucone zapisy',
   tylkoBiuro: true,
   async rysuj(pole) {
     const wynik = await API.get('/api/odrzucone');       // błąd → karta „Nie udało się wczytać” (pokazEkran), T13
     const lista = wynik.odrzucone || [];
+    const naUrzadzeniu = `<div class="karta" id="odrzucone-urzadzenie" hidden><h2>Na tym urządzeniu</h2>
+        <div id="odrzucone-zapisy"></div><div id="odrzucone-biuro"></div></div>`;
+    const rysujUrzadzenie = async () => {
+      const karta = pole.querySelector('#odrzucone-urzadzenie');
+      if (!karta) return;
+      await rysujOdrzucone(karta.querySelector('#odrzucone-zapisy')).catch(() => {});
+      await rysujZapisyBiuraOdrzucone(karta.querySelector('#odrzucone-biuro'), rysujUrzadzenie).catch(() => {});
+      karta.hidden = !karta.querySelector('#odrzucone-zapisy').innerHTML.trim() && !karta.querySelector('#odrzucone-biuro').innerHTML.trim();
+    };
     if (!lista.length) {
-      pole.innerHTML = `<div class="karta"><div class="pusto"><span class="duza-ikona">${ikonka('haczyk')}</span>
-        Nic nie czeka. Każdy zapis z telefonów doszedł na swoje miejsce.</div></div>`;
+      pole.innerHTML = `<div class="karta"><div class="pusto">Brak odrzuconych zapisów.</div></div>${naUrzadzeniu}`;
+      rysujUrzadzenie();
       return;
     }
     pole.innerHTML = `
       <div class="karta scisla"><p class="male slaby" style="margin:0">
-        Zapisy z telefonów, których program nie przyjął sam. „Przyjmij” dopisuje podpis
+        Zapisy z telefonów, których program nie przyjął sam — do sprawdzenia. „Przyjmij” dopisuje podpis
         i zdjęcia do punktu tam, gdzie jest teraz. „Pobierz” zapisuje cały zapis
         w pliku.</p></div>
+      ${naUrzadzeniu}
       ${lista.map(o => `<div class="karta scisla">
           <div class="karta-gora"><b>${escHtml(o.klient || (o.przystanek ? 'punkt ' + o.przystanek
             : (o.typ === 'raport' ? 'raport pracy' : 'zapis')))}</b>
@@ -310,7 +324,7 @@ EKRANY.odrzucone = {
             <button class="maly" data-pokaz-podglad="${escHtml(o.nazwa)}">Pokaż podpis i zdjęcia</button></div>` : ''}
           <div class="przyciski" style="margin-top:8px">
             <button class="maly" data-pobierz="${escHtml(o.nazwa)}">Pobierz</button>
-            ${o.mozna_przyjac ? `<button class="maly" data-przyjmij="${escHtml(o.nazwa)}">
+            ${o.mozna_przyjac && !jestPrezesem() ? `<button class="maly" data-przyjmij="${escHtml(o.nazwa)}">
               Przyjmij</button>` : ''}
           </div>
         </div>`).join('')}`;
@@ -332,12 +346,13 @@ EKRANY.odrzucone = {
         + (zdjecia.length ? `<div class="dp-zal"><span class="slaby">Zdjęcia (${zdjecia.length})</span>
           <div class="dp-rzad">${zdjecia.map(x => miniatura(x, 'Zdjęcie z zapisu')).join('')}</div></div>` : '')
         || '<span class="male slaby">Nie udało się wczytać podglądu — użyj „Pobierz”.</span>';
-      cel.querySelectorAll('[data-powieksz]').forEach(bt => bt.onclick = () => oknoPowiekszenia(bt.dataset.powieksz, bt.dataset.podpis));
+      podepnijPowiekszenia(cel);   // 14.12: powiększenie nad oknem, strzałki po zdjęciach zapisu
     };
     pole.querySelectorAll('[data-pokaz-podglad]').forEach(b => b.onclick = () => wczytajPodglad(b.dataset.pokazPodglad));
+    rysujUrzadzenie();
     (async () => {
       for (const b of [...pole.querySelectorAll('[data-pokaz-podglad]')].slice(0, 6)) {
-        if (stan.ekran !== 'odrzucone') return;         // biuro przeszło na inny ekran — reszta podglądów na przycisk
+        if (!document.body.contains(b)) return;         // biuro przeszło na inny ekran — reszta podglądów na przycisk
         await wczytajPodglad(b.dataset.pokazPodglad);
       }
     })();
@@ -359,7 +374,7 @@ EKRANY.odrzucone = {
         'Podpis i zdjęcia trafią do punktu, a punkt zamknie się tym zapisem kierowcy.')) return;
       const w = await sprobuj(() => API.post(
         '/api/odrzucone/' + encodeURIComponent(b.dataset.przyjmij) + '/przyjmij'), 'Przyjęte');
-      if (w) pokazEkran('odrzucone');
+      if (w) pokazEkran('ustawienia', { czesc: 'odrzucone' });
     });
   },
 };

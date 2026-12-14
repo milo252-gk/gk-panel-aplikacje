@@ -115,7 +115,7 @@ async function rysujTerminowoscPlanowania(pole) {
             · późno ${escHtml(String(dz.trasy.filter(t => t.stan === 'pozno').length))}</span></div>
           <ul class="planowanie-lista">${dz.trasy.map(t => `<li>
             <span class="plakietka ${escHtml(STAN[t.stan][1])}">${escHtml(STAN[t.stan][0])}</span>
-            <a href="#" data-trasa="${escHtml(String(t.id))}">${escHtml(t.nazwa || 'Trasa bez nazwy')}</a>
+            <a href="#" data-trasa="${escHtml(String(t.id))}">${escHtml(napisNrTrasy(t) + ' · ' + (t.nazwa || 'bez nazwy'))}</a>
             <span class="slaby male">${escHtml(t.kierowca_imie || 'bez kierowcy')} · zaplanował(a): ${escHtml(t.autor_imie + (SKAD[t.autor_zrodlo] || ''))}
               · ${escHtml(t.zaplanowano ? kiedy(t.zaplanowano) : 'bez punktów')}</span></li>`).join('')}</ul>
         </div>`).join('') : '<p class="pusto">Brak dni do pokazania.</p>'}

@@ -43,8 +43,7 @@ const MiaryTras = (() => {
       tekst: 'Ostrzeżenie dla Szefa Sprzedaży: kopia zapasowa, adres na Pages albo mało miejsca na dysku. Dotknięcie otwiera ustawienie, które to naprawia.' },
     'p-zalegle': { nazwa: 'Zaległe dostawy',
       tekst: 'Punkty z minionych dni (z ostatnich dni wg ustawienia), które nie zostały dostarczone: nieudane albo niezamknięte. Odwołane przez biuro się nie liczą.' },
-    'p-odrzucone': { nazwa: 'Odrzucone zapisy z telefonów',
-      tekst: 'Zapisy kierowców, których serwer nie przyjął (np. dostawa zatwierdzona przez biuro przed ich wysłaniem). Biuro może je przyjąć albo pobrać.' },
+    // Kafelek odrzuconych zapisów usunięty 14.12.2026 (F) — zostaje tylko cicha karta w Administracji.
     'p-pilne': { nazwa: 'Sprawy do decyzji',
       tekst: 'Pilne ostrzeżenia z sekcji „Trasy dziś”: wstrzymany wyjazd (numer zamówienia się nie zgadza), kierowca, który miał być u klienta i nie potwierdził, albo dostawa, która nie zdąży przed zamknięciem u klienta.' },
     'p-do-zatwierdzenia': { nazwa: 'Do zatwierdzenia',

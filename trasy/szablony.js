@@ -246,7 +246,7 @@ EKRANY.zaladunek = {
       // Sprawdzanie płyt i „Do zabrania dodatkowo” (2026-12-07): pozycja jest gotowa, gdy ma numer zamówienia i — jeśli
       // biuro dopisało coś do zabrania — zaznaczone „Zabrane” (brakiZaladunku). Pozycja potwierdzona starszą wersją
       // (bez potwierdzenia płyt) zostaje gotowa — chyba że program pilnuje płyt (twarda blokada 7.12, pole trasy
-      // `plyty_wymagane`): wtedy czeka na „Sprawdzone: brak uszkodzeń” (okno pozycji: numer i zaznaczenie jeszcze raz).
+      // `plyty_wymagane`): wtedy czeka na „Sprawdzone — brak widocznych uszkodzeń” (okno pozycji: numer i zaznaczenie jeszcze raz).
       const wymPlyt = !!trasa.plyty_wymagane;
       const gotowe = pozycje.filter(p => !brakiZaladunku(p, wymPlyt).length).length;
       // „Załaduję później” (10.12): odłożona pozycja nie jest gotowa („1 z 3” zostaje), ale nie liczy się do braków wyjazdu.
@@ -267,15 +267,18 @@ EKRANY.zaladunek = {
           ${trasa.status === 'planowana' && trasa.start_o && gotowe < pozycje.length && (bezNumeru || bezZabrane || bezPlyt) ? `
             <div class="male zaladunek-stan${bezNumeru && bezZabrane ? ' dwa-braki' : ''}" id="z-stan"><span>${ikonka('zegar')}Pracuję od <b>${escHtml(samaGodzina(trasa.start_o))}</b></span>
               ${htmlBrakowZaladunku(bezNumeru, bezZabrane, bezPlyt)}</div>` : ''}
+          ${typeof htmlBrakuWzBiura === 'function' ? htmlBrakuWzBiura(trasa) : ''}
           ${pozniej ? `<div class="male zaladunek-stan" id="z-pozniej-stan"><span>${ikonka('paczka')}Załadujesz później: <b>${escHtml(pozniej)}</b></span>
               <span>numer wpiszesz przy kolejnym ładowaniu</span></div>` : ''}
           ${niezgodne ? `<div class="wstega blad" style="margin-top:10px">
               ${niezgodne === 1 ? 'Jedna pozycja ma'
                 : `${niezgodne} ${odmiana(niezgodne, 'pozycja ma', 'pozycje mają', 'pozycji ma')}`}
               numer niezgodny z zamówieniem. Sprawdź, czy w aucie stoi właściwy towar.</div>` : ''}
-          <p class="male slaby" id="z-instrukcja" style="margin-top:10px"${instrukcjaOtwarta ? '' : ' hidden'}>Przy każdej pozycji przepisz numer
+          <p class="male slaby" id="z-instrukcja" style="margin-top:10px"${instrukcjaOtwarta ? '' : ' hidden'}>${trasa.wz_wymagane
+            ? 'Przy każdej pozycji potwierdź <b>każdy WZ</b> — zdjęcie dokumentu albo numer; musi się zgadzać z numerem biura. Bez zasięgu wpisz numer z dokumentu. Do tego <b>jedno zdjęcie całego ładunku</b>. Nie masz WZ? Zadzwoń do biura po numer.'
+            : `Przy każdej pozycji przepisz numer
             zamówienia <b>z dokumentu przy towarze</b>. Zdjęcie nie jest obowiązkowe — wystarczy
-            jedno całego ładunku. Działa bez zasięgu.</p>
+            jedno całego ładunku. Działa bez zasięgu.`}</p>
           <button type="button" class="duzy" id="z-ladunek">${ikonka('aparat')}Zdjęcie ładunku${
             trasa.zdjecia_ladunku ? ` <span class="plakietka p-dostarczone">${ikonka('haczyk')}${trasa.zdjecia_ladunku}</span>` : ''}</button>
         </div>
@@ -297,7 +300,7 @@ EKRANY.zaladunek = {
               ${zrobione ? `<span class="dopisek">${zle
                   ? (ikonka('ostrzezenie') + 'numer nie zgadza się z zamówieniem')
                   : (ikonka('raporty') + 'numer ') + escHtml(p.numer_kierowcy || '') + ' — zgodny'}</span>` : ''}
-              ${czekaPlyty ? `<span class="dopisek do-zabrania-czeka">${ikonka('ostrzezenie')}zaznacz „Sprawdzone: brak uszkodzeń”</span>` : ''}
+              ${czekaPlyty ? `<span class="dopisek do-zabrania-czeka">${ikonka('ostrzezenie')}zaznacz „Sprawdzone — brak widocznych uszkodzeń”</span>` : ''}
               ${jestCoZabrac(p) ? `<span class="dopisek${czekaZabrane ? ' do-zabrania-czeka' : ''}">${ikonka('paczka')}do zabrania dodatkowo${
                   czekaZabrane ? ' — zaznacz „Zabrane”' : p.zabrane_o ? ' — zabrane' : ''}</span>` : ''}
               ${p.z_dnia ? `<span class="dopisek">${ikonka('zegar')}zaległe z ${escHtml(polskaData(p.z_dnia))}</span>` : ''}
@@ -327,8 +330,10 @@ EKRANY.zaladunek = {
 };
 
 function oknoZaladunku(p, trasa, odswiez, pelne) {
+  // Trasa od 15.12 (pole programu `wz_wymagane`): potwierdzenie WZ zamiast przepisywania numeru zamówienia (web/wz.js).
+  if (trasa && trasa.wz_wymagane && typeof oknoZaladunkuWz === 'function') return oknoZaladunkuWz(p, trasa, odswiez);
   // Pozycja już potwierdzona, do której biuro dopisało „Do zabrania dodatkowo”: samo „Zabrane”, bez przepisywania numeru.
-  // Brak samego „Sprawdzone: brak uszkodzeń” (twarda blokada) — pełne okno: numer i zaznaczenie płyt jeszcze raz.
+  // Brak samego „Sprawdzone — brak widocznych uszkodzeń” (twarda blokada) — pełne okno: numer i zaznaczenie płyt jeszcze raz.
   if (!pelne && p.zaladowano_o && p.numer_kierowcy && brakiZaladunku(p).includes('zabrane')
       && !brakiZaladunku(p, !!(trasa && trasa.plyty_wymagane)).includes('płyty')) {
     return oknoSamegoZabrane(p, trasa, odswiez);
@@ -383,7 +388,7 @@ function oknoZaladunku(p, trasa, odswiez, pelne) {
       { napis: 'Potwierdź załadunek', ikona: 'haczyk', klasa: 'zielony', klik: async z => {
         const numer = document.getElementById('z-numer').value.trim();
         if (!numer) return komunikat('Wpisz numer zamówienia z dokumentu', 'blad');
-        // Decyzja właściciela 7.12: bez „Sprawdzone: brak uszkodzeń…” pozycji nie da się potwierdzić; to samo „Zabrane”, gdy biuro
+        // Decyzja właściciela 7.12: bez „Sprawdzone — brak widocznych uszkodzeń…” pozycji nie da się potwierdzić; to samo „Zabrane”, gdy biuro
         // dopisało coś do zabrania. Pola nie ma w oknie (np. starszy szablon) = nic nie sprawdzamy.
         const polePlyt = document.getElementById('z-plyty');
         if (polePlyt && !polePlyt.checked) return brakZaznaczenia(polePlyt, 'Zaznacz, że płyty są sprawdzone');
@@ -480,21 +485,29 @@ function oknoZdjeciaLadunku(trasa, odswiez) {
   okno({
     tytul: 'Zdjęcie ładunku',
     tresc: `
-      <p class="male slaby">Jedno zdjęcie całego ładunku w aucie — nie trzeba fotografować
-        każdej pozycji osobno. Nieobowiązkowe.</p>
-      ${przyciskAparatu('zl-zdjecie')}
+      ${wzNaTrasieZal(trasa) ? `<p class="male slaby">Jedno zdjęcie całego ładunku (całe auto, cała przyczepa) — obowiązkowe.
+        Nowe zdjęcie zastępuje poprzednie.</p>` : `<p class="male slaby">Jedno zdjęcie całego ładunku w aucie — nie trzeba fotografować
+        każdej pozycji osobno. Nieobowiązkowe.</p>`}
+      ${wzNaTrasieZal(trasa) ? przyciskJednegoZdjecia('zl-zdjecie', 'Zdjęcie ładunku') : przyciskAparatu('zl-zdjecie')}
       <div class="miniatury" id="zl-miniatury"></div>`,
     poOtwarciu: () => {
       const wejscie = document.getElementById('zl-zdjecie');
       const miniatury = document.getElementById('zl-miniatury');
-      wejscie.onchange = () => dodajZdjecia(wejscie.files, zdjecia, miniatury, wejscie);
+      wejscie.onchange = async () => {
+        if (!wzNaTrasieZal(trasa)) return dodajZdjecia(wejscie.files, zdjecia, miniatury, wejscie);
+        const plik = wejscie.files && wejscie.files[0];       // trasa z WZ (15.12): jedno zdjęcie — nowe zastępuje poprzednie
+        wejscie.value = '';
+        if (!plik) return;
+        try { zdjecia.length = 0; zdjecia.push(await zmniejszZdjecie(plik)); } catch (e) { komunikat(poLudzku(e), 'blad'); return; }
+        miniaturaJedna(miniatury, zdjecia[0]);
+      };
     },
     przyciski: [
       { napis: 'Anuluj', klik: z => z() },
       { napis: 'Zapisz zdjęcie', ikona: 'haczyk', klasa: 'zielony', klik: async z => {
         if (!zdjecia.length) return komunikat('Zrób zdjęcie ładunku', 'blad');
         z();
-        await zapiszZdjecieLadunku(trasa, zdjecia.slice(0, 4));
+        await zapiszZdjecieLadunku(trasa, zdjecia.slice(0, wzNaTrasieZal(trasa) ? 1 : 4));
         odswiez();
       } },
     ],
@@ -507,7 +520,7 @@ async function zapiszZdjecieLadunku(trasa, zdjecia) {
   // Licznik tylko dla ekranu („✓ 2” przy przycisku). Leży osobno od kopii
   // trasy, bo tę każde wczytanie z serwera nadpisuje — a kierowca, który nie
   // widzi już ptaszka, robiłby zdjęcie drugi raz.
-  trasa.zdjecia_ladunku = (trasa.zdjecia_ladunku || 0) + zdjecia.length;
+  trasa.zdjecia_ladunku = wzNaTrasieZal(trasa) ? 1 : (trasa.zdjecia_ladunku || 0) + zdjecia.length;   // trasa z WZ: jedno
   await Kolejka.zapamietaj('zdjecia-ladunku-' + trasa.id, trasa.zdjecia_ladunku);
 }
 
@@ -515,29 +528,35 @@ async function zapiszZdjecieLadunku(trasa, zdjecia) {
    ruszy — tak zdecydował właściciel: lepiej, żeby auto stało pod rampą, niż
    żeby pojechał nie ten towar. Serwer pilnuje tego samego, niezależnie. */
 async function nieodhaczone(trasa) {
-  return ileDoZaladunku(trasa);
+  // Trasa z WZ (15.12): wyjazd czeka też na jedno zdjęcie całego ładunku (web/wz.js).
+  return ileDoZaladunku(trasa) + (typeof brakZdjeciaLadunku === 'function' && brakZdjeciaLadunku(trasa) ? 1 : 0);
+}
+
+/* Trasa z WZ (pole programu `wz_wymagane`, web/wz.js) — bez wz.js (stara kopia) stare zasady. */
+function wzNaTrasieZal(trasa) {
+  return typeof wzNaTrasie === 'function' && wzNaTrasie(trasa);
 }
 /* To samo bez czekania — do rysowania ekranu Załadunku. */
 function ileDoZaladunku(trasa) {
   if (!trasa || !Array.isArray(trasa.przystanki)) return 0;
-  return trasa.przystanki.filter(p => brakiPozycji(p, !!trasa.plyty_wymagane).length > 0).length;
+  return trasa.przystanki.filter(p => brakiPozycji(p, !!trasa.plyty_wymagane, !!(trasa.wz_wymagane && trasa.status === 'planowana')).length > 0).length;
 }
 
 /* ====================== sprawdzanie płyt i „Do zabrania dodatkowo” (2026-12-07) ======================
 
    Szef Sprzedaży: „zdarzyło się wziąć złą płytę”. Decyzje właściciela (7.12): przy każdej pozycji Załadunku i przy postoju
-   w naszym magazynie kierowca zaznacza „Sprawdzone: brak uszkodzeń towaru — jest ok.”; biuro może
+   w naszym magazynie kierowca zaznacza „Sprawdzone — brak widocznych uszkodzeń towaru.”; biuro może
    dopisać do dostawy „Do zabrania dodatkowo” (opis, zdjęcie albo zrzut ekranu), a kierowca zaznacza „Zabrane”.
 
    Blokada jest w TELEFONIE (okno pozycji, licznik, przycisk startu), a od wydania 7.12 także w programie (twarda
    blokada, domyślnie włączona; TRASY_WYMAGAJ_SPRAWDZENIA_PLYT=0 wyłącza ją na awarię). Program mówi o niej polem trasy
-   `plyty_wymagane`: wtedy pozycja z numerem potwierdzonym starszą wersją (bez potwierdzenia płyt) czeka na „Sprawdzone:
-   brak uszkodzeń”, żeby telefon nie ruszył w odmowę z serwera. Bez tego pola — jak dotąd: taka pozycja jest gotowa. Brak pól
+   `plyty_wymagane`: wtedy pozycja z numerem potwierdzonym starszą wersją (bez potwierdzenia płyt) czeka na „Sprawdzone —
+   brak widocznych uszkodzeń”, żeby telefon nie ruszył w odmowę z serwera. Bez tego pola — jak dotąd: taka pozycja jest gotowa. Brak pól
    „Do zabrania” w danych znaczy „nic do zabrania”. */
 // Właściciel 2026-12-09: ogólniejszy tekst — kierowca nie zawsze może sprawdzić grubość i dekor wszystkich płyt (dawniej: „Sprawdziłem
 // płyty: dekor, grubość i ilość zgodne z dokumentem”). Pole i zapis (plyty_sprawdzone) bez zmian.
 // Właściciel 2026-12-10: napisy bez rodzaju (nie w 1. osobie) — „Sprawdzone: …”. Pole i zapis bez zmian.
-const TEKST_PLYT = 'Sprawdzone: brak uszkodzeń towaru — jest ok.';
+const TEKST_PLYT = 'Sprawdzone — brak widocznych uszkodzeń towaru.';
 
 /* Czy biuro dopisało do dostawy coś „Do zabrania dodatkowo” (opis albo zdjęcie). Czysta funkcja. */
 function jestCoZabrac(p) {
@@ -582,22 +601,32 @@ function brakiZaladunku(p, plytyWymagane) {
 /* Czego brakuje punktowi trasy, żeby auto mogło wyjechać. Pusta lista = nic nie trzyma. Nasze miejsce, dostawa zdjęta
    z trasy albo już zamknięta i każdy niejasny przypadek (pusty obiekt, brak stanu) — pusta lista. Czysta funkcja:
    z niej liczy się „X z Y”, przycisk „Rozpocznij trasę” i podpowiedź „do wyjazdu brakuje…”. */
-function brakiPozycji(p, plytyWymagane) {
+function brakiPozycji(p, plytyWymagane, wzWymagane) {
+  // Trasa od 15.12 (`wz_wymagane`): KAŻDY czekający punkt (także nasze miejsce i odłożony) musi mieć numer WZ od biura,
+  // a dostawa do klienta — potwierdzony WZ (web/wz.js). Bez trzeciego argumentu — jak dotąd.
+  if (wzWymagane && typeof brakWzPunktu === 'function' && brakWzPunktu(p, true) === 'WZ od biura') return ['WZ od biura'];
   if (!p || typeof p !== 'object' || p.nasze || p.status !== 'oczekuje') return [];
   if (odlozonaNaPozniej(p)) return [];       // „Załaduję później” (10.12) — nie trzyma wyjazdu
-  return brakiZaladunku(p, plytyWymagane);
+  const braki = brakiZaladunku(p, plytyWymagane);
+  if (wzWymagane && brakWzPunktu(p, true) === 'WZ' && !braki.includes('numer zamówienia')) braki.unshift('numer zamówienia');
+  return braki;
 }
 
-/* Ile pozycji trasy czeka na numer, ile na „Zabrane”, a ile (przy twardej blokadzie) na samo „Sprawdzone: brak uszkodzeń”. */
+/* Ile pozycji trasy czeka na numer, ile na „Zabrane”, a ile (przy twardej blokadzie) na samo „Sprawdzone — brak widocznych uszkodzeń”. */
 function brakiDoWyjazdu(trasa) {
   const w = { numer: 0, zabrane: 0, plyty: 0 };
   const wymagane = !!(trasa && trasa.plyty_wymagane);
+  // WZ trzymają tylko PRZED wyjazdem (właściciel 14.12) — w trasie żadnych blokad z powodu WZ
+  const wz = !!(trasa && trasa.wz_wymagane && trasa.status === 'planowana');
   ((trasa && Array.isArray(trasa.przystanki)) ? trasa.przystanki : []).forEach(p => {
-    const b = brakiPozycji(p, wymagane);
+    const b = brakiPozycji(p, wymagane, wz);
+    if (b.includes('WZ od biura')) w.wz_biura = (w.wz_biura || 0) + 1;
+    if (wz) w.wz = true;
     if (b.includes('numer zamówienia')) w.numer++;
     if (b.includes('zabrane')) w.zabrane++;
     if (b.includes('płyty')) w.plyty++;
   });
+  if (wz && typeof brakZdjeciaLadunku === 'function' && brakZdjeciaLadunku(trasa)) w.ladunek = 1;   // 15.12: jedno zdjęcie ładunku
   return w;
 }
 
@@ -605,9 +634,11 @@ function brakiDoWyjazdu(trasa) {
 function tekstBrakowDoWyjazdu(b) {
   const przy = n => n + ' ' + odmiana(n, 'pozycji', 'pozycjach', 'pozycjach');
   const czesci = [];
-  if (b.numer) czesci.push('numeru zamówienia przy ' + przy(b.numer));
+  if (b.wz_biura) czesci.push('numeru WZ od biura przy ' + b.wz_biura + ' ' + odmiana(b.wz_biura, 'punkcie', 'punktach', 'punktach') + ' (zadzwoń do biura)');
+  if (b.numer) czesci.push((b.wz ? 'potwierdzenia WZ przy ' : 'numeru zamówienia przy ') + przy(b.numer));
   if (b.zabrane) czesci.push('„Zabrane” przy ' + (b.numer ? b.zabrane : przy(b.zabrane)));
-  if (b.plyty) czesci.push('„Sprawdzone: brak uszkodzeń” przy ' + (b.numer || b.zabrane ? b.plyty : przy(b.plyty)));
+  if (b.plyty) czesci.push('„Sprawdzone — brak widocznych uszkodzeń” przy ' + (b.numer || b.zabrane ? b.plyty : przy(b.plyty)));
+  if (b.ladunek) czesci.push('jednego zdjęcia całego ładunku');
   return czesci.length ? 'Do wyjazdu brakuje: ' + czesci.join(', ') + '.' : '';
 }
 
@@ -615,7 +646,7 @@ function tekstBrakowDoWyjazdu(b) {
    w jednym wierszu. Gdy brakuje i numerów, i „Zabrane”, linia ma klasę „dwa-braki” (bez znaku zegara — pomiar 7.12:
    z zegarem zdanie o dwóch brakach nie mieściło się na 360 px). Same liczby, bez danych z bazy. */
 function htmlBrakowZaladunku(bezNumeru, bezZabrane, bezPlyt) {
-  // Same pozycje potwierdzone starszą wersją (numer jest, „Sprawdzone: brak uszkodzeń” brak) — twarda blokada płyt, 7.12.
+  // Same pozycje potwierdzone starszą wersją (numer jest, „Sprawdzone — brak widocznych uszkodzeń” brak) — twarda blokada płyt, 7.12.
   if (!bezNumeru && !bezZabrane && bezPlyt) return `<span id="z-braki">płyty niesprawdzone: <b>${Number(bezPlyt)}</b></span>`;
   if (bezNumeru && bezZabrane) {
     return `<span id="z-braki">brak: numeru <b>${Number(bezNumeru)}</b>, „Zabrane” <b>${Number(bezZabrane)}</b></span>`;

@@ -50,33 +50,49 @@ async function oknoZalacznikow(przystanekId, tytul) {
   const zaladunek = zalaczniki.filter(z => z.typ === 'zaladunek');
   // „Do zabrania dodatkowo” (7.12) to zdjęcie od BIURA, nie dowód kierowcy — osobna sekcja na końcu, z podpisem skąd jest.
   const doZabrania = zalaczniki.filter(z => z.typ === 'do_zabrania');
+  // Dokument WZ (15.12.2026): zdjęcie kierowcy przy punkcie i — osobno podpisane — zdjęcie, z którego biuro wzięło numer.
+  // Kolejność grup (właściciel 14.12): WZ, ładunek, podpis — potem Załadunek z rana i „Do zabrania”.
+  const wz = zalaczniki.filter(z => z.typ === 'wz');
+  const wzBiura = zalaczniki.filter(z => z.typ === 'wz_biuro');
+  const wzZaladunku = zalaczniki.filter(z => z.typ === 'wz_zaladunek');    // WZ od kierowcy rano przy Załadunku (14.12, kilka WZ)
+  // data-powieksz: te zdjęcia też otwierają się w powiększeniu nad oknem ze strzałkami (wydanie 14.12), jak pozostałe dowody.
+  const galeria = (lista, alt) => `<div class="galeria">${lista.map(z => `
+          <a class="dowod" href="${escHtml(adresPliku(z.plik, token))}" target="_blank" rel="noopener"
+             data-powieksz="${escHtml(adresPliku(z.plik, token))}" data-rodzaj="${escHtml(alt)}">
+            <img src="${escHtml(adresPliku(z.plik, token))}" alt="${escHtml(alt)}" loading="lazy">
+          </a>`).join('')}</div>`;
 
   okno({
     tytul: 'Dowód dostawy — ' + (tytul || ''),
     szerokie: true,
     tresc: `
-      ${podpisy.length ? `<h3>Podpis odbierającego</h3>
+      ${wz.length || wzBiura.length || wzZaladunku.length ? `<h3>Dokument WZ${wz.length > 1 ? ` (${wz.length})` : ''}</h3>${galeria(wz, 'dokument WZ')}${
+        wzZaladunku.length ? `<div class="male slaby" style="margin-top:6px">Przy załadunku:</div>${galeria(wzZaladunku, 'WZ przy załadunku')}` : ''}${
+        wzBiura.length ? `<div class="male slaby" style="margin-top:6px">Zdjęcie WZ dodane przez biuro:</div>${galeria(wzBiura, 'WZ od biura')}` : ''}` : ''}
+      ${zdjecia.length ? `<h3 style="margin-top:16px">Zdjęcie ładunku${zdjecia.length > 1 ? ` (${zdjecia.length})` : ''}</h3>${galeria(zdjecia, 'zdjęcie')}` : ''}
+      ${podpisy.length ? `<h3 style="margin-top:16px">Podpis odbierającego</h3>
         <div class="galeria">${podpisy.map(z => `
-          <a class="dowod" href="${adresPliku(z.plik, token)}" target="_blank" rel="noopener">
+          <a class="dowod" href="${adresPliku(z.plik, token)}" target="_blank" rel="noopener"
+             data-powieksz="${escHtml(adresPliku(z.plik, token))}" data-rodzaj="Podpis odbierającego">
             <img src="${adresPliku(z.plik, token)}" alt="podpis" loading="lazy">
           </a>`).join('')}</div>` : ''}
       ${zaladunek.length ? `<h3 style="margin-top:16px">Załadunek (${zaladunek.length})</h3>
         <div class="galeria">${zaladunek.map(z => `
-          <a class="dowod" href="${adresPliku(z.plik, token)}" target="_blank" rel="noopener">
+          <a class="dowod" href="${adresPliku(z.plik, token)}" target="_blank" rel="noopener"
+             data-powieksz="${escHtml(adresPliku(z.plik, token))}" data-rodzaj="Załadunek">
             <img src="${adresPliku(z.plik, token)}" alt="załadunek" loading="lazy">
-          </a>`).join('')}</div>` : ''}
-      ${zdjecia.length ? `<h3 style="margin-top:16px">Zdjęcia (${zdjecia.length})</h3>
-        <div class="galeria">${zdjecia.map(z => `
-          <a class="dowod" href="${adresPliku(z.plik, token)}" target="_blank" rel="noopener">
-            <img src="${adresPliku(z.plik, token)}" alt="zdjęcie" loading="lazy">
           </a>`).join('')}</div>` : ''}
       ${doZabrania.length ? `<h3 style="margin-top:16px">Do zabrania dodatkowo — od biura (${doZabrania.length})</h3>
         <div class="galeria">${doZabrania.map(z => `
-          <a class="dowod" href="${escHtml(adresPliku(z.plik, token))}" target="_blank" rel="noopener">
+          <a class="dowod" href="${escHtml(adresPliku(z.plik, token))}" target="_blank" rel="noopener"
+             data-powieksz="${escHtml(adresPliku(z.plik, token))}" data-rodzaj="Do zabrania dodatkowo">
             <img src="${escHtml(adresPliku(z.plik, token))}" alt="do zabrania" loading="lazy">
           </a>`).join('')}</div>` : ''}
       <p class="male slaby" style="margin-top:14px">Dotknij, żeby powiększyć.
         Pliki leżą też w folderze <code>pliki/</code> obok programu.</p>`,
+    // 14.12.2026: dotknięcie otwiera powiększenie nad tym oknem ze strzałkami po wszystkich zdjęciach punktu (biuro.js), a nie
+    // nową kartę przeglądarki (w oknie aplikacji to było dużo klikania). Ctrl+klik dalej otwiera plik w nowej karcie.
+    poOtwarciu: pole => { if (typeof podepnijPowiekszenia === 'function') podepnijPowiekszenia(pole, tytul || ''); },
     przyciski: [
       { napis: 'Zamknij', klik: z => z() },
       { napis: 'Wydrukuj potwierdzenie', ikona: 'drukuj', klasa: 'glowny',
@@ -93,8 +109,9 @@ async function wydrukPotwierdzenia(przystanekId) {
     tokenDoPlikow(),
   ]);
   const podpis = (p.zalaczniki || []).find(z => z.typ === 'podpis');
-  const zdjecia = (p.zalaczniki || []).filter(
-    z => z.typ === 'zdjecie' || z.typ === 'zaladunek').slice(0, 4);
+  // Kolejność (właściciel 14.12): WZ, ładunek, podpis.
+  const zdjecia = [...(p.zalaczniki || []).filter(z => z.typ === 'wz'), ...(p.zalaczniki || []).filter(
+    z => z.typ === 'zdjecie' || z.typ === 'zaladunek')].slice(0, 4);
   const adres = adresJednymCiagiem(p);   // ta sama funkcja co wszędzie indziej
 
   const okienko = window.open('', '_blank');
@@ -140,17 +157,19 @@ async function wydrukPotwierdzenia(przystanekId) {
         : escHtml(OPIS_STATUSU[p.status] || p.status.toUpperCase())}</span></td></tr>
       ${p.towar ? `<tr><th>Towar</th><td>${escHtml(p.towar)}</td></tr>` : ''}
       ${p.dokument ? `<tr><th>Numer zamówienia</th><td>${escHtml(p.dokument)}</td></tr>` : ''}
+      ${p.wz_numer ? `<tr><th>Dokument WZ</th><td>${escHtml(p.wz_numer)}${p.wz_potw_o ? ' — potwierdzone przez kierowcę' : ''}</td></tr>` : ''}
       ${p.odebral ? `<tr><th>Odebrał</th><td><b>${escHtml(p.odebral)}</b></td></tr>` : ''}
       ${p.notatka ? `<tr><th>Uwagi</th><td>${escHtml(p.notatka)}</td></tr>` : ''}
+      ${p.trasa ? `<tr><th>Trasa</th><td>Nr ${escHtml(String(p.trasa))}</td></tr>` : ''}
       <tr><th>Kierowca</th><td>${escHtml(p.kierowca_imie || '—')}${
         p.pojazd_nazwa ? ' · ' + escHtml(p.pojazd_nazwa) : ''}${
         p.rejestracja ? ' (' + escHtml(p.rejestracja) + ')' : ''}</td></tr>
     </table>
-    ${podpis ? `<p><b>Podpis odbierającego</b></p>
-      <img class="podpis" src="${adresPliku(podpis.plik, token)}" alt="podpis">` : ''}
     ${zdjecia.length ? `<p style="margin-top:16px"><b>Zdjęcia z dostawy</b></p>
       <div class="zdjecia">${zdjecia.map(z =>
         `<img src="${adresPliku(z.plik, token)}" alt="zdjęcie">`).join('')}</div>` : ''}
+    ${podpis ? `<p style="margin-top:16px"><b>Podpis odbierającego</b></p>
+      <img class="podpis" src="${adresPliku(podpis.plik, token)}" alt="podpis">` : ''}
     <div class="stopka">Wydrukowano ${escHtml(czasTeraz())} z Panelu Zarządczego SP.</div>
     <p class="nodruku" style="margin-top:20px">
       <button onclick="window.print()" style="padding:10px 18px;font-size:14px">Drukuj</button></p>
@@ -167,7 +186,7 @@ async function oknoHistoriiKlienta(klientId, nazwa) {
       <td><span class="plakietka p-${h.status}">${
         h.status === 'dostarczone' ? ikonka('haczyk') : h.status === 'nieudane' ? ikonka('zamknij') + escHtml(h.powod || '') : escHtml(h.status)
       }</span></td>
-      <td class="male" data-etykieta="Nr zamówienia">${escHtml(h.dokument || '')}</td>
+      <td class="male" data-etykieta="Nr zamówienia">${escHtml(h.dokument || '')}${h.wz_numer ? (h.dokument ? '<br>' : '') + escHtml(h.wz_numer) : ''}</td>
       <td class="male" data-etykieta="Towar">${escHtml((h.towar || '').slice(0, 40))}</td>
       <td class="male" data-etykieta="Odebrał">${escHtml(h.odebral || '')}</td>
       <td class="male" data-etykieta="Kierowca">${escHtml(h.kierowca_imie || '')}</td>
@@ -229,7 +248,7 @@ function oknoSzukania(poczatkowa) {
             <table><thead><tr><th>Dzień</th><th>Klient</th><th>Nr zamówienia</th>
               <th>Status</th><th>Kierowca</th><th>Odebrał</th><th></th></tr></thead>
             <tbody>${lista.map(h => `<tr>
-              <td>${escHtml(polskaData(h.data))}</td>
+              <td>${escHtml(polskaData(h.data))}${h.trasa ? `<br><span class="male slaby">${escHtml(napisNrTrasy({ id: h.trasa }))}</span>` : ''}</td>
               <td><b>${escHtml(h.klient_nazwa)}</b></td>
               <td class="male">${escHtml(h.dokument || '')}</td>
               <td><span class="plakietka p-${h.status}">${
@@ -302,12 +321,11 @@ function htmlWynikowSzukania(d) {
     + `<span class="male slaby">${reszta}</span>${dopisek || ''}</button>`;
   const czesci = [];
   if (trasy.length) czesci.push('<div class="wyniki-grupa">Trasy</div>' + trasy.map(t => wiersz(
-    `data-wynik-trasa="${t.id}"`, t.nazwa || ('Trasa ' + polskaData(t.data)),
-    [polskaData(t.data), escHtml(etykietaStatusuTrasy(t.status)), t.kierowca_imie ? escHtml(t.kierowca_imie) : '',
-      t.auto_nazwa ? escHtml(t.auto_nazwa) : '', t.punktow + ' pkt'].filter(Boolean).join(' · '))).join(''));
+    `data-wynik-trasa="${t.id}"`, napisNrTrasy(t) + (t.nazwa ? ' · ' + t.nazwa : ''),
+    [opisTrasyHtml(t), escHtml(etykietaStatusuTrasy(t.status)), t.punktow + ' pkt'].join(' · '))).join(''));
   if (dostawy.length) czesci.push('<div class="wyniki-grupa">Dostawy</div>' + dostawy.map(h => wiersz(
     `data-wynik-trasa="${h.trasa}"`, h.klient_nazwa,
-    [h.dokument ? escHtml(h.dokument) : '', polskaData(h.data), statusDostawySzukaj(h.status),
+    [h.dokument ? escHtml(h.dokument) : '', h.trasa ? escHtml(napisNrTrasy({ id: h.trasa })) : '', polskaData(h.data), statusDostawySzukaj(h.status),
       h.kierowca_imie ? escHtml(h.kierowca_imie) : '',
       h.status === 'oczekuje' && h.kolejnosc ? h.kolejnosc + '. z ' + (h.punktow_trasy || '?') : ''].filter(Boolean).join(' · '),
     trafienie(h))).join(''));

@@ -24,7 +24,7 @@ EKRANY.pulpit = {
     const nieudaneWidoczne = podglad ? p.nieudane
       : filtrujPulpit(p.nieudane, czytajFiltryPulpitu(), AKCESORIA_PULPITU.nieudane(p.trasy));
     pulpitSprawy = {
-      pilne: 0, zalegle: null, odrzucone: 0, braki: null,
+      pilne: 0, zalegle: null, braki: null,
       punkty: razem.ile, dostarczone: razem.ok, nieudane: razem.nie,
       // Lista „Do zatwierdzenia” obejmuje dostawy ze wszystkich dni, więc kafelek bierze liczbę z niej (niżej, po jej
       // wczytaniu). Konto „podgląd” tej listy nie dostaje — ma liczbę dnia z pulpitu.
@@ -33,8 +33,9 @@ EKRANY.pulpit = {
       dzisiaj: data === dzisiaj(), podglad, data,
       // Trasa bez kierowcy to codzienna kontrola biura; w dniach minionych nie ma już czego przydzielać.
       bezKierowcy: data >= dzisiaj() ? p.trasy.filter(t => !t.kierowca_imie && t.status === 'planowana').length : 0,
-      // konto „podgląd” nie ma dostępu do zaległych, odrzuconych i braków (serwer odpowiada 403) — nie pytamy
-      oczekiwane: new Set(['zywo'].concat(podglad ? [] : ['przyjecie', 'zalegle', 'odrzucone', 'braki'])),
+      // konto „podgląd” nie ma dostępu do zaległych i braków (serwer odpowiada 403) — nie pytamy. Odrzucone zapisy z telefonów
+      // nie są sprawą Pulpitu od 14.12.2026 (właściciel, F) — leżą do wglądu w Ustawienia → Serwer → Odrzucone zapisy.
+      oczekiwane: new Set(['zywo'].concat(podglad ? [] : ['przyjecie', 'zalegle', 'braki'])),
     };
 
     pole.innerHTML = `
@@ -119,11 +120,6 @@ EKRANY.pulpit = {
     if (!podglad) API.get('/api/zalegle').then(w => {
       pulpitSprawy.zalegle = w.zalegle.length ? w.zalegle : null;
     }).catch(() => {}).then(() => gotowe('zalegle'));
-
-    // Dowody, których serwer nie przyjął — podpis odbiorcy czeka na decyzję biura.
-    if (!podglad) API.get('/api/odrzucone').then(w => {
-      pulpitSprawy.odrzucone = (w.odrzucone || []).length;
-    }).catch(() => {}).then(() => gotowe('odrzucone'));
 
     // krótka zajawka listy braków — pełna jest przy raportach
     if (!podglad) API.get('/api/braki').then(w => {
@@ -285,7 +281,7 @@ function podepnijChipyAut(pole) {
    Te same sprawy, te same warunki pokazywania i te same przejścia co dawna lista (alarmy tylko dla administratora);
    dopisane są liczby dnia (punkty, dostarczone, nieudane) i „do zatwierdzenia”. Każda odpowiedź serwera uzupełnia
    swoją część stanu i przerysowuje cały rząd, więc kolejność jest stała bez względu na to, która przyjdzie pierwsza. */
-let pulpitSprawy = { alarmy: [], pilne: 0, zalegle: null, odrzucone: 0, braki: null, oczekiwane: new Set() };
+let pulpitSprawy = { alarmy: [], pilne: 0, zalegle: null, braki: null, oczekiwane: new Set() };
 
 /* Jeden filtr braków dla kafelka „Do sprawdzenia” na Pulpicie i dla listy po kliknięciu (ekran „Do sprawdzenia”):
    raport pracy powstaje sam z tras, a punkty z minionych tras („niezamknięty”) liczy kafelek „Zaległe dostawy” —
@@ -418,10 +414,6 @@ function kafelkiPulpitu(s) {
     kod: 'zalegle', etykieta: 'Zaległe dostawy', liczba: s.zalegle.length, klasa: 'pilne', idzie: 'zalegle',
     opis: s.zalegle.slice(0, 3).map(z => z.klient_nazwa).join(', ') + (s.zalegle.length > 3 ? '…' : '') + ' — wyznacz nadrobienie',
   });
-  if (s.odrzucone) lista.push({
-    kod: 'odrzucone', etykieta: 'Odrzucone zapisy z telefonów', liczba: s.odrzucone, klasa: 'pilne', idzie: 'odrzucone',
-    opis: 'Przyjmij albo pobierz',
-  });
   if (s.pilne) lista.push({
     kod: 'pilne', etykieta: 'Sprawy do decyzji na trasach', liczba: s.pilne, klasa: 'uwaga', idzie: 'zywo',
     opis: 'Szczegóły w sekcji „Trasy dziś” niżej.',
@@ -484,7 +476,6 @@ function liczbyPulpitu(s) {
 function idzZLiczbyPulpitu(k) {
   if (!k) return;
   if (k.idzie === 'zalegle') pokazEkran('zalegle');
-  else if (k.idzie === 'odrzucone') pokazEkran('odrzucone');
   else if (k.idzie === 'bez-kierowcy') pokazTrasyBezKierowcy(k.dzien);
   // ten sam zakres, żeby liczba z pulpitu zgadzała się z listą po kliknięciu
   else if (k.idzie === 'braki') pokazEkran('statystyki', { czesc: jestAdministratorem() ? 'praca' : 'sprawdzenie', od: k.od, do: k.do });
@@ -1131,7 +1122,8 @@ function stanKartyTrasy(t, dzis) {
 function kartaTrasyTydzien(t, dzis) {
   const stanK = stanKartyTrasy(t, dzis);
   // Trasa bez kierowcy — ten sam wzór co w Dniu i na Liście (decyzja 8.12, B5): nazwa trasy albo „Trasa <data>”, pod nią „bez kierowcy”.
-  const tytul = t.nazwa || t.kierowca_imie || 'Trasa ' + polskaData(t.data);
+  // 14.12.2026: na początku numer trasy (plakietka „Nr 413”), obok nazwa trasy albo kierowca; data stoi w nagłówku kolumny.
+  const tytul = t.nazwa || t.kierowca_imie || '';
   const wszyscy = t.klienci || [];
   const ruszyla = wszyscy.some(k => k.status !== 'oczekuje');
   const klienci = stanK === 'zakonczona' ? [] : ruszyla ? wszyscy.filter(k => k.status !== 'dostarczone') : wszyscy;
@@ -1143,12 +1135,12 @@ function kartaTrasyTydzien(t, dzis) {
   // Długa trasa („+ jeszcze N”, właściciel 2.12): 1. klik rozwija WSZYSTKICH klientów w kolejności jazdy ze stanem
   // (✓ ✗ •) i pokazuje pod kartą „Otwórz trasę” / „Zwiń”; kolejny klik w kartę ją zwija. Krótkie otwierają się od razu.
   const dluga = klienci.length > KLIENCI_NA_KARCIE;
-  const meta = [t.wyjazd_o ? escHtml(t.wyjazd_o) : '', escHtml(t.pojazd_nazwa || 'bez auta'),
-    t.nazwa || !t.kierowca_imie ? escHtml(t.kierowca_imie || 'bez kierowcy') : ''].filter(Boolean).join(' · ');
+  const meta = [t.wyjazd_o ? escHtml(t.wyjazd_o) : '', `<b>${escHtml(polskaData(t.data))}</b>`,
+    `<b>${escHtml(t.kierowca_imie || 'bez kierowcy')}</b>`, `<b>${escHtml(t.pojazd_nazwa || 'bez auta')}</b>`].filter(Boolean).join(' · ');
   const slowo = etykietaStatusuTrasy(t.status);
   const karta = `<button type="button" class="karta-tygodnia kt-${stanK}" data-trasa="${t.id}"${dluga ? ' data-rozwin aria-expanded="false"' : ''}>
-      <span class="kt-tytul">${ikonka('ciezarowka')}<span>${escHtml(tytul)}</span></span>
-      <span class="kt-wiersz">${meta}</span>
+      <span class="kt-tytul nazwa-trasy">${plakietkaNrTrasy(t)}${tytul ? `<span>${escHtml(tytul)}</span>` : ''}</span>
+      <span class="kt-wiersz"><span>${meta}</span></span>
       ${klienci.length ? `<span class="kt-klienci kt-krotka">${klienci.slice(0, KLIENCI_NA_KARCIE).map(wiersz).join('')}${
         dluga ? `<span class="kt-wiecej">+ jeszcze ${klienci.length - KLIENCI_NA_KARCIE}${ikonka('szewron-dol', 14, true)}</span>` : ''}</span>`
         : ''}${   /* pusta trasa: bez osobnego „bez punktów” — stopka i tak mówi „0 punktów” (audyt 7/8.12: ta sama informacja dwa razy) */
@@ -1495,7 +1487,7 @@ function miniaturyDowodow(zal, typ, etykieta, token, podpis) {
   if (!lista.length || !token) return '';
   return `<div class="dp-zal"><span class="slaby">${etykieta}${lista.length > 1 ? ' (' + lista.length + ')' : ''}</span><div class="dp-rzad">${
     lista.map(z => `<button type="button" class="dp-miniatura${typ === 'podpis' ? ' dp-podpis' : ''}" data-powieksz="${
-      escHtml(adresPliku(z.plik, token))}" data-podpis="${escHtml(podpis)}" aria-label="Powiększ: ${escHtml(etykieta)}">
+      escHtml(adresPliku(z.plik, token))}" data-podpis="${escHtml(podpis)}" data-rodzaj="${escHtml(etykieta)}" aria-label="Powiększ: ${escHtml(etykieta)}">
       <img src="${escHtml(adresPliku(z.plik, token))}" alt="" loading="lazy" decoding="async"></button>`).join('')}</div></div>`;
 }
 
@@ -1621,25 +1613,96 @@ function htmlPlytIZabrania(x, token, zNiewiadomym) {
 }
 
 /* Powiększenie zdjęcia to osobna nakładka, a nie okno(): okno() jest jedno i nadpisałoby otwartą kartę punktu
-   (biuro straciłoby wpisaną notatkę). Zamyka się kliknięciem, Esc albo przyciskiem. */
-function oknoPowiekszenia(adres, podpis) {
+   (biuro straciłoby wpisaną notatkę). Zamyka się kliknięciem w zdjęcie albo tło, Esc albo przyciskiem „Zamknij”.
+   14.12.2026 (zgłoszenie właściciela: „zdjęcie otwiera się POD oknem punktu”): odswiezZnacznikOkna (app.js) daje oknu i pytaniu
+   z-index 2147483637/8 (inline, !important), więc dawna nakładka z z-index 1200 leżała pod otwartym oknem. Teraz <dialog> przez
+   showModal() — warstwa górna przeglądarki, ponad KAŻDYM z-index (okno, pytanie, mapy, zoom „Większy”); starsza przeglądarka bez
+   showModal dostaje div z z-index ponad oknem i pytaniem. Zamknięcie nie rusza okna pod spodem (to samo przewinięcie), a fokus
+   wraca na miniaturę. Galeria: strzałki (przyciski, ← → na klawiaturze, przesunięcie palcem) przechodzą po wszystkich zdjęciach
+   punktu — także podpisie i załadunku — z licznikiem „2 z 5”.
+   galeria = [{ adres, podpis }] (bez niej: jedno zdjęcie), nr = które otworzyć, zrodlo = element, na który wraca fokus. */
+function oknoPowiekszenia(adres, podpis, galeria, nr, zrodlo) {
   const stare = document.getElementById('dp-lightbox');
-  if (stare) stare.remove();
-  const tlo = document.createElement('div');
+  if (stare && stare._zamknij) stare._zamknij(); else if (stare) stare.remove();
+  const lista = galeria && galeria.length ? galeria : [{ adres, podpis }];
+  let biezacy = Math.min(Math.max(0, Number.isInteger(nr) ? nr : lista.findIndex(z => z.adres === adres)), lista.length - 1);
+  const wiele = lista.length > 1;
+  const zDialogiem = typeof document.createElement('dialog').showModal === 'function';
+  const tlo = document.createElement(zDialogiem ? 'dialog' : 'div');
   tlo.id = 'dp-lightbox';
   tlo.className = 'dp-lightbox';
-  tlo.setAttribute('role', 'dialog');
-  tlo.setAttribute('aria-label', podpis || 'Podgląd zdjęcia');
-  tlo.innerHTML = `<div class="dp-lightbox-pasek"><span>${escHtml(podpis || '')}</span>
-      <button type="button" class="maly" id="dp-lightbox-zamknij">Zamknij</button></div>
-    <div class="dp-lightbox-ramka"><img src="${escHtml(adres)}" alt="${escHtml(podpis || '')}"></div>`;
-  const zamknij = () => { tlo.remove(); document.removeEventListener('keydown', naKlawisz, true); };
-  const naKlawisz = e => { if (e.key === 'Escape') { e.stopPropagation(); zamknij(); } };
-  tlo.addEventListener('click', e => { if (e.target === tlo || e.target.closest('#dp-lightbox-zamknij') || e.target.closest('.dp-lightbox-ramka')) zamknij(); });
+  if (!zDialogiem) { tlo.setAttribute('role', 'dialog'); tlo.setAttribute('aria-modal', 'true'); }
+  const strzalka = (krok, ikona, opis) => `<button type="button" class="maly dp-lightbox-strzalka" data-krok="${krok}" aria-label="${opis}" title="${opis}">${ikonka(ikona, 20)}</button>`;
+  tlo.innerHTML = `<div class="dp-lightbox-pasek"><span class="dp-lightbox-podpis"></span>
+      ${wiele ? '<span class="dp-lightbox-licznik" aria-live="polite"></span>' : ''}
+      <button type="button" class="maly" id="dp-lightbox-zamknij">${ikonka('zamknij')}Zamknij</button></div>
+    <div class="dp-lightbox-ramka">${wiele ? strzalka(-1, 'szewron-lewo', 'Poprzednie zdjęcie') : ''}<img alt="">${
+      wiele ? strzalka(1, 'szewron-prawo', 'Następne zdjęcie') : ''}</div>`;
+  const obraz = tlo.querySelector('img');
+  const pokaz = () => {
+    const z = lista[biezacy];
+    obraz.src = z.adres;
+    obraz.alt = z.podpis || 'Zdjęcie';
+    tlo.querySelector('.dp-lightbox-podpis').textContent = z.podpis || '';
+    tlo.setAttribute('aria-label', z.podpis || 'Podgląd zdjęcia');
+    const licznik = tlo.querySelector('.dp-lightbox-licznik');
+    if (licznik) licznik.textContent = `${biezacy + 1} z ${lista.length}`;
+  };
+  const krok = k => { if (!wiele) return; biezacy = (biezacy + k + lista.length) % lista.length; pokaz(); };
+  const powrot = zrodlo || document.activeElement;
+  const zamknij = () => {
+    document.removeEventListener('keydown', naKlawisz, true);
+    if (zDialogiem && tlo.open) tlo.close();
+    tlo.remove();
+    if (powrot && document.contains(powrot) && powrot.focus) powrot.focus({ preventScroll: true });
+  };
+  tlo._zamknij = zamknij;
+  // Esc zamyka tylko powiększenie, nie okno punktu pod spodem (jak pytanie() w app.js).
+  const naKlawisz = e => {
+    if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); zamknij(); }
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.stopPropagation(); e.preventDefault(); krok(e.key === 'ArrowLeft' ? -1 : 1); }
+  };
+  tlo.addEventListener('cancel', e => { e.preventDefault(); zamknij(); });
+  let przesuniete = false;
+  tlo.addEventListener('click', e => {
+    if (przesuniete) { przesuniete = false; return; }
+    const s = e.target.closest('.dp-lightbox-strzalka');
+    if (s) { krok(Number(s.dataset.krok)); return; }
+    if (e.target === tlo || e.target.closest('#dp-lightbox-zamknij') || e.target === obraz || e.target.classList.contains('dp-lightbox-ramka')) zamknij();
+  });
+  // Telefon: przesunięcie palcem w bok = następne / poprzednie (pionowe przewijanie nie zmienia zdjęcia).
+  let dotyk = null;
+  tlo.addEventListener('pointerdown', e => { dotyk = e.pointerType === 'mouse' ? null : [e.clientX, e.clientY]; });
+  tlo.addEventListener('pointerup', e => {
+    if (!dotyk) return;
+    const dx = e.clientX - dotyk[0], dy = e.clientY - dotyk[1];
+    dotyk = null;
+    if (wiele && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { przesuniete = true; krok(dx < 0 ? 1 : -1); }
+  });
   document.addEventListener('keydown', naKlawisz, true);
+  pokaz();
   document.body.appendChild(tlo);
+  if (zDialogiem) tlo.showModal();
+  else tlo.style.setProperty('z-index', String(Number(NAJWYZSZY_ZINDEX) - 5), 'important');
   const przycisk = tlo.querySelector('#dp-lightbox-zamknij');
   if (przycisk) przycisk.focus();
+  return zamknij;
+}
+
+/* Jedno podpięcie wszystkich miniatur [data-powieksz] w kontenerze: galerią są zdjęcia tego samego punktu (najbliższy
+   [data-galeria] albo .dp-media — na Pulpicie „Do zatwierdzenia” każda dostawa ma swój), inaczej cały kontener.
+   Podpis zdjęcia w powiększeniu: „rodzaj · klient/odbierający” (data-rodzaj, data-podpis) albo podpisDomyslny. */
+function podepnijPowiekszenia(kontener, podpisDomyslny) {
+  if (!kontener) return;
+  const opis = x => [x.dataset.rodzaj, x.dataset.podpis || podpisDomyslny].filter(Boolean).join(' · ');
+  kontener.querySelectorAll('[data-powieksz]').forEach(bt => bt.onclick = e => {
+    if (e && (e.ctrlKey || e.metaKey || e.shiftKey)) return;   // odnośnik <a> z Ctrl = nowa karta, jak dotąd
+    if (e) e.preventDefault();
+    const grupa = bt.closest('[data-galeria], .dp-media') || kontener;
+    const elementy = Array.from(grupa.querySelectorAll('[data-powieksz]'));
+    oknoPowiekszenia(bt.dataset.powieksz, opis(bt), elementy.map(x => ({ adres: x.dataset.powieksz, podpis: opis(x) })),
+      elementy.indexOf(bt), bt);
+  });
 }
 
 /* Wspólny blok „co kierowca zebrał”: pola, braki i miniatury. Ten sam na pulpicie („Do zatwierdzenia”)
@@ -1649,9 +1712,12 @@ function htmlDowodow(x, token, bezOdebralNotatki, zNiewiadomym) {
   const pole = (nazwa, wartosc) => wartosc ? `<div class="dp-pole"><span class="slaby">${nazwa}</span> ${escHtml(wartosc)}</div>` : '';
   const braki = brakiDowodow(x);
   const podpis = [x.klient_nazwa, x.odebral].filter(Boolean).join(' · ');
-  const miniatury = miniaturyDowodow(zal, 'podpis', 'Podpis odbierającego', token, podpis)
+  // Kolejność (właściciel 14.12): WZ, ładunek, podpis — potem Załadunek z rana.
+  const miniatury = miniaturyDowodow(zal, 'wz', 'Dokument WZ', token, x.klient_nazwa + ' · WZ')
     + miniaturyDowodow(zal, 'zdjecie', 'Zdjęcia', token, x.klient_nazwa)
-    + miniaturyDowodow(zal, 'zaladunek', 'Załadunek', token, x.klient_nazwa + ' · załadunek');
+    + miniaturyDowodow(zal, 'podpis', 'Podpis odbierającego', token, podpis)
+    + miniaturyDowodow(zal, 'zaladunek', 'Załadunek', token, x.klient_nazwa + ' · załadunek')
+    + miniaturyDowodow(zal, 'wz_zaladunek', 'WZ przy załadunku', token, x.klient_nazwa + ' · WZ przy załadunku');
   // Karta punktu ma już „Odebrał” i notatkę w pasku statusu — tam nie powtarzamy.
   return `${bezOdebralNotatki ? '' : pole('Odebrał:', x.odebral)}${pole('Numer zamówienia:', x.dokument)}${pole('Towar:', x.towar)}${bezOdebralNotatki ? '' : pole('Notatka:', x.notatka)}
     ${bezDowoduPowod(x) ? `<div class="dp-pole dp-brak">${ikonka('ostrzezenie')}Zakończone bez pełnego dowodu — powód kierowcy: ${escHtml(bezDowoduPowod(x))}</div>` : ''}
@@ -1687,7 +1753,7 @@ function podepnijPrzenosinyNaJutro(pole, trasy, poZapisie) {
 async function wzbogacNieudane(el, lista) {
   if (!el || !(lista || []).length) return;
   el.querySelectorAll('[data-do-trasy]').forEach(bt => bt.onclick = () => pokazEkran('trasa', { id: Number(bt.dataset.doTrasy) }));
-  if (jestPodgladem()) return;            // podgląd nie czyta załączników (serwer odmawia)
+  if (jestPodgladem() && !jestPrezesem()) return;   // podgląd nie czyta załączników (serwer odmawia); Prezes tak (14.12)
   let token = '';
   try { token = await tokenDoPlikow(); } catch (e) { return; }
   for (const n of lista) {
@@ -1696,7 +1762,7 @@ async function wzbogacNieudane(el, lista) {
     const slot = el.querySelector(`[data-nieudany="${n.id}"] .nu-dowody`);
     if (slot) slot.innerHTML = htmlDowodow({ klient_nazwa: n.klient_nazwa, status: 'nieudane', zalaczniki: zal }, token, true);
   }
-  el.querySelectorAll('[data-powieksz]').forEach(bt => bt.onclick = () => oknoPowiekszenia(bt.dataset.powieksz, bt.dataset.podpis));
+  podepnijPowiekszenia(el);
 }
 
 /* „Ostatnio zatwierdzone (24 h)”: zwijana sekcja tylko do odczytu. Punkty z `przyjeto_o` w ostatniej dobie (`/api/zatwierdzone`; starszy serwer: trasy z dzisiaj i wczoraj) (ręcznie albo automatycznie), z dowodami po rozwinięciu. */
@@ -1766,7 +1832,7 @@ function podepnijZatwierdzone(blok) {
       cel.innerHTML = (punkty.length < wszystkie.length
         ? `<div class="male slaby" style="margin-bottom:6px">Filtry ukrywają ${wszystkie.length - punkty.length} z ${wszystkie.length}.</div>` : '')
         + sekcjaZatwierdzonychHtml(punkty, token);
-      cel.querySelectorAll('[data-powieksz]').forEach(bt => bt.onclick = () => oknoPowiekszenia(bt.dataset.powieksz, bt.dataset.podpis));
+      podepnijPowiekszenia(cel);
       cel.querySelectorAll('[data-do-trasy]').forEach(bt => bt.onclick = () => pokazEkran('trasa', { id: Number(bt.dataset.doTrasy) }));
     } catch (e) {
       rysowane = false;
@@ -1785,9 +1851,11 @@ function wierszDoPrzyjecia(x, token) {
   const pole = (nazwa, wartosc) => wartosc ? `<div class="dp-pole"><span class="slaby">${nazwa}</span> ${escHtml(wartosc)}</div>` : '';
   const zal = x.zalaczniki || [];
   const braki = brakiDowodow(x);
-  const miniatury = miniaturyDowodow(zal, 'podpis', 'Podpis', token, [x.klient_nazwa, x.odebral].filter(Boolean).join(' · '))
+  const miniatury = miniaturyDowodow(zal, 'wz', 'Dokument WZ', token, x.klient_nazwa + ' · WZ')
     + miniaturyDowodow(zal, 'zdjecie', 'Zdjęcia', token, x.klient_nazwa)
-    + miniaturyDowodow(zal, 'zaladunek', 'Załadunek', token, x.klient_nazwa + ' · załadunek');
+    + miniaturyDowodow(zal, 'podpis', 'Podpis', token, [x.klient_nazwa, x.odebral].filter(Boolean).join(' · '))
+    + miniaturyDowodow(zal, 'zaladunek', 'Załadunek', token, x.klient_nazwa + ' · załadunek')
+    + miniaturyDowodow(zal, 'wz_zaladunek', 'WZ przy załadunku', token, x.klient_nazwa + ' · WZ przy załadunku');
   // Płyty i „Do zabrania” (7.12): na wierzchu krótka plakietka albo czerwony brak; kto i kiedy — pod „Więcej”.
   const plyty = stanPlytBiura(x, false);
   const zabr = stanZabraniaBiura(x, '');
@@ -1883,7 +1951,7 @@ async function rysujDoPrzyjecia(el, poZmianie) {
     oknoZwrotuDostawy(x.id, x.klient_nazwa, poZmianie, x.trasa, x);
   });
   el.querySelectorAll('[data-do-trasy]').forEach(bt => bt.onclick = () => pokazEkran('trasa', { id: Number(bt.dataset.doTrasy) }));
-  el.querySelectorAll('[data-powieksz]').forEach(bt => bt.onclick = () => oknoPowiekszenia(bt.dataset.powieksz, bt.dataset.podpis));
+  podepnijPowiekszenia(el);
   zastosujUkryciaPulpitu();
   return wszystkie.length;                // pulpit pokazuje tę liczbę jako kafelek „Do zatwierdzenia” (pełną, bez filtrów)
 }
@@ -2001,9 +2069,8 @@ function kartaTrasy(t) {
     t.status === 'zakonczona' ? 'var(--zielony)' : t.status === 'w_toku' ? 'var(--zolty)' : 'var(--akcent)'}">
       <span class="numer" title="${t.ile} ${odmiana(t.ile, 'punkt', 'punkty', 'punktów')} na trasie">${t.ile}</span>
       <span class="srodek">
-        <span class="nazwa">${escHtml(t.nazwa || 'Trasa ' + polskaData(t.data))}</span>
-        <span class="adres">${t.nazwa ? polskaData(t.data) + ' · ' : ''}${escHtml(t.kierowca_imie || 'bez kierowcy')}
-          ${t.pojazd_nazwa ? ' · ' + escHtml(t.pojazd_nazwa) : ''}</span>
+        <span class="nazwa nazwa-trasy">${plakietkaNrTrasy(t)}${t.nazwa ? `<span>${escHtml(t.nazwa)}</span>` : ''}</span>
+        <span class="adres">${opisTrasyHtml(t)}</span>
         <span class="dopisek">${t.ile_ok} ${odmiana(t.ile_ok, 'dostarczona', 'dostarczone', 'dostarczonych')}${
           t.ile_nie ? ', ' + t.ile_nie + ' ' + odmiana(t.ile_nie, 'nieudana', 'nieudane', 'nieudanych') : ''}
           z ${t.ile}${t.ile_uwag ? ` · <b style="color:var(--zolty)">${ikonka('ostrzezenie')}Uwagi w trasie: ${t.ile_uwag}</b>` : ''}${t.ile_do_przyjecia ? ` · <b style="color:var(--zolty)">${ikonka('klepsydra')}${t.ile_do_przyjecia + ' do zatwierdzenia'}</b>` : ''}</span>
@@ -2092,6 +2159,46 @@ function ostrzezenieCiezarowki(idAuta) {
     ? `<div class="wstega uwaga">${ikonka('ostrzezenie')}${OSTRZEZENIE_BEZ_KLUCZA_ORS}</div>` : '';
 }
 
+/* ---- Droga dla ciężarówki i drogi płatne (14.12.2026, decyzje właściciela: domyślnie zawsze droga darmowa, płatną wybiera
+   się ręcznie; ciężarówka to auto z typem „ciężarowe”, auto wyglądające na ciężarówkę dostaje ostrzeżenie, co zrobić).
+   Serwer liczy oba warianty w „Pokaż przebieg po drogach” (pole „drogi”) i zapamiętuje wybór przy trasie (/drogi). */
+function czasDrogi(minuty) { return godzinyMinuty(Number(minuty) || 0); }
+// 14.12: serwer liczy km płatne w tle po każdej zmianie trasy; gdy się nie uda — ten napis zamiast starej liczby (kierowca nic).
+const NAPIS_DROGI_SPRAWDZ = 'drogę trzeba sprawdzić ponownie (kliknij „Pokaż przebieg po drogach”)';
+function htmlDrogiTrasy(t) {
+  const d = t.droga_auta;
+  if (!d) return '';                                     // starszy serwer — bez zdania
+  const platne = Number(t.drogi_platne) === 1;
+  return `<div class="drogi-trasy">${wstegiOstrzezen(d.ostrzezenia)}<div class="male"><b>${escHtml(d.napis)}</b> · ${platne
+    ? 'drogi płatne dozwolone' : 'drogami darmowymi (domyślnie)'}${t.drogi_do_sprawdzenia
+    ? ` · <span class="tekst-uwaga" id="tr-drogi-sprawdz">${NAPIS_DROGI_SPRAWDZ}</span>`
+    : t.platne_km > 0 ? ` · <span class="tekst-uwaga">odcinek płatny ${liczbaPl(t.platne_km)} km</span>` : ''}</div></div>`;
+}
+function htmlWariantowDrog(d, edycja) {
+  if (!d) return '';
+  if (!d.sprawdzone) return (d.zdania || []).map(z => `<div class="male slaby">${escHtml(z)}</div>`).join('');
+  const wiersz = (klucz, x, napis) => x ? `<label class="plaska drogi-wariant"><input type="radio" name="tr-drogi" value="${klucz}"${
+    d.wybrana === (klucz === '1' ? 'platna' : 'darmowa') ? ' checked' : ''}${edycja ? '' : ' disabled'}> <span>${napis}: <b>${liczbaPl(x.km)} km</b>, ${
+    czasDrogi(x.minuty)}${x.platne_km > 0 ? ` (płatne ${liczbaPl(x.platne_km)} km)` : ''}</span></label>` : '';   // jeden <span>: etykieta „plaska” to flex z odstępem
+  if (!d.platna) return '<div class="male slaby drogi-warianty">Ta droga nie ma odcinków płatnych.</div>';
+  return `<div class="drogi-warianty" role="radiogroup" aria-label="Drogi płatne">${wstegiOstrzezen(d.zdania)}${
+    wiersz('0', d.darmowa, 'Drogą darmową')}${wiersz('1', d.platna, 'Z drogami płatnymi')}</div>`;
+}
+function podepnijWariantyDrog(pole, t, d, rysuj) {
+  pole.querySelectorAll('input[name="tr-drogi"]').forEach(r => r.onchange = async () => {
+    const platne = Number(r.value);
+    const w = await sprobuj(() => API.post(`/api/trasy/${t.id}/drogi`, { platne }));
+    if (!w) return;
+    t.drogi_platne = platne;
+    t.platne_km = platne ? (d.platna && d.platna.platne_km) : 0;
+    const x = platne ? d.platna : d.darmowa;
+    if (x && x.linia) rysuj(x.linia);
+    const linia = document.querySelector('.drogi-trasy');
+    if (linia) linia.outerHTML = htmlDrogiTrasy(t);
+    komunikat(platne ? 'Trasa z drogami płatnymi' : 'Trasa drogami darmowymi', 'ok');
+  });
+}
+
 function wstegiOstrzezen(lista) {
   return (lista || []).map(o => `<div class="wstega uwaga">${ikonka('ostrzezenie')}${escHtml(o)}</div>`).join('');
 }
@@ -2176,8 +2283,8 @@ function skrotDanychTrasy(t) {
     : 'bez punktów');
   return `<div class="trasa-skrot">
           <div class="trasa-skrot-opis">
-            <div class="trasa-skrot-glowne"><b>${escHtml(polskaData(t.data))}</b> · ${t.kierowca_imie ? escHtml(t.kierowca_imie) : brak('bez kierowcy')}
-              · ${auto || brak('bez auta')}
+            <div class="trasa-skrot-glowne">${plakietkaNrTrasy(t)} <b>${escHtml(polskaData(t.data))}</b> · ${t.kierowca_imie ? `<b>${escHtml(t.kierowca_imie)}</b>` : brak('bez kierowcy')}
+              · ${auto ? `<b>${auto}</b>` : brak('bez auta')}
               <span class="plakietka p-${escHtml(t.status)}">${escHtml(etykietaStatusuTrasy(t.status))}</span></div>
             <div class="male slaby">${drugi.join(' · ')}</div>
             ${t.uwagi ? `<div class="male trasa-skrot-uwagi" title="Uwagi dla kierowcy">${ikonka('pinezka')}${escHtml(t.uwagi)}</div>` : ''}
@@ -2219,7 +2326,7 @@ EKRANY.trasa = {
     const t = trasaWEdycji;
     const admin = kontoBiura();      // podgląd tras dostaje ten sam widok co kierowca: bez pól i przycisków zmian
     document.getElementById('tytul-ekranu').textContent =
-      (t.nazwa || 'Trasa') + ' · ' + polskaData(t.data);
+      napisNrTrasy(t) + ' · ' + (t.nazwa || 'Trasa') + ' · ' + polskaData(t.data);
 
     const kierowcy = await listaKierowcow();
     // Świeży stan aut: GK Flota mogła od rana uznać któreś za niesprawne.
@@ -2300,7 +2407,7 @@ EKRANY.trasa = {
         </details>
         </div>
       </div>` : `<div class="karta scisla">
-        <b>${escHtml(t.kierowca_imie || '')}</b> · ${escHtml(t.pojazd_nazwa || 'bez auta')}
+        <div class="nazwa-trasy">${plakietkaNrTrasy(t)}<span>${opisTrasyHtml(t)}</span></div>
         ${t.uwagi ? `<div class="wstega info" style="margin:10px 0 0">${ikonka('pinezka')}${escHtml(t.uwagi)}</div>` : ''}
       </div>`}
 
@@ -2389,6 +2496,7 @@ EKRANY.trasa = {
         <div class="karta-gora"><h2>Mapa</h2>
           <button class="maly" id="tr-przebieg">Pokaż przebieg po drogach</button>
         </div>
+        ${htmlDrogiTrasy(t)}
         <div class="mapa wysoka" id="tr-mapa"></div>
         <div class="male slaby" style="margin-top:8px" id="tr-info-mapa">
           Przerywana linia to odcinki w linii prostej — tylko podgląd kolejności.
@@ -2528,6 +2636,8 @@ EKRANY.trasa = {
       if (e.target.closest('button, a, input, select, textarea, label')) return;
       oknoSzczegolowPunktu(t, Number(k.dataset.punktKarta));
     });
+    // 15.12.2026 (web/wz.js): numer WZ przy punktach trasy od 15.12 i szybkie „+ Odbiór …” w naszych miejscach.
+    if (typeof podlaczWzBiura === 'function') { podlaczWzBiura(pole, t, admin); wstawPrzyciskiOdbioru(pole, t, admin); }
 
     mapaBiura = Mapa.zaloz(pole.querySelector('#tr-mapa'));
     // Baza bierze sie z trasy (moze byc inna dla kazdego kierowcy), a nie
@@ -2566,7 +2676,18 @@ EKRANY.trasa = {
         Mapa.rysujTrase(mapaBiura, t.przystanki,
           { bazaStart, bazaKoniec, bazaNazwa: t.baza_nazwa, linia: w.linia });
         info.innerHTML = ostrzezenia +
-          `Po drogach: <b>${liczbaPl(w.km)} km</b> · około <b>${w.minuty} min</b> jazdy (bez postojów u klientów).`;
+          `Po drogach: <b>${liczbaPl(w.km)} km</b> · około <b>${w.minuty} min</b> jazdy (bez postojów u klientów).`
+          + htmlWariantowDrog(w.drogi, admin);
+        podepnijWariantyDrog(info, t, w.drogi, linia => Mapa.rysujTrase(mapaBiura, t.przystanki,
+          { bazaStart, bazaKoniec, bazaNazwa: t.baza_nazwa, linia }));
+        // 14.12: droga sprawdzona od nowa — zdanie nad mapą bez „trzeba sprawdzić ponownie”, z km wybranej drogi
+        if (w.drogi && w.drogi.sprawdzone) {
+          const x = w.drogi.wybrana === 'platna' ? w.drogi.platna : w.drogi.darmowa;
+          t.drogi_do_sprawdzenia = 0;
+          t.platne_km = x ? (x.platne_km || 0) : t.platne_km;
+          const linia = document.querySelector('.drogi-trasy');
+          if (linia) linia.outerHTML = htmlDrogiTrasy(t);
+        }
       } catch (e) {
         info.innerHTML = '<span style="color:var(--zolty)">Nie udało się pobrać przebiegu po drogach '
           + `(${escHtml(poLudzku(e))}). Mapa pokazuje odcinki w linii prostej.</span>`;
@@ -2586,7 +2707,7 @@ EKRANY.trasa = {
    się postęp punktów, przerysowujemy ekran — ale nie spod palca (otwarte okno, kursor w polu; szkic formularza i tak
    wraca) i z zachowaniem przewinięcia. Bez programu nic nie robimy (pamięć podręczna ma ten sam stan). */
 /* Tylko do odświeżania widoku (nie odcisk konfliktów kolejki biura — ten liczy app.js: odciskZrodla/planTrasy). Załadunek,
-   „Sprawdzone: brak uszkodzeń” i „Zabrane” z telefonu też przerysowują ekran trasy (recenzja 7.12). */
+   „Sprawdzone — brak widocznych uszkodzeń” i „Zabrane” z telefonu też przerysowują ekran trasy (recenzja 7.12). */
 function odciskPostepuTrasy(t) {
   return [t.status, t.start_o, t.koniec_o].concat((t.przystanki || []).map(p =>
     [p.id, p.status, p.zamkniete_o, p.do_przyjecia, p.przyjeto_o, p.zaladowano_o, p.plyty_sprawdzone, p.zabrane_o,
@@ -2647,6 +2768,39 @@ function przebiegZakonczonej(t) {
     roznica: trwa != null && plan != null ? trwa - plan : null };
 }
 
+/* G (14.12.2026, właściciel): „Chcę dzięki IKOL widzieć, o której godzinie kierowca pojawił się w danym punkcie na trasie,
+   lub w jego okolicy.” Wizytę (pierwsza i ostatnia pozycja auta trasy w promieniu punktu) liczy serwer tylko z lokalizatora
+   IKOL; bez danych — nic (w oknie punktu najwyżej szare „brak danych IKOL”). Żółte uwagi tylko w oknie punktu, bez powiadomień. */
+const IKOL_PO_ODJEZDZIE_MIN = 15;          // ten sam próg co IKOL_PO_ODJEZDZIE_MIN w trasex.py
+const IKOL_POSTOJ_POZA_MIN = 5;            // jak IKOL_POSTOJ_POZA_MIN w trasex.py
+function minutyMiedzy(od, doK) {
+  const a = Date.parse(String(od || '').replace(' ', 'T')), b = Date.parse(String(doK || '').replace(' ', 'T'));
+  return Number.isFinite(a) && Number.isFinite(b) ? Math.round((b - a) / 60000) : null;
+}
+function napisWizytyIkol(p) {
+  if (!p || p.ikol_stan !== 'wizyta' || !p.ikol_od || !p.ikol_do) return '';
+  const min = minutyMiedzy(p.ikol_od, p.ikol_do);
+  return `Na miejscu ${samaGodzina(p.ikol_od)}–${samaGodzina(p.ikol_do)}${min != null ? ` (${godzinyMinuty(Math.max(0, min))})` : ''} · IKOL`;
+}
+function uwagaWizytyIkol(p) {
+  if (!p || !p.zamkniete_o) return '';
+  if (p.ikol_stan === 'wizyta' && p.ikol_do) {
+    const po = minutyMiedzy(p.ikol_do, p.zamkniete_o);
+    if (po != null && po > IKOL_PO_ODJEZDZIE_MIN) return `Zamknięte ${godzinyMinuty(po)} po odjeździe`;
+  }
+  if (p.ikol_stan === 'brak_wizyty' && p.status === 'dostarczone') return 'Auta nie było przy punkcie';
+  return '';
+}
+function htmlWizytyIkol(p) {          // w wstędze „Dostarczone · 14.12.2026 12:49”, linia niżej
+  const napis = napisWizytyIkol(p);
+  if (napis) return `<br><span class="male" id="sp-ikol">${ikonka('znacznik-miejsca')}${escHtml(napis)}</span>`;
+  return p.ikol_stan === 'brak_danych' ? '<br><span class="male slaby" id="sp-ikol">brak danych IKOL</span>' : '';
+}
+function htmlUwagiIkol(p) {            // żółta uwaga tylko w oknie punktu, bez powiadomień
+  const uwaga = uwagaWizytyIkol(p);
+  return uwaga ? `<div class="wstega uwaga" id="sp-ikol-uwaga">${ikonka('ostrzezenie')}${escHtml(uwaga)}</div>` : '';
+}
+
 function kartaPrzebiegu(t, pr) {
   const r = pr.roznica;
   const porownanie = r == null ? ''
@@ -2666,6 +2820,13 @@ function kartaPrzebiegu(t, pr) {
           ${pr.wyjazdZPunktu ? '<br>Wyjazd = pierwszy zamknięty punkt — kierowca nie kliknął „Rozpocznij pracę”.' : ''}
           ${pr.koniecKlik ? '' : '<br>Koniec = ostatni zamknięty punkt — kierowca nie kliknął „Zakończ pracę”.'}
         </p>
+        ${t.ikol_przebieg ? `<div class="gk-kafelki bez-karty kafelki-czasu" id="tr-przebieg-ikol">
+          <div class="gk-kafelek"><span class="etykieta">Czas jazdy</span><b>${escHtml(godzinyMinuty(t.ikol_przebieg.jazda_min))}</b></div>
+          <div class="gk-kafelek"><span class="etykieta">Czas na punktach</span><b>${escHtml(godzinyMinuty(t.ikol_przebieg.na_punktach_min))}</b></div>
+          <div class="gk-kafelek"><span class="etykieta">Postoje poza punktami</span><b>${escHtml(godzinyMinuty(t.ikol_przebieg.postoje_min))}</b></div>
+        </div>
+        <p class="male slaby" style="margin-top:10px">Według lokalizatora IKOL (${t.ikol_przebieg.punkty} ${odmiana(t.ikol_przebieg.punkty,
+          'punkt', 'punkty', 'punktów')} z wizytą). Postój liczy się od ${IKOL_POSTOJ_POZA_MIN} min w jednym miejscu.</p>` : ''}
       </div>`;
 }
 
@@ -2692,6 +2853,7 @@ function wierszPrzystanku(p, indeks, ile, admin, statusTrasy) {
           + escHtml(p.numer_kierowcy || '—') + ', a zamówienie ma inny numer</span>');
   }
   dopiski.push(...dopiskiZaladunkuPozniej(p));             // „Załaduję później” i notatka z załadunku (10.12)
+  if (napisWizytyIkol(p)) dopiski.push(`<span class="slaby dopis-ikol">${escHtml(napisWizytyIkol(p))}</span>`);   // G (14.12)
   // Płyty i „Do zabrania” (7.12): w wierszu tylko to, co wiadomo (sprawdzone / nic nie zabierał / NIE potwierdzone);
   // „bez potwierdzenia” (starsza wersja telefonu) jest w karcie punktu. Kto i kiedy — w podpowiedzi i w karcie.
   const plyty = stanPlytBiura(p, false);
@@ -3255,7 +3417,7 @@ function podepnijCzescDoZabrania(pole, t, p, edycja) {
         ? `<img src="${escHtml(adresPliku(z.plik, token))}" alt="Do zabrania — zdjęcie ${i + 1}" data-powieksz="${escHtml(adresPliku(z.plik, token))}">`
         : `<span class="male slaby">zdjęcie ${i + 1}</span>`}${moznaUsunac
         ? `<button type="button" data-zabrac-usun="${escHtml(z.id)}" title="Usuń zdjęcie" aria-label="Usuń zdjęcie">${ikonka('zamknij')}</button>` : ''}</div>`).join('');
-    cel.querySelectorAll('[data-powieksz]').forEach(img => img.onclick = () => oknoPowiekszenia(img.dataset.powieksz, 'Do zabrania dodatkowo — ' + (p.klient_nazwa || '')));
+    podepnijPowiekszenia(cel, 'Do zabrania dodatkowo — ' + (p.klient_nazwa || ''));
     cel.querySelectorAll('[data-zabrac-usun]').forEach(b => b.onclick = async () => {
       if (!await potwierdz('Usunąć zdjęcie?', 'Kierowca nie zobaczy go przy załadunku. Opis zostaje.')) return;
       const w = await sprobuj(() => API.del(`/api/przystanki/${p.id}/do-zabrania/${b.dataset.zabracUsun}`), 'Usunięto zdjęcie');
@@ -3326,12 +3488,13 @@ function oknoSzczegolowPunktu(t, id) {
       ${zamkniety ? `<div class="wstega ${p.status === 'dostarczone' ? 'info' : 'uwaga'}">
           ${p.status === 'dostarczone' ? (ikonka('haczyk') + 'Dostarczone') : (ikonka('zamknij') + 'Nieudane — ') + escHtml(p.powod)}
           ${p.zamkniete_o ? ' · ' + escHtml(dataZGodzina(p.zamkniete_o)) : ''}
+          ${htmlWizytyIkol(p)}
           ${p.odebral ? '<br>Odebrał: <b>' + escHtml(p.odebral) + '</b>' : ''}
           ${p.notatka ? '<br>' + escHtml(p.notatka) : ''}
           ${p.ile_zalacznikow ? `<br><span class="male" id="sp-licznik">${ikonka('spinacz')}${p.ile_zalacznikow}
             ${odmiana(p.ile_zalacznikow, 'załącznik', 'załączniki', 'załączników')}</span>` : ''}
           <div id="sp-dowody"></div>
-        </div>` : ''}
+        </div>${htmlUwagiIkol(p)}` : ''}
       ${admin && zamkniety && p.do_przyjecia ? ('<div class="wstega uwaga">' + ikonka('klepsydra') + 'Czeka na zatwierdzenie przez biuro.</div>') : ''}
       ${admin && zamkniety && !p.do_przyjecia && p.przyjeto_o && p.przyjete_auto ? ('<div class="wstega info">' + ikonka('haczyk') + 'Zatwierdzone automatycznie (po 15 minutach od ostatniego dowodu) — możesz jeszcze zwrócić dostawę kierowcy.</div>') : ''}
       ${p.zwrot_powod && !zamkniety ? `<div class="wstega uwaga">${ikonka('cofnij')}Zwrócone kierowcy do poprawy: ${escHtml(p.zwrot_powod)}
@@ -3451,7 +3614,7 @@ function oknoSzczegolowPunktu(t, id) {
           const cel = pole.querySelector('#sp-dowody');
           if (!cel) return;
           cel.innerHTML = htmlDowodow({ ...p, zalaczniki: zal, status_trasy: t.status }, token, true, true);
-          cel.querySelectorAll('[data-powieksz]').forEach(bt => bt.onclick = () => oknoPowiekszenia(bt.dataset.powieksz, bt.dataset.podpis));
+          podepnijPowiekszenia(cel);
           const licznik = pole.querySelector('#sp-licznik');
           if (licznik) licznik.hidden = true;
         }).catch(() => { /* zostaje licznik załączników i przycisk dowodu */ });
@@ -3567,8 +3730,8 @@ function kartaNaZywo(t, data) {
   return `<div class="karta scisla">
     <div class="karta-gora">
       <div>
-        <h2 style="margin:0">${escHtml(t.kierowca || t.nazwa || 'Trasa ' + polskaData(t.data || data || ''))}</h2>
-        <div class="male slaby">${t.kierowca ? '' : 'bez kierowcy · '}${escHtml(t.pojazd || 'bez auta')}${
+        <h2 class="nazwa-trasy" style="margin:0">${plakietkaNrTrasy(t)}<span>${escHtml(t.kierowca || t.nazwa || 'bez kierowcy')}</span></h2>
+        <div class="male slaby">${opisTrasyHtml(t, { data: t.data || data || '', kierowca: t.kierowca, auto: t.pojazd })}${
           t.rejestracja ? ' · ' + escHtml(t.rejestracja) : ''}${
           t.start_o ? ' · start ' + escHtml(t.start_o) : ' · wyjazd ' + escHtml(t.wyjazd || '')}${
           t.status === 'zakonczona' && t.koniec_o
@@ -3806,7 +3969,7 @@ async function wypelnijPunktyZywo(det, data) {
     cel.classList.remove('male', 'slaby');
     cel.innerHTML = punkty.length ? punkty.map(x => htmlPunktuZywo(x, token, podglad)).join('')
       : '<div class="male slaby">Trasa nie ma jeszcze punktów.</div>';
-    cel.querySelectorAll('[data-powieksz]').forEach(bt => bt.onclick = () => oknoPowiekszenia(bt.dataset.powieksz, bt.dataset.podpis));
+    podepnijPowiekszenia(cel);
     const przerysuj = () => { dowodyZywo.clear(); pokazEkran('pulpit', { data }); };
     cel.querySelectorAll('[data-zywo-przyjmij]').forEach(bt => bt.onclick = () =>
       przyjmijDostawe(Number(bt.dataset.zywoPrzyjmij), przerysuj, id, punkty.find(y => y.id === Number(bt.dataset.zywoPrzyjmij))));
@@ -4383,9 +4546,9 @@ async function pobierzCsv(nazwa, od, doDnia, kierowcaId, dodatki) {
 const NAZWY_ZESTAWIEN = { dostawy: 'Dostawy', trasy: 'Trasy', klienci: 'Klienci', raporty: 'Raporty kierowców', 'raport-pracy-pelny': 'Raport pracy' };
 /* Pliki ze Statystyk (Excel, PDF, CSV) pobiera tylko Szef Sprzedaży i Menedżer (decyzja właściciela 11.12) — biuro ogląda
    Statystyki bez „Pobierz”; serwer i tak odmawia (403). */
-function mozePobieracPliki() { return jestAdministratorem(); }
+function mozePobieracPliki() { return czytaJakSzef(); }      // + Prezes (14.12, jak w Panelu GK od 11.12)
 function menuPobierz(grupy, opcje) {
-  if (typeof GKPliki === 'undefined' || jestPodgladem() || !mozePobieracPliki()) return '';
+  if (typeof GKPliki === 'undefined' || (jestPodgladem() && !jestPrezesem()) || !mozePobieracPliki()) return '';
   return GKPliki.menu(Object.assign({ grupy: grupy.map(g => (typeof g === 'string'
     ? { co: g, nazwa: grupy.length > 1 ? NAZWY_ZESTAWIEN[g] : '', formaty: ['xlsx', 'pdf', 'csv'], atrybuty: { csv: `data-eksport="${g}"` } } : g)) }, opcje || {}));
 }
@@ -4450,7 +4613,6 @@ async function rysujPraceKierowcow(pole, param) {
   const wynik = await API.get(`/api/raporty/pelne?od=${od}&do=${doDnia}${kierowcaId ? '&kierowca=' + kierowcaId : ''}`);
   const dni = wynik.dni || [];
   const sumy = wynik.sumy || {};
-  const odrzucone = wynik.odrzucone_raporty || [];
   const dlugosc = Math.round((new Date(doDnia + 'T12:00:00') - new Date(od + 'T12:00:00')) / 86400000) + 1;
   const godz = h => (h == null ? '—' : godzinyMinuty(h * 60));
 
@@ -4487,12 +4649,7 @@ async function rysujPraceKierowcow(pole, param) {
       ${kafelekZPodpisem('Dostawy', sumy.dostarczone || 0, `${sumy.nieudane || 0} nieudanych`, 'rb-dostawy')}
     </div>
 
-    ${sumy.dni_bez_raportu && odrzucone.length ? `<div class="wstega info" id="rb-odrzucone-info" style="margin:0 0 12px">
-      W „Odrzuconych” leży ${odrzucone.length} ${
-        odmiana(odrzucone.length, 'raport', 'raporty', 'raportów')} z tego zakresu (telefon go wysłał, ale
-        program go nie przyjął): ${odrzucone.slice(0, 5).map(o => escHtml(`${polskaData(o.data)} ${o.kierowca}${
-          o.powod ? ' — ' + o.powod : ''}`)).join('; ')}.
-        <button class="maly" id="rb-odrzucone">Otwórz „Odrzucone”</button></div>` : ''}
+    <!-- 14.12.2026 (F): bez wstęgi o raportach w „Odrzuconych” — leżą do wglądu w Ustawienia → Serwer → Odrzucone zapisy. -->
 
     <div id="rb-braki"></div>
 
@@ -4523,8 +4680,6 @@ async function rysujPraceKierowcow(pole, param) {
     e.preventDefault();
     pokazEkran('trasa', { id: Number(a.dataset.trasaRaport) });
   });
-  const przyciskOdrzuconych = pole.querySelector('#rb-odrzucone');
-  if (przyciskOdrzuconych) przyciskOdrzuconych.onclick = () => pokazEkran('odrzucone');
 
   const odswiez = () => pokazEkran('statystyki', { czesc: 'praca',
     od: pole.querySelector('#rb-od').value, do: pole.querySelector('#rb-do').value,
@@ -4561,7 +4716,7 @@ function godzinyMinuty(minuty) {
    bez zmian. Rola programu `admin` = Szef Sprzedaży (z roli huba trasy_admin) albo Menedżer (admin całego GK) — uprawnienia
    te same, ale konto Menedżera z Panelu serwer opisuje `etykieta_roli` = „Menedżer” („Rozróżnij w Trasach”,
    2026-11-19). Bez tego pola (starszy serwer) — nazwa roli z tej listy, jak dotąd. */
-const OPIS_ROLI = { admin: 'Szef Sprzedaży', biuro: 'Biuro', kierowca: 'Kierowca', podglad: 'Podgląd' };
+const OPIS_ROLI = { admin: 'Szef Sprzedaży', biuro: 'Biuro', kierowca: 'Kierowca', podglad: 'Podgląd', prezes: 'Prezes' };
 function nazwaRoliKonta(x) {
   return (x && x.etykieta_roli) || OPIS_ROLI[x && x.rola] || (x && x.rola) || '';
 }
@@ -4873,9 +5028,11 @@ const CZESCI_USTAWIEN = [
   { id: 'kopie', grupa: 'serwer', napis: 'Kopie i dane', ikona: 'dane', dla: 'admin' },
   { id: 'polaczenia', grupa: 'serwer', napis: 'Połączenia GK', ikona: 'odswiez', dla: 'admin' },
   { id: 'mapy', grupa: 'serwer', napis: 'Trasy po drogach', ikona: 'mapa', dla: 'admin' },
+  // 14.12.2026 (właściciel, F): cicha karta do sprawdzenia, bez liczników — Szef Sprzedaży i Menedżer (serwer: próg „admin”).
+  { id: 'odrzucone', grupa: 'serwer', napis: 'Odrzucone zapisy', ikona: 'lista', dla: 'admin' },
 ];
 // Części, które dziś są w grupie Serwer — wstęgi alarmów (kopie, tunel, stały adres) stoją na ich górze.
-const CZESCI_SERWERA = ['dostep', 'kopie', 'polaczenia', 'mapy'];
+const CZESCI_SERWERA = ['dostep', 'kopie', 'polaczenia', 'mapy', 'odrzucone'];
 // Sekcja alarmu / „Otwórz ustawienie” z Zaproś kierowcę ({ sekcja }) → część, w której ta sekcja jest.
 const CZESC_SEKCJI = { 'u-kopie': 'kopie', 'u-pages': 'dostep', 'u-tunel': 'dostep', 'u-dostep': 'dostep' };
 
@@ -4883,7 +5040,9 @@ function czesciUstawien() {
   const admin = jestAdministratorem();
   const biuro = kontoBiura();
   // „biuro” = każde konto biura (także Szef/Menedżer — część o tym samym id w wersji admina ma pierwszeństwo).
-  const moje = CZESCI_USTAWIEN.filter(c => c.dla === 'wszyscy' || (c.dla === 'admin' && admin) || (c.dla === 'biuro' && biuro));
+  // Prezes (14.12): oprócz Mojego konta tylko karta „Odrzucone zapisy” (do odczytu; serwer: PREZES_ODCZYT).
+  const moje = CZESCI_USTAWIEN.filter(c => c.dla === 'wszyscy' || (c.dla === 'admin' && admin) || (c.dla === 'biuro' && biuro)
+    || (c.id === 'odrzucone' && jestPrezesem()));
   return moje.filter((c, i) => moje.findIndex(x => x.id === c.id) === i);
 }
 function grupyUstawien() {
@@ -4963,6 +5122,7 @@ EKRANY.ustawienia = {
     // (#lokalizacje, #zaproszenie, odświeżenie po zapisie) prowadzą tu przez STARE_EKRANY.
     else if (czesc === 'miejsca') await EKRANY.lokalizacje.rysuj(tresc, p);
     else if (czesc === 'zaproszenie') await EKRANY.zaproszenie.rysuj(tresc, p);
+    else if (czesc === 'odrzucone') await EKRANY.odrzucone.rysuj(tresc, p);
     else if (jestAdministratorem()) await rysujUstawieniaAdmina(tresc, p, czesc);
     else await rysujUstawieniaBiura(tresc, czesc);
   },
@@ -5154,6 +5314,7 @@ async function rysujUstawieniaAdmina(pole, param, czesc) {
       <button class="glowny zapisz-ustawienia">Zapisz ustawienia</button>`);
   }
   pole.innerHTML = (CZESCI_SERWERA.includes(czesc) ? wstegiAlarmow(ustawienia.alarmy, true) : '') + (czesci[czesc] || czesci.pracownicy)();
+  if (czesc === 'pracownicy' && typeof wstawPotwierdzeniaZasad === 'function') wstawPotwierdzeniaZasad(pole);   // 15.12.2026
   // Część z jedną zwijaną kartą (Powiadamianie klienta, Trasy po drogach) — otwarta od razu, nie ma czego szukać.
   const zwijane = pole.querySelectorAll(':scope > details.karta-zwijana');
   if (zwijane.length === 1 && pole.querySelectorAll(':scope > .karta').length === 1) zwijane[0].open = true;
@@ -5184,6 +5345,7 @@ async function rysujUstawieniaAdmina(pole, param, czesc) {
       ['poczta_temat_dostawa', 'u-poczta_temat_dostawa'], ['poczta_szablon_dostawa', 'u-poczta_szablon_dostawa'],
       ['tunel_token', 'u-tunel-token'], ['tunel_adres', 'u-tunel-adres'],
       ['ikol_login', 'u-ikol-login'], ['ikol_haslo', 'u-ikol-haslo'], ['ikol_appkey', 'u-ikol-appkey'],
+      ['ikol_promien_m', 'u-ikol-promien'],
       ['flotex_adres', 'u-flotex-adres'], ['flotex_klucz', 'u-flotex-klucz'],
       ['hub_adres', 'u-hub-adres'], ['hub_klucz', 'u-hub-klucz'], ['kopia_folder', 'u-kopia-folder'],
     ].forEach(([klucz, id]) => { if (jest(id)) daneUstawien[klucz] = val(id); });
@@ -5733,6 +5895,8 @@ function oknoBusa(b) {
           ${[['osobowe', 'Osobowe'], ['dostawcze', 'Dostawcze'], ['ciezarowe', 'Ciężarowe']].map(([k, n]) =>
             `<option value="${k}" ${(b.typ || 'osobowe') === k ? 'selected' : ''}>${n}</option>`).join('')}
         </select></label>
+      <p class="male slaby" style="margin:-4px 0 8px">Typ „ciężarowe” ustaw tylko dla ciężarówki (np. DAF) — wtedy trasa omija
+        niskie wiadukty i mosty z limitem masy; dostawczak do 3,5 t (np. Iveco) zostaw jako „dostawcze”.</p>
       <div id="bu-wymiary" ${b.typ === 'ciezarowe' ? '' : 'class="ukryty"'}>
         <p class="male slaby" style="margin:0 0 8px">Trasy tego auta liczymy dla ciężarówki. Wymiary nie są obowiązkowe —
           z nimi mapa omija miejsca, w których auto się nie zmieści (niskie wiadukty, mosty z limitem masy).</p>
@@ -5874,7 +6038,7 @@ function menuPobierzTras(od, doDnia) {
   return menuPobierz(['trasy', 'dostawy'], { okres: { od, do: doDnia }, klasa: 'pobierz-tras' });
 }
 function pozycjaPobierzWWiecej() {
-  if (typeof GKPliki === 'undefined' || jestPodgladem() || !mozePobieracPliki()) return '';
+  if (typeof GKPliki === 'undefined' || (jestPodgladem() && !jestPrezesem()) || !mozePobieracPliki()) return '';
   return `<button type="button" class="wiecej-pobierz" data-wiecej-pobierz>${ikonka('pobierz')}Pobierz</button>`;
 }
 
@@ -5908,7 +6072,7 @@ function podepnijCzyszczenieTras(pole) {
 
 function oknoCzyszczeniaTras(trasy, ucieto) {
   const wiersz = t => `<label class="plaska" style="display:flex;gap:8px;align-items:flex-start;padding:4px 0">
-      <input type="checkbox" data-trasa="${t.id}"> <span>${escHtml(t.data)} · ${escHtml(t.nazwa || 'bez nazwy')}
+      <input type="checkbox" data-trasa="${t.id}"> <span>${escHtml(napisNrTrasy(t))} · ${escHtml(polskaData(t.data))} · ${escHtml(t.nazwa || 'bez nazwy')}
       <span class="slaby">· ${escHtml(t.kierowca_imie || 'bez kierowcy')} · ${t.ile_punktow} pkt · ${escHtml(etykietaStatusuTrasy(t.status))}</span></span></label>`;
   // Opis skutków (dawniej na karcie w Administracji) — teraz na górze okna, bo okno otwiera się prosto z ekranu Trasy.
   const opis = `<p class="male slaby" style="margin-top:0">Usuwa wybrane trasy <b>na stałe</b> — razem z punktami, zdjęciami i podpisami.</p>
@@ -6145,6 +6309,13 @@ function kartaIkol(u) {
 
     <label class="plaska"><input type="checkbox" id="u-ikol-wlaczony" ${wlaczony ? 'checked' : ''}>
       <b>Pobieraj pozycje z IKOL-a</b></label>
+    <div class="dwie">
+      <label>Promień punktu (m) <span class="slaby">— od 100 do 1000</span>
+        <input id="u-ikol-promien" type="number" min="100" max="1000" step="50" inputmode="numeric"
+          value="${escHtml(u.ikol_promien_m || '300')}"></label>
+      <p class="male slaby" style="margin:0;align-self:end">Auto bliżej punktu = „Na miejscu 12:31–12:52 · IKOL” w oknie punktu,
+        na liście punktów i w eksporcie.</p>
+    </div>
 
     ${dlaSerwisu(`<div class="dwie">
       <label>Login do IKOL-a<input id="u-ikol-login" value="${escHtml(u.ikol_login || '')}"
@@ -6606,8 +6777,8 @@ async function oknoPrzeniesienia(trasa, p) {
     const inne = trasy.filter(x => x.id !== trasa.id);
     const wybor = document.getElementById('pn-trasa');
     if (!wybor) return;
-    wybor.innerHTML = inne.map(x => `<option value="${x.id}">${escHtml(x.nazwa || 'Trasa ' + x.id)}
-        — ${escHtml(x.kierowca_imie || 'bez kierowcy')} (${x.ile}
+    wybor.innerHTML = inne.map(x => `<option value="${x.id}">${escHtml(napisNrTrasy(x) + (x.nazwa ? ' · ' + x.nazwa : ''))}
+        — ${escHtml(x.kierowca_imie || 'bez kierowcy')}${x.pojazd_nazwa ? ' · ' + escHtml(x.pojazd_nazwa) : ''} (${x.ile}
         ${odmiana(x.ile, 'punkt', 'punkty', 'punktów')})</option>`).join('')
       + '<option value="">— załóż nową trasę tego dnia —</option>';
   };
@@ -6654,6 +6825,19 @@ async function oknoPrzeniesienia(trasa, p) {
 
 /* ------------------------------------------------ trasa w Google Maps */
 
+/* 14.12.2026: dla jakiego auta jest droga i czy omija płatne odcinki (pola droga_auta i drogi — starszy serwer ich nie ma). */
+function htmlDrogLinku(w) {
+  const d = w.drogi, a = w.droga_auta;
+  if (!d && !a) return '';
+  const platne = d && !d.unikaj;
+  const opis = d && d.sprawdzone ? (d.platne_km_wybranej > 0
+    ? `Uwaga: droga z odcinkiem płatnym (${liczbaPl(d.platne_km_wybranej)} km).`
+    : `Trasa drogami darmowymi${d.punkty_posrednie ? ` — odnośnik ma ${d.punkty_posrednie} ${odmiana(d.punkty_posrednie,
+      'punkt pośredni', 'punkty pośrednie', 'punktów pośrednich')} z drogi bez opłat` : ''}.`) : (platne ? 'Drogi płatne dozwolone.' : '');
+  return `${a ? `${wstegiOstrzezen(a.ostrzezenia)}<p class="male"><b>${escHtml(a.napis)}</b></p>` : ''}${d ? `${wstegiOstrzezen(d.ostrzezenia)}${
+    opis || d.zdanie ? `<div class="wstega info">${ikonka('info')}<span>${escHtml([opis, d.zdanie].filter(Boolean).join(' '))}</span></div>` : ''}` : ''}`;
+}
+
 async function oknoLinkuDoMap(trasaId, tylkoOtwarte) {
   const w = await sprobuj(() => API.get(
     `/api/trasy/${trasaId}/mapa-link` + (tylkoOtwarte ? '?otwarte=1' : '')));
@@ -6671,6 +6855,7 @@ async function oknoLinkuDoMap(trasaId, tylkoOtwarte) {
         Trasa ciężarowa: odnośnik ma ${w.ciezarowe.punkty_posrednie}
         ${odmiana(w.ciezarowe.punkty_posrednie, 'punkt pośredni', 'punkty pośrednie', 'punktów pośrednich')}
         z kształtu trasy dla ciężarówki, żeby Google pokazał tę samą drogę. Google może pokazać je jako punkty pośrednie — to nie są dostawy, kierowca tylko je mija.</div>` : ''}` : ''}
+      ${htmlDrogLinku(w)}
       ${w.czesci.map((c, i) => `
         <div class="karta scisla">
           <div class="male"><b>${w.czesci.length > 1 ? `Część ${i + 1}: ` : ''}${

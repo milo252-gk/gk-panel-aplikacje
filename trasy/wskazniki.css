@@ -143,4 +143,9 @@ button.dzien-kal.dzis .nr{min-width:24px; padding:1px 8px; margin:-1px 0 -1px -4
 .plik-statystyk{display:flex; align-items:center; gap:12px; padding:10px 0; border-bottom:1px solid var(--ramka)}
 .plik-statystyk:last-child{border-bottom:0}
 .plik-opis{flex:1; display:grid; gap:2px; min-width:0}
+/* 14.12: na telefonie przycisk „Pobierz” pod opisem, na pełną szerokość — tak samo jak okno Eksport w Panelu GK. */
+@media (max-width:600px){
+  .plik-statystyk{flex-direction:column; align-items:stretch; gap:8px}
+  .plik-statystyk > button, .plik-statystyk .gk-pobierz, .plik-statystyk .gk-pobierz > button{width:100%}
+}
 .wyniki-osoby{margin:16px 0 8px; font-size:15px}

@@ -17,10 +17,11 @@ const CZESCI_STATYSTYK = [
   // Poprawki 11.12 (decyzje właściciela 4 i 5): klienci bez dostaw (biuro i administrator) i wszystkie pliki w jednym miejscu —
   // pliki tylko Szef Sprzedaży i Menedżer (decyzja 11.12: biuro nie pobiera, serwer 403).
   { id: 'klienci', napis: 'Klienci', ikona: 'firma' },
-  { id: 'pliki', napis: 'Pliki', ikona: 'pobierz', admin: true },
+  // 14.12.2026 (właściciel): okno „Eksport” — zdjęcia (ZIP), raport PDF i Excel tras z filtrami; dawne pliki pod spodem.
+  { id: 'pliki', napis: 'Eksport', ikona: 'pobierz', admin: true },
 ];
 function czesciStatystyk() {
-  return CZESCI_STATYSTYK.filter(c => (jestAdministratorem() ? !c.biuro : !c.admin));
+  return CZESCI_STATYSTYK.filter(c => (czytaJakSzef() ? !c.biuro : !c.admin));      // Prezes (14.12) jak Szef — do odczytu
 }
 
 EKRANY.statystyki = {
@@ -31,8 +32,8 @@ EKRANY.statystyki = {
     const czesci = czesciStatystyk();
     let czesc = p.czesc || stan.statystykiCzesc || 'dostawy';
     // Raport pracy to dla administratora „Godziny i kilometry”, a dla biura „Do sprawdzenia” (stare adresy, zapamiętana część).
-    if (czesc === 'praca' && !jestAdministratorem()) czesc = 'sprawdzenie';
-    if (czesc === 'sprawdzenie' && jestAdministratorem()) czesc = 'praca';
+    if (czesc === 'praca' && !czytaJakSzef()) czesc = 'sprawdzenie';
+    if (czesc === 'sprawdzenie' && czytaJakSzef()) czesc = 'praca';
     if (!czesci.some(c => c.id === czesc)) czesc = czesci[0].id;
     stan.statystykiCzesc = czesc;
     // Zakładki z podkreśleniem jak „Wyniki · Raporty · Pliki” w Statystykach Panelu Zarządczego GK (owalne chipy zostają dla filtrów).
@@ -260,23 +261,78 @@ if (typeof NAZWY_ZESTAWIEN !== 'undefined') {     // biuro.js (bez niego, np. w 
     'klienci-bez-dostaw': 'Klienci bez dostaw' });
 }
 
+/* Okno „Eksport” (14.12.2026, właściciel): u góry filtry (okres — domyślnie bieżący tydzień, kierowca, auto), pod nimi trzy pliki
+   tras z jednym zdaniem „co jest w pliku”, niżej dawne zestawienia (bez zmian, te same uprawnienia). Trzy nowe pliki robi program
+   w biurze (GET /api/eksport/tras/{zdjecia|raport|excel}) — jak CSV: token pobrania + adresDanych(). Serwer wpuszcza tylko
+   Szefa Sprzedaży i Menedżera (403 dla reszty); tu część „Eksport” i tak widzi tylko administrator. */
+const EKSPORTY_TRAS = [
+  { co: 'zdjecia', ikona: 'galeria', nazwa: 'Zdjęcia z tras (ZIP)',
+    opis: z => `Folder na każdą trasę (Nr, data, kierowca, auto) ze zdjęciami dostaw i ładunku z okresu ${z} oraz spisem plików; bez podpisów klientów.` },
+  { co: 'raport', ikona: 'raporty', nazwa: 'Raport PDF',
+    opis: z => `Strona tytułowa z filtrami, potem każda trasa z okresu ${z}: nagłówek, tabela dostaw i miniatury zdjęć.` },
+  { co: 'excel', ikona: 'lista', nazwa: 'Excel (.xlsx)',
+    opis: z => `Arkusze „Trasy” i „Dostawy” z okresu ${z}: numer trasy, kierowca, auto, stan, liczby dostaw i km z raportu.` },
+];
+function biezacyTydzien() {
+  const d = new Date();
+  const pon = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7));
+  return [dataLokalna(pon), dataLokalna(new Date(pon.getFullYear(), pon.getMonth(), pon.getDate() + 6))];
+}
+async function pobierzEksportTras(co, q) {
+  const w = await sprobuj(() => API.post('/api/eksport/token', { zakres: 'eksport' }));
+  if (!w) return;
+  const link = document.createElement('a');
+  link.href = adresDanych(`/api/eksport/tras/${co}?od=${q.od}&do=${q.do}` + (q.kierowca ? '&kierowca=' + q.kierowca : '')
+    + (q.auto ? '&auto=' + q.auto : '') + `&t=${encodeURIComponent(w.token)}`);
+  link.download = '';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  komunikat('Program przygotowuje plik — pobieranie zacznie się za chwilę.', 'ok');
+}
+
 async function rysujPlikiStatystyk(pole, param) {
   const p = param || {};
-  const d = new Date();
-  const od = p.od || dataLokalna(new Date(d.getFullYear(), d.getMonth(), 1));
-  const doDnia = p.do || dzisiaj();
+  const [pon, nd] = biezacyTydzien();
+  const od = p.od || pon;
+  const doDnia = p.do || nd;
   const kierowcaId = p.kierowca ? String(p.kierowca) : '';
-  const admin = jestAdministratorem();
+  const autoId = p.auto ? String(p.auto) : '';
+  const admin = czytaJakSzef();
   const kierowcy = await listaKierowcow();
+  const auta = (stan.pojazdy || []).filter(a => a && a.id != null && (a.aktywny !== 0 || String(a.id) === autoId));
   const pliki = PLIKI_STATYSTYK.filter(x => admin || !x.admin);
+  const okres = od === doDnia ? polskaData(od) : `${polskaData(od)}–${polskaData(doDnia)}`;
+  const podsumowanie = await API.get(`/api/eksport/tras/podsumowanie?od=${od}&do=${doDnia}`
+    + (kierowcaId ? '&kierowca=' + kierowcaId : '') + (autoId ? '&auto=' + autoId : '')).catch(e => ({ blad: poLudzku(e) }));
+  const zaDlugo = !podsumowanie.blad && podsumowanie.dni > podsumowanie.maks_dni_zdjec;
   pole.innerHTML = `
     <div class="pasek-narzedzi">
       <label>Od<input type="date" id="pl-od" value="${escHtml(od)}"></label>
       <label>Do<input type="date" id="pl-do" value="${escHtml(doDnia)}"></label>
+      <button type="button" id="pl-tydzien">Ten tydzień</button>
       ${kierowcy.length ? `<label>Kierowca<select id="pl-kierowca"><option value="">— wszyscy —</option>
         ${kierowcy.map(k => `<option value="${k.id}"${String(k.id) === kierowcaId ? ' selected' : ''}>${escHtml(k.imie)}</option>`).join('')}
       </select></label>` : ''}
+      ${auta.length ? `<label>Auto<select id="pl-auto"><option value="">— wszystkie —</option>
+        ${auta.map(a => `<option value="${a.id}"${String(a.id) === autoId ? ' selected' : ''}>${escHtml(a.nazwa || a.rejestracja || 'Auto ' + a.id)}</option>`).join('')}
+      </select></label>` : ''}
     </div>
+    <section class="karta eksport-tras" id="pl-eksport-tras">
+      <h2>Trasy z okresu ${escHtml(okres)}</h2>
+      <p class="male slaby eksport-podsumowanie">${podsumowanie.blad ? escHtml(podsumowanie.blad)
+        : `${podsumowanie.trasy} ${odmiana(podsumowanie.trasy, 'trasa', 'trasy', 'tras')} · ${podsumowanie.dostawy} ${odmiana(podsumowanie.dostawy, 'dostawa', 'dostawy', 'dostaw')} · `
+          + `${podsumowanie.zdjecia + podsumowanie.ladunek} ${odmiana(podsumowanie.zdjecia + podsumowanie.ladunek, 'zdjęcie', 'zdjęcia', 'zdjęć')} · kierowca: ${escHtml(podsumowanie.kierowca)} · auto: ${escHtml(podsumowanie.auto)}`}</p>
+      ${EKSPORTY_TRAS.map(x => {
+        const zablokuj = podsumowanie.blad || (zaDlugo && x.co !== 'excel');
+        return `<div class="plik-statystyk">
+        <div class="plik-opis"><b>${escHtml(x.nazwa)}</b><span class="male slaby">${escHtml(x.opis(okres))}${
+          x.co === 'raport' && !podsumowanie.blad && !podsumowanie.pdf ? ' Na tym komputerze nie ma Microsoft Edge — przyjdzie strona do druku („Zapisz jako PDF”).' : ''}${
+          zaDlugo && x.co !== 'excel' ? ` Najwyżej ${podsumowanie.maks_dni_zdjec} dni naraz — skróć okres.` : ''}</span></div>
+        <button type="button" data-eksport-tras="${x.co}"${zablokuj ? ' disabled' : ''}>${ikonka(x.ikona)}Pobierz</button>
+      </div>`; }).join('')}
+    </section>
+    <h2>Zestawienia</h2>
     <section class="karta pliki-statystyk">
       ${pliki.map(x => `<div class="plik-statystyk">
         <div class="plik-opis"><b>${escHtml(x.nazwa)}</b><span class="male slaby">${escHtml(x.opis)}${
@@ -295,10 +351,13 @@ async function rysujPlikiStatystyk(pole, param) {
     const q = parametry(PLIKI_STATYSTYK.find(y => y.co === w.co));
     pobierzZestawienie(w.co, w.format, q.od, q.do, q.dodatki);
   });
-  const odswiez = () => pokazEkran('statystyki', { czesc: 'pliki', od: pole.querySelector('#pl-od').value,
-    do: pole.querySelector('#pl-do').value, kierowca: (pole.querySelector('#pl-kierowca') || {}).value || '' });
-  pole.querySelector('#pl-od').onchange = odswiez;
-  pole.querySelector('#pl-do').onchange = odswiez;
-  const wybor = pole.querySelector('#pl-kierowca');
-  if (wybor) wybor.onchange = odswiez;
+  pole.querySelectorAll('[data-eksport-tras]').forEach(b => b.onclick = () =>
+    pobierzEksportTras(b.dataset.eksportTras, { od, do: doDnia, kierowca: kierowcaId, auto: autoId }));
+  const odswiez = (o, d) => pokazEkran('statystyki', { czesc: 'pliki', od: o || pole.querySelector('#pl-od').value,
+    do: d || pole.querySelector('#pl-do').value, kierowca: (pole.querySelector('#pl-kierowca') || {}).value || '',
+    auto: (pole.querySelector('#pl-auto') || {}).value || '' });
+  pole.querySelector('#pl-od').onchange = () => odswiez();
+  pole.querySelector('#pl-do').onchange = () => odswiez();
+  pole.querySelector('#pl-tydzien').onclick = () => odswiez(pon, nd);
+  ['#pl-kierowca', '#pl-auto'].forEach(s => { const w = pole.querySelector(s); if (w) w.onchange = () => odswiez(); });
 }
