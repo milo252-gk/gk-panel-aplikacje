@@ -166,9 +166,11 @@
     else if (czesc === 'urlopy') { if (P.widoki.urlopy) P.widoki.urlopy.rysuj(el); }
     else if (czesc === 'maszyny') rysujMaszyny(el);
     else if (czesc === 'logowania') rysujLogowania(el);
+    else if (czesc === 'odrzucone') rysujOdrzuconeZapisy(el);
     else if (czesc === 'kody') rysujKody(el);
     else if (czesc === 'serwis') rysujSerwis(el);
     else if (czesc === 'plan') rysujPlan(el);
+    else if (czesc === 'rcp_slowniki') { if (P.widoki.rcp && P.widoki.rcp.slowniki) P.widoki.rcp.slowniki(el); }   // 14.12: rcp.js
     else if (czesc === 'role') { if (P.widoki.role) P.widoki.role.rysuj(el); }   // K-P12: zwykła część, nie okno
     else rysujUstawienia(el);
   }
@@ -230,7 +232,7 @@
     if (el.dataset.odcisk === 'konto') return;
     el.dataset.odcisk = 'konto';
     el.innerHTML = '<div data-moje-konto></div>';
-    HalaKonto.sekcjaKonta(el.firstElementChild, hala, { aplikacja: 'panel', komunikat: P.komunikat, wyloguj: P.wyloguj, odrzucone: P.pokazOdrzucone,
+    HalaKonto.sekcjaKonta(el.firstElementChild, hala, { aplikacja: 'panel', komunikat: P.komunikat, wyloguj: P.wyloguj,
       dodatki: [{ tekst: 'Kody QR aplikacji', ikona: 'telefon', kod: 'kody-aplikacji', tylkoKomputer: true,
                   akcja: () => HalaKonto.aplikacjeNaTelefon(hala, { aplikacja: 'panel', komunikat: P.komunikat }) }] });
   }
@@ -308,6 +310,39 @@
           <div class="szczegoly"><span class="znacznik ${z.klasa}">${esc(z.wynik)}</span>
             ${z.metoda ? `<span>${esc(z.metoda)}</span>` : ''}${z.zrodlo ? `<span class="slaby">${esc(z.zrodlo)}${z.adres ? ' · ' + esc(z.adres) : ''}</span>` : ''}
             ${z.uwaga ? `<span class="slaby">${esc(z.uwaga)}</span>` : ''}</div>
+        </div>
+      </article>`).join('');
+  }
+
+  /* Odrzucone zapisy (właściciel 2026-12-14): cicha karta do sprawdzenia — Prezes, Menedżer, Kierownik zakładu. Tylko odczyt
+     GET /api/v1/panel/zapisy-odrzucone; bez liczników, plakietek i powiadomień, bez „Ponów” i bez kasowania (dane w bazie zostają).
+     Co pokazać — W.odrzuconeZapisy (testowane). Wczytuje się przy wejściu w część i „Odśwież”.
+     Nagłówek karty to „Lista zapisów”, nie drugi raz „Odrzucone zapisy” (właściciel 14.12: na telefonie tytuł był dwa razy —
+     nad częścią i w karcie; wzór: część „Logowania” → karta „Dziennik logowań”). */
+  let odrzuconeOdp = null, bladOdrzuconych = '';
+  function rysujOdrzuconeZapisy(el) {
+    if (el.querySelector('[data-karta="odrzucone-zapisy"]')) return;
+    el.innerHTML = `<section class="admin-linia" data-karta="odrzucone-zapisy">
+        <h3>Lista zapisów <button type="button" class="maly" data-akcja="odswiez-odrzucone">Odśwież</button></h3>
+        <p class="slaby" id="odrzucone-zapisy-opis">Wczytuję…</p>
+        <div id="odrzucone-zapisy-lista" class="lista"></div>
+      </section>`;
+    el.querySelector('[data-akcja="odswiez-odrzucone"]').addEventListener('click', wczytajOdrzuconeZapisy);
+    wczytajOdrzuconeZapisy();
+  }
+  async function wczytajOdrzuconeZapisy() {
+    try { odrzuconeOdp = await hala.zapytaj('GET', '/api/v1/panel/zapisy-odrzucone?limit=200'); bladOdrzuconych = ''; }
+    catch (e) { bladOdrzuconych = P.komunikatBledu(e); }
+    const lista = $('odrzucone-zapisy-lista');
+    if (!lista || czesc !== 'odrzucone') return;
+    if (bladOdrzuconych) { $('odrzucone-zapisy-opis').textContent = bladOdrzuconych; lista.innerHTML = ''; return; }
+    const w = W.odrzuconeZapisy(odrzuconeOdp, P.nazwaTypu);
+    $('odrzucone-zapisy-opis').textContent = w.niedostepne ? 'Lista jest chwilowo niedostępna na serwerze.' : w.opis;
+    lista.innerHTML = w.pusto ? '<p class="pusto">Brak odrzuconych zapisów.</p>' : w.wiersze.map(z => `
+      <article class="admin-osoba">
+        <div class="opis">
+          <div><b>${esc(z.osoba)}</b> <span class="slaby">${esc(z.kiedy)} · ${esc(z.aplikacja)}</span></div>
+          <div class="szczegoly"><span>${esc(z.rodzaj)}</span>${z.powod ? `<span class="slaby">${esc(z.powod)}</span>` : ''}</div>
         </div>
       </article>`).join('');
   }

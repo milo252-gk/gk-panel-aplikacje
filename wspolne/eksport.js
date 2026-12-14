@@ -105,21 +105,7 @@
       if (opis) opis.textContent = (RODZAJE[stan.get(klucz).rodzaj] || {}).opis || '';
     });
     const powiedz = (t, r) => (o.komunikat ? o.komunikat(t, r) : null);
-    /* format: 'csv' (plik z serwera bez zmian) albo 'xlsx' / 'pdf' / 'docx' (GKPliki z tego samego CSV). */
-    async function pobierzFormat(format) {
-      const w = stan.get(klucz);
-      const a = adres(w.rodzaj, w.od, w.do);
-      if (a.blad) { powiedz(a.blad, 'blad'); return; }
-      let r;
-      try {
-        if (format === 'csv') { await hala.pobierz(a.sciezka, a.plik); powiedz(`Pobrano: ${a.plik}`, 'ok'); return; }
-        r = await hala.pobierz(a.sciezka, a.plik, { tylkoDane: true });
-      } catch (e) { powiedz(tekstBledu(e), 'blad'); return; }
-      try {
-        const z = await global.GKPliki.zapisz(format, dokument(w.rodzaj, w.od, w.do, r.tekst), a.plik.replace(/\.csv$/, ''));
-        if (!z.druk) powiedz(`Pobrano: ${z.nazwa}`, 'ok');
-      } catch (e) { powiedz((e && e.message) || 'Nie udało się zapisać pliku.', 'blad'); }
-    }
+    const pobierzFormat = format => { const w = stan.get(klucz); return pobierzZestawienie(hala, w.rodzaj, w.od, w.do, format, powiedz); };
     f.addEventListener('submit', async ev => {
       ev.preventDefault();
       const b = f.querySelector('button[type="submit"]');
@@ -127,6 +113,23 @@
       try { await pobierzFormat('csv'); } finally { if (b) b.disabled = false; }
     });
     if (global.GKPliki) global.GKPliki.podepnij(el, x => pobierzFormat(x.format));
+  }
+
+  /* Pobranie zestawienia w formacie: 'csv' (plik z serwera bez zmian) albo 'xlsx' / 'pdf' / 'docx' (GKPliki z tego samego CSV).
+     Wspólne dla paska wyżej i okna Eksport Panelu (14.12: wiersze „Zestawienia” z jednym „Pobierz” — panel/web/eksport-okno.js). */
+  async function pobierzZestawienie(hala, rodzaj, od, do_, format, powiedz) {
+    const mow = powiedz || (() => {});
+    const a = adres(rodzaj, od, do_);
+    if (a.blad) { mow(a.blad, 'blad'); return; }
+    let r;
+    try {
+      if (format === 'csv' || !global.GKPliki) { await hala.pobierz(a.sciezka, a.plik); mow(`Pobrano: ${a.plik}`, 'ok'); return; }
+      r = await hala.pobierz(a.sciezka, a.plik, { tylkoDane: true });
+    } catch (e) { mow(tekstBledu(e), 'blad'); return; }
+    try {
+      const z = await global.GKPliki.zapisz(format, dokument(rodzaj, od, do_, r.tekst), a.plik.replace(/\.csv$/, ''));
+      if (!z.druk) mow(`Pobrano: ${z.nazwa}`, 'ok');
+    } catch (e) { mow((e && e.message) || 'Nie udało się zapisać pliku.', 'blad'); }
   }
 
   /* Dokument (GKPliki) z CSV zestawienia: tytuł „Awarie — 01.12.2026–10.12.2026”, jedna tabela z typami kolumn zgadniętymi z wartości
@@ -139,6 +142,6 @@
     return { tytul: `${nazwa} — ${P.dataPl(od)}–${P.dataPl(do_)}`, podtytul: P.podpis('Panel Zarządczy GK', kiedy), bloki: [t] };
   }
 
-  global.HalaEksport = { RODZAJE, POBIERAJA, mozePobierac, dlaRol, okres, wybor, adres, rysuj, tekstBledu, dokument };
+  global.HalaEksport = { RODZAJE, POBIERAJA, mozePobierac, dlaRol, okres, wybor, adres, rysuj, tekstBledu, dokument, pobierzZestawienie };
   if (typeof module !== 'undefined' && module.exports) module.exports = global.HalaEksport;
 })(typeof window !== 'undefined' ? window : globalThis);

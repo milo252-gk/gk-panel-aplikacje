@@ -113,9 +113,10 @@
     $('menu-administracja').hidden = !czesciAdm.length;
     if (z) requestAnimationFrame(dopasujMenu);        // liczba pozycji zależy od roli — mierzymy po ich pokazaniu
     rysujPasek(hala.polaczenie);
-    // Statystyki → Pliki „Do Excela” (D32): rysowany raz na sesję, nie co 20 s — inaczej zamykałby kalendarz w trakcie wyboru daty.
-    if (z) HalaEksport.rysuj($('eksport-raporty'), hala, { komunikat });
-    else $('eksport-raporty').innerHTML = '';
+    // Statystyki → Eksport (14.12): okno Eksport i pod nim „Zestawienia” (D32, te same pliki co dawne „Do Excela”) — rysowane raz na sesję,
+    // nie co 20 s (zamykałoby kalendarz w trakcie wyboru daty); tylko Prezes, Menedżer i Kierownik zakładu; po wylogowaniu znika.
+    if (window.PanelEksport && z) PanelEksport.rysuj($('eksport-okno'), hala, { komunikat, zestawienia: $('eksport-raporty') });
+    else { $('eksport-okno').innerHTML = ''; $('eksport-raporty').innerHTML = ''; }
     rysujPobieranieRaportow(z);
     if (z) { pokazAnalityke(); przywrocEkran(); narysuj(); trzymajEkranWlaczony(ekran); rysujDzwiek(); obsluzAdres(); HalaKonto.synchronizujWyglad(hala); }
     else {
@@ -207,7 +208,7 @@
      tego urządzenia i „Wyloguj” (wąskie menu monitora nie ma stopki; recenzja 11.12, R5). */
   HalaKonto.przyciskPersonalizacji($('konto'), hala, { aplikacja: 'panel', komunikat, wyloguj });
   HalaKonto.pilnujWygladu(hala);
-  HalaKonto.pasekCzeka(hala, { komunikat, odrzucone: pokazOdrzucone });
+  HalaKonto.pasekCzeka(hala, { komunikat });          // 14.12: bez „Nie wysłane: N” (odrzuconych zapisów nie pokazujemy)
   // Instrukcja: krótka strona obok Panelu (instrukcja.html) — telefon z Pages nie ma Instrukcja.pdf z folderu programu. Dla każdej roli, też ekranu.
   HalaKonto.stopkaMenu(hala, { aplikacja: 'panel', instrukcja: 'instrukcja.html' });
   // Telefon: Kody QR aplikacji, Instrukcja i wersja na dole „Więcej” (STYL-GK §8; do 10.12 na dole listy Administracji).
@@ -274,7 +275,9 @@
              maszyny: role.some(r => zapisMaszyn.includes(r)),
              plan: W.obslugujeZmianyWgDni(hala.kontrakt) && role.some(r => ((((hala.kontrakt || {}).slowniki || {}).plan_zmian || {}).zapis || []).includes(r)),
              // kody.dostepne(): kierownik albo administrator; analityka (Role i uprawnienia): to samo grono.
-             kody: kierownikLubAdmin, analityka: kierownikLubAdmin,
+             kody: kierownikLubAdmin, analityka: kierownikLubAdmin, rcp: kierownikLubAdmin,
+             // 14.12 (właściciel): cicha karta „Odrzucone zapisy” — Prezes, Menedżer, Kierownik zakładu (hub: 403 dla reszty).
+             odrzucone: role.some(r => r === 'kierownik' || r === 'admin' || r === 'prezes'),
              // Ustawienia → Moje konto (2026-12-10): każdy zalogowany oprócz konta ekranu (monitor tylko czyta — decyzja 8).
              konto: !!hala.pracownik && !(role.length === 1 && role[0] === 'ekran') };
   };
@@ -2726,9 +2729,8 @@
                                   komputer: !(window.matchMedia && matchMedia('(max-width: 820px)').matches) });   // D4: telefon krótko
     pasek.className = 'hala-polaczenie ' + w.klasa;
     pasek.textContent = w.tekst;
-    pasek.disabled = !(kolejka.odrzucone || kolejka.plikiOdrzucone);            // D64: przycisk jak w Liderze, UR i KJ (dotknięcie — lista „Nie wysłane”)
+    pasek.disabled = true;            // 14.12 (właściciel): pasek nie prowadzi już do „Nie wysłane” — odrzuconych zapisów nie pokazujemy
   }
-  $('pasek').addEventListener('click', () => { if (hala.zalogowany() && (kolejka.odrzucone || kolejka.plikiOdrzucone)) pokazOdrzucone(); });
 
   // ------------------------------------------------------------ monitor w biurze
 
@@ -2756,9 +2758,10 @@
   });
   /* Hub nie przyjął zapisu kierownika (np. brak uprawnień, zła maszyna) albo przyjął bez zmiany stanu (ktoś był
      szybszy) — wcześniej Panel milczał i kierownik myślał, że zlecenie poszło. */
-  hala.na('odrzucone', ({ zdarzenie, powod }) => komunikat(`${zdarzenie ? nazwaTypu(zdarzenie.typ) : 'Zdjęcie'} — serwer nie przyjął: ${powod}`, 'blad'));
+  // Właściciel 2026-12-14: tylko autor na swoim urządzeniu, jeden krótki dymek (bez powodu, bez licznika); zapis przekazany za kogoś — nic.
+  hala.na('odrzucone', e => { if (hala.mojZapis(e)) komunikat(Hala.ZAPIS_NIE_WSZEDL, 'blad'); });
   hala.na('ucieto', ({ typ, pokazano, razem }) => komunikat(`Pokazano ${pokazano} z ${razem} (${typ}) — zawęź filtry, bo liczby mogą być niepełne.`, 'uwaga'));
-  hala.na('konflikt', ({ zdarzenie, uwaga }) => komunikat(`${zdarzenie ? nazwaTypu(zdarzenie.typ) : 'Zapis'}: ${uwaga} — sprawdź, co jest teraz.`, 'uwaga'));
+  hala.na('konflikt', e => { if (hala.mojZapis(e)) komunikat(`${e.zdarzenie ? nazwaTypu(e.zdarzenie.typ) : 'Zapis'}: ${e.uwaga} — sprawdź, co jest teraz.`, 'uwaga'); });
 
   /* K-P15 (wybór właściciela 2026-12-07): puste wymagane pole dostaje własny czerwony komunikat pod polem (jak błąd logowania) zamiast
      dymka przeglądarki „Wypełnij to pole.”, który wygląda inaczej w każdej przeglądarce. Zdarzenie „invalid” wysyła sama przeglądarka dla

@@ -1306,6 +1306,12 @@
     const role = (pracownik && pracownik.role) || [];
     return ['admin', 'kierownik_ur', 'kierownik_kj'].some(r => role.includes(r));
   }
+  /* 14.12 (właściciel, jak iMAG): rodzaj urlopu/nieobecności — nowe, opcjonalne pole `rodzaj` wpisu (8 rodzajów z iMAG + L4; kody jak
+     gk_rcp_baza.RODZAJE_URLOPU). Wpisy sprzed 14.12 bez rodzaju zostają bez zmian i pokazują kreskę. */
+  const RODZAJE_URLOPU = [['wypoczynkowy', 'Urlop wypoczynkowy'], ['chorobowy', 'Urlop chorobowy'], ['okolicznosciowy', 'Urlop okolicznościowy'],
+    ['na_zadanie', 'Urlop na żądanie'], ['bezplatny', 'Urlop bezpłatny'], ['macierzynski', 'Urlop macierzyński'], ['ojcowski', 'Urlop ojcowski'],
+    ['wychowawczy', 'Urlop wychowawczy'], ['l4', 'L4 (zwolnienie lekarskie)']];
+  const nazwaRodzajuUrlopu = kod => ((RODZAJE_URLOPU.find(([k]) => k === kod) || [])[1] || '');
   /* Lista (trwające i zaplanowane na górze, minione na dole). */
   function urlopyLista(slowniki, pracownicy, teraz) {
     const dzis = dzienZakladu(teraz);
@@ -1313,6 +1319,7 @@
       const p = (pracownicy || []).find(x => x.id === u.osoba);
       const stan = u.do < dzis ? 'minal' : u.od <= dzis ? 'trwa' : 'przyszly';
       return { kod, osoba: u.osoba, nazwa: p ? p.nazwa : u.osoba, od: u.od, do: u.do, uwagi: u.uwagi || '', stan,
+               rodzaj: nazwaRodzajuUrlopu(u.rodzaj) ? u.rodzaj : '', rodzajNazwa: nazwaRodzajuUrlopu(u.rodzaj) || '—',
                opis: stan === 'trwa' ? 'Trwa' : stan === 'minal' ? 'Minął' : 'Zaplanowany' };
     }).sort((a, b) => ((a.stan === 'minal') - (b.stan === 'minal')) || a.od.localeCompare(b.od) || a.nazwa.localeCompare(b.nazwa, 'pl'));
   }
@@ -1332,6 +1339,7 @@
     else if (f.do < f.od) bledy.push('Data „do” jest przed „od”.');
     const wartosc = { osoba: f.osoba, od: f.od, do: f.do };
     if (String(f.uwagi || '').trim()) wartosc.uwagi = String(f.uwagi).trim().slice(0, 500);
+    if (f.rodzaj && nazwaRodzajuUrlopu(f.rodzaj)) wartosc.rodzaj = f.rodzaj;          // 14.12: bez rodzaju — wpis jak dotąd
     const zajete = new Set(Object.keys((slowniki && slowniki.urlopy) || {}));
     let kod = `${f.osoba}-${f.od}`, n = 2;
     while (zajete.has(kod)) kod = `${f.osoba}-${f.od}-${n++}`;
@@ -1528,6 +1536,9 @@
      → { klasa: ok|kolejka|brak-huba|offline|odrzucone, tekst }. */
   const czekaNaWyslanie = n => `${liczebnik(n, 'zapis czeka', 'zapisy czekają', 'zapisów czeka')} na wysłanie`;
   const nieWyslane = n => `Nie wysłane: ${n} — dotknij`;
+  /* Właściciel 2026-12-14: „Nie chcę widzieć odrzuconych zapisów z telefonów nigdzie i nie informować o tym.” Jedyny wyjątek — autor na
+     SWOIM urządzeniu w chwili odrzucenia dostaje ten jeden zwykły komunikat (bez wstęgi i bez licznika). Kto i kiedy — h.mojZapis(e). */
+  const ZAPIS_NIE_WSZEDL = 'Ten zapis nie wszedł — zrób go jeszcze raz';
   /* Przegląd graficzny 2026-12-06 (W22): pusty ekran „Nie wysłane” pisał zielono „Wszystko wysłane”, gdy wstęga na dole mówiła
      „Brak sieci — 1 zapis czeka na wysłanie” (ekran pokazuje tylko zapisy ODRZUCONE). Gdy coś czeka w kolejce, mówi o tym zwykłym
      szarym napisem; zielone „Wszystko wysłane” tylko przy pustej kolejce. Czysta funkcja: kolejka = { moje, pliki } → { klasa, tekst }. */
@@ -1592,8 +1603,9 @@
       czesci.push(`Wysyłanie: ${n}`);
     }
     if (k.pliki) { if (klasa === 'ok') klasa = 'kolejka'; czesci.push(zdjeciaCzekaja(k.pliki)); }
-    if (k.plikiOdrzucone) { klasa = 'odrzucone'; czesci.push(zdjeciaNieWyslane(k.plikiOdrzucone)); }
-    if (k.odrzucone) { klasa = 'odrzucone'; czesci.push(nieWyslane(k.odrzucone)); }
+    // Właściciel 2026-12-14: odrzuconych zapisów i zdjęć NIE pokazujemy na pasku (żadnej wstęgi, liczby ani „dotknij”) — autor dostaje
+    // jednorazowy dymek ZAPIS_NIE_WSZEDL w chwili odrzucenia, a do sprawdzenia zostaje cicha karta w Ustawieniach Panelu. Liczniki
+    // k.odrzucone / k.plikiOdrzucone dalej liczy kolejka (dane w IndexedDB bez zmian), tylko tu ich nie wypisujemy.
     return { klasa, tekst: czesci.join(' · ') };
   }
 
@@ -1616,13 +1628,16 @@
      wiszą, a kolejka nie próbuje ponownie. Każde zapytanie do huba ma więc limit czasu — po nim to zwykły błąd sieci
      (TypeError z `limitCzasu: true`), czyli kolejka zostaje, a próba powtarza się za 20 s. Zapisy mają uuid i hub je
      deduplikuje, więc zapytanie, które hub zdążył przyjąć, a telefon już porzucił, nie zdubluje danych.
-     Logowanie 12 s, zwykłe 10 s, listy stanu (do 5000 obiektów) 20 s, wysyłka zdjęcia 60 s, pobranie CSV 60 s. */
-  const LIMIT_ZAPYTANIA_MS = 10000, LIMIT_LOGOWANIA_MS = 12000, LIMIT_LISTY_MS = 20000, LIMIT_PLIKU_MS = 60000;
+     Logowanie 12 s, zwykłe 10 s, listy stanu (do 5000 obiektów) 20 s, wysyłka zdjęcia 60 s, pobranie pliku z /api/v1/eksport/ 10 min
+     (2026-12-14: okno „Eksport” Panelu — hub odpowiada dopiero po zbudowaniu ZIP-a ze zdjęciami albo PDF-a, miesiąc zdjęć przez tunel
+     potrafi przekroczyć minutę; przycisk mówi w tym czasie „Przygotowuję plik…”). */
+  const LIMIT_ZAPYTANIA_MS = 10000, LIMIT_LOGOWANIA_MS = 12000, LIMIT_LISTY_MS = 20000, LIMIT_PLIKU_MS = 60000, LIMIT_EKSPORTU_MS = 600000;
   function limitZapytania(metoda, sciezka, extra) {
     if (extra && extra.limitMs > 0) return extra.limitMs;
     const m = String(metoda || 'GET').toUpperCase(), sc = String(sciezka || '');
     if (/^\/api\/v1\/(logowanie|ustaw-konto)(\?|$)/.test(sc)) return LIMIT_LOGOWANIA_MS;
     if (m === 'PUT' && sc.startsWith('/api/v1/pliki/')) return LIMIT_PLIKU_MS;
+    if (m === 'GET' && sc.startsWith('/api/v1/eksport/')) return LIMIT_EKSPORTU_MS;
     if (m === 'GET' && /^\/api\/v1\/(stan|zdarzenia|slowniki|kontrakt)(\/|\?|$)/.test(sc)) return LIMIT_LISTY_MS;
     return LIMIT_ZAPYTANIA_MS;
   }
@@ -1989,9 +2004,10 @@
       if (tokenZapytania) nag.Authorization = 'Bearer ' + tokenZapytania;
       let r;
       const stop = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      const zegar = stop ? setTimeout(() => stop.abort(), LIMIT_PLIKU_MS) : null;
+      const limit = limitZapytania('GET', sciezka);       // 10 min (LIMIT_EKSPORTU_MS) — tylko do nagłówków odpowiedzi
+      const zegar = stop ? setTimeout(() => stop.abort(), limit) : null;
       try { r = await fetch(hub + sciezka, { method: 'GET', headers: nag, cache: 'no-store', signal: stop ? stop.signal : undefined }); }
-      catch (e) { clearTimeout(zegar); bladSieci(); throw (stop && stop.signal.aborted ? bladLimitu(LIMIT_PLIKU_MS) : e); }
+      catch (e) { clearTimeout(zegar); bladSieci(); throw (stop && stop.signal.aborted ? bladLimitu(limit) : e); }
       clearTimeout(zegar);
       if (!r.ok) {
         let dane = null;
@@ -2256,6 +2272,9 @@
       return (await dzialanie(db, 'odrzucone', 'readonly', s => s.getAll())).filter(x => !x.autor || !ja || x.autor === ja);
     }
     h.odrzucone = () => mojeOdrzucone();
+    /* Właściciel 2026-12-14: zdarzenie 'odrzucone' / 'konflikt' dotyczy zapisu zalogowanej osoby, wysłanego z tego urządzenia przez nią
+       samą (nie przekazanego przez kierownika — D78)? Tylko wtedy aplikacja pokazuje dymek Hala.ZAPIS_NIE_WSZEDL; nikt inny nic nie widzi. */
+    h.mojZapis = e => !!(e && !e.przekaz && h.pracownik && (!e.autor || e.autor === h.pracownik.id));
     h.usunOdrzucone = async id => { await dzialanie(db, 'odrzucone', 'readwrite', s => s.delete(id)); await odswiezKolejke(); };
     /* „Spróbuj ponownie” przy odrzuconym zapisie (etap 3): zapis wraca do kolejki z tym samym uuid i czasem zdarzenia, a wpis z
        listy „Nie wysłane” znika. Hub rozstrzygnie jeszcze raz (np. po zmianie roli, po dojściu zdjęcia albo gdy konflikt ustąpił);
@@ -2297,6 +2316,7 @@
     /* Pliki (zdjęcia) osoby `autor` — tym tokenem, który jest teraz. Zwraca błąd plików (czekają) albo null.
        tylkoAutora: przy przekazaniu (D78) tylko pliki tej osoby (bez starych plików bez autora). */
     async function wyslijPliki(autor, innaOsoba, tylkoAutora) {
+      const innaOsobaWysyla = !!tylkoAutora;          // tylkoAutora = przekazanie (D78): wysyła ktoś inny niż autor
       const pliki = await dzialanie(db, 'pliki', 'readonly', s => s.getAll());
       let bladPlikow = null, ruszono = false;
       // Numery wpisów tej osoby, które już były w kolejce na starcie pętli: przerywamy dopiero na NOWYM wpisie (nie na zatkanym starym).
@@ -2318,7 +2338,7 @@
           if (!e.kod || e.kod >= 500 || !e.odHuba) { bladPlikow = e; break; }
           // Hub świadomie nie przyjął pliku (typ, rozmiar): plik zostaje w telefonie z powodem.
           p.odrzucony = e.message;
-          emituj('odrzucone', { plik: p.id, powod: e.message });
+          emituj('odrzucone', { plik: p.id, powod: e.message, autor: p.autor || autor, przekaz: !!innaOsobaWysyla });
         }
         // Zapis wyniku tylko dla pliku, który nadal jest w telefonie: ✕ (h.usunPlik) w trakcie wysyłki nie może go wskrzesić.
         if (await dzialanie(db, 'pliki', 'readonly', s => s.get(p.id))) await dzialanie(db, 'pliki', 'readwrite', s => s.put(p));
@@ -2357,7 +2377,7 @@
             t.objectStore('kolejka').delete(w.nr);
             // Konflikt (stan się nie zmienił) aplikacje pokazują jako „ktoś zmienił to wcześniej”; sam poprawiony czas
             // telefonu (etap 1) to nie konflikt — osobny sygnał 'uwaga', żeby nie straszyć człowieka nieprawdą.
-            if (wynik.uwaga) emituj(jestKonflikt(wynik.uwaga) ? 'konflikt' : 'uwaga', { zdarzenie: w.zd, uwaga: wynik.uwaga });
+            if (wynik.uwaga) emituj(jestKonflikt(wynik.uwaga) ? 'konflikt' : 'uwaga', { zdarzenie: w.zd, uwaga: wynik.uwaga, autor: w.autor, przekaz: !!przekaz });
           }
           t.oncomplete = ok; t.onerror = () => zle(t.error);
           t.onabort = () => zle(t.error || new Error('Zapis na tym urządzeniu przerwany (brak miejsca?)'));
@@ -2366,7 +2386,7 @@
         for (const w of paczka) {
           const x = wyniki.get(w.zd.id);
           if (!x) continue;
-          if (x.status === 'odrzucone') { odrzucone++; emituj('odrzucone', { zdarzenie: w.zd, powod: x.powod }); } else wyslane++;
+          if (x.status === 'odrzucone') { odrzucone++; emituj('odrzucone', { zdarzenie: w.zd, powod: x.powod, autor: w.autor, przekaz: !!przekaz }); } else wyslane++;
         }
         await odswiezKolejke();
         lista = kolejkaCache.filter(w => w.autor === autor);
@@ -3175,7 +3195,8 @@
   const Hala = {
     WERSJA: WERSJA_KLIENTA, utworz, uuid, zastosuj, brakWymagan, zmianaDla, zmianyDzialu, zmianaDzialu, dzialZmianOsoby, planBezGodzin, DZIALY_Z_WLASNYMI_ZMIANAMI, przesuniecieZakladu, lokalny, zLokalnego,
     szablonDla, pozycjeZSzablonu, kolorChecklisty, checklistaZmiany, wykonawcyListy, pozycjeWystapienia, maszynyPozycji, skanyPozycji, postepPozycji, odbiorPozycji, mozeOdbieracPozycje, STATUSY_ODBIORU_POZYCJI, koniecOdbioru, koniecZwrotu, karencjaOdbioru, minutyPytaniaZamkniecia, pozycjeBezWykonania, oknoZamknieciaZmiany, przestojMs, czasNaprawyMs, czasReakcjiMs, formatCzasu, formatLicznika,
-    odczytajKod, kodZeSkanu, zmniejszZdjecie, pasekPolaczenia, sciezkaUstawien, ustawieniaPodWiecej, czekaNaWyslanie, nieWyslane, pusteNieWyslane, zdjeciaCzekaja, zdjeciaNieWyslane, wystapieniaStale, zmianyPlanowe, zmianyDnia, planDnia, dzienHarmonogramu, swietaPL, celeStalego, opisTerminu, jestKonflikt, UWAGA_CZASU, UWAGA_PO_PRZERWIE,
+    odczytajKod, kodZeSkanu, zmniejszZdjecie, pasekPolaczenia, sciezkaUstawien, ustawieniaPodWiecej, czekaNaWyslanie, nieWyslane, ZAPIS_NIE_WSZEDL, pusteNieWyslane, zdjeciaCzekaja, zdjeciaNieWyslane, wystapieniaStale, zmianyPlanowe, zmianyDnia, planDnia, dzienHarmonogramu, swietaPL, celeStalego, opisTerminu, jestKonflikt, UWAGA_CZASU, UWAGA_PO_PRZERWIE,
+    RODZAJE_URLOPU, nazwaRodzajuUrlopu,
     kpiAwarii, OPIS_MTBF, przestojWOknieMs, alertAktywny, loginZNazwy, moznaAnulowacZlecenie, moznaAnulowacAwarie, skrotyDoPanelu, wierszeMoichZgloszen, mozeCofnac, skrotOsoby, otwartaAwariaMaszyny, podpowiedzODuplikacie, mozeDopisacDoAwarii, dzialyOsoby, nazwaRoliMenu, NAJWYZSZA_ROLA, mozeOdebracZlecenie, jestPrezesem, zlecilPrezes, mozeUrlopOsoby, naUrlopie, wskaznikiOkresu, terminowoscZlecenia, ktoPracowal, dzienZakladu, mozeUrlopyZespolu, urlopyLista, osobyDoUrlopow, urlopZFormularza,
     dzialyKierownika, czesciRozdzialu, postepRozdzialu, mozeRozdzielic, doKierownika, widziRozdzial, szczegolyRozdzialu,
     mozePrzekazac, liczWeryfikator, poprosOTrwalaPamiec, limitZapytania, pilnujBledow, opisBledu, NIE_ZAPISANO,

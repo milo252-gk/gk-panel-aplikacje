@@ -37,7 +37,7 @@
     return lista.map(u => `<article class="${esc(klasa)} hala-urlop ${u.stan === 'minal' ? 'wyslane' : ''}" data-kod="${esc(u.kod)}">
           <div class="opis"><div class="tytul"><b>${esc(u.nazwa)}</b></div>
             <div class="szczegoly"><span class="znacznik ${u.stan === 'trwa' ? 'uwaga' : 'neutral'}">${esc(u.opis)}</span>
-              <span>${esc(zakresDat(u.od, u.do))}</span>${u.uwagi ? `<span>· ${esc(u.uwagi)}</span>` : ''}</div></div>
+              <span>${esc(zakresDat(u.od, u.do))}</span><span class="znacznik neutral">${esc(u.rodzajNazwa || '—')}</span>${u.uwagi ? `<span>· ${esc(u.uwagi)}</span>` : ''}</div></div>
           <div class="akcje"><button type="button" class="maly" data-akcja="usun">Usuń</button></div>
         </article>`).join('') || '<p class="pusto">Brak urlopów.</p>';
   }
@@ -49,10 +49,14 @@
     const dzialy = ((hala.kontrakt && hala.kontrakt.stale) || {}).dzialy || [];
     const osoby = H.osobyDoUrlopow(hala.pracownicy, hala.pracownik, dzialy);
     const swoi = new Set(osoby.map(p => p.id));
-    const lista = H.urlopyLista(hala.slowniki, hala.pracownicy, hala.teraz()).filter(u => swoi.has(u.osoba));
+    const wszystkie = H.urlopyLista(hala.slowniki, hala.pracownicy, hala.teraz()).filter(u => swoi.has(u.osoba));
+    // 14.12 (właściciel, jak iMAG): filtr po rodzaju (kreska = wpisy bez rodzaju, sprzed 14.12). Stan w elemencie — przetrwa przerysowanie.
+    const filtrRodzaju = () => (el.querySelector('[data-filtr-rodzaju]') || {}).value || '';
+    const lista = () => { const r = filtrRodzaju(); return !r ? wszystkie : wszystkie.filter(u => (r === '-' ? !u.rodzaj : u.rodzaj === r)); };
+    const RODZAJE = H.RODZAJE_URLOPU || [];
     // Aplikacje przerysowują ekran przy każdym zdarzeniu — formularz zostaje (wpisane daty), odświeżamy tylko listę.
     const jest = el.querySelector('#formularz-urlopu');
-    if (jest) { const l = el.querySelector('.lista-urlopow'); const h = wiersze(lista, klasa); if (l.innerHTML !== h) l.innerHTML = h; return; }
+    if (jest) { const l = el.querySelector('.lista-urlopow'); const h = wiersze(lista(), klasa); if (l.innerHTML !== h) l.innerHTML = h; return; }
     const dzis = H.dzienZakladu(hala.teraz());
     el.innerHTML = `${o.tytul ? `<h1>${esc(o.tytul)}</h1>` : ''}<section class="urlopy hala-urlopy">
       <p class="slaby opis-widoku">W czasie urlopu serwer nie zleca osobie zapisanych zadań, jej zadania widzi cały dział,
@@ -61,17 +65,21 @@
         <label>Osoba<select name="osoba" required><option value="">— wybierz —</option>${osoby.map(p => `<option value="${esc(p.id)}">${esc(p.nazwa)}</option>`).join('')}</select></label>
         <label>Od<input name="od" type="date" required value="${esc(dzis)}"></label>
         <label>Do (włącznie)<input name="do" type="date" required value="${esc(dzis)}"></label>
-        <label>Uwagi (opcjonalnie)<input name="uwagi" maxlength="500" placeholder="np. L4, urlop wypoczynkowy"></label>
+        <label>Rodzaj<select name="rodzaj"><option value="">— bez rodzaju —</option>${RODZAJE.map(([k, n]) => `<option value="${esc(k)}">${esc(n)}</option>`).join('')}</select></label>
+        <label>Uwagi (opcjonalnie)<input name="uwagi" maxlength="500" placeholder="np. ślub brata"></label>
         <button type="submit" class="glowny">+ Dodaj urlop</button>
         <p class="blad" role="alert" hidden></p>
       </form>
-      <div class="lista lista-urlopow">${wiersze(lista, klasa)}</div>
+      ${RODZAJE.length ? `<div class="urlopy-filtr"><label>Pokaż rodzaj<select data-filtr-rodzaju><option value="">— wszystkie —</option>${RODZAJE.map(([k, n]) => `<option value="${esc(k)}">${esc(n)}</option>`).join('')}<option value="-">— bez rodzaju —</option></select></label></div>` : ''}
+      <div class="lista lista-urlopow">${wiersze(lista(), klasa)}</div>
     </section>`;
     const f = el.querySelector('#formularz-urlopu');
+    const sf = el.querySelector('[data-filtr-rodzaju]');
+    if (sf) sf.addEventListener('change', () => rysuj(el, hala, opcje));      // ten sam rysuj — formularz jest, więc tylko lista
     const odswiez = () => { if (o.odswiez) o.odswiez(); };
     f.addEventListener('submit', async ev => {
       ev.preventDefault();
-      const w = H.urlopZFormularza({ osoba: f.osoba.value, od: f.od.value, do: f.do.value, uwagi: f.uwagi.value }, hala.slowniki);
+      const w = H.urlopZFormularza({ osoba: f.osoba.value, od: f.od.value, do: f.do.value, uwagi: f.uwagi.value, rodzaj: f.rodzaj ? f.rodzaj.value : '' }, hala.slowniki);
       const blad = f.querySelector('.blad');
       if (w.bledy.length) { blad.textContent = w.bledy.join(' '); blad.hidden = false; return; }
       blad.hidden = true;

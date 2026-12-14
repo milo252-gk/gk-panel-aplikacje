@@ -2,7 +2,7 @@
    można sprawdzić dane, statystyki i generować pliki”; „Wskaźniki → Statystyki”). Trzy zakładki (kod widoku 'wyniki' bez zmian):
      * Wyniki — opis niżej;
      * Raporty — raporty zmian z dwóch dni i próby jakościowe (panel.js: rysujRaporty, proby.js), „Pobierz” PDF/Word w nagłówku;
-     * Pliki — zestawienia „Do Excela” (HalaEksport; rysuje panel.js raz na sesję).
+     * Eksport (kod `pliki`, do 14.12 „Pliki”) — okno Eksport (eksport-okno.js: ZIP / PDF / Excel z huba) i pod nim zestawienia „Do Excela” (HalaEksport).
    Raporty mają kierownik zakładu, Menedżer i Prezes (jak dawna zakładka Raporty), Pliki — role z HalaEksport.dlaRol (od 11.12 także Prezes; kierownicy działów nie).
    Kierownik działu ma tylko Wyniki swojego działu — wtedy rzędu zakładek nie ma.
 
@@ -127,7 +127,8 @@
     const dzis = window.HalaEksport.okres(hala.teraz()).do;
     if (!zawsze && dzis === plikiNaDzien) return;
     plikiNaDzien = dzis;
-    window.HalaEksport.rysuj($('eksport-raporty'), hala, { komunikat: (t, r) => P.komunikat(t, r) });
+    // Okno „Eksport” (14.12) i pod nim „Zestawienia” (dawne „Do Excela”, ten sam okres co okno) — daty domyślne za „dziś”, ręcznie wpisane zostają.
+    if (window.PanelEksport) window.PanelEksport.rysuj($('eksport-okno'), hala, { komunikat: (t, r) => P.komunikat(t, r), zestawienia: $('eksport-raporty') });
   }
 
   function rysuj(d) {

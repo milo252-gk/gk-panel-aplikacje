@@ -276,6 +276,85 @@
       return `<a href="${u}" target="_blank" rel="noopener"><img src="${u}" alt="${esc(podpis || 'Zdjęcie')}"></a>`;
     }));
     kontener.innerHTML = `${podpis ? `<div class="podpis">${esc(podpis)}</div>` : ''}<div class="galeria">${img.join('')}</div>`;
+    // 14.12.2026 (właściciel, jak Panel SP i GK Flota): dotknięcie zdjęcia = powiększenie NAD oknem (raport Kontroli Jakości
+    // otwiera się w oknie), a nie nowa karta przeglądarki, z której na telefonie trudno wrócić. Ctrl/Shift+klik — karta jak dotąd.
+    const linki = Array.from(kontener.querySelectorAll('.galeria a'));
+    linki.forEach((a, i) => a.addEventListener('click', e => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+      e.preventDefault();
+      Lider.powiekszenie(linki.map(x => ({ adres: x.getAttribute('href'), podpis: podpis || 'Zdjęcie' })), i, a);
+    }));
+  };
+
+  /* Powiększenie zdjęcia (wzór: Panel SP oknoPowiekszenia, GK Flota Zdjecia.podglad): <dialog>.showModal() w warstwie górnej
+     przeglądarki — ponad oknem aplikacji, które zostaje pod spodem z tym samym przewinięciem; zamknięcie wraca fokusem na
+     zdjęcie. Kilka zdjęć: strzałki (przyciski, klawisze strzałek, przesunięcie palcem) i licznik „2 z 5”. Esc zamyka tylko powiększenie.
+     lista = [{ adres, podpis }], nr = które otworzyć, zrodlo = element, na który wraca fokus. Zwraca funkcję zamykającą. */
+  Lider.powiekszenie = (lista, nr, zrodlo) => {
+    if (!lista || !lista.length) return null;
+    const stare = document.getElementById('podglad-zdjecia');
+    if (stare && stare._zamknij) stare._zamknij(); else if (stare) stare.remove();
+    let biezacy = Math.min(Math.max(0, nr || 0), lista.length - 1);
+    const wiele = lista.length > 1;
+    const zDialogiem = typeof document.createElement('dialog').showModal === 'function';
+    const tlo = document.createElement(zDialogiem ? 'dialog' : 'div');
+    tlo.id = 'podglad-zdjecia';
+    tlo.className = 'podglad-zdjecia';
+    if (!zDialogiem) { tlo.setAttribute('role', 'dialog'); tlo.setAttribute('aria-modal', 'true'); }
+    const strzalka = (krok, ikona, opis) => `<button type="button" class="maly podglad-strzalka" data-krok="${krok}"
+      aria-label="${opis}" title="${opis}">${Lider.ik(ikona, 20)}</button>`;
+    tlo.innerHTML = `<div class="podglad-pasek"><span class="podglad-podpis"></span>
+        ${wiele ? '<span class="podglad-licznik" aria-live="polite"></span>' : ''}
+        <button type="button" class="maly" id="podglad-zamknij">${Lider.ik('zamknij', 18)}Zamknij</button></div>
+      <div class="podglad-ramka">${wiele ? strzalka(-1, 'szewron-lewo', 'Poprzednie zdjęcie') : ''}<img alt="">${
+        wiele ? strzalka(1, 'szewron-prawo', 'Następne zdjęcie') : ''}</div>`;
+    const obraz = tlo.querySelector('img');
+    const pokaz = () => {
+      const z = lista[biezacy];
+      obraz.src = z.adres;
+      obraz.alt = z.podpis || 'Zdjęcie';
+      tlo.querySelector('.podglad-podpis').textContent = z.podpis || '';
+      tlo.setAttribute('aria-label', z.podpis || 'Podgląd zdjęcia');
+      const licznik = tlo.querySelector('.podglad-licznik');
+      if (licznik) licznik.textContent = `${biezacy + 1} z ${lista.length}`;
+    };
+    const krok = k => { if (!wiele) return; biezacy = (biezacy + k + lista.length) % lista.length; pokaz(); };
+    const powrot = zrodlo || document.activeElement;
+    const naKlawisz = e => {        // window + przechwytywanie: przed obsługą okna aplikacji — Esc zamyka tylko powiększenie
+      if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); zamknij(); }
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.stopPropagation(); e.preventDefault(); krok(e.key === 'ArrowLeft' ? -1 : 1); }
+    };
+    function zamknij() {
+      window.removeEventListener('keydown', naKlawisz, true);
+      if (zDialogiem && tlo.open) tlo.close();
+      tlo.remove();
+      if (powrot && document.contains(powrot) && powrot.focus) powrot.focus({ preventScroll: true });
+    }
+    tlo._zamknij = zamknij;
+    tlo.addEventListener('cancel', e => { e.preventDefault(); zamknij(); });
+    let przesuniete = false;
+    tlo.addEventListener('click', e => {
+      if (przesuniete) { przesuniete = false; return; }
+      const s = e.target.closest('.podglad-strzalka');
+      if (s) { krok(Number(s.dataset.krok)); return; }
+      if (e.target === tlo || e.target.closest('#podglad-zamknij') || e.target === obraz
+          || e.target.classList.contains('podglad-ramka')) zamknij();
+    });
+    let dotyk = null;
+    tlo.addEventListener('pointerdown', e => { dotyk = e.pointerType === 'mouse' ? null : [e.clientX, e.clientY]; });
+    tlo.addEventListener('pointerup', e => {
+      if (!dotyk) return;
+      const dx = e.clientX - dotyk[0], dy = e.clientY - dotyk[1];
+      dotyk = null;
+      if (wiele && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { przesuniete = true; krok(dx < 0 ? 1 : -1); }
+    });
+    window.addEventListener('keydown', naKlawisz, true);
+    pokaz();
+    document.body.appendChild(tlo);
+    if (zDialogiem) tlo.showModal();
+    else tlo.style.setProperty('z-index', '2147483642', 'important');
+    tlo.querySelector('#podglad-zamknij').focus();
+    return zamknij;
   };
 
   // ------------------------------------------------------------ powiadomienia
@@ -466,7 +545,7 @@
      „Czeka na wysłanie” — żółty pasek pod nagłówkiem, Instrukcja, Wyloguj i wersja — dół menu (komputer); Kody QR i Instrukcja — dół „Więcej”. */
   HalaKonto.przyciskPersonalizacji($('menu'), hala, { aplikacja: 'lider', komunikat: Lider.komunikat, wyloguj });
   HalaKonto.pilnujWygladu(hala);
-  HalaKonto.pasekCzeka(hala, { komunikat: Lider.komunikat, odrzucone: () => pokazOdrzucone() });
+  HalaKonto.pasekCzeka(hala, { komunikat: Lider.komunikat });       // 14.12: bez „Nie wysłane: N”
   HalaKonto.stopkaMenu(hala, { aplikacja: 'lider', instrukcja: 'instrukcja.html', wyloguj });
   // Jedno wylogowanie dla okna menu i dla stopki menu na komputerze (jak „Wyloguj” w GK Trasy).
   async function wyloguj() {
@@ -560,7 +639,7 @@
     pasek.className = 'hala-polaczenie ' + w.klasa;
     pasek.textContent = w.tekst;
   }
-  $('pasek').addEventListener('click', () => { if (hala.zalogowany()) pokazOdrzucone(); });
+  // 14.12 (właściciel): pasek nie prowadzi do „Nie wysłane” — odrzuconych zapisów nie pokazujemy.
 
   // ------------------------------------------------------------ rysowanie
 
@@ -716,7 +795,6 @@
   const IKONY_WIECEJ = { koniec: 'raporty', rcp: 'konta', moje: 'awaria', wyniki: 'trend', niewyslane: 'poczta', ustawienia: 'ustawienia' };
   Lider.ekrany.wiecej = {
     rysuj(el) {
-      const k = Lider.stan.kolejka || {};
       const mag = Lider.magazyn();       // D92: Magazyn — bez linii i bez Raportu zmiany
       el.innerHTML = `<h1>Więcej</h1>
         <nav class="menu-wiecej">
@@ -724,7 +802,6 @@
           ${W.mozeRcp(hala.pracownik) ? '<button type="button" data-a="rcp">Ludzie ze zmiany (RCP)</button>' : ''}
           <button type="button" data-a="moje">Moje zgłoszenia</button>
           <button type="button" data-a="wyniki">Moje wyniki</button>
-          <button type="button" data-a="niewyslane">Nie wysłane${k.odrzucone ? ` (${k.odrzucone})` : ''}</button>
           <button type="button" data-a="ustawienia">Ustawienia</button>
         </nav>
         <div data-stopka></div>`;
@@ -738,7 +815,6 @@
       if (rcp) rcp.addEventListener('click', () => Lider.pokazEkran('rcp'));
       el.querySelector('[data-a=moje]').addEventListener('click', () => Lider.pokazEkran('moje'));
       el.querySelector('[data-a=wyniki]').addEventListener('click', () => Lider.pokazEkran('wyniki'));
-      el.querySelector('[data-a=niewyslane]').addEventListener('click', () => pokazOdrzucone());
       el.querySelector('[data-a=ustawienia]').addEventListener('click', () => Lider.pokazEkran('ustawienia'));
     },
   };
@@ -755,7 +831,7 @@
      Ludzie — „Mój zespół” u kierownika zakładu (D49; D76: mistrz nie ma zespołu); Zakład — skrót do Ustawień Panelu (Menedżer). */
   Lider.ekrany.ustawienia = { rysuj: zPowrotem(el => {
     const zespol = HalaZespol.rolaZespolu((hala.pracownik || {}).role, (hala.kontrakt || {}).stale);
-    HalaKonto.ekranUstawien(el, hala, { aplikacja: 'lider', komunikat: Lider.komunikat, wyloguj, odrzucone: () => pokazOdrzucone(), lista: 'menu-wiecej',
+    HalaKonto.ekranUstawien(el, hala, { aplikacja: 'lider', komunikat: Lider.komunikat, wyloguj, lista: 'menu-wiecej',
       grupy: [
         { tytul: 'Ludzie', pozycje: zespol ? [{ tekst: 'Mój zespół', ikona: 'konta', akcja: () => HalaZespol.otworz(hala, { komunikat: Lider.komunikat }) }] : [] },
         { tytul: 'Zakład', pozycje: Hala.skrotyDoPanelu(hala.pracownik).map(x => ({ tekst: x.tekst, ikona: 'ustawienia', adres: x.adres })) },
@@ -763,7 +839,8 @@
   }) };
   // D98: terminowość i liczba zleceń tej osoby (wspolne/wyniki.js — ten sam ekran w UR i KJ; w Panelu pełny raport).
   Lider.ekrany.wyniki = { rysuj: zPowrotem(el => HalaWyniki.rysuj(el, hala, { tryb: 'moje', klucz: 'lider-wyniki', tytul: 'Moje wyniki' })) };
-  Lider.poRysowaniu.push(() => Lider.plakietka('wiecej', ((Lider.stan.kolejka || {}).odrzucone || 0) + ((Lider.stan.kolejka || {}).plikiOdrzucone || 0)));
+  // 14.12 (właściciel): bez plakietki z liczbą odrzuconych na „Więcej” (pozycji „Nie wysłane” też już nie ma).
+  Lider.poRysowaniu.push(() => Lider.plakietka('wiecej', 0));
   Lider.poRysowaniu.push(() => Lider.plakietka('zlecenia', HalaZlecenia.doZrobienia(hala, Lider.dzialZlecen())));
   // D56: „Skanuj” na wierzchu każdego ekranu — skan maszyny → zadanie, awaria albo nieprawidłowość.
   if (window.HalaDzialania) HalaDzialania.przyciskSkanu(hala, { zlecenia: Lider.dzialZlecen, otworzZlecenia: () => Lider.pokazEkran('zlecenia'),
@@ -849,12 +926,19 @@
     if (czeka !== ostatnieCzekajace) { ostatnieCzekajace = czeka; if (W.bezOdrzuconych(k)) odswiezOdrzucone(); }
     if (k.odrzucone !== ostatnieOdrzucone) { ostatnieOdrzucone = k.odrzucone; odswiezOdrzucenia(); odswiezOdrzucone(); }
   });
-  hala.na('odrzucone', ({ zdarzenie, plik, powod }) => {
+  /* Właściciel 2026-12-14: o odrzuconym zapisie dowiaduje się tylko autor na swoim telefonie — jeden krótki dymek (Hala.ZAPIS_NIE_WSZEDL),
+     bez powodu i bez licznika; zapis przekazany za kogoś (D78) — nic. Odrzucone „Przyjmuję zadania” dalej każe przy checkliście
+     dotknąć jeszcze raz (to ta sama prośba „zrób go jeszcze raz”, w miejscu, gdzie się to robi). */
+  hala.na('odrzucone', e => {
+    if (!hala.mojZapis(e)) return;
+    const { zdarzenie, powod } = e;
     if (zdarzenie && zdarzenie.typ === 'zlecenie.przyjete' && zdarzenie.obiekt) { Lider.stan.przyjecie.odrzucone[zdarzenie.obiekt] = powod || 'odrzucone'; Lider.narysuj(); }
-    Lider.komunikat(`${zdarzenie ? Lider.nazwaTypu(zdarzenie.typ) : 'Zdjęcie'} — serwer nie przyjął: ${powod}`, 'blad');
+    Lider.komunikat(Hala.ZAPIS_NIE_WSZEDL, 'blad');
     rysujPasek();
   });
-  hala.na('konflikt', ({ zdarzenie, uwaga }) => {
+  hala.na('konflikt', e => {
+    if (!hala.mojZapis(e)) return;                 // 14.12: tylko autor na swoim telefonie
+    const { zdarzenie, uwaga } = e;
     if (zdarzenie.typ === 'zlecenie.przyjete' && zdarzenie.obiekt) { Lider.stan.przyjecie.odrzucone[zdarzenie.obiekt] = uwaga || 'konflikt'; Lider.narysuj(); }
     Lider.stan.konflikty.unshift({ typ: zdarzenie.typ, czas: zdarzenie.czas, uwaga });
     Lider.stan.konflikty.length = Math.min(Lider.stan.konflikty.length, 30);

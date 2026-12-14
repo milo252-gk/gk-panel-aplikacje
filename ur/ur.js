@@ -152,7 +152,8 @@
     const pole = (dodaj || usun) && (dodaj || usun).closest('[data-zdjecia]');
     if (!pole) {
       const img = ev.target.closest && ev.target.closest('figure.miniatura img');
-      if (img && img.src && !$('okno').open) zdjeciaRdzen.pokazPodglad(img);      // okno „Zdjęcie” na cały ekran (rdzen.js)
+      // 14.12.2026: powiększenie NAD oknem (rdzen.js → powiekszenie) — działa też w otwartym oknie, które zostaje pod spodem.
+      if (img && img.src) zdjeciaRdzen.pokazPodglad(img);
       return;
     }
     const ukryte = pole.querySelector('input[type=hidden]');
@@ -471,7 +472,7 @@
      Wyloguj) — Więcej → Ustawienia → Moje konto; „Czeka na wysłanie” — żółty pasek pod nagłówkiem; powiadomienia — okno dzwonka. */
   global.HalaKonto.przyciskPersonalizacji($('konto'), hala, { aplikacja: 'ur', komunikat: (t, r) => UR.komunikat(t, r), wyloguj });
   global.HalaKonto.pilnujWygladu(hala);
-  global.HalaKonto.pasekCzeka(hala, { komunikat: (t, r) => UR.komunikat(t, r), odrzucone: () => UR.idz('odrzucone') });
+  global.HalaKonto.pasekCzeka(hala, { komunikat: (t, r) => UR.komunikat(t, r) });    // 14.12: bez „Nie wysłane: N”
   global.HalaKonto.stopkaMenu(hala, { aplikacja: 'ur', instrukcja: 'instrukcja.html', wyloguj });
 
   function pokazSesje() {
@@ -542,7 +543,7 @@
   UR.ekran('ustawienia', zPowrotem({
     zakladka: 'wiecej',
     rysuj(el) {
-      global.HalaKonto.ekranUstawien(el, hala, { aplikacja: 'ur', komunikat: (t, r) => UR.komunikat(t, r), wyloguj, odrzucone: () => UR.idz('odrzucone'),
+      global.HalaKonto.ekranUstawien(el, hala, { aplikacja: 'ur', komunikat: (t, r) => UR.komunikat(t, r), wyloguj,
         grupy: [
           { tytul: 'Ludzie', pozycje: global.Hala.mozeUrlopyZespolu(hala.pracownik) ? [{ tekst: 'Urlopy zespołu', ikona: 'urlop', adres: '#urlopy' }] : [] },
           { tytul: 'Zakład', pozycje: global.Hala.skrotyDoPanelu(hala.pracownik).map(s => ({ tekst: s.tekst, ikona: 'ustawienia', adres: s.adres })) },
@@ -557,7 +558,6 @@
   const IKONY_WIECEJ = { liczniki: 'licznik', kpi: 'kpi', plan: 'plan', zgloszenia: 'awaria', wyniki: 'trend', odrzucone: 'poczta', ustawienia: 'ustawienia' };
   UR.ekran('wiecej', {
     rysuj(el) {
-      const kolejka = pasekPolaczenia.kolejka();
       el.innerHTML = `<h1>Więcej</h1>
         <nav class="menu">
           <a class="przycisk" href="#liczniki">Liczniki maszyn (motogodziny, cykle)</a>
@@ -565,7 +565,6 @@
           ${UR.kierownikUR() ? '<a class="przycisk" href="#plan">Plan przeglądów: karty i harmonogram</a>' : ''}
           <a class="przycisk" href="#zgloszenia">Moje zgłoszenia</a>
           <a class="przycisk" href="#wyniki">Moje wyniki</a>
-          <a class="przycisk" href="#odrzucone">Nie wysłane${kolejka.odrzucone ? ` (${kolejka.odrzucone})` : ''}</a>
           <a class="przycisk" href="#ustawienia">Ustawienia</a>
         </nav>
         <div data-stopka></div>`;
@@ -598,13 +597,19 @@
                                                        czesci: d.czesci || '', zdjecia: d.zdjecia || [] });
     return true;
   }
-  hala.na('odrzucone', ({ zdarzenie, powod }) => {
+  /* Właściciel 2026-12-14: o odrzuconym zapisie dowiaduje się tylko autor na swoim telefonie — jeden krótki dymek (Hala.ZAPIS_NIE_WSZEDL),
+     bez powodu i bez licznika; zapis przekazany za kogoś (D78) — nic. Opis naprawy i tak wraca do brudnopisu, żeby dało się zrobić jeszcze raz. */
+  hala.na('odrzucone', e => {
+    const zachowany = zachowajOpisNaprawy(e.zdarzenie);
+    if (!hala.mojZapis(e)) return;
     UR.brzeczyk.blad();
-    UR.komunikat(`Serwer nie przyjął zapisu: ${powod}${zachowajOpisNaprawy(zdarzenie) ? ' Opis naprawy zachowany.' : ''}`, 'alarm');
+    UR.komunikat(`${Hala.ZAPIS_NIE_WSZEDL}.${zachowany ? ' Opis naprawy zachowany.' : ''}`, 'alarm');
   });
   /* Konflikt (KONTRAKT §5.2): hub zapisał, ale stan się nie zmienił — najczęściej drugi mechanik
      był szybszy. Stan po nim dociąga synchronizacja, więc komunikat składamy chwilę później. */
-  hala.na('konflikt', ({ zdarzenie, uwaga }) => {
+  hala.na('konflikt', e => {
+    if (!hala.mojZapis(e)) return;                 // 14.12: tylko autor na swoim telefonie
+    const { zdarzenie, uwaga } = e;
     // Przegląd z planu, który już jest (drugi generator) — to nie sprawa człowieka.
     if (zdarzenie && zdarzenie.typ === 'przeglad.zaplanowany') return;
     setTimeout(() => {

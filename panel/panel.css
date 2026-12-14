@@ -169,6 +169,47 @@ section h2 .licznik button { font-size: 14px; }   /* P-32: przycisk w nagłówku
 .rcp-pasek > button.maly { min-height: var(--dotyk); }
 .rcp-pasek > b { align-self: center; }   /* data w osi przycisków obok (rząd równa do dołu ze względu na pola z podpisem) */
 .rcp-szukaj { flex: 1 1 180px; }
+/* 14.12 (RCP jak iMAG): nowe formularze wyglądają jak sąsiednie (rząd pól równany do dołu, podpis nad polem); „Dopisz dzień” i „Przypisz zmianę
+   na okres” zwinięte jak „Wklej listę” (.rcp-lista); słowniki RCP w Ustawieniach — te same rzędy. */
+:is(.rcp-nadgodziny, .rcp-dopisz-formularz, .rcp-zakres-formularz, .rcp-sl-zmiana, .rcp-sl-spolka, .rcp-sl-wolne) { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin: 0 0 8px; }
+:is(.rcp-nadgodziny, .rcp-dopisz-formularz, .rcp-zakres-formularz, .rcp-sl-zmiana, .rcp-sl-spolka, .rcp-sl-wolne) label { display: grid; gap: 4px; font-size: 13px; font-weight: 700; color: var(--tekst-slaby); }
+:is(.rcp-nadgodziny, .rcp-dopisz-formularz, .rcp-zakres-formularz, .rcp-sl-zmiana, .rcp-sl-spolka, .rcp-sl-wolne) label :is(input, select) { font-weight: 400; }
+:is(.rcp-nadgodziny, .rcp-dopisz-formularz, .rcp-zakres-formularz, .rcp-sl-zmiana, .rcp-sl-spolka, .rcp-sl-wolne) > button { min-height: var(--dotyk); }
+:is(.rcp-nadgodziny, .rcp-dopisz-formularz, .rcp-zakres-formularz, .rcp-sl-zmiana, .rcp-sl-spolka, .rcp-sl-wolne) > .blad { flex: 1 1 100%; margin: 0; }
+.rcp-dopisz, .rcp-zakres { margin: 0 0 12px; }
+.rcp-dopisz summary, .rcp-zakres summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
+.rcp-osoby-wybor { flex: 1 1 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 4px 12px; margin: 0; padding: 8px; border: 1px solid var(--ramka); border-radius: 8px; }
+.rcp-osoby-wybor legend { font-size: 13px; font-weight: 700; color: var(--tekst-slaby); padding: 0 4px; }
+.rcp-pod { margin: 12px 0 4px; font-size: 14px; }
+.rcp-slowniki h3 { margin: 16px 0 4px; }
+.rcp-slowniki h3:first-of-type { margin-top: 0; }
+.rcp-place td, .rcp-place th { padding: 4px 8px; vertical-align: middle; }
+.rcp-place input { max-width: 8em; }
+/* 14.12 (właściciel, standard GK): telefon — filtry RCP w porządku: Od i Do po połowie w jednym rzędzie, Szukaj i Spółka na całą szerokość,
+   Odśwież i Pobierz razem w jednym rzędzie; chipy okresu i stanu to jeden poziomo przewijany rząd (jak filtry Panelu SP). Grafik: Poprzedni
+   i Następny w jednym rzędzie pod datą tygodnia. Komputer bez zmian. */
+@media (max-width: 600px) {
+  .rcp-pasek:has(> label > input[type="date"]), .rcp-eksport { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+  :is(.rcp-pasek, .rcp-eksport) > label { min-width: 0; }
+  :is(.rcp-pasek, .rcp-eksport) > label :is(input, select) { width: 100%; min-width: 0; box-sizing: border-box; }
+  :is(.rcp-pasek, .rcp-eksport) > label:not(:has(> input[type="date"])), .rcp-eksport > :is(button, .blad) { grid-column: 1 / -1; }
+  .rcp-pasek:has(> label > input[type="date"]) > :is(button, .rcp-pobierz) { width: 100%; min-height: var(--dotyk); }
+  .rcp-pasek:has(> label > input[type="date"]) > button { font-size: inherit; }   /* „Odśwież” tym samym krojem co „Pobierz” obok */
+  .rcp-pasek .rcp-pobierz > summary { width: 100%; box-sizing: border-box; justify-content: center; min-height: var(--dotyk); }
+  .rcp-pasek:has([data-akcja="tydzien-wstecz"]) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+  .rcp-pasek:has([data-akcja="tydzien-wstecz"]) > b { grid-column: 1 / -1; order: -1; }
+  .rcp-pasek:has([data-akcja="tydzien-wstecz"]) > [data-akcja="kopiuj-tydzien"] { grid-column: 1 / -1; }
+  .rcp-pasek:has([data-akcja="tydzien-wstecz"]) > button { justify-content: center; }
+  /* Formularze słowników i „Dopisz dzień”: pola czasu i daty po połowie, reszta i przycisk na całą szerokość. */
+  :is(.rcp-sl-zmiana, .rcp-sl-spolka, .rcp-sl-wolne, .rcp-dopisz-formularz, .rcp-nadgodziny) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  :is(.rcp-sl-zmiana, .rcp-sl-spolka, .rcp-sl-wolne, .rcp-dopisz-formularz, .rcp-nadgodziny) > label { min-width: 0; grid-column: 1 / -1; }
+  :is(.rcp-sl-zmiana, .rcp-sl-spolka, .rcp-sl-wolne, .rcp-dopisz-formularz, .rcp-nadgodziny) > label:has(> input:is([type="time"], [type="date"])) { grid-column: auto; }   /* data z godziną za szeroka na pół — cały rząd */
+  :is(.rcp-sl-zmiana, .rcp-sl-spolka, .rcp-sl-wolne, .rcp-dopisz-formularz, .rcp-nadgodziny) > label :is(input, select) { width: 100%; min-width: 0; box-sizing: border-box; }
+  :is(.rcp-sl-zmiana, .rcp-sl-spolka, .rcp-sl-wolne, .rcp-dopisz-formularz, .rcp-nadgodziny) > :is(button, .blad) { grid-column: 1 / -1; }
+  /* .chipy.… — ogólne `.chipy { flex-wrap: wrap }` stoi niżej w tym arkuszu i wygrywało z samą klasą. */
+  .rcp-widok .chipy:is(.rcp-okresy, .karta-chipy) { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .rcp-widok .chipy:is(.rcp-okresy, .karta-chipy) > .chip { flex: none; white-space: nowrap; }
+}
 .rcp-sprawdzone { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 4px; font-size: 13px; color: var(--tekst-slaby); }
 .rcp-lista { margin: 0 0 12px; }
 .rcp-lista summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
@@ -1711,3 +1752,27 @@ body.tryb-ekran :is(.awaria.zwarta .licznik-przestoju) { font-size: 22px; }
 #wyniki:not([data-zakladka="wyniki"]) #wyniki-pobierz, #wyniki:not([data-zakladka="raporty"]) #raporty-pobierz { display: none; }
 #raporty > h3 { margin: 0 0 8px; }
 #raporty > h3.sekcja-prob { margin-top: 24px; }
+
+/* Okno „Eksport” (Statystyki → Eksport, 14.12; wieczór — spójnie z Panelem SP: style.css .karta + .eksport-tras, wskazniki.css .plik-statystyk):
+   karta z nagłówkiem „Zadania z okresu …” i linią liczb, pod nią wiersze: tytuł + jedno zdanie, po prawej obrysowany „Pobierz” z ikoną;
+   „Zestawienia” niżej w tym samym układzie. Wartości jak w SP (karta 16 px po bokach i 4 px w pionie, wiersz 10 px w pionie i 12 px
+   odstępu, opis 2 px pod tytułem, przycisk 8×16 px) — z tokenów STYL-GK §1a. Telefon (≤ 600 px): przycisk pod opisem na całą szerokość. */
+.eksport-pliki { display: grid; gap: 0; margin: 0 0 var(--odstep-12); padding: var(--odstep-4) var(--odstep-16);
+  background: var(--karta); border: 1px solid var(--ramka); border-radius: var(--promien); box-shadow: var(--obrys-gorny), var(--cien); }
+.eksport-pliki > h2 { margin: 0 0 var(--odstep-8); font-size: var(--pismo-18); }
+.eksport-podsumowanie { margin: 0 0 var(--odstep-12); font-size: var(--pismo-14); color: var(--tekst-slaby); }
+.eksport-wiersz { display: flex; align-items: center; gap: var(--odstep-12); padding: calc(var(--odstep-12) - 2px) 0; border-bottom: 1px solid var(--ramka); }
+.eksport-wiersz:last-child { border-bottom: 0; }
+.eksport-wiersz-opis { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.eksport-wiersz-opis > b { font-size: var(--pismo-14); font-weight: 700; }
+.eksport-wiersz .eksport-opis { font-size: var(--pismo-14); color: var(--tekst-slaby); }
+button.eksport-pobierz { flex: none; padding: var(--odstep-8) var(--odstep-16); }
+button.eksport-pobierz .ik { margin-right: 6px; }   /* jak .ik w Panelu SP (hala.css ma 5 px) */
+button.eksport-pobierz[aria-busy="true"] { cursor: progress; }
+.eksport-zestawienia { margin-bottom: 0; }
+h3.eksport-dawne { margin: var(--odstep-24) 0 var(--odstep-8); font-size: var(--pismo-18); }
+@media (max-width: 820px) { .eksport-wiersz-opis > b { font-size: var(--pismo-16); } }   /* telefon: tytuł 16 px jak w Panelu SP (tam body 16 px) */
+@media (max-width: 600px) {
+  .eksport-wiersz { flex-direction: column; align-items: stretch; gap: var(--odstep-8); }
+  .eksport-wiersz > button.eksport-pobierz, .eksport-wiersz > .gk-pobierz, .eksport-wiersz > .gk-pobierz > summary { width: 100%; justify-content: center; }
+}

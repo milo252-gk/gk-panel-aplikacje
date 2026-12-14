@@ -1197,6 +1197,9 @@ dialog.ma-x :is(h2, h3):first-of-type { padding-right: 44px; }
 .urlop-formularz { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; margin-bottom: 12px; }
 .urlop-formularz label { display: grid; gap: 4px; font-size: 13px; font-weight: 700; color: var(--tekst-slaby); }
 .urlop-formularz .blad { flex-basis: 100%; }
+/* 14.12: filtr urlopów po rodzaju (jak pola formularza nad nim). */
+.urlopy-filtr { display: flex; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 8px; }
+.urlopy-filtr label { display: grid; gap: 4px; font-size: 13px; font-weight: 700; color: var(--tekst-slaby); }
 .hala-urlopy .karta.hala-urlop { display: flex; align-items: center; gap: 8px; }
 .hala-urlopy .karta.hala-urlop .opis { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .hala-urlopy .karta.hala-urlop .szczegoly { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 4px; }
@@ -1345,3 +1348,26 @@ dialog.ma-x :is(h2, h3):first-of-type { padding-right: 44px; }
 .hala-ustawienia-grupa > h2 { margin: 0 0 8px; font-size: 13px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; color: var(--tekst-slaby); }
 .hala-ustawienia-grupa > nav { margin: 0; }
 /* KONTO-PERSONALIZACJA-KONIEC */
+
+/* ------------------------------------------------ powiększenie zdjęcia (rdzen.js → HalaRdzen.powiekszenie; UR, KJ)
+   14.12.2026 (właściciel, jak Panel SP, GK Flota i GK Produkcja): <dialog> w warstwie górnej (showModal) ponad oknem aplikacji;
+   z-index tylko dla zapasu bez showModal. Domyślne marginesy, ramka i limity <dialog> zdjęte — nakładka na cały ekran. */
+.hala-powiekszenie { position: fixed; inset: 0; z-index: 1200; background: var(--nakladka); display: flex; flex-direction: column;
+  margin: 0; padding: 0; border: 0; width: auto; height: auto; max-width: none; max-height: none; color: var(--na-nakladce); overflow: hidden; }
+dialog.hala-powiekszenie:not([open]) { display: none; }
+.hala-powiekszenie::backdrop { background: transparent; }
+.hala-powiekszenie-pasek { display: flex; justify-content: space-between; align-items: center; gap: var(--odstep-8);
+  padding: var(--odstep-8) var(--odstep-12); padding-top: calc(10px + env(safe-area-inset-top)); color: var(--na-nakladce); }
+.hala-powiekszenie-podpis { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--pismo-14); }
+.hala-powiekszenie-licznik { flex: none; font-size: var(--pismo-14); font-variant-numeric: tabular-nums; }
+.hala-powiekszenie-ramka { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; gap: var(--odstep-8);
+  padding: var(--odstep-8) var(--odstep-12) calc(12px + env(safe-area-inset-bottom)); cursor: zoom-out; touch-action: pan-y; }
+.hala-powiekszenie-ramka img { flex: 1 1 auto; min-width: 0; max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain;
+  border: 0; background: var(--karta); border-radius: var(--promien-8); }
+.hala-powiekszenie-strzalka { flex: none; cursor: pointer; min-width: var(--dotyk); min-height: var(--dotyk); }
+@media (max-width: 820px) {
+  .hala-powiekszenie-ramka { position: relative; }
+  .hala-powiekszenie-strzalka { position: absolute; top: 50%; transform: translateY(-50%); z-index: 1; }
+  .hala-powiekszenie-strzalka[data-krok="-1"] { left: var(--odstep-8); }
+  .hala-powiekszenie-strzalka[data-krok="1"] { right: var(--odstep-8); }
+}

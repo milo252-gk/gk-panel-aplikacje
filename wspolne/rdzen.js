@@ -133,8 +133,23 @@
       }
     };
 
-    // Dotknięcie miniatury = zdjęcie na cały ekran.
-    const pokazPodglad = img => opcje.okno({ tytul: 'Zdjęcie', tresc: `<img class="podglad-zdjecia" src="${esc(img.src)}" alt="Zdjęcie">` });
+    /* Dotknięcie miniatury = zdjęcie na cały ekran. Od 14.12.2026 (właściciel) powiększenie NAD oknem (powiekszenie() niżej):
+       okno aplikacji nie znika, strzałki po zdjęciach tej samej grupy (.zdjecia, .porownanie, [data-galeria]). Bez DOM
+       (testy w Node) i bez <img> w dokumencie — dawne okno „Zdjęcie”. */
+    const PODPIS = 'figure.miniatura img, .zdjecie-duze img';
+    const pokazPodglad = img => {
+      const grupa = img && img.closest && img.closest('[data-galeria], .zdjecia, .porownanie');
+      const obrazy = grupa ? Array.from(grupa.querySelectorAll(PODPIS)).filter(x => x.src) : [img];
+      if (!obrazy.includes(img)) obrazy.splice(0, obrazy.length, img);
+      const podpis = x => {
+        const f = x.closest && x.closest('figure');
+        const c = f && f.querySelector('figcaption');
+        return (c && c.textContent.trim()) || 'Zdjęcie';
+      };
+      const zamknij = (img && img.closest) ? powiekszenie({ dokument, lista: obrazy.map(x => ({ adres: x.src, podpis: podpis(x) })),
+        nr: obrazy.indexOf(img), zrodlo: img, ik: ikona }) : null;
+      if (!zamknij) opcje.okno({ tytul: 'Zdjęcie', tresc: `<img class="podglad-zdjecia" src="${esc(img.src)}" alt="Zdjęcie">` });
+    };
     const sluchajPodgladu = selektor => {
       dokument.addEventListener('click', ev => {
         const img = ev.target.closest && ev.target.closest(selektor);
@@ -144,6 +159,89 @@
     };
 
     return { zrobZdjecie, miniatury, wypelnijZdjecia, pokazPodglad, sluchajPodgladu };
+  }
+
+  // ------------------------------------------------------------ powiększenie zdjęcia
+
+  /* Powiększenie zdjęcia NAD oknem (właściciel 14.12.2026; ten sam wzór co Panel SP oknoPowiekszenia, GK Flota Zdjecia.podglad
+     i GK Produkcja Lider.powiekszenie): <dialog>.showModal() w warstwie górnej przeglądarki — okno aplikacji zostaje pod spodem
+     z tym samym przewinięciem i wpisanym tekstem; zamknięcie wraca fokusem na zdjęcie. Kilka zdjęć: strzałki (przyciski,
+     klawisze strzałek, przesunięcie palcem) i licznik „2 z 5”. Esc zamyka tylko powiększenie (słuchacz na window w fazie
+     przechwytywania — przed oknem aplikacji). Bez showModal (stara przeglądarka) — div z z-index ponad oknem.
+     opcje: { lista: [{ adres, podpis }], nr, zrodlo, dokument?, okno? (window), ik? }. Zwraca funkcję zamykającą albo null. */
+  function powiekszenie(opcje) {
+    const o = opcje || {};
+    const dokument = o.dokument || (typeof document !== 'undefined' ? document : null);
+    const okno = o.okno || (typeof window !== 'undefined' ? window : null);
+    const lista = (o.lista || []).filter(z => z && z.adres);
+    if (!dokument || typeof dokument.createElement !== 'function' || !dokument.body || !okno || !lista.length) return null;
+    const ikona = o.ik || ik;
+    const stare = dokument.getElementById('hala-powiekszenie');
+    if (stare && stare._zamknij) stare._zamknij(); else if (stare) stare.remove();
+    let biezacy = Math.min(Math.max(0, o.nr || 0), lista.length - 1);
+    const wiele = lista.length > 1;
+    const zDialogiem = typeof dokument.createElement('dialog').showModal === 'function';
+    const tlo = dokument.createElement(zDialogiem ? 'dialog' : 'div');
+    tlo.id = 'hala-powiekszenie';
+    tlo.className = 'hala-powiekszenie';
+    if (!zDialogiem) { tlo.setAttribute('role', 'dialog'); tlo.setAttribute('aria-modal', 'true'); }
+    const strzalka = (krok, nazwa, opis) => `<button type="button" class="maly hala-powiekszenie-strzalka" data-krok="${krok}"
+      aria-label="${opis}" title="${opis}">${ikona(nazwa, 20)}</button>`;
+    tlo.innerHTML = `<div class="hala-powiekszenie-pasek"><span class="hala-powiekszenie-podpis"></span>
+        ${wiele ? '<span class="hala-powiekszenie-licznik" aria-live="polite"></span>' : ''}
+        <button type="button" class="maly" data-zamknij-powiekszenie aria-label="Zamknij powiększenie">${ikona('zamknij', 18)}Zamknij</button></div>
+      <div class="hala-powiekszenie-ramka">${wiele ? strzalka(-1, 'szewron-lewo', 'Poprzednie zdjęcie') : ''}<img alt="">${
+        wiele ? strzalka(1, 'szewron-prawo', 'Następne zdjęcie') : ''}</div>`;
+    const obraz = tlo.querySelector('img');
+    const pokaz = () => {
+      const z = lista[biezacy];
+      obraz.src = z.adres;
+      obraz.alt = z.podpis || 'Zdjęcie';
+      tlo.querySelector('.hala-powiekszenie-podpis').textContent = z.podpis || '';
+      tlo.setAttribute('aria-label', z.podpis || 'Podgląd zdjęcia');
+      const licznik = tlo.querySelector('.hala-powiekszenie-licznik');
+      if (licznik) licznik.textContent = `${biezacy + 1} z ${lista.length}`;
+    };
+    const krok = k => { if (!wiele) return; biezacy = (biezacy + k + lista.length) % lista.length; pokaz(); };
+    const powrot = o.zrodlo || dokument.activeElement;
+    const naKlawisz = e => {
+      if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); zamknij(); }
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.stopPropagation(); e.preventDefault(); krok(e.key === 'ArrowLeft' ? -1 : 1); }
+    };
+    function zamknij() {
+      okno.removeEventListener('keydown', naKlawisz, true);
+      if (zDialogiem && tlo.open) tlo.close();
+      tlo.remove();
+      if (powrot && dokument.contains(powrot) && powrot.focus) powrot.focus({ preventScroll: true });
+    }
+    tlo._zamknij = zamknij;
+    // Esc na <dialog> zamknąłby go sam (bez sprzątania słuchacza) — 'cancel' przejmujemy.
+    tlo.addEventListener('cancel', e => { e.preventDefault(); zamknij(); });
+    let przesuniete = false;
+    tlo.addEventListener('click', e => {
+      e.stopPropagation();          // kliknięcie w powiększeniu nie trafia do słuchaczy dokumentu (podgląd, pole zdjęć)
+      if (przesuniete) { przesuniete = false; return; }
+      const s = e.target.closest('.hala-powiekszenie-strzalka');
+      if (s) { krok(Number(s.dataset.krok)); return; }
+      if (e.target === tlo || e.target.closest('[data-zamknij-powiekszenie]') || e.target === obraz
+          || e.target.classList.contains('hala-powiekszenie-ramka')) zamknij();
+    });
+    // Telefon: przesunięcie palcem w bok = następne / poprzednie (pionowy ruch nie zmienia zdjęcia).
+    let dotyk = null;
+    tlo.addEventListener('pointerdown', e => { dotyk = e.pointerType === 'mouse' ? null : [e.clientX, e.clientY]; });
+    tlo.addEventListener('pointerup', e => {
+      if (!dotyk) return;
+      const dx = e.clientX - dotyk[0], dy = e.clientY - dotyk[1];
+      dotyk = null;
+      if (wiele && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { przesuniete = true; krok(dx < 0 ? 1 : -1); }
+    });
+    okno.addEventListener('keydown', naKlawisz, true);
+    pokaz();
+    dokument.body.appendChild(tlo);
+    if (zDialogiem) tlo.showModal();
+    else tlo.style.setProperty('z-index', '2147483642', 'important');
+    tlo.querySelector('[data-zamknij-powiekszenie]').focus();
+    return zamknij;
   }
 
   // ------------------------------------------------------------ „Nie wysłane”
@@ -212,9 +310,9 @@
                                               komputer: !global.matchMedia('(max-width: 820px)').matches });
       el.className = 'hala-polaczenie ' + w.klasa;
       el.textContent = w.tekst;
-      el.disabled = !(kolejka.odrzucone || kolejka.plikiOdrzucone);
+      // Właściciel 2026-12-14: pasek nie prowadzi już do „Nie wysłane” (odrzuconych zapisów nie pokazujemy) — zawsze tylko napis.
+      el.disabled = true;
     }
-    pobierz('pasek').addEventListener('click', () => { if (kolejka.odrzucone || kolejka.plikiOdrzucone) opcje.idz('odrzucone'); });
 
     return {
       LASKA_MS,
@@ -257,7 +355,7 @@
     };
   }
 
-  const HalaRdzen = { esc, ik, komunikat, zdjecia, opisTypu, ekranOdrzucone, pasek, skanuj, naglowek };
+  const HalaRdzen = { esc, ik, komunikat, zdjecia, powiekszenie, opisTypu, ekranOdrzucone, pasek, skanuj, naglowek };
   global.HalaRdzen = HalaRdzen;
   if (typeof module !== 'undefined' && module.exports) module.exports = HalaRdzen;
 })(typeof window !== 'undefined' ? window : globalThis);

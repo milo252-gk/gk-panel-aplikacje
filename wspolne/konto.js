@@ -518,7 +518,8 @@
     // „Nie wysłane” stoi w jednym miejscu (recenzja 11.12, D6): na stronie z żółtym paskiem (#hala-czeka — cztery aplikacje hali) jest
     // jego przyciskiem „Nie wysłane: N”, więc karta go nie powtarza; bez paska (GK Trasy, GK Flota) — dodatek karty z plakietką.
     const zPaskiem = !!document.getElementById('hala-czeka');
-    if (typeof o.odrzucone === 'function' && !zPaskiem) dodatki.push({ tekst: 'Nie wysłane', ikona: 'uwaga', akcja: o.odrzucone, odrzucone: true });
+    // Właściciel 2026-12-14: odrzuconych zapisów nie pokazujemy nigdzie — dodatku „Nie wysłane” już nie ma (opcja `odrzucone` jest
+    // przyjmowana i pomijana, żeby aplikacje nie musiały zmieniać wywołań; dane w urządzeniu bez zmian).
     el.classList.add('hala-sekcja-konta');
     // „Wygląd” (12.12.2026): Tryb i Wielkość tekstu w karcie konta — tylko na stronie z personalizacją (motyw.js z atrybutem i gk-motywy.js).
     const motyw = global.HalaMotyw;
@@ -969,7 +970,8 @@
        HalaKonto.pasekCzeka(hala, { komunikat, odrzucone: () => … })   // raz po starcie aplikacji */
   function trescPaskaCzeka(dane) {
     const d = dane || {};
-    const moje = Number(d.czeka) || 0, odrz = d.zOdrzuconymi ? Number(d.odrzucone) || 0 : 0;
+    // Właściciel 2026-12-14: bez „Nie wysłane: N” — odrzuconych zapisów pasek nie liczy (pola zOdrzuconymi/odrzucone są pomijane).
+    const moje = Number(d.czeka) || 0, odrz = 0;
     const cudze = trescCudzych(d.cudzeLista, d.komputer);
     if (!moje && !cudze && !odrz) return '';
     return `${ikonaKonta('klepsydra', 18)}<span class="hala-czeka-tekst">${moje ? `<b data-kolejka>Czeka na wysłanie: ${moje}</b>` : ''}
@@ -1028,7 +1030,8 @@
         } else if (b.dataset.wyslijCudze) {
           // D78: „Wyślij” zapisy innej osoby (w jej imieniu — hub zapisze, kto przekazał).
           const w = await hala.wyslijCudze(b.dataset.wyslijCudze);
-          powiedz(`Wysłane: ${w.wyslane}${w.odrzucone ? ` · nie przyjęte: ${w.odrzucone}` : ''}`, w.odrzucone ? 'uwaga' : 'ok');
+          // 14.12: bez „nie przyjęte: N” — o odrzuconych zapisach innej osoby nikt nie jest informowany (cicha karta w Panelu).
+          powiedz(`Wysłane: ${w.wyslane}`, 'ok');
         }
       } catch (e) {
         powiedz(e && e.kod ? e.message : 'Brak połączenia z serwerem — spróbuj, gdy wróci sieć.', 'blad');

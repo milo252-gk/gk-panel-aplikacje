@@ -355,7 +355,7 @@
      Wyloguj) — Więcej → Ustawienia → Moje konto; „Czeka na wysłanie” — żółty pasek pod nagłówkiem; powiadomienia — okno dzwonka. */
   global.HalaKonto.przyciskPersonalizacji($('konto'), hala, { aplikacja: 'kj', komunikat: (t, r) => KJ.komunikat(t, r), wyloguj });
   global.HalaKonto.pilnujWygladu(hala);
-  global.HalaKonto.pasekCzeka(hala, { komunikat: (t, r) => KJ.komunikat(t, r), odrzucone: () => KJ.idz('odrzucone') });
+  global.HalaKonto.pasekCzeka(hala, { komunikat: (t, r) => KJ.komunikat(t, r) });    // 14.12: bez „Nie wysłane: N”
   global.HalaKonto.stopkaMenu(hala, { aplikacja: 'kj', instrukcja: 'instrukcja.html', wyloguj });
 
   function pokazSesje() {
@@ -423,7 +423,7 @@
   KJ.ekran('ustawienia', zPowrotem({
     zakladka: 'wiecej',
     rysuj(el) {
-      global.HalaKonto.ekranUstawien(el, hala, { aplikacja: 'kj', komunikat: (t, r) => KJ.komunikat(t, r), wyloguj, odrzucone: () => KJ.idz('odrzucone'),
+      global.HalaKonto.ekranUstawien(el, hala, { aplikacja: 'kj', komunikat: (t, r) => KJ.komunikat(t, r), wyloguj,
         grupy: [
           { tytul: 'Ludzie', pozycje: global.Hala.mozeUrlopyZespolu(hala.pracownik) ? [{ tekst: 'Urlopy zespołu', ikona: 'urlop', adres: '#urlopy' }] : [] },
           { tytul: 'Zakład', pozycje: [...(KJ.kierownikKJ() ? [{ tekst: W.tytulKatalogu(true), ikona: 'dane', adres: '#katalog' }] : []),
@@ -441,7 +441,6 @@
                          zgloszenia: 'awaria', wyniki: 'trend', odrzucone: 'poczta', ustawienia: 'ustawienia' };
   KJ.ekran('wiecej', {
     rysuj(el) {
-      const kolejka = pasekPolaczenia.kolejka();
       el.innerHTML = `<h1>Więcej</h1>
         <nav class="menu">
           <a class="przycisk" href="#proba">Próba</a>
@@ -451,7 +450,6 @@
           ${KJ.kierownikKJ() ? '' : `<a class="przycisk" href="#katalog">${esc(W.tytulKatalogu(false))}</a>`}
           <a class="przycisk" href="#zgloszenia">Moje zgłoszenia</a>
           <a class="przycisk" href="#wyniki">Moje wyniki</a>
-          <a class="przycisk" href="#odrzucone">Nie wysłane${kolejka.odrzucone ? ` (${kolejka.odrzucone})` : ''}</a>
           <a class="przycisk" href="#ustawienia">Ustawienia</a>
         </nav>
         <div data-stopka></div>`;
@@ -478,11 +476,13 @@
     const zmiana = pasekPolaczenia.ustawKolejke(k);      // zapisuje stan kolejki i rysuje pasek; true = inna liczba odrzuconych
     if (zmiana && hala.zalogowany() && KJ.biezacy && KJ.biezacy.nazwa === 'odrzucone') pokazEkran();
   });
-  hala.na('odrzucone', ({ powod }) => KJ.komunikat(`Serwer nie przyjął zapisu: ${powod}`, 'alarm'));
+  // Właściciel 2026-12-14: tylko autor na swoim telefonie, jeden krótki dymek bez powodu i bez licznika.
+  hala.na('odrzucone', e => { if (hala.mojZapis(e)) KJ.komunikat(Hala.ZAPIS_NIE_WSZEDL, 'alarm'); });
   /* Konflikt = ktoś (inny telefon) zmienił to wcześniej. Zapis jest w historii, stan się nie zmienił —
      mówimy to po ludzku, a techniczny powód huba zostaje w konsoli. */
-  hala.na('konflikt', ({ zdarzenie, uwaga }) => {
+  hala.na('konflikt', ({ zdarzenie, uwaga, autor, przekaz }) => {
     console.warn('konflikt', zdarzenie && zdarzenie.typ, uwaga);
+    if (!hala.mojZapis({ autor, przekaz })) return;          // 14.12: tylko autor na swoim telefonie
     KJ.komunikat('Ktoś zmienił to wcześniej na innym telefonie. Twój zapis jest w historii, ale stan się nie zmienił — sprawdź, co jest teraz.', 'uwaga');
   });
 

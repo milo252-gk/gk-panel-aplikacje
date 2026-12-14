@@ -2677,7 +2677,8 @@
   /* Wynik zapisu, na który czekamy na przyjęcie przez hub (Panel.zapiszWHubie): „Zapisane.” dopiero, gdy hub przyjął. */
   function wynikZapisu(w) {
     if (!w || w.zmian === 0) return { klasa: 'ok', tekst: 'Nic się nie zmieniło.' };
-    if ((w.odrzucone || []).length) return { klasa: 'blad', tekst: `Serwer nie przyjął: ${w.odrzucone.map(o => o.powod).join('; ')}` };
+    // 14.12 (właściciel): odrzucony zapis — jeden krótki komunikat autora, bez powodu z serwera (powód jest w cichej karcie „Odrzucone zapisy”).
+    if ((w.odrzucone || []).length) return { klasa: 'blad', tekst: H().ZAPIS_NIE_WSZEDL + '.' };
     if (w.czeka) return { klasa: 'uwaga', tekst: 'Czeka na wysłanie — zapisze się, gdy serwer odpowie (pasek u góry pokazuje kolejkę).' };
     return { klasa: 'ok', tekst: 'Zapisane.' };
   }
@@ -2835,9 +2836,8 @@
     }
     // Etap 3: zdjęcia w kolejce widoczne także na pasku Panelu („2 zdjęcia czekają”, „Zdjęcia nie wysłane: N — dotknij”).
     if (zalogowany && k.pliki) { tekst = (tekst ? tekst + ' · ' : '') + H().zdjeciaCzekaja(k.pliki); if (klasa === 'ok') klasa = 'kolejka'; }
-    if (zalogowany && k.plikiOdrzucone) { klasa = 'odrzucone'; tekst = (tekst ? tekst + ' · ' : '') + H().zdjeciaNieWyslane(k.plikiOdrzucone); }
-    // D64: „Nie wysłane” — ta sama nazwa co w Liderze, UR i KJ (wcześniej „Odrzucone”).
-    if (zalogowany && k.odrzucone) { klasa = 'odrzucone'; tekst = (tekst ? tekst + ' · ' : '') + H().nieWyslane(k.odrzucone); }
+    // Właściciel 2026-12-14: odrzuconych zapisów i zdjęć pasek nie pokazuje (bez „Nie wysłane: N — dotknij”) — autor dostaje jednorazowy
+    // dymek w chwili odrzucenia, do sprawdzenia jest cicha karta Ustawienia → Odrzucone zapisy (Prezes, Menedżer, Kierownik zakładu).
     return { klasa, tekst };
   }
 
@@ -2927,19 +2927,43 @@
      i Kierownik zakładu). Statystyki i RCP nie są już częściami (do 10.12 chipy na telefonie) — są w menu i w „Więcej”. Szablony checklist
      są w Zadania → Zapisane (D60). Prezes i kierownik działu bez innych praw: tylko Moje konto
      (+ Urlopy, jeśli kontrakt pozwala mu je zapisywać). */
-  function czesciAdministracji({ konto, admin, zespol, urlopy, maszyny, kody, analityka, plan } = {}) {
+  function czesciAdministracji({ konto, admin, zespol, urlopy, maszyny, kody, analityka, plan, odrzucone, rcp } = {}) {
     const c = [];
     if (konto || admin) c.push('konto');
     if (admin || zespol) c.push('pracownicy');
     if (admin || urlopy) c.push('urlopy');
     if (admin || analityka) c.push('role');
     if (admin) c.push('logowania');
+    // Właściciel 2026-12-14: cicha karta „Odrzucone zapisy” — Prezes, Menedżer, Kierownik zakładu (bez liczników i powiadomień).
+    if (admin || odrzucone) c.push('odrzucone');
     if (admin || maszyny) c.push('maszyny');
     if (admin || kody) c.push('kody');
     if (admin || plan) c.push('plan');
+    // 14.12 (właściciel, jak iMAG): słownik zmian RCP, spółki, numer WAPRO osób, dni wolne firmy — Kierownik zakładu i Menedżer.
+    if (admin || rcp) c.push('rcp_slowniki');
     if (admin) c.push('ustawienia', 'serwis');
     return c;
   }
+  /* Cicha karta „Odrzucone zapisy” (właściciel 2026-12-14: „Nie chcę widzieć odrzuconych zapisów z telefonów nigdzie i nie informować o tym.
+     Do sprawdzenia niech zostanie”). Odpowiedź GET /api/v1/panel/zapisy-odrzucone → wiersze: kiedy, osoba, aplikacja (nazwa programu),
+     rodzaj zapisu (nazwaTypu z Panelu), powód. Bez liczby w nagłówku i bez plakietek — tylko lista, najnowsze na górze (kolejność huba). */
+  const NAZWY_APLIKACJI_ZAPISOW = { panel: 'Panel Zarządczy GK', lider: 'GK Produkcja', ur: 'GK Utrzymanie Ruchu', kj: 'GK Kontrola Jakości',
+                                    trasy: 'Panel Zarządczy SP', flota: 'GK Flota' };
+  function odrzuconeZapisy(odp, nazwaTypu) {
+    const o = odp || {};
+    const nazwa = typeof nazwaTypu === 'function' ? nazwaTypu : (t => t);
+    const wiersze = (o.zapisy || []).map(z => ({
+      kiedy: z.czas ? `${dataKrotka(z.czas)} ${godzina(z.czas)}` : '',
+      osoba: z.osoba || '—',
+      aplikacja: NAZWY_APLIKACJI_ZAPISOW[z.aplikacja] || z.aplikacja || '—',
+      rodzaj: z.typ ? nazwa(z.typ) : '—',
+      // Hub kończy powód radą dla autora („Usuń ten zapis z listy.”) — w cichej karcie nie ma czego usuwać, więc bez tej rady.
+      powod: String(z.powod || '').replace(/\s*Usuń ten zapis z listy\.?\s*$/, ''),
+    }));
+    return { wiersze, niedostepne: !!o.niedostepne, pusto: !o.niedostepne && !wiersze.length,
+             opis: `Zapisy z telefonów i komputerów, których serwer nie przyjął (ostatnie ${Number(o.dni) || 90} dni). Nikt nie dostaje o nich powiadomień — autor widział tylko krótki komunikat, żeby zrobić zapis jeszcze raz.` };
+  }
+
   /* Część do pokazania: wybrana, jeśli wolno, inaczej pierwsza dostępna (Moje konto). */
   const czescAdministracji = (chciana, dostepne) => ((dostepne || []).includes(chciana) ? chciana : ((dostepne || [])[0] || 'konto'));
 
@@ -3992,7 +4016,14 @@
      w dniu z nieobecnością znika. Dane z serwera zostają nietknięte (kopie); bez pola z serwera — ta sama lista. Sam odczyt. */
   /* Rodzaj nieobecności na plakietce. „Urlopy” nie mają pola rodzaju — jest tylko tekst uwag: wniosek z terminala RCP wpisuje tam
      „Wniosek z terminala RCP (Wypoczynkowy)”, a zwolnienie lekarskie ludzie wpisują jako „L4”. Czego nie da się rozpoznać, to „Urlop”. */
-  function rcpRodzajNieobecnosci(opis) {
+  /* 14.12 (właściciel, jak iMAG): rodzaje urlopów i nieobecności — pole `rodzaj` wpisu w Urlopach (8 rodzajów z iMAG + L4). Wpis bez
+     rodzaju (sprzed 14.12) — jak dotąd z uwag. Kody = gk_rcp_baza.RODZAJE_URLOPU. */
+  const RODZAJE_URLOPU = [['wypoczynkowy', 'Urlop wypoczynkowy'], ['chorobowy', 'Urlop chorobowy'], ['okolicznosciowy', 'Urlop okolicznościowy'],
+    ['na_zadanie', 'Urlop na żądanie'], ['bezplatny', 'Urlop bezpłatny'], ['macierzynski', 'Urlop macierzyński'], ['ojcowski', 'Urlop ojcowski'],
+    ['wychowawczy', 'Urlop wychowawczy'], ['l4', 'L4 (zwolnienie lekarskie)']];
+  const nazwaRodzajuUrlopu = kod => ((RODZAJE_URLOPU.find(([k]) => k === kod) || [])[1] || '');
+  function rcpRodzajNieobecnosci(opis, rodzaj) {
+    if (rodzaj && nazwaRodzajuUrlopu(rodzaj)) return rodzaj === 'l4' ? 'L4' : nazwaRodzajuUrlopu(rodzaj);
     const t = String(opis || '').trim();
     const w = /^Wniosek z terminala RCP \((Wypoczynkowy|Na żądanie)\)/.exec(t);
     if (w) return 'Urlop ' + w[1].toLowerCase();
@@ -4007,10 +4038,10 @@
       if (!n) return d;
       nb.delete(`${d.pracownik}|${d.dzien}`);
       const anomalie = (d.anomalie || []).filter(a => a !== 'brak_odbic_w_grafiku');
-      return Object.assign({}, d, { anomalie, nieobecnosc: { opis: n.opis || '' }, sama_nieobecnosc: !(d.odbicia || []).length && !anomalie.length && !d.zatwierdzono });
+      return Object.assign({}, d, { anomalie, nieobecnosc: { opis: n.opis || '', rodzaj: n.rodzaj || '' }, sama_nieobecnosc: !(d.odbicia || []).length && !anomalie.length && !d.zatwierdzono });
     });
     for (const n of nb.values()) wynik.push({ pracownik: n.pracownik, nazwa: n.nazwa || n.pracownik, dzien: n.dzien, odbicia: [], anomalie: [], czas_pracy_min: 0,
-                                              nieobecnosc: { opis: n.opis || '' }, sama_nieobecnosc: true });
+                                              nieobecnosc: { opis: n.opis || '', rodzaj: n.rodzaj || '' }, sama_nieobecnosc: true });
     return wynik;
   }
   function rcpStatus(d) { return d.sama_nieobecnosc ? 'nieobecnosc' : d.zatwierdzono ? 'zatwierdzony' : (d.w_trakcie ? 'w_pracy' : (d.anomalie && d.anomalie.length ? 'uwagi' : 'do_zatwierdzenia')); }
@@ -4033,10 +4064,14 @@
       dzienOpis: String(d.dzien).split('-').reverse().join('.'),
       godziny: rcpPrzedzialy(d.odbicia), czas: d.sama_nieobecnosc ? '' : rcpCzas(d.czas_pracy_min),
       // 12.12: nieobecność z „Urlopów” — plakietka „Urlop” i uwagi wpisu (np. „L4”); Urlopy nie mają osobnego pola rodzaju.
-      nieobecnosc: d.nieobecnosc ? rcpRodzajNieobecnosci(d.nieobecnosc.opis) : '', nieobecnoscOpis: (d.nieobecnosc && d.nieobecnosc.opis) || '',
+      nieobecnosc: d.nieobecnosc ? rcpRodzajNieobecnosci(d.nieobecnosc.opis, d.nieobecnosc.rodzaj) : '', nieobecnoscOpis: (d.nieobecnosc && d.nieobecnosc.opis) || '',
       ponadNorme: (d.nad50_min || 0) + (d.nad_nocne_min || 0) > 0 ? rcpCzas((d.nad50_min || 0) + (d.nad_nocne_min || 0)) : '',
       dzienWolny: d.dzien_wolny || '', wDzienWolny: d.nad100_min ? rcpCzas(d.nad100_min) : '', nad50: d.nad50_min ? rcpCzas(d.nad50_min) : '', nad100: d.nad100_min ? rcpCzas(d.nad100_min) : '',
       nadNocne: d.nad_nocne_min ? rcpCzas(d.nad_nocne_min) : '', nocne: d.godziny_nocne_min ? rcpCzas(d.godziny_nocne_min) : '',
+      // 14.12 (właściciel, jak iMAG): nadgodziny dla płac — 50 % wpisane ręcznie przy dniu, 100 % sobota (w dół do pełnej godziny), niedziela,
+      // święto, dzień wolny firmy. Liczy serwer (n50_min, n100_min); starszy serwer bez pól — puste.
+      n50: d.n50_min ? rcpCzas(d.n50_min) : '', n100: d.n100_min ? rcpCzas(d.n100_min) : '', n50Min: d.n50_min || 0,
+      nadgodzinyReczne: d.nadgodziny_reczne || null, spolka: d.spolka || '', zmianaNazwa: d.zmiana_nazwa || '',
       uwagi: (d.anomalie || []).map(rcpUwaga), status: rcpStatus(d), spoznienie: d.spoznienie_min > 0 ? d.spoznienie_min : 0,
       zmiana: d.zmiana_wynik || d.zmiana || '', zatwierdzil: d.zatwierdzono ? d.zatwierdzono.kto : '',
       // R9 (właściciel 5.12): przy „Brak odbić w grafiku” serwer opisuje wejście po północy następnego dnia (zmiana III) — sam opis, daty bez zmian.
@@ -4188,7 +4223,7 @@
      (to wszystko, co jeszcze nie trafi do pliku dla płac); osoba „w pracy” nie liczy się do żadnego z nich. */
   function rcpPodsumowanie(dni, opcje) {
     const q = String((opcje && opcje.szukaj) || '').trim().toLowerCase();
-    const POLA = ['dni', 'nieobecnosci', 'czasMin', 'spoznien', 'spoznienieMin', 'ponadMin', 'wolneMin', 'nocneMin', 'zatwierdzone', 'doZatwierdzenia', 'zUwagami', 'brakOdbic', 'wPracy'];
+    const POLA = ['dni', 'nieobecnosci', 'czasMin', 'spoznien', 'spoznienieMin', 'ponadMin', 'wolneMin', 'n50Min', 'n100Min', 'nocneMin', 'zatwierdzone', 'doZatwierdzenia', 'zUwagami', 'brakOdbic', 'wPracy'];
     const pusty = () => Object.fromEntries(POLA.map(p => [p, 0]));
     const wg = new Map();
     for (const d of dni || []) {
@@ -4202,6 +4237,8 @@
       if (d.spoznienie_min > 0) { o.spoznien++; o.spoznienieMin += d.spoznienie_min; }
       o.ponadMin += (d.nad50_min || 0) + (d.nad_nocne_min || 0);
       o.wolneMin += d.nad100_min || 0;
+      o.n50Min += d.n50_min || 0;                              // 14.12: nadgodziny 50 % / 100 % jak w iMAG (serwer)
+      o.n100Min += d.n100_min || 0;
       o.nocneMin += d.godziny_nocne_min || 0;
       if ((d.anomalie || []).includes('brak_odbic_w_grafiku')) o.brakOdbic++;
       if (s === 'zatwierdzony') o.zatwierdzone++;
@@ -4209,6 +4246,7 @@
       else { o.doZatwierdzenia++; if (s === 'uwagi') o.zUwagami++; }
     }
     const opis = o => Object.assign(o, { czas: rcpCzas(o.czasMin), ponad: o.ponadMin ? rcpCzas(o.ponadMin) : '', wolne: o.wolneMin ? rcpCzas(o.wolneMin) : '',
+                                         n50: o.n50Min ? rcpCzas(o.n50Min) : '', n100: o.n100Min ? rcpCzas(o.n100Min) : '',
                                          nocne: o.nocneMin ? rcpCzas(o.nocneMin) : '' });
     const osoby = [...wg.values()].map(opis).sort((a, b) => String(a.nazwa).localeCompare(String(b.nazwa), 'pl'));
     const razem = Object.assign({ osob: osoby.length }, pusty());
@@ -4230,8 +4268,8 @@
     return (wiersze || []).filter(w => { const a = rcpAkcjeDnia(w, opcje); return a.zatwierdz === 'Zatwierdź' && a.glowny && !(w.spoznienie > 0); });
   }
 
-  const PanelWidok = { klasaWykonanych, opisBezNazwy, nazwyStatusowFiltra, OPIS_KOLEJNOSCI_DOMYSLNEJ, licznikListy, ktoPracowal, rcpCzas, rcpUwaga, RCP_FILTRY, rcpWiersze, rcpAkcjeDnia, RCP_WLASNY_CZAS, RCP_CZAS_KADRY, rcpCzytnikKrok, rcpCzytnikKoniec, RCP_CZYTNIK_CISZA_MS, rcpOdbicieOpis, rcpBiuroOpis, rcpDzis, rcpLiczby, rcpZNieobecnosciami, rcpRodzajNieobecnosci, rcpOkres, rcpOkresy, rcpPodsumowanie, rcpDoZatwierdzeniaHurtem, rcpWynikHurtu, rcpPrzedzialy, rcpGodzinyOpis, rcpGodzinyLista, CZYNNOSCI_POZYCJI, GOTOWE_CZYNNOSCI, podpowiedziCzynnosci, gotowaCzynnosc, checklistaDoFormularza, pozycjaZZapisanego, zmianyPowiazane, zastosujPowiazane, nazwaPorownawcza, checklistaTeraz, wieluAdresatow, zleceniaTeraz, RODZAJE_ZADAN, nazwaRodzaju, rodzajZlecenia, polaczZadania, listaProb, postepZlecenia, maszynyPostepZlecenia, maszynyPostepPozycji, szczegolyPozycji, zadaniaDoChecklisty, nazwaPracownika, filtrujZlecenia, zleceniaWedlugFiltrow, zakresDat, sortujWgDaty, kluczFiltrow, filtryZPamieci, filtryDoPamieci, opisFiltrow, filtryAktywne, SORTOWANIA, OKRESY_DNI, naZmiane, zleceniaNaZmiane, statystykiOsob, urlopyLista, urlopZFormularza, osobyDoUrlopow, zgloszeniaLista, zlecenieZeZgloszenia, bhpLista, zlecenieZBhp,
-                       SEKCJE_PULPITU, sekcjaUkryta, wpisUkrycia, checklistaZFormularza, dzienZakladu, napisJeszcze, procent, czesciAdministracji, czescAdministracji, roznicaZegarow, osobyDoZlecenia, zapisaneDlaOsoby, moznaZmieniacZapisane, obchody, obchodyMistrza, obchodyDzialow, obchodyKarty, DZIALY_OBCHODOW, bezKopiiLiniiMistrza, wykonanieListy, pilneOdZespolu, stanKafelkaCzerwony, DZIALY_NOWEJ_CHECKLISTY, awarie, incydenty, raporty, zmianyBezRaportu, pasekPolaczenia, opisUrzadzen, autorNieZleca, staleAutora, ostrzezenieAutora,
+  const PanelWidok = { RODZAJE_URLOPU, nazwaRodzajuUrlopu, klasaWykonanych, opisBezNazwy, nazwyStatusowFiltra, OPIS_KOLEJNOSCI_DOMYSLNEJ, licznikListy, ktoPracowal, rcpCzas, rcpUwaga, RCP_FILTRY, rcpWiersze, rcpAkcjeDnia, RCP_WLASNY_CZAS, RCP_CZAS_KADRY, rcpCzytnikKrok, rcpCzytnikKoniec, RCP_CZYTNIK_CISZA_MS, rcpOdbicieOpis, rcpBiuroOpis, rcpDzis, rcpLiczby, rcpZNieobecnosciami, rcpRodzajNieobecnosci, rcpOkres, rcpOkresy, rcpPodsumowanie, rcpDoZatwierdzeniaHurtem, rcpWynikHurtu, rcpPrzedzialy, rcpGodzinyOpis, rcpGodzinyLista, CZYNNOSCI_POZYCJI, GOTOWE_CZYNNOSCI, podpowiedziCzynnosci, gotowaCzynnosc, checklistaDoFormularza, pozycjaZZapisanego, zmianyPowiazane, zastosujPowiazane, nazwaPorownawcza, checklistaTeraz, wieluAdresatow, zleceniaTeraz, RODZAJE_ZADAN, nazwaRodzaju, rodzajZlecenia, polaczZadania, listaProb, postepZlecenia, maszynyPostepZlecenia, maszynyPostepPozycji, szczegolyPozycji, zadaniaDoChecklisty, nazwaPracownika, filtrujZlecenia, zleceniaWedlugFiltrow, zakresDat, sortujWgDaty, kluczFiltrow, filtryZPamieci, filtryDoPamieci, opisFiltrow, filtryAktywne, SORTOWANIA, OKRESY_DNI, naZmiane, zleceniaNaZmiane, statystykiOsob, urlopyLista, urlopZFormularza, osobyDoUrlopow, zgloszeniaLista, zlecenieZeZgloszenia, bhpLista, zlecenieZBhp,
+                       SEKCJE_PULPITU, sekcjaUkryta, wpisUkrycia, checklistaZFormularza, dzienZakladu, napisJeszcze, procent, czesciAdministracji, czescAdministracji, odrzuconeZapisy, roznicaZegarow, osobyDoZlecenia, zapisaneDlaOsoby, moznaZmieniacZapisane, obchody, obchodyMistrza, obchodyDzialow, obchodyKarty, DZIALY_OBCHODOW, bezKopiiLiniiMistrza, wykonanieListy, pilneOdZespolu, stanKafelkaCzerwony, DZIALY_NOWEJ_CHECKLISTY, awarie, incydenty, raporty, zmianyBezRaportu, pasekPolaczenia, opisUrzadzen, autorNieZleca, staleAutora, ostrzezenieAutora,
                        pokrycieDoby, uzyciaZmian, ZAKRESY_USTAWIEN, ustawieniaZFormularza, wynikZapisu, opisBiezacejZmiany, godzina, dataKrotka, opisZmiany, licznik, noweAlarmy,
                        dlaKogoPoLudzku, adresaciPoLudzku, kierownicyStalego, czasZPola, uprawnienia, DZIALY_ROL, roleWDzialach, agendaZlecen, automatDlaStalego, ekranDoPamieci, ekranZPamieci, filtrujZapisane, godzinyZmianOpis, maWynikLogowania, BEZ_LINII_AWARII, liniePolaAwarii, maszynaPasujeDoLinii, opisNieZleca, juzZleconeNaZmianie, pytanieZlecTeraz, bezMinionychPozycji, zlecenieEdytowane, zdjeciaEdycji, pozycjeDlaInstancji, wzorzecZInstancji, instancjeWzorca, pozycjeZFormularza, siatkaMiesiaca, podgladKalendarza, przelaczDzien, najblizszeWystapienia,
                        zmianyDniZMacierzy, obslugujeZmianyWgDni, obslugujeWymogRcp, pozycjeZTekstu, pominDzisiajAkcja, doDodaniaSoboty, duplikatStalego, kalendarzZlecen, slowoZlecen, opisDniaKalendarza, sasiedniDzien, tydzienZlecen, poczatekTygodnia, zakresDniPoLudzku, powodPominiecia, ktoryDzienPoLudzku, MIESIACE, komunikatUciecia, logowania,
@@ -4270,7 +4308,9 @@
     return [{ wartosc: '', napis: '—', tytul: 'Bez planu', wybrany: !wybrana, poza: false }].concat(wpisy.map(([k, z]) => {
       const poza = Array.isArray(planowe) && !planowe.includes(k);
       const godz = z && z.od && z.do ? `, ${z.od}–${z.do}` : '';
-      return { wartosc: k, napis: k, tytul: `Zmiana ${k}${godz}${poza ? ' — poza planem zakładu' : ''}`, wybrany: !!wybrana && wybrana === k, poza };
+      // 14.12: zmiana ze słownika RCP (`wlasna`, kod „W1”) pokazuje swoją nazwę („Magazyn”), I/II/III — jak dotąd.
+      const napis = z && z.wlasna && z.nazwa ? z.nazwa : k;
+      return { wartosc: k, napis, tytul: `${z && z.wlasna ? napis : 'Zmiana ' + k}${godz}${poza ? ' — poza planem zakładu' : ''}`, wybrany: !!wybrana && wybrana === k, poza };
     }));
   }
   Object.assign(PanelWidok, { rcpDzienGrafiku, rcpSasiedniDzienGrafiku, rcpNaglowekDnia, rcpSegmenty });

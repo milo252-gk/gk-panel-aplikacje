@@ -284,7 +284,7 @@
       <div class="tryb-zlecen" id="statystyki-zakladki" role="group" aria-label="Część statystyk">
         <button type="button" class="zakladka-trybu" data-zakladka="wyniki" aria-pressed="true">Wyniki</button>
         <button type="button" class="zakladka-trybu" data-zakladka="raporty" aria-pressed="false">Raporty</button>
-        <button type="button" class="zakladka-trybu" data-zakladka="pliki" aria-pressed="false">Pliki</button>
+        <button type="button" class="zakladka-trybu" data-zakladka="pliki" aria-pressed="false">Eksport</button>
       </div>
       <div id="statystyki-wyniki" data-czesc-statystyk="wyniki">
         <div class="chipy wyniki-okresy" id="wyniki-okresy" role="group" aria-label="Okres">
@@ -330,8 +330,15 @@
         </form>
         <div id="lista-prob" class="lista"></div>
       </div>
-      <!-- Zestawienia do Excela (D32) — rodzaje według roli (HalaEksport.dlaRol); konto ekranu i Prezes nic nie pobierają. -->
-      <div id="statystyki-pliki" data-czesc-statystyk="pliki" hidden><div id="eksport-raporty"></div></div>
+      <!-- Eksport (właściciel 2026-12-14; zakładka `pliki`, dawniej „Pliki”): u góry okno Eksport (eksport-okno.js — Zadania, RCP, KJ i UR
+           jako ZIP / PDF / Excel z huba), pod nim „Zestawienia” (D32, pliki HalaEksport; od 14.12 wieczór wiersze jak Panel SP rysuje
+           eksport-okno.js, okres z filtrów okna). Role: Prezes, Menedżer,
+           Kierownik zakładu (HalaEksport.mozePobierac; hub: 403 dla reszty). -->
+      <div id="statystyki-pliki" data-czesc-statystyk="pliki" hidden>
+        <div id="eksport-okno"></div>
+        <h3 class="eksport-dawne">Zestawienia</h3>
+        <div id="eksport-raporty"></div>
+      </div>
     </section>
   </div>
 
@@ -355,11 +362,13 @@
         <button type="button" class="chip" data-czesc="urlopy" aria-pressed="false"><span class="ik" data-ikona="urlop" data-rozmiar="16"></span>Urlopy</button>
         <button type="button" class="chip" data-czesc="role" aria-pressed="false"><span class="ik" data-ikona="zamek" data-rozmiar="16"></span>Role i uprawnienia</button>
         <button type="button" class="chip" data-czesc="logowania" aria-pressed="false"><span class="ik" data-ikona="lista" data-rozmiar="16"></span>Logowania</button>
+        <button type="button" class="chip" data-czesc="odrzucone" aria-pressed="false"><span class="ik" data-ikona="lista" data-rozmiar="16"></span>Odrzucone zapisy</button>
         </div>
         <div class="admin-grupa" data-grupa="zaklad" role="group" aria-label="Zakład"><span class="admin-grupa-nazwa" aria-hidden="true">Zakład</span>
         <button type="button" class="chip" data-czesc="maszyny" aria-pressed="false"><span class="ik" data-ikona="fabryka" data-rozmiar="16"></span>Maszyny i urządzenia</button>
         <button type="button" class="chip" data-czesc="kody" aria-pressed="false"><span class="ik" data-ikona="kody" data-rozmiar="16"></span>Kody QR</button>
         <button type="button" class="chip" data-czesc="plan" aria-pressed="false"><span class="ik" data-ikona="kalendarz" data-rozmiar="16"></span>Plan zmian</button>
+        <button type="button" class="chip" data-czesc="rcp_slowniki" aria-pressed="false"><span class="ik" data-ikona="kalendarz" data-rozmiar="16"></span>RCP: zmiany i płace</button>
         <button type="button" class="chip" data-czesc="ustawienia" aria-pressed="false"><span class="ik" data-ikona="licznik" data-rozmiar="16"></span>Progi alarmów</button>
         </div>
         <div class="admin-grupa" data-grupa="serwer" role="group" aria-label="Serwer">
@@ -932,6 +941,7 @@
 <script src="wykresy.js"></script>
 <script src="wskazniki.js"></script>
 <script src="pliki-panelu.js"></script>
+<script src="eksport-okno.js"></script>
 <script src="wyniki-widok.js"></script>
 <script src="administracja.js"></script>
 <script src="checklisty.js"></script>
