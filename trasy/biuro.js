@@ -5011,19 +5011,23 @@ async function rysujUstawieniaBiura(pole, czesc) {
    i części żyją tylko w parametrach ekranu; stare adresy (#administracja, { zakladka }) prowadzi tu STARE_EKRANY w app.js. */
 const GRUPY_USTAWIEN = [
   { id: 'konto', napis: 'Moje konto', ikona: 'osoba' },
+  // 14.12.2026 (właściciel): bramki do klientów „na wierzchu w ustawieniach” — zaraz po Moim koncie (dziś e-mail, potem SMS).
+  { id: 'powiadomienia', napis: 'Powiadomienia', ikona: 'poczta' },
   { id: 'ludzie', napis: 'Ludzie', ikona: 'konta' },
   { id: 'firma', napis: 'Zakład', ikona: 'firma' },
   { id: 'serwer', napis: 'Serwer', ikona: 'dane' },
 ];
 const CZESCI_USTAWIEN = [
   { id: 'konto', grupa: 'konto', napis: 'Moje konto', ikona: 'osoba', dla: 'wszyscy' },
+  { id: 'poczta', grupa: 'powiadomienia', napis: 'E-mail do klientów', ikona: 'poczta', dla: 'admin' },
+  // 14.12.2026 (właściciel): SMS widoczny już teraz, wyszarzony — czeka na wybór dostawcy; nic nie wysyła.
+  { id: 'sms', grupa: 'powiadomienia', napis: 'SMS do klientów', ikona: 'telefon', dla: 'admin', wkrotce: true },
   { id: 'pracownicy', grupa: 'ludzie', napis: 'Pracownicy', ikona: 'konta', dla: 'admin' },
   { id: 'pracownicy', grupa: 'ludzie', napis: 'Konta kierowców', ikona: 'konta', dla: 'biuro' },
   { id: 'zaproszenie', grupa: 'ludzie', napis: 'Zaproś kierowcę', ikona: 'zaproszenie', dla: 'biuro' },
   { id: 'role', grupa: 'ludzie', napis: 'Role i uprawnienia', ikona: 'zamek', dla: 'admin', drzwi: true },
   { id: 'firma', grupa: 'firma', napis: 'Firma', ikona: 'firma', dla: 'biuro' },
   { id: 'miejsca', grupa: 'firma', napis: 'Miejsca wyjazdu', ikona: 'lokalizacje', dla: 'biuro' },
-  { id: 'poczta', grupa: 'firma', napis: 'Powiadamianie klienta', ikona: 'poczta', dla: 'admin' },
   { id: 'dostep', grupa: 'serwer', napis: 'Dostęp z telefonów', ikona: 'telefon', dla: 'admin' },
   { id: 'kopie', grupa: 'serwer', napis: 'Kopie i dane', ikona: 'dane', dla: 'admin' },
   { id: 'polaczenia', grupa: 'serwer', napis: 'Połączenia GK', ikona: 'odswiez', dla: 'admin' },
@@ -5073,9 +5077,9 @@ EKRANY.ustawienia = {
     const zLista = czesci.length > 1;
     const naLiscie = zLista && !p.czesc && !p.grupa && !p.sekcja;
     const podpis = g => g.id !== 'konto';
-    const pigulka = c => `<button type="button" class="chip ${c.id === czesc ? 'wybrany' : ''}" role="tab"
+    const pigulka = c => `<button type="button" class="chip ${c.id === czesc ? 'wybrany' : ''}"${c.wkrotce ? ' data-wkrotce' : ''} role="tab"
       aria-selected="${c.id === czesc}" data-czesc-ust="${escHtml(c.id)}">${ikonka(c.ikona)}${c.napis}</button>`;
-    const pozycja = c => `<button type="button" class="lista-ustawien-przycisk" data-czesc-z-listy="${escHtml(c.id)}">${ikonka(c.ikona)}<span>${
+    const pozycja = c => `<button type="button" class="lista-ustawien-przycisk${c.wkrotce ? ' wkrotce' : ''}" data-czesc-z-listy="${escHtml(c.id)}">${ikonka(c.ikona)}<span>${
       c.napis}</span>${ikonka('szewron-prawo')}</button>`;
     pole.innerHTML = `<div class="ustawienia-ekran${zLista ? ' z-lista' : ''}${naLiscie ? ' na-liscie' : ''}">
       ${zLista ? `<div class="chipy grupy-ustawien" role="tablist" aria-label="Ustawienia">
@@ -5208,37 +5212,55 @@ async function rysujUstawieniaAdmina(pole, param, czesc) {
       </table></div>
     </div>`,
     poczta: () => `
-    ${zwin('Powiadamianie klienta', ustawienia.poczta_ustawiona
+    ${zwin('E-mail do klientów', ustawienia.poczta_ustawiona
       ? ('<span class="plakietka p-dostarczone">' + ikonka('haczyk') + 'gotowe</span>')
       : '<span class="plakietka p-oczekuje">nieustawione</span>', `
       <p class="male">Wysyła klientowi e-mail o planowanej albo zrealizowanej dostawie — tylko przyciskiem przy punkcie,
         <b>nic nie rozsyła się samo</b>.</p>
-      ${dlaSerwisu(`<p class="male slaby">Dane serwera pocztowego — te same co w programie pocztowym.</p>
+      <h3>Skrzynka nadawcy</h3>
+      <p class="male slaby">Dane serwera pocztowego — te same co w programie pocztowym (np. Outlook, Thunderbird).</p>
       <div class="dwie">
+        <label>Adres nadawcy
+          <input id="u-poczta-nadawca" type="email" value="${escHtml(ustawienia.poczta_nadawca || '')}"
+                 placeholder="np. biuro@twojafirma.pl"></label>
+        <label>Nazwa nadawcy <span class="slaby">(widzi klient)</span>
+          <input id="u-poczta-nazwa" value="${escHtml(ustawienia.poczta_nazwa || '')}"
+                 placeholder="${escHtml(ustawienia.firma || 'np. GK Factory')}"></label>
         <label>Serwer SMTP
           <input id="u-poczta-serwer" value="${escHtml(ustawienia.poczta_serwer || '')}"
                  placeholder="np. smtp.nazwa.pl"></label>
-        <label>Port
-          <input type="number" id="u-poczta-port" value="${escHtml(ustawienia.poczta_port || '587')}"></label>
         <label>Szyfrowanie
           <select id="u-poczta-szyfrowanie">
             <option value="starttls" ${ustawienia.poczta_szyfrowanie === 'starttls' ? 'selected' : ''}>STARTTLS (port 587)</option>
             <option value="ssl" ${ustawienia.poczta_szyfrowanie === 'ssl' ? 'selected' : ''}>SSL (port 465)</option>
-            <option value="brak" ${ustawienia.poczta_szyfrowanie === 'brak' ? 'selected' : ''}>bez szyfrowania</option>
+            <option value="brak" ${ustawienia.poczta_szyfrowanie === 'brak' ? 'selected' : ''}>bez szyfrowania (bez hasła)</option>
           </select></label>
-        <label>Adres nadawcy
-          <input id="u-poczta-nadawca" value="${escHtml(ustawienia.poczta_nadawca || '')}"
-                 placeholder="np. biuro@twojafirma.pl"></label>
+        <label>Port
+          <input type="number" id="u-poczta-port" min="1" max="65535" value="${escHtml(ustawienia.poczta_port || '587')}"></label>
         <label>Login <span class="slaby">(zwykle ten sam co adres)</span>
           <input id="u-poczta-login" value="${escHtml(ustawienia.poczta_login || '')}"></label>
         <label>Hasło
           <input id="u-poczta-haslo" type="password" autocomplete="new-password"
-                 placeholder="${ustawienia.poczta_ustawiona ? 'hasło zapisane — wpisz nowe, żeby zmienić' : ''}"></label>
-      </div>`, 'u-poczta-serwis')}
+                 placeholder="${ustawienia.poczta_haslo_zapisane ? 'hasło zapisane — wpisz nowe, żeby zmienić' : ''}"></label>
+        <label>Odpowiedzi na adres <span class="slaby">(puste = adres nadawcy)</span>
+          <input id="u-poczta-odpowiedz" type="email" value="${escHtml(ustawienia.poczta_odpowiedz || '')}"
+                 placeholder="np. handlowy@twojafirma.pl"></label>
+      </div>
+      <label class="plaska"><input type="checkbox" id="u-poczta-certyfikat" ${ustawienia.poczta_weryfikuj_certyfikat === '1' ? 'checked' : ''}>
+        Sprawdzaj certyfikat serwera poczty <span class="slaby">(zalecane — włącz po udanej wiadomości próbnej)</span></label>
+      ${ustawienia.poczta_haslo_zapisane && !ustawienia.poczta_haslo_szyfrowane
+        ? '<p class="male slaby">Hasło zapisane jeszcze po staremu. Wpisz je ponownie i zapisz — program zapisze je zaszyfrowane.</p>' : ''}
+      ${ustawienia.poczta_haslo_zapisane && ustawienia.poczta_szyfrowanie === 'brak'
+        ? `<div class="wstega uwaga" id="u-poczta-bez-szyfrowania">${ikonka('ostrzezenie')}Poczta loguje się bez szyfrowania — hasło idzie przez internet jawnie. Wybierz STARTTLS albo SSL i wyślij wiadomość próbną.</div>` : ''}
       <label>Stopka wiadomości
         <textarea id="u-poczta-stopka" placeholder="np. Pozdrawiamy, GK Factory · tel. 62 000 00 00">${escHtml(ustawienia.poczta_stopka || '')}</textarea></label>
+      <div class="przyciski">
+        <button class="glowny zapisz-ustawienia">Zapisz ustawienia</button>
+        <button id="u-poczta-test">Wyślij wiadomość próbną</button>
+      </div>
+      ${dziennikPoczty(ustawienia.poczta_dziennik)}
+      <details class="jak-dziala"><summary>Treść wiadomości do klienta</summary>
       <fieldset class="szablony-poczty">
-        <legend>Treść wiadomości do klienta</legend>
         <p class="male slaby">Zmienne w nawiasach klamrowych program zastąpi danymi punktu:</p>
         <ul class="male zmienne-poczty">
           <li><code>{adres}</code> adres klienta</li>
@@ -5253,15 +5275,18 @@ async function rysujUstawieniaAdmina(pole, param, czesc) {
         <label>${nazwa}
           <textarea id="u-${klucz}" rows="${wiersze}">${escHtml(ustawienia[klucz] || '')}</textarea></label>
         <button type="button" class="maly" data-przywroc="${klucz}">Przywróć domyślny</button>`).join('')}
-      </fieldset>
-      <div class="przyciski">
-        <button class="glowny zapisz-ustawienia">Zapisz ustawienia</button>
-        <button id="u-poczta-test">Wyślij wiadomość próbną</button>
-      </div>
+      </fieldset></details>
       ${jakDziala(`<p>Wiadomość składa się sama z szablonów. Linia „Towar: {towar}” znika, gdy towaru nie ma; nieznana
-        zmienna zostaje w tekście bez zmian. Hasło do poczty zapisuje się w bazie programu na tym komputerze — tak samo
-        jak reszta danych firmy.</p>`)}`)}
+        zmienna zostaje w tekście bez zmian. Hasło do poczty program zapisuje zaszyfrowane — odczyta je tylko ten komputer
+        (po przeniesieniu programu na inny komputer wpisz je ponownie). W dzienniku jest każda próba wysyłki z ostatnich
+        180 dni, bez treści wiadomości.</p>`)}`, 'u-powiadamianie-klienta')}
 `,
+    sms: () => `
+    <div class="karta" id="u-sms">
+      <h2>SMS do klientów <span class="plakietka p-oczekuje">czeka na wybór dostawcy</span></h2>
+      <p>Tu będzie bramka SMS: te same chwile co e-mail do klientów (np. „dostawa dziś 10:00–12:00”), na telefon z karty
+        klienta. Dziś program nie wysyła żadnych SMS — uruchomimy to, gdy firma wybierze dostawcę.</p>
+    </div>`,
     kopie: () => `
     ${kartaKopii(ustawienia)}
     ${slad()}`,
@@ -5341,6 +5366,7 @@ async function rysujUstawieniaAdmina(pole, param, czesc) {
       ['poczta_serwer', 'u-poczta-serwer'], ['poczta_port', 'u-poczta-port'],
       ['poczta_nadawca', 'u-poczta-nadawca'], ['poczta_login', 'u-poczta-login'],
       ['poczta_haslo', 'u-poczta-haslo'], ['poczta_stopka', 'u-poczta-stopka'], ['ors_klucz', 'u-ors'],
+      ['poczta_nazwa', 'u-poczta-nazwa'], ['poczta_odpowiedz', 'u-poczta-odpowiedz'],
       ['poczta_temat_plan', 'u-poczta_temat_plan'], ['poczta_szablon_plan', 'u-poczta_szablon_plan'],
       ['poczta_temat_dostawa', 'u-poczta_temat_dostawa'], ['poczta_szablon_dostawa', 'u-poczta_szablon_dostawa'],
       ['tunel_token', 'u-tunel-token'], ['tunel_adres', 'u-tunel-adres'],
@@ -5353,6 +5379,7 @@ async function rysujUstawieniaAdmina(pole, param, czesc) {
     if (jest('u-przepisy')) daneUstawien.przerwy_wlaczone = document.getElementById('u-przepisy').checked ? '1' : '0';
     if (jest('u-dt-praca-1')) daneUstawien.dni_tygodnia = zbierzDniTygodnia();
     if (jest('u-poczta-szyfrowanie')) daneUstawien.poczta_szyfrowanie = document.getElementById('u-poczta-szyfrowanie').value;
+    if (jest('u-poczta-certyfikat')) daneUstawien.poczta_weryfikuj_certyfikat = document.getElementById('u-poczta-certyfikat').checked ? '1' : '';
     if (jest('u-tunel-token')) {
       daneUstawien.tunel_tryb = (document.querySelector('input[name=tunel]:checked') || {}).value || 'brak';
     }
@@ -5516,6 +5543,8 @@ async function rysujUstawieniaAdmina(pole, param, czesc) {
       poczta_szyfrowanie: document.getElementById('u-poczta-szyfrowanie').value,
       poczta_nadawca: val('u-poczta-nadawca'), poczta_login: val('u-poczta-login'),
       poczta_haslo: val('u-poczta-haslo'), poczta_stopka: val('u-poczta-stopka'),
+      poczta_nazwa: val('u-poczta-nazwa'), poczta_odpowiedz: val('u-poczta-odpowiedz'),
+      poczta_weryfikuj_certyfikat: document.getElementById('u-poczta-certyfikat').checked ? '1' : '',
     }));
     if (!zapisane) return;
     okno({
@@ -6656,6 +6685,19 @@ function zwin(tytul, plakietka, tresc, id) {
    „co to robi”, objaśnienia w zwiniętym „Jak to działa”, pola czysto techniczne (token, klucz, adres serwera) w zwiniętym
    „Dla serwisu”. Ostrzeżenia, które chronią dane, zostają na wierzchu jako wstęgi. Pola w zwiniętych częściach dalej
    są w DOM, więc zapis (zapiszWszystko) czyta je jak dotąd. Id „Dla serwisu” — żeby po zapisie zostało rozwinięte. */
+/* Dziennik wysyłek (14.12.2026): ostatnie próby — kiedy, do kogo, kto wysłał, wynik. Bez treści wiadomości. */
+function dziennikPoczty(lista) {
+  if (!Array.isArray(lista)) return '';
+  if (!lista.length) return '<p class="male slaby">Ostatnie wysyłki: jeszcze żadnej.</p>';
+  return `<details class="jak-dziala" id="u-poczta-dziennik"><summary>Ostatnie wysyłki (${lista.length})</summary>
+    <div class="tabela-przewijana"><table class="male"><thead><tr><th>Kiedy</th><th>Do</th><th>Kto</th><th>Wynik</th></tr></thead><tbody>
+    ${lista.map(w => `<tr><td>${escHtml(czasNaEkran(w.czas))}</td><td>${escHtml(w.adres || '')}${
+      w.rodzaj === 'proba' ? ' <span class="slaby">(próba)</span>' : ''}</td><td>${escHtml(w.kto || '')}</td><td>${w.ok
+      ? '<span class="plakietka p-dostarczone">' + ikonka('haczyk') + 'wysłane</span>'
+      : '<span class="plakietka p-nieudane">nie wysłano</span> <span class="slaby">' + escHtml(w.blad || '') + '</span>'}</td></tr>`).join('')}
+    </tbody></table></div></details>`;
+}
+
 function jakDziala(tresc) {
   return `<details class="jak-dziala"><summary>Jak to działa</summary><div class="male">${tresc}</div></details>`;
 }
