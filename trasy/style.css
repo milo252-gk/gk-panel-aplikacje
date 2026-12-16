@@ -13,7 +13,7 @@
 
 :root{
   color-scheme:light;
-  --wersja-arkusza:'trasex-8f3d8c4e5ab1';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
+  --wersja-arkusza:'trasex-7a783305438e';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
 
   /* ---- A) BARWY MARKI -------------------------------------------------
      Wzięte wprost z firmowych znaków — próbkowane z plików logo, nie dobrane
@@ -194,6 +194,7 @@ body.rola-podglad #p-planuj, body.rola-podglad #p-planuj-2, body.rola-podglad #t
 body.rola-podglad #tr-przebieg, body.rola-podglad #sp-dowod, body.rola-podglad #sp-druk, body.rola-podglad #sp-historia,
 body.rola-podglad [data-nowa-na]{display:none !important}
 body.rola-podglad .etykieta-podgladu{display:inline-block}
+body.rola-podglad.podglad-w-sprzedazy .etykieta-podgladu{display:none}   /* 16.12: Podgląd Spedycji w swojej Sprzedaży */
 .etykieta-podgladu{display:none; margin-right:8px; padding:3px 8px; border-radius:var(--promien-6); font-size:var(--pismo-12); font-weight:700;
   background:rgba(255,255,255,.22); color:#fff; align-self:center; white-space:nowrap}
 h1,h2,h3{margin:0 0 8px; line-height:1.25}
@@ -1888,6 +1889,8 @@ div.sp-wiersz > .sp-srodek:hover{filter:none}
 .sp-wizyta-wiersz > .sp-wiersz{flex:1 1 auto; min-width:0}
 /* Przegląd 15.12: strzałki obok siebie (2 × 44 px niższe niż karta) — wiersze wizyt mają równe odstępy. */
 .sp-kolejnosc{display:flex; flex:none}
+/* 16.12: na telefonie strzałki jedna nad drugą (44 px szerokości zamiast ~90) — karta wizyty ma prawie całą szerokość ekranu. */
+@media (max-width:600px){ .sp-kolejnosc{flex-direction:column} }
 /* Kafelki modułu: ta sama siatka co wskaźniki Dostaw (4 w rzędzie na komputerze); pusty dopisek trzyma liczby rzędu
    na równej wysokości, gdy choć jeden kafelek dopisek ma (W1, W2). */
 .sp-kafelki .gk-kafelek small:empty{display:none}
@@ -2011,7 +2014,8 @@ div.sp-wiersz > .sp-srodek:hover{filter:none}
   background:var(--tlo-neutralne)}
 .sp-etap-naglowek{display:flex; justify-content:space-between; align-items:baseline; gap:var(--odstep-8); margin:0; font-size:var(--pismo-14)}
 .sp-etap-grupa .pusto{padding:var(--odstep-8)}
-@media (min-width:1100px){ .sp-etapy-kolumny{grid-template-columns:repeat(auto-fill, minmax(300px, 1fr))} }
+/* 16.12: auto-fit — jeden lub dwa zajęte etapy wypełniają szerokość (dawniej auto-fill: jedna wąska kolumna i puste miejsce obok). */
+@media (min-width:1100px){ .sp-etapy-kolumny{grid-template-columns:repeat(auto-fit, minmax(300px, 1fr))} }
 .sp-kolejny-etap{margin:0 0 var(--odstep-12)}
 .sp-kolejny-etap > p{margin:var(--odstep-4) 0 0}   /* „Najpierw odhacz wymagane: N” pod wyłączonym „Kolejny etap” */
 .sp-kolejny-etap > p:empty{display:none}

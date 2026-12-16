@@ -548,7 +548,8 @@ function htmlWzWiersza(p, admin) {
 /* Konto „Podgląd” (rola podglad, nie Prezes) wpisuje WZ jak biuro (decyzja właściciela 15.12: „Numer i zdjęcie WZ”) — reszta
    ekranu zostaje tylko do odczytu. Serwer pilnuje tego samego (trasex.py: PODGLAD_WZ). */
 function podgladWpisujeWz() {
-  return typeof stan !== 'undefined' && !!stan && !!stan.uz && stan.uz.rola === 'podglad';
+  // 16.12: Podgląd Spedycji (ekipa sprzedaży) — tak samo, tylko WZ.
+  return typeof stan !== 'undefined' && !!stan && !!stan.uz && (stan.uz.rola === 'podglad' || stan.uz.rola === 'podglad_spedytora');
 }
 
 function podlaczWzBiura(pole, t, admin) {

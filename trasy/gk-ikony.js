@@ -127,7 +127,12 @@
     // 2026-12-11: przycisk „Personalizacja” w nagłówku (motyw, tryb, wielkość tekstu) — paleta malarska z trzema plamkami.
     paleta: '<path d="M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4 4h-2.5a2 2 0 0 0-1.5 3.3c.4.5.5 1 .5 1.4 0 .8-.7 1.3-2.5 1.3z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10.5" cy="6.5" r="1"/><circle cx="15.5" cy="7.5" r="1"/>',
     // 2026-12-14: „Kamery” w Panelu GK i Panelu SP (podgląd z rejestratora) — kamera wideo (rysunek jak Feather „video”).
-    kamera: '<path d="M23 7l-7 5 7 5z"/><rect x="1" y="5" width="15" height="14" rx="2"/>'
+    kamera: '<path d="M23 7l-7 5 7 5z"/><rect x="1" y="5" width="15" height="14" rx="2"/>',
+    // 2026-12-16 (przegląd Panelu GK, B7): „Logowania” w Ustawieniach — wejście do drzwi (lustro `wyloguj`, rysunek jak Feather „log-in”);
+    // „Excel (.xlsx)” w oknie Eksport — arkusz z wierszami i kolumnami (rysunek jak Lucide „sheet”). Wcześniej obie miały `lista`
+    // (kwadrat z haczykiem = zadanie cykliczne), co czytało się jak „zatwierdzone”.
+    zaloguj: '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/>',
+    arkusz: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 9v12M15 9v12"/>'
   };
 
   // Uproszczone rysunki na ≤ 16 px (tam, gdzie drobny detal zlewa się w plamę).
@@ -155,7 +160,8 @@
     wstecz: 'strzalka-lewo', dalej: 'strzalka-prawo',
     skaner: 'skan', lupa: 'szukaj', miejsce: 'znacznik-miejsca', pin: 'pinezka',
     stoper: 'klepsydra', kawa: 'przerwa', zarowka: 'podpowiedz', sluchawka: 'telefon-sluchawka',
-    inbox: 'pusto', obraz: 'galeria', play: 'odtworz', personalizacja: 'paleta', wyglad: 'paleta'
+    inbox: 'pusto', obraz: 'galeria', play: 'odtworz', personalizacja: 'paleta', wyglad: 'paleta',
+    excel: 'arkusz', tabela: 'arkusz', logowanie: 'zaloguj'
   };
   // Zabezpieczenie: alias nie może zasłonić własnej ikony ani wskazywać na nieistniejącą.
   Object.keys(ALIASY).forEach(function (k) { if (k === ALIASY[k] || IKONY[k] || !IKONY[ALIASY[k]]) delete ALIASY[k]; });

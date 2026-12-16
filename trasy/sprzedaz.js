@@ -59,7 +59,13 @@ function spPole(o, ...nazwy) {
 function spFunkcje() { return typeof funkcjeSprzedazy === 'function' ? funkcjeSprzedazy() : []; }
 function spSzef() { return spFunkcje().includes('szef'); }
 function spWidziZespol() { const f = spFunkcje(); return f.includes('szef') || f.includes('odczyt'); }
-function spMozeZmieniac() { return !jestPodgladem(); }
+/* 16.12 (właściciel, jak w CRM): każdy z funkcją sprzedaży WIDZI klientów, szanse, zadania i wizyty wszystkich (filtr „Osoba”),
+   a zmienia tylko swoje (serwer: _sp_wglad / zapis=True). Liczby firmy i „Zespół” w Mój dzień — dalej spWidziZespol(). */
+function spWidziWszystkich() { return spMaSprzedaz(); }
+/* Czy rekord jest „mój” (opiekun, odpowiedzialny, zlecający albo opiekun klienta) — wtedy handlowiec/przedstawiciel go zmienia. */
+function spMojRekord(...osoby) { const ja = String(spJa()); return osoby.some(o => o != null && String(o) === ja); }
+// 16.12: Podgląd Spedycji ogląda Trasy, ale swoją Sprzedaż (funkcja Handlowiec/Przedstawiciel) zmienia jak dotąd.
+function spMozeZmieniac() { return !jestPodgladem() || jestPodglademSpedytora(); }
 function spMaSprzedaz() { return spFunkcje().length > 0; }
 function spJa() { return stan.uz ? stan.uz.id : null; }
 function spMoj(o) {
@@ -340,7 +346,7 @@ function spWpiszLiczbyMenu() {
 }
 async function spOdswiezLiczbyMenu(o) {
   const opcje = o || {};
-  const dla = !!stan.uz && spMaSprzedaz() && !jestPodgladem() && (tylkoSprzedaz() || maEkranSprzedazy());
+  const dla = !!stan.uz && spMaSprzedaz() && spMozeZmieniac() && (tylkoSprzedaz() || maEkranSprzedazy());
   if (!dla) { spLiczbyMenu = null; spWpiszLiczbyMenu(); return; }
   if (opcje.wymus) { spLiczbyMenu = null; spWpiszLiczbyMenu(); }   // nowe logowanie: bez liczby poprzedniej osoby
   if (opcje.dane) {
@@ -429,7 +435,7 @@ const CZESCI_SPRZEDAZY = [
   { id: 'dzien', napis: 'Mój dzień', ikona: 'dom' },
   { id: 'szanse', napis: 'Szanse', ikona: 'trend' },
   { id: 'zadania', napis: 'Zadania', ikona: 'zlecenia' },
-  { id: 'wizyty', napis: 'Wizyty', ikona: 'kalendarz', zespol: true },
+  { id: 'wizyty', napis: 'Wizyty', ikona: 'kalendarz' },          // 16.12: wizyty (trasy przedstawicieli) widzi każdy z funkcją sprzedaży
   { id: 'macierz', napis: 'Macierz', ikona: 'lista', zespol: true },
   { id: 'faktury', napis: 'Faktury transportowe', ikona: 'dokument', zespol: true },
   { id: 'dostawy', napis: 'Dostawy klientów', ikona: 'ciezarowka', handlowiec: true },
@@ -506,7 +512,7 @@ async function rysujMojDzien(pole, p) {
   pole.innerHTML = `
     ${przelacznik || mozna ? `<div class="pasek-narzedzi sp-akcje">${przelacznik}
       ${mozna ? `<span class="przyciski do-prawej">
-        <button type="button" class="glowny" id="sp-kontakt" title="Notatkę możesz podyktować">${ikonka('glos')}Zarejestruj kontakt</button>
+        <button type="button" class="glowny" id="sp-kontakt" title="Notatkę możesz podyktować przyciskiem „Dyktuj”">${ikonka('glos')}Zarejestruj kontakt</button>
         <button type="button" id="sp-nowe-zadanie">+ Nowe zadanie</button>
         <button type="button" id="sp-nowa-szansa">+ Nowa szansa</button></span>` : ''}</div>` : ''}
     ${widok === 'zespol' ? `
@@ -537,7 +543,7 @@ async function rysujMojDzien(pole, p) {
         ? 'Każda Twoja aktywna szansa ma zaplanowany krok — szanse zespołu są w widoku „Zespół”.' : 'Każda aktywna szansa ma zaplanowany krok.')}</section>`;
   pole.querySelectorAll('[data-sp-widok]').forEach(b => b.onclick = () => pokazEkran(stan.ekran, Object.assign({}, p, { widok: b.dataset.spWidok })));
   const k = pole.querySelector('#sp-kontakt');
-  if (k) k.onclick = () => oknoKontaktu(null, { dyktuj: true });
+  if (k) k.onclick = () => oknoKontaktu(null);   // 16.12: mikrofon dopiero po „Dyktuj” (nie od razu prośba o mikrofon)
   const nz = pole.querySelector('#sp-nowe-zadanie');
   if (nz) nz.onclick = () => oknoZadania(null);
   const ns = pole.querySelector('#sp-nowa-szansa');
@@ -768,8 +774,9 @@ function spPodepnijListy(pole) {
 /* ================================================================== SZANSE */
 
 async function rysujSzanse(pole, p) {
-  const zespol = spWidziZespol();
-  const f = Object.assign({ stan: 'aktywna', lejek: '', osoba: '', szukaj: '' }, stan._spFiltrSzans || {}, p.filtr || {});
+  const zespol = spWidziWszystkich();
+  // 16.12: handlowiec i przedstawiciel zaczynają od swoich szans, w filtrze „Osoba” wybiorą kogoś albo „Wszyscy”.
+  const f = Object.assign({ stan: 'aktywna', lejek: '', osoba: spWidziZespol() ? '' : String(spJa()), szukaj: '' }, stan._spFiltrSzans || {}, p.filtr || {});
   stan._spFiltrSzans = f;
   const zapytanie = new URLSearchParams({ stan: f.stan });
   if (f.lejek) zapytanie.set('lejek', f.lejek);
@@ -919,7 +926,8 @@ async function oknoSzansy(id) {
   const etapy = spLista(d, 'etapy').length ? spLista(d, 'etapy') : spEtapy(s.lejek);
   const iBiez = etapy.findIndex(e => String(e.id) === String(s.etap));
   const aktywna = s.stan === 'aktywna' || !s.stan;
-  const zmienia = spMozeZmieniac() && aktywna;
+  // 16.12: cudzą szansę (widać je wszystkim) handlowiec tylko ogląda.
+  const zmienia = spMozeZmieniac() && aktywna && (spSzef() || spMojRekord(s.opiekun, s.klient_opiekun));
   const etap = etapy[iBiez] || null;
   const lista = spLista(d, 'lista').length ? spLista(d, 'lista') : (etap ? spLista(etap, 'lista') : []);
   const historia = spLista(d, 'historia');
@@ -1155,8 +1163,9 @@ function spFiltrWidoku(z, widok) {
 /* Zadania (CRM): widoki z licznikami (Zaległe (N), Do zaplanowania (N), Bez oferty (N)), „Masz N zaległe zadania”; widok Tydzień:
    pasek tygodnia pn–nd z liczbą zadań na dzień i strzałkami, pod nim lista wybranego dnia „Poniedziałek, 14 grudnia 1/4”. */
 async function rysujZadania(pole, p) {
-  const zespol = spWidziZespol();
-  const f = Object.assign({ widok: 'dzis', typ: '', osoba: '', tydzien: '', dzienTyg: '' }, stan._spFiltrZadan || {}, p.filtr || {});
+  const zespol = spWidziWszystkich();
+  // 16.12: handlowiec i przedstawiciel zaczynają od swoich zadań, w filtrze „Osoba” wybiorą kogoś albo „Wszyscy”.
+  const f = Object.assign({ widok: 'dzis', typ: '', osoba: spWidziZespol() ? '' : String(spJa()), tydzien: '', dzienTyg: '' }, stan._spFiltrZadan || {}, p.filtr || {});
   if (!f.tydzien) f.tydzien = spPoniedzialek(dzisiaj());
   stan._spFiltrZadan = f;
   const q = new URLSearchParams({ widok: f.widok });
@@ -1248,7 +1257,9 @@ async function oknoZadania(id, klient, dzien) {
     if (!z) return komunikat('Nie udało się wczytać zadania — sprawdź połączenie i spróbuj jeszcze raz', 'blad');
   }
   await spKlienci(); await spOsoby();
-  const mozna = spMozeZmieniac() && z.stan !== 'anulowane';
+  // 16.12: cudze zadanie (widać je wszystkim) handlowiec tylko ogląda; swoje może też przekazać innej osobie.
+  const swoje = !id || spSzef() || spMojRekord(z.odpowiedzialny, z.zlecil, z.klient_opiekun);
+  const mozna = spMozeZmieniac() && z.stan !== 'anulowane' && swoje;
   const dis = mozna ? '' : 'disabled';
   // Luki CRM 15.12 (Macierz → Wyjazd): otwarty wyjazd z klientem zamienia się w wizytę („Zaplanuj wizytę”); gdy wizyta już
   // jest — „Otwórz wizytę” (tam Na miejscu / Zakończ wizytę). Telefon i zadanie zamyka okno „Zrobione” z wynikiem.
@@ -1264,7 +1275,7 @@ async function oknoZadania(id, klient, dzien) {
         <label class="sp-godzina">Godzina<input type="time" id="zd-godzina" value="${escHtml(z.godzina || '')}" ${dis}></label>
         ${mozna ? `<div class="chipy sp-szybkie-terminy" role="group" aria-label="Szybki termin">${SP_SZYBKIE_TERMINY.map(([d, n]) =>
         `<button type="button" class="chip" data-zd-termin="${d}">${escHtml(n)}</button>`).join('')}</div>` : ''}</div>
-      ${spWidziZespol() ? `<label>Odpowiedzialny<select id="zd-osoba" ${spSzef() && mozna ? '' : 'disabled'}>${spOpcjeOsob(z.odpowiedzialny, '— ja —')}</select></label>` : ''}
+      ${spWidziWszystkich() ? `<label>Odpowiedzialny<select id="zd-osoba" ${mozna ? '' : 'disabled'}>${spOpcjeOsob(z.odpowiedzialny, '— ja —')}</select></label>` : ''}
       <label>Uwagi<textarea id="zd-uwagi" ${dis}>${escHtml(z.uwagi || '')}</textarea></label>
       ${z.stan === 'zrobione' ? `<p class="male slaby">${ikonka('haczyk')}Zrobione ${escHtml(dataZGodzina(z.zrobiono_o) || '')}</p>` : ''}
       ${id ? `<p class="male slaby sp-meta">${escHtml([z.zlecil && String(z.zlecil) !== String(z.odpowiedzialny) && z.zlecil_imie ? 'od: ' + z.zlecil_imie : '',
@@ -1366,9 +1377,9 @@ function oknoZrobione(z, poZapisie) {
 /* ================================================================== WIZYTY (Wyjazdy) */
 
 async function rysujWizyty(pole, p) {
-  const zespol = spWidziZespol();
-  const f = Object.assign({ tryb: 'dzien', dzien: dzisiaj(), osoba: '', klient: '' }, stan._spFiltrWizyt || {}, p.filtr || {});
-  if (!zespol) f.osoba = String(spJa());
+  const zespol = spWidziWszystkich();
+  // 16.12: każdy widzi wizyty wszystkich; handlowiec i przedstawiciel zaczynają od swoich (filtr „Osoba”).
+  const f = Object.assign({ tryb: 'dzien', dzien: dzisiaj(), osoba: spWidziZespol() ? '' : String(spJa()), klient: '' }, stan._spFiltrWizyt || {}, p.filtr || {});
   stan._spFiltrWizyt = f;
   const q = new URLSearchParams();
   if (f.osoba && zespol) q.set('osoba', f.osoba);
@@ -1405,7 +1416,8 @@ async function rysujWizyty(pole, p) {
     ${w.length ? `<div class="sp-lista">${w.map((v, i) => `<div class="sp-wizyta-wiersz">${spWierszWizyty(v, f.tryb === 'dzien' ? i + 1 : null,
       { bezDnia: f.tryb === 'dzien', bezOsoby: !zespol })}${
       // W22: strzałki przy KAŻDYM wierszu dnia (nieaktywne przy wizycie już zaczętej) — wiersze mają równą szerokość.
-      mojeDnia && spMozeZmieniac() ? `<span class="sp-kolejnosc">
+      // 16.12: przy jednej wizycie dnia strzałek nie ma (obie byłyby nieaktywne i zwężały kartę na telefonie).
+      mojeDnia && spMozeZmieniac() && w.length > 1 ? `<span class="sp-kolejnosc">
         <button type="button" class="ikona-btn" data-sp-wyzej="${escHtml(v.id)}" aria-label="Wyżej" title="Wyżej" ${i && v.stan === 'planowana' ? '' : 'disabled'}>${ikonka('strzalka-gora')}</button>
         <button type="button" class="ikona-btn" data-sp-nizej="${escHtml(v.id)}" aria-label="Niżej" title="Niżej" ${i < w.length - 1 && v.stan === 'planowana' ? '' : 'disabled'}>${ikonka('strzalka-dol')}</button></span>` : ''}</div>`).join('')}</div>`
       : spPusto(f.tryb === 'zalegle' ? 'Brak zaległych wizyt.' : f.tryb === 'dzien' ? `Brak zaplanowanych wizyt na ${spDzienKrotko(f.dzien)}`
@@ -1437,7 +1449,7 @@ async function rysujWizyty(pole, p) {
   pole.querySelectorAll('[data-sp-wyzej]').forEach(b => b.onclick = () => przenies(b.dataset.spWyzej, -1));
   pole.querySelectorAll('[data-sp-nizej]').forEach(b => b.onclick = () => przenies(b.dataset.spNizej, 1));
   const nowa = el('#sp-nowa-wizyta');
-  if (nowa) nowa.onclick = () => oknoNowejWizyty(f.dzien, zespol ? f.osoba : spJa());
+  if (nowa) nowa.onclick = () => oknoNowejWizyty(f.dzien, spSzef() && f.osoba ? f.osoba : spJa());   // 16.12: wizytę innej osobie planuje tylko Szef
   spPodepnijListy(pole);
 }
 
@@ -1609,7 +1621,7 @@ async function rysujDzienPrzedstawiciela(pole) {
   const nm = pole.querySelector('#sp-na-miejscu');
   if (nm) nm.onclick = () => spNaMiejscu(nast);
   pole.querySelector('#sp-zamowienie').onclick = () => oknoZamowienia(nast ? nast.klient : null);
-  pole.querySelector('#sp-kontakt').onclick = () => oknoKontaktu(nast ? nast.klient : null, { dyktuj: true });
+  pole.querySelector('#sp-kontakt').onclick = () => oknoKontaktu(nast ? nast.klient : null);
   spPodepnijListy(pole);
 }
 
@@ -2026,7 +2038,7 @@ async function spDolaczDoKarty(k) {
   const tylkoSzef = szef ? '' : ' <span class="slaby">(zmienia Szef Sprzedaży)</span>';
   spZapamietaj(zadania, wizyty);
   // Cudzy klient u handlowca / przedstawiciela (§6.1): serwer daje tylko skrót — mówimy, czyj to klient.
-  if (!moj && !spWidziZespol()) {
+  if (!moj && !spWidziWszystkich()) {
     miejsce.innerHTML = `<h3 class="sp-sekcja">${ikonka('trend')}Sprzedaż</h3>
       <p class="slaby">Opiekun: ${escHtml(kl.opiekun_imie || 'brak')}. Szanse, zadania i historię kontaktów tego klienta widzi jego opiekun i Szef Sprzedaży.</p>`;
     return;
@@ -2324,7 +2336,7 @@ function spFiltryKlientowHtml() {
   const ileArch = Number(stan._spArchiwumIle) || 0;
   return `<div class="filtry-listy" id="k-filtry-sprzedazy" role="group" aria-label="Filtry sprzedaży"><div class="filtry-pasek">
     <label${akt('moi')}>Czyi klienci<select data-k-sp="moi">${spOpcje([['1', 'Tylko moi']], f.moi, 'Wszyscy klienci')}</select></label>
-    ${spWidziZespol() ? `<label${akt('opiekun')}>Opiekun<select data-k-sp="opiekun"><option value="">Wszyscy</option><option value="-"${f.opiekun === '-' ? ' selected' : ''}>Bez opiekuna</option>${
+    ${spWidziWszystkich() ? `<label${akt('opiekun')}>Opiekun<select data-k-sp="opiekun"><option value="">Wszyscy</option><option value="-"${f.opiekun === '-' ? ' selected' : ''}>Bez opiekuna</option>${
       spOpcjeOsob(f.opiekun)}</select></label>` : ''}
     <label${akt('status')}>Status<select data-k-sp="status">${spOpcje(statusy, f.status, 'Wszystkie')}</select></label>
     <label${akt('zrodlo')}>Źródło<select data-k-sp="zrodlo">${spOpcje(SP_ZRODLA, f.zrodlo, 'Wszystkie')}</select></label>

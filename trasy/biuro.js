@@ -1766,7 +1766,7 @@ function podepnijPrzenosinyNaJutro(pole, trasy, poZapisie) {
 async function wzbogacNieudane(el, lista) {
   if (!el || !(lista || []).length) return;
   el.querySelectorAll('[data-do-trasy]').forEach(bt => bt.onclick = () => pokazEkran('trasa', { id: Number(bt.dataset.doTrasy) }));
-  if (jestPodgladem() && !jestPrezesem()) return;   // podgląd nie czyta załączników (serwer odmawia); Prezes tak (14.12)
+  if (jestPodgladem() && !czytaDowody()) return;   // podgląd nie czyta załączników (serwer odmawia); Prezes (14.12) i Podgląd Spedycji (16.12) tak
   let token = '';
   try { token = await tokenDoPlikow(); } catch (e) { return; }
   for (const n of lista) {
@@ -4818,7 +4818,7 @@ function godzinyMinuty(minuty) {
    te same, ale konto Menedżera z Panelu serwer opisuje `etykieta_roli` = „Menedżer” („Rozróżnij w Trasach”,
    2026-11-19). Bez tego pola (starszy serwer) — nazwa roli z tej listy, jak dotąd. */
 const OPIS_ROLI = { admin: 'Szef Sprzedaży', biuro: 'Spedytor', kierowca: 'Kierowca', podglad: 'Podgląd', prezes: 'Prezes',
-                    handlowiec: 'Handlowiec', przedstawiciel: 'Przedstawiciel' };
+                    handlowiec: 'Handlowiec', przedstawiciel: 'Przedstawiciel', podglad_spedytora: 'Podgląd Spedycji' };
 function nazwaRoliKonta(x) {
   return (x && x.etykieta_roli) || OPIS_ROLI[x && x.rola] || (x && x.rola) || '';
 }
@@ -5762,6 +5762,49 @@ function kontaZespolu(ustawienia) {
   return !!((ustawienia || stan.ustawienia || {}).konta_zespolu || {}).mozna;
 }
 
+/* Przyciski konta z Panelu (data-akcja-konta: „Resetuj hasło”, „Ustaw hasło startowe”, „Wyloguj wszędzie”) — okno zespołu
+   i (16.12) okno konta spoza zespołu u Menedżera. pokazBlad(tekst) — gdzie pokazać odmowę. */
+function podepnijAkcjeKontaGk(pole, k, pokazBlad) {
+  // Pytania jak w Panelu → Ustawienia → Pracownicy: kto co dostanie i co przepada.
+  const PYTANIA = {
+    haslo_startowe: [`Ustawić hasło startowe?`,
+      `${k.imie} dostanie hasło „haslo123”, a wszystkie urządzenia zostaną wylogowane. `
+      + 'Przy pierwszym logowaniu ustawi nowe hasło.', 'Ustaw hasło startowe'],
+    resetuj_konto: [`Zresetować hasło?`,
+      `${k.imie} dostanie hasło „haslo123”, wszystkie urządzenia zostaną wylogowane, `
+      + 'a blokada logowania w systemie zdjęta. Przy logowaniu ustawi nowe.', 'Resetuj hasło'],
+    wyloguj_wszedzie: [`Wylogować wszędzie?`,
+      `Wszystkie urządzenia osoby ${k.imie} (Panel Zarządczy SP i inne aplikacje GK) zostaną wylogowane — `
+      + 'następne logowanie hasłem.',
+      'Wyloguj wszędzie'],
+  };
+  pole.querySelectorAll('[data-akcja-konta]').forEach(b => b.onclick = async () => {
+    const akcja = b.dataset.akcjaKonta;
+    const [pytanie, opis, tak] = PYTANIA[akcja];
+    if (!await potwierdz(pytanie, opis, { tak, nie: 'Anuluj' })) return;
+    pokazBlad('');
+    try {
+      zajety(true);
+      const w = await API.post('/api/konta-gk/osoba', { akcja, id: k.id });
+      komunikat(akcja === 'resetuj_konto' ? `${k.imie}: hasło „haslo123” — przy logowaniu ustawi nowe.`
+        : akcja === 'haslo_startowe' ? `Hasło startowe haslo123 — ${k.imie} ustawi nowe przy logowaniu`
+          : `Wylogowano ${k.imie} ze wszystkich urządzeń`, 'ok');
+      if (w.uwaga) komunikat(w.uwaga, 'blad');
+      zamknijOkno();
+      wrocDoUstawien();
+    } catch (e) {
+      pokazBlad(poLudzku(e));
+    } finally {
+      zajety(false);
+    }
+  });
+}
+
+/* 16.12: zalogowany Menedżer (konta_zespolu.menedzer z programu) resetuje hasło przy każdym koncie poza kontami hali. */
+function menedzerKont() {
+  return !!(((stan.ustawienia || {}).konta_zespolu || {}).menedzer);
+}
+
 function oknoKonta_admin(k) {
   const nowe = !k;
   const zespol = kontaZespolu();
@@ -5809,6 +5852,15 @@ function oknoKonta_admin(k) {
           logowaniu osoba ustawi własne hasło.</p>` : ''}
       ${nowe ? '' : `<label class="plaska"><input type="checkbox" id="ko-aktywny" ${k.aktywny ? 'checked' : ''} ${blok}>
         Konto aktywne</label>`}
+      ${zPanelu && zespol && menedzerKont() && k.aktywny && !k.sekrety_w_hali && k.rola !== 'prezes' && !(stan.uz && stan.uz.id === k.id) ? `
+        <fieldset><legend>Hasło</legend>
+          <p class="male slaby" style="margin:0 0 10px">Jako Menedżer możesz zresetować hasło tej osoby — tak jak w Panelu
+            → Ustawienia → Pracownicy. Osoba ustawi nowe przy logowaniu.</p>
+          <div class="przyciski-konta">
+            <button type="button" data-akcja-konta="resetuj_konto" title="Hasło haslo123 — osoba ustawi nowe przy logowaniu">Resetuj hasło</button>
+            <button type="button" data-akcja-konta="wyloguj_wszedzie">Wyloguj wszędzie</button>
+          </div>
+        </fieldset>` : ''}
       ${nowe || k.zrodlo === 'gk' ? '' : `
         <p class="wstega uwaga ukryty" id="ko-awans">Konto przechodzi do biura — dostanie hasło startowe
           <b>${escHtml(HASLO_STARTOWE_KONTA)}</b>; przy logowaniu osoba ustawi własne (co najmniej 8 znaków).</p>
@@ -5822,6 +5874,8 @@ function oknoKonta_admin(k) {
     poOtwarciu: pole => {
       // G1 (właściciel 9.12, jak GK Flota): zamiast pola „Nowe hasło” — hasło startowe od razu, z pytaniem
       // (jak „Ustaw hasło startowe” w oknie konta z Panelu). Awans kierowcy do biura: hasło startowe przy „Zapisz”.
+      // 16.12: „Resetuj hasło” / „Wyloguj wszędzie” Menedżera przy koncie spoza zespołu — ta sama obsługa co w oknie zespołu.
+      podepnijAkcjeKontaGk(pole, k, tekst => { if (tekst) komunikat(tekst, 'blad'); });
       const rola = pole.querySelector('#ko-rola'), awans = pole.querySelector('#ko-awans');
       if (rola && awans) rola.addEventListener('change', () => awans.classList.toggle('ukryty', !awansDoBiura(k, rola.value)));
       const haslo = pole.querySelector('#ko-haslo');
@@ -5946,39 +6000,7 @@ function oknoKontaZespolu(k) {
         b.hidden = !tekst;
         if (tekst) b.scrollIntoView({ block: 'nearest' });
       };
-      // Pytania jak w Panelu → Ustawienia → Pracownicy: kto co dostanie i co przepada.
-      const PYTANIA = {
-        haslo_startowe: [`Ustawić hasło startowe?`,
-          `${k.imie} dostanie hasło „haslo123”, a wszystkie urządzenia zostaną wylogowane. `
-          + 'Przy pierwszym logowaniu ustawi nowe hasło.', 'Ustaw hasło startowe'],
-        resetuj_konto: [`Zresetować hasło?`,
-          `${k.imie} dostanie hasło „haslo123”, wszystkie urządzenia zostaną wylogowane, `
-          + 'a blokada logowania w systemie zdjęta. Przy logowaniu ustawi nowe.', 'Resetuj hasło'],
-        wyloguj_wszedzie: [`Wylogować wszędzie?`,
-          `Wszystkie urządzenia osoby ${k.imie} (Panel Zarządczy SP i inne aplikacje GK) zostaną wylogowane — `
-          + 'następne logowanie hasłem.',
-          'Wyloguj wszędzie'],
-      };
-      pole.querySelectorAll('[data-akcja-konta]').forEach(b => b.onclick = async () => {
-        const akcja = b.dataset.akcjaKonta;
-        const [pytanie, opis, tak] = PYTANIA[akcja];
-        if (!await potwierdz(pytanie, opis, { tak, nie: 'Anuluj' })) return;
-        pokazBlad('');
-        try {
-          zajety(true);
-          const w = await API.post('/api/konta-gk/osoba', { akcja, id: k.id });
-          komunikat(akcja === 'resetuj_konto' ? `${k.imie}: hasło „haslo123” — przy logowaniu ustawi nowe.`
-            : akcja === 'haslo_startowe' ? `Hasło startowe haslo123 — ${k.imie} ustawi nowe przy logowaniu`
-              : `Wylogowano ${k.imie} ze wszystkich urządzeń`, 'ok');
-          if (w.uwaga) komunikat(w.uwaga, 'blad');
-          zamknijOkno();
-          wrocDoUstawien();
-        } catch (e) {
-          pokazBlad(poLudzku(e));
-        } finally {
-          zajety(false);
-        }
-      });
+      podepnijAkcjeKontaGk(pole, k, pokazBlad);
     },
     przyciski: [
       { napis: 'Anuluj', klik: z => z() },

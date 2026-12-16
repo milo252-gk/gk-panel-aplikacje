@@ -274,7 +274,7 @@ const EKSPORTY_TRAS = [
     opis: z => `Folder na każdą trasę (Nr, data, kierowca, auto) ze zdjęciami dostaw i ładunku z okresu ${z} oraz spisem plików; bez podpisów klientów.` },
   { co: 'raport', ikona: 'raporty', nazwa: 'Raport PDF',
     opis: z => `Strona tytułowa z filtrami, potem każda trasa z okresu ${z}: nagłówek, tabela dostaw i miniatury zdjęć.` },
-  { co: 'excel', ikona: 'lista', nazwa: 'Excel (.xlsx)',
+  { co: 'excel', ikona: 'arkusz', nazwa: 'Excel (.xlsx)',
     opis: z => `Arkusze „Trasy” i „Dostawy” z okresu ${z}: numer trasy, kierowca, auto, stan, liczby dostaw i km z raportu.` },
 ];
 function biezacyTydzien() {

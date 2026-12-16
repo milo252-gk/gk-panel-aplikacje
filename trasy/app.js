@@ -1,7 +1,7 @@
 /* Rdzen aplikacji: logowanie, przelaczanie ekranow, rozmowa z serwerem
    i wysylanie kolejki offline.                                              */
 
-const WERSJA_SKRYPTU = 'trasex-8f3d8c4e5ab1';   // stempluje zbuduj.py
+const WERSJA_SKRYPTU = 'trasex-7a783305438e';   // stempluje zbuduj.py
 
 /* Pamięć przeglądarki (localStorage) — wyłącznie przez Pamiec i ZAWSZE
    z przedrostkiem „gk-trasy.”.
@@ -1543,7 +1543,7 @@ const Powiadomienia = {
      przechodzi na osobę, która się właśnie zalogowała. */
   async odnow() {
     try {
-      if (jestPodgladem() || !this.wlaczoneTutaj() || !this.mozliwe() || Notification.permission !== 'granted') return;
+      if ((jestPodgladem() && !jestPodglademSpedytora()) || !this.wlaczoneTutaj() || !this.mozliwe() || Notification.permission !== 'granted') return;
       const sub = await this.subskrypcja();
       if (sub) await API.post('/api/push/zapisz', { subskrypcja: sub.toJSON() });
     } catch (e) { /* spróbujemy przy następnym logowaniu */ }
@@ -1558,7 +1558,7 @@ const Powiadomienia = {
    te same stany i słowa co w GK Flota i w Panelu (STYL-GK §3). */
 async function rysujPowiadomienia(pole) {
   if (!pole) return;
-  if (jestPodgladem()) {       // konto tylko do podglądu nie jest niczyim adresatem — serwer odrzuciłby zapis subskrypcji
+  if (jestPodgladem() && !jestPodglademSpedytora()) {       // konto tylko do podglądu nie jest niczyim adresatem (Podgląd Spedycji jest — zadania sprzedaży) — serwer odrzuciłby zapis subskrypcji
     pole.innerHTML = '<p class="konto-drobne">Konto tylko do podglądu — bez powiadomień.</p>';
     return;
   }
@@ -2305,11 +2305,17 @@ async function poZalogowaniuPonownie(poprzedni, ekran) {
    (`etykieta_roli`: „Menedżer” dla Menedżera z Panelu). Bez niej (starszy serwer, profil sprzed zmiany) — ta lista. */
 // 15.12.2026 (projekt Sprzedaży §1): rola `biuro` nazywa się dla ludzi „Spedytor” (kod bez zmian); doszły Handlowiec i Przedstawiciel.
 const NAZWA_ROLI = { admin: 'Szef Sprzedaży', biuro: 'Spedytor', kierowca: 'Kierowca', podglad: 'Podgląd', prezes: 'Prezes',
-                     handlowiec: 'Handlowiec', przedstawiciel: 'Przedstawiciel' };
+                     handlowiec: 'Handlowiec', przedstawiciel: 'Przedstawiciel', podglad_spedytora: 'Podgląd Spedycji' };
 function etykietaRoli(u) {
   const nazwa = (u && u.etykieta_roli) || NAZWA_ROLI[u && u.rola] || (u && u.rola) || '';
   // Przegląd 15.12: Spedytor, który jest też Handlowcem (trasy_handlowiec w role_zespolu) — „Spedytor · Handlowiec” w menu.
   if (u && u.rola === 'biuro' && u === stan.uz && funkcjeSprzedazy().includes('handlowiec') && !/Handlowiec/.test(nazwa)) return nazwa + ' · Handlowiec';
+  // 16.12: Podgląd Spedycji z funkcją sprzedaży — „Podgląd Spedycji · Handlowiec” (albo „· Przedstawiciel”).
+  if (u && u.rola === 'podglad_spedytora' && u === stan.uz) {
+    const f = funkcjeSprzedazy();
+    const dop = f.includes('handlowiec') ? 'Handlowiec' : f.includes('przedstawiciel') ? 'Przedstawiciel' : '';
+    if (dop && nazwa.indexOf(dop) < 0) return nazwa + ' · ' + dop;
+  }
   return nazwa;
 }
 
@@ -2340,7 +2346,8 @@ function jestHandlowcem() { return !!stan.uz && stan.uz.rola === 'handlowiec'; }
 function tylkoSprzedaz() { return jestPrzedstawicielem() || jestHandlowcem(); }
 // Ekran „Sprzedaż” (pigułki): Szef Sprzedaży, Menedżer, Prezes i konto biura z dodatkową funkcją handlowca (Zbyszek).
 function maEkranSprzedazy() {
-  return jestAdministratorem() || jestPrezesem() || (!!stan.uz && stan.uz.rola === 'biuro' && funkcjeSprzedazy().includes('handlowiec'));
+  return jestAdministratorem() || jestPrezesem() || (!!stan.uz && stan.uz.rola === 'biuro' && funkcjeSprzedazy().includes('handlowiec'))
+    || (jestPodglademSpedytora() && funkcjeSprzedazy().some(f => f === 'handlowiec' || f === 'przedstawiciel'));
 }
 const EKRANY_SPRZEDAWCY = ['dzis', 'zadania', 'szanse', 'wizyty', 'klienci', 'ustawienia', 'dostawyklientow', 'zamowienia'];
 function jestAdministratorem() { return stan.uz && stan.uz.rola === 'admin'; }
@@ -2354,14 +2361,25 @@ function jestAdministratorem() { return stan.uz && stan.uz.rola === 'admin'; }
    Statystyki (części Szefa — czytaJakSzef), pliki (mozePobieracPliki), dowody dostaw i karta „Odrzucone zapisy”. Serwer
    egzekwuje to samo (trasex.py: PREZES_ODCZYT, PREZES_ZAPISY). */
 function jestPrezesem() { return !!stan.uz && stan.uz.rola === 'prezes'; }
-function jestPodgladem() { return !!stan.uz && (stan.uz.rola === 'podglad' || stan.uz.rola === 'prezes'); }
+/* Podgląd Spedycji (16.12.2026, właściciel): ekipa sprzedaży poza Spedytorem — widzi to, co Spedytor (Pulpit, Trasy, Zaległe,
+   dowody, Statystyki dostaw, Klienci), zmienia tylko numery i zdjęcia WZ; swoją Sprzedaż prowadzi jak Handlowiec/Przedstawiciel.
+   W widoku jest „podglądem” (schowane przyciski zmian). Serwer: trasex.py PODGLAD_SPEDYTORA_*, WIDOK_SPEDYTORA. */
+function jestPodglademSpedytora() { return !!stan.uz && stan.uz.rola === 'podglad_spedytora'; }
+function jestPodgladem() { return !!stan.uz && ['podglad', 'prezes', 'podglad_spedytora'].includes(stan.uz.rola); }
+// Kto ogląda dowody dostaw (zdjęcia, podpis), choć jest „podglądem”: Prezes (14.12) i Podgląd Spedycji (16.12).
+function czytaDowody() { return jestPrezesem() || jestPodglademSpedytora(); }
 function czytaJakSzef() { return jestAdministratorem() || jestPrezesem(); }
 function kontoBiura() { return jestBiuro() && !jestPodgladem(); }
 // Podgląd ogląda Pulpit i Trasy; „Ustawienia” ma, ale tylko z grupą Moje konto (Zmień hasło, Wyloguj).
 const EKRANY_PODGLADU = ['pulpit', 'trasy', 'trasa', 'ustawienia'];
 const EKRANY_PREZESA = EKRANY_PODGLADU.concat(['statystyki']);
 // Sprzedaż (15.12): Prezes ogląda całą sprzedaż (do odczytu) — ekran Sprzedaż i Klienci (karta z historią kontaktów).
-function ekranyPodgladu() { return jestPrezesem() ? EKRANY_PREZESA.concat(['sprzedaz', 'klienci']) : EKRANY_PODGLADU; }
+const EKRANY_PODGLADU_SPEDYTORA = EKRANY_PODGLADU.concat(['zalegle', 'klienci', 'statystyki', 'raporty', 'zamowienia', 'sprzedaz']);
+function ekranyPodgladu() {
+  if (jestPodglademSpedytora()) return maEkranSprzedazy() ? EKRANY_PODGLADU_SPEDYTORA      // bez funkcji sprzedaży — bez Sprzedaży i Zamówień
+    : EKRANY_PODGLADU_SPEDYTORA.filter(e => e !== 'sprzedaz' && e !== 'zamowienia');
+  return jestPrezesem() ? EKRANY_PREZESA.concat(['sprzedaz', 'klienci']) : EKRANY_PODGLADU;
+}
 
 function menuDlaRoli() {
   const biuro = jestBiuro();
@@ -2495,6 +2513,8 @@ async function pokazEkran(nazwa, parametry) {
     if (!await moznaOpuscicGrupe()) return;
   }
   stan.ekran = nazwa;
+  // 16.12: Podgląd Spedycji w Sprzedaży i Zamówieniach pracuje na swoich danych — bez plakietki „Tylko podgląd” (dotyczy tras).
+  document.body.classList.toggle('podglad-w-sprzedazy', jestPodglademSpedytora() && (nazwa === 'sprzedaz' || nazwa === 'zamowienia'));
   stan.parametryEkranu = parametry || {};
   document.getElementById('tytul-ekranu').textContent = tytulEkranu(ekran);
   document.querySelectorAll('.menu button[data-ekran], .pasek-dolny button[data-ekran]')
@@ -2545,7 +2565,7 @@ function zamknijMenu() {
    służy już tylko na wypadek braku sieci.                                     */
 async function odswiezLokalizacje() {
   // Podgląd nie ma dostępu do miejsc wyjazdu (serwer: 403) — bez zapytania, bez błędu w konsoli (przegląd UI 2026-11-27).
-  if (jestPodgladem()) return (stan.lokalizacje = stan.lokalizacje || []);
+  if (jestPodgladem() && !jestPodglademSpedytora()) return (stan.lokalizacje = stan.lokalizacje || []);
   try {
     stan.lokalizacje = await API.get('/api/lokalizacje');
   } catch (e) {
