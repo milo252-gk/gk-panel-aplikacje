@@ -1,6 +1,6 @@
 {
   "hub": "https://masters-insulation-bathroom-session.trycloudflare.com",
-  "zmieniono": "2026-12-16T02:04:22.196Z",
+  "zmieniono": "2026-12-16T02:05:17.974Z",
   "wersje": {
     "wspolne": "wspolne-62f5101a2517",
     "panel": "panel-968c50322eae",
@@ -9,6 +9,7 @@
     "kj": "kj-a4cca5deb4c9"
   },
   "programy": {
-    "szkolenia": "https://abs-logical-yard-calling.trycloudflare.com"
+    "szkolenia": "https://abs-logical-yard-calling.trycloudflare.com",
+    "wycena": "https://arrange-assumes-vertex-contract.trycloudflare.com"
   }
 }
