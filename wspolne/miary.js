@@ -54,11 +54,11 @@
     // Właściciel 2026-12-10: jedna nazwa i jedna reguła „Zadania w terminie” (wskaźnik premiowy kadry) — zakład, działy, osoby, CSV.
     wyniki_terminowosc: { nazwa: 'Zadania w terminie',
       tekst: 'Z zadań, których TERMIN wypada w wybranym okresie: procent wykonanych do terminu. Po terminie = wykonane po terminie, niezrobione po minionym terminie, przepadłe i zamknięte z niewykonanymi pozycjami. Nie liczą się: zadania bez terminu, otwarte przed terminem, „Dział nie może wykonać” i przepadłe z braku łączności. Zadanie rozdzielone liczy się jako całość. Ta sama liczba w zakładzie, działach, osobach i w pliku „Do Excela”.' },
-    wyniki_wykonane: { nazwa: 'Wykonane',
+    wyniki_wykonane: { nazwa: 'Zrobione',
       tekst: 'Zadania zrobione w całości ÷ zadania z terminem w okresie (dział albo osoba; bez terminu — zlecone w okresie). Zadanie rozdzielone liczy się jako całość u tego, kto je rozdzielał, i w dziale; wykonawcy jego części nie mają go w swoich wynikach. Zadanie z terminem w dniu urlopu osoby liczy się działowi, nie jej.' },
     wyniki_po_terminie: { nazwa: 'Po terminie',
       tekst: 'Zadania zrobione w całości, ale po terminie. Obniżają terminowość.' },
-    wyniki_niewykonane: { nazwa: 'Niewykonane',
+    wyniki_niewykonane: { nazwa: 'Niezrobione',
       tekst: 'Zadania nie zrobione: przepadłe z końcem zmiany, „Dział nie może wykonać”, zamknięte z niewykonanymi pozycjami i otwarte po minionym terminie. Oprócz „nie może wykonać” obniżają terminowość.' },
     wyniki_w_toku: { nazwa: 'W toku',
       tekst: 'Zadania z terminem w okresie, które jeszcze trwają i mają przed sobą termin (albo nie mają terminu).' },

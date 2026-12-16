@@ -434,6 +434,7 @@
 
   // STYL-GK §8: dolny pasek telefonu ma najwyżej 4 ekrany + Więcej, więc Reklamacje (menu `.w-wiecej`) są na telefonie tutaj;
   // adres #reklamacje i powiadomienia nic nie zmieniają — ekran ten sam, tylko podświetla „Więcej” (hala.css → :has).
+  // Przegląd Panelu GK 15.12 (B4, jak UR): Próba i Reklamacje są w „Więcej” tylko na telefonie (.tylko-telefon) — na komputerze stoją w menu bocznym.
   /* K-H10 (wybór właściciela 2026-12-07): każda pozycja „Więcej” ma małą ikonę z lewej — te same ikony dla tych samych pozycji co w
      GK Produkcja i GK Utrzymanie Ruchu (Moje zgłoszenia, Moje wyniki, Nie wysłane, Ustawienia), a Próba i Reklamacje te same
      co w menu. Ikonę dokładamy po narysowaniu wg adresu pozycji (część po #), więc sama lista zostaje listą zwykłych linków. */
@@ -443,8 +444,8 @@
     rysuj(el) {
       el.innerHTML = `<h1>Więcej</h1>
         <nav class="menu">
-          <a class="przycisk" href="#proba">Próba</a>
-          <a class="przycisk" href="#reklamacje">Reklamacje</a>
+          <a class="przycisk tylko-telefon" href="#proba">Próba</a>
+          <a class="przycisk tylko-telefon" href="#reklamacje">Reklamacje</a>
           <a class="przycisk" href="#pareto">Najczęstsze wady</a>
           <a class="przycisk" href="#partie">Partie brakowe</a>
           ${KJ.kierownikKJ() ? '' : `<a class="przycisk" href="#katalog">${esc(W.tytulKatalogu(false))}</a>`}

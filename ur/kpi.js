@@ -107,7 +107,7 @@
         zrodlo = `Policzone na serwerze o ${W.godzina(zHuba.get(klucz).kiedy)}.`;
       }
       const maszyny = W.maszyny(k.slowniki).filter(m => !u.linia || m.linia === u.linia);
-      el.innerHTML = `<a class="wstecz z-wiecej" href="#wiecej">${UR.ik('szewron-lewo', 18)}Więcej</a><h1>Statystyki Utrzymania Ruchu</h1>
+      el.innerHTML = `<a class="wstecz z-wiecej" href="#wiecej">${UR.ik('szewron-lewo', 18)}Więcej</a><h1>Statystyki</h1>
         <div class="filtry">
           <div class="wybor okresy-kpi" id="okres">${W.OKRESY.map(o => `<button type="button" data-okres="${o.kod}" aria-pressed="${u.okres === o.kod}">${esc(o.nazwa)}</button>`).join('')}<button type="button" data-okres="zakres" aria-pressed="${u.okres === 'zakres'}">Zakres</button></div>
           <div class="filtry-listy">

@@ -2363,7 +2363,8 @@
                               // 15.12.2026: role Panelu SP z huba (lista „hasło startowe” pokazywała kody); „biuro” wyżej to kod z dziennika
                               // programów (Trasy i Flota naraz), więc zostaje „Biuro”.
                               trasy_kierowca: 'Kierowca', trasy_biuro: 'Spedytor', trasy_admin: 'Szef Sprzedaży', trasy_podglad: 'Podgląd',
-                              trasy_handlowiec: 'Handlowiec', trasy_przedstawiciel: 'Przedstawiciel', handlowiec: 'Handlowiec', przedstawiciel: 'Przedstawiciel' };
+                              trasy_handlowiec: 'Handlowiec', trasy_przedstawiciel: 'Przedstawiciel', handlowiec: 'Handlowiec', przedstawiciel: 'Przedstawiciel',
+                              trasy_podglad_spedytora: 'Podgląd Spedycji', podglad_spedytora: 'Podgląd Spedycji' };
   /* P19 (audyt 10.12): czy w dzienniku jest wpis z danym wynikiem (np. „zly_pin” — opcję filtra pokazujemy tylko wtedy). */
   const maWynikLogowania = (odp, wynik) => !!(odp && Array.isArray(odp.wpisy) && odp.wpisy.some(x => x && x.wynik === wynik));
   function logowania(odp) {

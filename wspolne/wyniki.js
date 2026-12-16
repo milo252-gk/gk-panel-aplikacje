@@ -127,8 +127,9 @@
     return { d, t, termin: isNaN(termin) ? null : termin, wykonano: isNaN(wykonano) ? null : wykonano, wOkresie, wMiesiacu, kto, zrobione, ocena, niewykonane };
   }
 
-  /* Słowo stanu jednego zadania w „Moje zadania” — te same przegródki co kafelki: Wykonane (w terminie / po terminie / bez terminu),
-     Niewykonane, W toku. */
+  /* Słowo stanu jednego zadania w „Moje zadania” — te same przegródki co kafelki: Zrobione (w terminie / po terminie / bez terminu),
+     Niezrobione, W toku. Przegląd Panelu GK 15.12 (B3): słownik GK — na ekranie „Zrobione” / „Niezrobione”, nie „Wykonane” (status
+     „Wykonane” to w słowniku „Do odbioru”, a tu liczą się razem Do odbioru i Odebrane); kody stanów i nagłówki CSV bez zmian. */
   const stanZadania = x => (x.zrobione ? (x.ocena === true ? 'w-terminie' : x.ocena === false ? 'po-terminie' : 'wykonane')
     : x.niewykonane ? 'niewykonane' : 'w-toku');
 
@@ -269,8 +270,8 @@
       <header><b>${esc(x.nazwa)}</b>${x.dzial ? `<span class="slaby">${esc(x.dzial)}</span>` : ''}
         <span class="wyniki-proc ${x.proc === null ? '' : x.proc >= 80 ? 'dobrze' : 'zle'}" title="${esc(M().title('wyniki_terminowosc'))}">${esc(procent(x.proc))}</span></header>
       <span class="wyniki-pasek" aria-hidden="true"><i class="${x.proc !== null && x.proc >= 80 ? 'dobrze' : ''}" style="width:${x.proc === null ? 0 : x.proc}%"></i></span>
-      <dl>${wiersz('Wykonane', `${x.zrobione}/${x.zadane}${x.procZrobionych === null ? '' : ` (${x.procZrobionych} %)`}`)}
-        ${wiersz('Po terminie', x.poTerminie)}${wiersz('Niewykonane', x.niewykonane)}${wiersz('W toku', x.wToku)}
+      <dl>${wiersz('Zrobione', `${x.zrobione}/${x.zadane}${x.procZrobionych === null ? '' : ` (${x.procZrobionych} %)`}`)}
+        ${wiersz('Po terminie', x.poTerminie)}${wiersz('Niezrobione', x.niewykonane)}${wiersz('W toku', x.wToku)}
         ${wiersz('Średnio dziennie', liczba(x.srednio))}${wiersz('W tym miesiącu', x.wMiesiacu)}
         ${wiersz('Wzięte bez przypisania', x.wziete)}${wiersz('Zwrócone', x.zwrocone + (x.zwroconePozycje ? ` (+${x.zwroconePozycje} poz.)` : ''))}</dl>
     </article>`;
@@ -359,8 +360,8 @@
 
   /* Lista „Moje zadania” z okresu (mojeZadania): tytuł, termin, kiedy wykonane, oznaczenie stanu tymi słowami co kafelki. Kolory jak w
      Wynikach (K-P10): tylko czerwony (obniża wynik: po terminie, niewykonane) i zielony (w terminie), reszta zwykła. */
-  const STANY = { 'w-terminie': ['W terminie', 'ok'], 'po-terminie': ['Po terminie', 'alarm'], niewykonane: ['Niewykonane', 'alarm'],
-                  'w-toku': ['W toku', 'neutral'], wykonane: ['Wykonane', 'info'] };
+  const STANY = { 'w-terminie': ['W terminie', 'ok'], 'po-terminie': ['Po terminie', 'alarm'], niewykonane: ['Niezrobione', 'alarm'],
+                  'w-toku': ['W toku', 'neutral'], wykonane: ['Zrobione', 'info'] };
   const NA_START = 20;
   /* tytul — „Moje zadania” (pracownik) albo nazwa osoby (Panel → Statystyki, wybrana osoba; audyt 11.12). */
   function listaZadan(zadania, wszystkie, tytul) {
@@ -547,7 +548,7 @@
     else if (p.left < r.left) rzad.scrollLeft -= Math.ceil(r.left - p.left) + 8;
   }
 
-  global.HalaWyniki = { licz, okno, dostep, wiersze, csv, rysuj, kafelki, dniSlownie, NAGLOWKI, dniRobocze, dniUrlopu, mozeEksport, zadaniaOkresu, pobierzCsv, MIESIACE,
+  global.HalaWyniki = { licz, okno, dostep, wiersze, csv, rysuj, kafelki, karta, dniSlownie, NAGLOWKI, dniRobocze, dniUrlopu, mozeEksport, zadaniaOkresu, pobierzCsv, MIESIACE,
     mojeZadania, stanZadania, kafelekMoich, kafelMoich, porownanie, listaZadan, pokazWybranyOkres };
   if (typeof module !== 'undefined' && module.exports) module.exports = global.HalaWyniki;
 })(typeof window !== 'undefined' ? window : globalThis);

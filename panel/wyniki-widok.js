@@ -57,8 +57,8 @@
   const opcjeLicz = (d, dost, okno) => ({ od: okno.od, do: okno.do, teraz: d.teraz, miesiac: HW.okno('miesiac', d.teraz), slowniki: d.slowniki,
     dzialy: dost.dzialy, dzial: st.dzial || '' });
 
-  /* Tabela Działów albo Osób — te same kolumny i ta sama kolejność co kafelki zakładu (Zadania w terminie, Wykonane, Po terminie,
-     Niewykonane, W toku, Średnio dziennie, Wzięte bez przypisania, Zwrócone); Osoby dodatkowo „Urlop” (dni urlopu w okresie —
+  /* Tabela Działów albo Osób — te same kolumny i ta sama kolejność co kafelki zakładu (Zadania w terminie, Zrobione, Po terminie,
+     Niezrobione, W toku, Średnio dziennie, Wzięte bez przypisania, Zwrócone); Osoby dodatkowo „Urlop” (dni urlopu w okresie —
      właściciel 2026-12-10; tylko na ekranie, CSV bez zmian). Telefon: wiersz jako karta (CSS .tabela-osob, data-et), zera schowane. */
   // Brak średniej (żaden termin jeszcze nie minął) — „—” jak na kafelku; na telefonie bez tej pozycji (klasa zero).
   const liczbaPl = v => (v === null || v === undefined ? '' : String(v).replace('.', ','));
@@ -69,10 +69,10 @@
   function tabela(wiersze, zDzialem, wybrana, urlop) {
     const td = (et, v, klasa) => `<td data-et="${esc(et)}" class="${v ? (klasa || '') : 'zero'}">${esc(v)}</td>`;
     return `<div class="tabela-przewijana"><table class="tabela-osob tabela-wynikow${zDzialem ? '' : ' bez-dzialu'}">
-      <thead><tr><th>${zDzialem ? 'Osoba' : 'Dział'}</th>${zDzialem ? '<th>Dział</th>' : ''}<th>Zadania w terminie</th><th>Wykonane</th><th>Po terminie</th><th>Niewykonane</th><th>W toku</th><th>Średnio dziennie</th><th title="Wzięte bez przypisania">Bez przypisania</th><th>Zwrócone</th>${urlop ? '<th>Urlop</th>' : ''}</tr></thead>
+      <thead><tr><th>${zDzialem ? 'Osoba' : 'Dział'}</th>${zDzialem ? '<th>Dział</th>' : ''}<th>Zadania w terminie</th><th>Zrobione</th><th>Po terminie</th><th>Niezrobione</th><th>W toku</th><th>Średnio dziennie</th><th title="Wzięte bez przypisania">Bez przypisania</th><th>Zwrócone</th>${urlop ? '<th>Urlop</th>' : ''}</tr></thead>
       <tbody>${wiersze.map(x => `<tr${wybrana && x.kod === wybrana ? ' class="wybrana"' : ''}><td class="osoba">${esc(x.nazwa)}</td>${zDzialem ? `<td class="dzial">${esc(x.dzial)}</td>` : ''}
         <td data-et="Zadania w terminie" class="termin ${x.proc === null ? '' : x.proc >= 80 ? 'dobrze' : 'zle'}" title="${esc(x.ocenione ? `${x.wTerminie} z ${x.ocenione}` : 'brak zadań z terminem do oceny')}">${esc(procent(x.proc))}<span class="wyniki-pasek" aria-hidden="true"><i class="${x.proc !== null && x.proc >= 80 ? 'dobrze' : ''}" style="width:${x.proc === null ? 0 : x.proc}%"></i></span></td>
-        <td data-et="Wykonane">${esc(`${x.zrobione}/${x.zadane}`)}</td>${td('Po terminie', x.poTerminie)}${td('Niewykonane', x.niewykonane, 'zle')}${td('W toku', x.wToku)}${srednio(x)}
+        <td data-et="Zrobione">${esc(`${x.zrobione}/${x.zadane}`)}</td>${td('Po terminie', x.poTerminie)}${td('Niezrobione', x.niewykonane, 'zle')}${td('W toku', x.wToku)}${srednio(x)}
         ${td('Wzięte bez przypisania', x.wziete)}${td('Zwrócone', zwrocone(x))}${urlop ? td('Urlop', (u => (u ? `${u} ${u === 1 ? 'dzień' : 'dni'}` : ''))(urlop(x))) : ''}</tr>`).join('')}</tbody></table></div>`;
   }
 

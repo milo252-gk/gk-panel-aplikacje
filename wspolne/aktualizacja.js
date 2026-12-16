@@ -129,12 +129,20 @@
     return { tekst: 'wersja ' + (krotki || k), szczegoly: s ? `klient ${k} · aplikacja ${s}` : `klient ${k}` };
   }
 
+  /* Przegląd Panelu GK 15.12 (B5): stopka menu rysuje się przy starcie, zanim service worker zdąży założyć pamięć — wtedy stempla
+     jeszcze nie ma i menu pokazywało „wersja 0.33.0” (klient), a „Więcej” otwarte chwilę później „wersja 4af2f0792953” (stempel). Bez
+     stempla czekamy więc na gotowego workera (serviceWorker.ready) i wpisujemy stempel jeszcze raz — wszędzie ten sam tekst. Bez workera
+     (http) ready nigdy nie przychodzi i zostaje wersja klienta, też jednakowa w obu miejscach. */
   function wpiszWersje(element, aplikacja) {
     if (!element) return;
     const klient = (global.Hala && global.Hala.WERSJA) || '?';
     const wpisz = s => { const w = wersjaDlaLudzi(klient, s, aplikacja); element.textContent = w.tekst; element.title = w.szczegoly; };
     wpisz('');
-    stempel(aplikacja).then(wpisz, () => {});
+    stempel(aplikacja).then(s => {
+      if (s) { wpisz(s); return; }
+      const sw = nav && nav.serviceWorker;
+      if (sw && sw.ready) sw.ready.then(() => stempel(aplikacja)).then(s2 => { if (s2) wpisz(s2); }, () => {});
+    }, () => {});
   }
 
   global.HalaAktualizacja = { pilnuj, opisWersji, wpiszWersje, wersjaDlaLudzi, zajetyWspolnie };

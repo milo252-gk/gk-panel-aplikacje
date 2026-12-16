@@ -1085,7 +1085,9 @@
   /* Przegląd spójności 10.12 (właściciel): „Kody QR aplikacji” i „Instrukcja” to zwykłe pozycje listy — ten sam znacznik i klasa co sąsiednie
      pozycje „Więcej” (GK Produkcja `.menu-wiecej`, UR/KJ `.menu .przycisk`) albo listy Administracji Panelu (`admin-drzwi-przycisk`), ikona
      20 px z lewej. opcje.lista — element listy, do którego dopisać pozycje (aplikacja woła stopkę PO dodaniu ikon swoim pozycjom);
-     opcje.klasa — klasa pozycji (domyślnie „przycisk”), opcje.ikona — rozmiar ikony jak u sąsiadów (20; Panel 16). Pod listą zostaje sama wersja. Bez listy — pozycje w elemencie stopki. */
+     opcje.klasa — klasa pozycji (domyślnie „przycisk”), opcje.ikona — rozmiar ikony jak u sąsiadów (20; Panel 16). Pod listą zostaje sama wersja. Bez listy — pozycje w elemencie stopki.
+     Przegląd Panelu GK 15.12 (B5): na komputerze (≥ 821 px) „Instrukcja” i wersja stoją już na dole menu bocznego (stopkaMenu) — w „Więcej”
+     są tylko na telefonie (.tylko-telefon z hala.css), żeby na ekranie nie było dwóch Instrukcji i dwóch wersji. */
   function stopkaWiecej(el, hala, opcje) {
     if (!el) return;
     const o = Object.assign({ aplikacja: hala && hala.aplikacja, instrukcja: null, kody: false, lista: null, klasa: 'przycisk', ikona: 20 }, opcje || {});
@@ -1093,8 +1095,8 @@
     el.classList.add('hala-wiecej-stopka');
     for (const x of lista.querySelectorAll('[data-pozycja-stopki]')) x.remove();
     const pozycje = `${o.kody ? `<button type="button" class="${esc(o.klasa)}" data-aplikacje data-pozycja-stopki>${ikonaKonta('telefon', o.ikona)}Kody QR aplikacji</button>` : ''}`
-      + `${o.instrukcja ? `<a class="${esc(o.klasa)}" href="${esc(o.instrukcja)}" target="_blank" rel="noopener" data-instrukcja data-pozycja-stopki>${ikonaKonta('notatka', o.ikona)}Instrukcja</a>` : ''}`;
-    el.innerHTML = '<p class="hala-menu-wersja" data-wersja></p>';
+      + `${o.instrukcja ? `<a class="${esc(o.klasa)} tylko-telefon" href="${esc(o.instrukcja)}" target="_blank" rel="noopener" data-instrukcja data-pozycja-stopki>${ikonaKonta('notatka', o.ikona)}Instrukcja</a>` : ''}`;
+    el.innerHTML = '<p class="hala-menu-wersja tylko-telefon" data-wersja></p>';
     if (lista === el) el.insertAdjacentHTML('afterbegin', pozycje);
     else lista.insertAdjacentHTML('beforeend', pozycje);
     const b = lista.querySelector('[data-aplikacje]');

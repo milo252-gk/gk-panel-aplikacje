@@ -30,7 +30,7 @@
   const FORMATY = {
     zip: { nazwa: 'Zdjęcia (ZIP)', ikona: 'galeria' },
     pdf: { nazwa: 'Raport PDF', ikona: 'dokument' },
-    xlsx: { nazwa: 'Excel (.xlsx)', ikona: 'lista' },        // gk-ikony.js nie ma ikony tabeli/arkusza — jak Panel SP („lista”)
+    xlsx: { nazwa: 'Excel (.xlsx)', ikona: 'arkusz' },       // B7 (15.12): arkusz z gk-ikony.js (dawniej „lista” = kwadrat z haczykiem); tak samo Panel SP
     'wapro-csv': { nazwa: 'Dla płac (WAPRO) — CSV', ikona: 'dokument' },
     'wapro-txt': { nazwa: 'Dla płac (WAPRO) — TXT', ikona: 'dokument' },
   };
