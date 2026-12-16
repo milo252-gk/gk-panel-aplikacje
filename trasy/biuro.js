@@ -480,7 +480,8 @@ function liczbyPulpitu(s) {
   });
   // Jak W.liczbyPulpitu w Panelu: spokojne zdanie, gdy nic nie czeka na decyzję (zwykłe liczby dnia mu nie przeszkadzają);
   // dopiero gdy wrócą wszystkie odpowiedzi — przed tym to byłoby zgadywanie.
-  wynik.spokoj = !(s.oczekiwane && s.oczekiwane.size) && !w.kafelki.some(k => k.klasa);
+  // 16.12 (przegląd ról): zamówienia przedstawiciela w „Do zaplanowania” (sprzedaz.js) też czekają na decyzję — wtedy bez zdania.
+  wynik.spokoj = !(s.oczekiwane && s.oczekiwane.size) && !w.kafelki.some(k => k.klasa) && !(s.doZaplanowania > 0);
   return wynik;
 }
 

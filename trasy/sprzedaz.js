@@ -964,7 +964,6 @@ async function oknoSzansy(id) {
       </div>
       <dl class="sp-fakty">
         <div><dt>Prognoza marży (${escHtml(spProc(marzaProc))})</dt><dd>${escHtml(spZl(prognoza))}</dd></div>
-        <div><dt>Opiekun szansy</dt><dd>${escHtml(spPole(s, 'opiekun_imie') || spImie(s.opiekun) || '—')}</dd></div>
         ${aktywna ? `<div><dt>Dni w etapie</dt><dd>${escHtml(dni != null ? String(dni) : '—')}</dd></div>` : ''}
         <div><dt>Utworzono</dt><dd>${escHtml(spKtoKiedy(s.utworzono, s.utworzyl_imie) || '—')}</dd></div>
         ${s.zmieniono && String(s.zmieniono).slice(0, 16) !== String(s.utworzono || '').slice(0, 16)
@@ -2460,6 +2459,11 @@ async function spRysujDoZaplanowania(el, o) {
   let lista;
   try { lista = spLista(await SP.get('/zamowienia?stan=nowe'), 'zamowienia'); } catch (e) { el.innerHTML = ''; return; }
   if (!el.isConnected) return;
+  // 16.12: liczba dla zdania „Wszystko w porządku” na Pulpicie (biuro.js, liczbyPulpitu) — przy zamówieniach do zaplanowania go nie ma.
+  if (typeof pulpitSprawy !== 'undefined' && pulpitSprawy && (pulpitSprawy.doZaplanowania || 0) !== lista.length) {
+    pulpitSprawy.doZaplanowania = lista.length;
+    if (typeof rysujLiczbyPulpitu === 'function') rysujLiczbyPulpitu();
+  }
   if (!lista.length) { el.innerHTML = ''; return; }
   el.innerHTML = `<h2 style="margin-top:var(--odstep-16)">Do zaplanowania${spLicznikNaglowka(lista.length)}</h2>
     <p class="male slaby" style="margin:0 0 var(--odstep-8)">Zamówienia i zapytania od sprzedaży — wstaw do trasy albo odrzuć z powodem.</p>
@@ -2930,7 +2934,7 @@ async function rysujUstawieniaSprzedazy(pole) {
           <label>Skąd wynik<select data-p="cele.${i}.zrodlo">${spOpcje([['crm', 'Liczy program'], ['reczne', 'Wpisywany ręcznie']], c.zrodlo || 'crm')}</select></label>
           ${c.zrodlo === 'reczne'
             ? `<label>Kto wpisuje<select data-p="cele.${i}.kto_wpisuje">${spOpcjeOsob(c.kto_wpisuje, '— wybierz —')}</select></label>`
-            : `<label>Licznik<select data-p="cele.${i}.miernik">${spOpcje(mierniki, c.miernik, '— wybierz —')}</select></label>`}
+            : `<label class="sp-ust-cel-licznik">Licznik<select data-p="cele.${i}.miernik">${spOpcje(mierniki, c.miernik, '— wybierz —')}</select></label>`}
           <label>Format<select data-p="cele.${i}.format">${spOpcje([['liczba', 'Liczba'], ['procent', 'Procent (x z y)']], c.format || 'liczba')}</select></label>
           <label class="plaska"><input type="checkbox" data-p="cele.${i}.aktywny" ${c.aktywny ? 'checked' : ''}> aktywny</label></div>`)).join('')
         : `<p class="male slaby">${celeOsoba ? 'Ta osoba nie ma jeszcze celów — „Wczytaj cele startowe” albo „+ Dodaj cel”.' : 'Brak celów.'}</p>`}

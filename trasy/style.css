@@ -13,7 +13,7 @@
 
 :root{
   color-scheme:light;
-  --wersja-arkusza:'trasex-017a853109d9';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
+  --wersja-arkusza:'trasex-8f3d8c4e5ab1';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
 
   /* ---- A) BARWY MARKI -------------------------------------------------
      Wzięte wprost z firmowych znaków — próbkowane z plików logo, nie dobrane
@@ -1907,6 +1907,8 @@ div.sp-wiersz > .sp-srodek:hover{filter:none}
 .sp-ust-cel{display:grid; grid-template-columns:repeat(auto-fill, minmax(170px, 1fr)); gap:var(--odstep-8); align-items:end}
 .sp-ust-cel label{margin:0}
 .sp-ust-cel .sp-ust-cel-nazwa{grid-column:span 2}
+/* 16.12 (przegląd ról): długie nazwy liczników („Telefony z Macierzy z…”) nie mieściły się w 170 px — pole na dwie kolumny jak nazwa. */
+.sp-ust-cel .sp-ust-cel-licznik{grid-column:span 2}
 .sp-m-przydzial{display:flex; flex-wrap:wrap; align-items:flex-end; gap:var(--odstep-8); margin-top:var(--odstep-12)}
 .sp-m-przydzial label{margin:0}
 .sp-m-przydzial label:not(.plaska){display:grid; gap:var(--odstep-4)}
@@ -1989,7 +1991,7 @@ div.sp-wiersz > .sp-srodek:hover{filter:none}
   .sp-akcje > .przyciski > button{flex:1 1 0}
   .sp-odhacz-napis{display:none}
   .sp-odhacz .ik{margin:0}
-  .sp-ust-cel .sp-ust-cel-nazwa{grid-column:auto}
+  .sp-ust-cel .sp-ust-cel-nazwa,.sp-ust-cel .sp-ust-cel-licznik{grid-column:auto}
 }
 /* Import z CRM (15.12): pasek czytania pliku na całą szerokość karty. */
 .sp-postep-importu{width:100%}
