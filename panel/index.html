@@ -63,6 +63,8 @@
     <button type="button" role="tab" data-widok="wyniki" class="w-wiecej" aria-selected="false" hidden><span class="ikona" data-ikona="wskazniki" aria-hidden="true"></span><span>Statystyki</span></button>
     <!-- RCP (2026-11-19): kierownik zakładu, Menedżer, Prezes (podgląd) — panel.js: pokazAnalityke. Osobna pozycja menu (decyzja 10.12). -->
     <button type="button" role="tab" data-widok="rcp" class="w-wiecej" aria-selected="false" hidden><span class="ikona" data-ikona="zegar" aria-hidden="true"></span><span>RCP</span></button>
+    <!-- Kamery (2026-12-14): Prezes, Menedżer, Kierownik zakładu — panel.js: pokazAnalityke; obraz tylko przez hub (gk_kamery.py). -->
+    <button type="button" role="tab" data-widok="kamery" class="w-wiecej" aria-selected="false" hidden><span class="ikona" data-ikona="kamera" aria-hidden="true"></span><span>Kamery</span></button>
     <button type="button" id="menu-awaria" class="menu-akcja" title="Zgłoś awarię" hidden><span class="ikona" data-ikona="awaria" aria-hidden="true"></span><span class="tylko-komputer">Zgłoś awarię</span><span class="tylko-telefon">Awaria</span></button>
     <!-- Ustawienia (dawna Administracja; kod widoku i id bez zmian) — grupy opisane przy #admin-chipy. Telefon (STYL-GK §8): Pulpit, Zadania,
          Awaria, Więcej; pozycje .w-wiecej (Statystyki, RCP, Ustawienia) są na liście „Więcej”. -->
@@ -392,6 +394,7 @@
   </div>
 
   <div id="rcp" class="rcp-widok" hidden></div>
+  <div id="kamery" class="kamery-widok" hidden></div>
 </div>
 
 <!-- Okna (kierownik): nowe zlecenie dla działu i zgłoszenie awarii do UR. -->
@@ -425,6 +428,13 @@
     <div class="dwie" id="zlecenie-terminy">
       <label id="zlecenie-termin">Termin (opcjonalnie)<input name="termin" type="datetime-local"></label>
     </div>
+    <!-- 1.47.0 (właściciel 2026-12-15): jedno zadanie z odległym terminem (np. 31.12) zamiast zadania cyklicznego „pn–pt do końca zmiany”,
+         które codziennie było spóźnione. Widać po wpisaniu terminu (panel.js → pokazOpcjeCodzienne); nowe, opcjonalne pola zadania. -->
+    <div class="zaznaczenia" id="zlecenie-codziennie" hidden>
+      <label class="zaznacz"><input type="checkbox" name="przypominaj_codziennie"> <span class="ik" data-ikona="dzwonek" data-rozmiar="16"></span>Przypominaj codziennie do terminu</label>
+      <label class="zaznacz"><input type="checkbox" name="codzienny_postep"> <span class="ik" data-ikona="notatka" data-rozmiar="16"></span>Codzienna notatka z postępu</label>
+    </div>
+    <p class="slaby konto-drobne" id="zlecenie-codziennie-opis" hidden>W dni robocze o starcie zmiany wykonawca dostaje przypomnienie, a notatkę dodaje przyciskiem „Dodaj postęp”. Przed terminem zadanie nie jest spóźnione.</p>
     <!-- 2026-11-26 (właściciel: „zdjęcie przy zlecaniu — z aparatu jak lider albo z galerii”): pole zdjęć na wierzchu, nie w „Więcej opcji”. -->
     <!-- Zamiast surowego „Wybierz plik / Nie wybrano pliku” — przycisk ze wspólnego hala.css (.hala-zdjecie); po wyborze
          miniatura i nazwa pliku (panel.js → poleZdjecia). D91: bez capture — na telefonie wybór aparat ALBO galeria. -->
@@ -515,6 +525,11 @@
         <label>Od kiedy (opcjonalnie)<input name="inst_od" type="datetime-local"></label>
         <label>Termin (opcjonalnie)<input name="inst_termin" type="datetime-local"></label>
       </div>
+      <!-- 1.47.0: te same dwie opcje przy zmianie zwykłego zadania (bez zadań cyklicznych i zmianowych — stale.js → odswiez). -->
+      <div class="zaznaczenia" id="inst-codziennie" hidden>
+        <label class="zaznacz"><input type="checkbox" name="inst_przypominaj"> <span class="ik" data-ikona="dzwonek" data-rozmiar="16"></span>Przypominaj codziennie do terminu</label>
+        <label class="zaznacz"><input type="checkbox" name="inst_postep"> <span class="ik" data-ikona="notatka" data-rozmiar="16"></span>Codzienna notatka z postępu</label>
+      </div>
       <p class="slaby" id="inst-wzorzec">Zmiana zapisze się też w zapisanym zadaniu — kolejne zadania będą już ze zmianą.</p>
     </fieldset>
     <!-- D91: zdjęcia do zlecenia — dołączone wcześniej (✕ zdejmuje z listy zlecenia, plik zostaje na serwerze) i nowe
@@ -565,9 +580,9 @@
       </div>
       <div class="stale-macierz" id="stale-zmiany-dni" hidden></div>
       <div id="stale-kal-kiedy"></div>
-      <!-- 2026-12-10: „Do kiedy” stoi w „Kiedy” (dawniej schowane w Zaawansowane) — termin widać od razu, także w kreatorze (krok 2). -->
+      <!-- 2026-12-10: „Do kiedy” (od 15.12 „Termin każdego zadania”) stoi w „Kiedy” (dawniej schowane w Zaawansowane) — termin widać od razu, także w kreatorze (krok 2). -->
       <div class="dwie" id="stale-termin">
-        <label>Do kiedy<select name="termin_rodzaj">
+        <label>Termin każdego zadania<select name="termin_rodzaj">
           <option value="koniec_zmiany">Do końca zmiany</option>
           <option value="godzina">Do godziny</option>
           <option value="minuty">Minut od startu zmiany</option>
@@ -575,6 +590,7 @@
         <label id="stale-godzina">Godzina<input name="godzina" type="time"></label>
         <label id="stale-minuty">Minut<input name="minuty" type="number" min="1" max="10080" inputmode="numeric"></label>
       </div>
+      <p class="slaby konto-drobne" id="stale-termin-opis">Każdego dnia powstaje nowe zadanie z terminem tego dnia. Jedno zadanie z odległym terminem zlecisz jako zwykłe zadanie z opcją »Przypominaj codziennie«.</p>
       <p class="najblizsze" id="stale-najblizsze" aria-live="polite"></p>
     </fieldset>
     <fieldset id="stale-pozycje-pole" data-krok="3" hidden><legend>Pozycje — godzina od startu zmiany i co zrobić</legend>
@@ -639,8 +655,8 @@
           </select></label>
         </div>
         <div class="dwie" id="stale-zakres">
-          <label>Od dnia<input name="od" type="date"></label>
-          <label>Do dnia (puste = bez końca)<input name="do" type="date"></label>
+          <label>Powtarzaj od dnia<input name="od" type="date"></label>
+          <label>Powtarzaj do dnia (puste = bez końca)<input name="do" type="date"></label>
         </div>
         <label class="zaznacz" id="stale-swieta"><input type="checkbox" name="bez_swiat"> Pomijaj święta (dni wolne w Polsce)</label>
         <!-- Podgląd przed zapisem: miesiąc z dniami zlecenia, dotknięcie dnia — pomiń/przywróć, przy „w dni wybrane w kalendarzu” —
@@ -934,6 +950,9 @@
 <script src="pilne.js"></script>
 <script src="panel.js"></script>
 <script src="rcp.js"></script>
+<script src="../wspolne/gk-kamery.js"></script>
+<script src="kamery.js"></script>
+<script src="kamery-admin.js"></script>
 <script src="etykiety.js"></script>
 <script src="kody.js"></script>
 <script src="role.js"></script>

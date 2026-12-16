@@ -713,7 +713,7 @@ td.l { text-align: right; white-space: nowrap; }
     const okres = o.okres ? `<div class="gk-pobierz-okres"><label>Od<input type="${typDaty}" data-gk-od value="${html(o.okres.od || '')}"></label>`
       + `<label>Do<input type="${typDaty}" data-gk-do value="${html(o.okres.do || '')}"></label></div>` : '';
     const grupy = o.grupy.map(g => `<div class="gk-pobierz-grupa">${g.nazwa ? `<span class="gk-pobierz-nazwa">${html(g.nazwa)}</span>` : ''}<div class="gk-pobierz-formaty">`
-      + kolejnosc.filter(f => (g.formaty || []).includes(f)).map(f => `<button type="button" class="maly" data-gk-format="${f}" data-gk-co="${html(g.co || '')}" title="${html(FORMATY[f].opis)}"${g.atrybuty && g.atrybuty[f] ? ' ' + g.atrybuty[f] : ''}>${f === 'csv' ? ikona('pobierz') : ''}${FORMATY[f].napis}</button>`).join('')
+      + kolejnosc.filter(f => (g.formaty || []).includes(f)).map(f => `<button type="button" class="maly" data-gk-format="${f}" data-gk-co="${html(g.co || '')}" title="${html(FORMATY[f].opis)}"${g.atrybuty && g.atrybuty[f] ? ' ' + g.atrybuty[f] : ''}>${ikona('pobierz')}${FORMATY[f].napis}</button>`).join('')
       + '</div></div>').join('');
     // tylkoIkona: w ciasnym pasku (np. widok dnia Tras) sama ikona pobierania — napis zostaje dla czytnika ekranu i w dymku.
     return `<details class="gk-pobierz${o.tylkoIkona ? ' gk-pobierz-ikona' : ''}${o.klasa ? ' ' + html(o.klasa) : ''}"${o.otwarte ? ' open' : ''}>`
@@ -776,7 +776,8 @@ td.l { text-align: right; white-space: nowrap; }
 .gk-pobierz-okres label { display: grid; gap: 2px; font-size: 13px; color: var(--tekst-slaby, #6d6d72); flex: 1 1 120px; }
 .gk-pobierz-uwaga { margin: 0; font-size: 13px; color: var(--tekst-slaby, #6d6d72); }
 @media (max-width: 600px) {
-  .gk-pobierz-menu { position: fixed; left: 8px; right: 8px; top: auto; bottom: calc(var(--dol-wys, 60px) + 12px + env(safe-area-inset-bottom, 0px));
+  /* Dolny arkusz 8 px od obu krawędzi — także gdy menu dostało „do prawej” (silniejszy selektor dawał left:auto; right:0). */
+  .gk-pobierz .gk-pobierz-menu, .gk-pobierz:is(.do-prawej, .gk-pobierz-auto-prawo) .gk-pobierz-menu { position: fixed; left: 8px; right: 8px; top: auto; bottom: calc(var(--dol-wys, 60px) + 12px + env(safe-area-inset-bottom, 0px));
     max-width: none; max-height: 70vh; overflow: auto; }
   .gk-pobierz-formaty button { min-height: 48px; }
 }`;

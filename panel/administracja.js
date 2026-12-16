@@ -416,6 +416,15 @@
       </article>`).join('') || '<p class="pusto">Nikogo nie znaleziono.</p>';
   }
 
+  /* 15.12: błąd w oknie osoby stał pod przyklejonym paskiem Anuluj/Zapisz (niewidoczny bez przewinięcia) — pokazujemy go i przewijamy
+     okno tak, żeby stał nad paskiem (margines przewinięcia = zmierzona wysokość paska, bez liczby na sztywno). */
+  function pokazBladOkna(blad, tekst) {
+    blad.textContent = tekst;
+    blad.hidden = false;
+    const pasek = blad.parentElement && blad.parentElement.querySelector(':scope > .przyciski');
+    blad.style.scrollMarginBottom = pasek ? `${pasek.offsetHeight}px` : '';
+    try { blad.scrollIntoView({ block: 'nearest' }); } catch (e) { /* stara przeglądarka */ }
+  }
   const fp = $('formularz-osoby');
   let edytowany = null;
 
@@ -508,7 +517,7 @@
     const w = W.pracownikZFormularza({ nazwa: o.nazwa, role: o.role, linie: o.linie, aktywny: o.aktywny !== false, telefon: o.telefon,
                                        haslo: wlasne, haslo_startowe: true }, o, lista);
     const blad = fp.querySelector('.blad');
-    if (w.bledy.length) { blad.textContent = w.bledy.join(' '); blad.hidden = false; return; }
+    if (w.bledy.length) { pokazBladOkna(blad, w.bledy.join(' ')); return; }
     if (!(await P.potwierdz('Zresetować hasło?', `${o.nazwa} dostanie hasło ${wlasne ? 'wpisane w polu „Hasło startowe”' : '„haslo123”'}. `
           + 'Urządzenia zostaną wylogowane, a blokada logowania w systemie zdjęta. Przy logowaniu ustawi nowe hasło.', 'Resetuj hasło'))) return;
     try {
@@ -516,7 +525,7 @@
       $('okno-osoby').close();
       P.komunikat(`${o.nazwa}: hasło startowe ${wlasne ? 'ustawione' : '„haslo123”'} — przy logowaniu ustawi nowe hasło.`, 'ok');
       await wczytajPracownikow();
-    } catch (e) { blad.textContent = P.komunikatBledu(e); blad.hidden = false; }
+    } catch (e) { pokazBladOkna(blad, P.komunikatBledu(e)); }
   });
 
   /* „Resetuj hasło” w wierszu listy (właściciel 2026-11-23, D96-reset): hasło startowe jednym zapisem w hubie (resetuj-konto) —
@@ -540,7 +549,7 @@
     try {
       await hala.admin('POST', '/api/v1/admin/wyloguj-wszedzie', { pracownik: o.id });
       P.komunikat(`${o.nazwa} — wylogowano wszędzie.`, 'ok');
-    } catch (e) { const blad = fp.querySelector('.blad'); blad.textContent = P.komunikatBledu(e); blad.hidden = false; }
+    } catch (e) { const blad = fp.querySelector('.blad'); pokazBladOkna(blad, P.komunikatBledu(e)); }
   });
 
   /* „Usuń osobę” (D43 §3b): potwierdzenie wpisaniem imienia i nazwiska. Historia zdarzeń zostaje (z „(usunięty)”),
@@ -567,7 +576,7 @@
     const blad = fu.querySelector('.blad');
     if (!o) return;
     if (W.loginZNazwy(fu.nazwa.value) !== W.loginZNazwy(o.nazwa)) {
-      blad.textContent = `Wpisz „${o.nazwa}”, żeby potwierdzić.`; blad.hidden = false; return;
+      pokazBladOkna(blad, `Wpisz „${o.nazwa}”, żeby potwierdzić.`); return;
     }
     try {
       await hala.admin('POST', '/api/v1/admin/usun-pracownika', { pracownik: o.id, nazwa: fu.nazwa.value });
@@ -575,7 +584,7 @@
       P.komunikat(`${o.nazwa} — usunięto. Historia zostaje.`, 'ok');
       edytowany = null;
       await wczytajPracownikow();
-    } catch (e) { blad.textContent = P.komunikatBledu(e); blad.hidden = false; }
+    } catch (e) { pokazBladOkna(blad, P.komunikatBledu(e)); }
   });
   $('okno-usun-osobe').querySelector('[data-zamknij]').addEventListener('click', () => $('okno-usun-osobe').close());
 
@@ -590,7 +599,7 @@
                                        karta: u.karta ? fp.karta.value : '', usun_karte: u.karta && fp.usun_karte.checked,
                                        aktywny: fp.aktywny.checked, telefon: fp.telefon.value }, edytowany, lista);
     const blad = fp.querySelector('.blad');
-    if (w.bledy.length) { blad.textContent = w.bledy.join(' '); blad.hidden = false; return; }
+    if (w.bledy.length) { pokazBladOkna(blad, w.bledy.join(' ')); return; }
     // D49: zarządzający widzi tylko swój zespół, więc login techniczny z imienia mógłby trafić na osobę spoza listy
     // (hub uznałby to za zmianę cudzej osoby) — nowej osobie id nadaje hub („p-…”).
     if (!u.admin && !edytowany) delete w.dane.id;
@@ -608,7 +617,7 @@
       await hala.admin('POST', '/api/v1/admin/pracownik', w.dane);
       $('okno-osoby').close();
       await wczytajPracownikow();
-    } catch (e) { blad.textContent = P.komunikatBledu(e); blad.hidden = false; }
+    } catch (e) { pokazBladOkna(blad, P.komunikatBledu(e)); }
   });
 
   // ------------------------------------------------------------ maszyny
@@ -1140,7 +1149,7 @@
      było widać „czy wszystko gra” bez rozwijania. Czerwona karta „Sieć zakładu” stoi nad nimi, niezwinięta — to alarm.
      Rozwinięcie pamiętamy do wylogowania (przerysowanie co 20 s go nie zwija); Dostęp pierwszy raz rozwija się sam,
      gdy jest w nim coś do zrobienia (alarm sieci, konta zablokowane z internetu). */
-  let serwisOtwarte = { dostep: null, polaczenia: false, zegary: false };
+  let serwisOtwarte = { dostep: null, polaczenia: false, zegary: false, kamery: false };
 
   function rysujSerwis(el) {
     if (!el.querySelector('#serwis-dostep')) {
@@ -1158,6 +1167,10 @@
           <summary><h3>Różnice zegarów</h3><span id="serwis-zegary-stan"></span></summary>
           <div class="serwis-czesc-tresc" id="serwis-zegary-tresc"></div>
         </details>
+        <details class="serwis-czesc" id="serwis-kamery" data-sekcja="kamery" ${serwisOtwarte.kamery ? 'open' : ''}>
+          <summary><h3>Kamery</h3><span id="serwis-kamery-stan"></span></summary>
+          <div class="serwis-czesc-tresc" id="serwis-kamery-tresc"></div>
+        </details>
         <div id="serwis-formularze">${FORMULARZE_KOPII_I_TUNELU}</div>
         <p class="slaby">Czyszczenie zadań (usuwanie historii) jest w <b>Zadania → Czyszczenie</b> — tylko dla Menedżera.</p>`;
       podlaczKopieITunel();
@@ -1165,6 +1178,8 @@
     rysujDostep($('serwis-dostep-tresc'));
     rysujPolaczenia($('serwis-polaczenia-tresc'));
     rysujZegary($('serwis-zegary-tresc'));
+    // Kamery (2026-12-14): rejestratory, kanały, kto widzi — kamery-admin.js; wczytuje się dopiero po rozwinięciu (rzadko używane).
+    if (P.widoki.kameryAdmin && serwisOtwarte.kamery) P.widoki.kameryAdmin.rysuj($('serwis-kamery-tresc'));
   }
 
   // ------------------------------------------------------------ różnice zegarów (H1, przegląd 2026-12-05)
@@ -1519,6 +1534,7 @@
   // Rozwinięcie części Serwisu (także przez „Pokaż” przy alarmie) — zapamiętane na kolejne wejścia i przerysowania.
   $('admin-tresc').addEventListener('toggle', ev => {
     if (ev.target.matches && ev.target.matches('details.serwis-czesc')) serwisOtwarte[ev.target.dataset.sekcja] = ev.target.open;
+    if (ev.target.id === 'serwis-kamery' && ev.target.open && P.widoki.kameryAdmin) P.widoki.kameryAdmin.rysuj($('serwis-kamery-tresc'));
   }, true);
   $('admin-tresc').addEventListener('input', ev => {
     if (ev.target.id === 'admin-szukaj') { szukaj = ev.target.value; rysuj(); }

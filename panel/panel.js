@@ -283,7 +283,7 @@
   };
 
   // Statystyki (kod 'wyniki') zawierają od 2026-12-10 dawne Raporty (zakładka „Raporty” w środku), „Więcej” jest tylko na telefonie.
-  const WIDOKI = ['na-zywo', 'zlecenia', 'wyniki', 'rcp', 'administracja', 'wiecej'];
+  const WIDOKI = ['na-zywo', 'zlecenia', 'wyniki', 'rcp', 'kamery', 'administracja', 'wiecej'];
   for (const b of document.querySelectorAll('.zakladki button[data-widok]')) {
     b.addEventListener('click', () => {
       widokAktywny = b.dataset.widok;
@@ -338,6 +338,11 @@
     if (tw) tw.hidden = !wyniki;
     if (!wyniki && widokAktywny === 'wyniki') { const n = document.querySelector('.zakladki [data-widok="na-zywo"]'); if (n) n.click(); }
     if (!ok && widokAktywny === 'rcp') { const n = document.querySelector('.zakladki [data-widok="na-zywo"]'); if (n) n.click(); }
+    // Kamery (2026-12-14): ta sama grupa ról co RCP — Prezes i Menedżer widzą wszystkie włączone kamery, Kierownik zakładu kamery „Panel GK”
+    // (serwer: gk_kamery.widzi, 403 dla innych).
+    const tk = document.querySelector('.zakladki [data-widok="kamery"]');
+    if (tk) tk.hidden = !ok;
+    if (!ok && widokAktywny === 'kamery') { const n = document.querySelector('.zakladki [data-widok="na-zywo"]'); if (n) n.click(); }
     rysujWiecej();
   }
   /* Właściciel 2026-11-26: chipu „Nie wysłane” w Administracji (i plakietki z liczbą na jej pozycji w pasku) już nie ma — niewysłane zapisy
@@ -852,6 +857,8 @@
         if (Panel.widoki.wyniki) Panel.widoki.wyniki.rysuj(d);
       } else if (widokAktywny === 'rcp') {
         if (Panel.widoki.rcp) Panel.widoki.rcp.rysuj($('rcp'));
+      } else if (widokAktywny === 'kamery') {
+        if (Panel.widoki.kamery) Panel.widoki.kamery.rysuj($('kamery'));
       } else if (widokAktywny === 'administracja') {
         if (Panel.widoki.administracja) Panel.widoki.administracja.rysuj(d);
       }
@@ -953,7 +960,7 @@
     setTimeout(() => { const s = $('pulpit-czeka'); if (s && !s.hidden) s.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 50);
   }
   function obsluzAdres() {
-    if (!hala.zalogowany() || !['#zlecenia', '#administracja', '#ustawienia', '#urlopy', '#rcp', '#checklisty', '#bhp', '#pilne', '#czeka'].includes(location.hash)) return;
+    if (!hala.zalogowany() || !['#zlecenia', '#administracja', '#ustawienia', '#urlopy', '#rcp', '#checklisty', '#bhp', '#pilne', '#czeka', '#kamery'].includes(location.hash)) return;
     const adres = location.hash;
     try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* stary adres zostanie — bez szkody */ }
     // #administracja = dotknięty alarm huba (etap 2: kopia, adres na Pages, token, miejsce; adres w pushu huba bez zmian) — Ustawienia
@@ -991,6 +998,8 @@
     if (adres === '#pilne') { const z = document.querySelector('.zakladki [data-widok="na-zywo"]'); if (z) z.click(); return; }
     // #czeka — dotknięte powiadomienie o pilnym zgłoszeniu (2026-11-26): Pulpit, sekcja „Czeka na Ciebie”.
     if (adres === '#czeka') { pokazCzeka(); return; }
+    // #kamery (2026-12-14) — bezpośredni odnośnik do podglądu kamer (zakładka widoczna tylko dla ról z kamerami; inni zostają, gdzie byli).
+    if (adres === '#kamery') { const k = document.querySelector('.zakladki [data-widok="kamery"]'); if (k && !k.hidden) k.click(); return; }
     // #bhp — dotknięte powiadomienie o zgłoszeniu BHP (D59): lista ⛑ BHP, otwarte na górze.
     if (adres === '#bhp') { Panel.pokazZlecenia('do-zamkniecia', 'biezace', 'bhp'); return; }
     Panel.pokazZlecenia('otwarte', 'biezace');
@@ -1588,11 +1597,16 @@
       // (dotąd w wierszu Odbierz stało pierwsze, a w odbiorze listy na telefonie drugie). Kolejność w znacznikach = kolejność na ekranie.
       // D88 bez zmian: w karencji „Zwróć” nie ma (zwrotDozwolony === false) — zostaje samo „Odbierz”, po prawej (panel.css).
       if (z.zwrotDozwolony !== false) glowne.push(p('zwroc', lista ? 'Zwróć całą' : 'Zwróć'));
-      glowne.push(p('zamknij', z.status !== 'wykonane' ? 'Zakończ zadanie' : lista ? (z.odbior && z.odbior.odebrane > 0 ? 'Odbierz resztę' : 'Odbierz całą') : 'Odbierz', 'odbierz'));   // 12.12: w wierszu zwykły przycisk z ciemną ramką — pomarańcz tylko „+ Nowe” i „Odbierz wszystkie bez uwag”
+      // 15.12 (właściciel: nic nie łamie się na 2 linie): dłuższy napis niż „Odbierz” dostaje na telefonie cały wiersz (panel.css, .dlugi).
+      const napisOdbioru = z.status !== 'wykonane' ? 'Zakończ zadanie' : lista ? (z.odbior && z.odbior.odebrane > 0 ? 'Odbierz resztę' : 'Odbierz całą') : 'Odbierz';
+      glowne.push(p('zamknij', napisOdbioru, napisOdbioru === 'Odbierz' ? 'odbierz' : 'odbierz dlugi'));   // 12.12: w wierszu zwykły przycisk z ciemną ramką — pomarańcz tylko „+ Nowe” i „Odbierz wszystkie bez uwag”
     }
     // Audyt ról 2026-11-09 (D80): „Odwołaj” tylko tam, gdzie kontrakt pozwala roli (zlecenie.anulowane — kierownik zakładu
     // i admin). Lider Utrzymania Ruchu i Kierownik Kontroli Jakości widzieli przycisk, a hub odpowiadał 403.
     const anuluj = z.moznaAnulowac && mozeWyslac('zlecenie.anulowane') ? p('anuluj', 'Odwołaj') : '';
+    // 1.47.0: „Codzienna notatka z postępu” — postęp dopisuje wykonawca, a w Panelu także kierownik zakładu i Menedżer (hub: R4).
+    reszta.push(z.codziennie && z.codziennie.postep && z.codziennie.otwarte && mozeWyslac('zlecenie.postep')
+      ? p('postep-dzis', 'Dodaj postęp', '', 'Notatka z postępu — widać ją w historii zadania') : '');
     // 1.44.0: Prezes zapisuje tylko zlecenia dla Kierownika zakładu (hub odrzuca inne działy).
     const zapisz = stale && !z.stale && !z.zaplanowane && (!Hala.jestPrezesem(roleJa()) || z.dzial === 'kierownik')
       ? p('jako-stale', 'Do zapisanych', '', 'Zapisz, żeby zlecać je znowu (pojedynczo albo według harmonogramu)') : '';
@@ -1653,6 +1667,12 @@
     } else tekst += grupa;
     return `<span class="miejsce-zlecenia">${tekst}</span>`;
   }
+  /* 1.47.0 (właściciel 2026-12-15): plakietki zadania z odległym terminem — „Przypomina codziennie”, „Postęp dziś: jest / brak”
+     (Hala.plakietkiCodzienne — te same słowa i kolory w GK Produkcja, UR i KJ). Brak postępu to „uwaga”, nie alarm. */
+  function plakietkiCodziennie(z) {
+    return (Hala.plakietkiCodzienne ? Hala.plakietkiCodzienne(z.codziennie) : []).map(x =>
+      `<span class="znacznik ${x.klasa}" title="${esc(x.title)}">${ik(x.ikona, 14)}${esc(x.tekst)}</span>`).join('');
+  }
   function wierszZlecenia(z) {
     const kier = mozeWyslac('zlecenie.zamkniete');
     const stale = mozeZapisacStale();
@@ -1698,7 +1718,7 @@
     return `
       <article class="zlecenie ${z.pilne ? 'pilne' : ''} ${z.poTerminie ? 'po-terminie' : ''}${odbiorGora ? ' odbior-u-gory' : ''}" data-rodzaj="zlecenie" data-id="${esc(z.id)}">
         <div class="opis">
-          <div class="tytul"><button type="button" class="tytul-historii" data-akcja="historia" title="Historia: kto, kiedy, notatki i zdjęcia">${esc(z.tytul)}</button> <span class="slaby">${esc(z.numer)}</span>${z.naZmiane ? ` <span class="znacznik neutral">${esc(z.naZmiane)}</span>` : ''}</div>
+          <div class="tytul"><button type="button" class="tytul-historii" data-akcja="historia" title="Historia: kto, kiedy, notatki i zdjęcia">${esc(z.tytul)}</button> <span class="tytul-numer"><span class="slaby">${esc(z.numer)}</span>${z.naZmiane ? ` <span class="znacznik neutral">${esc(z.naZmiane)}</span>` : ''}</span></div>
           ${/* R-4 (wybór właściciela 2026-12-07): na liście stan mówi sama plakietka (słowo i kolor) — pasek kroków powtarzał to samo
                w każdym wierszu. Pasek pokazuje się po „Więcej” (tu) i w oknie Historia (pokazHistorie). */
             wiecejOtwarte.has(z.id) ? krokiZlecenia(z.status) : ''}
@@ -1714,6 +1734,7 @@
             <span class="znacznik neutral">${esc(z.dzialNazwa)}</span>
             ${miejsceIWymagania(z)}
             ${z.doKierownika ? '<span class="znacznik uwaga" title="Kierownik działu je przekaże albo rozdzieli">Do rozdzielenia</span>' : ''}
+            ${plakietkiCodziennie(z)}
             ${z.zatwierdzoneAuto ? '<span class="znacznik neutral" title="Zmiana się skończyła — serwer zatwierdził zadanie sam, bez odbioru kierownika">Zatwierdzone automatycznie</span>' : ''}
             ${z.odbiorZakonczony ? `<span class="znacznik neutral" title="Odbiór zadań zmianowych jest do końca zmiany + ${Hala.karencjaOdbioru(hala.kontrakt && hala.kontrakt.stale)} min">Tylko do wglądu</span>` : ''}
           </div>
@@ -1929,6 +1950,12 @@
           { tekst: 'Zadanie odwołane.', komunikat, cofnieto: t => komunikat(t, 'ok') });
         if (!pasek) komunikat('Zadanie odwołane', 'ok');
       }
+      if (b.dataset.akcja === 'postep-dzis') {
+        const uwagi = await Panel.zapytajTekst({ tytul: 'Dodaj postęp', etykieta: 'Co zrobione (widać w historii zadania)', wymagany: true, przycisk: 'Zapisz postęp' });
+        if (!uwagi) return;
+        await hala.zapisz('zlecenie.postep', id, { uwagi });
+        komunikat('Postęp zapisany', 'ok');
+      }
       if (b.dataset.akcja === 'zmien-plan') Panel.noweZlecenie(null, hala.obiekt('zlecenie', id));
       if (b.dataset.akcja === 'edytuj') Panel.widoki.stale.otworzInstancje(hala.obiekt('zlecenie', id));
       if (b.dataset.akcja === 'zlec-teraz') {
@@ -2140,6 +2167,10 @@
     fz.stale.value = edycja ? '' : (w.stale || '');
     fz.edycja.value = edycja ? edycja.id : '';
     if (edycja) { fz.wymagaj_zdjecia.checked = !!w.wymagaj_zdjecia; fz.wymagaj_notatki.checked = !!w.wymagaj_notatki; fz.wymagaj_skanu.checked = !!w.wymagaj_skanu; }
+    fz.przypominaj_codziennie.checked = w.przypominaj_codziennie === true;
+    fz.codzienny_postep.checked = w.codzienny_postep === true;
+    codzienneWOknie = !edycja;
+    pokazOpcjeCodzienne();
     pokazSkan(fz);
     // „Zapisz też na później” — tylko przy całkiem nowym zleceniu (nie z zapisanego, nie przy zmianie planu) i z prawem zapisu.
     $('zlecenie-zapisz-tez').hidden = !!edycja || !!w.stale || !mozeZapisacStale();
@@ -2165,6 +2196,15 @@
     pokazPlan();
     otworzOkno($('okno-zlecenia'));
   };
+  /* 1.47.0: „Przypominaj codziennie do terminu” i „Codzienna notatka z postępu” — tylko przy nowym zadaniu z wpisanym terminem
+     (zmiana zaplanowanego ich nie ma; trwające zmienia się w „Zmień” — stale.js). Bez terminu pola znikają i nie idą do huba. */
+  let codzienneWOknie = true;
+  function pokazOpcjeCodzienne() {
+    const widac = codzienneWOknie && !!fz.termin.value;
+    $('zlecenie-codziennie').hidden = $('zlecenie-codziennie-opis').hidden = !widac;
+  }
+  fz.termin.addEventListener('input', pokazOpcjeCodzienne);
+  fz.termin.addEventListener('change', pokazOpcjeCodzienne);
   fz.plan_dzien.addEventListener('input', pokazPlan);
   fz.plan_godzina.addEventListener('input', pokazPlan);
   Panel.opcje = opcje;
@@ -2267,6 +2307,10 @@
       // UI etap 2: nowe zlecenie idzie do działu od razu. D55: „Na zmianę” — trwająca zmiana: od razu z terminem do jej
       // końca; późniejsza: zaplanowane na jej start (dział zobaczy je wtedy). Kilka osób — każda dostaje osobne zlecenie.
       if (fz.termin.value) dane.termin = lokalnyNaIso(fz.termin.value);
+      if (!$('zlecenie-codziennie').hidden) {
+        if (fz.przypominaj_codziennie.checked) dane.przypominaj_codziennie = true;
+        if (fz.codzienny_postep.checked) dane.codzienny_postep = true;
+      }
       if (fz.od.value) {
         dane.od = lokalnyNaIso(fz.od.value);
         if (dane.termin && Date.parse(dane.od) >= Date.parse(dane.termin)) { blad('„Od kiedy można zrobić” musi być wcześniej niż termin.'); return; }

@@ -156,6 +156,7 @@
           // „do końca zmiany zostało nie więcej niż pytanie_min minut” (wtedy karta ma „Zamknij z tym, co jest”).
           niewykonane: [].concat(d.niewykonane || []),
           zamkniecieZmiany: !!(H && H.oknoZamknieciaZmiany && ja && d.przyjal === ja && H.oknoZamknieciaZmiany(z, teraz, zamkniecieMin)),
+          codziennie: H && H.codzienneZadanie ? H.codzienneZadanie(z, teraz) : null,      // 1.47.0 — patrz plakietkiCodziennie
         };
       })
       .sort((a, b) => (b.doZrobienia - a.doZrobienia) || (b.zalegle - a.zalegle)
@@ -579,6 +580,27 @@
        „Przyjmuję zlecenia” na ekranie Moja zmiana; zdarzenie zlecenie.przyjete bez zmian.
        - reszta pod „Więcej”: kroki postępu (skan, zdjęcie, notatka) i rzadkie czynności. Żadna funkcja nie znika,
          uprawnienia (z.dzialania) bez zmian — przycisk dalej pojawia się tylko tam, gdzie serwer go przyjmie. */
+  /* 1.47.0 (właściciel 2026-12-15): zadanie z odległym terminem i „Codzienną notatką z postępu”. Plakietki z Hala.plakietkiCodzienne
+     (te same co w Panelu), „Dodaj postęp” na wierzchu karty — to zwykły krok postępu (zlecenie.postep: notatka, zdjęcie osobnym krokiem),
+     wpis widać w historii zadania z datą i osobą. Brak postępu dziś — żółta plakietka, nie alarm. */
+  function plakietkiCodziennie(z) {
+    const H = global.Hala;
+    return (H && H.plakietkiCodzienne ? H.plakietkiCodzienne(z.codziennie) : []).map(p =>
+      `<span class="znacznik ${p.klasa}" title="${esc(p.title)}">${ikona(p.ikona, 14)}${esc(p.tekst)}</span>`).join('');
+  }
+  function przyciskPostepuDnia(z) {
+    return z.codziennie && z.codziennie.postep && z.codziennie.otwarte
+      ? [`<button type="button" data-akcja="postep-dzis">${ikona('notatka', 18)}Dodaj postęp</button>`] : [];
+  }
+  function formularzPostepuDnia(s) {
+    return `<div class="hala-zlecenie-formularz hala-postep-dnia">
+          <label class="hala-zlecenie-pole"><span class="hala-zlecenie-etykieta">Postęp na dziś — co zrobione (kierownik zobaczy od razu)</span>
+            <textarea data-postep-pole rows="3" maxlength="2000" placeholder="Np. zrobione 3 z 8 pras, jutro linia 2">${esc(s.notatka.tekst)}</textarea></label>
+          <div class="hala-zlecenie-akcje"><label class="hala-przycisk-pliku">${ikona('aparat', 18)}Dodaj zdjęcie<input type="file" accept="image/*" capture="environment" multiple data-postep-zdjecie hidden></label>
+            <button type="button" data-akcja="postep-notatka-anuluj">Anuluj</button>
+            <button type="button" class="glowny" data-akcja="postep-notatka-zapisz">Zapisz postęp</button></div></div>`;
+  }
+
   function akcjeKarty(z, s) {
     const przyc = (akcja, napis, klasa) => `<button type="button"${klasa ? ` class="${klasa}"` : ''} data-akcja="${akcja}">${napis}</button>`;
     const nowe = z.status === 'nowe' && !z.poCzasie;
@@ -587,13 +609,13 @@
     const nieMoge = przyc('nie-moge', 'Nie mogę');
     const przekaz = z.dzialania.przekaz ? przyc('przekaz', 'Przekaż', doRozdzielenia ? 'glowny' : '') : '';
     const rozdziel = z.dzialania.rozdziel ? przyc('rozdziel', 'Rozdziel') : '';
-    const widoczne = doRozdzielenia ? [przekaz, rozdziel] : nowe ? [biore, zrobione, nieMoge] : [zrobione, nieMoge];
+    const widoczne = (doRozdzielenia ? [przekaz, rozdziel] : nowe ? [biore, zrobione, nieMoge] : [zrobione, nieMoge]).concat(przyciskPostepuDnia(z));
     const ukryte = [].concat(doRozdzielenia ? [biore, zrobione, nieMoge] : [przekaz, rozdziel],
       global.HalaSkaner && z.maszyny.length ? [przyc('postep-skan', `Skanuj ${z.maszyny.length > 1 ? 'maszyny' : 'maszynę'}`)] : [],
       [`<label class="hala-przycisk-pliku">${ikona('aparat', 18)}Dodaj zdjęcie<input type="file" accept="image/*" capture="environment" multiple data-postep-zdjecie hidden></label>`,
        przyc('postep-notatka', 'Notatka')]).filter(Boolean);
-    const otwarte = s.wiecej === z.id || (s.notatka && s.notatka.id === z.id);
-    return `${s.notatka && s.notatka.id === z.id ? `<div class="hala-zlecenie-formularz">
+    const otwarte = s.wiecej === z.id || (s.notatka && s.notatka.id === z.id && !s.notatka.dzis);   // „Dodaj postęp” — bez rozwijania „Więcej”
+    return `${s.notatka && s.notatka.id === z.id && s.notatka.dzis ? formularzPostepuDnia(s) : s.notatka && s.notatka.id === z.id ? `<div class="hala-zlecenie-formularz">
           <label class="hala-zlecenie-pole"><span class="hala-zlecenie-etykieta">Notatka do postępu (kierownik zobaczy od razu)</span>
             <textarea data-postep-pole rows="2" maxlength="2000" placeholder="Co już zrobione">${esc(s.notatka.tekst)}</textarea></label>
           <div class="hala-zlecenie-akcje"><button type="button" data-akcja="postep-notatka-anuluj">Anuluj</button>
@@ -670,6 +692,7 @@
           ${z.maszyny.length && !(z.doZrobienia && z.wymagajSkanu) ? `<span>${z.maszyny.map(m => `${esc((maszyny[m] || {}).nazwa || m)} (${esc(m)})`).join(', ')}</span>` : ''}
           ${z.dlaKogo ? `<span>dla: ${esc(z.dlaKogo)}</span>` : ''}
           ${z.doKierownika ? '<span class="znacznik uwaga">Do rozdzielenia</span>' : ''}
+          ${plakietkiCodziennie(z)}
           ${z.niewykonane.length ? `<span class="znacznik alarm">Niewykonane: ${z.niewykonane.length}</span>` : ''}
         </div>
         ${z.opis ? `<p class="hala-zlecenie-opis">${esc(z.opis)}</p>` : ''}
@@ -807,13 +830,13 @@
       if (b.dataset.akcja === 'wykonane' || b.dataset.akcja === 'nie-moge') {
         return otworzFormularz(el, hala, o, id, b.dataset.akcja === 'wykonane' ? 'wykonane' : 'odrzucone', null);
       }
-      if (b.dataset.akcja === 'postep-notatka') { s.notatka = { id, tekst: '' }; rysuj(el, hala, o); const p = el.querySelector('[data-postep-pole]'); if (p) p.focus(); return; }
+      if (b.dataset.akcja === 'postep-dzis' || b.dataset.akcja === 'postep-notatka') { s.notatka = { id, tekst: '', dzis: b.dataset.akcja === 'postep-dzis' }; rysuj(el, hala, o); const p = el.querySelector('[data-postep-pole]'); if (p) p.focus(); return; }
       if (b.dataset.akcja === 'postep-notatka-anuluj') { s.notatka = null; return rysuj(el, hala, o); }
       if (b.dataset.akcja === 'postep-notatka-zapisz' && s.notatka) {
         const t = s.notatka.tekst.trim();
         if (!t) { uwaga(s, 'Napisz notatkę albo dotknij „Anuluj”.'); return rysuj(el, hala, o); }
         await dopiszPostep(hala, id, { uwagi: t });
-        s.notatka = null; s.info = 'Notatka zapisana — kierownik już ją widzi';
+        s.info = s.notatka.dzis ? 'Postęp zapisany — kierownik już go widzi' : 'Notatka zapisana — kierownik już ją widzi'; s.notatka = null;
         return rysuj(el, hala, o);
       }
       if (b.dataset.akcja === 'postep-skan') {

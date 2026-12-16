@@ -16,9 +16,18 @@
     else d.close();
   }
 
+  /* Tytuł okna (pierwszy h2/h3) dostaje klasę okno-x-tytul — hala.css stawia X na środku jego wysokości (CSS anchor, 15.12:
+     na telefonie X stał 3 px niżej niż środek tytułu). Bez klasy albo bez obsługi kotwic X zostaje w starym miejscu. */
+  function oznaczTytul(d) {
+    const h = d.querySelector('h2, h3');
+    d.querySelectorAll('.okno-x-tytul').forEach(e => { if (e !== h) e.classList.remove('okno-x-tytul'); });
+    if (h) h.classList.add('okno-x-tytul');
+  }
+
   function dodajX(d) {
-    if (!d || d.querySelector(':scope > .okno-x')) return;
-    if (POMIN.some(k => d.classList.contains(k))) return;
+    if (!d || POMIN.some(k => d.classList.contains(k))) return;
+    oznaczTytul(d);
+    if (d.querySelector(':scope > .okno-x')) return;
     if (!d.querySelector('h2, h3')) return;
     const b = document.createElement('button');
     b.type = 'button';

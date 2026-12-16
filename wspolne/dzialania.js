@@ -201,12 +201,53 @@
 
   /* Zdarzenia obiektu → wiersze historii (czysta funkcja): {kiedy, kto, co, teksty[], zdjecia[], spoznienie}.
      Spóźnienie przy „Zrobione”: wykonane po terminie zlecenia (termin z utworzenia, planu albo aktywacji). */
-  function wierszeHistorii(zdarzenia, { pracownicy, H: Hh } = {}) {
+  /* Właściciel 2026-12-15 („nie widzę, której pozycji dotyczy wpis”): zdarzenia pozycji niosą tylko jej id (`pozycja`). Lista pozycji
+     zlecenia — z samych zdarzeń (utworzone / aktywowane / edytowane mają `pozycje`, nazwa z chwili zdarzenia), a gdy historia jej
+     nie ma — z obecnego stanu zlecenia (opcja `pozycje`). Numer = miejsce na liście, jak na karcie zadania. Id spoza obu list —
+     „pozycja nieznana (stary zapis)”: nie zgadujemy po kolejności ani czasie. */
+  const STANY_POZYCJI = {
+    'zlecenie.pozycja_wykonana': 'odhaczona', 'zlecenie.pozycja_pominieta': 'pominięta', 'zlecenie.pozycja_cofnieta': 'odhaczenie cofnięte',
+    'zlecenie.pozycja_odebrana': 'odebrana', 'zlecenie.pozycja_zwrocona': 'zwrócona do poprawy',
+    'checklista.pozycja_wykonana': 'odhaczona', 'checklista.pozycja_pominieta': 'pominięta', 'checklista.pozycja_cofnieta': 'odhaczenie cofnięte',
+  };
+  function opisPozycji(lista, id) {
+    const i = (lista || []).findIndex(p => p && p.id === id);
+    if (i < 0) return { id, nr: null, z: (lista || []).length, nazwa: '', wymagane: [], tekst: 'Pozycja nieznana (stary zapis)' };
+    const p = lista[i];
+    const wymagane = [p.wymagaj_zdjecia === true && 'zdjęcie', p.wymagaj_notatki === true && 'notatka',
+                      p.wymagaj_skanu === true && 'skan QR', p.wymagaj_rcp === true && 'RCP'].filter(Boolean);
+    const nazwa = String(p.nazwa || '').trim() || '(bez nazwy)';
+    return { id, nr: i + 1, z: lista.length, nazwa, wymagane, tekst: `Pozycja ${i + 1} z ${lista.length}: ${nazwa}` };
+  }
+  /* Stan pozycji odtworzony ze zdarzeń (do podsumowania przy „Zrobione”, odbiorze i zatwierdzeniu automatycznym). */
+  function podsumowaniePozycji(lista, st) {
+    const ids = (lista || []).filter(p => p && p.id).map(p => p.id);
+    if (!ids.length) return '';
+    const wyk = ids.filter(i => st.wyk.has(i)).length, pom = ids.filter(i => st.pom.has(i)).length;
+    const reszta = ids.length - wyk - pom;
+    return `Pozycje: odhaczone ${wyk} z ${ids.length}` + (pom ? `, pominięte ${pom}` : '') + (reszta ? `, niezrobione ${reszta}` : '');
+  }
+
+  function wierszeHistorii(zdarzenia, { pracownicy, H: Hh, pozycje: pozycjeStanu } = {}) {
     const nazwa = id => { if (!id) return ''; const p = (pracownicy || []).find(x => x.id === id); return p ? p.nazwa : (id === 'system' ? 'Serwer (automat)' : id); };
     let termin = null;
+    const stanu = Array.isArray(pozycjeStanu) ? pozycjeStanu.filter(p => p && p.id) : [];
+    let lista = null;                                         // lista pozycji z chwili zdarzenia (z historii)
+    const st = { wyk: new Set(), pom: new Set() };
+    // Pozycja z listy z historii, a gdy jej tam nie ma (stara historia bez „utworzone” albo pozycja dodana później) — z obecnego stanu.
+    const pozycjaZ = id => { const a = lista ? opisPozycji(lista, id) : null; return a && a.nr ? a : opisPozycji(stanu, id); };
     return (zdarzenia || []).map(z => {
       const d = z.dane || {};
       if (d.termin) termin = Date.parse(d.termin);
+      if (Array.isArray(d.pozycje) && d.pozycje.some(p => p && p.id)) lista = d.pozycje.filter(p => p && p.id);
+      const listaTeraz = lista || stanu;
+      // Pozycja, której dotyczy wpis (zdarzenia pozycji i krok wykonania przypisany do pozycji).
+      const pozycja = typeof d.pozycja === 'string' && d.pozycja ? Object.assign(pozycjaZ(d.pozycja), { stan: STANY_POZYCJI[z.typ] || null }) : null;
+      if (pozycja) {
+        if (/pozycja_wykonana$/.test(z.typ)) { st.wyk.add(d.pozycja); st.pom.delete(d.pozycja); }
+        else if (/pozycja_pominieta$/.test(z.typ)) { st.pom.add(d.pozycja); st.wyk.delete(d.pozycja); }
+        else if (/pozycja_(cofnieta|zwrocona)$/.test(z.typ)) { st.wyk.delete(d.pozycja); st.pom.delete(d.pozycja); }
+      }
       const teksty = [];
       for (const [pole, etykieta] of [['tytul', ''], ['opis', ''], ['uwagi', 'Notatka: '], ['powod', 'Powód: '], ['co', ''], ['miejsce', 'Miejsce: '], ['dzialania', 'Działania: ']]) {
         if (typeof d[pole] === 'string' && d[pole].trim() && !(pole === 'tytul' && z.typ !== 'zgloszenie.utworzone')) teksty.push(etykieta + d[pole].trim());
@@ -217,11 +258,21 @@
       // D76: komu kierownik działu przekazał albo rozdzielił zlecenie.
       if (z.typ === 'zlecenie.przekazane' && d.wykonawca) teksty.unshift(`Dla: ${nazwa(d.wykonawca)}`);
       if (z.typ === 'zlecenie.rozdzielone' && Array.isArray(d.wykonawcy)) teksty.unshift(`Dla: ${d.wykonawcy.map(nazwa).join(', ')}`);
+      if (pozycja && pozycja.wymagane.length && /pozycja_(wykonana|pominieta)$/.test(z.typ)) teksty.unshift(`Wymagane: ${pozycja.wymagane.join(', ')}`);
+      // Oddanie, odbiór i zatwierdzenie zadania cyklicznego: ile pozycji zrobiono — i których nie (1.33.0: „Zamknij z tym, co jest”).
+      if (/^zlecenie\.(wykonane|zamkniete|zatwierdzone_automatycznie)$/.test(z.typ)) {
+        const p = podsumowaniePozycji(listaTeraz, st);
+        if (p) teksty.unshift(p);
+        if (Array.isArray(d.niewykonane) && d.niewykonane.length)
+          teksty.push('Niewykonane: ' + d.niewykonane.map(i => { const o = pozycjaZ(i); return o.nr ? `${o.nr}. ${o.nazwa}` : o.tekst; }).join('; '));
+        if (z.typ === 'zlecenie.zatwierdzone_automatycznie' && d.przyczyna === 'wdrozenie') teksty.push('Przyczyna: starsze zadanie zatwierdzone przy wdrożeniu odbioru zmianowego');
+      }
+      if (z.typ === 'zlecenie.zwrocone') { st.wyk.clear(); st.pom.clear(); }
       let spoznienie = null;
       const czas = Date.parse(z.czas);
       if (z.typ === 'zlecenie.wykonane' && termin && !isNaN(czas) && czas > termin && Hh && Hh.formatCzasu) spoznienie = `spóźnione o ${Hh.formatCzasu(czas - termin)}`;
       return { kiedy: z.czas, kto: nazwa(z.autor), co: OPISY_ZDARZEN[z.typ] || z.typ.split('.').pop().replace(/_/g, ' '),
-               teksty, zdjecia: [].concat(d.zdjecia || []), spoznienie, uwaga: z.uwaga || null };
+               teksty, zdjecia: [].concat(d.zdjecia || []), spoznienie, uwaga: z.uwaga || null, pozycja };
     });
   }
 
@@ -237,12 +288,14 @@
       <div class="hala-okno-przyciski"><button type="button" data-zamknij>Zamknij</button></div></form>`);
     const lista = d.querySelector('[data-lista]');
     try {
-      const wiersze = wierszeHistorii(await hala.historia(typ, id), { pracownicy: hala.pracownicy, H: H() });
+      const wiersze = wierszeHistorii(await hala.historia(typ, id), { pracownicy: hala.pracownicy, H: H(), pozycje: (obiekt.dane || {}).pozycje });
       lista.innerHTML = wiersze.map(w => `<div class="hala-historia-wiersz">
           <div class="hala-historia-gora"><b>${esc(w.co)}</b><span>${esc(czasPoLudzku(w.kiedy))}</span></div>
+          ${w.pozycja ? `<p class="hala-historia-tekst hala-historia-pozycja">${ikona('lista', 16)}${w.pozycja.nr ? `<b>Pozycja ${w.pozycja.nr} z ${w.pozycja.z}:</b> ${esc(w.pozycja.nazwa)}` : `<b>${esc(w.pozycja.tekst)}</b>`}</p>` : ''}
           <div class="hala-okno-opis">${esc(w.kto)}${w.spoznienie ? ` · <span class="hala-historia-spoznione">${esc(w.spoznienie)}</span>` : ''}</div>
           ${w.teksty.map(t => `<p class="hala-historia-tekst">${esc(t)}</p>`).join('')}
-          ${w.zdjecia.length ? `<div class="hala-zlecenie-zdjecia">${w.zdjecia.map(z => `<a data-plik="${esc(z)}" target="_blank" rel="noopener"><img class="hala-zlecenie-foto" data-plik="${esc(z)}" alt="Zdjęcie" loading="lazy"></a>`).join('')}</div>` : ''}
+          ${w.zdjecia.length ? `<div class="hala-zlecenie-zdjecia">${w.zdjecia.map((z, i) => { const podpis = `Zdjęcie ${i + 1}${w.pozycja ? ` — ${w.pozycja.nr ? `pozycja ${w.pozycja.nr}: ${w.pozycja.nazwa}` : w.pozycja.tekst}` : ''}`;
+            return `<a data-plik="${esc(z)}" target="_blank" rel="noopener" title="${esc(podpis)}"><img class="hala-zlecenie-foto" data-plik="${esc(z)}" alt="${esc(podpis)}" loading="lazy"></a>`; }).join('')}</div>` : ''}
         </div>`).join('') || '<p class="hala-okno-opis">Brak zdarzeń.</p>';
       for (const el of lista.querySelectorAll('[data-plik]')) hala.adresPliku(el.dataset.plik).then(u => { if (el.tagName === 'IMG') el.src = u; else el.href = u; }).catch(() => {});
     } catch (e) {

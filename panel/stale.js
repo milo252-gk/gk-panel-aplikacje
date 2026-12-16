@@ -281,6 +281,8 @@
     $('stale-pozycje-pole').hidden = !lista;
     $('stale-wymagania').hidden = $('stale-maszyny').hidden = lista;
     $('stale-instancja').hidden = !instancja;
+    // 1.47.0: opcje „codziennie” tylko przy zwykłym trwającym zadaniu (nie przy zadaniu cyklicznym ani zmianowym).
+    $('inst-codziennie').hidden = !instancja || !!(instancja.d.wazne_do || (Array.isArray(instancja.d.pozycje) && instancja.d.pozycje.length));
     $('stale-inst-zdjecia').hidden = !instancja;
     for (const id of ['stale-dla', 'stale-kiedy', 'stale-zaawansowane']) $(id).hidden = !!instancja;
     $('stale-jako-checklista').hidden = !!instancja || !edytowanyKod;
@@ -312,6 +314,7 @@
     if ($('stale-kalendarz').parentNode !== miejsce) miejsce.appendChild($('stale-kalendarz'));
     $('stale-osoby').hidden = (f.querySelector('input[name="kto"]:checked') || {}).value !== 'osoby';
     P.pokazSkan(f);
+    $('stale-termin-opis').hidden = r === 'reczny';          // zapisane zlecasz sam — nie „każdego dnia”
     $('stale-godzina').hidden = t !== 'godzina';
     $('stale-minuty').hidden = t !== 'minuty';
     $('stale-okno-godzina').hidden = f.okno_rodzaj.value !== 'godzina';
@@ -607,6 +610,13 @@
                     maszyny: wybrane('maszyny_stalego') };
     const r = W.zlecenieEdytowane(pola0, d);
     if (r.bledy.length) { blad.textContent = r.bledy.join(' '); blad.hidden = false; return; }
+    // 1.47.0: tylko zmienione opcje (starszy hub i zadanie bez nich — pola nie idą); bez terminu „przypominaj” odmówi hub i okno.
+    if (!$('inst-codziennie').hidden) {
+      if (f.inst_przypominaj.checked !== (d.przypominaj_codziennie === true)) r.dane.przypominaj_codziennie = f.inst_przypominaj.checked;
+      if (f.inst_postep.checked !== (d.codzienny_postep === true)) r.dane.codzienny_postep = f.inst_postep.checked;
+      const terminPo = r.dane.termin !== undefined ? r.dane.termin : d.termin;
+      if (f.inst_przypominaj.checked && !terminPo) { blad.textContent = '„Przypominaj codziennie do terminu” wymaga terminu — wpisz termin.'; blad.hidden = false; return; }
+    }
     // D91: zdjęcia — najpierw pliki do kolejki (hala.dodajPlik), potem pełna lista w tym samym zdarzeniu edycji.
     const noweIds = P.zdjeciaPola ? await P.zdjeciaPola(f.inst_zdjecie) : [];
     const zd = W.zdjeciaEdycji(d.zdjecia, zdjeciaZostaja, noweIds, maksZdjec);
@@ -791,6 +801,8 @@
           { id: z.id, kod: d.stale || null, d, terminPole: d.termin ? W.poleCzasu(Date.parse(d.termin)) : '', odPole: d.od ? W.poleCzasu(Date.parse(d.od)) : '' });
     f.inst_termin.value = instancja.terminPole;
     f.inst_od.value = instancja.odPole;
+    f.inst_przypominaj.checked = d.przypominaj_codziennie === true;
+    f.inst_postep.checked = d.codzienny_postep === true;
     zdjeciaZostaja = [].concat(d.zdjecia || []).filter(x => typeof x === 'string');
     rysujZdjeciaZlecenia();
     pokazNowe();

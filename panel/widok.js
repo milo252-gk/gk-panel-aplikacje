@@ -511,6 +511,8 @@
         // 1.33.0 („Zamknij z tym, co jest”): ile pozycji osoba zostawiła niewykonanych przy końcu zmiany (0 = zwykłe oddanie).
         niewykonane: Array.isArray(d.niewykonane) ? d.niewykonane.length : 0,
         pilne: d.priorytet === 'pilne',
+        // 1.47.0: „Przypominaj codziennie” / „Codzienna notatka z postępu” — plakietki jak w aplikacjach działów (Hala.plakietkiCodzienne).
+        codziennie: H().codzienneZadanie ? H().codzienneZadanie(z, teraz === undefined ? Date.now() : teraz) : null,
         kto: nazwaPracownika(pracownicy, kto),
         wykonawca: nazwaPracownika(pracownicy, d.wykonawca), wykonawcaId: d.wykonawca || null,
         zlecil: nazwaPracownika(pracownicy, d.zlecil),
@@ -1546,7 +1548,7 @@
      (nowy klucz hala.panel.ekran — tylko ta karta przeglądarki, znika po jej zamknięciu), osobno dla osoby: inna osoba zaczyna od Pulpitu.
      Odczyt odrzuca wszystko, czego Panel nie zna (stary/obcy zapis nie może otworzyć dziwnego stanu). Od 2026-12-10 także zakładka
      Statystyk (Wyniki / Raporty / Pliki); dawne ekrany 'wskazniki' i 'raporty' otwierają Statystyki na swojej zakładce. */
-  const EKRAN_WIDOKI = ['na-zywo', 'zlecenia', 'wskazniki', 'wyniki', 'raporty', 'rcp', 'administracja', 'wiecej'];
+  const EKRAN_WIDOKI = ['na-zywo', 'zlecenia', 'wskazniki', 'wyniki', 'raporty', 'rcp', 'kamery', 'administracja', 'wiecej'];
   const ZAKLADKI_STATYSTYK = ['wyniki', 'raporty', 'pliki'];
   const ekranDoPamieci = (ja, o) => JSON.stringify({ ja, widok: o.widok, tryb: o.tryb, filtr: o.filtr, czesc: o.czesc || '', naLiscie: !!o.naLiscie,
                                                      zakladka: o.zakladka || '' });
@@ -1681,7 +1683,7 @@
       const kotwica = rodzaj === 'co_dni' || (rodzaj === 'dni_tygodnia' && (parseInt(f.co_tygodni, 10) || 1) > 1);
       if (dataOk(f.od) && (kotwica || !f.dzis || f.od > f.dzis)) harmonogram.od = f.od;
       if (dataOk(f.do)) harmonogram.do = f.do;
-      if (harmonogram.od && harmonogram.do && harmonogram.do < harmonogram.od) bledy.push('„Do dnia” jest przed „od dnia” — popraw daty.');
+      if (harmonogram.od && harmonogram.do && harmonogram.do < harmonogram.od) bledy.push('„Powtarzaj do dnia” jest przed „Powtarzaj od dnia” — popraw daty.');
       if (f.bez_swiat) harmonogram.bez_swiat = true;
       const pomin = [...new Set([].concat(f.pomin || []).filter(dataOk))].filter(d => !f.dzis || d >= f.dzis).sort();
       if (pomin.length) harmonogram.pomin = pomin.slice(0, 366);
@@ -2074,7 +2076,10 @@
   function pracownikZFormularza(f, istniejacy, wszyscy) {
     const bledy = [];
     const nazwa = String(f.nazwa || '').trim().replace(/\s+/g, ' ');
-    if (nazwa.split(' ').length < 2) bledy.push('Podaj imię i nazwisko — to jest login pracownika.');
+    // 15.12: reguła „dwa wyrazy” tylko dla nowej osoby albo zmienionej nazwy — istniejące konto o jednowyrazowej nazwie (wbudowane
+    // konto admina) musi dać się zapisać bez zmiany nazwy, np. żeby je wyłączyć. (Pliki web idą na Pages — t_dostep pilnuje słów z danych testowych.)
+    const bezZmianyNazwy = !!istniejacy && nazwa === String(istniejacy.nazwa || '').trim().replace(/\s+/g, ' ');
+    if (nazwa.split(' ').length < 2 && !bezZmianyNazwy) bledy.push('Podaj imię i nazwisko — to jest login pracownika.');
     const inni = (wszyscy || []).filter(p => !istniejacy || p.id !== istniejacy.id);
     const loginy = p => [p.nazwa].concat(p.loginy || []).map(loginZNazwy);
     if (nazwa && inni.some(p => p.aktywny !== false && loginy(p).includes(loginZNazwy(nazwa))))
@@ -2102,7 +2107,7 @@
     }
     // Hub nie zna długości hasła sprzed D43 (import z programu) — rola biura dochodzi tylko z hasłem startowym.
     if (biuroTransportu(role) && istniejacy && !startowe && !istniejacy.dlugie_haslo)
-      bledy.push('Rola Biura (Panel Zarządczy SP, GK Flota) wymaga hasła min. 8 znaków — kliknij „Resetuj hasło”.');
+      bledy.push('Rola Spedytora (Panel Zarządczy SP) albo Biura (GK Flota) wymaga hasła min. 8 znaków — kliknij „Resetuj hasło”.');
     const telefon = String(f.telefon || '').trim();
     if (!/^[0-9+()\- ]{0,30}$/.test(telefon)) bledy.push('Telefon: cyfry, spacje, + i myślnik, np. 600 100 200.');
     const dane = { id, nazwa, role, linie: [].concat(f.linie || []).filter(Boolean), aktywny: f.aktywny !== false, telefon };
@@ -2354,7 +2359,11 @@
   // przychodzą z dziennika logowań programów.
   const NAZWY_ROL_LOGOWAN = { admin: 'Menedżer', kierownik: 'Kierownik zakładu', biuro: 'Biuro', lider: 'Lider Produkcji GK', mistrz: 'Mistrz Produkcji GK', brygadzista_sp: 'Lider Produkcji SP', mechanik: 'Pracownik Utrzymania Ruchu',
                               kontroler: 'Pracownik Kontroli Jakości', kierowca: 'Kierowca', 'kierownik-ur': 'Lider Utrzymania Ruchu', 'kierownik-kj': 'Kierownik Kontroli Jakości',
-                              kierownik_ur: 'Lider Utrzymania Ruchu', kierownik_kj: 'Kierownik Kontroli Jakości', kierownik_mag: 'Lider Magazynu', pracownik_mag: 'Pracownik Magazynu', prezes: 'Prezes', ekran: 'Ekran' };   // H29: „Ekran”, nie kod roli
+                              kierownik_ur: 'Lider Utrzymania Ruchu', kierownik_kj: 'Kierownik Kontroli Jakości', kierownik_mag: 'Lider Magazynu', pracownik_mag: 'Pracownik Magazynu', prezes: 'Prezes', ekran: 'Ekran',   // H29: „Ekran”, nie kod roli
+                              // 15.12.2026: role Panelu SP z huba (lista „hasło startowe” pokazywała kody); „biuro” wyżej to kod z dziennika
+                              // programów (Trasy i Flota naraz), więc zostaje „Biuro”.
+                              trasy_kierowca: 'Kierowca', trasy_biuro: 'Spedytor', trasy_admin: 'Szef Sprzedaży', trasy_podglad: 'Podgląd',
+                              trasy_handlowiec: 'Handlowiec', trasy_przedstawiciel: 'Przedstawiciel', handlowiec: 'Handlowiec', przedstawiciel: 'Przedstawiciel' };
   /* P19 (audyt 10.12): czy w dzienniku jest wpis z danym wynikiem (np. „zly_pin” — opcję filtra pokazujemy tylko wtedy). */
   const maWynikLogowania = (odp, wynik) => !!(odp && Array.isArray(odp.wpisy) && odp.wpisy.some(x => x && x.wynik === wynik));
   function logowania(odp) {

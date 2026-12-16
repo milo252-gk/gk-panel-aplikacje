@@ -1996,6 +1996,31 @@
        Tylko z siecią: bez niej rzuca błąd jak każde zapytanie (aplikacja mówi „potrzebne połączenie z hubem”). */
     /* opcje.tylkoDane (2026-12-10, decyzja 4): bez zapisu pliku — oddaje { nazwa, tekst }, z którego Panel robi Excel, PDF albo Word
        (GKPliki); ten sam adres, ten sam token w nagłówku i te same błędy co zwykłe pobranie CSV. */
+    /* Kamery (2026-12-14, gk-kamery.js): obraz z kamery — klatka (małe MP4) albo strumień na żywo — jako surowa odpowiedź fetch, z tokenem
+       w nagłówku (nigdy w adresie). Tylko /api/v1/<aplikacja>/kamery/<id>/(klatka|na-zywo). Błąd huba rzuca Error z .kod jak api();
+       opcje.signal przerywa strumień (zamknięte okno podglądu). Bez limitu czasu: strumień trwa, dopóki ktoś ogląda. */
+    h.kamera = async (sciezka, opcje) => {
+      const wlasna = `/api/v1/${o.aplikacja}/kamery/`;
+      // Wyjątek: klatka z Ustawień → Kamery (podgląd kanału przed włączeniem; hub wpuszcza tylko administratora).
+      const zUstawien = typeof sciezka === 'string' && /^\/api\/v1\/admin\/kamery\/[0-9a-f]{8,32}\/klatka$/.test(sciezka);
+      if (!zUstawien && (typeof sciezka !== 'string' || !sciezka.startsWith(wlasna) || !/^\/api\/v1\/[a-z]+\/kamery\/[0-9a-f]{8,32}\/(klatka|na-zywo)(\?jakosc=hd)?$/.test(sciezka)))
+        throw new Error('hala.kamera: tylko obraz kamery własnej aplikacji');
+      const nag = { 'X-Hala-Urzadzenie': urzadzenie() };
+      const tokenZapytania = token;
+      if (tokenZapytania) nag.Authorization = 'Bearer ' + tokenZapytania;
+      let r;
+      try { r = await fetch(hub + sciezka, { method: 'GET', headers: nag, cache: 'no-store', signal: opcje && opcje.signal }); }
+      catch (e) { if (!(e && e.name === 'AbortError')) bladSieci(); throw e; }
+      if (!r.ok) {
+        let dane = null;
+        try { dane = await r.json(); } catch (e) { dane = null; }
+        if (toNieHub(r.status, dane)) bladSieci();
+        if (r.status === 401 && tokenZapytania && token === tokenZapytania) await utracSesje();
+        const e = new Error(tekstHuba((dane && dane.blad) || `HTTP ${r.status}`)); e.kod = r.status; e.odHuba = !!(dane && typeof dane === 'object');
+        throw e;
+      }
+      return r;
+    };
     h.pobierz = async (sciezka, nazwaPliku, opcje) => {
       if (typeof sciezka !== 'string' || !sciezka.startsWith('/api/v1/eksport/') || /\/\.\.?(\/|$|\?)|\/\//.test(sciezka))
         throw new Error('hala.pobierz: tylko zestawienia /api/v1/eksport/…');
@@ -3192,6 +3217,35 @@
     return window.__halaPilnujBledow;
   }
 
+  /* 1.47.0 (właściciel 2026-12-15): zwykłe zadanie z odległym terminem — „Przypominaj codziennie do terminu” (przypomina serwer:
+     hala.py → przypomnij_codziennie) i „Codzienna notatka z postępu”. Stan do karty: null, gdy zadanie nie ma żadnej z opcji (stare
+     zadania i starszy hub — jak dotąd). postepDzis — czy dziś (dzień zakładu) jest wpis postępu z notatką albo zdjęciem; skan maszyny
+     i krok pozycji się nie liczą. Bliźniak: hala_zlecenia.postep_dnia, STATUSY_CODZIENNE. */
+  function codzienneZadanie(z, teraz) {
+    const d = (z && z.dane) || {};
+    if (d.przypominaj_codziennie !== true && d.codzienny_postep !== true) return null;
+    const dzien = dzienZakladu(teraz);
+    const dzis = d.codzienny_postep !== true ? [] : [].concat(d.postep || []).filter(w => w && typeof w === 'object' && !w.pozycja
+      && (String(w.uwagi || '').trim() || (Array.isArray(w.zdjecia) && w.zdjecia.length > 0))
+      && !isNaN(Date.parse(w.czas)) && dzienZakladu(Date.parse(w.czas)) === dzien);
+    const ost = dzis[dzis.length - 1];
+    return { przypomina: d.przypominaj_codziennie === true, postep: d.codzienny_postep === true,
+             otwarte: z.status === 'nowe' || z.status === 'przyjete', postepDzis: dzis.length > 0, ileDzis: dzis.length,
+             ostatniDzis: ost ? { autor: ost.autor || null, czas: ost.czas } : null };
+  }
+  /* Plakietki karty (Panel i aplikacje działów — te same słowa i kolory). Brak postępu dziś to „uwaga” (żółta), nigdy „alarm”:
+     tylko informacja dla zlecającego, zadanie nie jest przez to spóźnione ani niezaliczone. Po oddaniu (Do odbioru) — bez plakietek. */
+  function plakietkiCodzienne(c) {
+    if (!c || !c.otwarte) return [];
+    const p = [];
+    if (c.przypomina) p.push({ klasa: 'neutral', ikona: 'dzwonek', tekst: 'Przypomina codziennie',
+                               title: 'Serwer przypomina wykonawcy w dni robocze o starcie zmiany, aż do terminu' });
+    if (c.postep) p.push(c.postepDzis
+      ? { klasa: 'ok', ikona: 'notatka', tekst: 'Postęp dziś: jest', title: 'Dziś jest już wpis postępu — widać go w historii zadania' }
+      : { klasa: 'uwaga', ikona: 'notatka', tekst: 'Postęp dziś: brak', title: 'Tylko informacja — zadanie nie jest przez to spóźnione' });
+    return p;
+  }
+
   const Hala = {
     WERSJA: WERSJA_KLIENTA, utworz, uuid, zastosuj, brakWymagan, zmianaDla, zmianyDzialu, zmianaDzialu, dzialZmianOsoby, planBezGodzin, DZIALY_Z_WLASNYMI_ZMIANAMI, przesuniecieZakladu, lokalny, zLokalnego,
     szablonDla, pozycjeZSzablonu, kolorChecklisty, checklistaZmiany, wykonawcyListy, pozycjeWystapienia, maszynyPozycji, skanyPozycji, postepPozycji, odbiorPozycji, mozeOdbieracPozycje, STATUSY_ODBIORU_POZYCJI, koniecOdbioru, koniecZwrotu, karencjaOdbioru, minutyPytaniaZamkniecia, pozycjeBezWykonania, oknoZamknieciaZmiany, przestojMs, czasNaprawyMs, czasReakcjiMs, formatCzasu, formatLicznika,
@@ -3200,6 +3254,7 @@
     kpiAwarii, OPIS_MTBF, przestojWOknieMs, alertAktywny, loginZNazwy, moznaAnulowacZlecenie, moznaAnulowacAwarie, skrotyDoPanelu, wierszeMoichZgloszen, mozeCofnac, skrotOsoby, otwartaAwariaMaszyny, podpowiedzODuplikacie, mozeDopisacDoAwarii, dzialyOsoby, nazwaRoliMenu, NAJWYZSZA_ROLA, mozeOdebracZlecenie, jestPrezesem, zlecilPrezes, mozeUrlopOsoby, naUrlopie, wskaznikiOkresu, terminowoscZlecenia, ktoPracowal, dzienZakladu, mozeUrlopyZespolu, urlopyLista, osobyDoUrlopow, urlopZFormularza,
     dzialyKierownika, czesciRozdzialu, postepRozdzialu, mozeRozdzielic, doKierownika, widziRozdzial, szczegolyRozdzialu,
     mozePrzekazac, liczWeryfikator, poprosOTrwalaPamiec, limitZapytania, pilnujBledow, opisBledu, NIE_ZAPISANO,
+    codzienneZadanie, plakietkiCodzienne,
   };
   global.Hala = Hala;
   if (typeof module !== 'undefined' && module.exports) module.exports = Hala;
