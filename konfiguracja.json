@@ -1,6 +1,6 @@
 {
   "hub": "https://speed-bell-tremendous-pal.trycloudflare.com",
-  "zmieniono": "2026-12-16T12:24:40.688Z",
+  "zmieniono": "2026-12-16T12:25:36.244Z",
   "wersje": {
     "wspolne": "wspolne-22c0a6abaeff",
     "panel": "panel-74de57242d82",
@@ -9,6 +9,7 @@
     "kj": "kj-e6bb877a73b1"
   },
   "programy": {
-    "szkolenia": "https://petite-communities-laptops-algorithms.trycloudflare.com"
+    "szkolenia": "https://petite-communities-laptops-algorithms.trycloudflare.com",
+    "wycena": "https://wins-overview-mainly-screensaver.trycloudflare.com"
   }
 }
