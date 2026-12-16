@@ -1537,7 +1537,8 @@ function oknoOdnowienia(id, pojazd, rodzaj, wpis) {
    Jedno menu „Pobierz ▾” (Excel, PDF, CSV) — ten sam wzór co w Panelu Zarządczym GK i Panelu SP (wspólny moduł gk-pliki.js,
    kopia 1:1 z huba). Excel i PDF robi przeglądarka z TEGO SAMEGO pliku CSV z serwera (token pobrania, te same uprawnienia:
    tylko biuro), więc w każdym formacie są te same wiersze. CSV pobiera się jak dotąd (pobierzZestawienie w ustawienia.js). */
-const NAZWY_ZESTAWIEN_FLOTY = { flota: 'Flota', koszty: 'Koszty', tankowania: 'Tankowania', przeglady: 'Przeglądy' };
+const NAZWY_ZESTAWIEN_FLOTY = { flota: 'Flota', koszty: 'Koszty', tankowania: 'Tankowania', przeglady: 'Przeglądy',
+  punkty_przegladow: 'Punkty przeglądów', zdjecia_przegladow: 'Zdjęcia przeglądów' };   // 15.12: wiersz na punkt i na zdjęcie
 
 function menuPobierzFloty(grupy, okres, opcje) {
   if (typeof GKPliki === 'undefined' || !jestBiuro()) return '';
@@ -1572,7 +1573,7 @@ async function pobierzPlikFloty(w) {
   const nazwa = NAZWY_ZESTAWIEN_FLOTY[w.co] || w.co;
   const tabela = GKPliki.tabelaZCsv(tekst, { nazwa, typy: w.co === 'flota' ? { 'Rok': 'liczba' } : {} });
   tabela.pusto = 'Brak pozycji w tym okresie.';
-  const opisOkresu = w.co === 'flota' || !od ? '' : ` — ${w.co === 'przeglady' ? od : GKPliki.dataPl(od)}–${w.co === 'przeglady' ? doDnia : GKPliki.dataPl(doDnia)}`;
+  const opisOkresu = w.co === 'flota' || !od ? '' : ` — ${/przeglad/.test(w.co) ? od : GKPliki.dataPl(od)}–${/przeglad/.test(w.co) ? doDnia : GKPliki.dataPl(doDnia)}`;
   const dok = { tytul: nazwa + opisOkresu, podtytul: GKPliki.podpis('GK Flota'), poziomo: tabela.kolumny.length > 6, bloki: [tabela] };
   try {
     const z = await GKPliki.zapisz(w.format, dok, `${w.co}-${od || dzisiaj()}${doDnia && doDnia !== od ? '-' + doDnia : ''}`);

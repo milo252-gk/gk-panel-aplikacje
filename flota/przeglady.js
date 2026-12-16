@@ -95,7 +95,7 @@ EKRANY.przeglady = {
         <label>Miesiąc<select id="pr-okres">${opcjeMiesiecy(f.okres)}</select></label>
         ${polaSortowania(f.sortuj)}
         <button id="pr-zaloz"${stanMiesiaca && !stanMiesiaca.razem && f.okres ? ' class="glowny"' : ''}>Załóż przeglądy na ten miesiąc</button>
-        ${typeof menuPobierzFloty === 'function' ? menuPobierzFloty(['przeglady'], { od: f.okres || okresDzis(), do: f.okres || okresDzis(), miesiace: true }, { klasa: 'do-prawej' }) : ''}
+        ${typeof menuPobierzFloty === 'function' ? menuPobierzFloty(['przeglady', 'punkty_przegladow', 'zdjecia_przegladow'], { od: f.okres || okresDzis(), do: f.okres || okresDzis(), miesiace: true }, { klasa: 'do-prawej' }) : ''}
       </div>` : ''}
       ${zInnych ? `<div class="wstega uwaga">Z innych miesięcy na zatwierdzenie czeka jeszcze
         ${zInnych} ${odmiana(zInnych, 'przegląd', 'przeglądy', 'przeglądów')}.
@@ -360,6 +360,8 @@ function checklistaOdczyt(punkty) {
     <li class="${p.ocena === 'ok' ? 'ok' : (p.ocena === 'usterka' ? 'nie' : '')}">
       <b>${escHtml(p.etykieta)}</b> — ${escHtml(p.ocena || 'nie sprawdzono')}
       ${p.uwaga ? `<br><span class="slaby">${escHtml(p.uwaga)}</span>` : ''}
+      ${(p.zdjecia || []).length ? `<br><span class="slaby">${ikonka('aparat', 14)} zdjęcia punktu: ${
+        p.zdjecia.length} (w „Zdjęcia” jako „Punkt: ${escHtml(String(p.etykieta || p.kod).split(' — ')[0])}”)</span>` : ''}
     </li>`).join('')}</ul>`;
 }
 
@@ -460,9 +462,16 @@ function oknoOdrzucenia(g) {
 
 /* Przegląd wewnętrzny biura: ta sama karta przeglądu, tylko wypełniana przez
    człowieka z biura, który obchodzi auto z listą punktów.                    */
+/* 15.12 (decyzja właściciela): przy punkcie z zastrzeżeniem („do obserwacji” albo „usterka”) można dodać zdjęcie
+   tego punktu. Jedzie nowym polem paczki `zdjecia_punktow` = [{punkt, obraz}] — stare pola bez zmian; serwer zapisuje
+   je z kolumną zdjecia.punkt i pokazuje w karcie jako „Punkt: …”. Najwyżej 4 na punkt (MAKS_ZDJEC_PUNKTU we flotex.py). */
+const MAKS_ZDJEC_PUNKTU = 4;
+const ZASTRZEZENIE = ['uwaga', 'usterka'];
+
 function oknoChecklisty(g) {
   const punkty = (g.punkty && g.punkty.length) ? g.punkty : punktyPrzegladu();
   const OCENY = [['ok', 'w porządku'], ['uwaga', 'do obserwacji'], ['usterka', 'usterka']];
+  const zdjeciaPunktow = {};          // kod punktu → zmniejszone zdjęcia (dataURL), jak w formularzu usterki
   okno({
     tytul: 'Przegląd wewnętrzny · ' + (g.rejestracja || ''),
     szerokie: true,
@@ -477,6 +486,15 @@ function oknoChecklisty(g) {
               (p.ocena || 'ok') === kod ? ' wybrany' : ''}"
               data-punkt="${i}" data-kod="${escHtml(p.kod)}" data-ocena="${kod}">${
               escHtml(opis)}</button>`).join('')}</span>
+        </div>
+        <div class="ch-zdjecia" data-kod="${escHtml(p.kod)}"${ZASTRZEZENIE.includes(p.ocena) ? '' : ' hidden'}>
+          <div class="miniatury"></div>
+          <div class="chipy">
+            <label class="chip">${ikonka('aparat')}Dodaj zdjęcie do tego punktu
+              <input type="file" class="ukryty" accept="image/*" capture="environment"></label>
+            <label class="chip">${ikonka('galeria')}Z galerii
+              <input type="file" class="ukryty" accept="image/*" multiple></label>
+          </div>
         </div>`).join('')}
       <label class="pole">Uwagi do całego przeglądu
         <textarea id="ch-uwagi" rows="2" maxlength="2000">${escHtml(g.uwagi || '')}</textarea></label>
@@ -487,7 +505,18 @@ function oknoChecklisty(g) {
           tresc.querySelectorAll(`.ch-ocena[data-punkt="${b.dataset.punkt}"]`)
             .forEach(x => x.classList.remove('wybrany'));
           b.classList.add('wybrany');
+          const zd = tresc.querySelector(`.ch-zdjecia[data-kod="${CSS.escape(b.dataset.kod)}"]`);
+          if (zd) zd.hidden = !ZASTRZEZENIE.includes(b.dataset.ocena);
         };
+      });
+      tresc.querySelectorAll('.ch-zdjecia').forEach(zd => {
+        const kod = zd.dataset.kod;
+        const zbior = zdjeciaPunktow[kod] = [];
+        const nazwa = (punkty.find(p => p.kod === kod) || {}).etykieta || kod;
+        const opcje = { maks: MAKS_ZDJEC_PUNKTU, nazwa: String(nazwa).split(' — ')[0] };
+        zd.querySelectorAll('input[type=file]').forEach(we => {
+          we.onchange = () => Zdjecia.dodaj(we.files, zbior, zd.querySelector('.miniatury'), we, opcje);
+        });
       });
       // Okno zamknięte krzyżykiem, tłem albo Escape nie woła „Anuluj” — słuchacz resize poprzedniego
       // płótna zdejmujemy tutaj, zanim powstanie nowe (audyt 2026-11-30, F6).
@@ -518,6 +547,14 @@ function oknoChecklisty(g) {
           uwagi: tresc.querySelector('#ch-uwagi').value.trim(),
         };
         if (podpis && !podpis.pusty()) paczka.zdjecia = { podpis: podpis.obraz() };
+        // Zdjęcia tylko przy punktach, które nadal mają zastrzeżenie (po zmianie na „w porządku” nie jadą).
+        const zdjPunktow = [];
+        Object.entries(zdjeciaPunktow).forEach(([kod, zbior]) => {
+          if (wybrane[kod] && ZASTRZEZENIE.includes(wybrane[kod].ocena)) {
+            zbior.forEach(z => zdjPunktow.push({ punkt: kod, obraz: typeof z === 'string' ? z : (z && z.obraz) }));
+          }
+        });
+        if (zdjPunktow.length) paczka.zdjecia_punktow = zdjPunktow;
         if (!await sprobuj(() => API.post('/api/przeglady/zaloz', paczka),
                            'Przegląd wewnętrzny zapisany')) return;
         podpis?.rozlacz();

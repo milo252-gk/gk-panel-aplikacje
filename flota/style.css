@@ -17,7 +17,7 @@
 
 :root{
   color-scheme:light;
-  --wersja-arkusza:'flotex-c8bcf8eb64de';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
+  --wersja-arkusza:'flotex-b20e2eb36f8f';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
 
   /* ---- A) BARWY MARKI -------------------------------------------------
      Wzięte wprost z firmowych znaków — próbkowane z plików logo, nie dobrane
@@ -549,6 +549,36 @@ main{padding:16px; max-width:1180px; margin:0 auto;
 /* Podpis w dwóch liniach obok podpisu w jednej: liczba dociśnięta do dołu, żeby liczby w rzędzie stały na jednej wysokości (jak było w Trasach). */
 .gk-kafelek-cel { flex: 1 1 auto; }
 .gk-kafelek > b, .gk-kafelek-cel > b { margin-top: auto; }
+/* Wiersze kafelka wspólne dla rzędu siatki (pomiar 15.12: dopisek w dwóch liniach dociskał liczbę w dół — liczby sąsiadów stały 15–16 px
+   nierówno). Kafelek zajmuje 3 wiersze siatki (podpis / liczba / dopisek) i dzieli je z sąsiadami (subgrid): podpisy, liczby i dopiski
+   w rzędzie zaczynają się na jednej wysokości, także przy dwóch liniach podpisu albo dopisku i bez dopisku (pusty trzeci wiersz).
+   Przycisk .gk-kafelek-cel jest też subgridem (2 wiersze, 3 gdy dopisek leży w nim), więc klik i fokus zostają na nim.
+   Odstęp 4 px to górny margines liczby i dopisku (nie odstęp siatki) — kafelek bez dopisku nie dostaje pustych 4 px pod liczbą
+   (T-10 Tras: kafelek z trzema wierszami podpisu najwyżej 110 px). Pusty wiersz dopisku dostaje od przeglądarki pełne dolne
+   dopełnienie bez potrącenia odstępu siatki (+4 px), dlatego dolne dopełnienie kafelka jest o 4 px mniejsze, a dopisek ma 4 px
+   marginesu pod sobą — z dopiskiem i bez niego dół wygląda jak dotąd. Subgrid pomija min-height kafelka, więc najmniejszą wysokość
+   (80 px, na telefonie 72 px, minus dopełnienie) trzyma pusty ::before na wszystkich trzech wierszach.
+   Bez subgrid zostaje kolumna flex wyżej. Ekrany z własną siatką wierszy (Wskaźniki, Wyniki) nadpisują to swoimi regułami. */
+@supports (grid-template-rows: subgrid) {
+  .gk-kafelki > .gk-kafelek { display: grid; grid-row: span 3; grid-template-rows: subgrid; grid-template-columns: minmax(0, 1fr);
+                              align-items: start; justify-items: stretch; row-gap: 0; padding-bottom: 8px; }
+  .gk-kafelki > .gk-kafelek::before { content: ''; grid-area: 1 / 1 / 4 / 2; min-height: calc(80px - 20px); }
+  .gk-kafelki > .gk-kafelek > .gk-kafelek-cel { display: grid; grid-row: span 2; grid-template-rows: subgrid; grid-template-columns: minmax(0, 1fr);
+                                                align-items: start; justify-items: stretch; row-gap: 0; }
+  .gk-kafelki > .gk-kafelek > .gk-kafelek-cel:has(> small) { grid-row: 1 / 4; }
+  /* miejsca wprost — ::before zajmuje wszystkie wiersze, więc samo rozmieszczanie zepchnęłoby podpis do 3. wiersza */
+  .gk-kafelki > .gk-kafelek > .etykieta { grid-area: 1 / 1; }
+  .gk-kafelki > .gk-kafelek > b { grid-area: 2 / 1; }
+  .gk-kafelki > .gk-kafelek > small { grid-area: 3 / 1; }
+  .gk-kafelki > .gk-kafelek > .gk-kafelek-cel { grid-area: 1 / 1 / 3 / 2; }
+  .gk-kafelki > .gk-kafelek > b, .gk-kafelki > .gk-kafelek > .gk-kafelek-cel > b,
+  .gk-kafelki > .gk-kafelek > small, .gk-kafelki > .gk-kafelek > .gk-kafelek-cel > small { margin-top: 4px; }
+  .gk-kafelki > .gk-kafelek > small, .gk-kafelki > .gk-kafelek > .gk-kafelek-cel > small { margin-bottom: 4px; }
+  @media (max-width: 820px) {
+    .gk-kafelki > .gk-kafelek { padding-bottom: 4px; }
+    .gk-kafelki > .gk-kafelek::before { min-height: calc(72px - 12px); }
+  }
+}
 /* Liczba nie szersza niż kafelek — okna-x.js widzi wtedy, że się nie mieści, i zmniejsza pismo. Kafelek-link bez podkreślenia;
    najechanie pokazuje tło kafelka — ogólne rozjaśnienie przycisków (button:hover { filter }) tu tylko przyciemniałoby napis. */
 .gk-kafelek b { max-width: 100%; }
@@ -794,6 +824,11 @@ dialog.podglad-zdjecia:not([open]){display:none}
 .brak{display:flex; gap:8px; align-items:flex-start; padding:8px 0;
       border-bottom:1px solid var(--ramka)}
 .brak:last-child{border-bottom:0}
+/* 15.12: zdjęcia punktu z zastrzeżeniem w przeglądzie wewnętrznym — pod wierszem punktu, ta sama linia podziału. */
+.ch-zdjecia{padding:0 0 8px; border-bottom:1px solid var(--ramka)}
+.ch-zdjecia[hidden]{display:none}
+.brak:has(+ .ch-zdjecia:not([hidden])){border-bottom:0; padding-bottom:0}
+.ch-zdjecia .miniatury:empty{display:none}
 .brak .znak{flex:none; width:26px; height:26px; border-radius:8px; display:flex;
             align-items:center; justify-content:center; font-size:13px}
 .brak .znak.pilne{background:var(--czerwony-tlo); color:var(--czerwony)}

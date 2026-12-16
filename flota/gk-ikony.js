@@ -125,7 +125,9 @@
     filtr: '<path d="M22 3H2l8 9.5V19l4 2v-8.5z"/>',
     szukaj: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
     // 2026-12-11: przycisk „Personalizacja” w nagłówku (motyw, tryb, wielkość tekstu) — paleta malarska z trzema plamkami.
-    paleta: '<path d="M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4 4h-2.5a2 2 0 0 0-1.5 3.3c.4.5.5 1 .5 1.4 0 .8-.7 1.3-2.5 1.3z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10.5" cy="6.5" r="1"/><circle cx="15.5" cy="7.5" r="1"/>'
+    paleta: '<path d="M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4 4h-2.5a2 2 0 0 0-1.5 3.3c.4.5.5 1 .5 1.4 0 .8-.7 1.3-2.5 1.3z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10.5" cy="6.5" r="1"/><circle cx="15.5" cy="7.5" r="1"/>',
+    // 2026-12-14: „Kamery” w Panelu GK i Panelu SP (podgląd z rejestratora) — kamera wideo (rysunek jak Feather „video”).
+    kamera: '<path d="M23 7l-7 5 7 5z"/><rect x="1" y="5" width="15" height="14" rx="2"/>'
   };
 
   // Uproszczone rysunki na ≤ 16 px (tam, gdzie drobny detal zlewa się w plamę).

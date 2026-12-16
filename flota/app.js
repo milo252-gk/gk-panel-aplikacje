@@ -6,7 +6,7 @@
    API, sprobuj). Pliki ekranow nic wlasnego w tych sprawach nie robia.
    Instrukcja "jak dodac ekran" stoi na samym koncu pliku.                   */
 
-const WERSJA_SKRYPTU = 'flotex-c8bcf8eb64de';   // stempluje zbuduj.py
+const WERSJA_SKRYPTU = 'flotex-b20e2eb36f8f';   // stempluje zbuduj.py
 
 /* localStorage tylko przez te trzy funkcje.
 
