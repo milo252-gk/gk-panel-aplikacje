@@ -5,9 +5,11 @@
    * BIURO przy każdym punkcie (dostawa do klienta i nasze miejsce) dodaje listę WZ (co najmniej jeden): zdjęcie dokumentu (serwer
      czyta numer rozpoznawaniem tekstu Windows — przyjmuje TYLKO pewny odczyt; zdjęcie niewyraźne albo bez numeru nie zapisuje się
      jako WZ) albo wpis. Numery na trasie są różne. Pojedynczy WZ biuro poprawia albo usuwa. Bez WZ trasa nie wyjeżdża.
-   * KIEROWCA potwierdza KAŻDY WZ — zdjęciem (numer czyta serwer) albo wpisem (telefon porównuje skrót, numerów biura nie widzi):
-     przy dostawie do klienta rano na ekranie Załadunek i jeszcze raz u klienta; przy odbiorze w naszym miejscu — przy postoju.
-     Do tego jedno zdjęcie całego ładunku, a u klienta podpis. Niezgodny numer = nie da się zamknąć.
+   * KIEROWCA (od 16.12, właściciel): przy załadunku WZ nie potwierdza — tylko „Potwierdź załadunek” przy pozycji i jedno zdjęcie
+     całego ładunku. U klienta robi zdjęcie KAŻDEGO WZ wydanego klientowi (numer i podpis klienta widoczne; program numeru nie
+     sprawdza, odczyt w tle to podpowiedź dla biura) i jedno zdjęcie ładunku, bez podpisu na telefonie. W naszym miejscu — samo
+     zdjęcie ładunku. Dawne okno sprawdzania numeru w telefonie (zdjęcie albo wpis) usunięte 16.12; serwer nadal
+     przyjmuje zapisy „odczyt”/„wpis” od telefonów ze starszą wersją aplikacji.
    Wszystko tu jest nowe i osobno; w szablony.js, kierowca.js, biuro.js i dowody.js są tylko pojedyncze wpięcia. Działa tylko, gdy
    program przysłał pole trasy `wz_wymagane` (kierowca) albo trasa ma dzień od DZIEN_WZ (biuro) — stara wersja programu albo stara
    trasa = stare zasady. */
@@ -55,49 +57,19 @@ function rdzenWz(numer) {
   return rdzenWzStary(krotkiWz(numer));
 }
 
-/* Skrót numeru do porównania bez zasięgu — skrot_wz() w trasy_wz.py (pole `skrot_k` od programu). Czysta funkcja. */
-function skrotWz(numer) {
-  const r = rdzenWz(numer);
-  return r ? Skrot.sha256hex('wz:' + r).slice(0, 32) : '';
-}
-
-/* Skrót sprzed 15.12 — skrot_wz_stary() w trasy_wz.py (pole `skrot`; tak liczy telefon ze starszą wersją aplikacji). */
-function skrotWzStary(numer) {
-  const r = rdzenWzStary(numer);
-  return r ? Skrot.sha256hex('wz:' + r).slice(0, 32) : '';
-}
-
-/* Czy wpisany numer to ten WZ z listy kierowcy. Program od 15.12 przysyła oba skróty: `skrot_k` (krótki rdzeń) i `skrot`
-   (stary rachunek); kopia trasy w telefonie sprzed aktualizacji ma tylko `skrot`. Ten sam warunek co ten_sam_numer()
-   po stronie programu (nowy ALBO stary rdzeń). Czysta funkcja. */
-function wpisPasujeDoWz(d, numer) {
-  if (!d) return false;
-  const nowy = skrotWz(numer);
-  const stary = skrotWzStary(numer);
-  return !!((nowy && (d.skrot_k === nowy || d.skrot === nowy)) || (stary && d.skrot === stary));
-}
-
 /* Lista WZ punktu z programu (kierowca: [{id, skrot, zal, roz}], biuro: [{id, numer, …}]). Czysta funkcja. */
 function listaWz(p) {
   return p && Array.isArray(p.wz_lista) ? p.wz_lista : [];
 }
 
-/* Czego brakuje punktowi w sprawie WZ przed wyjazdem: 'WZ od biura' (biuro nie dodało żadnego WZ), 'WZ' (dostawa do klienta
-   ma WZ niepotwierdzone przy załadunku), '' (wszystko jest, nasze miejsce — potwierdza się przy postoju — albo trasa nie
-   podlega zasadom WZ). Zamknięty albo zdjęty punkt — ''. Czysta funkcja. */
+/* Czego brakuje punktowi w sprawie WZ przed wyjazdem: 'WZ od biura' (biuro nie dodało żadnego WZ) albo '' (jest, albo trasa
+   nie podlega zasadom WZ). Zamknięty albo zdjęty punkt — ''. Do 16.12 było jeszcze 'WZ' (potwierdzenie przy załadunku). */
 function brakWzPunktu(p, wymagane) {
   if (!wymagane || !p || typeof p !== 'object') return '';
   if (p.status && p.status !== 'oczekuje') return '';
   const lista = listaWz(p);
   if (!lista.length) return 'WZ od biura';
-  if (p.nasze) return '';
-  return lista.every(d => d.zal) ? '' : 'WZ';
-}
-
-/* Ile WZ punktu potwierdzono w fazie ('zal' — załadunek / nasze miejsce, 'roz' — u klienta) i ile ich jest. Czysta funkcja. */
-function ileWzPotwierdzonych(p, faza) {
-  const lista = listaWz(p);
-  return { jest: lista.filter(d => d[faza]).length, wszystkich: lista.length };
+  return '';                           // 16.12: przy załadunku WZ się nie potwierdza (kierowca fotografuje WZ u klienta)
 }
 
 /* Trasa kierowcy podlega zasadom WZ (pole od programu — stara wersja programu go nie przysyła). */
@@ -127,183 +99,83 @@ function miniaturaJedna(pojemnik, obraz) {
   pojemnik.innerHTML = obraz ? `<div class="miniatura"><img src="${obraz}" alt=""></div>` : '';
 }
 
-/* Dopasowanie wpisanego numeru do WZ punktu (bez zasięgu też): {wz} — ten WZ, {juz} — już potwierdzony, {} — żaden. Czysta funkcja. */
-function dopasujWpisWz(lista, numer, faza, potwierdzone) {
-  if (!rdzenWz(numer)) return {};
-  const pasujace = lista.filter(d => wpisPasujeDoWz(d, numer));
-  if (!pasujace.length) return {};
-  const wolny = pasujace.find(d => !d[faza] && !potwierdzone[d.id]);
-  return wolny ? { wz: wolny } : { juz: pasujace[0] };
-}
-
-/* Pole „Dokumenty WZ” w oknie kierowcy (Załadunek, punkt trasy). Kierowca nie wie, który dokument to „pierwszy” u biura —
-   każde zdjęcie / wpis program przypisuje do pasującego, jeszcze niepotwierdzonego WZ punktu. Jeden WZ = jedno zdjęcie albo
-   jeden numer. faza: 'zal' (załadunek, nasze miejsce) albo 'roz' (u klienta). */
-function poleListyWz(p, prefiks, faza) {
-  const lista = listaWz(p);
-  const potw = {};                     // id WZ → {sposob, numer, znak?, zdjecie?} (nowe, z tego okna)
-  let ostatnieZdjecie = null;          // zdjęcie, którego numeru nie odczytano — dołącza się do wpisanego numeru
-  const id = s => prefiks + '-wz-' + s;
-  let pole = null;
-  const el = s => pole && pole.querySelector('#' + id(s));
-  const zrobione = d => !!(d[faza] || potw[d.id]);
-  const ileZrobionych = () => lista.filter(zrobione).length;
-  const stan = (rodzaj, tekst) => {
-    const s = el('stan');
-    if (!s) return;
-    s.className = rodzaj ? 'wstega ' + rodzaj : 'male slaby';
-    s.style.display = tekst ? '' : 'none';
-    s.innerHTML = tekst || '';
-  };
-  const htmlListy = () => lista.map((d, i) => {
-    const numer = d[faza] || (potw[d.id] && potw[d.id].numer) || '';
-    return `<li class="${zrobione(d) ? 'wz-ok' : ''}">${zrobione(d)
-      ? `${ikonka('haczyk')}<b>${escHtml(numer || 'WZ zgodny')}</b>${d[faza] ? ' <span class="slaby">potwierdzony</span>' : ''}`
-      : `${ikonka('dokument')}<span class="slaby">WZ ${i + 1} — czeka na zdjęcie albo numer</span>`}</li>`;
-  }).join('');
-  const odswiezListe = () => {
-    const ul = el('lista');
-    if (ul) ul.innerHTML = htmlListy();
-    const licznik = el('licznik');
-    if (licznik) licznik.textContent = ileZrobionych() + ' z ' + lista.length;
-    const dodaj = el('dodaj');
-    if (dodaj) dodaj.hidden = ileZrobionych() >= lista.length;
-  };
-  const przyjmij = (d, wpis) => {
-    potw[d.id] = wpis;
-    ostatnieZdjecie = null;
-    miniaturaJedna(el('miniatura'), null);
-    const blok = el('blok');
-    if (blok) blok.classList.remove('wz-brak');
-    odswiezListe();
-    stan('ok', ikonka('haczyk') + 'Zgodny: <b>' + escHtml(wpis.numer || '') + '</b>' +
-      (ileZrobionych() < lista.length ? ` — zostało ${lista.length - ileZrobionych()} WZ.` : ' — komplet WZ.'));
-  };
-  const pokazWpis = () => {
-    const w = el('wpis');
-    if (w) w.hidden = false;
-  };
-  const sprawdzWpis = () => {
-    const wej = el('numer');
-    const numer = wej ? wej.value.trim() : '';
-    if (!numer) return stan('blad', 'Wpisz numer WZ z dokumentu.');
-    if (rdzenWz(numer).length < 4) return stan('blad', 'Wpisz cały numer WZ z dokumentu.');
-    const w = dopasujWpisWz(lista, numer, faza, potw);
-    if (w.juz) return stan('info', 'Ten WZ jest już potwierdzony.');
-    if (!w.wz) return stan('blad', ikonka('ostrzezenie') + 'Ten numer nie zgadza się z żadnym WZ tego punktu. Sprawdź dokument. ' + NIE_MASZ_WZ);
-    const wpis = { sposob: 'wpis', numer };
-    if (ostatnieZdjecie) wpis.zdjecie = ostatnieZdjecie;
-    if (wej) wej.value = '';
-    przyjmij(w.wz, wpis);
-  };
-  const sprawdzZdjecie = async zdjecie => {
-    if (!navigator.onLine) {
-      stan('info', 'Bez zasięgu — wpisz numer WZ z tego dokumentu.');
-      pokazWpis();
-      return;
-    }
-    stan('info', 'Sprawdzam numer na zdjęciu…');
-    let w = null;
-    try {
-      w = await Promise.race([
-        API.post('/api/wz/sprawdz', { przystanek: p.id, zdjecie }),
-        new Promise((_, nie) => setTimeout(() => nie(new Error('czas')), 25000)),
-      ]);
-    } catch (e) { w = null; }
-    if (zdjecie !== ostatnieZdjecie) return;           // w międzyczasie zrobiono nowe zdjęcie
-    if (w && w.stan === 'zgodny' && Array.isArray(w.zgodne)) {
-      const trafiony = w.zgodne.map(z => ({ z, d: lista.find(d => d.id === z.wz) })).find(x => x.d && !zrobione(x.d));
-      if (trafiony) return przyjmij(trafiony.d, { sposob: 'odczyt', znak: trafiony.z.znak, numer: trafiony.z.numer, zdjecie });
-      ostatnieZdjecie = null;
-      miniaturaJedna(el('miniatura'), null);
-      return stan('info', 'Ten WZ jest już potwierdzony — zrób zdjęcie następnego dokumentu.');
-    }
-    if (!w) stan('info', 'Nie udało się sprawdzić zdjęcia — wpisz numer WZ z tego dokumentu.');
-    else stan(w.stan === 'niezgodny' || w.stan === 'brak_biura' ? 'blad' : 'info', escHtml(w.komunikat || 'Wpisz numer WZ z dokumentu.'));
-    pokazWpis();
-  };
-  return {
-    html() {
-      const wszystkie = lista.length && ileZrobionych() >= lista.length;
-      return `<div class="pole-wz" id="${id('blok')}" style="margin-top:12px">
-        <label style="margin-bottom:6px">Dokumenty WZ <span class="plakietka" id="${id('licznik')}">${ileZrobionych()} z ${lista.length}</span>
-          <span class="slaby">(wymagane — każdy WZ: zdjęcie albo numer)</span></label>
-        ${!lista.length ? `<div class="wstega blad" style="margin:0 0 8px">Biuro nie dodało WZ do tego punktu — zadzwoń do biura.</div>` : ''}
-        <ul class="lista-wz" id="${id('lista')}">${htmlListy()}</ul>
-        <div id="${id('dodaj')}"${wszystkie || !lista.length ? ' hidden' : ''}>
-          ${przyciskJednegoZdjecia(id('plik'), 'Zdjęcie WZ')}
-          <div class="miniatury" id="${id('miniatura')}"></div>
-          <div id="${id('wpis')}" class="wz-wpis"><label>albo numer WZ z dokumentu
-              <input id="${id('numer')}" autocapitalize="characters" autocomplete="off" maxlength="60" placeholder="np. WZ 246/12/26"></label>
-            <button type="button" class="maly" id="${id('dodaj-wpis')}">${ikonka('haczyk')}Sprawdź numer</button></div>
-          <div class="male slaby" style="margin-top:6px">${NIE_MASZ_WZ}</div>
-        </div>
-        <div id="${id('stan')}" role="status" style="display:none;margin-top:8px"></div>
-      </div>`;
-    },
-    podlacz(korzen) {
-      pole = korzen;
-      const wej = el('plik');
-      if (wej) wej.onchange = async () => {
-        const plik = wej.files && wej.files[0];
-        wej.value = '';
-        if (!plik) return;
-        let zdjecie;
-        try { zdjecie = await zdjecieWz(plik); } catch (e) { komunikat(poLudzku(e), 'blad'); return; }
-        ostatnieZdjecie = zdjecie;
-        miniaturaJedna(el('miniatura'), zdjecie);
-        await sprawdzZdjecie(zdjecie);
-      };
-      const b = el('dodaj-wpis');
-      if (b) b.onclick = sprawdzWpis;
-      const n = el('numer');
-      if (n) n.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); sprawdzWpis(); } };
-    },
-    /* Nowe potwierdzenia do zapisu: [{wz, sposob, numer?, znak?, zdjecie?}] (numer odczytu nie jedzie — serwer ma znak). */
-    potwierdzenia: () => Object.entries(potw).map(([wz, x]) => {
-      const e = { wz: Number(wz), sposob: x.sposob };
-      if (x.sposob === 'wpis') e.numer = x.numer;
-      if (x.znak) e.znak = x.znak;
-      if (x.zdjecie) e.zdjecie = x.zdjecie;
-      return e;
-    }),
-    komplet: () => lista.length > 0 && ileZrobionych() >= lista.length,
-    numery: () => lista.map(d => d[faza] || (potw[d.id] && potw[d.id].numer) || '').filter(Boolean),
-    /* Po zapisie (kopia w telefonie): potwierdzone numery wracają do listy punktu — jak u programu. */
-    po() {
-      lista.forEach(d => { if (potw[d.id] && !d[faza]) d[faza] = potw[d.id].numer || 'zgodny'; });
-    },
-    braki() {
-      if (!lista.length) return ['WZ od biura (zadzwoń do biura)'];
-      const ile = lista.length - ileZrobionych();
-      return ile ? [ile === lista.length && ile === 1 ? 'zgodnego WZ' : `zgodnych WZ (${ile} z ${lista.length})`] : [];
-    },
-    oznaczBrak() {
-      const blok = el('blok');
-      if (blok) { blok.classList.add('wz-brak'); if (blok.scrollIntoView) blok.scrollIntoView({ block: 'center' }); }
-    },
-  };
-}
-
 /* ------------------------------------------------------------- telefon: punkt trasy (okno „Dostawa” / „Postój”) */
 
-/* Wpięcie w oknoDostarczone (kierowca.js). null = stare zasady. Zwraca: html pola WZ i pola „Zdjęcie ładunku” (jedno),
-   podłączenie, pola zapisu i twarde braki (każdy WZ, ładunek, a u klienta podpis). U klienta WZ potwierdza się drugi raz
-   (faza 'roz'); w naszym miejscu — raz, przy postoju (faza 'zal'). */
+/* Zdjęcia WZ u klienta (właściciel 16.12): po jednym zdjęciu na każdy WZ punktu — WZ wydany klientowi, z widocznym numerem
+   i podpisem klienta. Program numeru NIE sprawdza (odczyt w tle jest tylko podpowiedzią dla biura). Każdy WZ ma swój
+   przycisk aparatu; nowe zdjęcie zastępuje poprzednie. WZ już sfotografowany (zapis wcześniej) liczy się jako zrobiony. */
+const NAPIS_ZDJEC_WZ = 'Zrób zdjęcie każdego WZ wydanego klientowi — tak, żeby było widać numer i podpis klienta.';
+function poleZdjecWz(p) {
+  const lista = listaWz(p);
+  const zdj = {};                      // id WZ → zdjęcie (z tego okna)
+  let pole = null;
+  const zrobione = d => !!(d.roz || zdj[d.id]);
+  const ile = () => lista.filter(zrobione).length;
+  const odswiez = () => {
+    const licznik = pole && pole.querySelector('#d-wz-licznik');
+    if (licznik) licznik.textContent = ile() + ' z ' + lista.length;
+  };
+  return {
+    html: () => `<div class="pole-wz" id="d-wz-blok" style="margin-top:12px">
+        <label style="margin-bottom:6px">Zdjęcia WZ <span class="plakietka" id="d-wz-licznik">${ile()} z ${lista.length}</span>
+          <span class="slaby">(wymagane — każdy WZ)</span></label>
+        <div class="male slaby" style="margin-bottom:6px">${NAPIS_ZDJEC_WZ}</div>
+        ${!lista.length ? `<div class="wstega blad" style="margin:0 0 8px">Biuro nie dodało WZ do tego punktu — zadzwoń do biura.</div>` : ''}
+        ${lista.filter(d => d.roz).length ? `<ul class="lista-wz">${lista.map((d, i) => d.roz
+          ? `<li class="wz-ok">${ikonka('haczyk')}<b>WZ ${i + 1}</b> <span class="slaby">zdjęcie już jest</span></li>` : '').join('')}</ul>` : ''}
+        ${lista.map((d, i) => d.roz ? '' : `<div class="pole-wz-zdjecie">${przyciskJednegoZdjecia('d-wz-plik-' + d.id,
+          lista.length > 1 ? 'Zdjęcie WZ ' + (i + 1) : 'Zdjęcie WZ')}<div class="miniatury" id="d-wz-min-${d.id}"></div></div>`).join('')}
+      </div>`,
+    podlacz(korzen, poZdjeciu) {
+      pole = korzen;
+      lista.filter(d => !d.roz).forEach(d => {
+        const wej = pole.querySelector('#d-wz-plik-' + d.id);
+        if (!wej) return;
+        wej.onchange = async () => {
+          const plik = wej.files && wej.files[0];
+          wej.value = '';
+          if (!plik) return;
+          try { zdj[d.id] = await zdjecieWz(plik); } catch (e) { komunikat(poLudzku(e), 'blad'); return; }
+          miniaturaJedna(pole.querySelector('#d-wz-min-' + d.id), zdj[d.id]);
+          const napis = wej.closest('label') && wej.closest('label').querySelector('[data-napis-aparatu]');
+          if (napis) napis.textContent = 'Zrób ponownie';
+          const blok = pole.querySelector('#d-wz-blok');
+          if (blok) blok.classList.remove('wz-brak');
+          odswiez();
+          if (poZdjeciu) poZdjeciu();
+        };
+      });
+    },
+    /* Pola zapisu: [{wz, sposob: 'zdjecie', zdjecie}] — tylko nowe zdjęcia z tego okna. */
+    potwierdzenia: () => Object.entries(zdj).map(([id, zdjecie]) => ({ wz: Number(id), sposob: 'zdjecie', zdjecie })),
+    braki() {
+      if (!lista.length) return ['WZ od biura (zadzwoń do biura)'];
+      const brak = lista.length - ile();
+      return brak ? [lista.length > 1 ? `zdjęcia WZ (${brak} z ${lista.length})` : 'zdjęcia WZ'] : [];
+    },
+    oznaczBrak() {
+      const blok = pole && pole.querySelector('#d-wz-blok');
+      if (blok) { blok.classList.add('wz-brak'); if (blok.scrollIntoView) blok.scrollIntoView({ block: 'center' }); }
+    },
+    po() {
+      lista.forEach(d => { if (zdj[d.id] && !d.roz) d.roz = 'zdjęcie'; });
+    },
+  };
+}
+
+/* Wpięcie w oknoDostarczone (kierowca.js). null = stare zasady. Zasady 16.12 (właściciel): u klienta zdjęcie każdego WZ
+   (numer i podpis klienta widoczne, program nie sprawdza) i jedno zdjęcie ładunku, bez podpisu na telefonie; w naszym
+   miejscu samo zdjęcie ładunku. Zwraca: html pola WZ i pola „Zdjęcie ładunku” (jedno), podłączenie, pola zapisu i braki. */
 function wzDostawy(p, trasa) {
   if (!wzNaTrasie(trasa)) return null;
-  const faza = p.nasze ? 'zal' : 'roz';
-  const wz = poleListyWz(p, 'd', faza);
-  // Przed wyjazdem dostawa czeka na Załadunek; w trasie WZ poprawiony przez biuro potwierdza się tutaj, u klienta (14.12).
-  const bezZaladunku = () => !p.nasze && trasa.status === 'planowana' && listaWz(p).some(d => !d.zal);
+  const wz = p.nasze ? null : poleZdjecWz(p);
   return {
-    htmlWz: () => (bezZaladunku() ? `<div class="wstega uwaga" style="margin-top:12px">${ikonka('ostrzezenie')}Ta dostawa nie ma
-        potwierdzonych WZ z załadunku — najpierw potwierdź je na ekranie Załadunek.</div>` : '') + wz.html(),
+    htmlWz: () => (wz ? wz.html() : ''),
     htmlLadunku: () => `<label style="margin-top:16px">Zdjęcie ładunku <span class="slaby">(wymagane — jedno)</span></label>
       ${przyciskJednegoZdjecia('d-zdjecia', 'Zdjęcie ładunku')}
       <div class="miniatury" id="d-miniatury"></div>`,
     podlacz(pole, zdjecia, poZdjeciu) {
-      wz.podlacz(pole);
+      if (wz) wz.podlacz(pole, poZdjeciu);
       const wej = pole.querySelector('#d-zdjecia');
       if (wej) wej.onchange = async () => {
         const plik = wej.files && wej.files[0];
@@ -320,58 +192,49 @@ function wzDostawy(p, trasa) {
         if (poZdjeciu) poZdjeciu();
       };
     },
-    /* Dopisuje pole zapisu wz_potwierdzenia (tylko zgodne, nowe). */
+    /* Dopisuje pole zapisu wz_potwierdzenia (zdjęcia WZ z tego okna). */
     dane(dane) {
-      const lista = wz.potwierdzenia();
+      const lista = wz ? wz.potwierdzenia() : [];
       if (lista.length) dane.wz_potwierdzenia = lista;
       return dane;
     },
-    /* Twarde braki punktu (nowe zasady): każdy WZ zgodny, zdjęcie ładunku, u klienta podpis klienta. */
-    braki(dane, nasze) {
-      const b = this.brakNumeru();
+    /* Twarde braki punktu: u klienta zdjęcie każdego WZ, zawsze jedno zdjęcie ładunku. Podpisu nie ma (16.12). */
+    braki(dane) {
+      const b = wz ? wz.braki() : [];
       if (!dane.zdjecia || !dane.zdjecia.length) b.push('zdjęcia ładunku');
-      if (!nasze && !dane.podpis) b.push('podpisu klienta');
       return b;
     },
-    /* „Nie mogę zakończyć” zwalnia ze zdjęcia ładunku i podpisu, ale NIE z WZ: każdy musi się zgadzać (albo „Nie udało się”).
-       `wczoraj` — „Załadowane wczoraj”: rano nie było Załadunku, WZ potwierdzone tutaj liczą się też za załadunek. */
-    brakNumeru(wczoraj) {
-      const b = wz.braki();
-      if (!wczoraj && bezZaladunku()) b.push('WZ potwierdzonych przy załadunku (ekran Załadunek)');
-      return b;
-    },
-    oznaczBrak: () => wz.oznaczBrak(),
-    po(p2, wczoraj) {
-      wz.po();
-      if (wczoraj) listaWz(p2).forEach(d => { if (!d.zal && d.roz) d.zal = d.roz; });
-    },
+    /* Od 16.12 nic w sprawie WZ nie trzyma „Nie mogę zakończyć” ani „Załadowane wczoraj” (zdjęcie WZ to też zdjęcie —
+       zepsuty aparat zwalnia z niego jak ze zdjęcia ładunku). */
+    brakNumeru: () => [],
+    oznaczBrak: () => { if (wz) wz.oznaczBrak(); },
+    po() { if (wz) wz.po(); },
   };
 }
 
 /* ------------------------------------------------------------- telefon: Załadunek */
 
-/* Okno pozycji Załadunku na trasie z WZ: każdy WZ (zdjęcie albo numer), płyty, „Zabrane”, notatka, „Załaduję później”.
-   Zapis: operacja kolejki `wz` (program sprawdza każdy numer jeszcze raz; niezgodny zapis ląduje w „Odrzuconych”). */
+/* Okno pozycji Załadunku na trasie z WZ: płyty, „Zabrane”, notatka, „Załaduję później”. Od 16.12 (właściciel: „przy ładowaniu
+   towaru wymagamy tylko zdjęcia ładunku”) bez potwierdzania WZ — WZ kierowca fotografuje u klienta. Zapis: operacja
+   kolejki `wz` bez potwierdzeń (program oznacza pozycję jako załadowaną). */
 function oknoZaladunkuWz(p, trasa, odswiez) {
-  const wz = poleListyWz(p, 'z', 'zal');
   const moznaOdlozyc = !p.zaladowano_o && p.status === 'oczekuje' && !odlozonaNaPozniej(p);
   okno({
     tytul: p.klient_nazwa,
     tresc: `
       <p class="male slaby">${escHtml(p.towar || 'towar nieokreślony')}</p>
-      ${odlozonaNaPozniej(p) ? `<div class="wstega info">${ikonka('zegar')}Odłożone na później. Gdy załadujesz, potwierdź każdy WZ
+      ${odlozonaNaPozniej(p) ? `<div class="wstega info">${ikonka('zegar')}Odłożone na później. Gdy załadujesz, potwierdź załadunek
           — bez tego tej dostawy nie zakończysz.</div>` : ''}
-      ${wz.html()}
+      <p class="male slaby">WZ fotografujesz u klienta — po wydaniu towaru, z podpisem klienta.</p>
       ${moznaOdlozyc ? `<div class="zaladuj-pozniej">
           <button type="button" id="z-pozniej" style="width:100%">${ikonka('zegar')}Załaduję później</button>
-          <div class="male slaby" style="margin-top:4px">Ładujesz to w trakcie trasy? Ruszysz bez tej pozycji, a WZ potwierdzisz
+          <div class="male slaby" style="margin-top:4px">Ładujesz to w trakcie trasy? Ruszysz bez tej pozycji, a załadunek potwierdzisz
             przy kolejnym ładowaniu.</div></div>` : ''}
       <label class="plaska pole-plyt"><input type="checkbox" id="z-plyty"><span>${TEKST_PLYT}</span></label>
       ${jestCoZabrac(p) ? htmlDoZabrania(p, true) : ''}
       <label style="margin-top:12px">Notatka <span class="slaby">(nieobowiązkowa — zobaczy ją biuro)</span>
         <textarea id="z-notatka" maxlength="300" rows="2" placeholder="np. brak 2 paczek">${escHtml(p.notatka_zaladunku || '')}</textarea></label>`,
     poOtwarciu: pole => {
-      wz.podlacz(pole);
       wstawZdjeciaDoZabrania(pole, p);
       const pozniej = pole.querySelector('#z-pozniej');
       if (pozniej) pozniej.onclick = async () => {
@@ -384,22 +247,19 @@ function oknoZaladunkuWz(p, trasa, odswiez) {
     przyciski: [
       { napis: 'Anuluj', klik: z => z() },
       { napis: 'Potwierdź załadunek', ikona: 'haczyk', klasa: 'zielony', klik: async z => {
-        const braki = wz.braki();
-        if (braki.length) { wz.oznaczBrak(); return komunikat('Brakuje: ' + braki.join(', ') + '. ' + NIE_MASZ_WZ, 'blad'); }
+        if (!listaWz(p).length) return komunikat('Biuro nie dodało WZ do tej pozycji. ' + NIE_MASZ_WZ, 'blad');
         const polePlyt = document.getElementById('z-plyty');
         if (polePlyt && !polePlyt.checked) return brakZaznaczenia(polePlyt, 'Zaznacz, że płyty są sprawdzone');
         const poleZabrane = document.getElementById('z-zabrane');
         if (poleZabrane && !poleZabrane.checked) return brakZaznaczenia(poleZabrane, 'Zaznacz „Zabrane”');
         const poleNotatki = document.getElementById('z-notatka');
-        const numery = wz.numery().join(', ');
-        const op = { typ: 'wz', przystanek: p.id, czas: czasTeraz(), plyty_sprawdzone: 1, potwierdzenia: wz.potwierdzenia() };
+        const op = { typ: 'wz', przystanek: p.id, czas: czasTeraz(), plyty_sprawdzone: 1, potwierdzenia: [] };
         if (poleZabrane && poleZabrane.checked) Object.assign(op, { zabrane: true, zabrac_odcisk: odciskDoZabrania(p) });
         const notatka = poleNotatki ? poleNotatki.value.trim().slice(0, MAKS_NOTATKA_ZALADUNKU) : '';
         if (poleNotatki && notatka !== String(p.notatka_zaladunku || '')) op.notatka_zaladunku = notatka;
         z();
-        await doKolejki(op, 'Załadunek potwierdzony — WZ zgodne');
-        wz.po();
-        Object.assign(p, { zaladowano_o: op.czas, numer_kierowcy: numery || p.numer_kierowcy || '', zaladunek_zgodny: 1,
+        await doKolejki(op, 'Załadunek potwierdzony');
+        Object.assign(p, { zaladowano_o: op.czas, numer_kierowcy: p.numer_kierowcy || '', zaladunek_zgodny: 1,
           zaladunek_zwolniony: 0, plyty_sprawdzone: 1, plyty_sprawdzone_o: op.czas });
         if (op.zabrane && !p.zabrane_o) p.zabrane_o = op.czas;
         if ('notatka_zaladunku' in op) p.notatka_zaladunku = op.notatka_zaladunku;
@@ -417,7 +277,7 @@ function nalozWzZKolejki(p, o) {
     const e = wpisy.find(x => x && x.wz === d.id);
     if (e && !d.zal) d.zal = e.numer || 'zgodny';
   });
-  if (p.status === 'oczekuje' && listaWz(p).length && listaWz(p).every(d => d.zal)) {
+  if (p.status === 'oczekuje' && listaWz(p).length) {                  // 16.12: załadowana bez potwierdzeń WZ
     Object.assign(p, { zaladowano_o: p.zaladowano_o || o.czas, zaladunek_zgodny: 1, czeka_na_wyslanie: true });
   }
 }
@@ -450,8 +310,8 @@ function oknoWzBiura(t, p, d) {
     tytul: (d ? 'Popraw WZ: ' : 'Dodaj WZ: ') + p.klient_nazwa,
     tresc: `
       <p class="male slaby">${d ? 'Popraw numer albo zrób nowe zdjęcie.' : `Dodaj WZ każdego zamówienia tego punktu (jeden lub kilka)${
-        ileJuz ? ` — przy punkcie ${ileJuz === 1 ? 'jest już 1 WZ' : `są już ${ileJuz} WZ`}` : ''}.`} Kierowca musi potwierdzić każdy
-        numer z dokumentu — bez WZ trasa nie wyjedzie.</p>
+        ileJuz ? ` — przy punkcie ${ileJuz === 1 ? 'jest już 1 WZ' : `są już ${ileJuz} WZ`}` : ''}.`} Kierowca robi zdjęcie każdego WZ
+        u klienta (z numerem i podpisem) — bez WZ trasa nie wyjedzie.</p>
       <label class="przycisk-aparatu">${ikonka('aparat')}<span data-napis-aparatu>Zdjęcie WZ</span>
         <input type="file" class="ukryty" id="wzb-plik" accept="image/*"></label>
       <div class="miniatury" id="wzb-miniatura"></div>
@@ -459,7 +319,7 @@ function oknoWzBiura(t, p, d) {
       <label style="margin-top:12px">Numer WZ
         <input id="wzb-numer" maxlength="60" autocomplete="off" placeholder="np. WZ 246/12/26" value="${escHtml(krotkiWz((d && d.numer) || ''))}"></label>
       ${d && (d.zal_o || d.roz_o) ? `<div class="male slaby" style="margin-top:6px">Kierowca już potwierdził ten WZ — zmiana numeru
-        zdejmie potwierdzenie (kierowca potwierdzi jeszcze raz).</div>` : ''}`,
+        zdejmie potwierdzenie.</div>` : ''}`,
     poOtwarciu: pole => {
       const wej = pole.querySelector('#wzb-plik');
       const stan = (rodzaj, tekst) => {
@@ -523,6 +383,17 @@ function oknoWzBiura(t, p, d) {
   });
 }
 
+/* Opis znaczka przy WZ w biurze. Od 16.12 kierowca robi zdjęcie WZ u klienta; odczyt numeru ze zdjęcia to podpowiedź. */
+function opisPotwierdzeniaWz(d, nasze) {
+  if (d.roz_o) {
+    if (d.roz_sposob === 'zdjecie_zgodny') return 'kierowca zrobił zdjęcie u klienta — odczytany numer zgadza się';
+    if (d.roz_sposob === 'zdjecie_inny') return 'kierowca zrobił zdjęcie u klienta — odczytano INNY numer, sprawdź zdjęcie';
+    if (d.roz_sposob === 'zdjecie') return 'kierowca zrobił zdjęcie u klienta — numeru nie odczytano, sprawdź zdjęcie';
+    return 'kierowca potwierdził u klienta';
+  }
+  return nasze ? 'kierowca potwierdził' : 'kierowca potwierdził przy załadunku';
+}
+
 /* Wiersz punktu w biurze (trasa od 15.12): każdy WZ jako plakietka (z kropką „kierowca potwierdził”), „+ WZ”. Czysta funkcja. */
 function htmlWzWiersza(p, admin) {
   if (p.status === 'odwolany') return '';
@@ -530,9 +401,10 @@ function htmlWzWiersza(p, admin) {
   const edycja = admin && p.status === 'oczekuje';
   const czesci = lista.map(d => {
     const potw = p.nasze ? d.zal_o : (d.roz_o || d.zal_o);
-    const opis = potw ? (d.roz_o ? 'kierowca potwierdził u klienta' : p.nasze ? 'kierowca potwierdził' : 'kierowca potwierdził przy załadunku') : '';
+    const opis = potw ? opisPotwierdzeniaWz(d, p.nasze) : '';
+    const inny = d.roz_sposob === 'zdjecie_inny';
     const tresc = `${ikonka('dokument')}WZ ${escHtml(krotkiWz(d.numer).replace(/^WZ\s*/i, ''))}${potw
-      ? ` <span style="color:var(--zielony)" title="${escHtml(opis)}">${ikonka('haczyk')}</span>` : ''}`;
+      ? ` <span style="color:var(${inny ? '--zolty' : '--zielony'})" title="${escHtml(opis)}">${ikonka(inny ? 'ostrzezenie' : 'haczyk')}</span>` : ''}`;
     return edycja
       ? `<button type="button" class="maly" data-wz-biuro="${p.id}" data-wz="${d.id}" title="Popraw albo usuń WZ">${tresc}</button>`
       : `<span class="dopis">${tresc}</span>`;
@@ -614,7 +486,7 @@ async function wstawPrzyciskiOdbioru(pole, t, admin) {
   });
 }
 
-/* ------------------------------------------------------------- okno „Nowe zasady od 15 grudnia” (raz na osobę) */
+/* ------------------------------------------------------------- okno „Nowe zasady WZ” (raz na osobę; wersja i treść w trasy_wz.py) */
 
 /* Treść przychodzi z programu (trasy_wz.py: ZASADY — jedno miejsce do poprawek); program pamięta, kto i kiedy potwierdził,
    więc drugie urządzenie tej samej osoby okna już nie pokazuje. Okno blokuje aplikację: własna zasłona nad wszystkim,

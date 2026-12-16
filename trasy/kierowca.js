@@ -914,11 +914,13 @@ function oknoDostarczone(p) {
   // We własnym magazynie nie ma komu podpisać odbioru ani kogo wpisać jako
   // odbierającego — to doładunek, nie dostawa. Zostaje zdjęcie i notatka.
   const nasze = !!p.nasze;
-  // Wymogi ustawione przez biuro dla naszego punktu (np. odbiór z podpisem). Bez nich — jak dotąd.
-  const wymogi = wymogiPunktu(p);
-  const plyty = pytaOPlyty(p);
-  // Trasa od 15.12 (web/wz.js): jedno zdjęcie WZ ze zgodnym numerem, jedno zdjęcie ładunku, u klienta podpis — twardo.
+  // Trasa od 15.12 (web/wz.js); od 16.12 u klienta zdjęcie każdego WZ i ładunku, bez podpisu na telefonie (właściciel).
   const wz = typeof wzDostawy === 'function' ? wzDostawy(p, mojaTrasa) : null;
+  // Wymogi ustawione przez biuro dla naszego punktu (np. odbiór z podpisem). Bez nich — jak dotąd. Na trasie z WZ dowód
+  // wyznaczają zasady WZ (16.12, właściciel: u klienta zdjęcia WZ i ładunku, w naszym miejscu samo zdjęcie ładunku) — dawne
+  // wymogi punktu (podpis, zdjęcie, notatka, numer zamówienia) nie dochodzą, inaczej kierowca dostawał podwójne „zdjęcie”.
+  const wymogi = wz ? [] : wymogiPunktu(p);
+  const plyty = pytaOPlyty(p);
   const zbierzDane = () => {
     const wart = id => (document.getElementById(id) || {}).value || '';
     const dane = {
@@ -957,7 +959,7 @@ function oknoDostarczone(p) {
     const dane = zbierzDane();
     const twarde = brakiTwardeDostawy(wymogi, dane, nasze);
     if (brakSprawdzeniaPlyt(p, dane)) twarde.push(NAPIS_BRAKU_PLYT);
-    // Numer WZ musi się zgadzać także tu — „Nie mogę zakończyć” zwalnia ze zdjęć i podpisu, nie z WZ (właściciel 14.12).
+    // Od 16.12 brakNumeru() jest puste — „Nie mogę zakończyć” zwalnia też ze zdjęć WZ (dawniej: numer musiał się zgadzać).
     if (wz && wz.brakNumeru().length) {
       wz.oznaczBrak();
       komunikat('Bez zgodnych WZ nie wydasz towaru — każdy WZ: zdjęcie albo numer z dokumentu (albo zapisz dostawę jako nieudaną). '
@@ -1033,7 +1035,7 @@ function oknoDostarczone(p) {
           plyty ? (plytyWczoraj ? ' Wczorajsze potwierdzenie płyt przechodzi na dziś.' : ' Najpierw zaznacz niżej, że płyty są sprawdzone.') : ''}
         <button class="zielony duzy" id="d-zaladowane-wczesniej" type="button" style="margin-top:8px">${ikonka('haczyk')}${escHtml(wczesniej.przycisk)}</button>
       </div>` : ''}
-      ${!nasze || wymogi.includes('podpis') ? `<label>${nasze ? 'Podpis' : 'Podpis klienta'}${wymogi.includes('podpis') ? ' <span class="slaby">(wymagany)</span>' : ''}
+      ${(!nasze && !wz) || wymogi.includes('podpis') ? `<label>${nasze ? 'Podpis' : 'Podpis klienta'}${wymogi.includes('podpis') ? ' <span class="slaby">(wymagany)</span>' : ''}
         <canvas class="pole-podpisu" id="d-podpis"></canvas>
       </label>
       <button class="maly" id="d-czysc-podpis" type="button">Wyczyść podpis</button>` : ''}
@@ -1048,7 +1050,7 @@ function oknoDostarczone(p) {
       ${wz ? wz.htmlWz() + wz.htmlLadunku() : `<label style="margin-top:16px">Zdjęcia <span class="slaby">(${wymogi.includes('zdjecie') ? 'wymagane co najmniej jedno — ' : ''}towar, dokument, miejsce)</span></label>
       ${przyciskAparatu('d-zdjecia')}
       <div class="miniatury" id="d-miniatury"></div>`}
-      ${!nasze && wymogi.length ? `<div class="male slaby" style="margin-top:10px">Biuro prosi o: ${wymogi.map(w => escHtml(w === 'podpis' ? 'podpis klienta' : (ETYKIETY_WYMOGOW[w] || w))).join(', ')}.</div>` : ''}
+      ${!nasze && !wz && wymogi.length ? `<div class="male slaby" style="margin-top:10px">Biuro prosi o: ${wymogi.map(w => escHtml(w === 'podpis' ? 'podpis klienta' : (ETYKIETY_WYMOGOW[w] || w))).join(', ')}.</div>` : ''}
       <label style="margin-top:12px">Notatka <span class="slaby">(${wymogi.includes('notatka') ? 'wymagana przez biuro' : 'nieobowiązkowa'})</span>
         <textarea id="d-notatka" placeholder="np. zostawione w magazynie od podwórza"></textarea>
       </label>
@@ -1067,8 +1069,11 @@ function oknoDostarczone(p) {
         const twarde = brakiTwardeDostawy(wymogi, dane, nasze);
         // Postój w naszym miejscu: bez wyboru „Sprawdzone — brak widocznych uszkodzeń…” / „Nic stąd nie zabieram” nie da się zapisać (7.12).
         if (brakSprawdzeniaPlyt(p, dane)) twarde.push(NAPIS_BRAKU_PLYT);
-        if (wz) twarde.push(...wz.braki(dane, nasze));
-        if (wz && wz.brakNumeru().length) wz.oznaczBrak();
+        if (wz) {
+          const brakiWz = wz.braki(dane, nasze);
+          twarde.push(...brakiWz);
+          if (brakiWz.some(b => b.startsWith('zdjęcia WZ'))) wz.oznaczBrak();
+        }
         if (twarde.length) { pokazBrakiTwarde(twarde); return; }
         // Ostrzeżenie o braku dowodu ma sens tylko przy dostawie do odbiorcy.
         // Przy własnym magazynie pokazywałoby się ZAWSZE, a ostrzeżenie, które
@@ -1079,7 +1084,9 @@ function oknoDostarczone(p) {
         }
         // Punkt z wymogami biura (u klienta od 25.11 domyślnie zdjęcie i notatka): miękkie ostrzeżenie o tym, czego brakuje
         // (nie blokuje — kierowca bywa w terenie).
+        // Trasa z WZ (16.12): podpisu klienta nie ma — bez ostrzeżenia o nim.
         const brakuje = brakiDowoduDostawy(wymogi, dane, nasze);
+        if (wz) brakuje.splice(0, brakuje.length, ...brakuje.filter(b => b !== 'podpis klienta'));   // 16.12: na trasie z WZ bez podpisu
         if (brakuje.length && !await potwierdz('Brakuje: ' + brakuje.join(', '),
           'Biuro prosi o to przy tym punkcie. Zapisać mimo to?')) return;
         z();

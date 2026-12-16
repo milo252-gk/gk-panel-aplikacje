@@ -474,7 +474,8 @@ EKRANY.dzis = {
   tytul: 'Dziś',
   async rysuj(pole, param) {
     await spUst(); await spOsoby();
-    if (jestPrzedstawicielem()) return rysujDzienPrzedstawiciela(pole, param || {});
+    // 16.12: przedstawiciel też ma „Zespół” (zadania zespołu i realizacja KPI) — przełącznik u góry widoku terenowego.
+    if (jestPrzedstawicielem() && (param || {}).widok !== 'zespol') return rysujDzienPrzedstawiciela(pole, param || {});
     return rysujMojDzien(pole, param || {});
   },
 };
@@ -490,11 +491,13 @@ function spOdswiez() { spLiczbyMenuCzas = 0; odswiezEkran(); }   // po zapisie l
 /* ================================================================== MÓJ DZIEŃ / DZIŚ (handlowiec, Szef) */
 
 async function rysujMojDzien(pole, p) {
-  const zespolMozliwy = spWidziZespol();
+  // 16.12 (właściciel): widok „Zespół” (zadania zespołu, szanse bez kroku, realizacja KPI) ma każdy ze sprzedaży — handlowiec
+  // i przedstawiciel pobierają go dopiero po przełączeniu (?zespol=1), żeby zwykły start nie liczył KPI całej firmy.
+  const zespolMozliwy = spWidziZespol() || spWidziWszystkich();
   // Przegląd ról 15.12: Prezes (tylko odczyt) nie ma własnych zadań — „Mój dzień” otwiera mu się od razu w widoku „Zespół”.
   const widok = zespolMozliwy && (p.widok === 'zespol' || (!p.widok && !spMozeZmieniac())) ? 'zespol' : 'ja';
   let d, kpi = null;
-  try { d = await SP.get('/start' + (zespolMozliwy ? '?zespol=1' : '')); } catch (e) { return spPokazBlad(pole, e); }
+  try { d = await SP.get('/start' + (spWidziZespol() || widok === 'zespol' ? '?zespol=1' : '')); } catch (e) { return spPokazBlad(pole, e); }
   spOdswiezLiczbyMenu({ dane: d });
   if (widok === 'zespol') { try { kpi = await SP.get('/kpi?miesiac=' + spMiesiac()); } catch (e) { kpi = null; } }
   const ja = d.ja || {};
@@ -552,7 +555,8 @@ async function rysujMojDzien(pole, p) {
   if (pil) pil.onclick = () => (stan.ekran === 'sprzedaz' ? pokazEkran('sprzedaz', { czesc: 'szanse', filtr: { stan: 'pilne' } })
     : pokazEkran('szanse', { filtr: { stan: 'pilne' } }));
   const szcz = pole.querySelector('[data-sp-szczegoly-kpi]');
-  if (szcz) szcz.onclick = () => pokazEkran('statystyki', { czesc: 'sprzedaz', sp: { czesc: 'kpi' } });
+  if (szcz && !spWidziZespol()) szcz.remove();          // Statystyki firmy ma Szef, Menedżer i Prezes — reszta widzi sam rytm
+  else if (szcz) szcz.onclick = () => pokazEkran('statystyki', { czesc: 'sprzedaz', sp: { czesc: 'kpi' } });
   spPodepnijListy(pole);
   spPodlaczInfo(pole);
 }
@@ -678,8 +682,8 @@ function spWierszZadania(z, o) {
       <span class="sp-opis">${escHtml(spNazwaTypu(z.typ))} · ${escHtml(termin)}${poziom ? ' <span class="plakietka p-nieudane">Po terminie</span>' : ''}</span>
       ${meta ? `<span class="sp-opis sp-meta">${escHtml(meta)}</span>` : ''}
     </button>
-    ${!zrobione && spMozeZmieniac() ? `<button type="button" class="maly sp-odhacz" data-sp-zrobione="${escHtml(z.id)}" aria-label="Oznacz jako zrobione"
-        title="Oznacz jako zrobione">${ikonka('haczyk')}<span class="sp-odhacz-napis">Oznacz jako zrobione</span></button>`
+    ${!zrobione && spMozeZmieniac() ? `<button type="button" class="maly sp-odhacz" data-sp-zrobione="${escHtml(z.id)}" aria-label="Zakończ i zarejestruj wynik"
+        title="Zakończ i zarejestruj wynik">${ikonka('haczyk')}<span class="sp-odhacz-napis">Zakończ</span></button>`
       : zrobione ? '<span class="plakietka p-dostarczone">Zrobione</span>' : ''}
   </div>`;
 }
@@ -1265,6 +1269,8 @@ async function oknoZadania(id, klient, dzien) {
   // jest — „Otwórz wizytę” (tam Na miejscu / Zakończ wizytę). Telefon i zadanie zamyka okno „Zrobione” z wynikiem.
   const wyjazd = !!id && z.typ === 'wyjazd' && z.stan === 'otwarte' && !!z.klient;
   const doZamkniecia = !!id && z.stan === 'otwarte';
+  // 16.12 (właściciel, jak w CRM): „Zakończ i zarejestruj wynik” stoi na karcie zadania (wynik do KPI, notatka, następny krok).
+  const wynikNaKarcie = mozna && doZamkniecia && !(wyjazd && z.wizyta_id);
   okno({
     tytul: id ? (z.temat || 'Zadanie') : 'Nowe zadanie',
     tresc: `
@@ -1280,11 +1286,12 @@ async function oknoZadania(id, klient, dzien) {
       ${z.stan === 'zrobione' ? `<p class="male slaby">${ikonka('haczyk')}Zrobione ${escHtml(dataZGodzina(z.zrobiono_o) || '')}</p>` : ''}
       ${id ? `<p class="male slaby sp-meta">${escHtml([z.zlecil && String(z.zlecil) !== String(z.odpowiedzialny) && z.zlecil_imie ? 'od: ' + z.zlecil_imie : '',
         spDodanoZmieniono(z, z.zlecil_imie)].filter(Boolean).join(' · '))}</p>` : ''}
-      ${mozna && (wyjazd || doZamkniecia) ? `<div class="okno-inne"><div class="okno-inne-tytul">${wyjazd ? 'Wyjazd' : 'Wynik'}</div><div class="przyciski">
-        ${wyjazd ? (z.wizyta_id ? `<button type="button" class="maly" id="zd-otworz-wizyte">${ikonka('kalendarz')}Otwórz wizytę</button>`
-          : `<button type="button" class="maly" id="zd-zaplanuj-wizyte">${ikonka('kalendarz')}Zaplanuj wizytę</button>`) : ''}
-        ${doZamkniecia && !(wyjazd && z.wizyta_id) ? `<button type="button" class="maly" id="zd-zrobione">${ikonka('haczyk')}Oznacz jako zrobione</button>` : ''}
-      </div>${wyjazd && !z.wizyta_id ? '<p class="male slaby">Wizyta trafi do Wizyt, na „Dziś” osoby, która jedzie, i na mapę.</p>' : ''}</div>` : ''}`,
+      ${mozna && wyjazd ? `<div class="okno-inne"><div class="okno-inne-tytul">Wyjazd</div><div class="przyciski">
+        ${z.wizyta_id ? `<button type="button" class="maly" id="zd-otworz-wizyte">${ikonka('kalendarz')}Otwórz wizytę</button>`
+          : `<button type="button" class="maly" id="zd-zaplanuj-wizyte">${ikonka('kalendarz')}Zaplanuj wizytę</button>`}
+      </div>${!z.wizyta_id ? '<p class="male slaby">Wizyta trafi do Wizyt, na „Dziś” osoby, która jedzie, i na mapę.</p>' : ''}</div>` : ''}
+      ${wynikNaKarcie ? `<section class="sp-wynik-zadania"><h3>${ikonka('haczyk')}Zakończ i zarejestruj wynik</h3>${spHtmlWyniku(z, 'zw')}
+        <button type="button" class="glowny duzy" id="zw-zakoncz">${ikonka('haczyk')}Zakończ zadanie</button></section>` : ''}`,
     poOtwarciu: pole => {
       pole.querySelectorAll('[data-zd-termin]').forEach(b => b.onclick = () => {
         document.getElementById('zd-dzien').value = spPrzesun(dzisiaj(), Number(b.dataset.zdTermin));
@@ -1294,8 +1301,7 @@ async function oknoZadania(id, klient, dzien) {
       if (zw) zw.onclick = () => { zamknijOkno(); oknoNowejWizyty([val('zd-dzien') || z.dzien || '', dzisiaj()].sort()[1], z.odpowiedzialny, z.klient, { zadanie: z }); };
       const ow = pole.querySelector('#zd-otworz-wizyte');
       if (ow) ow.onclick = () => { zamknijOkno(); oknoWizyty(Number(z.wizyta_id)); };
-      const zr = pole.querySelector('#zd-zrobione');
-      if (zr) zr.onclick = () => { zamknijOkno(); oknoZrobione(z); };
+      if (wynikNaKarcie) spPodepnijWynik(pole, z, 'zw', pole.querySelector('#zw-zakoncz'), () => { zamknijOkno(); spOdswiez(); });
     },
     przyciski: mozna ? [
       { napis: 'Anuluj', klik: zz => zz() },
@@ -1318,7 +1324,7 @@ async function oknoZadania(id, klient, dzien) {
   });
 }
 
-/* „Oznacz jako zrobione” w wierszu zadania. Wyjazd z zaplanowaną wizytą zamyka się „Zakończ wizytę” (okno wizyty), reszta —
+/* „Zakończ” (Zakończ i zarejestruj wynik) w wierszu zadania. Wyjazd z zaplanowaną wizytą zamyka się „Zakończ wizytę” (okno wizyty), reszta —
    małe okno „Zrobione” z wynikiem. */
 async function spZrobione(id, poZapisie) {
   const z = await spPobierzZadanie(id);
@@ -1328,48 +1334,86 @@ async function spZrobione(id, poZapisie) {
   oknoZrobione(z, poZapisie);
 }
 
-/* Luki CRM 15.12: zamknięcie zadania z wynikiem, na wzór „Zakończ wizytę”. Serwer (POST /zadania/<id>/zrobione) przyjmuje
-   kpi_na_miejscu, kpi_oferta, kpi_zamowienie i notatkę — notatka trafia do historii kontaktów klienta (telefon → „Telefon”,
-   wyjazd → „Spotkanie”). Z tych pól liczą się „Telefony z Macierzy z ofertą”, „Bez oferty” i zamówienia ze spotkań.
-   Bez klienta (zwykłe zadanie) — sama notatka nie ma dokąd trafić, więc okno ma tylko potwierdzenie. */
-function oknoZrobione(z, poZapisie) {
+/* „Zakończ i zarejestruj wynik” (16.12, właściciel — jak w dawnym CRM, „KPI Telefonu/Zadania”). Serwer (POST /zadania/<id>/zrobione)
+   przyjmuje kpi_na_miejscu, kpi_oferta i notatkę (trafia do historii kontaktów klienta: telefon → „Telefon”, wyjazd → „Spotkanie”)
+   oraz `nastepny` — nowe zadanie u tego samego klienta („Zaplanuj następny krok”). Zadanie zamknięte z wynikiem liczy się do KPI
+   „Telefony”, „Wysłano ofertę / złożył zamówienie” — do ofert. Notatka jest obowiązkowa przy zadaniu z klientem (jak w CRM). */
+function spHtmlWyniku(z, pre) {
   const zKlientem = !!z.klient;
   const wyjazd = z.typ === 'wyjazd';
-  const wybor = { na_miejscu: 1, oferta: 0, zamowienie: 0 };
-  const taknie = (klucz, napis) => `<div class="sp-taknie" role="group" aria-label="${escHtml(napis)}"><span>${escHtml(napis)}</span>
-    <button type="button" class="chip${wybor[klucz] ? ' wybrany' : ''}" aria-pressed="${!!wybor[klucz]}" data-tn="${klucz}" data-w="1">Tak</button>
-    <button type="button" class="chip${wybor[klucz] ? '' : ' wybrany'}" aria-pressed="${!wybor[klucz]}" data-tn="${klucz}" data-w="0">Nie</button></div>`;
+  return `${zKlientem ? `<div class="sp-wynik-kpi"><div class="okno-inne-tytul">${wyjazd ? 'Wynik wyjazdu (KPI)' : 'Wynik telefonu / zadania (KPI)'}</div>
+      ${wyjazd ? `<label class="plaska"><input type="checkbox" id="${pre}-na-miejscu" checked> Klient był na miejscu</label>` : ''}
+      <label class="plaska"><input type="checkbox" id="${pre}-oferta"> Wysłano ofertę / złożył zamówienie</label></div>
+    <label>Notatka z rozmowy <span class="slaby">(wymagana — trafi do historii kontaktów klienta)</span>
+      <textarea id="${pre}-notatka" placeholder="Co ustaliliście? Czego dotyczyła rozmowa?"></textarea></label>
+    ${spPrzyciskDyktowania(pre + '-notatka')}` : '<p class="male slaby">Zadanie bez klienta — zamknięcie nie dopisuje nic do historii kontaktów ani do KPI.</p>'}
+    <label class="plaska"><input type="checkbox" id="${pre}-krok"> Zaplanuj następny krok</label>
+    <div class="sp-nastepny-krok ukryty" id="${pre}-krok-pola">
+      <div class="dwie"><label>Rodzaj<select id="${pre}-krok-typ">${spOpcje(SP_TYPY_ZADAN.map(t => [t[0], t[1]]), 'telefon')}</select></label>
+        <label>Temat<input id="${pre}-krok-temat" placeholder="np. oddzwonić z wyceną"></label></div>
+      <div class="dwie sp-dzien-godzina"><label>Dzień<input type="date" id="${pre}-krok-dzien" value="${escHtml(spPrzesun(dzisiaj(), 1))}"></label>
+        <label class="sp-godzina">Godzina<input type="time" id="${pre}-krok-godzina"></label>
+        <div class="chipy sp-szybkie-terminy" role="group" aria-label="Szybki termin">${SP_SZYBKIE_TERMINY.map(([d, n]) =>
+          `<button type="button" class="chip${d === '1' ? ' wybrany' : ''}" data-${pre}-termin="${d}">${escHtml(n)}</button>`).join('')}</div></div>
+      <label>Dla kogo<select id="${pre}-krok-osoba">${spOpcjeOsob('', 'Dla mnie')}</select></label>
+    </div>`;
+}
+
+/* Podpięcie formularza wyniku: przełącznik „Zaplanuj następny krok”, szybkie terminy i dyktowanie. Zwraca funkcję zapisu;
+   `przycisk` (karta zadania) dostaje ją od razu, okno „Zakończ i zarejestruj wynik” woła ją ze swojego przycisku. */
+function spPodepnijWynik(pole, z, pre, przycisk, poZapisie) {
+  const krok = pole.querySelector('#' + pre + '-krok');
+  const pola = pole.querySelector('#' + pre + '-krok-pola');
+  if (krok) krok.onchange = () => pola.classList.toggle('ukryty', !krok.checked);
+  pole.querySelectorAll(`[data-${pre}-termin]`).forEach(b => b.onclick = () => {
+    pole.querySelector('#' + pre + '-krok-dzien').value = spPrzesun(dzisiaj(), Number(b.getAttribute(`data-${pre}-termin`)));
+    pole.querySelectorAll(`[data-${pre}-termin]`).forEach(x => x.classList.toggle('wybrany', x === b));
+  });
+  spPodepnijDyktowanie(pole);
+  let trwa = false;
+  const zapisz = async () => {
+    if (trwa) return;
+    const dane = {};
+    if (z.klient) {
+      const notatka = val(pre + '-notatka').trim();
+      if (!notatka) { pole.querySelector('#' + pre + '-notatka').focus(); return komunikat('Wpisz notatkę z rozmowy — trafi do historii klienta', 'blad'); }
+      dane.kpi_oferta = pole.querySelector('#' + pre + '-oferta').checked ? 1 : 0;
+      dane.notatka = notatka;
+      if (z.typ === 'wyjazd') dane.kpi_na_miejscu = pole.querySelector('#' + pre + '-na-miejscu').checked ? 1 : 0;
+    }
+    if (krok && krok.checked) {
+      const typ = val(pre + '-krok-typ');
+      const n = { typ, temat: val(pre + '-krok-temat') || (z.klient_nazwa ? `${spNazwaTypu(typ)}: ${z.klient_nazwa}` : spNazwaTypu(typ)),
+                  dzien: val(pre + '-krok-dzien') || null, godzina: val(pre + '-krok-godzina') || null };
+      const os = val(pre + '-krok-osoba');
+      if (os) n.odpowiedzialny = Number(os);
+      dane.nastepny = n;
+    }
+    spZatrzymajDyktowanie();
+    trwa = true;
+    if (przycisk) przycisk.disabled = true;
+    const w = await spZapisTerenowy('POST', `/zadania/${z.id}/zrobione`, dane,
+      dane.nastepny ? 'Zakończone — następny krok zaplanowany' : 'Zakończone', 'Zadanie zakończone: ' + (z.temat || ''));
+    trwa = false;
+    if (przycisk) przycisk.disabled = false;
+    if (w) poZapisie();
+  };
+  if (przycisk) przycisk.onclick = zapisz;
+  return zapisz;
+}
+
+function oknoZrobione(z, poZapisie) {
+  let zapisz = null;
   okno({
-    tytul: 'Zrobione — ' + (z.temat || spNazwaTypu(z.typ)),
-    tresc: `<p class="slaby">${escHtml([spNazwaTypu(z.typ), spPole(z, 'klient_nazwa'), z.dzien ? spData(z.dzien) : ''].filter(Boolean).join(' · '))}</p>
-      ${zKlientem ? `${wyjazd ? taknie('na_miejscu', 'Klient na miejscu') : ''}${taknie('oferta', 'Złożono ofertę')}${taknie('zamowienie', 'Złożył zamówienie')}
-      <label>Notatka <span class="slaby">(trafi do historii kontaktów klienta)</span><textarea id="zz-notatka" placeholder="co ustaliliście"></textarea></label>
-      ${spPrzyciskDyktowania('zz-notatka')}` : '<p class="male slaby">Zadanie bez klienta — zamknięcie nie dopisuje nic do historii kontaktów.</p>'}`,
+    tytul: 'Zakończ i zarejestruj wynik',
+    tresc: `<p class="slaby">${escHtml([z.temat, spNazwaTypu(z.typ), spPole(z, 'klient_nazwa'), z.dzien ? spData(z.dzien) : ''].filter(Boolean).join(' · '))}</p>
+      ${spHtmlWyniku(z, 'zz')}`,
     przyciski: [
       { napis: 'Anuluj', klik: o => { spZatrzymajDyktowanie(); o(); } },
-      { napis: 'Zrobione', klasa: 'glowny', klik: async o => {
-        spZatrzymajDyktowanie();
-        const dane = {};
-        if (zKlientem) {
-          Object.assign(dane, { kpi_oferta: wybor.oferta, kpi_zamowienie: wybor.zamowienie, notatka: val('zz-notatka') });
-          if (wyjazd) dane.kpi_na_miejscu = wybor.na_miejscu;
-        }
-        const w = await spZapisTerenowy('POST', `/zadania/${z.id}/zrobione`, dane, 'Zrobione', 'Zadanie zrobione: ' + (z.temat || ''));
-        if (!w) return;
-        o();
-        if (poZapisie) poZapisie(); else spOdswiez();
-      } },
+      { napis: 'Zakończ zadanie', klasa: 'glowny', klik: () => zapisz && zapisz() },
     ],
     poOtwarciu: pole => {
-      spPodepnijDyktowanie(pole);
-      pole.querySelectorAll('[data-tn]').forEach(b => b.onclick = () => {
-        wybor[b.dataset.tn] = Number(b.dataset.w);
-        pole.querySelectorAll(`[data-tn="${b.dataset.tn}"]`).forEach(x => {
-          const jest = x === b;
-          x.classList.toggle('wybrany', jest);
-          x.setAttribute('aria-pressed', String(jest));
-        });
-      });
+      zapisz = spPodepnijWynik(pole, z, 'zz', null, () => { zamknijOkno(); if (poZapisie) poZapisie(); else spOdswiez(); });
     },
   });
 }
@@ -1595,6 +1639,9 @@ async function rysujDzienPrzedstawiciela(pole) {
   const tel = nast ? String(nast.telefon || '').replace(/\s/g, '') : '';
   const zrobione = wizyty.filter(v => v.stan === 'zrobiona').length;
   pole.innerHTML = `
+    <div class="pasek-narzedzi sp-akcje"><span class="przelacznik-widoku" role="group" aria-label="Widok">
+      <button type="button" class="glowny" aria-pressed="true">Ja</button>
+      <button type="button" data-sp-zespol aria-pressed="false">Zespół</button></span></div>
     ${nast ? `<div class="karta scisla nastepny-punkt sp-nastepna" data-sp-nast="${escHtml(nast.id)}">
       <div class="np-naglowek">${nast.stan === 'na_miejscu' ? 'Jesteś na miejscu' : 'Następna wizyta'} · ${wizyty.indexOf(nast) + 1} z ${wizyty.length}</div>
       <button type="button" class="np-nazwa" data-sp-wizyta="${escHtml(nast.id)}">${escHtml(nast.klient_nazwa || '')}</button>
@@ -1622,6 +1669,7 @@ async function rysujDzienPrzedstawiciela(pole) {
   if (nm) nm.onclick = () => spNaMiejscu(nast);
   pole.querySelector('#sp-zamowienie').onclick = () => oknoZamowienia(nast ? nast.klient : null);
   pole.querySelector('#sp-kontakt').onclick = () => oknoKontaktu(nast ? nast.klient : null);
+  pole.querySelector('[data-sp-zespol]').onclick = () => pokazEkran(stan.ekran, { widok: 'zespol' });
   spPodepnijListy(pole);
 }
 
@@ -2799,7 +2847,7 @@ function spBlokiStatystyk(czesc, d) {
       spKafel('Zamówienia ze spotkań', s.zamowienia != null ? s.zamowienia : '—', '', '', 'Zakończone wizyty z odpowiedzią „Złożył zamówienie: tak”.',
         s.zamowienia ? 'sp:zamowienia' : ''),
       spKafel('Telefony', tel.zapisane != null ? tel.zapisane : '—', '', 'zadania i szybkie notatki',
-        'Zrobione zadania „Telefon” i notatki kontaktu z rodzajem „Telefon”.', tel.zapisane ? 'tel:wszystkie' : ''),
+        'Zrobione zadania „Telefon”, zadania zakończone z wynikiem (jak „KPI Telefonu/Zadania” w CRM) i notatki kontaktu z rodzajem „Telefon”.', tel.zapisane ? 'tel:wszystkie' : ''),
       spKafel('Telefony z Macierzy z ofertą', spProc(tel.macierz_proc), '', tel.z_macierzy != null ? `${tel.macierz_z_oferta || 0} z ${tel.z_macierzy}` : '',
         'Telefony przydzielone z Macierzy, po których klient dostał ofertę.', tel.z_macierzy ? 'tel:macierz' : ''),
     ]) + '<p class="male slaby sp-podpowiedz-listy">Kliknij liczbę, aby zobaczyć listę.</p>';
@@ -2955,14 +3003,11 @@ async function rysujUstawieniaSprzedazy(pole) {
       ${zwin('Progi Macierzy', '', `<div class="dwie"><label>Wysoki roczny obrót od (zł)<input data-p="macierz_progi.obrot" inputmode="decimal" value="${escHtml(m.macierz_progi.obrot)}"></label>
           <label>Wysoka częstotliwość od (miesięcy zakupowych w roku)<input data-p="macierz_progi.miesiace" inputmode="numeric" value="${escHtml(m.macierz_progi.miesiace)}"></label></div>`, 'u-sp-macierz')}
       <div class="przyciski"><button type="button" class="glowny" id="u-sp-zapisz">Zapisz</button></div>
-      ${spSzef() && spMozeZmieniac() ? '<div id="u-sp-start-crm"></div>' : ''}
       ${spSzef() && spMozeZmieniac() ? zwin('Import z CRM', '', '<div id="u-sp-import-tresc"></div>', 'u-sp-import') : ''}`;
     otwarte.forEach(id => { const x = pole.querySelector('#' + id); if (x) x.open = true; });
     // Import z CRM ma własny stan (plik, podgląd) — przerysowanie słowników go nie gubi (§6.18).
     const imp = pole.querySelector('#u-sp-import-tresc');
     if (imp) spRysujImportCrm(imp, stanImportu);
-    const startCrm = pole.querySelector('#u-sp-start-crm');      // START CRM (15.12, tymczasowy) — własny blok niżej
-    if (startCrm) spRysujStartCrm(startCrm);
     pole.querySelectorAll('[data-p]').forEach(el => {
       const zmien = () => {
         const v = el.type === 'checkbox' ? (el.checked ? 1 : 0) : el.value;
@@ -3182,203 +3227,8 @@ function spRysujImportCrm(el, s) {
   };
 }
 
-/* ================================================================== START CRM (tymczasowy, decyzje właściciela 15.12; Szef Sprzedaży, Menedżer)
-   Jedno okno: plik z CRM (ten sam parser co „Import z CRM”) → jeden podgląd „Co się zmieni” (liczby importu i wszystkie konta
-   Panelu SP z obecną i proponowaną funkcją sprzedaży, wybór przy każdej osobie) → „Start” = import + nadanie funkcji przez
-   Panel Zarządczy GK (ta sama droga co Administracja → Konta, każda osoba osobno). Po „Start” — „Cofnij funkcje (7 dni)”.
-   Serwer sam pilnuje uprawnień (403 dla innych) i odmawia bez połączenia z Panelem GK. */
-let spStartCrmStan = null;
-function spRysujStartCrm(el, odswiez) {
-  const rysuj = st => {
-    const w = st && st.wykonany;
-    const cof = w && w.cofniety;
-    el.innerHTML = `<div class="karta">
-      <h3 class="sp-sekcja">${ikonka('odtworz')}START CRM</h3>
-      ${w ? `<p><span class="plakietka p-dostarczone">START CRM wykonany</span> ${escHtml(czasNaEkran(w.kiedy || ''))}, ${escHtml(w.kto || '')}</p>
-          ${cof ? `<p class="slaby">Funkcje cofnięte ${escHtml(czasNaEkran(cof.kiedy || ''))}, ${escHtml(cof.kto || '')}.</p>` : ''}`
-        : '<p class="slaby">Jednorazowe przejście z dotychczasowego CRM: import danych i nadanie funkcji sprzedaży zespołowi — najpierw podgląd „Co się zmieni”, potem „Start”.</p>'}
-      <div class="przyciski">
-        ${w && st.mozna_cofnac ? `<button type="button" id="sc-cofnij">${ikonka('cofnij')}Cofnij funkcje (${escHtml(String(spStartCrmDni(st.cofnij_do)))} dni)</button>` : ''}
-        <button type="button" class="${w ? 'maly' : 'glowny'}" id="sc-otworz">${w ? 'Otwórz START CRM ponownie' : 'START CRM'}</button>
-        <button type="button" class="maly" id="sc-instrukcja">${ikonka('dokument')}Instrukcja CRM</button>
-      </div></div>`;
-    el.querySelector('#sc-otworz').onclick = () => spOknoStartCrm(el);
-    el.querySelector('#sc-instrukcja').onclick = spOtworzInstrukcjeCrm;
-    const c = el.querySelector('#sc-cofnij');
-    if (c) c.onclick = () => spCofnijStartCrm(el, st);
-  };
-  if (spStartCrmStan && !odswiez) return rysuj(spStartCrmStan);
-  rysuj(spStartCrmStan);
-  SP.get('/start-crm').then(st => { spStartCrmStan = st; rysuj(st); }).catch(() => {});
-}
-// Instrukcja nowych funkcji Sprzedaży (właściciel 15.12: w Ustawieniach obok START CRM) — osobna strona, jak instrukcja Panelu SP.
-function spOtworzInstrukcjeCrm() {
-  window.open(`instrukcja-crm.html?v=${typeof WERSJA_SKRYPTU === 'string' ? WERSJA_SKRYPTU : ''}`, '_blank', 'noopener');
-}
-function spStartCrmDni(doKiedy) {
-  const t = Date.parse(String(doKiedy || '').replace(' ', 'T'));
-  return Number.isFinite(t) ? Math.max(0, Math.ceil((t - Date.now()) / 86400000)) : 7;
-}
-const SP_START_CRM_UWAGA = 'Hasła i loginy się nie zmieniają. Osoba, której zmienisz funkcję, w Panelu SP zobaczy nowe menu po odświeżeniu; '
-  + 'z aplikacji GK (Panel GK, hala) zostanie wylogowana i wejdzie tym samym hasłem. Inne role osoby (hala, GK Flota, czas pracy) zostają.';
-function spOknoStartCrm(karta) {
-  const s = { krok: 'plik', plik: '', nazwa: '', podglad: null, wynik: null, wybory: {} };
-  okno({ tytul: 'START CRM', ikona: 'odtworz', szerokie: true, tresc: '<div id="sc-tresc"></div>',
-    przyciski: [],
-    poOtwarciu: pole => spKrokStartCrm(pole.querySelector('#sc-tresc'), s, karta) });
-}
-/* Jeden pasek akcji na dole okna (stopka okna) — przyciski bieżącego kroku: 1–3 „Anuluj” (+ „Wstecz”, „Start”), wynik — „Zamknij”.
-   Te same przyciski co z okno({przyciski}): napis, klasa, klik. */
-function spStopkaStartCrm(przyciski) {
-  const stopka = document.getElementById('okno-stopka');
-  if (!stopka) return;
-  stopka.innerHTML = '';
-  przyciski.forEach(p => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = p.napis;
-    if (p.ikona) b.insertAdjacentHTML('afterbegin', ikonka(p.ikona));
-    b.className = p.klasa || '';
-    if (p.id) b.id = p.id;
-    b.disabled = !!p.wylaczony;
-    b.onclick = () => p.klik();
-    stopka.appendChild(b);
-  });
-}
-function spKrokStartCrm(el, s, karta) {
-  const dalej = () => spKrokStartCrm(el, s, karta);
-  const anuluj = { napis: 'Anuluj', id: 'sc-anuluj', klik: () => zamknijOkno() };
-  spStopkaStartCrm(s.krok === 'wynik' ? [{ napis: 'Zamknij', klasa: 'glowny', id: 'sc-zamknij', klik: () => zamknijOkno() }]
-    : s.krok === 'podglad' ? [anuluj, { napis: 'Wstecz', ikona: 'strzalka-lewo', id: 'sc-inny', klik: () => { Object.assign(s, { krok: 'plik', plik: '', nazwa: '', bez_pliku: false, podglad: null }); dalej(); } },
-      { napis: 'Start', klasa: 'glowny', id: 'sc-start', klik: () => startuj() }]
-    : [Object.assign({}, anuluj, { wylaczony: s.krok === 'czyta' })]);
-  if (s.krok === 'czyta') {
-    el.innerHTML = `<p>${escHtml(s.napis || 'Czytam plik…')}</p><progress class="sp-postep-importu" aria-label="${escHtml(s.napis || 'Czytam plik')}"></progress>`;
-    return;
-  }
-  if (s.krok === 'plik') {
-    el.innerHTML = `<p class="slaby"><b>Krok 1 z 3.</b> Wybierz plik z przycisku „Pobierz kopię (JSON)” w dotychczasowym CRM — ten sam co w „Import z CRM”. Nic się jeszcze nie zapisze.</p>
-      <label>Plik kopii CRM (.json, do 12 MB)<input type="file" id="sc-plik" accept=".json,application/json"></label>
-      <p class="slaby">Dane z CRM są już wgrane („Import z CRM”)? Wtedy bez pliku — „Start” nada tylko funkcje.</p>
-      <div class="przyciski"><button type="button" id="sc-bez-pliku">Dane już wgrane — tylko funkcje</button></div>`;
-    el.querySelector('#sc-bez-pliku').onclick = async () => {
-      Object.assign(s, { nazwa: '', plik: '', bez_pliku: true, krok: 'czyta', napis: 'Czytam konta…' });
-      dalej();
-      try {
-        s.podglad = await sprobuj(() => SP.post('/start-crm/podglad', { bez_pliku: true }));
-      } catch (e) { komunikat(poLudzku(e), 'blad'); s.podglad = null; }
-      s.wybory = {};
-      spLista(s.podglad, 'konta').forEach(k => { s.wybory[k.id] = k.propozycja || 'bez_zmian'; });
-      s.krok = s.podglad ? 'podglad' : 'plik';
-      if (!s.podglad) s.bez_pliku = false;
-      dalej();
-    };
-    el.querySelector('#sc-plik').onchange = async ev => {
-      const plik = ev.target.files[0];
-      if (!plik) return;
-      if (plik.size > 12 * 1024 * 1024) return komunikat('Plik ma ponad 12 MB — wyeksportuj mniejszą kopię', 'blad');
-      Object.assign(s, { nazwa: plik.name, bez_pliku: false, krok: 'czyta', napis: `Czytam plik „${plik.name}”…` });
-      dalej();
-      try {
-        s.plik = await spCzytajPlik(plik);
-        s.podglad = await sprobuj(() => SP.post('/start-crm/podglad', { plik: s.plik, nazwa: s.nazwa }));
-      } catch (e) { komunikat(poLudzku(e), 'blad'); s.podglad = null; }
-      s.wybory = {};
-      spLista(s.podglad, 'konta').forEach(k => { s.wybory[k.id] = k.propozycja || 'bez_zmian'; });
-      s.krok = s.podglad ? 'podglad' : 'plik';
-      dalej();
-    };
-    return;
-  }
-  if (s.krok === 'wynik') {
-    const w = s.wynik || {}, imp = w.import || {}, kl = imp.klienci || {};
-    const osoby = spLista(w, 'osoby');
-    const zImportem = !!imp.kopia;
-    el.innerHTML = `<div class="wstega ${osoby.some(o => !o.ok) ? 'uwaga' : 'ok'}"><b>START CRM wykonany.</b> ${zImportem ? `Klienci: ${spIle(kl.dodane || 0, 'nowy', 'nowi', 'nowych')},
-        połączeni ${Number(kl.polaczone) || 0}, konflikty ${Number(kl.konflikty) || 0}. ` : ''}Funkcje: ${spIle(osoby.filter(o => o.ok).length, 'zmiana', 'zmiany', 'zmian')}${
-        osoby.some(o => !o.ok) ? `, nieudane ${osoby.filter(o => !o.ok).length}` : ''}.
-        ${zImportem ? `<div class="male" style="font-weight:400">Kopia bazy sprzed importu: ${escHtml(imp.kopia)}.</div>` : ''}</div>
-      ${osoby.length ? spTabelaStartCrm(osoby) : '<p class="slaby">Funkcji nie zmieniano.</p>'}
-      <p class="male slaby">„Cofnij funkcje (7 dni)” w Ustawieniach → Sprzedaż przywraca poprzednie funkcje. Importu danych się nie cofa.</p>`;
-    return;
-  }
-  const p = s.podglad || {}, imp = p.import || {}, L = imp.liczby || {}, kl = L.klienci || {};
-  const nowych = x => Number((L[x] || {}).nowych) || 0;
-  const funkcje = spLista(p, 'funkcje');
-  const konta = spLista(p, 'konta');
-  const panelGk = p.panel_gk || {};
-  const zmian = () => konta.filter(k => k.mozna && s.wybory[k.id] && s.wybory[k.id] !== 'bez_zmian').length;
-  el.innerHTML = `
-    <p class="slaby"><b>Krok 2 z 3 — co się zmieni.</b> ${p.bez_pliku ? 'Bez pliku — dane z CRM są już wgrane.' : `Plik: <b>${escHtml(s.nazwa)}</b>.`} Podgląd, nic jeszcze nie zapisano.</p>
-    ${p.bez_pliku ? '' : spKafelki('START CRM — import', [
-      spKafel('Nowi klienci', kl.nowych || 0, kl.nowych ? '' : 'zero', kl.w_pliku != null ? `w pliku ${kl.w_pliku}` : ''),
-      spKafel('Połączeni z kartoteką', kl.polaczonych || 0, kl.polaczonych ? 'dobrze' : 'zero', 'dopisane puste pola'),
-      spKafel('Konflikty', kl.konfliktow || 0, kl.konfliktow ? 'uwaga' : 'zero', 'zostaje wartość z Panelu SP'),
-      spKafel('Szanse', nowych('szanse'), nowych('szanse') ? '' : 'zero', 'nowe'),
-      spKafel('Zadania', nowych('zadania'), nowych('zadania') ? '' : 'zero', 'nowe'),
-      spKafel('Historia kontaktów', nowych('historia'), nowych('historia') ? '' : 'zero', 'nowe'),
-    ])}
-    ${spLista(imp, 'uwagi').length ? `<div class="wstega info">${spLista(imp, 'uwagi').map(u => escHtml(u)).join('<br>')}</div>` : ''}
-    <h3 class="sp-sekcja">${ikonka('konta')}Funkcje sprzedaży <span class="slaby male">${konta.length}</span></h3>
-    <div class="tabela-przewijana"><table class="tabela-karty sp-tabela"><thead><tr><th class="tekst">Osoba</th><th class="tekst">Teraz</th>
-      <th class="tekst">W CRM</th><th class="tekst">Po „Start”</th></tr></thead><tbody>
-      ${konta.map(k => `<tr><td class="tekst" data-etykieta="Osoba">${escHtml(k.imie || '')}</td>
-        <td class="tekst" data-etykieta="Teraz">${escHtml(k.obecna || '—')}</td>
-        <td class="tekst" data-etykieta="W CRM">${k.crm_rola ? escHtml(k.crm_rola) : '<span class="slaby">—</span>'}${
-          k.skad === 'ustawienia' ? '<span class="male slaby sp-blok">propozycja z ustawień</span>' : ''}</td>
-        <td class="tekst" data-etykieta="Po „Start”">${k.mozna
-          ? `<select data-sc-konto="${escHtml(String(k.id))}" aria-label="Funkcja po START: ${escHtml(k.imie || '')}">${spOpcje(funkcje.map(f => [f.kod, f.nazwa]), s.wybory[k.id] || 'bez_zmian')}</select>`
-          : `<span class="slaby male">${escHtml(k.powod || 'Bez zmian')}</span>`}</td></tr>`).join('')}
-    </tbody></table></div>
-    <div class="wstega info">${escHtml(SP_START_CRM_UWAGA)}</div>
-    ${panelGk.mozna ? '' : `<div class="wstega blad">${escHtml(panelGk.komunikat || 'Bez połączenia z Panelem Zarządczym GK funkcji nie nadam.')}</div>`}
-    <p class="male slaby"><b>Krok 3 z 3.</b> ${p.bez_pliku ? '„Start” nadaje wybrane funkcje' : '„Start” importuje dane (przed zapisem kopia bazy) i nadaje wybrane funkcje'} — każdej osobie osobno, z wynikiem tutaj.</p>`;
-  el.querySelectorAll('[data-sc-konto]').forEach(x => x.onchange = () => { s.wybory[x.dataset.scKonto] = x.value; });
-  async function startuj() {
-    const ile = zmian();
-    if (!await potwierdz('Uruchomić START CRM?',
-      p.bez_pliku ? `Bez importu (dane już wgrane). Zmiana funkcji: ${spIle(ile, 'osoba', 'osoby', 'osób')}.`
-        : `Import: nowi klienci ${kl.nowych || 0}, połączeni ${kl.polaczonych || 0}. Zmiana funkcji: ${spIle(ile, 'osoba', 'osoby', 'osób')}. Przed zapisem program zrobi kopię bazy.`,
-      { tak: 'Start', nie: 'Anuluj' })) return;
-    const funkcjeOsob = {};
-    konta.filter(k => k.mozna).forEach(k => { funkcjeOsob[k.id] = s.wybory[k.id] || 'bez_zmian'; });
-    Object.assign(s, { krok: 'czyta', napis: p.bez_pliku ? 'Nadaję funkcje…' : 'Importuję i nadaję funkcje…' });
-    dalej();
-    const w = await sprobuj(() => SP.post('/start-crm/wykonaj', p.bez_pliku ? { bez_pliku: true, funkcje: funkcjeOsob }
-      : { plik: s.plik, nazwa: s.nazwa, funkcje: funkcjeOsob }));
-    if (w) {
-      Object.assign(s, { krok: 'wynik', wynik: w });
-      spStartCrmStan = Object.assign({}, w, { import: undefined, osoby: undefined });
-      stan._spKlienci = null; stan.klienci = [];
-      if (karta) spRysujStartCrm(karta, true);
-    } else s.krok = 'podglad';
-    dalej();
-  }
-}
-function spTabelaStartCrm(osoby) {
-  return `<div class="tabela-przewijana"><table class="tabela-karty sp-tabela"><thead><tr><th class="tekst">Osoba</th><th class="tekst">Było</th>
-      <th class="tekst">Jest</th><th class="tekst">Wynik</th></tr></thead><tbody>
-    ${osoby.map(o => `<tr><td class="tekst" data-etykieta="Osoba">${escHtml(o.imie || '')}</td>
-      <td class="tekst" data-etykieta="Było">${escHtml(o.z || '—')}</td><td class="tekst" data-etykieta="Jest">${escHtml(o.na || '—')}</td>
-      <td class="tekst" data-etykieta="Wynik">${o.ok ? '<span class="plakietka p-dostarczone">OK</span>'
-        : `<span class="plakietka p-nieudane">błąd</span> <span class="male">${escHtml(o.blad || '')}</span>`}</td></tr>`).join('')}
-  </tbody></table></div>`;
-}
-async function spCofnijStartCrm(karta, st) {
-  const w = (st && st.wykonany) || {};
-  const osoby = spLista(w, 'osoby').filter(o => o.ok);
-  if (!await potwierdz('Cofnąć funkcje z START CRM?',
-    `Przywrócę poprzednie funkcje: ${osoby.map(o => `${o.imie} (${o.na} → ${o.z})`).join(', ') || '—'}. Importu danych się nie cofa. Osobie, której ktoś później zmienił funkcję ręcznie, nic nie zmienię.`,
-    { tak: 'Cofnij funkcje', nie: 'Anuluj' })) return;
-  const r = await sprobuj(() => SP.post('/start-crm/cofnij', {}));
-  if (!r) return;
-  spStartCrmStan = Object.assign({}, r, { osoby: undefined });
-  spRysujStartCrm(karta, true);
-  okno({ tytul: 'START CRM — cofnięte', ikona: 'cofnij', szerokie: true,
-    tresc: `${spTabelaStartCrm(spLista(r, 'osoby'))}<p class="male slaby">Import danych zostaje bez zmian.</p>`,
-    przyciski: [{ napis: 'Zamknij', klik: z => z() }] });
-}
-
+/* START CRM i „Instrukcja CRM” (15.12, tymczasowe) usunięte 16.12 na prośbę właściciela — role nadaje się w Panelu Zarządczym GK,
+   a opis Sprzedaży jest w zwykłej Instrukcji (pasek). Endpointy /api/sprzedaz/start-crm zostają na serwerze bez przycisku. */
 function spKodZNazwy(n) {
   return String(n || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l')
     .replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 30) || 'status';

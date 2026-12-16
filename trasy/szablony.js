@@ -275,7 +275,7 @@ EKRANY.zaladunek = {
                 : `${niezgodne} ${odmiana(niezgodne, 'pozycja ma', 'pozycje mają', 'pozycji ma')}`}
               numer niezgodny z zamówieniem. Sprawdź, czy w aucie stoi właściwy towar.</div>` : ''}
           <p class="male slaby" id="z-instrukcja" style="margin-top:10px"${instrukcjaOtwarta ? '' : ' hidden'}>${trasa.wz_wymagane
-            ? 'Przy każdej pozycji potwierdź <b>każdy WZ</b> — zdjęcie dokumentu albo numer; musi się zgadzać z numerem biura. Bez zasięgu wpisz numer z dokumentu. Do tego <b>jedno zdjęcie całego ładunku</b>. Nie masz WZ? Zadzwoń do biura po numer.'
+            ? 'Przy każdej pozycji potwierdź załadunek, a potem zrób <b>jedno zdjęcie całego ładunku</b>. WZ fotografujesz dopiero <b>u klienta</b> — po wydaniu towaru, z numerem i podpisem klienta.'
             : `Przy każdej pozycji przepisz numer
             zamówienia <b>z dokumentu przy towarze</b>. Zdjęcie nie jest obowiązkowe — wystarczy
             jedno całego ładunku. Działa bez zasięgu.`}</p>
@@ -299,6 +299,7 @@ EKRANY.zaladunek = {
               <span class="adres">${escHtml(p.towar || 'towar nieokreślony')}</span>
               ${zrobione ? `<span class="dopisek">${zle
                   ? (ikonka('ostrzezenie') + 'numer nie zgadza się z zamówieniem')
+                  : trasa.wz_wymagane ? ikonka('haczyk') + 'załadowane'            // 16.12: bez numeru — WZ fotografuje się u klienta
                   : (ikonka('raporty') + 'numer ') + escHtml(p.numer_kierowcy || '') + ' — zgodny'}</span>` : ''}
               ${czekaPlyty ? `<span class="dopisek do-zabrania-czeka">${ikonka('ostrzezenie')}zaznacz „Sprawdzone — brak widocznych uszkodzeń”</span>` : ''}
               ${jestCoZabrac(p) ? `<span class="dopisek${czekaZabrane ? ' do-zabrania-czeka' : ''}">${ikonka('paczka')}do zabrania dodatkowo${
@@ -635,7 +636,7 @@ function tekstBrakowDoWyjazdu(b) {
   const przy = n => n + ' ' + odmiana(n, 'pozycji', 'pozycjach', 'pozycjach');
   const czesci = [];
   if (b.wz_biura) czesci.push('numeru WZ od biura przy ' + b.wz_biura + ' ' + odmiana(b.wz_biura, 'punkcie', 'punktach', 'punktach') + ' (zadzwoń do biura)');
-  if (b.numer) czesci.push((b.wz ? 'potwierdzenia WZ przy ' : 'numeru zamówienia przy ') + przy(b.numer));
+  if (b.numer) czesci.push((b.wz ? 'potwierdzenia załadunku przy ' : 'numeru zamówienia przy ') + przy(b.numer));
   if (b.zabrane) czesci.push('„Zabrane” przy ' + (b.numer ? b.zabrane : przy(b.zabrane)));
   if (b.plyty) czesci.push('„Sprawdzone — brak widocznych uszkodzeń” przy ' + (b.numer || b.zabrane ? b.plyty : przy(b.plyty)));
   if (b.ladunek) czesci.push('jednego zdjęcia całego ładunku');

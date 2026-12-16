@@ -32,6 +32,13 @@ function adresPliku(sciezka, token) {
     + '?t=' + encodeURIComponent(token);
 }
 
+/* Napis zdjęcia WZ (16.12): „WZ 1 (246/12/26)”, „WZ 1” albo '' — z pól wz_lp / wz_numer dopisanych przez serwer.
+   Czysta funkcja (ta sama reguła co etykieta_zdjecia_wz w trasex.py). */
+function etykietaZdjeciaWz(z) {
+  if (!z || !z.wz_lp) return '';
+  return 'WZ ' + z.wz_lp + (z.wz_numer ? ' (' + z.wz_numer + ')' : '');
+}
+
 /* --------------------------------------------------- galeria załączników */
 
 async function oknoZalacznikow(przystanekId, tytul) {
@@ -64,11 +71,17 @@ async function oknoZalacznikow(przystanekId, tytul) {
   // Podpis zdjęcia w powiększeniu: rodzaj dowodu i chwila zapisu (np. „dokument WZ · 14.12.2026 10:32”).
   const podpisZdjecia = (z, alt) => [alt, z.utworzono && typeof czasNaEkran === 'function' ? czasNaEkran(z.utworzono) : ''].filter(Boolean).join(' · ');
   // data-powieksz: te zdjęcia też otwierają się w powiększeniu nad oknem ze strzałkami (wydanie 14.12), jak pozostałe dowody.
-  const galeria = (lista, alt) => `<div class="galeria">${lista.map(z => `
+  // 16.12: zdjęcie WZ ma pod miniaturą swój napis „WZ 1 (246/12/26)” (który WZ punktu i numer biura — pola od serwera).
+  const galeria = (lista, rodzaj) => `<div class="galeria">${lista.map(z => {
+    const wzNapis = etykietaZdjeciaWz(z);
+    const alt = wzNapis ? (rodzaj === 'dokument WZ' ? wzNapis : rodzaj + ' · ' + wzNapis) : rodzaj;
+    return `
           <a class="dowod" href="${escHtml(adresPliku(z.plik, token))}" target="_blank" rel="noopener" title="${escHtml(podpisZdjecia(z, alt))}"
              data-powieksz="${escHtml(adresPliku(z.plik, token))}" data-rodzaj="${escHtml(podpisZdjecia(z, alt))}">
-            <img src="${escHtml(adresPliku(z.plik, token))}" alt="${escHtml(alt)}" loading="lazy">
-          </a>`).join('')}</div>`;
+            <img src="${escHtml(adresPliku(z.plik, token))}" alt="${escHtml(alt)}" loading="lazy">${
+              wzNapis ? `<span class="podpis-wz">${escHtml(wzNapis)}</span>` : ''}
+          </a>`;
+  }).join('')}</div>`;
 
   okno({
     tytul: 'Dowód dostawy — ' + (tytul || ''),
@@ -150,6 +163,8 @@ async function wydrukPotwierdzenia(przystanekId) {
       .podpis{border:1px solid #dfe5ec;border-radius:6px;max-width:320px;max-height:150px}
       .zdjecia{display:flex;gap:8px;flex-wrap:wrap}
       .zdjecia img{width:150px;height:150px;object-fit:cover;border:1px solid #dfe5ec;border-radius:6px}
+      .zdjecia figure{margin:0}
+      .zdjecia figcaption{font-size:11px;font-weight:600;text-align:center;margin-top:2px}
       .stopka{margin-top:26px;color:#63707e;font-size:11px;border-top:1px solid #dfe5ec;padding-top:8px}
       @media print{body{padding:10mm} .nodruku{display:none}}
     </style></head><body>
@@ -166,7 +181,7 @@ async function wydrukPotwierdzenia(przystanekId) {
         : escHtml(OPIS_STATUSU[p.status] || p.status.toUpperCase())}</span></td></tr>
       ${p.towar ? `<tr><th>Towar</th><td>${escHtml(p.towar)}</td></tr>` : ''}
       ${p.dokument ? `<tr><th>Numer zamówienia</th><td>${escHtml(p.dokument)}</td></tr>` : ''}
-      ${p.wz_numer ? `<tr><th>Dokument WZ</th><td>${escHtml(p.wz_numer)}${p.wz_potw_o ? ' — potwierdzone przez kierowcę' : ''}</td></tr>` : ''}
+      ${p.wz_numer ? `<tr><th>Dokument WZ</th><td>${escHtml(p.wz_numer)}${p.wz_potw_o ? (p.wz_potw_sposob === 'zdjecie' ? ' — kierowca zrobił zdjęcie WZ' : ' — potwierdzone przez kierowcę') : ''}</td></tr>` : ''}
       ${p.odebral ? `<tr><th>Odebrał</th><td><b>${escHtml(p.odebral)}</b></td></tr>` : ''}
       ${p.notatka ? `<tr><th>Uwagi</th><td>${escHtml(p.notatka)}</td></tr>` : ''}
       ${p.trasa ? `<tr><th>Trasa</th><td>Nr ${escHtml(String(p.trasa))}</td></tr>` : ''}
@@ -175,8 +190,9 @@ async function wydrukPotwierdzenia(przystanekId) {
         p.rejestracja ? ' (' + escHtml(p.rejestracja) + ')' : ''}</td></tr>
     </table>
     ${zdjecia.length ? `<p style="margin-top:16px"><b>Zdjęcia z dostawy</b></p>
-      <div class="zdjecia">${zdjecia.map(z =>
-        `<img src="${adresPliku(z.plik, token)}" alt="zdjęcie">`).join('')}</div>` : ''}
+      <div class="zdjecia">${zdjecia.map(z => etykietaZdjeciaWz(z)
+        ? `<figure><img src="${escHtml(adresPliku(z.plik, token))}" alt="${escHtml(etykietaZdjeciaWz(z))}"><figcaption>${escHtml(etykietaZdjeciaWz(z))}</figcaption></figure>`
+        : `<img src="${adresPliku(z.plik, token)}" alt="zdjęcie">`).join('')}</div>` : ''}
     ${podpis ? `<p style="margin-top:16px"><b>Podpis odbierającego</b></p>
       <img class="podpis" src="${adresPliku(podpis.plik, token)}" alt="podpis">` : ''}
     <div class="stopka">Wydrukowano ${escHtml(czasTeraz())} z Panelu Zarządczego SP.</div>
