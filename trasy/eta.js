@@ -425,7 +425,7 @@ const ETA = (() => {
       ? `<span class="slaby"> · ${ikonka('przerwa')}w drodze przerwa ${p.przerwa_przed} min</span>` : '';
     if (p.spoznienie) {
       return `<span style="color:var(--czerwony);font-weight:700">${ikonka('ostrzezenie')}${godzina} — nie zdążysz,`
-        + ` zamykają ${escHtml(p.okno_do)}</span>` + przerwa;
+        + (p.nasze ? ` termin ${escHtml(p.okno_do)}` : ` zamykają ${escHtml(p.okno_do)}`) + '</span>' + przerwa;
     }
     if (p.za_wczesnie && p.za_wczesnie > 15) {
       return `<span style="color:var(--zolty)">${ikonka('zegar')}${godzina} — otwierają dopiero`

@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Panel Zarządczy SP — instrukcja Sprzedaży (CRM)</title>
+<!-- Instrukcja nowych funkcji Sprzedaży (CRM w Panelu SP, właściciel 15.12: w Ustawieniach → Sprzedaż obok START CRM).
+     Leży w web/, więc trafia na GitHub Pages razem z aplikacją; sw.js trzyma jej kopię na brak zasięgu. Bez skryptów i bez danych
+     (żadnych nazwisk ani klientów). -->
+<style>
+  :root { --grafit: #4E4E4E; --pomarancz: #E0922E; --tlo: #f6f6f7; --karta: #ffffff; --tekst: #2b2b2d; --slaby: #6d6d72; --linia: #e2e2e4; }
+  @media (prefers-color-scheme: dark) { :root { --tlo: #191817; --karta: #232221; --tekst: #ECEBE9; --slaby: #ADABA8; --linia: #3E3D3B; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif; font-size: 16px; line-height: 1.5;
+         color: var(--tekst); background: var(--tlo); padding-bottom: env(safe-area-inset-bottom); }
+  header { background: var(--grafit); color: #fff; padding: 12px 16px; display: flex; align-items: center; gap: 12px;
+           border-bottom: 3px solid var(--pomarancz); position: sticky; top: 0; }
+  header img { height: 32px; width: auto; filter: brightness(0) invert(1); }   /* znak jest grafitowy jak pasek — jednolita biel, jak w menu aplikacji */
+  header h1 { font-size: 18px; margin: 0; flex: 1; }
+  header a { color: #fff; font-weight: 600; text-decoration: none; padding: 8px 12px; border: 1px solid rgba(255,255,255,.5); border-radius: 8px; min-height: 44px; display: inline-flex; align-items: center; }
+  main { max-width: 760px; margin: 0 auto; padding: 16px; }
+  section { background: var(--karta); border: 1px solid var(--linia); border-radius: 12px; padding: 4px 16px 12px; margin-bottom: 14px; }
+  h2 { font-size: 18px; margin: 14px 0 6px; padding-bottom: 4px; border-bottom: 2px solid var(--pomarancz); }
+  p, ul, ol { margin: 6px 0; }
+  ul, ol { padding-left: 22px; }
+  li { margin: 4px 0; }
+  .slabe { color: var(--slaby); font-size: 14px; }
+  h3 { font-size: 16px; margin: 12px 0 4px; }
+  .sciezka { display: block; margin: 6px 0 8px; padding: 6px 10px; background: var(--tlo); border-left: 3px solid var(--pomarancz); }
+  .ramka { border: 1px solid var(--linia); border-radius: 8px; padding: 8px 12px; margin: 8px 0 12px; background: var(--tlo); }
+  .czerwony { color: #b3261e; font-weight: 600; }
+  .bursztyn { color: #a8670b; font-weight: 600; }
+  @media (prefers-color-scheme: dark) { .czerwony { color: #f2867d; } .bursztyn { color: #e8b25c; } }
+  .tabela { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; margin: 6px 0 12px; font-size: 14px; }
+  th, td { border: 1px solid var(--linia); padding: 6px 8px; text-align: left; vertical-align: top; }
+  th { background: var(--tlo); }
+  .male { font-size: 14px; color: var(--slaby); }
+</style>
+</head>
+<body>
+<header>
+  <img src="logo-gkf.png" alt="GK Factory" width="57" height="32">
+  <h1>Sprzedaż (CRM) — instrukcja</h1>
+  <a href="./">Wróć do aplikacji</a>
+</header>
+<main>
+
+<section>
+<h2>1. Co się zmienia od jutra</h2>
+<ul>
+  <li><b>Logujesz się kontem GK</b> — tym samym loginem i hasłem co w Panelu Zarządczym GK. Hasło wpisujesz raz na 16 godzin na danym urządzeniu. Osobnego konta do CRM już nie potrzeba.</li>
+  <li><b>Sprzedaż jest w menu Panelu SP</b> — pozycja „Sprzedaż” obok „Trasy” i „Klienci”. U góry ekranu są pigułki: „Mój dzień”, „Szanse”, „Zadania”, „Wizyty”, „Macierz”, „Faktury transportowe”. Klienci są wspólni dla Tras i Sprzedaży (jedna kartoteka).</li>
+  <li><b>Kolory znaczą zawsze to samo:</b> <span class="czerwony">czerwony</span> = po terminie (zaległe zadanie, szansa po terminie, wizyta z przeszłości, „Poza rytmem”); <span class="bursztyn">bursztyn</span> = uwaga, termin w ciągu 7 dni albo brak następnego kroku. Czerwona liczba przy „Sprzedaż” w menu i na dolnym pasku telefonu mówi, ile jest rzeczy po terminie. Zero się nie wyświetla.</li>
+  <li><b>Dane z CRM są już wgrane do Panelu SP.</b> Szef Sprzedaży sprawdza je i, gdy wszystko się zgadza, klika „START CRM” (rozdział 2) — wtedy zespół dostaje funkcje sprzedaży. Do tego czasu zespół ma konto Podgląd, a Sprzedaż widzą Szef, Menedżer i Prezes.</li>
+  <li>Program działa na komputerze i na telefonie (ten sam adres Panelu SP). Na telefonie dolny pasek ma najwyżej 4 ekrany, reszta jest pod „Więcej”.</li>
+</ul>
+</section>
+
+<section>
+<h2>2. START CRM — jednorazowe przejście z CRM</h2>
+<p>START CRM robi dwie rzeczy naraz: przenosi dane z CRM (klienci, szanse, zadania i wyjazdy, historia kontaktów, cele KPI, marża, archiwum faktur) i nadaje osobom funkcje sprzedaży (Handlowiec, Przedstawiciel). Może to zrobić Szef Sprzedaży albo Menedżer.</p>
+<ol>
+  <li>W dotychczasowym CRM kliknij „Pobierz kopię (JSON)” i zapisz plik.</li>
+  <li>W Panelu SP: <b>Ustawienia → Sprzedaż (Słowniki i cele) → karta „START CRM” → „START CRM”</b>.</li>
+  <li><b>Krok 1 z 3:</b> dane są już wgrane, więc kliknij „Dane już wgrane — tylko funkcje” (zostanie sam wybór funkcji). Albo wybierz świeży plik kopii (.json, do 12 MB) — import dopisze tylko to, czego jeszcze nie ma. Jeśli w dotychczasowym CRM coś dopisano po wgraniu danych, wybierz świeżą kopię — dotychczasowy CRM działa dalej bez zmian (Panel SP nie łączy się z nim, czyta tylko plik). Nic się jeszcze nie zapisuje. Z okna wychodzisz przyciskiem „Anuluj”.</li>
+  <li><b>Krok 2 z 3 — co się zmieni:</b> kafelki „Nowi klienci”, „Połączeni z kartoteką”, „Konflikty”, „Szanse”, „Zadania”, „Historia kontaktów”. Pod nimi tabela „Funkcje sprzedaży”: każda osoba z kolumnami „Teraz”, „W CRM” i „Po „Start”” — przy każdej wybierasz funkcję z listy (albo zostawiasz bez zmian). Przyciski są w jednym pasku na dole okna: „Anuluj”, „Wstecz” (powrót do wyboru pliku), „Start”.</li>
+  <li><b>Krok 3 z 3:</b> „Start” i potwierdzenie „Start”. Program najpierw robi kopię bazy, potem importuje dane i nadaje funkcje każdej osobie osobno.</li>
+  <li><b>Wynik:</b> „START CRM wykonany” z liczbami i tabelą osób (Było / Jest / Wynik: OK albo błąd). Okno zamykasz przyciskiem „Zamknij”.</li>
+</ol>
+<div class="ramka">
+  <b>Bezpieczeństwo.</b> Hasła i loginy się nie zmieniają. Osoba z nową funkcją zobaczy nowe menu po odświeżeniu; z aplikacji GK (Panel GK, hala) zostanie wylogowana i wejdzie tym samym hasłem. Inne role osoby (hala, GK Flota, czas pracy) zostają.
+  Przez 7 dni w karcie START CRM jest przycisk „Cofnij funkcje (N dni)” — przywraca poprzednie funkcje. <b>Importu danych się nie cofa</b> — dane zostają. Klienci łączą się z kartoteką Panelu SP (po NIP przy tym samym adresie albo po nazwie i adresie); przy różnicach wygrywa wartość z Panelu SP. Ponowny import tego samego pliku nie robi dubli.
+</div>
+</section>
+
+<section>
+<h2>3. Funkcje według ekranów</h2>
+
+<div class="ekran">
+<h3>Mój dzień (na telefonie handlowca i przedstawiciela: „Dziś”)</h3>
+<p>Start dnia. Przełącznik „Ja” / „Zespół”. W widoku „Ja”: „Zaległe” (czerwone), „Moje zadania na dziś”, „Wizyty dziś” i „Szanse bez następnego kroku”. W widoku „Zespół” (Szef): kafelki „Zadania zespołu dziś”, „Zaległe w zespole”, „Szanse bez kroku”, „Tempo KPI zespołu”, karta „Rytm zespołu” (tygodnie T1–T5 każdej osoby: „W rytmie”, „Lekko za tempem”, „Poza rytmem”), „Sygnały rytmu” i szanse bez kroku całego zespołu, najwyższa wartość na górze. U góry przyciski „Zarejestruj kontakt” (notatkę można podyktować), „+ Nowe zadanie”, „+ Nowa szansa”.</p>
+<span class="sciezka"><b>Sprzedaż → Mój dzień → Zespół</b> · szczegóły tempa: „Szczegóły w Statystykach”</span>
+</div>
+
+<div class="ekran">
+<h3>Szanse</h3>
+<p>Lejek sprzedaży w kolumnach etapów; nad każdą kolumną liczba szans i suma w zł. Pigułki „Aktywne”, „Pilne”, „Wygrane”, „Przegrane”, filtr „Lejek” i wybór osoby. Kliknięcie szansy otwiera okno: pasek etapów, „Lista kontrolna etapu” (pozycje „Wymagane” i „Opcjonalne”), przycisk „Kolejny etap: …” — <b>nieaktywny, dopóki nie odhaczysz wszystkich „Wymagane”</b> (pod nim napis „Najpierw odhacz wymagane: N”). Dalej wartość, marża, termin, opiekun, „Następny krok” i „Kiedy”, prognoza marży, „Wygrana” / „Przegrana” (z powodem utraty) i „Historia szansy” z „+ Dodaj kontakt”. Zmiany zatwierdzasz „Zapisz”.</p>
+<span class="sciezka"><b>Sprzedaż → Szanse → kliknij szansę</b> · nowa: <b>Sprzedaż → Szanse → „+ Nowa szansa”</b></span>
+</div>
+
+<div class="ekran">
+<h3>Pilne</h3>
+<p>To samo co „Pilne szanse” w CRM: aktywne szanse z terminem w ciągu 7 dni albo po terminie. Po terminie — czerwona plakietka „Po terminie · data”, w 7 dni — bursztynowa „Termin …”. Przy szansie widać następny krok albo „Bez kroku”. Liczba przy pigułce „Pilne” jest czerwona, gdy coś jest po terminie.</p>
+<span class="sciezka"><b>Sprzedaż → Szanse → „Pilne”</b> (albo „Pokaż” na wstędze w „Mój dzień”)</span>
+</div>
+
+<div class="ekran">
+<h3>Zadania</h3>
+<p>Telefony, zadania i wyjazdy. Widoki: „Tydzień” (pasek dni z liczbą zadań i lista dnia „zrobione / wszystkie”), „Dziś”, „Jutro”, „Zaległe”, „Do zaplanowania” (zadania bez dnia, np. z Macierzy), „Bez oferty” (zakończone wyjazdy bez oferty), „Wszystkie”; filtry „Rodzaj” i „Osoba”. Przy zadaniu widać, kto je zlecił („od: …”). „Oznacz jako zrobione” otwiera okno „Zrobione”: „Klient na miejscu” (przy wyjeździe), „Złożono ofertę”, „Złożył zamówienie” i „Notatka” — trafia do historii kontaktów klienta i liczy się do KPI. Zadanie dla innej osoby pojawia się u niej pod dzwonkiem „Powiadomienia”.</p>
+<span class="sciezka"><b>Sprzedaż → Zadania → „+ Nowe zadanie”</b> · zamknięcie: <b>„Oznacz jako zrobione” → „Zrobione”</b></span>
+</div>
+
+<div class="ekran">
+<h3>Wizyty (dawne „Wyjazdy”)</h3>
+<p>Plan wizyt przedstawiciela i handlowców: „Według daty” (strzałki dnia), „Tydzień”, „Zaległe”; filtry osoby i klienta. „Trasa w Mapach” otwiera trasę całego dnia w Mapach Google. Przedstawiciel na miejscu klika „Na miejscu”, a po rozmowie „Zakończ wizytę” (klient na miejscu, oferta, zamówienie, notatka i następny krok). Wizytę można „Odwołaj”. Zamówienie od klienta przedstawiciel wysyła przyciskiem „+ Zamówienie / zapytanie” → „Wyślij do biura” — trafia do Spedytora jako „Do zaplanowania”.</p>
+<span class="sciezka"><b>Sprzedaż → Wizyty → „Według daty” → „+ Wizyta”</b> · trasa dnia: <b>„Trasa w Mapach”</b></span>
+</div>
+
+<div class="ekran">
+<h3>Klienci</h3>
+<p>Ta sama kartoteka co w Trasach, z filtrami sprzedaży na wierzchu: „Czyi klienci”, „Opiekun” (także „Bez opiekuna”), „Status”, „Źródło”, „Prospecting”, „Archiwum N” i „Znajdź duplikaty”. Karta klienta ma części „Sprzedaż” (status, opiekun, źródło), „Transport” („Fakturujemy za transport”, „Kwota za dostawę (zł netto)”, „Zwolniony z transportu (decyzja Szefa Sprzedaży)”), „Warunki handlowe” (Standardowe / Specjalne), „Aktywne szanse”, „Otwarte zadania i wyjazdy”, „Dostawy” (terminy dostaw z Tras) i „Historia kontaktów”. Transport i warunki zmienia tylko Szef Sprzedaży. Przyciski w karcie: „Archiwizuj” (z powodem), „Przywróć z archiwum”, „Połącz z podobnym”.</p>
+<span class="sciezka"><b>Klienci → kliknij klienta</b> · duplikaty: <b>Klienci → „Znajdź duplikaty” → „Połącz z wybranym”</b></span>
+</div>
+
+<div class="ekran">
+<h3>Faktury transportowe</h3>
+<p>Pozycje biorą się same z odebranych i zatwierdzonych dostaw klientów, którzy mają kwotę za dostawę — nic nie trzeba przepisywać. Okres „Od” – „Do”, kafelki „Realizacja”, „Należne wg stawek”, „Doliczone”, „Czeka na doliczenie”, „Obniżki”, „Zwolnione z transportu” i pasek realizacji z progami 80 % i 100 %. Zakładki: „Do doliczenia do faktury”, „Doliczone do faktury”, „Zwolnione z transportu”, „Obniżone”. Przy pozycji: „Dolicz do faktury” (kwota, przy obniżce powód), „Zwolnij”, „Cofnij”. Na dole „Archiwum z CRM (N)” — decyzje sprzed przejścia, tylko do wglądu.</p>
+<span class="sciezka"><b>Sprzedaż → Faktury transportowe → „Do doliczenia do faktury” → „Dolicz do faktury”</b></span>
+</div>
+
+<div class="ekran">
+<h3>Macierz</h3>
+<p>Portfel klientów 2×2: „1. TOP”, „2. Rozwojowi”, „3. Duży potencjał”, „4. Mały potencjał” (oś: roczny obrót i liczba miesięcy zakupowych). Kliknij grupę, wybierz „Miesiąc”, „Rodzaj” (Telefon / Wyjazd) i osobę, zaznacz klientów i kliknij „Wrzuć handlowcowi do koszyka „Do zaplanowania””. U osoby pojawiają się zadania bez dnia w Zadania → „Do zaplanowania”. Licznik „Rozdysponowano N / M” pokazuje postęp; status klienta w miesiącu: „Do zaplanowania”, „Zaplanowano”, „Wykonano”.</p>
+<span class="sciezka"><b>Sprzedaż → Macierz → grupa → zaznacz klientów → „Wrzuć handlowcowi do koszyka „Do zaplanowania””</b></span>
+</div>
+
+<div class="ekran">
+<h3>Statystyki → Sprzedaż (dawna „Analityka”)</h3>
+<p>Części: „Marża i aktywność” (cel marży, prognoza, wykres realizacji, win rate, etapy i powody utraty), „Tygodniowa realizacja KPI” (T1–T5 każdej osoby, sygnały rytmu, wpisywanie wyników ręcznych przyciskiem „Wpisz tydzień”), „Faktury transportowe”, „Prospecting” (lejek od pierwszego telefonu do ponownego zamówienia, „Utknęli w lejku”), „Spotkania i telefony” (tabela na osobę i „Razem zespół”). Okresy: „Ten tydzień”, „Poprzedni tydzień”, „Ten miesiąc”, „Poprzedni miesiąc”, „Zakres” i inne. Wydruk: „Drukuj / PDF”. Zamówienie w prospectingu = dostawa klienta w Trasach, liczona sama.</p>
+<span class="sciezka"><b>Statystyki → Sprzedaż → część → okres → „Drukuj / PDF”</b></span>
+</div>
+
+<div class="ekran">
+<h3>Ustawienia → Sprzedaż (Słowniki i cele)</h3>
+<p>Tylko Szef Sprzedaży i Menedżer. Rozwijane karty: „Statusy klientów”, „Lejki i etapy” (z listami kontrolnymi: „+ Pozycja listy kontrolnej”, znacznik „wymagane”), „Powody utraty”, „Powody archiwizacji”, „Cele KPI” (osoba, „Wczytaj cele startowe”, „+ Dodaj cel”, „Skąd wynik”: „Liczy program” albo „Wpisywany ręcznie”, „Zapisz cele osoby”), „Progi Macierzy”, „Import z CRM” i „START CRM”. Nic nie jest kasowane — niepotrzebną pozycję wyłączasz znacznikiem „aktywny”. Zmiany słowników zatwierdza „Zapisz”.</p>
+<span class="sciezka"><b>Ustawienia → Sprzedaż → „Cele KPI” → osoba → „+ Dodaj cel” → „Zapisz cele osoby”</b></span>
+</div>
+</section>
+
+<section>
+<h2>4. Kto co widzi</h2>
+<div class="tabela"><table>
+  <tr><th style="width:24%">Funkcja</th><th>Co widzi i co może w Sprzedaży</th></tr>
+  <tr><td><b>Szef Sprzedaży</b></td><td>Wszystko: cały zespół, wszyscy klienci, przydział opiekunów, Macierz, Faktury transportowe, Statystyki, Ustawienia → Sprzedaż, Import z CRM i START CRM. Trasy jak dotąd.</td></tr>
+  <tr><td><b>Menedżer</b></td><td>Tak samo jak Szef Sprzedaży.</td></tr>
+  <tr><td><b>Prezes</b></td><td>Wszystko <b>tylko do odczytu</b> (bez zapisów), Pulpit z mapą aut i przedstawiciela.</td></tr>
+  <tr><td><b>Handlowiec</b></td><td>Swoi klienci (zapis), pozostali klienci w skrócie do wyszukania; szanse, zadania, telefony, wizyty swoich klientów, „Dostawy klientów” (terminy dostaw swoich klientów). Telefon: „Dziś”, „Zadania”, „Szanse”, „Klienci”.</td></tr>
+  <tr><td><b>Przedstawiciel</b></td><td>Widok terenowy: „Dziś” z wizytami po kolei, „Wizyty”, „Klienci”, „Szanse”; pod „Więcej”: „Zadania”, „Zamówienia”. Notatki można dyktować. Zamówienie od klienta idzie do Spedytora.</td></tr>
+  <tr><td><b>Spedytor</b> (dawniej „Biuro”)</td><td>Trasy jak dotąd. Ze Sprzedaży tylko lista „Do zaplanowania” na Pulpicie: zamówienia od przedstawiciela i handlowców — „Wstaw do trasy” albo „Odrzuć” z powodem.</td></tr>
+  <tr><td><b>Spedytor + Handlowiec</b></td><td>Pulpit i Trasy jak Spedytor, a do tego „Sprzedaż” w menu z funkcjami Handlowca.</td></tr>
+  <tr><td><b>Podgląd</b></td><td>Bez Sprzedaży (klienci i wizyty to dane handlowe). Trasy do wglądu; od 16.12 przy czekających punktach dodaje, poprawia i usuwa WZ: numer albo zdjęcie (rozdział 5).</td></tr>
+</table></div>
+<p class="male">Funkcje nadaje START CRM albo Menedżer w Panelu Zarządczym GK (konto osoby → role zespołu). Uprawnienia pilnuje serwer, nie tylko ekran.</p>
+</section>
+
+<section>
+<h2>5. Zmiany w WZ (Trasy)</h2>
+<ul>
+  <li><b>Jeden WZ przy naszych punktach i jednym kliencie.</b> Ten sam numer WZ może stać przy dowolnej liczbie naszych punktów (np. GK Rostarzewo, SP Wolsztyn) i przy jednym kliencie na trasie. Gdy ten sam numer wpiszesz przy drugim kliencie, program go nie zapisze i pokaże komunikat: „Numer … jest już przy punkcie … — ten sam WZ może być tylko przy naszych punktach i jednym kliencie”.</li>
+  <li><b>Krótki numer.</b> Program sam wycina z numeru część złożoną z samych liter, np. „WZ 246/SPNWTN/12/26” pokazuje jako „WZ 246/12/26”. Możesz od razu wpisać krótko: „WZ 246/12/26”. Pełny i krótki zapis program uznaje za ten sam dokument. Za krótki numer odrzuca komunikatem „Wpisz cały numer WZ z dokumentu (np. WZ 246/12/26)”.</li>
+  <li><b>Konta Podglądu wpisują WZ.</b> Przy punkcie, który jeszcze czeka, osoba z kontem Podgląd widzi przycisk „+ WZ” (czerwony, gdy punkt nie ma jeszcze żadnego WZ). Otwiera się okno „Dodaj WZ”: numer wpisany ręcznie albo „Zdjęcie WZ” → „Zapisz WZ”. Kliknięcie numeru WZ otwiera okno „Popraw WZ” z przyciskami „Usuń WZ” i „Zapisz WZ”. Ze zdjęć konto Podgląd widzi tylko zdjęcia WZ. Reszty trasy nie zmienia.</li>
+</ul>
+</section>
+
+<section>
+<h2>6. Najczęstsze czynności krok po kroku</h2>
+<ol>
+  <li><b>Sprawdzić, co dziś pali się w zespole:</b> Sprzedaż → Mój dzień → „Zespół” → kafelki „Zaległe w zespole” i „Szanse bez kroku” → kliknij szansę → wpisz „Następny krok” i „Kiedy” → „Zapisz”.</li>
+  <li><b>Zlecić zadanie handlowcowi:</b> Sprzedaż → Zadania → „+ Nowe zadanie” → rodzaj (Telefon / Zadanie / Wyjazd), temat, klient, dzień, osoba → „Zapisz”. Osoba dostaje powiadomienie.</li>
+  <li><b>Przesunąć szansę do kolejnego etapu:</b> Sprzedaż → Szanse → kliknij szansę → odhacz pozycje „Wymagane” → „Kolejny etap: …”. Na koniec „Wygrana” albo „Przegrana” (z powodem).</li>
+  <li><b>Zapisać rozmowę z klientem:</b> Sprzedaż → Mój dzień → „Zarejestruj kontakt” → klient, rodzaj, notatka (można podyktować) → „Zapisz kontakt”. Albo w karcie klienta: Historia kontaktów → „+ Dodaj kontakt”.</li>
+  <li><b>Rozdzielić klientów z Macierzy na miesiąc:</b> Sprzedaż → Macierz → grupa (np. „2. Rozwojowi”) → „Miesiąc”, „Rodzaj”, osoba → zaznacz klientów → „Wrzuć handlowcowi do koszyka „Do zaplanowania””.</li>
+  <li><b>Doliczyć transport do faktury:</b> Sprzedaż → Faktury transportowe → okres → „Do doliczenia do faktury” → przy pozycji „Dolicz do faktury” → „Doliczona kwota (zł netto)” (przy obniżce „Powód obniżki”) → „Zapisz”. Klient bez opłaty: „Zwolnij”.</li>
+  <li><b>Ustawić cele KPI na miesiąc:</b> Ustawienia → Sprzedaż → „Cele KPI” → osoba → „Wczytaj cele startowe” albo „+ Dodaj cel” → „Cel na miesiąc”, „Skąd wynik” → „Zapisz cele osoby”. Postęp: Statystyki → Sprzedaż → „Tygodniowa realizacja KPI”.</li>
+  <li><b>Wydrukować raport dla zarządu:</b> Statystyki → Sprzedaż → „Marża i aktywność” albo „Spotkania i telefony” → okres → „Drukuj / PDF”.</li>
+</ol>
+</section>
+
+</main>
+</body>
+</html>

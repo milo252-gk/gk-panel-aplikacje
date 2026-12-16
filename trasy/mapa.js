@@ -322,6 +322,8 @@ const Mapa = (() => {
     zaloz, odswiezWszystkie, rysujTrase, rysujSlad, znacznikPozycji,
     przesunZnacznik, usunZnacznik, przyblizDo, przesunDo, otworzDymek,
     znacznikFirmowy, dopasujWidok, przebiegPoDrogach,
+    // Sprzedaż (15.12): okrągły znacznik osoby z inicjałami (przedstawiciel — pomarańcz, klasa w style.css).
+    znacznikOsoby: (mapa, punkt, napis, klasa, dymek) => znacznik(mapa, punkt, napis, klasa, 30, dymek),
   };
 })();
 

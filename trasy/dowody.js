@@ -35,9 +35,12 @@ function adresPliku(sciezka, token) {
 /* --------------------------------------------------- galeria załączników */
 
 async function oknoZalacznikow(przystanekId, tytul) {
-  const [zalaczniki, token] = await Promise.all([
+  // 15.12 (właściciel: „przy każdym zdjęciu widać, czego dotyczy”): okno otwiera się też z Historii klienta i Szukaj, gdzie nie ma
+  // otoczenia trasy — linia „Nr 413 · data · kierowca · auto · adres” z danych potwierdzenia (te same uprawnienia); bez nich okno jak dawniej.
+  const [zalaczniki, token, kontekst] = await Promise.all([
     API.get(`/api/przystanki/${przystanekId}/zalaczniki`),
     tokenDoPlikow(),
+    API.get(`/api/przystanki/${przystanekId}/potwierdzenie`).catch(() => null),
   ]);
   if (!zalaczniki.length) {
     komunikat('Ten punkt nie ma zdjęć, podpisu ani zdjęcia z załadunku');
@@ -55,10 +58,15 @@ async function oknoZalacznikow(przystanekId, tytul) {
   const wz = zalaczniki.filter(z => z.typ === 'wz');
   const wzBiura = zalaczniki.filter(z => z.typ === 'wz_biuro');
   const wzZaladunku = zalaczniki.filter(z => z.typ === 'wz_zaladunek');    // WZ od kierowcy rano przy Załadunku (14.12, kilka WZ)
+  const opisKontekstu = kontekst ? [napisNrTrasy({ id: kontekst.trasa }), kontekst.data ? polskaData(kontekst.data) : '',
+    kontekst.kierowca_imie || 'bez kierowcy', (kontekst.pojazd_nazwa || 'bez auta') + (kontekst.rejestracja ? ` (${kontekst.rejestracja})` : ''),
+    typeof adresJednymCiagiem === 'function' ? adresJednymCiagiem(kontekst) : ''].filter(Boolean).join(' · ') : '';
+  // Podpis zdjęcia w powiększeniu: rodzaj dowodu i chwila zapisu (np. „dokument WZ · 14.12.2026 10:32”).
+  const podpisZdjecia = (z, alt) => [alt, z.utworzono && typeof czasNaEkran === 'function' ? czasNaEkran(z.utworzono) : ''].filter(Boolean).join(' · ');
   // data-powieksz: te zdjęcia też otwierają się w powiększeniu nad oknem ze strzałkami (wydanie 14.12), jak pozostałe dowody.
   const galeria = (lista, alt) => `<div class="galeria">${lista.map(z => `
-          <a class="dowod" href="${escHtml(adresPliku(z.plik, token))}" target="_blank" rel="noopener"
-             data-powieksz="${escHtml(adresPliku(z.plik, token))}" data-rodzaj="${escHtml(alt)}">
+          <a class="dowod" href="${escHtml(adresPliku(z.plik, token))}" target="_blank" rel="noopener" title="${escHtml(podpisZdjecia(z, alt))}"
+             data-powieksz="${escHtml(adresPliku(z.plik, token))}" data-rodzaj="${escHtml(podpisZdjecia(z, alt))}">
             <img src="${escHtml(adresPliku(z.plik, token))}" alt="${escHtml(alt)}" loading="lazy">
           </a>`).join('')}</div>`;
 
@@ -66,6 +74,7 @@ async function oknoZalacznikow(przystanekId, tytul) {
     tytul: 'Dowód dostawy — ' + (tytul || ''),
     szerokie: true,
     tresc: `
+      ${opisKontekstu ? `<p class="male slaby" style="margin:0 0 12px">${escHtml(opisKontekstu)}</p>` : ''}
       ${wz.length || wzBiura.length || wzZaladunku.length ? `<h3>Dokument WZ${wz.length > 1 ? ` (${wz.length})` : ''}</h3>${galeria(wz, 'dokument WZ')}${
         wzZaladunku.length ? `<div class="male slaby" style="margin-top:6px">Przy załadunku:</div>${galeria(wzZaladunku, 'WZ przy załadunku')}` : ''}${
         wzBiura.length ? `<div class="male slaby" style="margin-top:6px">Zdjęcie WZ dodane przez biuro:</div>${galeria(wzBiura, 'WZ od biura')}` : ''}` : ''}
@@ -92,7 +101,7 @@ async function oknoZalacznikow(przystanekId, tytul) {
         Pliki leżą też w folderze <code>pliki/</code> obok programu.</p>`,
     // 14.12.2026: dotknięcie otwiera powiększenie nad tym oknem ze strzałkami po wszystkich zdjęciach punktu (biuro.js), a nie
     // nową kartę przeglądarki (w oknie aplikacji to było dużo klikania). Ctrl+klik dalej otwiera plik w nowej karcie.
-    poOtwarciu: pole => { if (typeof podepnijPowiekszenia === 'function') podepnijPowiekszenia(pole, tytul || ''); },
+    poOtwarciu: pole => { if (typeof podepnijPowiekszenia === 'function') podepnijPowiekszenia(pole, [tytul || '', kontekst ? napisNrTrasy({ id: kontekst.trasa }) : ''].filter(Boolean).join(' · ')); },
     przyciski: [
       { napis: 'Zamknij', klik: z => z() },
       { napis: 'Wydrukuj potwierdzenie', ikona: 'drukuj', klasa: 'glowny',

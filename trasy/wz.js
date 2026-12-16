@@ -17,9 +17,29 @@ const ZAMIANY_LITER_WZ = { 'Ą': 'A', 'Ć': 'C', 'Ę': 'E', 'Ł': 'L', 'Ń': 'N'
 const ZAMIANY_ZNAKOW_WZ = { 'O': '0', 'Q': '0', 'I': '1', 'L': '1', '|': '1', '!': '1' };
 const NIE_MASZ_WZ = 'Nie masz WZ? Zadzwoń do biura po numer.';
 
-/* Rdzeń numeru — ten sam rachunek co rdzen_numeru() w trasy_wz.py: wielkie litery bez ogonków, O→0, I/L→1, tylko A–Z i 0–9,
-   bez przedrostka „WZ”. „WZ 123/12/2026”, „wz-123-12-2026” i „123/12/2026” to jeden dokument. Czysta funkcja. */
-function rdzenWz(numer) {
+/* Segment numeru między ukośnikami z samych liter (np. „SPNWTN” w „WZ 246/SPNWTN/12/26”) — program go wycina (15.12, Szef
+   Sprzedaży; właściciel: „Program sam skraca”). Nie „WZ” i nie same litery mylone z cyframi (O, Q, I, L). Jak
+   _segment_literowy() w trasy_wz.py. Czysta funkcja. */
+function segmentLiterowyWz(segment) {
+  let t = '';
+  for (const z of String(segment == null ? '' : segment).trim().toUpperCase()) t += ZAMIANY_LITER_WZ[z] || z;
+  if (!t || !/^[A-Z]+$/.test(t) || t === 'WZ') return false;
+  return [...t].some(z => !ZAMIANY_ZNAKOW_WZ[z]);
+}
+
+/* Numer do pokazania: „WZ 246/SPNWTN/12/26” → „WZ 246/12/26”; numer bez segmentu literowego wraca bez zmian.
+   krotki_numer() w trasy_wz.py. Czysta funkcja. */
+function krotkiWz(numer) {
+  const s = String(numer == null ? '' : numer);
+  const czesci = s.split('/');
+  if (czesci.length < 3 || !czesci.slice(1, -1).some(segmentLiterowyWz)) return s;
+  const srodek = czesci.slice(1, -1).filter(c => !segmentLiterowyWz(c)).map(c => c.trim());
+  return [czesci[0].trimEnd(), ...srodek, czesci[czesci.length - 1].trimStart()].join('/');
+}
+
+/* Rdzeń sprzed 15.12 (z segmentami literowymi) — rdzen_numeru_stary() w trasy_wz.py: wielkie litery bez ogonków, O→0, I/L→1,
+   tylko A–Z i 0–9, bez przedrostka „WZ”. Czysta funkcja. */
+function rdzenWzStary(numer) {
   let t = '';
   for (const z of String(numer == null ? '' : numer).toUpperCase()) {
     const l = ZAMIANY_LITER_WZ[z] || z;
@@ -29,10 +49,32 @@ function rdzenWz(numer) {
   return t.startsWith('WZ') || t.startsWith('W2') ? t.slice(2) : t;
 }
 
-/* Skrót numeru do porównania bez zasięgu — skrot_wz() w trasy_wz.py. Czysta funkcja. */
+/* Rdzeń numeru — rdzen_numeru() w trasy_wz.py: rdzeń krótkiego numeru (bez segmentów literowych). „WZ 123/12/2026”,
+   „wz-123-12-2026”, „123/12/2026” i „WZ 123/SPNWTN/12/2026” to jeden dokument. Czysta funkcja. */
+function rdzenWz(numer) {
+  return rdzenWzStary(krotkiWz(numer));
+}
+
+/* Skrót numeru do porównania bez zasięgu — skrot_wz() w trasy_wz.py (pole `skrot_k` od programu). Czysta funkcja. */
 function skrotWz(numer) {
   const r = rdzenWz(numer);
   return r ? Skrot.sha256hex('wz:' + r).slice(0, 32) : '';
+}
+
+/* Skrót sprzed 15.12 — skrot_wz_stary() w trasy_wz.py (pole `skrot`; tak liczy telefon ze starszą wersją aplikacji). */
+function skrotWzStary(numer) {
+  const r = rdzenWzStary(numer);
+  return r ? Skrot.sha256hex('wz:' + r).slice(0, 32) : '';
+}
+
+/* Czy wpisany numer to ten WZ z listy kierowcy. Program od 15.12 przysyła oba skróty: `skrot_k` (krótki rdzeń) i `skrot`
+   (stary rachunek); kopia trasy w telefonie sprzed aktualizacji ma tylko `skrot`. Ten sam warunek co ten_sam_numer()
+   po stronie programu (nowy ALBO stary rdzeń). Czysta funkcja. */
+function wpisPasujeDoWz(d, numer) {
+  if (!d) return false;
+  const nowy = skrotWz(numer);
+  const stary = skrotWzStary(numer);
+  return !!((nowy && (d.skrot_k === nowy || d.skrot === nowy)) || (stary && d.skrot === stary));
 }
 
 /* Lista WZ punktu z programu (kierowca: [{id, skrot, zal, roz}], biuro: [{id, numer, …}]). Czysta funkcja. */
@@ -87,9 +129,8 @@ function miniaturaJedna(pojemnik, obraz) {
 
 /* Dopasowanie wpisanego numeru do WZ punktu (bez zasięgu też): {wz} — ten WZ, {juz} — już potwierdzony, {} — żaden. Czysta funkcja. */
 function dopasujWpisWz(lista, numer, faza, potwierdzone) {
-  const s = skrotWz(numer);
-  if (!s) return {};
-  const pasujace = lista.filter(d => d.skrot === s);
+  if (!rdzenWz(numer)) return {};
+  const pasujace = lista.filter(d => wpisPasujeDoWz(d, numer));
   if (!pasujace.length) return {};
   const wolny = pasujace.find(d => !d[faza] && !potwierdzone[d.id]);
   return wolny ? { wz: wolny } : { juz: pasujace[0] };
@@ -193,7 +234,7 @@ function poleListyWz(p, prefiks, faza) {
           ${przyciskJednegoZdjecia(id('plik'), 'Zdjęcie WZ')}
           <div class="miniatury" id="${id('miniatura')}"></div>
           <div id="${id('wpis')}" class="wz-wpis"><label>albo numer WZ z dokumentu
-              <input id="${id('numer')}" autocapitalize="characters" autocomplete="off" maxlength="60" placeholder="np. WZ 123/12/2026"></label>
+              <input id="${id('numer')}" autocapitalize="characters" autocomplete="off" maxlength="60" placeholder="np. WZ 246/12/26"></label>
             <button type="button" class="maly" id="${id('dodaj-wpis')}">${ikonka('haczyk')}Sprawdź numer</button></div>
           <div class="male slaby" style="margin-top:6px">${NIE_MASZ_WZ}</div>
         </div>
@@ -416,7 +457,7 @@ function oknoWzBiura(t, p, d) {
       <div class="miniatury" id="wzb-miniatura"></div>
       <div id="wzb-stan" role="status" style="display:none;margin-top:8px"></div>
       <label style="margin-top:12px">Numer WZ
-        <input id="wzb-numer" maxlength="60" autocomplete="off" placeholder="np. WZ 123/12/2026" value="${escHtml((d && d.numer) || '')}"></label>
+        <input id="wzb-numer" maxlength="60" autocomplete="off" placeholder="np. WZ 246/12/26" value="${escHtml(krotkiWz((d && d.numer) || ''))}"></label>
       ${d && (d.zal_o || d.roz_o) ? `<div class="male slaby" style="margin-top:6px">Kierowca już potwierdził ten WZ — zmiana numeru
         zdejmie potwierdzenie (kierowca potwierdzi jeszcze raz).</div>` : ''}`,
     poOtwarciu: pole => {
@@ -428,6 +469,12 @@ function oknoWzBiura(t, p, d) {
         s.textContent = tekst;
       };
       const odrzucZdjecie = () => { zdjecie = null; odczyty = []; miniaturaJedna(pole.querySelector('#wzb-miniatura'), null); };
+      // Poprawka WZ ze zdjęciem: pokaż zapisane zdjęcie dokumentu (nowe zdjęcie je zastąpi).
+      if (d && d.plik && typeof tokenDoPlikow === 'function') {
+        tokenDoPlikow().then(tok => {
+          if (!zdjecie && tok) miniaturaJedna(pole.querySelector('#wzb-miniatura'), adresPliku(d.plik, tok));
+        }).catch(() => { /* bez miniatury — numer i tak jest w polu */ });
+      }
       wej.onchange = async () => {
         const plik = wej.files && wej.files[0];
         wej.value = '';
@@ -457,13 +504,13 @@ function oknoWzBiura(t, p, d) {
     przyciski: [
       { napis: 'Anuluj', klik: z => z() },
       ...(d ? [{ napis: 'Usuń WZ', klasa: 'czerwony', klik: async z => {
-        if (!await potwierdz('Usunąć WZ?', `${p.klient_nazwa}: ${d.numer}.${ileJuz === 1 ? ' To jedyny WZ punktu — bez WZ trasa nie wyjedzie.' : ''}`)) return;
+        if (!await potwierdz('Usunąć WZ?', `${p.klient_nazwa}: ${krotkiWz(d.numer)}.${ileJuz === 1 ? ' To jedyny WZ punktu — bez WZ trasa nie wyjedzie.' : ''}`)) return;
         const w = await sprobuj(() => API.del(`/api/przystanki/${p.id}/wz/${d.id}`), 'WZ usunięty');
         if (w) { z(); pokazEkran('trasa', { id: t.id }); }
       } }] : []),
       { napis: 'Zapisz WZ', ikona: 'haczyk', klasa: 'glowny', klik: async z => {
         const numer = (document.getElementById('wzb-numer') || {}).value.trim();
-        if (rdzenWz(numer).length < 4) { komunikat('Wpisz cały numer WZ z dokumentu (np. WZ 123/12/2026)', 'blad'); return; }
+        if (rdzenWz(numer).length < 4) { komunikat('Wpisz cały numer WZ z dokumentu (np. WZ 246/12/26)', 'blad'); return; }
         const dane = { numer };
         if (d) dane.wz = d.id;
         // Zdjęcie jedzie tylko z numerem, który program odczytał (znak); numer zmieniony ręcznie = sam wpis, bez zdjęcia.
@@ -484,7 +531,7 @@ function htmlWzWiersza(p, admin) {
   const czesci = lista.map(d => {
     const potw = p.nasze ? d.zal_o : (d.roz_o || d.zal_o);
     const opis = potw ? (d.roz_o ? 'kierowca potwierdził u klienta' : p.nasze ? 'kierowca potwierdził' : 'kierowca potwierdził przy załadunku') : '';
-    const tresc = `${ikonka('dokument')}WZ ${escHtml(String(d.numer).replace(/^WZ\s*/i, ''))}${potw
+    const tresc = `${ikonka('dokument')}WZ ${escHtml(krotkiWz(d.numer).replace(/^WZ\s*/i, ''))}${potw
       ? ` <span style="color:var(--zielony)" title="${escHtml(opis)}">${ikonka('haczyk')}</span>` : ''}`;
     return edycja
       ? `<button type="button" class="maly" data-wz-biuro="${p.id}" data-wz="${d.id}" title="Popraw albo usuń WZ">${tresc}</button>`
@@ -498,11 +545,18 @@ function htmlWzWiersza(p, admin) {
   return czesci.join(' ');
 }
 
+/* Konto „Podgląd” (rola podglad, nie Prezes) wpisuje WZ jak biuro (decyzja właściciela 15.12: „Numer i zdjęcie WZ”) — reszta
+   ekranu zostaje tylko do odczytu. Serwer pilnuje tego samego (trasex.py: PODGLAD_WZ). */
+function podgladWpisujeWz() {
+  return typeof stan !== 'undefined' && !!stan && !!stan.uz && stan.uz.rola === 'podglad';
+}
+
 function podlaczWzBiura(pole, t, admin) {
   if (!wzTrasyBiura(t)) return;
+  const edycjaWz = admin || podgladWpisujeWz();
   (t.przystanki || []).forEach(p => {
     const karta = pole.querySelector(`[data-punkt-karta="${p.id}"] .srodek`);
-    const html = htmlWzWiersza(p, admin);
+    const html = htmlWzWiersza(p, edycjaWz);
     if (!karta || !html) return;
     const linia = document.createElement('span');
     linia.className = 'dopisek wz-wiersz';
@@ -514,7 +568,7 @@ function podlaczWzBiura(pole, t, admin) {
     if (!p) return;
     oknoWzBiura(t, p, b.dataset.wz ? listaWz(p).find(d => d.id === Number(b.dataset.wz)) : null);
   });
-  if (admin) {
+  if (edycjaWz) {
     const brak = (t.przystanki || []).filter(x => x.status === 'oczekuje' && !listaWz(x).length).length;
     const lista = pole.querySelector('#tr-lista');
     if (brak && lista && t.status === 'planowana') {

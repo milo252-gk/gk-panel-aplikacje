@@ -1,7 +1,7 @@
 /* Rdzen aplikacji: logowanie, przelaczanie ekranow, rozmowa z serwerem
    i wysylanie kolejki offline.                                              */
 
-const WERSJA_SKRYPTU = 'trasex-1680899c0b3b';   // stempluje zbuduj.py
+const WERSJA_SKRYPTU = 'trasex-017a853109d9';   // stempluje zbuduj.py
 
 /* Pamięć przeglądarki (localStorage) — wyłącznie przez Pamiec i ZAWSZE
    z przedrostkiem „gk-trasy.”.
@@ -942,7 +942,7 @@ function oznaczSerwer(odpowiada) {
 const PAMIEC_ODPOWIEDZI = 'odp:';
 const MAKS_ODPOWIEDZI = 2 * 1024 * 1024;        // znaków JSON-a
 const MAKS_ODPOWIEDZI_OSOBY = 300;
-const BEZ_PAMIECI = /^\/api\/(zyje|zdarzenia|push\/|zaproszenie|pages\/|kopia|kopie|alarmy|blokady|gk\/|eksport|szukaj|raporty\/podpowiedz|raporty\/podzial|ikol\/|rcp\/|personalizacja)|\/mapa-link$/;
+const BEZ_PAMIECI = /^\/api\/(zyje|zdarzenia|push\/|zaproszenie|pages\/|kopia|kopie|alarmy|blokady|gk\/|eksport|szukaj|raporty\/podpowiedz|raporty\/podzial|ikol\/|rcp\/|kamery|personalizacja)|\/mapa-link$/;
 // personalizacja (11.12, jak GK Flota): stara kopia odpowiedzi cofnęłaby wygląd zmieniony w urządzeniu — bez programu zostaje kopia wyglądu.
 const KODY_BEZ_PROGRAMU = [502, 503, 504, 530];
 const ODSTEP_PROBY_PROGRAMU_MS = 30 * 1000;
@@ -1181,7 +1181,10 @@ function odciskZrodla(rodzaj, dane) { return odcisk(String(rodzaj || '').startsW
    (jego zapisy idą przez kolejkę telefonu). Wyłączenie: Moje konto → „Zapisy bez połączenia” (klucz tylko tego urządzenia). */
 const USTAWIENIE_ZAPISU_BEZ_POLACZENIA = 'zapis-bez-polaczenia';
 function kolejkowanieBiuraWlaczone() {
-  if (typeof kontoBiura === 'function' && !kontoBiura()) return false;
+  // Sprzedaż (15.12, projekt §6): handlowiec i przedstawiciel zapisują w terenie przez tę samą kolejkę (X-GK-Operacja).
+  const sprzedawca = typeof tylkoSprzedaz === 'function' && tylkoSprzedaz();
+  // Kierowca i podgląd: bez kolejki biura (kierowca ma własną kolejkę telefonu, podgląd niczego nie zapisuje).
+  if (!sprzedawca && typeof kontoBiura === 'function' && !kontoBiura()) return false;
   return typeof Pamiec === 'undefined' || Pamiec.czytaj(USTAWIENIE_ZAPISU_BEZ_POLACZENIA) !== '0';
 }
 
@@ -1461,6 +1464,7 @@ const API = {
       // Kod HTTP jest potrzebny tam, gdzie 409 znaczy „zapytaj i ponów",
       // a nie „nie da się" — np. przy kasowaniu podpisów przez retencję.
       blad.kod = odp.status;
+      blad.dane = wynik;          // szczegóły odmowy (np. Sprzedaż 409 {brakuje:[…]}, {duplikaty:[…]})
       throw blad;
     }
     bezProgramu.ostatniSukces = new Date().toISOString();   // „dane z …” we wstędze, gdy pierwszy zapis bez programu nie czytał nic z pamięci
@@ -1585,6 +1589,9 @@ async function rysujPowiadomienia(pole) {
 
 /* Adres z powiadomienia („#moja”, „#trasa=12”, „#raporty”) → ekran aplikacji. */
 function otworzAdres(adres) {
+  // Sprzedaż (15.12, projekt §6.15): powiadomienia „#sprzedaz/zamowienia”, „#sprzedaz/zadania”, „#sprzedaz/szanse/<id>”.
+  const sp = /^#sprzedaz\/([a-z]+)(?:\/(\d+))?$/.exec(String(adres || ''));
+  if (sp && stan.uz && typeof SprzedazUI !== 'undefined') return SprzedazUI.otworzAdres(sp[1], sp[2] ? Number(sp[2]) : null);
   const m = /^#([a-z]+)(?:=(\d+))?$/.exec(String(adres || ''));
   if (!m || !(EKRANY[m[1]] || STARE_EKRANY[m[1]]) || !stan.uz) return false;
   // Push alarmu („#ustawienia”: kopie, tunel, stały adres) prowadził administratora do technicznych ustawień, a biuro do
@@ -2296,14 +2303,46 @@ async function poZalogowaniuPonownie(poprzedni, ekran) {
 /* Nazwy ról widoczne w Moim koncie (decyzja właściciela 2026-11-19) — kody ról bez zmian. `admin` programu pochodzi z roli
    huba trasy_admin (Szef Sprzedaży) albo admin huba (Menedżer). Uprawnienia te same; nazwę KONTA podaje serwer
    (`etykieta_roli`: „Menedżer” dla Menedżera z Panelu). Bez niej (starszy serwer, profil sprzed zmiany) — ta lista. */
-const NAZWA_ROLI = { admin: 'Szef Sprzedaży', biuro: 'Biuro', kierowca: 'Kierowca', podglad: 'Podgląd', prezes: 'Prezes' };
+// 15.12.2026 (projekt Sprzedaży §1): rola `biuro` nazywa się dla ludzi „Spedytor” (kod bez zmian); doszły Handlowiec i Przedstawiciel.
+const NAZWA_ROLI = { admin: 'Szef Sprzedaży', biuro: 'Spedytor', kierowca: 'Kierowca', podglad: 'Podgląd', prezes: 'Prezes',
+                     handlowiec: 'Handlowiec', przedstawiciel: 'Przedstawiciel' };
 function etykietaRoli(u) {
-  return (u && u.etykieta_roli) || NAZWA_ROLI[u && u.rola] || (u && u.rola) || '';
+  const nazwa = (u && u.etykieta_roli) || NAZWA_ROLI[u && u.rola] || (u && u.rola) || '';
+  // Przegląd 15.12: Spedytor, który jest też Handlowcem (trasy_handlowiec w role_zespolu) — „Spedytor · Handlowiec” w menu.
+  if (u && u.rola === 'biuro' && u === stan.uz && funkcjeSprzedazy().includes('handlowiec') && !/Handlowiec/.test(nazwa)) return nazwa + ' · Handlowiec';
+  return nazwa;
 }
 
 /* Trzy role, dwa progi. 'biuro' to wszystko, co robi sie w biurze; 'administrator'
    to dodatkowo konta i Ustawienia. Kierowca nie widzi ani jednego, ani drugiego. */
-function jestBiuro() { return stan.uz && stan.uz.rola !== 'kierowca'; }
+// Sprzedaż (15.12): handlowiec i przedstawiciel to nie biuro (osobny widok, jak kierowca).
+function jestBiuro() { return stan.uz && ['kierowca', 'handlowiec', 'przedstawiciel'].indexOf(stan.uz.rola) < 0; }
+
+/* Sprzedaż (projekt 15.12.2026, §1): funkcje sprzedaży osoby. Serwer podaje je w polu `sprzedaz` (/api/ja, §6.1);
+   bez tego pola (starszy serwer, profil z pamięci) liczymy z roli i `role_zespolu` — ta sama reguła co funkcje_sprzedazy()
+   w trasex.py: admin = szef, Prezes i podgląd = odczyt, handlowiec (rola albo trasy_handlowiec w role_zespolu), przedstawiciel. */
+function funkcjeSprzedazy() {
+  const u = stan.uz;
+  if (!u) return [];
+  if (Array.isArray(u.sprzedaz)) return u.sprzedaz;                     // /api/ja → sprzedaz (projekt §6.1)
+  if (Array.isArray(u.funkcje_sprzedazy)) return u.funkcje_sprzedazy;
+  const rz = Array.isArray(u.role_zespolu) ? u.role_zespolu : [];
+  const f = [];
+  if (u.rola === 'admin') f.push('szef');
+  if (u.rola === 'prezes' || u.rola === 'podglad') f.push('odczyt');
+  if (u.rola === 'handlowiec' || rz.includes('trasy_handlowiec')) f.push('handlowiec');
+  if (u.rola === 'przedstawiciel' || rz.includes('trasy_przedstawiciel')) f.push('przedstawiciel');
+  return f;
+}
+// Konto TYLKO sprzedaży (rola programu handlowiec / przedstawiciel) — osobny widok jak kierowca, bez Pulpitu i Tras.
+function jestPrzedstawicielem() { return !!stan.uz && stan.uz.rola === 'przedstawiciel'; }
+function jestHandlowcem() { return !!stan.uz && stan.uz.rola === 'handlowiec'; }
+function tylkoSprzedaz() { return jestPrzedstawicielem() || jestHandlowcem(); }
+// Ekran „Sprzedaż” (pigułki): Szef Sprzedaży, Menedżer, Prezes i konto biura z dodatkową funkcją handlowca (Zbyszek).
+function maEkranSprzedazy() {
+  return jestAdministratorem() || jestPrezesem() || (!!stan.uz && stan.uz.rola === 'biuro' && funkcjeSprzedazy().includes('handlowiec'));
+}
+const EKRANY_SPRZEDAWCY = ['dzis', 'zadania', 'szanse', 'wizyty', 'klienci', 'ustawienia', 'dostawyklientow', 'zamowienia'];
 function jestAdministratorem() { return stan.uz && stan.uz.rola === 'admin'; }
 /* Rola „Podgląd tras” (2026-11-16): ogląda plan, niczego nie zmienia. jestBiuro() jest dla niej prawdą (te same ekrany
    do odczytu: Pulpit, Trasy), ale przyciski zmian znikają, a serwer i tak odmawia każdego zapisu (403). Okno
@@ -2321,19 +2360,35 @@ function kontoBiura() { return jestBiuro() && !jestPodgladem(); }
 // Podgląd ogląda Pulpit i Trasy; „Ustawienia” ma, ale tylko z grupą Moje konto (Zmień hasło, Wyloguj).
 const EKRANY_PODGLADU = ['pulpit', 'trasy', 'trasa', 'ustawienia'];
 const EKRANY_PREZESA = EKRANY_PODGLADU.concat(['statystyki']);
-function ekranyPodgladu() { return jestPrezesem() ? EKRANY_PREZESA : EKRANY_PODGLADU; }
+// Sprzedaż (15.12): Prezes ogląda całą sprzedaż (do odczytu) — ekran Sprzedaż i Klienci (karta z historią kontaktów).
+function ekranyPodgladu() { return jestPrezesem() ? EKRANY_PREZESA.concat(['sprzedaz', 'klienci']) : EKRANY_PODGLADU; }
 
 function menuDlaRoli() {
   const biuro = jestBiuro();
+  const sprzedawca = tylkoSprzedaz();
   document.querySelectorAll('.tylko-biuro').forEach(e => e.classList.toggle('ukryty', !biuro));
   document.querySelectorAll('.tylko-administrator')
     .forEach(e => e.classList.toggle('ukryty', !jestAdministratorem()));
+  // Sprzedaż (15.12): pozycje menu z data-sprzedaz — „panel” (ekran Sprzedaż), „sprzedawca” (handlowiec i przedstawiciel),
+  // „handlowiec”, „przedstawiciel”. Handlowiec i przedstawiciel nie widzą Tras ani pozycji kierowcy.
+  document.querySelectorAll('.menu [data-sprzedaz]').forEach(e => {
+    const dla = e.dataset.sprzedaz;
+    const widac = dla === 'panel' ? maEkranSprzedazy() : dla === 'sprzedawca' ? sprzedawca
+      : dla === 'handlowiec' ? jestHandlowcem() : dla === 'przedstawiciel' ? jestPrzedstawicielem() : false;
+    e.classList.toggle('ukryty', !widac);
+  });
+  const trasyMenu = document.querySelector('.menu button[data-ekran="trasy"]');
+  if (trasyMenu) trasyMenu.classList.toggle('ukryty', sprzedawca);
+  document.body.classList.toggle('rola-sprzedaz', sprzedawca);
   // RCP czyta dane z Panelu: konto tylko z tego programu dostałoby 403, więc nie pokazujemy mu pozycji.
   const rcp = document.querySelector('.menu button[data-ekran="rcp"]');
   if (rcp && !(stan.uz && stan.uz.zrodlo === 'gk')) rcp.classList.add('ukryty');
-  document.querySelectorAll('.tylko-kierowca').forEach(e => e.classList.toggle('ukryty', biuro));
+  // Kamery (2026-12-14) — tak samo: obraz idzie z Panelu GK, konto tylko z tego programu dostałoby 403.
+  const kam = document.querySelector('.menu button[data-ekran="kamery"]');
+  if (kam && !(stan.uz && stan.uz.zrodlo === 'gk')) kam.classList.add('ukryty');
+  document.querySelectorAll('.tylko-kierowca').forEach(e => e.classList.toggle('ukryty', biuro || sprzedawca));
   // Arkusz powieksza na telefonie male przyciski kierowcy (style.css, rola-kierowca).
-  document.body.classList.toggle('rola-kierowca', !biuro);
+  document.body.classList.toggle('rola-kierowca', !biuro && !sprzedawca);
   // Podgląd tras: w menu tylko Pulpit, Trasy i Ustawienia (Moje konto) — bez Zaległych, Klientów, Statystyk, szukajki;
   // znacznik na <body> chowa przyciski zmian także tam, gdzie ekran rysuje je dla biura (style.css, rola-podglad).
   document.body.classList.toggle('rola-podglad', jestPodgladem());
@@ -2342,7 +2397,7 @@ function menuDlaRoli() {
     b.classList.toggle('podglad-ukryte', jestPodgladem() && !ekranyPodgladu().includes(b.dataset.ekran)));
   // Jedno pole „Szukaj” w nagłówku (D4) widzi też konto podglądu — to czysty odczyt planu (serwer: PODGLAD_ODCZYT).
   // „Moje auto" otwiera GK Flota — ma sens tylko wtedy, gdy programy są połączone.
-  const mojeAuto = !biuro && !!(stan.uz && stan.uz.flotex);
+  const mojeAuto = !biuro && !sprzedawca && !!(stan.uz && stan.uz.flotex);
   const przyciskAuta = document.getElementById('btn-moje-auto');
   if (przyciskAuta) przyciskAuta.classList.toggle('ukryty', !mojeAuto);
   wpiszWersjeWMenu();
@@ -2350,7 +2405,16 @@ function menuDlaRoli() {
   // D65: najwyżej cztery ekrany + „☰ Więcej” (jak w hali). Kierowca z GK Flota
   // ma „Moje auto” zamiast „Klientów” — Klienci są w menu „Więcej”.
   // Ikony liniowe GKIkony (24 px, currentColor) zamiast emoji — STYL-GK §8.
-  const dolne = jestPrezesem()
+  // Sprzedaż (projekt 15.12, §4): kierownictwo i konto biura z funkcją handlowca — Pulpit · Trasy · Sprzedaż · Klienci
+  // (Prezes miał dotąd Statystyki na pasku — są w „Więcej”; Zaległe dostawy Szefa też w „Więcej”). Handlowiec i Przedstawiciel —
+  // własny pasek jak kierowca. Spedytor (biuro) bez zmian.
+  const dolne = jestPrzedstawicielem()
+    ? [['dzis', 'dom', 'Dziś'], ['wizyty', 'kalendarz', 'Wizyty'], ['klienci', 'firma', 'Klienci'], ['szanse', 'trend', 'Szanse']]
+    : jestHandlowcem()
+    ? [['dzis', 'dom', 'Dziś'], ['zadania', 'zlecenia', 'Zadania'], ['szanse', 'trend', 'Szanse'], ['klienci', 'firma', 'Klienci']]
+    : maEkranSprzedazy()
+    ? [['pulpit', 'pulpit', 'Pulpit'], ['trasy', 'mapa', 'Trasy'], ['sprzedaz', 'trend', 'Sprzedaż'], ['klienci', 'firma', 'Klienci']]
+    : jestPrezesem()
     ? [['pulpit', 'pulpit', 'Pulpit'], ['trasy', 'mapa', 'Trasy'], ['statystyki', 'wskazniki', 'Statystyki']]
     : jestPodgladem()
     ? [['pulpit', 'pulpit', 'Pulpit'], ['trasy', 'mapa', 'Trasy']]
@@ -2370,6 +2434,9 @@ function menuDlaRoli() {
   pasek.insertAdjacentHTML('beforeend',
     `<button type="button" data-wiecej><span class="i">${GKIkony.html('wiecej', 24)}</span><span>Więcej</span></button>`);
   pasek.querySelector('[data-wiecej]').onclick = otworzMenu;
+  // Sprzedaż (15.12): czerwona liczba zaległych zadań i pilnych szans przy „Sprzedaż” / „Dziś” / „Zadania” — po każdym
+  // zalogowaniu liczona od nowa (dolny pasek właśnie powstał bez niej).
+  if (typeof SprzedazUI !== 'undefined' && SprzedazUI.liczbyMenu) SprzedazUI.liczbyMenu({ wymus: true });
 }
 
 /* Tytuł ekranu = napis z menu dla zalogowanej roli (ekran może podać go w tytulDla()); bez niej zostaje zwykły tytul. */
@@ -2417,6 +2484,8 @@ async function pokazEkran(nazwa, parametry) {
   const ekran = EKRANY[nazwa];
   if (!ekran) return;
   if (jestPodgladem() && !ekranyPodgladu().includes(nazwa)) return;     // podgląd: tylko Pulpit i Trasy (Prezes: + Statystyki)
+  if (tylkoSprzedaz() && !EKRANY_SPRZEDAWCY.includes(nazwa)) return;   // handlowiec i przedstawiciel: tylko swoje ekrany
+  if (ekran.tylkoSprzedaz && !maEkranSprzedazy()) return;
   if (ekran.tylkoBiuro && !jestBiuro()) return;
   if (ekran.tylkoAdministrator && !jestAdministratorem()) return;
   // Wyjście z Ustawień przez menu, pasek albo powiadomienie — to samo pytanie o niezapisane zmiany co między częściami.
@@ -2438,6 +2507,8 @@ async function pokazEkran(nazwa, parametry) {
   const nr = ++numerRysowaniaEkranu;
   try {
     await ekran.rysuj(tresc, parametry || {});
+    // Liczby Sprzedaży w menu: najwyżej raz na minutę (i od razu po zapisie — spOdswiez); ekran Mój dzień podaje je sam.
+    if (typeof SprzedazUI !== 'undefined' && SprzedazUI.liczbyMenu) SprzedazUI.liczbyMenu();
   } catch (e) {
     // Błąd starszego rysowania nie zasłania ekranu, który już narysowało nowsze (szybkie przejścia, 11.12).
     if (nr !== numerRysowaniaEkranu) return;
@@ -2489,8 +2560,14 @@ async function wczytajSlowniki() {
     // musi je miec ZAWSZE — takze po odswiezeniu strony wprost na ekranie trasy,
     // z pominieciem pulpitu. Kierowca ich nie pobierze (endpoint jest dla biura),
     // wiec brak uprawnien traktujemy jak pusta liste, a nie jak awarie.
+    // Sprzedaż (15.12, B1): odmowa (403) jednego słownika to nie „brak połączenia” — pusta lista i dalej; handlowiec
+    // i przedstawiciel nie pytają o auta Tras wcale (serwer ich nie daje tym rolom — §6.1).
+    const sprzedawca = tylkoSprzedaz();
+    const bezOdmowy = (zapytanie, zapas) => zapytanie.catch(e => { if (e && e.kod === 403) return zapas; throw e; });
     const [klienci, pojazdy, ustawienia, lokalizacje] = await Promise.all([
-      API.get('/api/klienci'), API.get('/api/pojazdy'), API.get('/api/ustawienia'),
+      bezOdmowy(API.get('/api/klienci'), []),
+      sprzedawca ? Promise.resolve([]) : bezOdmowy(API.get('/api/pojazdy'), []),
+      bezOdmowy(API.get('/api/ustawienia'), {}),
       // Kierowca i podgląd nie pytają wcale (403 w konsoli przy każdym wejściu było tylko szumem).
       kontoBiura() ? API.get('/api/lokalizacje').catch(() => []) : Promise.resolve([]),
     ]);
@@ -3643,7 +3720,7 @@ async function wejdzDoAplikacji() {
   if (zPowiadomienia) {
     try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* trudno */ }
   }
-  if (!otworzAdres(zPowiadomienia)) pokazEkran(jestBiuro() ? 'pulpit' : 'moja');
+  if (!otworzAdres(zPowiadomienia)) pokazEkran(tylkoSprzedaz() ? 'dzis' : jestBiuro() ? 'pulpit' : 'moja');
   if (stan.uz.haslo_startowe && jestBiuro()) oknoStartowegoHasla();
   if (typeof pokazNoweZasady === 'function') pokazNoweZasady();     // 15.12.2026: raz na osobę (web/wz.js)
 }

@@ -13,7 +13,7 @@
 
 :root{
   color-scheme:light;
-  --wersja-arkusza:'trasex-1680899c0b3b';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
+  --wersja-arkusza:'trasex-017a853109d9';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
 
   /* ---- A) BARWY MARKI -------------------------------------------------
      Wzięte wprost z firmowych znaków — próbkowane z plików logo, nie dobrane
@@ -283,6 +283,9 @@ label.plaska input[type="checkbox"],label.plaska input[type="radio"]{width:22px;
 @media (max-width:820px){ label.plaska{min-height:44px} }
 /* „Ustawienia firmy” biura tylko do odczytu (2026-11-26): wyłączone pola mają wyglądać na wyłączone. */
 #u-ustawienia-firmy input:disabled,#u-ustawienia-firmy textarea:disabled,#u-ustawienia-firmy select:disabled{opacity:.7; cursor:not-allowed}
+/* Przegląd ról 15.12: to samo w oknach (karta szansy, zadania, klienta u Prezesa i przy cudzym kliencie) — pole tylko do odczytu
+   nie może wyglądać jak pole do wpisania, skoro pod nim jest tylko „Zamknij”. */
+#okno input:disabled,#okno textarea:disabled,#okno select:disabled{opacity:.7; cursor:not-allowed}
 fieldset{border:1px solid var(--ramka); border-radius:var(--promien); padding:12px; margin:0 0 16px}
 legend{font-weight:700; font-size:var(--pismo-13); padding:0 8px; color:var(--granat-tekst)}
 
@@ -649,6 +652,7 @@ button.rb-pokaz{background:none; border:0; box-shadow:none; padding:0 2px; min-h
 .przystanek.kartoteka:not(.s-dostarczone){border-left-color:var(--ramka-mocna)}
 .przystanek.kartoteka:not(.s-dostarczone) .numer{background:var(--tlo-neutralne); color:var(--tekst-slaby)}
 .przystanek.kartoteka .numer svg{display:block}
+.przystanek.kartoteka .numer{align-self:center}   /* 15.12: w Klientach ikona na środku wysokości karty (w trasie numer zostaje u góry) */
 .przystanek .srodek{flex:1; min-width:0}
 .przystanek .nazwa,.przystanek .adres,.przystanek .dopisek{display:block}
 .przystanek .nazwa{font-weight:700; font-size:var(--pismo-14); line-height:1.3}   /* R-3: 15 → 14, nie 16 — długa nazwa klienta na 375 px dalej w 3 wierszach (T-46) */
@@ -940,6 +944,36 @@ body.okno-otwarte .mapa{visibility:hidden}
 /* Podpis w dwóch liniach obok podpisu w jednej: liczba dociśnięta do dołu, żeby liczby w rzędzie stały na jednej wysokości (jak było w Trasach). */
 .gk-kafelek-cel { flex: 1 1 auto; }
 .gk-kafelek > b, .gk-kafelek-cel > b { margin-top: auto; }
+/* Wiersze kafelka wspólne dla rzędu siatki (pomiar 15.12: dopisek w dwóch liniach dociskał liczbę w dół — liczby sąsiadów stały 15–16 px
+   nierówno). Kafelek zajmuje 3 wiersze siatki (podpis / liczba / dopisek) i dzieli je z sąsiadami (subgrid): podpisy, liczby i dopiski
+   w rzędzie zaczynają się na jednej wysokości, także przy dwóch liniach podpisu albo dopisku i bez dopisku (pusty trzeci wiersz).
+   Przycisk .gk-kafelek-cel jest też subgridem (2 wiersze, 3 gdy dopisek leży w nim), więc klik i fokus zostają na nim.
+   Odstęp 4 px to górny margines liczby i dopisku (nie odstęp siatki) — kafelek bez dopisku nie dostaje pustych 4 px pod liczbą
+   (T-10 Tras: kafelek z trzema wierszami podpisu najwyżej 110 px). Pusty wiersz dopisku dostaje od przeglądarki pełne dolne
+   dopełnienie bez potrącenia odstępu siatki (+4 px), dlatego dolne dopełnienie kafelka jest o 4 px mniejsze, a dopisek ma 4 px
+   marginesu pod sobą — z dopiskiem i bez niego dół wygląda jak dotąd. Subgrid pomija min-height kafelka, więc najmniejszą wysokość
+   (80 px, na telefonie 72 px, minus dopełnienie) trzyma pusty ::before na wszystkich trzech wierszach.
+   Bez subgrid zostaje kolumna flex wyżej. Ekrany z własną siatką wierszy (Wskaźniki, Wyniki) nadpisują to swoimi regułami. */
+@supports (grid-template-rows: subgrid) {
+  .gk-kafelki > .gk-kafelek { display: grid; grid-row: span 3; grid-template-rows: subgrid; grid-template-columns: minmax(0, 1fr);
+                              align-items: start; justify-items: stretch; row-gap: 0; padding-bottom: 8px; }
+  .gk-kafelki > .gk-kafelek::before { content: ''; grid-area: 1 / 1 / 4 / 2; min-height: calc(80px - 20px); }
+  .gk-kafelki > .gk-kafelek > .gk-kafelek-cel { display: grid; grid-row: span 2; grid-template-rows: subgrid; grid-template-columns: minmax(0, 1fr);
+                                                align-items: start; justify-items: stretch; row-gap: 0; }
+  .gk-kafelki > .gk-kafelek > .gk-kafelek-cel:has(> small) { grid-row: 1 / 4; }
+  /* miejsca wprost — ::before zajmuje wszystkie wiersze, więc samo rozmieszczanie zepchnęłoby podpis do 3. wiersza */
+  .gk-kafelki > .gk-kafelek > .etykieta { grid-area: 1 / 1; }
+  .gk-kafelki > .gk-kafelek > b { grid-area: 2 / 1; }
+  .gk-kafelki > .gk-kafelek > small { grid-area: 3 / 1; }
+  .gk-kafelki > .gk-kafelek > .gk-kafelek-cel { grid-area: 1 / 1 / 3 / 2; }
+  .gk-kafelki > .gk-kafelek > b, .gk-kafelki > .gk-kafelek > .gk-kafelek-cel > b,
+  .gk-kafelki > .gk-kafelek > small, .gk-kafelki > .gk-kafelek > .gk-kafelek-cel > small { margin-top: 4px; }
+  .gk-kafelki > .gk-kafelek > small, .gk-kafelki > .gk-kafelek > .gk-kafelek-cel > small { margin-bottom: 4px; }
+  @media (max-width: 820px) {
+    .gk-kafelki > .gk-kafelek { padding-bottom: 4px; }
+    .gk-kafelki > .gk-kafelek::before { min-height: calc(72px - 12px); }
+  }
+}
 /* Liczba nie szersza niż kafelek — okna-x.js widzi wtedy, że się nie mieści, i zmniejsza pismo. Kafelek-link bez podkreślenia;
    najechanie pokazuje tło kafelka — ogólne rozjaśnienie przycisków (button:hover { filter }) tu tylko przyciemniałoby napis. */
 .gk-kafelek b { max-width: 100%; }
@@ -1207,7 +1241,7 @@ a.gk-kafelek-cel { text-decoration: none; }
 :where(button:not([aria-label]), #k-wstecz, #k-dalej, .slaby, b) > .ik:only-child{margin-right:6px}
 /* To samo w kolorowych dopiskach i wstęgach („brak dowodu: podpis, zdjęcie”, powód nieudanej w Zaległych, wstęga w
    Ustawieniach, odnośnik „zdjęcie”): ikona stała tuż przy pierwszej literze (przegląd 2026-12-05). */
-:where(span[style], .dopisek, .wstega, a:not([aria-label])) > .ik:only-child{margin-right:6px}
+:where(span[style], .dopisek, .wstega, a:not([aria-label]), p.z-ikona) > .ik:only-child{margin-right:6px}
 .miniatura button > .ik:only-child, .znak-zwiniecia > .ik:only-child{margin-right:0}
 .duza-ikona .ik svg{width:38px; height:38px}
 .plakietka .ik{margin-right:4px}
@@ -1644,7 +1678,7 @@ label.plaska.pole-plyt.brak,.wybor-plyt.brak label.plaska.pole-plyt{border-color
 /* ===== biuro — decyzje 8.12 (karty właściciela po audycie zgodności 7/8.12, warianty zalecane) =====
    Reguły z tych decyzji stoją tylko w tym bloku (bloki wspólne z Flotą — logowanie, menu, Moje konto — bez zmian). */
 /* D3: trasa bez uwag kierowcy — jedna szara linia „Uwag z trasy brak” z „Dopisz uwagę” zamiast pustej karty. */
-.uwagi-brak{display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin:0 0 12px; padding:0 4px}
+.uwagi-brak{display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin:0 0 12px; padding:0 0 0 4px}   /* bez prawego wcięcia: „Dopisz uwagę” kończy się na prawej krawędzi kart (przegląd 15.12) */
 /* C2: karta punktu w edytorze trasy jest celem dotyku — otwiera „Szczegóły”. */
 .punkt-trasy{cursor:pointer}
 /* Czytelność 2 (pkt 10, wzór K-P14 z Panelu; ten sam blok w GK Flota): w Ustawieniach jedno zdanie na wierzchu,
@@ -1823,6 +1857,256 @@ button.plakietka.liczba-sekcji:hover{filter:brightness(.96)}
 .pasek-narzedzi label:has(>select),.pasek-narzedzi label:has(>input:not([type=checkbox]):not([type=radio])){font-weight:700; color:var(--tekst-slaby)}
 /* ====================================================================================== koniec WYGLĄD 12.12.2026 === */
 
+/* =========================================== SPRZEDAŻ (15.12.2026, web/sprzedaz.js) ===
+   Lista (zadania, szanse, wizyty, zamówienia), pasek etapów lejka, rytm KPI, macierz 2×2, Ustawienia → Sprzedaż.
+   Tylko tokeny skali (STYL-GK §1a); kolory stanu jak w słowniku GK (czerwony = poza rytmem, bursztyn = za tempem). */
+.czesci-sprzedazy{margin:0 0 var(--odstep-12)}
+.sp-akcje{margin:0 0 var(--odstep-12); align-items:center}
+.sp-akcje > .przyciski{margin:0 0 0 auto}
+.sp-akcje.sp-para > button{flex:1 1 0}   /* przedstawiciel: dwa równe przyciski pod kartą wizyty (W21) */
+.sp-odhacz{white-space:nowrap; flex:none}
+.sp-blok{display:block}
+.sp-pasek{flex-wrap:wrap; align-items:center; gap:var(--odstep-8)}
+.sp-pasek .chipy{margin:0}
+.sp-przewijane{min-width:0; max-width:100%}
+.sp-lista{display:grid; gap:var(--odstep-4)}
+.sp-wiersz{display:flex; align-items:center; gap:var(--odstep-8); width:100%; text-align:left; padding:var(--odstep-8);
+  border:1px solid var(--ramka); border-radius:var(--promien-8); background:var(--karta); color:var(--tekst); font:inherit; min-height:var(--dotyk); box-sizing:border-box}
+button.sp-wiersz{cursor:pointer}
+button.sp-wiersz:hover{background:var(--tlo-neutralne)}
+.sp-wiersz.sp-zrobione{opacity:.65}
+.sp-ikona{flex:none; width:32px; height:32px; display:inline-flex; align-items:center; justify-content:center; border-radius:var(--promien-pelny);
+  background:var(--tlo-neutralne); color:var(--tekst)}
+.sp-nr{font-weight:700; font-size:var(--pismo-14)}
+.sp-srodek{flex:1 1 auto; min-width:0; display:grid; gap:2px; text-align:left; border:0; background:none; padding:0; color:inherit; font:inherit; cursor:pointer; box-shadow:none; min-height:0}
+div.sp-wiersz > .sp-srodek:hover{filter:none}
+.sp-tytul{font-weight:700; overflow-wrap:anywhere}
+.sp-opis{font-size:var(--pismo-13); color:var(--tekst-slaby); overflow-wrap:anywhere}
+.sp-prawo{flex:none; display:grid; gap:var(--odstep-4); justify-items:end; text-align:right}
+.sp-pilne{color:var(--czerwony)}
+.sp-wizyta-wiersz{display:flex; align-items:center; gap:var(--odstep-4)}
+.sp-wizyta-wiersz > .sp-wiersz{flex:1 1 auto; min-width:0}
+/* Przegląd 15.12: strzałki obok siebie (2 × 44 px niższe niż karta) — wiersze wizyt mają równe odstępy. */
+.sp-kolejnosc{display:flex; flex:none}
+/* Kafelki modułu: ta sama siatka co wskaźniki Dostaw (4 w rzędzie na komputerze); pusty dopisek trzyma liczby rzędu
+   na równej wysokości, gdy choć jeden kafelek dopisek ma (W1, W2). */
+.sp-kafelki .gk-kafelek small:empty{display:none}
+.sp-kafelki:has(.gk-kafelek small:not(:empty)) .gk-kafelek small:empty{display:block}
+.sp-kafelki:has(.gk-kafelek small:not(:empty)) .gk-kafelek small:empty::before{content:"\00a0"}
+@media (min-width:821px){ .sp-kafelki{grid-template-columns:repeat(4,minmax(0,1fr))} }
+.sp-tabela th.tekst,.sp-tabela td.tekst,.sp-tabela.tabela-wsk th.tekst,.sp-tabela.tabela-wsk td.tekst{text-align:left}
+.sp-tabela th.liczba,.sp-tabela td.liczba{text-align:right; white-space:nowrap}
+.sp-tabela td{vertical-align:middle}
+.sp-tabela-kpi td.liczba .male{color:inherit; opacity:.8}
+.sp-status{--sp-kolor:var(--tekst-slaby); color:var(--sp-kolor); background:color-mix(in srgb, var(--sp-kolor) 14%, transparent)}
+/* .przystanek .dopisek{display:block} jest silniejsze — bez .przystanek odstęp plakietki od opiekuna znikał (przegląd 15.12). */
+.sp-dopisek-klienta,.przystanek .dopisek.sp-dopisek-klienta{display:flex; flex-wrap:wrap; align-items:center; gap:var(--odstep-4) var(--odstep-8)}
+.sp-nastepna .np-dopiski{display:flex; flex-wrap:wrap; gap:var(--odstep-4) var(--odstep-12)}
+.sp-dodaj{justify-self:start; width:auto; margin-top:var(--odstep-8)}
+.sp-kolor{flex:none; width:var(--dotyk-maly, 40px); min-width:0; height:var(--dotyk-maly, 40px); padding:2px}
+.sp-ust-cel{display:grid; grid-template-columns:repeat(auto-fill, minmax(170px, 1fr)); gap:var(--odstep-8); align-items:end}
+.sp-ust-cel label{margin:0}
+.sp-ust-cel .sp-ust-cel-nazwa{grid-column:span 2}
+.sp-m-przydzial{display:flex; flex-wrap:wrap; align-items:flex-end; gap:var(--odstep-8); margin-top:var(--odstep-12)}
+.sp-m-przydzial label{margin:0}
+.sp-m-przydzial label:not(.plaska){display:grid; gap:var(--odstep-4)}
+.sp-m-przydzial select{width:auto; min-width:220px}
+.znacznik-nr.wizyta-sp{background:var(--karta); color:var(--tekst); border:2px solid var(--pomarancz); font-weight:800}
+.znacznik-nr.wizyta-sp.zrobiona{border-color:var(--zielony)}
+.sp-etapy{display:flex; flex-wrap:wrap; gap:var(--odstep-4); margin:var(--odstep-8) 0 var(--odstep-12)}
+.sp-etap{flex:1 1 120px; min-height:var(--dotyk-maly, 40px); padding:var(--odstep-4) var(--odstep-8); border:1px solid var(--ramka-mocna);
+  border-radius:var(--promien-8); background:var(--karta); color:var(--tekst-slaby); font-size:var(--pismo-13); font-weight:600}
+.sp-etap.zrobiony{background:var(--tlo-neutralne); color:var(--tekst)}
+.sp-etap.biezacy{border-color:var(--akcent); box-shadow:inset 0 -3px 0 var(--akcent); color:var(--tekst); font-weight:700}
+.sp-etap:disabled{cursor:default; opacity:1}
+.sp-lista-kontrolna{display:grid; gap:var(--odstep-4); margin:0 0 var(--odstep-12)}
+.sp-historia{display:grid; gap:var(--odstep-8); margin-top:var(--odstep-8)}
+.sp-wpis{display:flex; gap:var(--odstep-8); align-items:flex-start; padding:var(--odstep-8) 0; border-bottom:1px solid var(--ramka)}
+.sp-nowy-kontakt{margin:var(--odstep-8) 0}
+.sp-dyktuj{display:inline-flex; width:auto; margin:0 0 var(--odstep-8)}
+.sp-dyktuj[aria-pressed="true"]{border-color:var(--czerwony); color:var(--czerwony)}
+.sp-karta{margin-top:var(--odstep-16); border-top:1px solid var(--ramka); padding-top:var(--odstep-8)}
+.sp-sekcja{display:flex; align-items:center; gap:6px; margin:var(--odstep-16) 0 var(--odstep-8); font-size:var(--pismo-16)}
+.sp-zwolniony{align-self:end}
+/* 15.12 karta i lista klientów jak w CRM: kto/kiedy, zamknięte szanse, pary duplikatów, kontakt w wierszu listy */
+.sp-kto-kiedy{margin:calc(-1 * var(--odstep-4)) 0 var(--odstep-8)}
+.sp-zamkniete{margin-top:var(--odstep-8)}
+.sp-zamkniete .sp-lista{margin-top:var(--odstep-8)}
+.sp-para{margin-bottom:var(--odstep-8)}
+.sp-para-powod{margin-bottom:var(--odstep-8)}
+.sp-para-klient{display:flex; flex-direction:column; align-items:flex-start; gap:var(--odstep-4); min-width:0}
+.sp-para-klient b{overflow-wrap:anywhere}
+.sp-kontakt a{color:var(--akcent-tekst); text-decoration:none}
+.sp-kontakt a:hover{text-decoration:underline}
+#k-filtry-sprzedazy .chip{align-self:end}
+.sp-taknie{display:flex; align-items:center; gap:var(--odstep-8); margin:0 0 var(--odstep-8); flex-wrap:wrap}
+.sp-taknie > span{flex:1 1 140px; font-weight:600}
+.sp-taknie .chip{min-width:64px}
+.sp-rytm{display:grid; gap:var(--odstep-8)}
+.sp-rytm-wiersz{display:flex; flex-wrap:wrap; align-items:center; gap:var(--odstep-4) var(--odstep-8)}
+.sp-rytm-osoba{flex:1 1 140px; font-weight:700}
+.sp-rytm-tygodnie{display:flex; gap:var(--odstep-4); flex:3 1 240px}
+.sp-tydzien{flex:1 1 0; display:grid; gap:2px; font-size:var(--pismo-12); color:var(--tekst-slaby)}
+
+.sp-tydzien .sp-postep{display:block; height:8px; border-radius:var(--promien-pelny); background:var(--tlo-neutralne); overflow:hidden}
+.sp-tydzien .sp-postep i{display:block; height:100%; background:var(--grafit)}
+.sp-tydzien .sp-postep i.w-rytmie{background:var(--zielony)}
+.sp-tydzien .sp-postep i.za-tempem{background:var(--zolty)}
+.sp-tydzien .sp-postep i.poza-rytmem{background:var(--czerwony)}
+.sp-rytm-tempo{font-weight:700; min-width:56px; text-align:right}
+.sp-stan-rytmu{font-size:var(--pismo-13); font-weight:700}
+.sp-stan-rytmu.w-rytmie,.sp-tabela td.w-rytmie{color:var(--zielony)}
+.sp-stan-rytmu.za-tempem,.sp-tabela td.za-tempem{color:var(--zolty)}
+.sp-stan-rytmu.poza-rytmem,.sp-tabela td.poza-rytmem{color:var(--czerwony)}
+.sp-macierz{display:grid; grid-template-columns:auto 1fr 1fr; gap:var(--odstep-8); margin:0 0 var(--odstep-12)}
+.sp-os{font-size:var(--pismo-12); color:var(--tekst-slaby); display:flex; justify-content:space-between; gap:var(--odstep-8)}
+.sp-os > span{display:inline-flex; align-items:center; gap:2px}
+.sp-os-pion{grid-column:1; grid-row:1 / 3; flex-direction:column; writing-mode:horizontal-tb; max-width:64px; text-align:center}
+.sp-os-pion > span{flex-direction:column}
+.sp-os-poziom{grid-column:2 / -1}
+.sp-grupa{display:grid; gap:var(--odstep-4); align-content:start; text-align:left; min-height:96px; padding:var(--odstep-12);
+  border:1px solid var(--ramka); border-radius:var(--promien-12); background:var(--karta); color:var(--tekst); font:inherit; cursor:pointer}
+.sp-grupa:hover{background:var(--tlo-neutralne)}
+.sp-grupa.wybrana{border-color:var(--akcent); box-shadow:inset 0 3px 0 var(--akcent)}
+.sp-grupa-liczba{font-size:var(--pismo-22); font-weight:800}
+.sp-wykres{display:flex; align-items:flex-end; gap:var(--odstep-8); height:120px}
+.sp-wykres-kol{flex:1 1 0; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; height:100%; gap:var(--odstep-4); font-size:var(--pismo-12)}
+.sp-wykres-kol i{display:block; width:100%; background:var(--grafit); border-radius:var(--promien-6) var(--promien-6) 0 0}
+.sp-ust-lista,.sp-ust-lejek,.sp-ust-etap{display:grid; gap:var(--odstep-8)}
+.sp-ust-lejek{padding:var(--odstep-8) 0; border-bottom:1px solid var(--ramka); margin-bottom:var(--odstep-8)}
+.sp-ust-etap{padding-left:var(--odstep-16)}
+.sp-ust-wiersz{display:flex; align-items:center; gap:var(--odstep-8); flex-wrap:wrap}
+.sp-ust-wiersz > input:not([type=checkbox]){flex:1 1 180px; min-width:0}
+.sp-ust-poz{padding-left:var(--odstep-16)}
+.sp-ust-cel{padding:var(--odstep-8) 0; border-bottom:1px solid var(--ramka)}
+.znacznik-nr.przedstawiciel{background:var(--pomarancz); color:var(--grafit-ciemny); width:30px; height:30px; font-weight:800; box-shadow:0 0 0 2px var(--karta)}
+@media (max-width:820px){
+  .czesci-sprzedazy,.sp-przewijane .chipy{flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; padding-bottom:4px}
+  .czesci-sprzedazy::-webkit-scrollbar,.sp-przewijane .chipy::-webkit-scrollbar{display:none}
+  .czesci-sprzedazy .chip,.sp-przewijane .chip{flex:none; white-space:nowrap}
+  .sp-pasek > .glowny{flex:1 1 100%}
+  .sp-akcje > .przyciski{margin:0; width:100%}
+  .sp-akcje > .przyciski > button{flex:1 1 0}
+  .sp-odhacz-napis{display:none}
+  .sp-odhacz .ik{margin:0}
+  .sp-ust-cel .sp-ust-cel-nazwa{grid-column:auto}
+}
+/* Import z CRM (15.12): pasek czytania pliku na całą szerokość karty. */
+.sp-postep-importu{width:100%}
+.sp-tabela details.jak-dziala{margin:0}
+/* KPI (przegląd 15.12): te same szerokości kolumn w kartach wszystkich osób — T1–T5 i Miesiąc pod sobą. */
+@media (min-width:821px){
+  .sp-tabela-kpi{table-layout:fixed; width:100%}
+  .sp-tabela-kpi .sp-kpi-cel{width:28%}
+  .sp-tabela-kpi .sp-kpi-wpis{width:9rem}
+}
+/* Wyrównanie do CRM (15.12): suma lejka i grupy etapów (na komputerze kolumny jak w CRM), karta szansy (fakty, kolejny etap),
+   pasek tygodnia zadań, szybkie terminy, „Trasa w Mapach”, liczby do kliknięcia w Statystykach, rytm zespołu z inicjałami. */
+.sp-meta{font-size:var(--pismo-12)}
+.sp-suma-lejka{margin:0 0 var(--odstep-8); font-size:var(--pismo-14)}
+.sp-etapy-kolumny{display:grid; gap:var(--odstep-12); align-items:start}
+.sp-etap-grupa{display:grid; gap:var(--odstep-8); min-width:0; padding:var(--odstep-8); border:1px solid var(--ramka); border-radius:var(--promien-12);
+  background:var(--tlo-neutralne)}
+.sp-etap-naglowek{display:flex; justify-content:space-between; align-items:baseline; gap:var(--odstep-8); margin:0; font-size:var(--pismo-14)}
+.sp-etap-grupa .pusto{padding:var(--odstep-8)}
+@media (min-width:1100px){ .sp-etapy-kolumny{grid-template-columns:repeat(auto-fill, minmax(300px, 1fr))} }
+.sp-kolejny-etap{margin:0 0 var(--odstep-12)}
+.sp-kolejny-etap > p{margin:var(--odstep-4) 0 0}   /* „Najpierw odhacz wymagane: N” pod wyłączonym „Kolejny etap” */
+.sp-kolejny-etap > p:empty{display:none}
+.sp-fakty{display:grid; grid-template-columns:repeat(auto-fill, minmax(170px, 1fr)); gap:var(--odstep-8) var(--odstep-16); margin:var(--odstep-8) 0 var(--odstep-12)}
+.sp-fakty > div{min-width:0}
+.sp-fakty dt{font-size:var(--pismo-13); font-weight:700; color:var(--tekst-slaby)}
+.sp-fakty dd{margin:0; font-weight:600; overflow-wrap:anywhere}
+.sp-szybkie-terminy{margin:0 0 var(--odstep-8)}
+/* Przegląd ról 15.12: szybkie terminy ustawiają DZIEŃ — na komputerze pod oboma polami w jednym rzędzie, na telefonie (jedna
+   kolumna) zaraz pod „Dzień”, przed „Godzina” (dawniej stały pod godziną i wyglądały jak godziny). */
+.sp-dzien-godzina{row-gap:0}       /* odstęp w pionie daje margines pola (jak w reszcie okna), bez drugiej przerwy siatki */
+.sp-dzien-godzina > .sp-szybkie-terminy{grid-column:1 / -1}
+@media (max-width:820px){ .sp-dzien-godzina > .sp-godzina{order:1} }
+.sp-wstega-akcja{display:flex; align-items:center; justify-content:space-between; gap:var(--odstep-8)}
+.sp-wstega-akcja > button{flex:none}
+.sp-tydzien-karta .tydzien-nawigacja{flex-wrap:wrap; margin:0 0 var(--odstep-12)}
+.sp-dni-tygodnia{display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:var(--odstep-4)}
+.sp-dzien-tyg{display:grid; justify-items:center; gap:2px; padding:var(--odstep-8) var(--odstep-4); min-height:0; min-width:0}
+.sp-dzien-tyg.wybrany{background:var(--granat); border-color:var(--granat); color:var(--na-marce)}
+.sp-dzien-tyg.dzisiaj{box-shadow:inset 0 -3px 0 var(--akcent)}
+.sp-dzien-nazwa{font-size:var(--pismo-12); text-transform:uppercase}
+.sp-dzien-nr{font-size:var(--pismo-18); font-weight:800; line-height:1.1}
+.sp-dzien-ile{font-size:var(--pismo-12); min-width:24px; padding:0 var(--odstep-4); border-radius:var(--promien-pelny); background:var(--karta); color:var(--tekst)}
+.sp-dzien-ile.zero{color:var(--tekst-slaby)}
+.sp-trasa-map{display:inline-flex; align-items:center; justify-content:center; gap:var(--odstep-4); min-height:var(--dotyk); padding:var(--odstep-8) var(--odstep-16);
+  border:1px solid var(--ramka-mocna); border-radius:var(--promien-8); background:var(--pole-tlo); color:var(--tekst); font-weight:600; text-decoration:none;
+  margin-left:auto; box-sizing:border-box}
+.sp-trasa-map:hover{filter:brightness(var(--hover-jasnosc))}
+.sp-druk-pobierz{display:flex; align-items:center; flex-wrap:wrap; gap:var(--odstep-8); margin-left:auto}
+/* „Drukuj / PDF” stoi w rzędzie z „Pobierz” (gk-pliki.js: summary min-height --dotyk) — ta sama wysokość obu. */
+.sp-druk-pobierz>button.maly{min-height:var(--dotyk)}
+.sp-liczba-klik{font:inherit; font-weight:inherit; color:inherit; background:none; border:0; padding:0; min-height:0; cursor:pointer;
+  text-decoration:underline dotted; text-underline-offset:3px}
+.sp-liczba-klik:hover{color:var(--akcent)}
+.sp-podpowiedz-listy{margin:calc(-1 * var(--odstep-4)) 0 var(--odstep-12)}
+.sp-rytm-glowa{display:flex; flex-wrap:wrap; align-items:center; gap:var(--odstep-8) var(--odstep-16); margin:0 0 var(--odstep-12)}
+.sp-rytm-szczegoly{margin-left:auto}
+.sp-inicjaly{flex:none; width:32px; height:32px; display:inline-flex; align-items:center; justify-content:center; border-radius:var(--promien-pelny);
+  background:var(--tlo-neutralne); font-size:var(--pismo-13); font-weight:700}
+.sp-rytm-osoba{display:grid; gap:2px; font-weight:400; min-width:0}
+.sp-tydzien-proc{font-size:var(--pismo-13); color:var(--tekst)}
+.sp-tydzien.w-rytmie .sp-tydzien-proc{color:var(--zielony)}
+.sp-tydzien.za-tempem .sp-tydzien-proc{color:var(--zolty)}
+.sp-tydzien.poza-rytmem .sp-tydzien-proc{color:var(--czerwony)}
+.sp-sygnaly{margin:0; padding-left:var(--odstep-16); display:grid; gap:var(--odstep-4)}
+.sp-sygnaly li.w-rytmie::marker{color:var(--zielony)}
+.sp-sygnaly li.za-tempem::marker{color:var(--zolty)}
+.sp-sygnaly li.poza-rytmem::marker{color:var(--czerwony)}
+.sp-ust-osoba{display:flex; flex-wrap:wrap; align-items:flex-end; gap:var(--odstep-8); margin:0 0 var(--odstep-12)}
+.sp-ust-osoba label{margin:0}
+.sp-ust-osoba select{width:auto; min-width:220px}
+@media (max-width:820px){
+  .sp-wstega-akcja{flex-wrap:wrap}
+  .sp-trasa-map{flex:1 1 100%; margin-left:0; order:4}
+  .sp-druk-pobierz{margin-left:0}
+  .sp-rytm-szczegoly{margin-left:0}
+  .sp-ust-osoba select{min-width:0; width:100%}
+  .sp-ust-osoba label{flex:1 1 100%}
+}
+/* Hierarchia wyróżnień (15.12, właściciel: „istotne rzeczy powinny być dobrze widoczne”) — dwa poziomy słownika GK:
+   pilne (czerwony: po terminie, zaległe, odrzucone, poza rytmem) i uwaga (bursztyn: termin w 7 dni, bez kroku, czeka na zaplanowanie).
+   Wiersz: pasek 4 px z lewej jak .karta-tygodnia.kt-problem i .powiadomienie.pilne — bez kolorowego tła (tło krzyczało przy kilku
+   naraz); napis stanu w plakietce p-nieudane / p-w_toku. Kreska grubsza niż ramka przesuwa tekst — padding liczony od stopnia (§1a). */
+.sp-wiersz.pilne{border-left:4px solid var(--czerwony); padding-left:calc(var(--odstep-8) + 1px - 4px)}
+.sp-wiersz.uwaga{border-left:4px solid var(--zolty); padding-left:calc(var(--odstep-8) + 1px - 4px)}
+/* Czerwona liczba (menu, dolny pasek, pigułki „Pilne” / „Zaległe”, nagłówki sekcji) — ten sam znak co plakietka liczby w menu
+   hali (`.plakietka` w hala.css: czerwone pole 20 px, cyfra 12 px / 800 w kolorze napisu na barwie; 6,3:1 w obu motywach; plakietki p-nieudane 5,4 / 4,9:1, p-w_toku 4,8 / 6,3:1).
+   Zero nie ma liczby (decyzja 7.12). Na telefonie w dolnym pasku przy prawej krawędzi ikony (P-28 hali). */
+.liczba-alarm{display:inline-block; min-width:20px; height:20px; padding:0 var(--odstep-8); box-sizing:border-box; border-radius:var(--promien-8);
+  background:var(--czerwony); color:var(--na-barwie); font-size:var(--pismo-12); font-weight:800; line-height:20px; text-align:center;
+  vertical-align:middle; letter-spacing:0; white-space:nowrap}
+.menu button .liczba-alarm{margin-left:auto}
+.pasek-dolny button .liczba-alarm{position:absolute; top:2px; left:calc(50% + 12px); margin:0}
+.chip > .liczba-alarm{margin-left:var(--odstep-4)}
+/* Liczba „uwaga” (15.12, kolor = lista): same rzeczy z bliskim terminem, nic po terminie — barwy plakietki p-w_toku (4,8 / 6,3:1). */
+.liczba-alarm.uwaga{background:var(--zolty-tlo); color:var(--zolty)}
+/* Luki CRM 15.12: „Zamknięte szanse (N)” — zwinięty nagłówek jak sąsiednie sekcje karty (.sp-sekcja: 16 px, pogrubiony, ikona),
+   szewron z gk-ikony.js jak w .karta-zwijana; pasek realizacji faktur z kreskami 80 % i 100 %. */
+.sp-zamkniete>summary.sp-sekcja{list-style:none; cursor:pointer; font-weight:700; margin-top:0}
+.sp-zamkniete>summary.sp-sekcja::-webkit-details-marker{display:none}
+.sp-zamkniete>summary.sp-sekcja::after{content:''; width:16px; height:16px; flex:none; background:var(--tekst-slaby);
+  -webkit-mask:var(--szew-prawo) center / 16px no-repeat; mask:var(--szew-prawo) center / 16px no-repeat}
+.sp-zamkniete[open]>summary.sp-sekcja::after{-webkit-mask-image:var(--szew-dol); mask-image:var(--szew-dol)}
+.sp-progi{margin-top:var(--odstep-8)}
+.sp-progi-pasek{position:relative; display:block; height:10px; border-radius:var(--promien-pelny); background:var(--tlo-neutralne)}
+.sp-progi-pasek i{display:block; height:100%; border-radius:var(--promien-pelny); background:var(--grafit)}
+.sp-progi-pasek i.dobrze{background:var(--zielony)}
+.sp-progi-pasek i.uwaga{background:var(--zolty)}
+.sp-progi-pasek i.pilne{background:var(--czerwony)}
+.sp-prog{position:absolute; top:calc(-1 * var(--odstep-4)); bottom:calc(-1 * var(--odstep-4)); width:2px; margin-left:-1px; background:var(--tekst)}
+.sp-progi-opis{position:relative; display:block; height:18px; margin-top:var(--odstep-4); font-size:var(--pismo-12); color:var(--tekst-slaby)}
+.sp-progi-opis span{position:absolute; top:0; transform:translateX(-50%); white-space:nowrap}
+.sp-progi-opis span:first-child{transform:none}
+.sp-prog.sp-prog-tydzien{background:var(--tekst-slaby)}
+.sp-archiwum-crm{margin-top:var(--odstep-12)}
+/* ============================================ koniec SPRZEDAŻ === */
+
 /* ===== kierowca — wybory 7.12 (wybory właściciela z artefaktu „Wygląd GK — wybory”, 2026-12-07) =====
    Reguły widoku kierowcy z tych wyborów stoją tylko w tym bloku. */
 /* T-46: karta dostawy kierowcy na telefonie — znaczki (stan, godziny, „NASZE”) pod tekstem, od lewej krawędzi nazwy;
@@ -1870,6 +2154,7 @@ button.plakietka.liczba-sekcji:hover{filter:brightness(.96)}
 .lista-wz li.wz-ok > .ik{color:var(--zielony)}
 .wz-wpis{display:flex; flex-wrap:wrap; align-items:flex-end; gap:8px; margin-top:8px}
 .wz-wpis > label{flex:1 1 200px; margin:0}
+
 
 /* ==================================== KONTO-I-POWIADOMIENIA + PERSONALIZACJA (10.12.2026) ===
    Decyzje właściciela 10.12.2026 (wszystkie aplikacje GK; nazwy i układ jak w rodzinie hali — konto.js, hala.css):
@@ -2030,8 +2315,65 @@ button.plakietka.liczba-sekcji:hover{filter:brightness(.96)}
    Ukryta sekcja zostawia nagłówek, treść znika; „Ostatnio zatwierdzone” to zwijana sekcja — przycisk ją otwiera i zamyka. */
 .przelacz-sekcje{float:right; margin-left:8px; font-size:14px; font-weight:600; letter-spacing:0; text-transform:none}
 summary .przelacz-sekcje{float:none; margin-left:auto}
+/* 15.12 (właściciel, zrzut „Gdzie są auta [Pokaż]”): przycisk przy nagłówku nie stał na środku wysokości tekstu
+   (float w h2) i przy zwiniętej sekcji kleił się do tytułu. Nagłówek z przyciskiem = rząd: tytuł i przycisk na jednej
+   osi, przycisk do prawej krawędzi — jak „Ukryj” przy „Do zatwierdzenia” i w summary „Ostatnio zatwierdzone”. */
+h2:has(> .przelacz-sekcje){display:flex; align-items:center; flex-wrap:wrap; gap:4px 8px}
+h2 > .przelacz-sekcje{float:none; margin-left:auto}
+.gdzie-auta-gora > h2{flex:1 1 auto}
+/* „Pokaż/Ukryj” w summary zwijanej sekcji kończy się na tej samej prawej krawędzi co przy zwykłym nagłówku. */
+.zaawansowane>summary:has(> .przelacz-sekcje){padding-right:0}
 .sekcja-zwinieta > :not(h2):not(.gdzie-auta-gora){display:none !important}
 .sekcja-zwinieta .gdzie-auta-gora > :not(h2){display:none !important}
+/* 15.12 (przegląd wyrównania całego Panelu SP): ta sama zasada w nagłówkach kart. Tytuł karty (h2/h3) i przyciski albo
+   plakietka obok („Punkty (3)” + Dodaj punkty, „Mapa”, „Auta”, „Pracownicy”, „Zeskanuj telefonem” + Drukuj,
+   „Przewidywany czas realizacji” + czas) stoją na jednej osi — .karta-gora ma align-items:flex-start dla kart z nazwą
+   trasy w dwóch wierszach (plakietka stanu przy pierwszym wierszu), więc środek tylko tam, gdzie po lewej jest sam tytuł. */
+.karta-gora:has(> h2, > h3){align-items:center}
+/* Zapisz pod słownikami sprzedaży nie przykleja się do karty „Import z CRM” — odstęp jak między kartami. */
+.przyciski:has(> #u-sp-zapisz){margin-bottom:var(--odstep-12)}
+/* Miejsca wyjazdu: zdanie objaśnienia stoi na środku wysokości przycisku „+ Nowe miejsce wyjazdu” (pasek narzędzi
+   wyrównuje do dołu pod pola z etykietą; tu pól nie ma). */
+.pasek-narzedzi:has(> #l-nowa){align-items:center}
+/* Liczba przy tytule sekcji Sprzedaży (spLicznikNaglowka): tytuł i plakietka w jednym rzędzie, na środku wysokości —
+   jak „Do zatwierdzenia” na Pulpicie (h2 z przyciskiem Ukryj). */
+:is(h2, h3):has(> .licznik-naglowka){display:flex; align-items:center; flex-wrap:wrap; gap:var(--odstep-4) var(--odstep-8)}
+/* Nagłówek trasy (edytor) na telefonie: „Zmień dane trasy”, „Wyślij do Google Maps”, „Przebieg trasy — kto i co” — każdy
+   na pełną szerokość, równe, jak przyciski karty trasy kierowcy (.przyciski-trasy). */
+@media (max-width:480px){
+  .trasa-skrot>.przyciski{flex:1 1 100%}
+  .trasa-skrot>.przyciski>button{flex:1 1 100%}
+}
+/* Pigułki „Archiwum” i „Znajdź duplikaty” w pasku filtrów klientów: na telefonie pasek przewija się w bok, więc napis
+   nie łamie się na dwie linie (ikona stała nad tekstem). */
+.filtry-pasek > .chip{flex:none; white-space:nowrap}
+/* Dziś przedstawiciela: rząd „+ Zamówienie / zapytanie” · „Zarejestruj kontakt” ma odstęp 12 do następnej karty jak inne paski
+   akcji (.sp-akcje) — klasa sp-para (para klientów w Duplikatach, 8 px) zabierała 4 px. */
+.sp-akcje.sp-para{margin-bottom:var(--odstep-12)}
+@media (max-width:820px){
+  /* Mój dzień (telefon): „Zarejestruj kontakt” w swoim rzędzie, dwa „+ Nowe…” równo pod nim — trzy przyciski w jednym rzędzie
+     łamały napisy na 2–3 linie (ikona nad tekstem). Zanikanie przy krawędzi przełącznika Ja / Zespół jest dla długich
+     przełączników Tras; tu dwa przyciski mieszczą się zawsze, a smuga stała jak kreska obok „Zespół”. */
+  .sp-akcje > .przyciski > .glowny{flex:1 1 100%}
+  /* Dziś przedstawiciela: „+ Zamówienie / zapytanie” i „Zarejestruj kontakt” po połowie łamały się na dwie linie — każdy w swoim
+     rzędzie, oba tej samej szerokości (W21: dwa równe przyciski pod kartą wizyty). */
+  .sp-akcje.sp-para > button{flex:1 1 100%}
+  .sp-akcje > .przelacznik-widoku::after{display:none}
+}
+@media (max-width:480px){
+  /* Wiersz z plakietką po prawej (Szanse, Wizyty, okno „Podobny klient już jest”, Duplikaty) i nagłówek zwijanej karty
+     („Dostęp z telefonów” + stan tunelu): gdy obok nie ma miejsca, kwota i plakietka przechodzą pod opis, do prawej,
+     w jednym rzędzie — opis nie ściska się do wąskiej kolumny po jednym, dwóch słowach, a plakietka nie dochodzi
+     do krawędzi. Tak samo „Wstaw do trasy” / „Odrzuć” w „Do zaplanowania” (Pulpit) — na 375 px nachodziły na opis.
+     Wiersze z jednym przyciskiem (Zadania: „Oznacz jako zrobione”) zostają jak były. */
+  .sp-wiersz:has(> .sp-prawo > :is(.plakietka, .przyciski)){flex-wrap:wrap}
+  .sp-wiersz:has(> .sp-prawo > :is(.plakietka, .przyciski)) > .sp-srodek{flex:1 1 0}
+  .sp-wiersz > .sp-prawo:has(> :is(.plakietka, .przyciski)){flex:1 1 100%; display:flex; flex-wrap:wrap; align-items:center;
+    justify-content:flex-end; gap:var(--odstep-4) var(--odstep-8)}
+  .karta-zwijana>summary:has(> .plakietki-dostepu){flex-wrap:wrap}
+  .karta-zwijana>summary:has(> .plakietki-dostepu)>span:first-of-type{flex:1 1 auto}
+  .karta-zwijana>summary>.plakietki-dostepu{margin-left:auto}
+}
 /* ==================================== koniec STATYSTYKI + USTAWIENIA W GRUPACH === */
 
 /* ==================================== NUMER TRASY I EKSPORT (14.12.2026) ===

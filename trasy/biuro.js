@@ -28,7 +28,10 @@ EKRANY.pulpit = {
       punkty: razem.ile, dostarczone: razem.ok, nieudane: razem.nie,
       // Lista „Do zatwierdzenia” obejmuje dostawy ze wszystkich dni, więc kafelek bierze liczbę z niej (niżej, po jej
       // wczytaniu). Konto „podgląd” tej listy nie dostaje — ma liczbę dnia z pulpitu.
-      doPrzyjecia: podglad ? p.trasy.reduce((s, t) => s + (t.ile_do_przyjecia || 0), 0) : 0,
+      // Przegląd 15.12 (B4): serwer podaje liczbę ze wszystkich dni (`do_zatwierdzenia_razem`) — ta sama definicja co lista biura;
+      // suma z tras dnia zostaje zapasem na starszy serwer.
+      doPrzyjecia: podglad ? (p.do_zatwierdzenia_razem != null ? Number(p.do_zatwierdzenia_razem)
+        : p.trasy.reduce((s, t) => s + (t.ile_do_przyjecia || 0), 0)) : 0,
       uwagi: podglad ? 0 : p.trasy.reduce((s, t) => s + (t.ile_uwag || 0), 0),
       dzisiaj: data === dzisiaj(), podglad, data,
       // Trasa bez kierowcy to codzienna kontrola biura; w dniach minionych nie ma już czego przydzielać.
@@ -51,6 +54,8 @@ EKRANY.pulpit = {
 
       <div id="p-do-przyjecia" data-sekcja-pulpitu="przyjecie"></div>
 
+      <div id="p-do-zaplanowania"></div>
+
       <div id="p-zywo" data-sekcja-pulpitu="zywo"></div>
 
       ${p.nieudane.length ? `
@@ -71,6 +76,8 @@ EKRANY.pulpit = {
         <summary><span class="znak-zwiniecia">${ikonka('szewron-prawo')}</span> Ostatnio zatwierdzone (24 h) <span class="filtry-licznik" id="p-zatwierdzone-licznik" hidden></span>${przyciskUkryjSekcje('zatwierdzone', false)}</summary>
         <div id="p-zatwierdzone-tresc" class="male slaby">Otwórz, żeby zobaczyć dostawy zatwierdzone w ostatniej dobie.</div>
       </details>`}
+
+      <div id="p-sprzedaz"></div>
 
       <div id="p-auta" data-sekcja-pulpitu="auta">
       <div class="gdzie-auta-gora">
@@ -153,6 +160,8 @@ EKRANY.pulpit = {
     podepnijChipyAut(pole);
     p.ostatnie_pozycje.forEach(poz => punkty.push([poz.lat, poz.lon]));
     Mapa.dopasujWidok(mapa, punkty);
+    // Sprzedaż (15.12): liczby dnia kierownictwa i przedstawiciel na mapie; Spedytor — „Do zaplanowania” (sprzedaz.js).
+    if (typeof SprzedazUI !== 'undefined') SprzedazUI.naPulpicie(pole, { mapa, data, trasy: p.trasy }).catch(() => {});
   },
 };
 
@@ -164,7 +173,8 @@ function rysujAutaNaMapie(pozycje) {
   if (!pulpitAuta) return;
   const { mapa, znaczniki } = pulpitAuta;
   const widziane = new Set();
-  pozycje.forEach(poz => {
+  // Przedstawiciel (rodzaj „przedstawiciel”, od 15.12) ma na mapie własny pomarańczowy znak z modułu Sprzedaż — tu go nie rysujemy.
+  pozycje.filter(poz => poz.rodzaj !== 'przedstawiciel').forEach(poz => {
     widziane.add(String(poz.kierowca));
     const dymek = `<b>${escHtml(poz.kierowca_imie)}</b><br>ostatnio: ${escHtml(poz.czas)}`
       + `<br><span style="opacity:.7">${poz.zrodlo === 'lokalizator' ? 'lokalizator w aucie' : 'telefon kierowcy'}</span>`;
@@ -205,8 +215,10 @@ function opisCzasuAuta(czas) {
   return `ostatnia pozycja ${polskaData(dzien)} ${godz}`;
 }
 
-function chipyAutHtml(auta) {
-  if (!auta || !auta.length) return '';
+function chipyAutHtml(wszystkie) {
+  // Lokalizator przedstawiciela to nie auto — bez przycisku „gdzie jest auto” (jest na mapie jako przedstawiciel).
+  const auta = (wszystkie || []).filter(a => a.rodzaj !== 'przedstawiciel');
+  if (!auta.length) return '';
   return `<div class="auta-chipy" id="p-auta-chipy" role="group" aria-label="Gdzie jest auto">${
     auta.map(a => `<button type="button" class="auto-chip" data-auto="${escHtml(a.klucz)}" aria-pressed="false"><span class="auto-kropka" aria-hidden="true"></span>${escHtml(a.nazwa)}</button>`).join('')}</div>`;
 }
@@ -1847,7 +1859,7 @@ function podepnijZatwierdzone(blok) {
    dowodu” zostają na wierzchu — to one decydują o zatwierdzeniu. Rozwinięte „Więcej” pamiętamy do przeładowania strony,
    bo Pulpit rysuje listę od nowa po każdym zatwierdzeniu i odświeżeniu. */
 const dpRozwiniete = new Set();
-function wierszDoPrzyjecia(x, token) {
+function wierszDoPrzyjecia(x, token, pokazNr) {
   const pole = (nazwa, wartosc) => wartosc ? `<div class="dp-pole"><span class="slaby">${nazwa}</span> ${escHtml(wartosc)}</div>` : '';
   const zal = x.zalaczniki || [];
   const braki = brakiDowodow(x);
@@ -1869,7 +1881,7 @@ function wierszDoPrzyjecia(x, token) {
             : `<span class="plakietka p-nieudane" style="margin-left:6px">${ikonka('zamknij')}${escHtml(x.powod)}</span>`}${
             plyty && plyty.kolor === 'ok' ? `<span class="plakietka p-dostarczone dp-plyty" style="margin-left:6px" title="${escHtml(plyty.pelny + (plyty.kto ? ' — ' + plyty.kto : ''))}">${ikonka('haczyk')}${escHtml(plyty.krotko)}</span>` : ''}${
             zabr && zabr.kolor === 'ok' ? `<span class="plakietka p-dostarczone dp-zabrane" style="margin-left:6px" title="${escHtml('Zabrane — ' + zabr.kto)}">${ikonka('paczka')}zabrane</span>` : ''}
-          <div class="male slaby">${escHtml(x.kierowca_imie || '')}${x.pojazd_nazwa ? ' · ' + escHtml(x.pojazd_nazwa) + (x.rejestracja ? ' (' + escHtml(x.rejestracja) + ')' : '') : ''} · ${polskaData(x.data)} ${samaGodzina(x.zamkniete_o)}${
+          <div class="male slaby">${pokazNr ? plakietkaNrTrasy({ id: x.trasa }) + ' ' : ''}${escHtml(x.kierowca_imie || '')}${x.pojazd_nazwa ? ' · ' + escHtml(x.pojazd_nazwa) + (x.rejestracja ? ' (' + escHtml(x.rejestracja) + ')' : '') : ''} · ${polskaData(x.data)} ${samaGodzina(x.zamkniete_o)}${
             x.odebral ? ' · odebrał: ' + escHtml(x.odebral) : ''}${!token && x.ile_zalacznikow ? (' · ' + ikonka('spinacz')) + x.ile_zalacznikow : ''}</div>
           ${bezDowoduPowod(x) ? `<div class="dp-pole dp-brak">${ikonka('ostrzezenie')}Zakończone bez pełnego dowodu — powód kierowcy: ${escHtml(bezDowoduPowod(x))}</div>` : ''}
           ${braki.length ? `<div class="dp-pole dp-brak">Brakuje: ${escHtml(braki.join(', '))}</div>` : ''}
@@ -1931,12 +1943,12 @@ async function rysujDoPrzyjecia(el, poZmianie) {
       — do tego czasu możesz zwrócić kierowcy to, co trzeba poprawić.</p>
     <div class="karta">${grupyDoPrzyjecia(lista).map(g => `${g.pozycje.length > 1 ? `
       <div class="przyciski" style="justify-content:space-between;align-items:center;padding:8px 0 2px;border-bottom:2px solid var(--ramka)">
-        <b>${escHtml(g.nazwa)} <span class="slaby male">· ${g.pozycje.length} ${odmiana(g.pozycje.length, 'dostawa czeka', 'dostawy czekają', 'dostaw czeka')}${
+        <b>${plakietkaNrTrasy({ id: g.trasa })} ${escHtml(g.nazwa)} <span class="slaby male">· ${g.pozycje.length} ${odmiana(g.pozycje.length, 'dostawa czeka', 'dostawy czekają', 'dostaw czeka')}${
           /* Przycisk zbiorczy zatwierdza tylko dostarczone — nieudane zostają do decyzji przy każdej z osobna. */
           g.dostarczone.length > 1 && g.pozycje.length > g.dostarczone.length
             ? ` (${g.pozycje.length - g.dostarczone.length} ${odmiana(g.pozycje.length - g.dostarczone.length, 'nieudana', 'nieudane', 'nieudanych')} — zatwierdź osobno)` : ''}</span></b>
         ${g.dostarczone.length > 1 ? `<button class="maly glowny" data-przyjmij-trase="${g.trasa}">${ikonka('haczyk')}Zatwierdź dostarczone (${g.dostarczone.length})</button>` : ''}
-      </div>` : ''}${g.pozycje.map(x => wierszDoPrzyjecia(x, token)).join('')}`).join('')}</div>`;
+      </div>` : ''}${g.pozycje.map(x => wierszDoPrzyjecia(x, token, g.pozycje.length === 1)).join('')}`).join('')}</div>`;
   el.querySelectorAll('[data-dp-wiecej]').forEach(bt => bt.onclick = () => przelaczWiecejDostawy(bt));
   el.querySelectorAll('[data-przyjmij]').forEach(bt => bt.onclick = () => {
     const x = lista.find(y => y.id === Number(bt.dataset.przyjmij));
@@ -3695,7 +3707,7 @@ function kartaNaZywo(t, data) {
             ? `<span style="color:var(--czerwony)"> — minęło ${godzinyMinuty(b.minelo)}
                bez potwierdzenia</span>` : '') + (
           b.spoznienie
-            ? `<span style="color:var(--czerwony)"> — po oknie (zamykają ${escHtml(b.okno_do)})</span>`
+            ? `<span style="color:var(--czerwony)"> — ${escHtml(b.nasze ? 'po terminie (termin ' : 'po oknie (zamykają ')}${escHtml(b.okno_do)})</span>`
             : b.okno_do
               ? `<span class="slaby"> · okno ${escHtml(b.okno_od || '…')}–${escHtml(b.okno_do)} ${ikonka('haczyk')}</span>`
               : '')
@@ -4049,10 +4061,18 @@ function przyciskiBrakowKlientow(lista, wybrany) {
   return przycisk('', 'Wszyscy') + przycisk('mapa', 'Brak na mapie') + przycisk('adres', 'Bez adresu');
 }
 
+/* 15.12 (testy Sprzedaży): klient poza listą czynnych ma JEDNĄ plakietkę, taką samą dla każdej roli — „w archiwum · powód”
+   (połączony duplikat: „w archiwum · Duplikat”). Handlowiec dostaje od serwera skrót cudzego klienta (bez powodu) — wtedy samo
+   „w archiwum”; „ukryty” zostaje tylko bez modułu Sprzedaży (dawne ukrycie klienta w biurze, bez archiwum). */
+function etykietaArchiwumKlienta(k, sprzedaz) {
+  const powod = k.archiwum_powod || (k.polaczony_z ? 'Duplikat' : '');
+  return powod || sprzedaz ? ['w archiwum', powod].filter(Boolean).join(' · ') : 'ukryty';
+}
+
 EKRANY.klienci = {
   tytul: 'Klienci',
   async rysuj(pole, param) {
-    const admin = jestBiuro();
+    const admin = kontoBiura();          // Prezes (podgląd) ogląda kartotekę bez „+ Nowy klient” i pliku (15.12)
     // Domyślnie POKAZUJEMY TYLKO CZYNNYCH. Wpisy przeniesione do naszych
     // lokalizacji zostają w bazie (trzyma je historia dostaw), ale w kartotece
     // wyglądały jak duplikaty — dwa razy ta sama nazwa, jedna wyszarzona.
@@ -4063,13 +4083,21 @@ EKRANY.klienci = {
         stan.ukryciKlienci = kontoBiura() ? await API.get('/api/klienci/ukryci').catch(() => null) : null;
       } catch (e) { /* zostaje kopia */ }
     }
+    // Sprzedaż (15.12): pola sprzedaży (status, opiekun, źródło) z modułu sprzedaży; handlowiec i przedstawiciel dostają listę
+    // tylko stamtąd. Bez modułu — lista jak dotąd.
+    const sprzedaz = typeof SprzedazUI !== 'undefined' && SprzedazUI.maSprzedaz();
+    if (sprzedaz) {
+      await SprzedazUI.ustawienia();
+      stan.klienci = await SprzedazUI.wzbogacKlientow(stan.klienci || []);
+    }
     const szukaj = (param.szukaj || '').toLowerCase();
     // T-07: wybrany przycisk braków; gdy takich klientów już nie ma (np. po poprawieniu adresu) — wraca „Wszyscy”.
     let brak = BRAKI_KLIENTOW[param.brak] && klienciZBrakiem(stan.klienci, param.brak).length ? param.brak : '';
 
+    // Sprzedaż (15.12): szukanie jak w CRM — także NIP, osoba i e-mail.
     const pasujacy = (fraza) => klienciZBrakiem(stan.klienci, brak).filter(k =>
-        !fraza || (k.nazwa + ' ' + k.miasto + ' ' + k.ulica + ' ' + (k.telefon || ''))
-          .toLowerCase().includes(fraza));
+        (!fraza || (sprzedaz ? SprzedazUI.tekstSzukania(k) : k.nazwa + ' ' + k.miasto + ' ' + k.ulica + ' ' + (k.telefon || ''))
+          .toLowerCase().includes(fraza)) && (!sprzedaz || SprzedazUI.pasujeKlient(k)));
     const rysujListe = (fraza) => {
       const wynik = pasujacy(fraza);
       if (!wynik.length) return pustoKlientow(fraza);
@@ -4083,9 +4111,10 @@ EKRANY.klienci = {
             <span class="nazwa">${escHtml(k.nazwa)}${k.aktywny ? ''
               : (k.przeniesiony_do
                  ? ' <span class="male slaby">— przeniesiony do miejsc wyjazdu</span>'
-                 : ' <span class="male slaby">(ukryty)</span>')}</span>
+                 : ` <span class="plakietka p-oczekuje">${escHtml(etykietaArchiwumKlienta(k, sprzedaz))}</span>`)}</span>
             <span class="adres">${escHtml(adresJednymCiagiem(k)) || 'brak adresu'}</span>
-            ${k.telefon || k.osoba ? `<span class="dopisek">${escHtml([k.osoba, k.telefon].filter(Boolean).join(' · '))}</span>` : ''}
+            ${sprzedaz ? SprzedazUI.kontaktKlienta(k) : k.telefon || k.osoba ? `<span class="dopisek">${escHtml([k.osoba, k.telefon].filter(Boolean).join(' · '))}</span>` : ''}
+            ${sprzedaz ? SprzedazUI.dopisekKlienta(k) : ''}
           </span>
           <span class="prawo">${k.lat == null
             ? '<span class="plakietka p-nieudane">brak na mapie</span>' : ''}</span>
@@ -4095,12 +4124,15 @@ EKRANY.klienci = {
     pole.innerHTML = `
       <div class="pasek-narzedzi">
         <label style="flex:1">Szukaj<input id="k-szukaj" value="${escHtml(param.szukaj || '')}"
-          placeholder="nazwa, miasto, ulica, telefon" autocomplete="off"></label>
+          placeholder="${sprzedaz ? 'nazwa, NIP, telefon, e-mail' : 'nazwa, miasto, ulica, telefon'}" autocomplete="off"></label>
         ${admin ? `<button class="glowny" id="k-nowy">+ Nowy klient</button>
                    <button id="k-plik">${ikonka('raporty')}Wczytaj z pliku</button>
-                   ${menuPobierz(['klienci'], { klasa: 'do-prawej' })}` : ''}
+                   ${menuPobierz(['klienci'], { klasa: 'do-prawej' })}`
+          // Luki CRM 15.12: handlowiec i przedstawiciel też zakładają klienta (opiekun = on; kontrola duplikatów na serwerze).
+          : sprzedaz && SprzedazUI.mozeDodacKlienta && SprzedazUI.mozeDodacKlienta() ? '<button class="glowny" id="k-nowy-sp">+ Nowy klient</button>' : ''}
       </div>
       <div class="chipy" id="k-braki" role="group" aria-label="Pokaż klientów">${przyciskiBrakowKlientow(stan.klienci, brak)}</div>
+      ${sprzedaz ? SprzedazUI.filtryKlientowHtml() : ''}
       <div class="male slaby" style="margin-bottom:10px">
         <span id="k-licznik">${escHtml(licznikKlientow(stan.klienci, szukaj || brak ? pasujacy(szukaj) : null))}</span>
         ${(stan.ukryciKlienci && stan.ukryciKlienci.ukryci) ? `·
@@ -4136,7 +4168,11 @@ EKRANY.klienci = {
       przypnijBraki(); poSzukaniu();
     });
     przypnijBraki();
+    if (sprzedaz) SprzedazUI.podepnijFiltryKlientow(pole, () => pokazEkran('klienci', {
+      szukaj: pole.querySelector('#k-szukaj').value, brak, ukryci: zUkrytymi }));
     if (szukaj) poSzukaniu();
+    const nowySp = pole.querySelector('#k-nowy-sp');
+    if (nowySp) nowySp.onclick = () => SprzedazUI.nowyKlient();
     if (admin) {
       pole.querySelector('#k-nowy').onclick = () => oknoKlienta(null);
       pole.querySelector('#k-plik').onclick = oknoImportuPliku;
@@ -4153,6 +4189,14 @@ EKRANY.klienci = {
    ale kartoteki nikt nie wkleja recznie. Program pokazuje najpierw, JAK
    zrozumial plik — ktora kolumna jest czym i ile wierszy juz zna — bo import
    robiony w ciemno konczy sie kartoteka do recznego sprzatania.            */
+/* Import z pliku (15.12, §6.17): pola sprzedaży i stan wiersza wobec kartoteki. */
+const NAZWY_POL_SPRZEDAZY = { opiekun: 'Opiekun', status: 'Status klienta', zrodlo: 'Źródło', kwota_dostawy: 'Kwota za dostawę',
+  zwolniony_transport: 'Zwolniony z transportu', warunki: 'Warunki handlowe' };
+function stanWierszaImportu(s) {
+  const [n, k] = ({ nowy: ['nowy', 'p-planowana'], polaczony: ['połączony', 'p-dostarczone'], bez_zmian: ['bez zmian', 'p-oczekuje'],
+    konflikt: ['konflikt', 'p-w_toku'] })[s] || [s || '', 'p-oczekuje'];
+  return n ? `<span class="plakietka ${k}">${escHtml(n)}</span>` : '';
+}
 function oknoImportuPliku() {
   let plikBase64 = '', nazwaPliku = '', podglad = null;
 
@@ -4170,7 +4214,11 @@ function oknoImportuPliku() {
     return `
       <div class="wstega ${podglad.wierszy ? 'info' : 'uwaga'}">
         Widzę <b>${podglad.wierszy}</b> ${odmiana(podglad.wierszy, 'wiersz', 'wiersze', 'wierszy')}
-        ${podglad.duplikatow ? `· <b>${podglad.duplikatow}</b> już
+        ${podglad.nowych != null
+          // 15.12 (§6.17): łączenie z kartoteką — nowi / połączeni (dopisane puste pola) / bez zmian / konflikty (zostaje Panel SP).
+          ? `· nowych <b>${podglad.nowych}</b> · połączonych <b>${podglad.polaczonych || 0}</b> · bez zmian ${podglad.bez_zmian || 0}
+             · konfliktów ${podglad.konfliktow || 0}`
+          : podglad.duplikatow ? `· <b>${podglad.duplikatow}</b> już
           ${odmiana(podglad.duplikatow, 'jest', 'są', 'jest')} w kartotece` : '· bez powtórek'}
         ${podglad.pustych ? `· ${podglad.pustych} pustych pominę` : ''}
         <div class="male" style="font-weight:400; margin-top:6px">
@@ -4193,16 +4241,32 @@ function oknoImportuPliku() {
               ${opcje(podglad.mapowanie[pole])}
             </select></label>`).join('')}
       </div>
+      ${podglad.pola_sprzedazy && podglad.sprzedaz ? `<p class="male slaby" style="margin-top:12px">Kolumny sprzedaży:</p>
+      <div class="dwie">
+        ${podglad.pola_sprzedazy.map(pole => `
+          <label>${escHtml(NAZWY_POL_SPRZEDAZY[pole] || pole)}
+            <select data-mapuj-sp="${pole}">
+              <option value="-1">— nie ma —</option>
+              ${opcje((podglad.mapowanie_sprzedazy || {})[pole])}
+            </select></label>`).join('')}
+      </div>` : ''}
+      ${podglad.kolumny_sprzedazy_pominiete ? '<p class="male slaby">Kolumny sprzedaży (opiekun, status, źródło, warunki) zapisze tylko Szef Sprzedaży.</p>' : ''}
+      ${(podglad.konflikty || []).length ? `<details class="jak-dziala"><summary>Konflikty: ${podglad.konflikty.length} — zostaje wartość z kartoteki</summary>
+        <div class="male">${podglad.konflikty.slice(0, 50).map(k => `${escHtml(k.nazwa)}: ${escHtml(NAZWY_POL_KLIENTA[k.pole] || NAZWY_POL_SPRZEDAZY[k.pole] || k.pole)}
+          „${escHtml(String(k.w_trasach))}” (w pliku „${escHtml(String(k.w_pliku))}”)`).join('<br>')}</div></details>` : ''}
       <p class="male slaby" style="margin-top:12px">Pierwsze wiersze z pliku:</p>
       <div class="tabela-przewijana"><table><thead><tr>
-        <th>Nazwa</th><th>Adres</th><th>Miasto</th><th>Telefon</th></tr></thead><tbody>
-        ${podglad.podglad.map(w => `<tr style="${w.duplikat ? 'opacity:.5' : ''}">
-          <td>${escHtml(w.nazwa)}${w.duplikat ? ' <span class="male slaby">(już jest)</span>' : ''}</td>
+        <th>Nazwa</th><th>Adres</th><th>Miasto</th><th>Telefon</th>${podglad.nowych != null ? '<th>Stan</th>' : ''}</tr></thead><tbody>
+        ${podglad.podglad.map(w => `<tr style="${w.duplikat && !w.stan ? 'opacity:.5' : ''}">
+          <td>${escHtml(w.nazwa)}${w.duplikat && !w.stan ? ' <span class="male slaby">(już jest)</span>' : ''}</td>
           <td>${escHtml(w.ulica)}</td><td>${escHtml(w.miasto)}</td><td>${escHtml(w.telefon)}</td>
+          ${podglad.nowych != null ? `<td>${stanWierszaImportu(w.stan)}</td>` : ''}
         </tr>`).join('')}
       </tbody></table></div>
       <label class="plaska" style="margin-top:10px">
-        <input type="checkbox" id="ip-pomijaj" checked> Pomiń klientów, którzy już są w kartotece</label>`;
+        <input type="checkbox" id="ip-pomijaj" checked> ${podglad.nowych != null
+          ? 'Łącz z klientami, którzy już są w kartotece (dopisz tylko puste pola)'
+          : 'Pomiń klientów, którzy już są w kartotece'}</label>`;
   };
 
   const otworz = () => okno({
@@ -4238,14 +4302,23 @@ function oknoImportuPliku() {
           mapowanie[s.dataset.mapuj] = Number(s.value);
         });
         if (mapowanie.nazwa < 0) return komunikat('Wskaż kolumnę z nazwą klienta', 'blad');
-        const w = await sprobuj(() => API.post('/api/klienci/plik-wykonaj', {
+        const dane = {
           plik: plikBase64, nazwa: nazwaPliku, ma_naglowek: podglad.ma_naglowek,
           rozbijac_adres: podglad.rozbijac_adres, mapowanie,
           pomijaj_duble: document.getElementById('ip-pomijaj').checked,
-        }));
+        };
+        // Serwer z łączeniem (15.12): „laczyc” = dopisz puste pola u istniejących; bez niego dawne „pomiń”.
+        if (podglad.nowych != null) dane.laczyc = dane.pomijaj_duble;
+        const sp = document.querySelectorAll('[data-mapuj-sp]');
+        if (sp.length) {
+          dane.mapowanie_sprzedazy = {};
+          sp.forEach(s => { dane.mapowanie_sprzedazy[s.dataset.mapujSp] = Number(s.value); });
+        }
+        const w = await sprobuj(() => API.post('/api/klienci/plik-wykonaj', dane));
         if (!w) return;
         z();
-        komunikat(`Dodano ${w.dodane}${w.pominiete ? `, pominięto ${w.pominiete}` : ''}`, 'ok');
+        komunikat(`Dodano ${w.dodane}${w.polaczone ? `, połączono ${w.polaczone}` : ''}${w.konflikty ? `, konflikty ${w.konflikty} (zostały dane z kartoteki)` : ''}`
+          + `${w.pominiete && w.polaczone == null ? `, pominięto ${w.pominiete}` : ''}`, 'ok');
         if (w.geokodowanych) {
           komunikat(`Adresy ${w.geokodowanych} klientów program znajduje w tle — `
             + 'to potrwa około minuty.', 'ok');
@@ -4265,25 +4338,49 @@ const NAZWY_POL_KLIENTA = {
 };
 
 function oknoKlienta(k) {
-  const admin = jestBiuro();
+  const admin = kontoBiura();            // Prezes (podgląd): karta do odczytu, jak kierowca (15.12)
   const nowy = !k;
   k = k || { nazwa: '', ulica: '', kod: '', miasto: '', osoba: '', telefon: '', email: '',
     nip: '', godziny: '', uwagi: '', aktywny: 1 };
 
+  // Sprzedaż (15.12): karta klienta dostaje sekcje Sprzedaż, Szanse i zadania, Historia kontaktów (sprzedaz.js) — to samo okno.
+  const sprzedaz = !nowy && typeof SprzedazUI !== 'undefined' && SprzedazUI.maSprzedaz();
   if (!admin) {
-    return okno({
+    // Luki CRM 15.12: handlowiec / przedstawiciel przy SWOIM kliencie zmienia osobę, telefon, e-mail i uwagi (serwer:
+    // POST /api/sprzedaz/klienci/<id> tylko u klienta, którego jest opiekunem) — zapis tym samym „Zapisz” co sekcja Sprzedaż.
+    // U cudzego klienta karta do odczytu, z e-mailem i NIP-em.
+    const edycja = sprzedaz && SprzedazUI.mozeZmieniacKarte && SprzedazUI.mozeZmieniacKarte(k);
+    const email = String(k.email || '').trim();
+    okno({
       tytul: k.nazwa,
+      szerokie: sprzedaz,
       tresc: `<p><b>${escHtml(adresJednymCiagiem(k)) || 'brak adresu'}</b></p>
-        ${k.osoba ? `<p>${ikonka('osoba')}${escHtml(k.osoba)}</p>` : ''}
+        ${k.nip ? `<p class="z-ikona">${ikonka('dokument')}NIP ${escHtml(k.nip)}</p>` : ''}
+        ${edycja ? `<div class="dwie">
+            <label>Osoba kontaktowa<input id="kh-osoba" value="${escHtml(k.osoba || '')}"></label>
+            <label>Telefon<input id="kh-telefon" value="${escHtml(k.telefon || '')}" inputmode="tel"></label></div>
+          <label>E-mail<input id="kh-email" value="${escHtml(email)}" inputmode="email"></label>
+          ${k.godziny ? `<p class="z-ikona">${ikonka('zegar')}${escHtml(k.godziny)}</p>` : ''}
+          <label>Uwagi <span class="slaby">(kierowca zobaczy je przy dostawie)</span><textarea id="kh-uwagi">${escHtml(k.uwagi || '')}</textarea></label>` : `
+        ${k.osoba ? `<p class="z-ikona">${ikonka('osoba')}${escHtml(k.osoba)}</p>` : ''}
         ${k.telefon ? `<p><a href="tel:${escHtml(k.telefon.replace(/\s/g, ''))}">${ikonka('telefon-sluchawka')}${escHtml(k.telefon)}</a></p>` : ''}
-        ${k.godziny ? `<p>${ikonka('zegar')}${escHtml(k.godziny)}</p>` : ''}
-        ${k.uwagi ? `<div class="wstega uwaga">${escHtml(k.uwagi)}</div>` : ''}`,
-      przyciski: [{ napis: 'Zamknij', klik: z => z() }],
+        ${email ? `<p><a href="mailto:${escHtml(email)}">${ikonka('poczta')}${escHtml(email)}</a></p>` : ''}
+        ${k.godziny ? `<p class="z-ikona">${ikonka('zegar')}${escHtml(k.godziny)}</p>` : ''}
+        ${k.uwagi ? `<div class="wstega uwaga">${escHtml(k.uwagi)}</div>` : ''}`}`,
+      // Handlowiec / przedstawiciel przy swoim kliencie: „Zapisz” zapisuje sekcję Sprzedaż (B2, 15.12).
+      przyciski: edycja
+        ? [{ napis: 'Zamknij', klik: z => z() }, { napis: 'Zapisz', klasa: 'glowny', klik: async z => {
+          if (await SprzedazUI.zapiszKarte()) { komunikat('Zapisano', 'ok'); z(); pokazEkran('klienci'); }
+        } }]
+        : [{ napis: 'Zamknij', klik: z => z() }],
     });
+    if (sprzedaz) SprzedazUI.dolaczDoKarty(k);
+    return;
   }
 
   okno({
     szkic: 'klient-' + (nowy ? 'nowy' : k.id),
+    szerokie: sprzedaz,
     tytul: nowy ? 'Nowy klient' : k.nazwa,
     tresc: `
       <label>Nazwa <span style="color:var(--czerwony)">*</span>
@@ -4313,7 +4410,7 @@ function oknoKlienta(k) {
         <div class="okno-inne" id="kl-inne">
           <div class="okno-inne-tytul">Inne</div>
           <div class="przyciski">
-            <button type="button" class="maly" id="kl-historia">${ikonka('zegar')}Historia</button>
+            <button type="button" class="maly" id="kl-historia">${ikonka('zegar')}Historia dostaw</button>
             <button type="button" class="maly" id="kl-przenies">${ikonka('fabryka')}Przenieś do miejsc wyjazdu</button>
             ${jestAdministratorem() ? '<button type="button" class="maly niszczacy" id="kl-usun">Usuń</button>' : ''}
           </div>
@@ -4331,6 +4428,8 @@ function oknoKlienta(k) {
           aktywny: nowy ? 1 : (document.getElementById('kl-aktywny').checked ? 1 : 0),
         };
         if (!dane.nazwa) { komunikat('Podaj nazwę klienta', 'blad'); return; }
+        // Sprzedaż (B2, 15.12): ten sam „Zapisz” zapisuje też sekcję Sprzedaż karty (status, źródło, warunki, kwota) — przy błędzie okno zostaje.
+        if (sprzedaz && SprzedazUI.zapiszKarte && !(await SprzedazUI.zapiszKarte())) return;
         // Edycja istniejącego klienta może poczekać w komputerze; nowy — nie (numer nadaje program).
         const w = await sprobuj(() => nowy ? API.post('/api/klienci', dane)
           : zapisBiura('POST', '/api/klienci', dane, {
@@ -4394,6 +4493,7 @@ function oknoKlienta(k) {
       };
     },
   });
+  if (sprzedaz) SprzedazUI.dolaczDoKarty(k);
 }
 
 function val(id) { return (document.getElementById(id).value || '').trim(); }
@@ -4716,7 +4816,8 @@ function godzinyMinuty(minuty) {
    bez zmian. Rola programu `admin` = Szef Sprzedaży (z roli huba trasy_admin) albo Menedżer (admin całego GK) — uprawnienia
    te same, ale konto Menedżera z Panelu serwer opisuje `etykieta_roli` = „Menedżer” („Rozróżnij w Trasach”,
    2026-11-19). Bez tego pola (starszy serwer) — nazwa roli z tej listy, jak dotąd. */
-const OPIS_ROLI = { admin: 'Szef Sprzedaży', biuro: 'Biuro', kierowca: 'Kierowca', podglad: 'Podgląd', prezes: 'Prezes' };
+const OPIS_ROLI = { admin: 'Szef Sprzedaży', biuro: 'Spedytor', kierowca: 'Kierowca', podglad: 'Podgląd', prezes: 'Prezes',
+                    handlowiec: 'Handlowiec', przedstawiciel: 'Przedstawiciel' };
 function nazwaRoliKonta(x) {
   return (x && x.etykieta_roli) || OPIS_ROLI[x && x.rola] || (x && x.rola) || '';
 }
@@ -5015,6 +5116,8 @@ const GRUPY_USTAWIEN = [
   { id: 'powiadomienia', napis: 'Powiadomienia', ikona: 'poczta' },
   { id: 'ludzie', napis: 'Ludzie', ikona: 'konta' },
   { id: 'firma', napis: 'Zakład', ikona: 'firma' },
+  // 15.12.2026 (projekt Sprzedaży §4): słowniki i cele sprzedaży — Szef Sprzedaży i Menedżer.
+  { id: 'sprzedaz', napis: 'Sprzedaż', ikona: 'trend' },
   { id: 'serwer', napis: 'Serwer', ikona: 'dane' },
 ];
 const CZESCI_USTAWIEN = [
@@ -5028,6 +5131,7 @@ const CZESCI_USTAWIEN = [
   { id: 'role', grupa: 'ludzie', napis: 'Role i uprawnienia', ikona: 'zamek', dla: 'admin', drzwi: true },
   { id: 'firma', grupa: 'firma', napis: 'Firma', ikona: 'firma', dla: 'biuro' },
   { id: 'miejsca', grupa: 'firma', napis: 'Miejsca wyjazdu', ikona: 'lokalizacje', dla: 'biuro' },
+  { id: 'sprzedaz', grupa: 'sprzedaz', napis: 'Słowniki i cele', ikona: 'trend', dla: 'admin' },
   { id: 'dostep', grupa: 'serwer', napis: 'Dostęp z telefonów', ikona: 'telefon', dla: 'admin' },
   { id: 'kopie', grupa: 'serwer', napis: 'Kopie i dane', ikona: 'dane', dla: 'admin' },
   { id: 'polaczenia', grupa: 'serwer', napis: 'Połączenia GK', ikona: 'odswiez', dla: 'admin' },
@@ -5076,7 +5180,11 @@ EKRANY.ustawienia = {
     stan.ustawieniaGrupa = wybrana.grupa;
     const zLista = czesci.length > 1;
     const naLiscie = zLista && !p.czesc && !p.grupa && !p.sekcja;
-    const podpis = g => g.id !== 'konto';
+    // Grupa z jedną częścią o tej samej nazwie (Moje konto, Sprzedaż) — sama pigułka, bez powtarzania nazwy w podpisie.
+    const podpis = g => {
+      const w = czesci.filter(c => c.grupa === g.id);
+      return !(w.length === 1 && w[0].napis === g.napis);
+    };
     const pigulka = c => `<button type="button" class="chip ${c.id === czesc ? 'wybrany' : ''}"${c.wkrotce ? ' data-wkrotce' : ''} role="tab"
       aria-selected="${c.id === czesc}" data-czesc-ust="${escHtml(c.id)}">${ikonka(c.ikona)}${c.napis}</button>`;
     const pozycja = c => `<button type="button" class="lista-ustawien-przycisk${c.wkrotce ? ' wkrotce' : ''}" data-czesc-z-listy="${escHtml(c.id)}">${ikonka(c.ikona)}<span>${
@@ -5127,6 +5235,7 @@ EKRANY.ustawienia = {
     else if (czesc === 'miejsca') await EKRANY.lokalizacje.rysuj(tresc, p);
     else if (czesc === 'zaproszenie') await EKRANY.zaproszenie.rysuj(tresc, p);
     else if (czesc === 'odrzucone') await EKRANY.odrzucone.rysuj(tresc, p);
+    else if (czesc === 'sprzedaz' && typeof SprzedazUI !== 'undefined') await SprzedazUI.rysujUstawienia(tresc);
     else if (jestAdministratorem()) await rysujUstawieniaAdmina(tresc, p, czesc);
     else await rysujUstawieniaBiura(tresc, czesc);
   },
@@ -5676,9 +5785,11 @@ function oknoKonta_admin(k) {
       <label>Rola
         <select id="ko-rola" ${blok}>
           <option value="kierowca" ${k.rola === 'kierowca' ? 'selected' : ''}>Kierowca — tylko swoje trasy i swój raport pracy</option>
-          <option value="biuro" ${k.rola === 'biuro' ? 'selected' : ''}>Biuro — cała codzienna robota, bez Ustawień i kont</option>
+          <option value="biuro" ${k.rola === 'biuro' ? 'selected' : ''}>Spedytor — cała codzienna robota, bez Ustawień i kont</option>
           <option value="admin" ${k.rola === 'admin' ? 'selected' : ''}>Szef Sprzedaży — to co biuro, plus konta i Ustawienia</option>
           <option value="podglad" ${k.rola === 'podglad' ? 'selected' : ''}>Podgląd — tylko ogląda plan, niczego nie zmienia</option>
+          <option value="handlowiec" ${k.rola === 'handlowiec' ? 'selected' : ''}>Handlowiec — swoi klienci, zadania i szanse, bez Tras</option>
+          <option value="przedstawiciel" ${k.rola === 'przedstawiciel' ? 'selected' : ''}>Przedstawiciel — wizyty u klientów w terenie, bez Tras</option>
         </select></label>
       <div class="male slaby" style="margin:-4px 0 10px">
         Biuro widzi trasy, klientów, dowody dostaw, ślady GPS i raporty pracy — może więc
@@ -5779,7 +5890,7 @@ function oknoKontaZespolu(k) {
   const nowe = !k;
   k = k || { imie: '', telefon: '', aktywny: 1, role_zespolu: ['trasy_kierowca'] };
   const role = (stan.ustawienia.konta_zespolu || {}).role
-    || [{ kod: 'trasy_kierowca', nazwa: 'Kierowca' }, { kod: 'trasy_biuro', nazwa: 'Biuro' },
+    || [{ kod: 'trasy_kierowca', nazwa: 'Kierowca' }, { kod: 'trasy_biuro', nazwa: 'Spedytor' },
         { kod: 'trasy_podglad', nazwa: 'Podgląd' }];
   const opisRoli = {
     trasy_kierowca: 'swoje trasy i raport pracy',

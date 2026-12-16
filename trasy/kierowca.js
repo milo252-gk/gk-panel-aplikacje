@@ -71,7 +71,7 @@ function dataJutra(teraz) {
   return dataLokalna(d);
 }
 async function pobierzTraseNaJutro(wymus) {
-  if (!stan.uz || !stan.token || stan.trybOffline || jestBiuro() || !navigator.onLine) return null;
+  if (!stan.uz || !stan.token || stan.trybOffline || jestBiuro() || tylkoSprzedaz() || !navigator.onLine) return null;
   if (!wymus && Date.now() - jutroPobrano < 15 * 60000) return null;
   jutroPobrano = Date.now();
   const data = dataJutra();

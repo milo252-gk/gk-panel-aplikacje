@@ -19,9 +19,12 @@ const CZESCI_STATYSTYK = [
   { id: 'klienci', napis: 'Klienci', ikona: 'firma' },
   // 14.12.2026 (właściciel): okno „Eksport” — zdjęcia (ZIP), raport PDF i Excel tras z filtrami; dawne pliki pod spodem.
   { id: 'pliki', napis: 'Eksport', ikona: 'pobierz', admin: true },
+  // 15.12.2026 (projekt Sprzedaży §4): analityka sprzedaży (sprzedaz.js) — Szef Sprzedaży, Menedżer, Prezes.
+  { id: 'sprzedaz', napis: 'Sprzedaż', ikona: 'trend', sprzedaz: true },
 ];
 function czesciStatystyk() {
-  return CZESCI_STATYSTYK.filter(c => (czytaJakSzef() ? !c.biuro : !c.admin));      // Prezes (14.12) jak Szef — do odczytu
+  return CZESCI_STATYSTYK.filter(c => (c.sprzedaz ? czytaJakSzef() && typeof SprzedazUI !== 'undefined'
+    : czytaJakSzef() ? !c.biuro : !c.admin));      // Prezes (14.12) jak Szef — do odczytu
 }
 
 EKRANY.statystyki = {
@@ -51,6 +54,7 @@ EKRANY.statystyki = {
     if (czesc === 'sprawdzenie') return rysujDoSprawdzenia(tresc, p);
     if (czesc === 'klienci') return rysujKlientowBezDostaw(tresc, p);
     if (czesc === 'pliki') return rysujPlikiStatystyk(tresc, p);
+    if (czesc === 'sprzedaz') return SprzedazUI.rysujStatystyki(tresc, p);
     return rysujDostawy(tresc, p);
   },
 };
