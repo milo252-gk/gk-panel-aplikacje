@@ -1,6 +1,6 @@
 {
   "hub": "https://squad-logging-sbjct-scheduling.trycloudflare.com",
-  "zmieniono": "2026-12-17T13:07:33.948Z",
+  "zmieniono": "2026-12-17T14:00:06.180Z",
   "wersje": {
     "wspolne": "wspolne-350080e8047c",
     "panel": "panel-a6d76a2d1431",
@@ -9,7 +9,6 @@
     "kj": "kj-7dfc70968748"
   },
   "programy": {
-    "szkolenia": "https://antonio-michigan-shape-winner.trycloudflare.com",
     "wycena": "https://lancaster-fast-flux-ion.trycloudflare.com"
   }
 }
