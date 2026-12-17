@@ -6,7 +6,7 @@
    API, sprobuj). Pliki ekranow nic wlasnego w tych sprawach nie robia.
    Instrukcja "jak dodac ekran" stoi na samym koncu pliku.                   */
 
-const WERSJA_SKRYPTU = 'flotex-d1f881d8a235';   // stempluje zbuduj.py
+const WERSJA_SKRYPTU = 'flotex-9f930bb2a83b';   // stempluje zbuduj.py
 
 /* localStorage tylko przez te trzy funkcje.
 
@@ -358,7 +358,7 @@ function miesiacSlownie(okres) {
    idą słowa. Kod spoza listy pokazujemy jak jest, z „_” zamienionym na spację. */
 const OPIS_USTERKI = { zgloszona: 'zgłoszona', w_naprawie: 'w naprawie', zamknieta: 'zamknięta' };
 const OPIS_WAGI = { drobna: 'drobna', powazna: 'poważna', unieruchamiajaca: 'unieruchamiająca' };
-const OPIS_ZRODLA = { telefon: 'telefon', biuro: 'biuro', przeglad: 'przegląd', trasex: 'Panel Zarządczy SP' };
+const OPIS_ZRODLA = { telefon: 'telefon', biuro: 'biuro', przeglad: 'przegląd', trasex: 'GK Strefa Płyt' };
 function opisKodu(mapa, kod) {
   return mapa[kod] || String(kod == null ? '' : kod).replace(/_/g, ' ');
 }
@@ -1934,7 +1934,7 @@ async function wejdzKodem(kod) {
     throw new Error('Serwer odpowiedział czymś, czego program nie rozumie. '
       + 'Sprawdź adres albo spróbuj za chwilę.');
   }
-  if (!odp.ok) throw new Error(wynik.blad || 'Nie udało się wejść z Panelu Zarządczego SP');
+  if (!odp.ok) throw new Error(wynik.blad || 'Nie udało się wejść z GK Strefa Płyt');
   zapomnijStanOsoby();
   stan.token = wynik.token;
   pamietaj('token', wynik.token);
@@ -1948,7 +1948,7 @@ async function wejdzKodem(kod) {
    i ekran „Moje auto". Adres sprawdzamy także tutaj, choć sprawdził go
    serwer: w pamięci przeglądarki może leżeć cokolwiek, a „javascript:"
    pod przyciskiem wykonałby cudzy kod w aplikacji floty. */
-const NAPIS_POWROTU = 'Panel Zarządczy SP';          // przed napisem stoi ikona strzalka-lewo (htmlPowrotu)
+const NAPIS_POWROTU = 'GK Strefa Płyt';          // przed napisem stoi ikona strzalka-lewo (htmlPowrotu)
 const htmlPowrotu = () => ikonka('strzalka-lewo') + escHtml(NAPIS_POWROTU);
 
 function adresPowrotu() {
@@ -2678,7 +2678,7 @@ function oknoKodowAplikacji() {
     tytul: 'Kody QR aplikacji',
     konto: true,
     tresc: `<p class="konto-drobne">Zeskanuj kod aparatem telefonu, otwórz stronę i dodaj ją do ekranu
-        głównego. Aplikacje hali, Panel Zarządczy SP i GK Flota — konto GK (imię i nazwisko i hasło);
+        głównego. Aplikacje hali, GK Strefa Płyt i GK Flota — konto GK (imię i nazwisko i hasło);
         inne logowanie jest opisane przy aplikacji.</p>
       <div class="kody-aplikacji" id="kody-aplikacji"><p class="konto-drobne">Wczytuję…</p></div>`,
     // Jak w każdym oknie GK (2026-10-16): drugorzędny „Zamknij” obrysowany po lewej,
@@ -2862,7 +2862,7 @@ function sekcjaMojegoKonta(el) {
       ${jestBiuro() && !jestAdministratorem() ? `<button type="button" class="mk-pozycja" id="mk-role">${ikonka('zamek')}Moje uprawnienia</button>` : ''}
       ${wyborPersonalizacji()}
       ${stan.uz.zrodlo === 'trasex'
-        ? `<p class="konto-drobne">Twoje konto prowadzi Panel Zarządczy SP — tam zmieniasz hasło.
+        ? `<p class="konto-drobne">Twoje konto prowadzi GK Strefa Płyt — tam zmieniasz hasło.
              Nowe zadziała tutaj samo po kilku minutach.</p>
            <div class="przyciski-konta mk-dol">${przyciskWyloguj}</div>`
         : trescZmianyHasla(przyciskWyloguj)}

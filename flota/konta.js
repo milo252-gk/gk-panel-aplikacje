@@ -53,7 +53,7 @@ function oknoKontaZTrasexu(u) {
   okno({
     tytul: 'Konto ' + u.imie,
     tresc: `
-      <div class="wstega info">Konto prowadzi <b>Panel Zarządczy SP</b> — imię, login, hasło
+      <div class="wstega info">Konto prowadzi <b>GK Strefa Płyt</b> — imię, login, hasło
         i wyłączenie konta zmieniasz tam. Auto przypisujesz tutaj:
         Flota → karta auta → <b>Kierowca</b>.</div>
       <div class="dwie-kolumny">
@@ -130,7 +130,7 @@ EKRANY.konta = {
           <tr${u.aktywny ? '' : ' class="slaby"'}>
             <td class="kol-kto"><b>${escHtml(u.imie)}</b>${u.aktywny ? ''
               : ' <span class="plakietka">wyłączone</span>'}${u.zrodlo === 'trasex'
-              ? ' <span class="plakietka">z Panelu Zarządczego SP</span>' : ''}${u.zrodlo === 'gk'
+              ? ' <span class="plakietka">z GK Strefa Płyt</span>' : ''}${u.zrodlo === 'gk'
               ? ' <span class="plakietka">z Panelu</span>' : ''}
               ${u.telefon ? `<br><span class="slaby male">${escHtml(u.telefon)}</span>` : ''}</td>
             <td class="kol-login">${escHtml(u.login)}</td>
@@ -188,7 +188,7 @@ EKRANY.kierowcy = {
         <tbody>${konta.length ? konta.map(u => `
           <tr${u.aktywny ? '' : ' class="slaby"'}>
             <td class="kol-kto"><b>${escHtml(u.imie)}</b>${u.aktywny ? '' : ' <span class="plakietka">wyłączone</span>'}${u.zrodlo
-              === 'trasex' ? ' <span class="plakietka">z Panelu Zarządczego SP</span>' : ''}${u.zrodlo === 'gk'
+              === 'trasex' ? ' <span class="plakietka">z GK Strefa Płyt</span>' : ''}${u.zrodlo === 'gk'
               ? ' <span class="plakietka">z Panelu</span>' : ''}
               ${u.telefon ? `<br><span class="slaby male">${escHtml(u.telefon)}</span>` : ''}</td>
             <td class="kol-login">${escHtml(u.login)}</td>
@@ -426,13 +426,13 @@ function oknoKontaZespolu(u) {
                  value="${escHtml(u ? u.telefon || '' : '')}"></label>
       </div>
       ${tylkoKierowcy ? `<p class="kz-rola-stala"><b>Rola:</b> Kierowca <span class="slaby">— swoje auto,
-          przeglądy i usterki; jest też kierowcą w Panelu Zarządczym SP. Konta biura i administratorów prowadzi
+          przeglądy i usterki; jest też kierowcą w GK Strefa Płyt. Konta biura i administratorów prowadzi
           administrator.</span></p>` : `<fieldset class="kz-role"><legend>Rola *</legend>
         ${ROLE_ZESPOLU.map(([kod, nazwa, opis]) => `
           <label class="plaska"><input type="checkbox" data-rola="${kod}"${role.has(kod)
             ? ' checked' : ''}> <span><b>${nazwa}</b> <span class="slaby">— ${opis}</span></span></label>
           ${kod === 'trasy_kierowca' ? '<p class="slaby male kz-podpowiedz">Kierowca jest też '
-            + 'kierowcą w Panelu Zarządczym SP.</p>' : ''}`).join('')}
+            + 'kierowcą w GK Strefa Płyt.</p>' : ''}`).join('')}
       </fieldset>`}
       ${nowy ? `<p class="wstega ok">Hasło startowe: <b>haslo123</b> — przy pierwszym logowaniu
           osoba ustawi własne hasło.</p>` : `

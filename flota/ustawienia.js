@@ -456,7 +456,7 @@ function sekcjaKontGk(u) {
         tylko bez Panelu: gdy połączenie nie jest ustawione albo konta nie pobrały się od ponad
         ${Number(adm.po_godz) || 24} godzin. Inni Menedżerowie logują się imieniem i nazwiskiem.</p>
         <p>„Przenieś konta do Panelu” robi się raz: konta biura i kierowcy założeni tutaj trafiają do Panelu z obecnymi
-        hasłami (kierowców z Panelu Zarządczego SP przenosi Panel Zarządczy SP). Awaryjny „admin” zostaje tylko tutaj.</p>`)}
+        hasłami (kierowców z GK Strefa Płyt przenosi GK Strefa Płyt). Awaryjny „admin” zostaje tylko tutaj.</p>`)}
     </div>`;
 }
 
@@ -535,16 +535,16 @@ function sekcjaTrasexu(u) {
   const wlaczone = !!u.gk_klucz_ustawiony;
   return `
     <div class="karta">
-      <div class="karta-gora" id="u-polaczenie-gk"><h3>Połączenie z Panelem Zarządczym SP</h3>
+      <div class="karta-gora" id="u-polaczenie-gk"><h3>Połączenie z GK Strefa Płyt</h3>
         <span class="plakietka p-${wlaczone ? 'zatwierdzony' : 'oczekuje'}">${
           wlaczone ? 'klucz ustawiony' : 'wyłączone'}</span></div>
 
-      <p class="male">Panel Zarządczy SP pokazuje planiście, które auta są sprawne, i przysyła tu przebieg, tankowania
+      <p class="male">GK Strefa Płyt pokazuje planiście, które auta są sprawne, i przysyła tu przebieg, tankowania
       i usterki z raportów pracy.</p>
 
       <div id="u-gk-nowy" class="ukryty">
         <div class="wstega ok">Nowy klucz — widać go <b>tylko teraz</b>.
-          Wklej go w programie Panel Zarządczy SP: <b>Ustawienia → GK Flota</b>.</div>
+          Wklej go w programie GK Strefa Płyt: <b>Ustawienia → GK Flota</b>.</div>
         <div class="przyciski">
           <input id="u-gk-klucz" readonly autocomplete="off" spellcheck="false"
                  style="flex:1; min-width:0; font-family:monospace">
@@ -556,9 +556,9 @@ function sekcjaTrasexu(u) {
         <button id="u-gk-generuj">Nowy klucz</button>
         <button class="niszczacy${wlaczone ? '' : ' ukryty'}" id="u-gk-wylacz">Wyłącz połączenie</button>
       </div>
-      ${jakDziala(`<p>Panel Zarządczy SP zakłada tu konta kierowców, a kierowca wchodzi z niego do „Moje auto” bez drugiego
-        logowania. Klucz pokazuje się tylko raz — wkleja się go w Panelu Zarządczym SP.${wlaczone && u.gk_instancja_przypieta
-          ? ' Klucza używa już jedna instalacja Panelu Zarządczego SP; inna (np. testowa kopia) dostanie odmowę — żeby przenieść'
+      ${jakDziala(`<p>GK Strefa Płyt zakłada tu konta kierowców, a kierowca wchodzi z niego do „Moje auto” bez drugiego
+        logowania. Klucz pokazuje się tylko raz — wkleja się go w GK Strefa Płyt.${wlaczone && u.gk_instancja_przypieta
+          ? ' Klucza używa już jedna instalacja GK Strefa Płyt; inna (np. testowa kopia) dostanie odmowę — żeby przenieść'
             + ' połączenie na inny komputer, utwórz nowy klucz.' : ''}</p>`)}
     </div>`;
 }
@@ -575,7 +575,7 @@ function podepnijTrasex(pole) {
   pole.querySelector('#u-gk-generuj').onclick = async () => {
     const byl = !wylacz.classList.contains('ukryty');
     if (byl && !await potwierdz('Utworzyć nowy klucz?',
-      'Stary klucz przestanie działać od razu — Panel Zarządczy SP straci połączenie z GK Flota, '
+      'Stary klucz przestanie działać od razu — GK Strefa Płyt straci połączenie z GK Flota, '
       + 'dopóki nie wkleisz mu nowego.', { tak: 'Nowy klucz', groznie: true })) return;
     const w = await sprobuj(() => API.post('/api/gk/nowy-klucz', {}));
     if (!w || !w.klucz) return;
@@ -606,12 +606,12 @@ function podepnijTrasex(pole) {
     }
   };
   wylacz.onclick = async () => {
-    if (!await potwierdz('Wyłączyć połączenie z Panelem Zarządczym SP?',
-      'Panel Zarządczy SP przestanie widzieć stan aut i wysyłać raporty. Konta kierowców '
-      + 'z Panelu Zarządczego SP zostają. Żeby włączyć z powrotem, utworzysz nowy klucz.',
+    if (!await potwierdz('Wyłączyć połączenie z GK Strefa Płyt?',
+      'GK Strefa Płyt przestanie widzieć stan aut i wysyłać raporty. Konta kierowców '
+      + 'z GK Strefa Płyt zostają. Żeby włączyć z powrotem, utworzysz nowy klucz.',
       { tak: 'Wyłącz', groznie: true })) return;
     if (!await sprobuj(() => API.post('/api/gk/nowy-klucz', { wylacz: true }),
-                       'Połączenie z Panelem Zarządczym SP wyłączone')) return;
+                       'Połączenie z GK Strefa Płyt wyłączone')) return;
     await wczytajSlowniki().catch(() => {});
     odswiezEkran();
   };
