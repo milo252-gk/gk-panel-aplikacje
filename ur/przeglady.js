@@ -40,7 +40,7 @@
     const p = w.postep;
     const stan = o.tydzien && w.stan.kod === 'zaplanowany' ? '' : `<span class="znacznik ${esc(w.stan.klasa)}">${esc(w.etykieta || w.stan.nazwa)}</span>`;
     const termin = o.tydzien || (w.stan.kod === 'zaplanowany' && w.termin && w.dzien === W.dzienZakladu(teraz)) ? ''
-      : `<span class="slaby">termin ${esc(!w.termin ? '—' : w.dzien === W.dzienZakladu(teraz) ? 'dziś' : W.data(w.termin))}</span>`;
+      : `<span class="slaby">termin ${esc(!w.termin ? '—' : W.data(w.termin))}</span>`;
     const znaczniki = `${stan}${w.moj ? '<span class="znacznik moje">Moje</span>' : ''}${termin}${w.oczekuje ? '<span class="slaby">czeka na wysłanie</span>' : ''}`;
     const opis = [o.bezKarty ? '' : esc(w.kartaNazwa), w.mechanikNazwa ? esc(w.mechanikNazwa) : ''].filter(Boolean).join(' · ');
     return `<a class="karta przeglad ${esc(w.stan.kod)} ${w.moj ? 'moj' : ''}" href="#przeglad/${encodeURIComponent(w.id)}">

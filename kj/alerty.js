@@ -20,7 +20,7 @@
       el.innerHTML = `
         <div class="tytul-ekranu"><h1>Alerty jakości</h1>
           ${KJ.mozna('alert.opublikowany') ? '<a class="przycisk glowny" href="#alert-nowy">+ Nowy alert</a>' : ''}</div>
-        <div class="lista">${aktywne.map(karta).join('') || `<p class="pusto">Brak aktywnych alertów.${KJ.mozna('alert.opublikowany') ? ' Dodaj pierwszy przyciskiem „+ Nowy alert”.' : ''}</p>`}</div>
+        <div class="lista">${aktywne.map(karta).join('') || `<div class="pusto"><p>Brak aktywnych alertów.</p>${KJ.mozna('alert.opublikowany') ? '<a class="przycisk odbierz pusto-nowe" href="#alert-nowy">+ Nowy alert</a>' : ''}</div>`}</div>
         ${wycofane.length ? `<details class="archiwum"><summary>Wycofane i wygasłe (${wycofane.length})</summary>
           <div class="lista">${wycofane.map(karta).join('')}</div></details>` : ''}`;
     },

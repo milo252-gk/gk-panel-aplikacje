@@ -391,7 +391,7 @@
     return `<article class="zlecenie${w.status === 'oczekuje' ? '' : ' wyslane'}" data-wniosek="${esc(String(w.id))}">
       <div class="opis"><div class="tytul"><b>${esc(w.nazwa)}</b> ${stan}</div>
         <div class="szczegoly"><span>${esc(dataPl(w.od))} – ${esc(dataPl(w.do))}</span><span>· ${esc(w.rodzaj_nazwa)}</span>${w.notatka ? `<span>· ${esc(w.notatka)}</span>` : ''}${decyzja}</div></div>
-      ${w.status === 'oczekuje' ? `<div class="akcje"><button type="button" class="maly glowny" data-akcja="wniosek-zatwierdz">Zatwierdź</button>
+      ${w.status === 'oczekuje' ? `<div class="akcje"><button type="button" class="maly odbierz" data-akcja="wniosek-zatwierdz">Zatwierdź</button>
         <button type="button" class="maly" data-akcja="wniosek-odrzuc">Odrzuć</button></div>` : ''}</article>`;
   }
   function trescWnioskow() {
@@ -451,7 +451,7 @@
     return `<h3>Nieznane breloki · ostatnie 30 dni · ${n.length}</h3>
       <p class="slaby">Ktoś przyłożył brelok, którego nie ma w systemie. Pokazujemy tylko 4 ostatnie cyfry. Żeby go przypisać, wybierz osobę, kliknij „Numer karty” i przyłóż ten brelok do czytnika.</p>
       <div class="lista">${n.map(x => `<article class="zlecenie"><div class="opis"><div class="tytul"><b>…${esc(x.koncowka)}</b> ${znacznik(x.ile + '×', 'uwaga')}</div>
-        <div class="szczegoly"><span>ostatnio ${esc(new Date(x.ostatnio).toLocaleString('pl-PL'))}</span><span>· terminal: ${esc(x.urzadzenie || '—')}</span></div></div></article>`).join('')
+        <div class="szczegoly"><span>ostatnio ${esc(Hala.dataGodzina(x.ostatnio))}</span><span>· terminal: ${esc(x.urzadzenie || '—')}</span></div></div></article>`).join('')
         || '<p class="pusto">Żaden nieznany brelok nie był przykładany.</p>'}</div>`;
   }
 
@@ -583,7 +583,7 @@
         <label>Osoba<select name="pracownik" required><option value="">— wybierz —</option>${osoby.map(p => `<option value="${esc(p.id)}">${esc(p.nazwa)}</option>`).join('')}</select></label>
         <label>Od<input name="od" type="time" required></label>
         <label>Do<input name="do" type="time" required></label>
-        <button type="submit" class="glowny maly">Zapisz godziny</button>
+        <button type="submit" class="maly">Zapisz godziny</button>
         <p class="blad" role="alert" hidden></p>
       </form>
       <div class="lista">${maja.map(o => `<article class="zlecenie" data-pracownik="${esc(o.id)}">
@@ -886,7 +886,7 @@
         <label>Nazwa<input name="nazwa" maxlength="40" required placeholder="np. Magazyn"></label>
         <label>Od<input name="od" type="time" required></label>
         <label>Do<input name="do" type="time" required></label>
-        <button type="submit" class="glowny">Dodaj zmianę</button>
+        <button type="submit">Dodaj zmianę</button>
         <p class="blad" role="alert" hidden></p>
       </form>
       <div class="lista">${zmiany.map(([k, z]) => wiersz(z.nazwa, `${z.od}–${z.do}${z.aktywna === false ? ' · wyłączona' : ''}`,
@@ -895,7 +895,7 @@
       <p class="slaby">Spółka osoby wybiera, do którego pliku dla płac (WAPRO) trafi — jeden plik na spółkę.</p>
       <form class="rcp-sl-spolka" autocomplete="off">
         <label>Nazwa spółki<input name="nazwa" maxlength="80" required placeholder="np. GK Factory Sp. z o.o."></label>
-        <button type="submit" class="glowny">Dodaj spółkę</button>
+        <button type="submit">Dodaj spółkę</button>
         <p class="blad" role="alert" hidden></p>
       </form>
       <div class="lista">${spolki.map(s => wiersz(s.nazwa, '', '<button type="button" class="maly" data-sl="spolka-usun">Usuń</button>', ` data-kod="${esc(s.kod)}"`)).join('')}</div>
@@ -911,7 +911,7 @@
       <form class="rcp-sl-wolne" autocomplete="off">
         <label>Dzień<input name="dzien" type="date" required></label>
         <label>Nazwa<input name="nazwa" maxlength="60" required placeholder="np. za święto w sobotę"></label>
-        <button type="submit" class="glowny">Dodaj dzień wolny</button>
+        <button type="submit">Dodaj dzień wolny</button>
         <p class="blad" role="alert" hidden></p>
       </form>
       <div class="lista">${wolne.map(([dz, n]) => wiersz(`${dataPl(dz)} — ${n}`, '', '<button type="button" class="maly" data-sl="wolne-usun">Usuń</button>', ` data-dzien="${esc(dz)}"`)).join('')

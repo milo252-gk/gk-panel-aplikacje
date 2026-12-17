@@ -47,8 +47,7 @@
   function dataKrotka(chwila) {
     const ms = typeof chwila === 'number' ? chwila : Date.parse(chwila);
     if (isNaN(ms)) return '—';
-    const l = H().lokalny(ms);
-    return `${String(l.dzien).padStart(2, '0')}.${String(l.miesiac).padStart(2, '0')}`;
+    return H().dataDnia(ms);   // §1d pkt 6 (właściciel 16.12): zawsze z rokiem — „16.12.2026”
   }
 
   /* „2026-09-25/III” → „25.09 · Zmiana III” (nazwa ze słownika zmian, gdy jest). */
@@ -56,7 +55,7 @@
     const m = /^(\d{4})-(\d{2})-(\d{2})\/(.+)$/.exec(idZmiany || '');
     if (!m) return idZmiany || '—';
     const z = ((slowniki || {}).zmiany || {})[m[4]];
-    return `${m[3]}.${m[2]} · ${(z && z.nazwa) || 'Zmiana ' + m[4]}`;
+    return `${m[3]}.${m[2]}.${m[1]} · ${(z && z.nazwa) || 'Zmiana ' + m[4]}`;
   }
 
   // ------------------------------------------------------------ obchody liderów
@@ -435,7 +434,7 @@
              osoby: p.czesci.map(c => ({ kto: nazwaPracownika(pracownicy, c.wykonawca) || '—', znak: ZNAK_CZESCI[c.status] || '○', status: c.status })),
              czesci: widzi ? H().szczegolyRozdzialu(z, lista).map(c => ({
                id: c.id, kto: nazwaPracownika(pracownicy, c.wykonawca) || '—', znak: ZNAK_CZESCI[c.status] || '○',
-               stan: STAN_CZESCI[c.status] || 'czeka', kiedy: c.czasWykonania ? `${dataKrotka(c.czasWykonania)} ${godzina(c.czasWykonania)}` : null,
+               stan: STAN_CZESCI[c.status] || 'czeka', kiedy: c.czasWykonania ? `${H().dataGodzina(c.czasWykonania)}` : null,
                notatka: c.notatki.join(' · ') || null, zdjecia: c.zdjecia, powod: c.powod })) : null };
   }
 
@@ -517,7 +516,7 @@
         wykonawca: nazwaPracownika(pracownicy, d.wykonawca), wykonawcaId: d.wykonawca || null,
         zlecil: nazwaPracownika(pracownicy, d.zlecil),
         zlecono: godzina(d.czas_zlecenia), zleconoDzien: dataKrotka(d.czas_zlecenia),
-        termin: isNaN(termin) ? null : `${dataKrotka(termin)} ${godzina(termin)}`,
+        termin: isNaN(termin) ? null : `${H().dataGodzina(termin)}`,
         poTerminie: po,
         // ⏰ — znacznik „po terminie” na wierszu (UI etap 2: osobnego filtra już nie ma).
         spoznienie: po ? `spóźnione o ${H().formatCzasu(teraz - termin)}`
@@ -535,12 +534,12 @@
         // Dowody zwykłego zlecenia (bez pozycji) do odczytu w Zamknięte / Do odbioru / Szukaj (właściciel 2026-11-18): kto i kiedy zrobił i
         // odebrał, kiedy wróciło do poprawy. Notatka i zdjęcia są wyżej (notatka, zdjecia); tu tylko to, czego brakowało.
         wykonanoPrzez: d.wykonal ? nazwaPracownika(pracownicy, d.wykonal) : null,
-        wykonanoKiedy: d.czas_wykonania ? `${dataKrotka(d.czas_wykonania)} ${godzina(d.czas_wykonania)}` : null,
-        odebranoKiedy: d.czas_zamkniecia ? `${dataKrotka(d.czas_zamkniecia)} ${godzina(d.czas_zamkniecia)}` : null,
+        wykonanoKiedy: d.czas_wykonania ? `${H().dataGodzina(d.czas_wykonania)}` : null,
+        odebranoKiedy: d.czas_zamkniecia ? `${H().dataGodzina(d.czas_zamkniecia)}` : null,
         // Historia powodów „Nie mogę” (hub 1.28: dane.odrzucenia = [{powod, autor, czas}], od najstarszego, max 10; starsze zlecenia bez pola).
         odrzucenia: (Array.isArray(d.odrzucenia) ? d.odrzucenia : []).filter(o => o && o.powod).map(o => ({
-          powod: String(o.powod), kto: nazwaPracownika(pracownicy, o.autor), kiedy: o.czas ? `${dataKrotka(o.czas)} ${godzina(o.czas)}` : '' })),
-        zwrotKiedy: d.czas_zwrotu ? `${dataKrotka(d.czas_zwrotu)} ${godzina(d.czas_zwrotu)}` : null,
+          powod: String(o.powod), kto: nazwaPracownika(pracownicy, o.autor), kiedy: o.czas ? `${H().dataGodzina(o.czas)}` : '' })),
+        zwrotKiedy: d.czas_zwrotu ? `${H().dataGodzina(d.czas_zwrotu)}` : null,
         wymagajZdjecia: d.wymagaj_zdjecia === true, wymagajNotatki: d.wymagaj_notatki === true,
         wymagajSkanu: d.wymagaj_skanu === true, zeskanowano: !!d.skan_maszyny,
         // D55: filtry (dział, osoba) i „tylko spóźnione”; zmiana, na którą zlecono.
@@ -823,7 +822,8 @@
   const NAZWY_APLIKACJI = { lider: 'GK Produkcja', ur: 'GK Utrzymanie Ruchu', kj: 'GK Kontrola Jakości', panel: 'Panel Zarządczy GK' };
   function opisUrzadzen(lista, teraz) {
     const t = teraz === undefined ? Date.now() : teraz;
-    const kiedy = c => (c ? `${dataKrotka(c) === dataKrotka(t) ? '' : dataKrotka(c) + ' '}${godzina(c)}` : '—');
+    // §1d pkt 6: jeden zapis daty „16.12.2026 21:53”.
+    const kiedy = c => (c ? H().dataGodzina(c, t) : '—');
     return (lista || []).filter(u => u && u.oczekuje > 0).map(u => ({
       tytul: `${NAZWY_APLIKACJI[u.aplikacja] || u.aplikacja} · urządzenie ${u.urzadzenie} · ${H().czekaNaWyslanie(u.oczekuje)}`,
       osoby: (u.osoby || []).map(o => `${o.nazwa || o.id}: ${o.ile}`).join(', '),
@@ -1364,12 +1364,10 @@
     return { tytul: zakresDniPoLudzku(pon, nd), od: pon, do: nd, dni };
   }
 
-  /* „dziś”, „jutro” albo „pn 05.10” — dzień zakładu względem teraz. */
+  /* „pn 05.10.2026” — dzień tygodnia i pełna data (§1d pkt 6; „teraz” zostaje w podpisie dla wywołań). */
   function dzienPoLudzku(ms, teraz) {
-    const a = H().lokalny(ms), b = H().lokalny(teraz);
-    const dni = Math.round((Date.UTC(a.rok, a.miesiac - 1, a.dzien) - Date.UTC(b.rok, b.miesiac - 1, b.dzien)) / 86400000);
-    if (dni === 0) return 'dziś';
-    if (dni === 1) return 'jutro';
+    const a = H().lokalny(ms);
+    // §1d pkt 6 (właściciel 16.12): bez „dziś/jutro” — dzień tygodnia i pełna data.
     return `${DNI[(new Date(Date.UTC(a.rok, a.miesiac - 1, a.dzien)).getUTCDay() + 6) % 7]} ${dataKrotka(ms)}`;
   }
 
@@ -2047,6 +2045,73 @@
       .sort(([ka, a], [kb, b]) => String((a || {}).nazwa || ka).localeCompare(String((b || {}).nazwa || kb), 'pl', { numeric: true }));
   }
 
+  /* 16.12 (właściciel, odłożone z 10.12: „eksport .xlsx/PDF i wczytywanie Excel/CSV tam, gdzie ma sens”): listy z Ustawień do pliku
+     (model dokumentu GKPliki) i maszyny z pliku. Pobierają te same role co zestawienia (HalaEksport.dlaRol — od 11.12 Kierownik zakładu,
+     Menedżer, Prezes; kierownicy działów nic nie pobierają). Wczytanie tylko DODAJE nowe kody: istniejących maszyn nie zmienia ani nie
+     usuwa (etykiety QR już wiszą, żywe dane) — takie wiersze są „pominięte, już są”. */
+  function maszynyDoPliku(slowniki) {
+    const wiele = wieleLinii(slowniki), linie = (slowniki && slowniki.linie) || {};
+    const kolumny = [{ nazwa: 'Nazwa', szer: 32 }, { nazwa: 'Kod', szer: 14 }, { nazwa: 'Rodzaj', szer: 18 }, { nazwa: 'Typ', szer: 18 }]
+      .concat(wiele ? [{ nazwa: 'Linia', szer: 18 }] : []);
+    const wiersze = maszynyAdmin(slowniki, '', '').map(([kod, m]) => [(m || {}).nazwa || '', kod, nazwaRodzajuUrzadzenia(rodzajUrzadzenia(m)), (m || {}).typ || '']
+      .concat(wiele ? [(linie[(m || {}).linia] || {}).nazwa || (m || {}).linia || ''] : []));
+    return { tytul: 'Maszyny i urządzenia', podtytul: `${wiersze.length} ${odmiana(wiersze.length, 'pozycja', 'pozycje', 'pozycji')}`,
+             bloki: [{ typ: 'tabela', nazwa: 'Maszyny', kolumny, wiersze }] };
+  }
+
+  // Kolumny pliku maszyn — te same nazwy co w pliku „Pobierz” (wczytanie pobranego pliku działa bez poprawiania kolumn).
+  const POLA_MASZYN_PLIKU = [
+    { klucz: 'nazwa', napis: 'Nazwa', nazwy: ['nazwa', 'nazwa maszyny', 'maszyna', 'urzadzenie'], wymagane: true },
+    { klucz: 'kod', napis: 'Kod', nazwy: ['kod', 'kod qr', 'symbol', 'oznaczenie'], wymagane: true },
+    { klucz: 'rodzaj', napis: 'Rodzaj', nazwy: ['rodzaj'] },
+    { klucz: 'typ', napis: 'Typ', nazwy: ['typ', 'typ maszyny'] },
+  ];
+  const MAKS_MASZYN_Z_PLIKU = 500;
+  // „Wózek widłowy” / „wozek” / „Inne urządzenie” / „urządzenie” / puste („Maszyna”) → kod rodzaju; nieznane słowo → null.
+  function rodzajZTekstu(t) {
+    const s = loginZNazwy(t);
+    if (!s || s.startsWith('masz')) return 'maszyna';
+    if (s.startsWith('woz')) return 'wozek';
+    if (s.startsWith('inne') || s.startsWith('urzadz')) return 'urzadzenie';
+    return null;
+  }
+  /* Wiersze arkusza (pod wierszem nagłówka `naglowek`, kolumny wg `mapa` z GKPliki.dopasujKolumny) → { nowe, juz, bledy, nowaLinia }.
+     nowe: [{ nr, klucz, wartosc, nazwa, rodzaj }] gotowe do slownik.zapisany (ta sama reguła co okno „Nowa maszyna” — pozycjaZFormularza);
+     nowaLinia — hala do zapisania raz, przed pierwszą maszyną (słownik linii pusty). nr = numer wiersza w Excelu (od 1). */
+  function maszynyZPliku(wiersze, naglowek, mapa, slowniki) {
+    const wynik = { nowe: [], juz: [], bledy: [], nowaLinia: null };
+    const sl = (slowniki && slowniki.maszyny) || {};
+    const wPliku = new Set();
+    const pole = (w, k) => (mapa && mapa[k] >= 0 && w[mapa[k]] !== null && w[mapa[k]] !== undefined ? String(w[mapa[k]]).trim() : '');
+    (wiersze || []).forEach((w, i) => {
+      if (i <= naglowek || !Array.isArray(w)) return;
+      const nr = i + 1;
+      const nazwa = pole(w, 'nazwa'), kod = pole(w, 'kod').toUpperCase(), rodzajT = pole(w, 'rodzaj'), typ = pole(w, 'typ');
+      if (!nazwa && !kod && !rodzajT && !typ) return;                 // pusty wiersz arkusza
+      const rodzaj = rodzajZTekstu(rodzajT);
+      if (!rodzaj) { wynik.bledy.push({ nr, kod, powod: `nieznany rodzaj „${rodzajT}” — wpisz Maszyna, Wózek widłowy albo Inne urządzenie` }); return; }
+      if (kod && sl[kod]) { wynik.juz.push({ nr, kod, nazwa: nazwa || (sl[kod] || {}).nazwa || '' }); return; }
+      if (kod && wPliku.has(kod)) { wynik.bledy.push({ nr, kod, powod: `kod ${kod} jest w pliku drugi raz` }); return; }
+      if (wynik.nowe.length >= MAKS_MASZYN_Z_PLIKU) { wynik.bledy.push({ nr, kod, powod: `najwyżej ${MAKS_MASZYN_Z_PLIKU} nowych pozycji naraz — resztę wczytaj drugim plikiem` }); return; }
+      const p = pozycjaZFormularza('maszyny', { kod, nazwa, typ, rodzaj, linia: '' }, slowniki, null);
+      if (p.bledy.length) { wynik.bledy.push({ nr, kod, powod: p.bledy.join(' ') }); return; }
+      wPliku.add(kod);
+      if (p.nowaLinia && !wynik.nowaLinia) wynik.nowaLinia = p.nowaLinia;
+      wynik.nowe.push({ nr, klucz: p.klucz, wartosc: p.wartosc, nazwa, rodzaj: nazwaRodzajuUrzadzenia(rodzaj) });
+    });
+    return wynik;
+  }
+
+  /* Pracownicy do pliku: lista, którą widać w Ustawieniach (szukaj, „Pokaż wyłączone”, dział) — imię i nazwisko, login, funkcje, linie,
+     telefon, stan konta. Bez haseł, PIN-ów i kart (tych dane listy i tak nie mają). `osoby` = wynik pracownicyAdmin. */
+  function pracownicyDoPliku(osoby) {
+    const stan = p => (p.aktywny === false ? 'Wyłączone' : p.zablokowany ? 'Zablokowane' : 'Aktywne');
+    const wiersze = (osoby || []).map(p => [p.nazwa || '', p.id || '', (p.rolePelne || []).join(', '), (p.linieNazwy || []).join(', '), p.telefon || '', stan(p)]);
+    return { tytul: 'Pracownicy', podtytul: `${wiersze.length} ${odmiana(wiersze.length, 'osoba', 'osoby', 'osób')}`, poziomo: true,
+             bloki: [{ typ: 'tabela', nazwa: 'Pracownicy', kolumny: [{ nazwa: 'Imię i nazwisko', szer: 28 }, { nazwa: 'Login', szer: 18 },
+               { nazwa: 'Funkcje', szer: 40 }, { nazwa: 'Linie', szer: 16 }, { nazwa: 'Telefon', szer: 16 }, { nazwa: 'Konto', szer: 12 }], wiersze }] };
+  }
+
   // Biuro i administrator GK Trasy / GK Flota (D32, GK-KONTA.md §1): hasło min. 8 znaków zamiast PIN-u.
   const ROLE_BIUROWE = ['trasy_biuro', 'trasy_admin', 'flota_biuro', 'flota_admin'];
   const biuroTransportu = role => [].concat(role || []).some(r => ROLE_BIUROWE.includes(r));
@@ -2176,12 +2241,10 @@
 
   /* Dostęp z telefonów (D33): stan tunelu, wersji na GitHub Pages i adresu w konfiguracja.json po ludzku —
      z tym, co zrobić. d = odpowiedź GET /api/v1/admin/dostep. */
-  /* „dziś 11:58” albo „01.10 17:00” w czasie zakładu. */
+  /* „02.10.2026 11:58” w czasie zakładu (Hala.dataGodzina, §1d pkt 6). */
   function kiedyKrotko(iso, teraz) {
     if (!iso) return '';
-    const l = H().lokalny(Date.parse(iso)), n = H().lokalny(teraz);
-    const g = `${String(l.godz).padStart(2, '0')}:${String(l.min).padStart(2, '0')}`;
-    return l.rok === n.rok && l.miesiac === n.miesiac && l.dzien === n.dzien ? `dziś ${g}` : `${String(l.dzien).padStart(2, '0')}.${String(l.miesiac).padStart(2, '0')} ${g}`;
+    return H().dataGodzina(Date.parse(iso), teraz);
   }
 
   function dostepZTelefonow(d, teraz) {
@@ -2200,7 +2263,7 @@
     // działający tunel (Cloudflare potrafi skasować nazwę po cichu).
     const s = (d && d.straznik) || {};
     const proby = n => `${n} ${n === 1 ? 'próba' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'próby' : 'prób'}`;
-    const godz = iso => kiedy(iso).replace(/^dziś /, '');     // „sprawdzony 11:58”, z innego dnia „04.10 17:00”
+    const godz = iso => kiedy(iso);     // „sprawdzony 02.10.2026 11:58”
     tunel.straznik = null;
     if (tunel.stan === 'Wyłączony' || tunel.stan === 'Wstrzymany') { /* strażnik śpi razem z tunelem */ }
     else if (s.wynik === 'odpowiada') tunel.straznik = { kolor: 'ok', tekst: `Sprawdzony ${godz(s.sprawdzony)} — odpowiada.` };
@@ -2372,7 +2435,7 @@
     if (o.niedostepne) return { niedostepne: true, wiersze: [], pusto: false, podsumowanie: 'Ten ekran jest chwilowo wyłączony — zobacz czerwony alarm u góry Ustawień.', startowe: [], startowePodsumowanie: '', niespojnosci: [] };
     const wiersze = (Array.isArray(o.wpisy) ? o.wpisy : []).map(x => {
       const [nazwa, klasa] = WYNIKI_LOGOWAN[x.wynik] || [x.wynik || '—', 'uwaga'];
-      return { id: x.id, kiedy: `${dataKrotka(x.czas)} ${godzina(x.czas)}`, kto: x.konto_nazwa || x.konto || '—',
+      return { id: x.id, kiedy: `${H().dataGodzina(x.czas)}`, kto: x.konto_nazwa || x.konto || '—',
                program: PROGRAMY_LOGOWAN[x.program] || x.program || '—', wynik: nazwa, klasa,
                zrodlo: ZRODLA_LOGOWAN[x.zrodlo] || '', adres: x.adres || '',
                metoda: { haslo: 'hasło', pin: 'PIN', pin_offline: 'PIN bez sieci', startowe: 'hasło startowe', ekran: 'ekran' }[x.metoda] || '',
@@ -2841,7 +2904,7 @@
       if (p.dociaganie && !p.blad) { /* R-5: dociąganie co kilka sekund to nie brak połączenia — bez paska */ }
       else {
         klasa = p.online ? 'brak-huba' : 'offline';
-        const od = ostatnio ? `${dataKrotka(ostatnio) === dataKrotka(teraz) ? '' : dataKrotka(ostatnio) + ' '}${godzina(ostatnio)}` : '';
+        const od = ostatnio ? H().dataGodzina(ostatnio, teraz) : '';   // §1d pkt 6: „od 16.12.2026 11:41”
         tekst = laska || !ostatnio ? 'Łączenie z serwerem…'
           : krotko ? `${p.online ? 'Brak serwera' : 'Bez sieci'} od ${od}` : `Brak połączenia od ${od} — dane mogą być nieaktualne`;
         if (k.moje) tekst += ` · ${czeka(k.moje)}`;
@@ -2966,7 +3029,7 @@
     const o = odp || {};
     const nazwa = typeof nazwaTypu === 'function' ? nazwaTypu : (t => t);
     const wiersze = (o.zapisy || []).map(z => ({
-      kiedy: z.czas ? `${dataKrotka(z.czas)} ${godzina(z.czas)}` : '',
+      kiedy: z.czas ? `${H().dataGodzina(z.czas)}` : '',
       osoba: z.osoba || '—',
       aplikacja: NAZWY_APLIKACJI_ZAPISOW[z.aplikacja] || z.aplikacja || '—',
       rodzaj: z.typ ? nazwa(z.typ) : '—',
@@ -3004,7 +3067,7 @@
     const godziny = h => `${String(Math.round(Number(h) * 10) / 10).replace('.', ',')} h`;
     const ostatnie = (z.ostatnie || []).filter(w => w && w.rodzaj === 'CZAS').slice(0, 10).map(w => {
       const s = w.szczegoly || {};
-      return { kiedy: `${dataKrotka(w.czas)} ${godzina(w.czas)}`, osoba: kto(w.osoba),
+      return { kiedy: `${H().dataGodzina(w.czas)}`, osoba: kto(w.osoba),
         roznica: Number.isFinite(Number(s.roznica_h)) && s.roznica_h !== null ? godziny(s.roznica_h) : '—', zKolejki: !!s.offline };
     });
     let stan, kolor, opis;
@@ -3523,7 +3586,7 @@
                linia: d.linia || '', liniaNazwa, miejsce: [liniaNazwa, maszynaNazwa, kto].filter(Boolean).join(' · '),
                tytul: d.tytul || '', opis: d.opis || '', dzial: d.dzial || '', dzialNazwa: dzialy.get(d.dzial) || '',
                maszyna: d.maszyna || '', maszynaNazwa: d.maszyna ? ((maszyny[d.maszyna] || {}).nazwa || d.maszyna) : '',
-               kto: nazwaPracownika(pracownicy, d.zglosil), kiedy: d.czas_zgloszenia, kiedyOpis: `${dataKrotka(d.czas_zgloszenia)} ${godzina(d.czas_zgloszenia)}`,
+               kto: nazwaPracownika(pracownicy, d.zglosil), kiedy: d.czas_zgloszenia, kiedyOpis: `${H().dataGodzina(d.czas_zgloszenia)}`,
                zdjecia: [].concat(d.zdjecia || []), odpowiedz: d.powod_odrzucenia ? `Odrzucone: ${d.powod_odrzucenia}` : d.uwagi_przyjecia || '',
                pilne: d.pilne === true,       // 1.44.0: „Pilne — powiadom od razu” przy zgłoszeniu
                zlecenie: d.zlecenie || null, stale: d.stale || null };
@@ -3545,8 +3608,8 @@
                rodzaj: d.rodzaj || '', rodzajNazwa: r.nazwa || d.rodzaj || 'Zgłoszenie BHP', pilne: !!r.pilne,
                linia, liniaNazwa: nazwa('linie', linia), stanowisko: d.stanowisko || '', stanowiskoNazwa: nazwa('stanowiska', d.stanowisko),
                opis: d.opis || '', zdjecia: [].concat(d.zdjecia || []), kto: nazwaPracownika(pracownicy, d.zglosil),
-               kiedy: d.czas_zgloszenia || '', kiedyOpis: `${dataKrotka(d.czas_zgloszenia)} ${godzina(d.czas_zgloszenia)}`,
-               dzialania: d.dzialania || '', zamknieteOpis: d.czas_zamkniecia ? `${dataKrotka(d.czas_zamkniecia)} ${godzina(d.czas_zamkniecia)}` : '' };
+               kiedy: d.czas_zgloszenia || '', kiedyOpis: `${H().dataGodzina(d.czas_zgloszenia)}`,
+               dzialania: d.dzialania || '', zamknieteOpis: d.czas_zamkniecia ? `${H().dataGodzina(d.czas_zamkniecia)}` : '' };
     }).sort((a, b) => (b.otwarte - a.otwarte) || (a.otwarte ? b.pilne - a.pilne : 0)
       || String(b.kiedy).localeCompare(String(a.kiedy)));
   }
@@ -3787,7 +3850,7 @@
       const miejsce = maszyna ? (((sl.maszyny || {})[maszyna] || {}).nazwa || maszyna)
         : d.stanowisko ? (((sl.stanowiska || {})[d.stanowisko] || {}).nazwa || d.stanowisko) : nazwaLinii(sl, d.linia || p.linia);
       const spr = Number(d.sprawdzone) || 0, br = Number(d.braki) || 0;
-      return { id: p.id, czas, czasMs: Date.parse(czas), kiedy: `${dataKrotka(czas)} ${godzina(czas)}`, miejsce, maszyna,
+      return { id: p.id, czas, czasMs: Date.parse(czas), kiedy: `${H().dataGodzina(czas)}`, miejsce, maszyna,
                kto: nazwaPracownika(pracownicy, d.kontrolowal) || '—', zrodlo: d.zrodlo || '', zrodloNazwa: d.zrodlo === 'kj' ? 'KJ' : d.zrodlo === 'lider' ? 'Lider' : (d.zrodlo || ''),
                sprawdzone: spr, braki: br, proc: spr ? Math.round(br * 1000 / spr) / 10 : null,
                wady: (d.wady || []).filter(w => w && w.kod).map(w => `${(wady[w.kod] || {}).nazwa || w.kod} ${w.ilosc}`).join(', '),
@@ -4290,7 +4353,7 @@
                        stalyDoFormularza, stalyZZlecenia, terminTeraz, wczytacPonownie, raz, przyWysylce, PONOW_PO_BLEDZIE_MS, zlecenieZeStalego, poleCzasu, loginZNazwy, pracownicyAdmin, nazwaRoliKrotka, pracownikZFormularza, stanHasla, bladHasla, pozycjaZFormularza, RODZAJE_URZADZEN, rodzajUrzadzenia, nazwaRodzajuUrzadzenia, miejsceAwarii, LINIA_HALI, wieleLinii, liniaDomyslna, grupyRol, biuroTransportu, polaczenieGK, programyNaPages, dostepZTelefonow, aktualizacjaSerwera, logowanieZInternetu, dostepZFormularza, kopieZFormularza, stanKopii, alarmyAdmina, chipyZlecen, wiecejOpcjiZlecenia,
                        planDoFormularza, planZeStanu, planZmianZapisy, skutkiPlanu, zmianyZFormularza, oknoWskaznikow, wskazniki, zakresZPamieci, planZFormularza, terminPoZFormularza, terminAktywacji, opisTerminuPlanu, dataDluga, startPierwszejZmiany, minutyZTekstu, godzinaPozycji,
                        brakMaszyn, pustyObchod, tekstBledu, kafelkiDoPokazania, liczbyPulpitu, czekaNaCiebie, zleceniaOdPrezesaDlaMnie, plakietkaZlecen, nazwaPriorytetu, priorytetyDoWyboru, MASZYNA_STOI,
-                       bezCzesci, rozdzialZlecenia, MOJE_DZIALY, opcjeDzialu, dzialFiltra, bezUwagDoOdbioru, szukaj, NAZWY_WYNIKOW, maszynyAdmin, dzialyDoZlecania, opisDlaKogo, podsumowanieDlaKogo, objasnienieDlaKogo, zleceniaDzialow, pustaListaZlecen };
+                       bezCzesci, rozdzialZlecenia, MOJE_DZIALY, opcjeDzialu, dzialFiltra, bezUwagDoOdbioru, szukaj, NAZWY_WYNIKOW, maszynyAdmin, maszynyDoPliku, POLA_MASZYN_PLIKU, MAKS_MASZYN_Z_PLIKU, rodzajZTekstu, maszynyZPliku, pracownicyDoPliku, dzialyDoZlecania, opisDlaKogo, podsumowanieDlaKogo, objasnienieDlaKogo, zleceniaDzialow, pustaListaZlecen };
 
   // ---- czytelność 2 — RCP (właściciel 2026-12-09, pkt 2): Grafik na telefonie (≤ 820 px) jako „jeden dzień” — nagłówek dnia ze
   // strzałkami ← →, osoby w wierszach, zmiana jako przyciski-segmenty „— I II III”. Komputer zostaje przy siatce osoba × 7 dni.

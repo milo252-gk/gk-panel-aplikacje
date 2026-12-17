@@ -90,7 +90,8 @@ body.z-oknem, body.z-blokada { overflow: hidden; }
 .wezwania { display: grid; gap: 4px; padding: 8px 8px 0; max-width: 720px; margin: 0 auto; }
 .wezwania:empty { display: none; }
 .wezwanie { width: 100%; text-align: left; font-weight: 400; color: var(--na-barwie); background: var(--niebieski); border-color: var(--niebieski); }
-.wezwanie.ok { background: var(--zielony); border-color: var(--zielony); animation: puls 2s ease-in-out infinite; }
+/* „Naprawiona — potwierdź” czeka na decyzję lidera → żółty ze słownika kolorów (16.12), nie zielony (zielony = koniec pracy). */
+.wezwanie.uwaga { background: var(--zolty-tlo); border-color: var(--zolty-znak); border-left-width: 6px; color: var(--zolty); animation: puls 2s ease-in-out infinite; }
 .wezwanie .ik { margin: 0 0 0 4px; }   /* szewron-prawo za napisem zamiast znaku tekstowego (przegląd 2026-12-05) */
 @keyframes puls { 50% { filter: brightness(1.15); } }
 
@@ -179,7 +180,7 @@ h3.sekcja-listy { margin: 12px 2px 2px; font-size: inherit; }
 .pozycja.stan-opozniona { border-left-color: var(--czerwony); }
 .pozycja.stan-opozniona .stan, .pozycja.stan-opozniona .czas { color: var(--czerwony); }
 .pozycja.stan-przed { border-left-color: var(--szary); color: var(--tekst-slaby); }
-.pozycja.stan-bliska { border-left-color: var(--zolty); }
+.pozycja.stan-bliska { border-left-color: var(--zolty-znak); }
 .pozycja.stan-bliska .stan { color: var(--zolty); }
 
 .przekazanie dl.dane { font-size: 13px; } @media (max-width: 820px) { .przekazanie dl.dane { font-size: 16px; } }
@@ -210,7 +211,7 @@ h3.sekcja-listy { margin: 12px 2px 2px; font-size: inherit; }
 .priorytety { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .priorytety button { align-items: center; text-align: center; padding: 8px; hyphens: auto; }
 .priorytety .prio-alarm { background: var(--czerwony-tlo); border-color: var(--czerwony); color: var(--czerwony); }
-.priorytety .prio-uwaga { background: var(--zolty-tlo); border-color: var(--zolty); color: color-mix(in srgb, var(--zolty) 88%, black); }
+.priorytety .prio-uwaga { background: var(--zolty-tlo); border-color: var(--zolty-znak); color: color-mix(in srgb, var(--zolty) 88%, black); }
 .priorytety .prio-neutral { background: var(--tlo-neutralne); border-color: var(--szary); color: var(--szary); }
 .priorytety .prio-alarm.wybrany { background: var(--czerwony); color: var(--na-barwie); }
 .priorytety .prio-uwaga.wybrany { background: var(--zolty); color: var(--na-barwie); }
@@ -364,14 +365,14 @@ dialog.podglad-zdjecia:not([open]) { display: none; }
 @media (max-width: 820px) and (prefers-color-scheme: dark) {
   :root:not([data-motyw="jasny"]) .hala-uklad > .hala-menu > [data-ekran="awarie"][aria-current="page"]:has(> .plakietka:not([hidden])) { color: color-mix(in srgb, var(--czerwony) 55%, var(--tekst)); }
 }
-.plakietka { position: absolute; top: 6px; right: calc(50% - 26px); min-width: 20px; height: 20px; border-radius: 8px; background: var(--czerwony);
+.plakietka { position: absolute; top: 6px; right: calc(50% - 26px); min-width: 20px; height: 20px; border-radius: 999px; background: var(--czerwony);
   color: var(--na-barwie); font-size: 13px; line-height: 20px; padding: 0 4px; box-sizing: border-box; } @media (max-width: 820px) { .plakietka { font-size: 14px; } }
 
 /* Komputer i tablet poziomo: nawigacja to menu po lewej (hala.css), więc bez miejsca na dolny pasek,
    a ekran może być szerszy niż telefon. */
 @media (min-width: 821px) {
   .ekrany, .wezwania { max-width: none; }   /* jak main w GK Trasy na komputerze */
-  .ekrany { padding: 24px 24px 40px; }
+  .ekrany { padding: 12px 12px 40px; }   /* margines treści 12 px wszędzie, jak Panel GK (właściciel 16.12; było 24 px) */
   /* K-H13: „Awarie” to w menu bocznym zwykły wiersz jak pozostałe (dawny wyśrodkowany kafel z marginesem był pod czerwoną płytkę). */
 }
 
@@ -432,3 +433,8 @@ dialog.podglad-zdjecia:not([open]) { display: none; }
 .rcp-uwaga { width: 100%; margin-top: 8px; }
 .rcp-notatka { display: grid; gap: 4px; margin: 0 0 8px; }
 .rcp-notatka textarea { width: 100%; font: inherit; }
+/* §1d pkt 9 (właściciel 16.12): jedno pogrubienie w wierszu — nazwa; licznik i dopiski pół-grube albo zwykłe, wagę niesie kolor. */
+.karta.awaria .przestoj b { font-weight: 500; }
+.karta.awaria .tekst-uwaga { font-weight: 400; }
+/* §1d pkt 3 (16.12): na telefonie przycisk karty awarii na całą szerokość, dwa — równe kolumny. */
+@media (max-width: 600px) { .karta.awaria .akcje > button { flex: 1 1 140px; } }

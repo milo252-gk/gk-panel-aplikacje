@@ -44,7 +44,7 @@
   function oknoOkresu(d) {
     if (st.okres === 'zmiana') {
       const o = W.oknoWskaznikow('zmiana', d.teraz, d.zmiana);
-      return o && { od: o.od, do: o.do, nazwa: `${o.nazwa || 'Ta zmiana'} · ${W.dataKrotka(o.od)} ${W.godzina(o.od)} – ${W.godzina(o.do)}` };
+      return o && { od: o.od, do: o.do, nazwa: `${o.nazwa || 'Ta zmiana'} · ${Hala.dataGodzina(o.od)} – ${W.godzina(o.do)}` };
     }
     if (st.okres === 'zakres') {
       const z = M.zakres(st.zakres.od, st.zakres.do);

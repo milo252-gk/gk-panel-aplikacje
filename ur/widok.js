@@ -76,8 +76,7 @@
   function data(chwila) {
     const t = ms(chwila);
     if (isNaN(t)) return '—';
-    const l = H().lokalny(t);
-    return `${dwie(l.dzien)}.${dwie(l.miesiac)}`;
+    return H().dataDnia(t);   // §1d pkt 6 (właściciel 16.12): zawsze z rokiem — „16.12.2026”
   }
 
   /* Data z rokiem „01.09.2026” (STYL-GK §6) — dla chwili albo dnia 'RRRR-MM-DD' (pole daty, harmonogram „od”).
@@ -94,7 +93,7 @@
   /* „14:05” dziś, „24.09 14:05” wcześniej. */
   function kiedy(chwila, teraz) {
     if (chwila === null || chwila === undefined || chwila === '') return '—';
-    return (teraz !== undefined && data(chwila) === data(teraz) ? '' : data(chwila) + ' ') + godzina(chwila);
+    return H().dataGodzina(ms(chwila), teraz);   // §1d pkt 6: „24.09.2026 14:05”
   }
 
   /* Dzień zakładu 'RRRR-MM-DD' dla chwili — klucz przeglądu i grupowanie „dziś / tydzień”. */

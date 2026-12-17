@@ -3,55 +3,128 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<!-- Instrukcja w aplikacji (2026-11-21): telefon z GitHub Pages nie ma pliku Instrukcja.pdf z folderu programu na komputerze, więc
-     krótka wersja „na start” leży obok aplikacji i otwiera się w przeglądarce — jak w Panelu. Pełna instrukcja jest w folderze programu. -->
+<!-- Instrukcja w aplikacji (od 16.12.2026 zależna od uprawnień, decyzja właściciela): legenda na początku, potem funkcje.
+     Sekcje z data-dla="rola1 rola2" widzi tylko osoba z jedną z tych ról (brak = wszyscy) — gk-instrukcja.js; uprawnienia
+     egzekwuje serwer. „Pobierz PDF” = okno druku tej samej treści. Role GK Utrzymanie Ruchu (kontrakt aplikacje.ur): mechanik,
+     kierownik_ur, kierownik, admin (Menedżer). Statystyki — W.mozeKpi (kierownik, admin, kierownik_ur); plan przeglądów —
+     W.kierownikUR (kierownik_ur, admin); Urlopy zespołu — Hala.mozeUrlopyZespolu. Zrzuty: figure[data-zrzut] (lista w
+     ur/web/zrzuty/zrzuty.json, robi je wspolne/narzedzia/zrzuty_instrukcji.py). -->
 <script src="../wspolne/motyw.js"></script>
 <title>GK Utrzymanie Ruchu — instrukcja</title>
 <link rel="stylesheet" href="../wspolne/hala.css">
-<style>
-  body { margin: 0; background: var(--tlo); color: var(--tekst); font: 16px/1.5 system-ui, sans-serif; }
-  main { max-width: 720px; margin: 0 auto; padding: 16px; }
-  h1 { font-size: 22px; margin: 8px 0 4px; }
-  h2 { font-size: 17px; margin: 22px 0 6px; }
-  p, li { margin: 4px 0; }
-  ul { padding-left: 20px; }
-  .slaby { color: var(--tekst-slaby); }
-  a.wstecz { display: inline-flex; align-items: center; min-height: var(--dotyk); }
-</style>
+<link rel="stylesheet" href="../wspolne/gk-motywy.css">
 </head>
-<body>
-<main>
-  <a class="wstecz" href="./"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="margin-right:6px"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>Wróć do aplikacji</a>
-  <h1>GK Utrzymanie Ruchu — krótka instrukcja</h1>
-  <p class="slaby">Dla Pracownika Utrzymania Ruchu i Lidera Utrzymania Ruchu.</p>
+<body class="gki" data-instrukcja="ur">
+<main class="gki-strona">
+  <div class="gki-pasek">
+    <a class="gki-wstecz" href="./"><span data-ikona="strzalka-lewo" data-rozmiar="16"></span>Wróć do aplikacji</a>
+    <button type="button" class="gki-pdf" data-pobierz-pdf><span data-ikona="pobierz" data-rozmiar="16"></span>Pobierz PDF</button>
+  </div>
+  <h1>GK Utrzymanie Ruchu — instrukcja</h1>
+  <p class="gki-opis" data-dopisek-rol></p>
 
-  <h2>Awarie</h2>
-  <ul>
-    <li>Nowe zgłoszenia z hali są na górze. Jeden duży przycisk to następny krok: <b>Jadę</b> → <b>Na miejscu</b> (zeskanuj kod QR maszyny) → <b>Zakończ naprawę</b> (wybierz typ usterki).</li>
-    <li>Rzadsze rzeczy — <b>Przekaż koledze</b>, <b>Notatka</b>, <b>Priorytet</b>, <b>Fałszywy alarm</b> — są pod <b>Więcej</b> na karcie awarii.</li>
-  </ul>
+  <section class="gki-sekcja gki-legenda" id="legenda">
+    <h2>Legenda</h2>
+    <h3>Kolory</h3>
+    <div data-legenda-kolory></div>
+    <h3>Ikony</h3>
+    <ul class="gki-ikony">
+      <li><span data-ikona="pulpit"></span>Pulpit — co czeka teraz</li>
+      <li><span data-ikona="awaria"></span>Awarie</li>
+      <li><span data-ikona="przeglady"></span>Przeglądy</li>
+      <li><span data-ikona="zlecenia"></span>Zadania</li>
+      <li data-dla="kierownik_ur kierownik admin"><span data-ikona="wskazniki"></span>Statystyki</li>
+      <li data-dla="kierownik_ur admin"><span data-ikona="plan"></span>Przeglądy: plan</li>
+      <li><span data-ikona="licznik"></span>Liczniki maszyn</li>
+      <li><span data-ikona="skan"></span>Skanuj QR</li>
+      <li><span data-ikona="wiecej"></span>Więcej</li>
+      <li><span data-ikona="dzwonek-dzwoni"></span>Dźwięk włączony</li>
+    </ul>
+    <h3>Najważniejsze słowa</h3>
+    <dl class="gki-slowa">
+      <dt>Awaria</dt><dd>zgłoszenie z hali: maszyna stoi albo działa źle.</dd>
+      <dt>Przegląd</dt><dd>planowe sprawdzenie maszyny z terminem.</dd>
+      <dt>Zadanie</dt><dd>jednorazowa praca od kierownika, z terminem.</dd>
+      <dt>Zadanie cykliczne</dt><dd>lista pozycji do odhaczenia na każdej zmianie.</dd>
+      <dt>Do odbioru</dt><dd>praca zgłoszona jako zrobiona — czeka, aż kierownik sprawdzi i odbierze.</dd>
+      <dt>Odebrane</dt><dd>kierownik sprawdził i zamknął.</dd>
+    </dl>
+    <h3>Twoja rola</h3>
+    <div class="gki-role">
+      <p data-dla="mechanik"><b>Pracownik Utrzymania Ruchu</b> — naprawiasz awarie, robisz przeglądy i zadania działu.</p>
+      <p data-dla="kierownik_ur"><b>Lider Utrzymania Ruchu</b> — to, co pracownik, plus plan przeglądów, Statystyki, rozdzielanie zadań i urlopy zespołu.</p>
+      <p data-dla="kierownik"><b>Kierownik zakładu</b> — widzisz pracę Utrzymania Ruchu, Statystyki i urlopy zespołu.</p>
+      <p data-dla="admin"><b>Menedżer</b> — to, co Lider Utrzymania Ruchu; ustawienia całego systemu są w Panelu Zarządczym GK.</p>
+    </div>
+  </section>
 
-  <h2>Przeglądy</h2>
-  <p>Przeglądy planowe maszyn z terminami; zaległe są na górze. <b>Skanuj maszynę i zacznij</b> — bez skanu właściwej maszyny przegląd się nie zacznie. Lider Utrzymania Ruchu układa harmonogram w planie przeglądów (na telefonie w <b>Więcej</b>).</p>
+  <h2 class="gki-grupa">Funkcje</h2>
 
-  <h2>Zadania</h2>
-  <p>Zadania od Kierownika: <b>Przyjmuję</b> → <b>Zrobione</b> (albo <b>Nie mogę</b>). Zdjęcie, notatka i skan są pod <b>Więcej</b>. Przy zadaniu z „Codzienną notatką z postępu” na karcie jest <b>Dodaj postęp</b> (notatka, zdjęcie) — wpisz krótko, co dziś zrobione. Lider Utrzymania Ruchu przekazuje albo rozdziela zadania zespołowi. Pomyłka? Przez kilka sekund świeci pasek „Zrobione. Cofnij”.</p>
+  <section class="gki-sekcja" id="pulpit">
+    <h2><span data-ikona="pulpit"></span>Pulpit</h2>
+    <p>Kafelki z liczbami: co czeka teraz na Utrzymanie Ruchu. Dotknij kafelka, żeby zobaczyć listę. Gdy nic nie czeka, widzisz „Wszystko w porządku”.</p>
+  </section>
 
-  <h2>Skanuj QR</h2>
-  <p>Pasek nad dolnym menu: kod QR maszyny → zadanie, awaria albo nieprawidłowość. Naklejka nieczytelna? Wpisz w oknie skanera sam kod maszyny (np. WT-01).</p>
+  <section class="gki-sekcja" id="awarie">
+    <h2><span data-ikona="awaria"></span>Awarie</h2>
+    <p>Nowe zgłoszenia z hali są na górze. Jeden duży przycisk to następny krok: <b>Jadę</b> → <b>Na miejscu</b> (zeskanuj kod QR maszyny) → <b>Zakończ naprawę</b> (wybierz typ usterki).</p>
+    <p>Rzadsze rzeczy — <b>Przekaż koledze</b>, <b>Notatka</b>, <b>Priorytet</b>, <b>Fałszywy alarm</b> — są pod <b>Więcej</b> na karcie awarii.</p>
+    <figure data-zrzut="ur-awarie"><figcaption>Awaria z przyciskiem następnego kroku</figcaption></figure>
+  </section>
 
-  <h2>Więcej</h2>
-  <p>Moje wyniki (Więcej): Twoja terminowość, zrobione zadania, średnio dziennie, wzięte bez przypisania i zwrócone przez kierownika — „i” przy kafelku mówi, jak liczymy. Zadanie rozdzielone na części liczy się temu, kto je rozdzielił.</p>
-  <p>Moje zgłoszenia (Twoje awarie i nieprawidłowości ze statusem). Kierownik zakładu i Menedżer mają też Statystyki: czas reakcji, przestoje, MTTR i MTBF.</p>
+  <section class="gki-sekcja" id="przeglady">
+    <h2><span data-ikona="przeglady"></span>Przeglądy</h2>
+    <p>Przeglądy planowe z terminami; zaległe są na górze. <b>Skanuj maszynę i zacznij</b> — bez skanu właściwej maszyny przegląd się nie zacznie. Na końcu uwagi i odczyt licznika.</p>
+    <p><b>Więcej → Liczniki maszyn</b>: motogodziny i cykle każdej maszyny. Dotknij maszyny, żeby wpisać nowy odczyt.</p>
+    <figure data-zrzut="ur-przeglady"><figcaption>Lista przeglądów</figcaption></figure>
+  </section>
 
-  <h2>Ustawienia i wygląd</h2>
-  <p>U góry <b>Powiadomienia</b> (dzwonek): lista ostatnich i ustawienia. <b>Więcej → Ustawienia</b>: <b>Moje konto</b> — <b>Wygląd</b> (tryb jasny, ciemny albo wysoki kontrast i wielkość tekstu — zapisane na Twoim koncie, to samo na każdym urządzeniu), zmiana hasła i wyloguj, a kierownicy także <b>Urlopy zespołu</b>. Kody QR aplikacji, instrukcja i wersja — na dole <b>Więcej</b>. Hasło wpisujesz raz na 16 godzin na urządzeniu.</p>
+  <section class="gki-sekcja" id="plan" data-dla="kierownik_ur admin">
+    <h2><span data-ikona="plan"></span>Przeglądy: plan</h2>
+    <p>Układasz karty przeglądów i harmonogram maszyn (na telefonie w <b>Więcej</b>). Przy przeglądzie liczonym w motogodzinach albo cyklach odczyt licznika w dniu startu jest obowiązkowy.</p>
+  </section>
 
-  <h2>Bez internetu</h2>
-  <p>Zapisy czekają na tym urządzeniu i wyślą się, gdy wróci połączenie. Pasek na dole pokazuje, ile czeka.</p>
-  <p>Gdy serwer nie przyjmie Twojego zapisu, raz pojawi się komunikat „Ten zapis nie wszedł — zrób go jeszcze raz” — zrób ten zapis ponownie. Nie ma listy ani licznika takich zapisów.</p>
-  <h2>Zdjęcia</h2>
-  <p>Dotknij miniatury — zdjęcie powiększy się nad oknem. Strzałki (albo przesunięcie palcem) pokazują następne zdjęcia, licznik mówi „2 z 5”. <b>Zamknij</b> albo <b>Esc</b> zamyka tylko zdjęcie — okno pod spodem zostaje.</p>
+  <section class="gki-sekcja" id="zadania">
+    <h2><span data-ikona="zlecenia"></span>Zadania</h2>
+    <p>Zadania od kierownika: <b>Przyjmuję</b> → <b>Zrobione</b> (albo <b>Nie mogę</b>). Zdjęcie, notatka i skan są pod <b>Więcej</b>. Pomyłka? Przez kilka sekund świeci pasek „Zrobione. Cofnij”.</p>
+    <p>Przy zadaniu z „Codzienną notatką z postępu” na karcie jest <b>Dodaj postęp</b> — wpisz krótko, co dziś zrobione.</p>
+    <p data-dla="kierownik_ur admin">Zadania działu przekazujesz albo rozdzielasz między ludzi zespołu.</p>
+  </section>
+
+  <section class="gki-sekcja" id="statystyki" data-dla="kierownik_ur kierownik admin">
+    <h2><span data-ikona="wskazniki"></span>Statystyki</h2>
+    <p>Czas reakcji, przestoje, MTTR i MTBF dla wybranego okresu. „i” przy kafelku mówi, jak liczymy.</p>
+  </section>
+
+  <section class="gki-sekcja" id="skanuj">
+    <h2><span data-ikona="skan"></span>Skanuj QR</h2>
+    <p>Pasek nad dolnym menu: kod QR maszyny → zadanie, awaria albo nieprawidłowość. Naklejka nieczytelna? Wpisz w oknie skanera sam kod maszyny (np. WT-01).</p>
+  </section>
+
+  <section class="gki-sekcja" id="wyniki">
+    <h2><span data-ikona="trend"></span>Moje wyniki i zgłoszenia</h2>
+    <p><b>Więcej → Moje wyniki</b>: Twoja terminowość, zrobione zadania, średnio dziennie, wzięte bez przypisania i zwrócone do poprawy. <b>Moje zgłoszenia</b>: Twoje awarie i nieprawidłowości ze statusem.</p>
+  </section>
+
+  <section class="gki-sekcja" id="ustawienia">
+    <h2><span data-ikona="ustawienia"></span>Ustawienia i konto</h2>
+    <p><b>Więcej → Ustawienia → Moje konto</b>: <b>Wygląd</b> (jasny, ciemny albo wysoki kontrast, wielkość tekstu), zmiana hasła i wyloguj. Hasło wpisujesz raz na 16 godzin na urządzeniu. Dzwonek u góry: powiadomienia i dźwięk.</p>
+    <p data-dla="kierownik_ur kierownik admin">Ustawienia → <b>Urlopy zespołu</b>: urlopy ludzi Utrzymania Ruchu — ten sam ekran co w Panelu.</p>
+    <p data-dla="admin">Ustawienia → Zakład → <b>Ustawienia w Panelu Zarządczym GK</b> otwiera Ustawienia Panelu.</p>
+  </section>
+
+  <section class="gki-sekcja" id="bez-internetu">
+    <h2>Bez internetu</h2>
+    <p>Zapisy czekają na tym urządzeniu i wyślą się same, gdy wróci połączenie. Gdy serwer nie przyjmie zapisu, raz zobaczysz „Ten zapis nie wszedł — zrób go jeszcze raz”.</p>
+    <p class="gki-opis">Dotknij miniatury zdjęcia, żeby je powiększyć; strzałki pokazują następne.</p>
+  </section>
+
+  <section class="gki-sekcja" id="co-nowego">
+    <h2>Co nowego</h2>
+    <div data-co-nowego="co-nowego.json"></div>
+  </section>
 </main>
+<script src="../wspolne/gk-ikony.js"></script>
+<script src="../wspolne/gk-instrukcja.js"></script>
 </body>
 </html>

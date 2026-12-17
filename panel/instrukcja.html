@@ -3,86 +3,154 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<!-- Instrukcja w aplikacji (2026-11-18): telefon z GitHub Pages nie ma pliku Instrukcja.pdf z folderu programu na komputerze, więc
-     krótka wersja „na start” leży obok Panelu i otwiera się w przeglądarce. Pełna instrukcja (komputer, serwer) jest w folderze programu. -->
+<!-- Instrukcja w aplikacji (od 16.12.2026 zależna od uprawnień, decyzja właściciela): legenda na początku, potem funkcje.
+     Sekcje z data-dla="rola1 rola2" widzi tylko osoba z jedną z tych ról (brak = wszyscy) — gk-instrukcja.js; uprawnienia
+     egzekwuje serwer. „Pobierz PDF” = okno druku tej samej treści. Role Panelu (kontrakt aplikacje.panel): kierownik, kierownik_ur,
+     kierownik_kj, kierownik_mag, admin (Menedżer), prezes, ekran. Zrzuty: figure[data-zrzut] (lista w panel/web/zrzuty/zrzuty.json,
+     robi je wspolne/narzedzia/zrzuty_instrukcji.py). -->
 <script src="../wspolne/motyw.js"></script>
 <title>Panel Zarządczy GK — instrukcja</title>
 <link rel="stylesheet" href="../wspolne/hala.css">
-<style>
-  body { margin: 0; background: var(--tlo); color: var(--tekst); font: 16px/1.5 system-ui, sans-serif; }
-  main { max-width: 720px; margin: 0 auto; padding: 16px; }
-  h1 { font-size: 22px; margin: 8px 0 4px; }
-  h2 { font-size: 17px; margin: 22px 0 6px; }
-  p, li { margin: 4px 0; }
-  ul { padding-left: 20px; }
-  .slaby { color: var(--tekst-slaby); }
-  a.wstecz { display: inline-flex; align-items: center; min-height: var(--dotyk); }
-</style>
+<link rel="stylesheet" href="../wspolne/gk-motywy.css">
 </head>
-<body>
-<main>
-  <a class="wstecz" href="./"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="margin-right:6px"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>Wróć do Panelu</a>
-  <h1>Panel Zarządczy GK — krótka instrukcja</h1>
-  <p class="slaby">Dla Kierownika zakładu, Menedżera i Prezesa. Rolę widzisz w menu pod swoim imieniem. Prezes ma wgląd (Pulpit, Zadania, Statystyki, RCP) i zleca tylko Kierownikowi zakładu i Menedżerowi; odbiera, zwraca i odwołuje tylko swoje zadania.</p>
+<body class="gki" data-instrukcja="panel">
+<main class="gki-strona">
+  <div class="gki-pasek">
+    <a class="gki-wstecz" href="./"><span data-ikona="strzalka-lewo" data-rozmiar="16"></span>Wróć do Panelu</a>
+    <button type="button" class="gki-pdf" data-pobierz-pdf><span data-ikona="pobierz" data-rozmiar="16"></span>Pobierz PDF</button>
+  </div>
+  <h1>Panel Zarządczy GK — instrukcja</h1>
+  <p class="gki-opis" data-dopisek-rol></p>
 
-  <h2>Pulpit</h2>
-  <ul>
-    <li><b>Awarie</b> — gdy coś stoi, są na samej górze Pulpitu (stojące linie pierwsze): wiersze z licznikiem przestoju, statusem, Pracownikiem UR i miniaturą zdjęcia (dotknij, żeby powiększyć). W nagłówku liczby: ile stoi i ile awarii jest aktywnych. Bez awarii — jedna linia „Brak aktywnych awarii” na dole.</li>
-    <li>Czeka na Ciebie — zgłoszenia, narzędzia i BHP do Twojej decyzji oraz zadania od Prezesa do wykonania (przycisk „Wykonaj”). Pilne na górze.</li>
-    <li>Liczby stoją w nagłówkach sekcji. Przy „Aktualna zmiana”: opóźnione zadania cykliczne, „Po terminie” i „Do odbioru” — dotknij liczby, żeby przejść do tych zadań. Gdy nic nie stoi i nic nie jest spóźnione, na górze stoi „Wszystko w porządku”. Monitor w biurze pokazuje to samo, większymi literami.</li>
-    <li><b>Aktualna zmiana</b> — karta każdego zadania cyklicznego bieżącej zmiany (tytuł to jego nazwa, pod nim dział: Mistrz Produkcji GK, Lider Produkcji GK · linia, Lider Produkcji SP, UR, KJ; kolor mówi, czy jest na czas). Dotknij karty, żeby zobaczyć pozycje i to, co jest w toku i do odbioru (Odbierz / Zwróć / Historia). Filtry (dział, osoba, „tylko spóźnione”) są w jednym rzędzie obok liczb u góry Pulpitu.</li>
-    <li><b>Zadania na tę zmianę</b> — pod kartami zadań cyklicznych stoją pojedyncze zadania zlecone na bieżącą zmianę albo które są zaplanowane lub mają termin na dziś albo są zaległe (także powtarzające się tej zmiany). Wiersze mają te same przyciski co w Zadaniach (Przyjmij, Odbierz, Zwróć, Historia); Odebrane i Przepadło są w zwiniętej części „Odebrane i przepadłe”. Zaległe, nieodebrane z poprzednich dni stoją na górze z napisem „po terminie”; odebrane i przepadłe zaległe są tylko w Zadaniach. Blok działa z tymi samymi filtrami (dział, osoba, „tylko spóźnione”) i chowa się, gdy nic nie ma.</li>
-    <li><b>Do odbioru</b> w karcie zadania cyklicznego jest zwinięte — dotknij „Do odbioru N”, żeby sprawdzić i odebrać pozycje.</li>
-  </ul>
+  <section class="gki-sekcja gki-legenda" id="legenda">
+    <h2>Legenda</h2>
+    <h3>Kolory</h3>
+    <div data-legenda-kolory></div>
+    <h3>Ikony</h3>
+    <ul class="gki-ikony">
+      <li><span data-ikona="pulpit"></span>Pulpit — co dzieje się teraz</li>
+      <li><span data-ikona="zlecenia"></span>Zadania</li>
+      <li><span data-ikona="wskazniki"></span>Statystyki</li>
+      <li><span data-ikona="zegar"></span>RCP — czas pracy</li>
+      <li><span data-ikona="awaria"></span>Awaria</li>
+      <li><span data-ikona="ustawienia"></span>Ustawienia</li>
+      <li><span data-ikona="szukaj"></span>Szukaj</li>
+      <li><span data-ikona="dzwonek-dzwoni"></span>Dźwięk włączony</li>
+      <li><span data-ikona="pobierz"></span>Pobierz plik</li>
+      <li><span data-ikona="wiecej"></span>Więcej (telefon)</li>
+    </ul>
+    <h3>Najważniejsze słowa</h3>
+    <dl class="gki-slowa">
+      <dt>Zadanie</dt><dd>jednorazowa praca dla działu albo osoby, z terminem.</dd>
+      <dt>Zadanie cykliczne</dt><dd>lista pozycji do odhaczenia na każdej zmianie.</dd>
+      <dt>Do odbioru</dt><dd>dział zgłosił, że zrobił — czeka, aż sprawdzisz i odbierzesz.</dd>
+      <dt>Odebrane</dt><dd>sprawdzone i zamknięte.</dd>
+      <dt>Zwróć</dt><dd>zadanie wraca do działu z powodem.</dd>
+      <dt>Przepadło</dt><dd>zadanie nie zostało zrobione na czas.</dd>
+    </dl>
+    <h3>Twoja rola</h3>
+    <div class="gki-role">
+      <p data-dla="kierownik"><b>Kierownik zakładu</b> — widzisz cały zakład, zlecasz i odbierasz zadania, zatwierdzasz RCP i prowadzisz Pracowników swojego zespołu.</p>
+      <p data-dla="admin"><b>Menedżer</b> — to, co Kierownik zakładu, plus ustawienia całego systemu GK: konta, role, maszyny, plan zmian i serwer.</p>
+      <p data-dla="prezes"><b>Prezes</b> — oglądasz Pulpit, Zadania, Statystyki, RCP i Kamery; zlecasz zadania Kierownikowi zakładu i Menedżerowi i odbierasz tylko swoje.</p>
+      <p data-dla="kierownik_ur kierownik_kj kierownik_mag"><b>Kierownik działu</b> (Lider Utrzymania Ruchu, Kierownik Kontroli Jakości, Lider Magazynu) — widzisz zadania i Statystyki swojego działu oraz Urlopy zespołu.</p>
+      <p data-dla="ekran"><b>Ekran</b> — monitor w biurze: pokazuje Pulpit, niczego nie zmienia.</p>
+    </div>
+  </section>
 
-  <h2>Zadania</h2>
-  <ul>
-    <li>Zakładki: <b>W toku</b> (także zadania „Do odbioru” — z przyciskami Odbierz i Zwróć), <b>Odebrane</b> i <b>Przepadło</b> (zadania, także cykliczne, które nie zostały zrobione na czas), a nad nimi zakładki <b>Zadania</b>, <b>Zapisane</b> i <b>Kalendarz</b>. Rozwinięta historia zadania cyklicznego zostaje otwarta przy odświeżaniu listy.</li>
-    <li>Filtry i sortowanie są na wierzchu. Na telefonie przesuń rząd palcem w bok. „Wyczyść filtry” wraca do ustawień domyślnych.</li>
-    <li><b>Odbierz</b> — przyjmujesz wykonanie. <b>Zwróć</b> — wraca do działu z powodem. Przy zadaniu cyklicznym robisz to pozycja po pozycji albo „Odbierz całą”.</li>
-    <li><b>Historia</b> — kto i kiedy zlecił, przyjął, zrobił, odebrał lub zwrócił zadanie. Przy odebranych zadaniach widać też pozycje, notatki i zdjęcia.</li>
-    <li><b>+ Nowe</b> (w Zadaniach i na Pulpicie) — <b>Zadanie</b> (jednorazowe: co zrobić, dział, termin), <b>Zadanie cykliczne</b> (lista pozycji do odhaczenia na zmianie), <b>Zadanie powtarzające się</b> (serwer zleca je sam w wybrane dni) albo <b>Zadanie zapisane</b> (zlecasz je sam przyciskiem „Zleć teraz”).</li>
-    <li>W oknie zapisanego: dni tygodnia i zmiany to przyciski, „Termin każdego zadania” stoi w „Kiedy” (każdego dnia powstaje nowe zadanie z terminem tego dnia), a „Powtarzaj od dnia / do dnia” — w „Zaawansowane”; w pozycjach Enter dodaje nową, „Wklej listę” wkleja kilka naraz (jedna w wierszu, np. „2:00 Obchód BHP”). Linia, okres, święta i „od której godziny” są w „Zaawansowane”. Na telefonie nowe dodajesz krok po kroku.</li>
-    <li>Przy zapisanym: <b>Zmień</b> (wzorzec — dotyczy kolejnych zadań), <b>Pomiń dzisiaj</b>, <b>Duplikuj…</b> (na inną zmianę lub dział). „Zmień” przy trwającym zadaniu poprawia to zadanie i zapisane zadanie, z którego powstało — kolejne zadania będą już ze zmianą.</li>
-    <li><b>Zadanie z odległym terminem</b> (np. do 31.12): zleć zwykłe <b>Zadanie</b> z terminem i zaznacz <b>Przypominaj codziennie do terminu</b> (w dni robocze o starcie zmiany wykonawca dostaje przypomnienie) albo <b>Codzienna notatka z postępu</b> (wykonawca dodaje „Dodaj postęp”; na karcie widać „Postęp dziś: jest / brak” — to tylko informacja). Przed terminem zadanie nie jest spóźnione. Opcje zmienisz w „Zmień”.</li>
-    <li><b>Zdjęcia</b> (do 8, z aparatu albo galerii) dołączysz przy zlecaniu, a do już zleconego — w „Zmień” (przycisk „Usuń” przy zdjęciu zdejmuje je z zadania) albo przy „Przekaż”.</li>
-  </ul>
+  <h2 class="gki-grupa">Funkcje</h2>
 
-  <h2>Szukaj</h2>
-  <p>Lupa u góry (na komputerze klawisz „/”). Wpisz numer zadania, osobę, maszynę, linię lub dział.</p>
+  <section class="gki-sekcja" id="pulpit">
+    <h2><span data-ikona="pulpit"></span>Pulpit</h2>
+    <p>Na samej górze stoją <b>awarie</b> — stojące linie pierwsze, z licznikiem przestoju. Pod nimi <b>Czeka na Ciebie</b> (zgłoszenia i zadania do Twojej decyzji) i <b>Aktualna zmiana</b>: karta każdego zadania cyklicznego, kolor mówi, czy jest na czas.</p>
+    <p>Dotknij liczby „Po terminie” albo „Do odbioru”, żeby przejść do tych zadań. Gdy nic nie stoi i nic nie jest spóźnione, widzisz „Wszystko w porządku”.</p>
+    <p data-dla="ekran" class="gki-opis">Na monitorze to samo, większymi literami.</p>
+    <figure data-zrzut="panel-pulpit"><figcaption>Pulpit z awarią i kartami zmiany</figcaption></figure>
+  </section>
 
-  <h2>Awaria</h2>
-  <p>Przycisk „Awaria”: wybierz maszynę, napisz, co się dzieje, dodaj zdjęcie. Utrzymanie Ruchu dostanie powiadomienie.</p>
+  <section class="gki-sekcja" id="zadania" data-dla="kierownik admin prezes kierownik_ur kierownik_kj kierownik_mag">
+    <h2><span data-ikona="zlecenia"></span>Zadania</h2>
+    <p>Zakładki <b>W toku</b> (tu też „Do odbioru”), <b>Odebrane</b> i <b>Przepadło</b>. Filtry i sortowanie są na wierzchu; „Wyczyść filtry” wraca do domyślnych.</p>
+    <p><b>Odbierz</b> — przyjmujesz wykonanie. <b>Zwróć</b> — wraca do działu z powodem. Przy zadaniu cyklicznym pozycja po pozycji albo „Odbierz całą”. <b>Historia</b> pokazuje, kto co i kiedy zrobił.</p>
+    <p data-dla="prezes" class="gki-opis">Prezes zleca tylko Kierownikowi zakładu i Menedżerowi; odbiera, zwraca i odwołuje tylko swoje zadania.</p>
+    <p data-dla="kierownik_ur kierownik_kj kierownik_mag" class="gki-opis">Widzisz zadania swojego działu.</p>
+    <figure data-zrzut="panel-zadania"><figcaption>Zadania z filtrami na wierzchu</figcaption></figure>
+  </section>
 
-  <h2>Ustawienia</h2>
-  <ul>
-    <li>Na górze <b>Moje konto</b> (Zmień hasło, Wyloguj; na komputerze też <b>Kody QR aplikacji</b> do instalacji na telefonach). Dalej w grupach: <b>Ludzie</b> — Pracownicy, Urlopy, Role i uprawnienia, Logowania, <b>Odrzucone zapisy</b> (zapisy z telefonów, których serwer nie przyjął — tylko do wglądu: data, osoba, aplikacja, rodzaj, powód; bez liczników i powiadomień; Prezes, Menedżer, Kierownik zakładu); <b>Zakład</b> — Maszyny i urządzenia, Kody QR, Plan zmian (z godzinami zmian), Progi alarmów; <b>Serwer</b> — kopie, dostęp z telefonów, tunel i GitHub, Połączenia GK, różnice zegarów. Każdy widzi tylko swoje części (Prezes — Moje konto i Odrzucone zapisy). Na telefonie to lista przycisków. Czyszczenie starych zadań jest w Zadania → Czyszczenie.</li>
-    <li>Plan zmian (Menedżer i Kierownik zakładu): zaznacz, które zmiany pracują w który dzień (np. sobota tylko I, niedziela wolna), własne godziny i dni inne niż zwykle. Pod spodem widać, co się zmieni w zadaniach stałych. Praca poza planem dalej się zapisuje — jest tylko oznaczona „Poza planem zakładu”.</li>
-    <li>Telefon: dolny pasek to Pulpit, Zadania, Awaria i <b>Więcej</b>; w „Więcej” są Statystyki, RCP, Ustawienia, Kody QR aplikacji i Instrukcja.</li>
-  </ul>
+  <section class="gki-sekcja" id="nowe-zadanie" data-dla="kierownik admin prezes kierownik_ur kierownik_kj kierownik_mag">
+    <h2><span data-ikona="plus"></span>Nowe zadanie</h2>
+    <p><b>+ Nowe</b> (w Zadaniach i na Pulpicie): <b>Zadanie</b> (co zrobić, dział, termin), <b>Zadanie cykliczne</b> (lista pozycji na zmianę), <b>Zadanie powtarzające się</b> (serwer zleca je sam w wybrane dni) albo <b>Zadanie zapisane</b> (zlecasz je przyciskiem „Zleć teraz”).</p>
+    <p>Odległy termin (np. do 31.12.2026): zaznacz <b>Przypominaj codziennie do terminu</b> albo <b>Codzienna notatka z postępu</b>. Do zadania dołączysz do 8 zdjęć.</p>
+    <p>Przy zapisanym: <b>Zmień</b> (dotyczy kolejnych zadań), <b>Pomiń dzisiaj</b>, <b>Duplikuj…</b> na inną zmianę lub dział.</p>
+  </section>
 
-  <h2>RCP</h2>
-  <ul>
-    <li><b>Dziś</b> (pierwszy ekran): kto jest w pracy, kto wyszedł, kogo brakuje i dzisiejsze odbicia (godzina, osoba, wejście/wyjście, skąd). Czytnik przy komputerze: włącz <b>Tryb czytnika</b> na ekranie Dziś i przyłóż brelok — odbicie zapisze się jak na terminalu (kursor nie może stać w polu tekstowym). Zamiast tego możesz otworzyć osobny terminal (<b>Otwórz terminal (czytnik)</b>, konto ekranu).</li>
-    <li><b>Dni</b> i <b>Zestawienie</b>: nad listą wybierasz okres jednym kliknięciem (Ostatnie 7 dni, Ten miesiąc, Poprzedni miesiąc). W Dniach <b>Zatwierdź dni bez uwag</b> zatwierdza naraz dni z listy bez uwag i bez spóźnienia (pozostałe zatwierdzasz osobno). Zestawienie to suma godzin każdej osoby w okresie: dni pracy, czas, spóźnienia, nadgodziny 50 % i 100 %, nocne i ile dni czeka na zatwierdzenie; klik w nazwisko pokazuje dni tej osoby, „Pobierz” daje Excel albo PDF. Zatwierdzone nieobecności z Urlopów widać w Dniach (plakietka przy dniu, np. „Urlop wypoczynkowy” albo „L4”, i filtr <b>Nieobecności</b>) oraz w Zestawieniu (kolumna <b>Nieobecności</b> — liczba dni roboczych); dzień bez odbić z wpisaną nieobecnością nie jest uwagą.</li>
-    <li><b>Nadgodziny</b> (od 14.12): sobota to 100 % w dół do pełnej godziny, niedziela, święto i dzień wolny firmy — 100 % w całości; 50 % w dzień roboczy wpisujesz sam: Dni → <b>Odbicia</b> → „Nadgodziny 50 %” z powodem (każdy wpis zostaje w historii). Nocne 22–6 osobno. <b>Dopisz dzień pracy od–do</b> nad listą Dni zapisuje wejście i wyjście z powodem. Filtr <b>Spółka</b> w Dniach i Zestawieniu. Grafik: obok I/II/III zmiany ze słownika i <b>Przypisz zmianę na okres</b> (wiele osób naraz). Słownik zmian, spółki, numery WAPRO osób i dodatkowe dni wolne: Ustawienia → Zakład → <b>RCP: zmiany i płace</b>. Urlopy mają <b>Rodzaj</b> (8 rodzajów i L4) z filtrem.</li>
-    <li>W RCP są wszyscy z kontem GK oprócz Prezesa. Biuro, kierowcy i kadra pracują bez zmian: liczymy wejście, wyjście i godziny, a godziny biura (8:00–16:00, zmienia Menedżer w Grafiku) są tylko odniesieniem. Czas kadry (Kierownik zakładu, Menedżer, Szef Sprzedaży) zatwierdza Menedżer; swojego nikt nie zatwierdza ani nie poprawia — oprócz Menedżera (ślad „zatwierdził własny dzień”, poprawki z powodem i wpisem w dzienniku).</li>
-    <li>Breloki: przypisz brelok osobie z kontem. Pracownicy produkcji mają konta z funkcją <b>Pracownik produkcji</b> (bez aplikacji, tylko terminal): <b>Wklej listę pracowników</b> — jedna osoba w wierszu, <i>Imię Nazwisko; linia; brelok</i>; najpierw podgląd, konta powstają wszystkie naraz.</li>
-    <li>Wnioski urlopowe: pracownik składa je na terminalu po przyłożeniu breloka; Ty zatwierdzasz albo odrzucasz (z powodem) w RCP → Wnioski urlopowe. Zatwierdzony wpisuje się do Urlopów.</li>
-    <li>Pula urlopu: w tej samej zakładce ustawiasz osobom dni na rok — terminal pokaże „zostało X dni”, a decyzję o wniosku pracownik zobaczy przy najbliższym odbiciu. Nieznane breloki (4 ostatnie cyfry) są w zakładce Breloki, a kto nie odbił — na górze zakładki Dni.</li>
-    <li>Dni: przy osobie widać „Sprawdzone przez Lidera” (imię, godzina, notatka). Dzień zatwierdzasz dalej Ty.</li>
-    <li>Zapisane → pozycja zadania cyklicznego → <b>ludzie w RCP</b>: pozycja odhaczy się sama, gdy Lider albo Mistrz sprawdzi ludzi swojej zmiany i wpisze notatkę. Zastępuje zdjęcie.</li>
-  </ul>
-  <h2>Statystyki</h2>
-  <p>Trzy zakładki: <b>Wyniki</b>, <b>Raporty</b> (raporty zmian z dwóch dni i próby jakościowe) i <b>Eksport</b> (pliki do archiwum i dla księgowości). <b>Pobierz</b> w prawym górnym rogu zapisuje to, co widać: wyniki (Excel, PDF, CSV) albo raporty zmian (PDF, Word).</p>
-  <p><b>Eksport</b> (Prezes, Menedżer, Kierownik zakładu): wybierz <b>Zadania</b>, <b>RCP</b> albo <b>KJ i UR</b>, okres, osobę, dział i status, potem kafel: <b>Zdjęcia (ZIP)</b> — folder na każde zadanie lub zgłoszenie ze zdjęciami i spisem, <b>Raport PDF</b> — strona tytułowa, tabela i miniatury zdjęć, <b>Excel</b> — arkusze z tymi samymi liczbami co na ekranie (godziny RCP jak w Zestawieniu). Przy RCP także <b>Dla płac (WAPRO)</b> — CSV z godzinami dnia i TXT z wejściami i wyjściami, jedna spółka na plik (wybierz ją w filtrze), tylko zatwierdzone dni. Podpisów w ZIP nie ma. Pod kaflami zostają dawne zestawienia CSV.</p>
-  <p>Wyniki: na górze jeden okres dla całej sekcji (Ta zmiana, Dziś, Tydzień, Miesiąc, Zakres; na start Miesiąc), dział i osoba, a pod nimi skróty: <b>Zakład</b>, <b>Działy</b>, <b>Osoby</b>, <b>Jakość</b>, <b>Awarie</b>. „Zadania w terminie” to wszędzie ta sama liczba: zadania z terminem w wybranym okresie, zrobione do terminu. Obok: wykonane, po terminie, niewykonane, w toku, średnio dziennie, wzięte bez przypisania i zwrócone; przy osobach także dni urlopu w okresie. Jakość — braki i wady w próbach; Awarie — przestój, reakcja, MTTR i MTBF. Lider Utrzymania Ruchu, Kierownik Kontroli Jakości i Lider Magazynu widzą zadania swojego działu. Zadanie rozdzielone liczy się u rozdzielającego i w dziale, nie wykonawcom części.</p>
+  <section class="gki-sekcja" id="awaria" data-dla="kierownik admin kierownik_ur kierownik_kj kierownik_mag">
+    <h2><span data-ikona="awaria"></span>Awaria</h2>
+    <p>Przycisk „Awaria”: wybierz maszynę, napisz, co się dzieje, dodaj zdjęcie. Utrzymanie Ruchu dostanie powiadomienie od razu.</p>
+  </section>
 
-  <h2>Konto i wygląd</h2>
-  <p><b>Ustawienia → Moje konto</b> (na telefonie <b>Więcej → Ustawienia → Moje konto</b>): <b>Wygląd</b> (tryb jasny, ciemny albo wysoki kontrast i wielkość tekstu), zmiana hasła, wyloguj i zapisy czekające na wysłanie. U góry <b>Powiadomienia</b> (dzwonek): lista ostatnich i ustawienia. Instrukcja i wersja — na dole menu (telefon: Więcej); na komputerze na dole menu jest też Wyloguj. Hasło wpisujesz raz na 16 godzin na urządzeniu.</p>
+  <section class="gki-sekcja" id="szukaj" data-dla="kierownik admin prezes kierownik_ur kierownik_kj kierownik_mag">
+    <h2><span data-ikona="szukaj"></span>Szukaj</h2>
+    <p>Lupa u góry (na komputerze pole w nagłówku i klawisz „/”). Wpisz numer zadania, osobę, maszynę, linię albo dział. Pokazuje tylko to, co Twoja rola widzi.</p>
+  </section>
 
-  <h2>Bez internetu</h2>
-  <p>Zapisy czekają na tym urządzeniu i wyślą się, gdy wróci połączenie. Pasek u góry pokazuje, ile czeka. Gdy serwer nie przyjmie Twojego zapisu, raz pojawi się komunikat „Ten zapis nie wszedł — zrób go jeszcze raz”.</p>
+  <section class="gki-sekcja" id="statystyki" data-dla="kierownik admin prezes kierownik_ur kierownik_kj kierownik_mag">
+    <h2><span data-ikona="wskazniki"></span>Statystyki</h2>
+    <p>Zakładki <b>Wyniki</b>, <b>Raporty</b> (raporty zmian i próby jakościowe) i <b>Eksport</b>. Na górze okres (Ta zmiana, Dziś, Tydzień, Miesiąc, Zakres), dział i osoba. „Zadania w terminie” to wszędzie ta sama liczba: zadania z terminem w okresie, zrobione do terminu.</p>
+    <p><b>Pobierz</b> w prawym górnym rogu zapisuje to, co widać (Excel, PDF, CSV).</p>
+    <p data-dla="kierownik_ur kierownik_kj kierownik_mag" class="gki-opis">Widzisz liczby swojego działu.</p>
+    <figure data-zrzut="panel-statystyki"><figcaption>Statystyki — Wyniki</figcaption></figure>
+  </section>
+
+  <section class="gki-sekcja" id="eksport" data-dla="kierownik admin prezes">
+    <h2><span data-ikona="pobierz"></span>Eksport</h2>
+    <p>Statystyki → Eksport: wybierz <b>Zadania</b>, <b>RCP</b> albo <b>KJ i UR</b>, okres, osobę i dział, potem kafel: <b>Zdjęcia (ZIP)</b>, <b>Raport PDF</b> albo <b>Excel</b>. Przy RCP także <b>Dla płac (WAPRO)</b> — tylko zatwierdzone dni, jedna spółka na plik.</p>
+  </section>
+
+  <section class="gki-sekcja" id="rcp" data-dla="kierownik admin prezes">
+    <h2><span data-ikona="zegar"></span>RCP — czas pracy</h2>
+    <p><b>Dziś</b>: kto jest w pracy, kto wyszedł, kogo brakuje. <b>Dni</b>: sprawdzasz i zatwierdzasz dni; <b>Zatwierdź dni bez uwag</b> robi to naraz dla dni bez uwag i spóźnień. <b>Zestawienie</b>: suma godzin każdej osoby w okresie, „Pobierz” daje Excel albo PDF.</p>
+    <p>Nadgodziny: sobota, niedziela i święto liczą się same; 50 % w dzień roboczy wpisujesz w Dni → Odbicia z powodem. Wnioski urlopowe z terminala zatwierdzasz albo odrzucasz w RCP → Wnioski urlopowe.</p>
+    <p data-dla="kierownik admin">Breloki przypisujesz osobom z kontem; listę pracowników produkcji wklejasz naraz („Wklej listę pracowników”, najpierw podgląd).</p>
+    <p data-dla="prezes" class="gki-opis">Prezes tylko ogląda; czasu Prezesa RCP nie liczy.</p>
+    <figure data-zrzut="panel-rcp"><figcaption>RCP — Dni</figcaption></figure>
+  </section>
+
+  <section class="gki-sekcja" id="kamery" data-dla="kierownik admin prezes">
+    <h2><span data-ikona="kamera"></span>Kamery</h2>
+    <p>Podgląd na żywo z kamer zakładu. Obraz idzie tylko przez serwer GK; widzisz kamery przypisane Twojej roli.</p>
+  </section>
+
+  <section class="gki-sekcja" id="ustawienia" data-dla="kierownik admin prezes kierownik_ur kierownik_kj kierownik_mag">
+    <h2><span data-ikona="ustawienia"></span>Ustawienia</h2>
+    <p>Na górze <b>Moje konto</b> (Wygląd, Zmień hasło, Wyloguj). Dalej grupy <b>Ludzie</b>, <b>Zakład</b> i <b>Serwer</b> — każdy widzi tylko swoje części.</p>
+    <p data-dla="kierownik_ur kierownik_kj kierownik_mag">Ludzie → <b>Urlopy</b>: urlopy swojego działu.</p>
+    <p data-dla="kierownik admin">Ludzie: <b>Pracownicy</b>, <b>Urlopy</b>, <b>Role i uprawnienia</b>, <b>Logowania</b>. Zakład: <b>Maszyny i urządzenia</b>, <b>Kody QR</b>, <b>Plan zmian</b> (które zmiany pracują w który dzień), <b>Progi alarmów</b>.</p>
+    <p data-dla="kierownik admin prezes">Pracownicy i Maszyny mają <b>Pobierz</b> — lista, którą widzisz, do Excela, PDF albo CSV (bez haseł).</p>
+    <p data-dla="kierownik admin">Maszyny → <b>Wczytaj z pliku</b> (Excel albo CSV z kolumnami Nazwa i Kod): najpierw podgląd, dodają się tylko nowe kody — istniejących maszyn nic nie zmienia.</p>
+    <p data-dla="kierownik admin prezes">Ludzie → <b>Odrzucone zapisy</b>: zapisy z telefonów, których serwer nie przyjął — tylko do wglądu.</p>
+    <p data-dla="admin">Serwer: kopie, dostęp z telefonów, tunel i GitHub, Połączenia GK, różnice zegarów.</p>
+    <p data-dla="kierownik admin" class="gki-opis">Czyszczenie starych zadań jest w Zadania → Czyszczenie; przed usunięciem powstaje pełna kopia bazy.</p>
+    <figure data-zrzut="panel-ustawienia"><figcaption>Ustawienia w grupach</figcaption></figure>
+  </section>
+
+  <section class="gki-sekcja" id="konto" data-dla="kierownik admin prezes kierownik_ur kierownik_kj kierownik_mag">
+    <h2><span data-ikona="osoba"></span>Konto i wygląd</h2>
+    <p>Hasło wpisujesz raz na 16 godzin na urządzeniu; to samo konto GK działa we wszystkich aplikacjach. Zapomniane hasło resetuje Kierownik zakładu albo Menedżer. <b>Wygląd</b>: tryb jasny, ciemny albo wysoki kontrast i wielkość tekstu.</p>
+    <p>Dzwonek u góry: powiadomienia i dźwięk. Telefon: dolny pasek to Pulpit, Zadania, Awaria i <b>Więcej</b> (Statystyki, RCP, Ustawienia, Instrukcja).</p>
+  </section>
+
+  <section class="gki-sekcja" id="bez-internetu">
+    <h2>Bez internetu</h2>
+    <p>Zapisy czekają na tym urządzeniu i wyślą się same, gdy wróci połączenie. Gdy serwer nie przyjmie zapisu, raz zobaczysz „Ten zapis nie wszedł — zrób go jeszcze raz”.</p>
+  </section>
+
+  <section class="gki-sekcja" id="co-nowego">
+    <h2>Co nowego</h2>
+    <div data-co-nowego="co-nowego.json"></div>
+  </section>
 </main>
+<script src="../wspolne/gk-ikony.js"></script>
+<script src="../wspolne/gk-instrukcja.js"></script>
 </body>
 </html>

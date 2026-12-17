@@ -160,8 +160,7 @@
   function czasPoLudzku(t) {
     const ms = Date.parse(t);
     if (isNaN(ms) || !H() || !H().lokalny) return '';
-    const l = H().lokalny(ms), d = n => String(n).padStart(2, '0');
-    return `${d(l.dzien)}.${d(l.miesiac)} ${d(l.godz)}:${d(l.min)}`;
+    return H().dataGodzina ? H().dataGodzina(ms) : '';   // §1d (16.12): jeden zapis daty w hali
   }
 
   /* Pole zdjęcia: przycisk ze wspólnego hala.css (.hala-zdjecie) z miniaturą. wymagane — napis i czerwona ramka. */
@@ -731,8 +730,7 @@
   const MOJE_TTL_MS = 60000;
   function kiedyMoje(ms, teraz) {
     if (!ms) return '';
-    const l = H().lokalny(ms), t = H().lokalny(teraz), g = `${String(l.godz).padStart(2, '0')}:${String(l.min).padStart(2, '0')}`;
-    return l.rok === t.rok && l.miesiac === t.miesiac && l.dzien === t.dzien ? `dziś ${g}` : `${String(l.dzien).padStart(2, '0')}.${String(l.miesiac).padStart(2, '0')} ${g}`;
+    return H().dataGodzina(ms, teraz);   // §1d pkt 6: „16.12.2026 14:30”
   }
   /* Odwołanie własnej awarii (pomyłka, fałszywy alarm): powód obowiązkowy jak w kontrakcie; serwer i tak odrzuca cudze.
      Recenzja 25.11 (KJ): `novalidate` i własny komunikat w oknie zamiast dymka przeglądarki „Wypełnij to pole”, który zasłaniał przyciski. */

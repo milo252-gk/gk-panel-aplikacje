@@ -1,0 +1,30 @@
+{
+  "aplikacja": "lider",
+  "opis": "Co nowego w GK Produkcja. Okno pokazuje raz najnowszy wpis (3–5 punktów dla ról osoby); historia jest w Instrukcji. dla = role (puste = wszyscy).",
+  "wpisy": [
+    {
+      "id": "2026.12.16",
+      "data": "2026-12-16",
+      "tytul": "Nowe kolory i nowa instrukcja",
+      "okno": false,
+      "punkty": [
+        {
+          "tekst": "Nowe kolory: jeden kolor znaczy wszędzie to samo. Czerwony — pilne, żółty — czeka na decyzję, niebieski — w toku, zielony — zrobione. Pomarańczowy to tylko przycisk do kliknięcia.",
+          "dla": []
+        },
+        {
+          "tekst": "Nowa Instrukcja (Więcej → Instrukcja): na początku legenda kolorów, ikon i słów, potem tylko to, co dotyczy Twojej roli. „Pobierz PDF” zapisze ją do pliku.",
+          "dla": []
+        },
+        {
+          "tekst": "„Skanuj QR” jest teraz grafitowy. Pomarańczowy jest tylko główny przycisk ekranu.",
+          "dla": []
+        },
+        {
+          "tekst": "Zadanie z odległym terminem może mieć „Przypominaj codziennie do terminu” albo „Codzienną notatkę z postępu” — wtedy na karcie jest „Dodaj postęp”. Wpisz krótko, co dziś zrobione.",
+          "dla": []
+        }
+      ]
+    }
+  ]
+}

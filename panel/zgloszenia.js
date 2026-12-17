@@ -26,7 +26,8 @@
 
   function htmlZgloszenia(g, kier) {
     // K-P1 (wybór właściciela 2026-12-07): wygląd alarmu (kremowa karta, czerwona krawędź i plakietka) tylko dla zgłoszeń oznaczonych „Pilne”;
-    // zwykłe nowe zgłoszenie to biała karta z szarą plakietką „Czeka na kierownika” (dotąd każde nowe wyglądało jak alarm).
+    // zwykłe nowe zgłoszenie to biała karta (dotąd każde nowe wyglądało jak alarm). Słownik kolorów GK (właściciel 16.12, przegląd 17.12):
+    // stan „Czeka na kierownika” = czeka na decyzję → ŻÓŁTA plakietka (dawniej szara), także przy „Pilne” — czerwień niesie sama plakietka „Pilne”.
     const pilne = g.pilne && g.nowe;
     return `<article class="zlecenie ${pilne ? 'pilne' : g.nowe ? 'do-decyzji' : ''}" data-rodzaj="zgloszenie" data-id="${esc(g.id)}">
         <div class="opis">
@@ -34,7 +35,7 @@
           <div class="szczegoly">
             ${znacznikRodzaju('zgloszenie')}
             ${pilne ? '<span class="znacznik alarm">Pilne</span>' : ''}
-            <span class="znacznik ${pilne ? 'alarm' : g.status === 'przyjete' ? 'ok' : 'neutral'}">${esc(g.etykieta)}</span>
+            <span class="znacznik ${g.status === 'przyjete' ? 'ok' : g.nowe ? 'uwaga' : 'neutral'}">${esc(g.etykieta)}</span>
             ${g.dzialNazwa ? `<span class="znacznik neutral">${esc(g.dzialNazwa)}</span>` : ''}
             ${g.miejsce ? `<span>${esc(g.miejsce)}</span>` : ''}
           </div>
@@ -68,7 +69,7 @@
           ${miniatury([].concat(x.zdjecia_odbioru || []), `Odebrane: ${x.co || ''}`)}
         </div>
         <div class="numer slaby">${esc(W.dataKrotka(x.czas_odlozenia))} ${esc(W.godzina(x.czas_odlozenia))}${x.czas_odbioru ? `<br>odebrane ${esc(W.godzina(x.czas_odbioru))}` : ''}</div>
-        <div class="akcje">${czeka && kier ? '<button type="button" class="maly glowny" data-akcja="odbierz">Odbierz</button>' : ''}</div>
+        <div class="akcje">${czeka && kier ? '<button type="button" class="maly odbierz" data-akcja="odbierz">Odbierz</button>' : ''}</div>
       </article>`;
   }
 
@@ -87,7 +88,7 @@
         </div>
         <div class="numer slaby">${esc(b.kiedyOpis)}</div>
         <div class="akcje">${b.otwarte && moze ? `
-          <button type="button" class="maly glowny" data-akcja="zamknij">Zamknij</button>
+          <button type="button" class="maly odbierz" data-akcja="zamknij">Zamknij</button>
           ${P.mozeWyslac && P.mozeWyslac('zlecenie.utworzone') ? '<button type="button" class="maly" data-akcja="zlecenie">Utwórz zadanie</button>' : ''}` : ''}
         </div>
       </article>`;

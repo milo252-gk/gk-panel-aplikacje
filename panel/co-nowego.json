@@ -1,0 +1,22 @@
+{
+  "aplikacja": "panel",
+  "opis": "Co nowego w Panelu Zarządczym GK. Okno pokazuje raz najnowszy wpis (3–5 punktów dla ról osoby); historia jest w Instrukcji. dla = role (puste = wszyscy). Konto ekranu (monitor) okna nie dostaje — punkty mają jawne role.",
+  "wpisy": [
+    {
+      "id": "2026.12.16",
+      "data": "2026-12-16",
+      "tytul": "Nowe kolory i nowa instrukcja",
+      "okno": false,
+      "punkty": [
+        { "tekst": "Nowe kolory: jeden kolor znaczy wszędzie to samo. Czerwony — pilne, żółty — czeka na Twoją decyzję, niebieski — w toku, zielony — zrobione. Pomarańczowy to tylko przycisk do kliknięcia.",
+          "dla": ["kierownik", "admin", "prezes", "kierownik_ur", "kierownik_kj", "kierownik_mag"] },
+        { "tekst": "Nowa Instrukcja (menu → Instrukcja): na początku legenda kolorów, ikon i słów, potem tylko to, co dotyczy Twojej roli. „Pobierz PDF” zapisze ją do pliku.",
+          "dla": ["kierownik", "admin", "prezes", "kierownik_ur", "kierownik_kj", "kierownik_mag"] },
+        { "tekst": "Ustawienia → Pracownicy i Maszyny: przycisk „Pobierz” zapisuje listę do Excela, PDF albo CSV.",
+          "dla": ["kierownik", "admin", "prezes"] },
+        { "tekst": "Ustawienia → Maszyny: „Wczytaj z pliku” dodaje maszyny z Excela albo CSV. Najpierw zobaczysz podgląd; dodają się tylko nowe kody.",
+          "dla": ["kierownik", "admin"] }
+      ]
+    }
+  ]
+}

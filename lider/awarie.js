@@ -10,8 +10,9 @@
   const L = window.Lider, hala = L.hala, W = L.W, esc = L.esc;
   const statusy = new Map();          // id -> status (do komunikatów o zmianie statusu)
 
-  const KLASA_STATUSU = { zgloszona: 'alarm', przyjeta: 'uwaga', w_trakcie: 'info', wstrzymana: 'neutral',
-                          oczekuje_potwierdzenia: 'ok', zamknieta: 'neutral', anulowana: 'neutral' };
+  // Słownik kolorów GK (16.12): przyjęta = w toku (niebieski), czeka na potwierdzenie = żółty, zamknięta = zielony.
+  const KLASA_STATUSU = { zgloszona: 'alarm', przyjeta: 'info', w_trakcie: 'info', wstrzymana: 'neutral',
+                          oczekuje_potwierdzenia: 'uwaga', zamknieta: 'ok', anulowana: 'neutral' };
   const KLASA_PRIORYTETU = { zatrzymanie: 'alarm', ograniczenie: 'uwaga', drobna: 'neutral' };
 
   const stale = () => (hala.kontrakt && hala.kontrakt.stale) || {};
@@ -361,7 +362,7 @@
     const otwarteZakonczone = !!(el.querySelector('details.zakonczone-awarie') || {}).open;
     el.innerHTML = `
       <h2 class="naglowek-awarii">Aktywne awarie <span class="slaby">${ne.razem || ''}</span>${ne.stoi ? ` <span class="znacznik alarm">Stoi: ${ne.stoi}</span>` : ''}${
-        ne.doPotwierdzenia.length ? ` <span class="znacznik ok">Do potwierdzenia: ${ne.doPotwierdzenia.length}</span>` : ''}</h2>
+        ne.doPotwierdzenia.length ? ` <span class="znacznik uwaga">Do potwierdzenia: ${ne.doPotwierdzenia.length}</span>` : ''}</h2>
       ${ne.doPotwierdzenia.concat(ne.reszta).map(karta).join('') || `<p class="pusto">${esc(W.pustyStanAwarii(W.wieleLinii(hala.slowniki), L.magazyn()))}</p>`}
       ${zakonczone.length ? `<details class="zakonczone-awarie"${otwarteZakonczone ? ' open' : ''}><summary>Zakończone na tej zmianie <span class="slaby">${zakonczone.length}</span></summary>${zakonczone.map(karta).join('')}</details>` : ''}`;
     // Zdjęcia ze zgłoszenia (D47) — lokalne (jeszcze w kolejce) albo z huba; dotknięcie otwiera całe zdjęcie.
@@ -381,7 +382,7 @@
   L.awarieDoSzukania = () => wiersze();
 
   L.wezwania.push(() => wiersze(a => a.aktywny && a.status === 'oczekuje_potwierdzenia').filter(w => w.mozePotwierdzic).map(w => ({
-    klasa: 'ok', akcja: () => potwierdz(w.id),
+    klasa: 'uwaga', akcja: () => potwierdz(w.id),   // słownik kolorów 16.12: czeka na decyzję lidera = żółty
     html: `<b>${esc(w.maszyna)} naprawiona</b> — potwierdź, że ${ruszyl()}${L.ik('szewron-prawo', 16)}` })));
 
   // Plakietka na zakładce „Awaria”: ile aktywnych na linii.

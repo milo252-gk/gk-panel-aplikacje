@@ -466,7 +466,7 @@
         <header><h3>${esc(k.naglowek)}</h3><span class="znacznik uwaga">Poprzednia zmiana</span></header>
         ${k.podpis ? `<div class="podpis-karty slaby">${esc(k.podpis)}</div>` : ''}
         <div class="stan-zmiany">${esc(k.napis)}</div>
-        <details class="kafelek-odbior" data-klucz="${esc(k.klucz)}"${odbiorKarty.get(k.klucz) === true ? ' open' : ''}><summary>Do odbioru <span class="znacznik ok">${k.wiersze.length}</span></summary>
+        <details class="kafelek-odbior" data-klucz="${esc(k.klucz)}"${odbiorKarty.get(k.klucz) === true ? ' open' : ''}><summary>Do odbioru <span class="znacznik uwaga">${k.wiersze.length}</span></summary>
           <div class="lista">${k.wiersze.map(wierszZlecenia).join('')}</div></details>
       </article>`;
     // Filtry sekcji (dział, linia, „tylko spóźnione”; osoba i rodzaj „Zlecenie” ukrywają karty checklist) dotyczą kart checklist
@@ -499,7 +499,7 @@
         ${k.opoznione.length ? `<ul class="opoznione" aria-label="Opóźnione">${opoz}</ul>` : ''}
         ${pod.length ? `<button type="button" class="maly karta-pozycje-przycisk" data-karta-pozycje aria-expanded="${podOtwarty}" aria-controls="pk-${esc(k.klucz)}">Wszystkie pozycje · ${podZrobione}/${podWszystkie} <span aria-hidden="true">${ik(podOtwarty ? 'szewron-gora' : 'szewron-dol', 14)}</span></button>` : ''}
         ${podOtwarty ? `<div class="karta-pozycje" id="pk-${esc(k.klucz)}">${chipyPozycji(pod, filtrPozycjiKarty.get(k.klucz) || 'wszystkie')}${pod.map(z => podgladPozycji(z, pod.length > 1, filtrPozycjiKarty.get(k.klucz) || 'wszystkie', mozeOdbierac)).join('')}</div>` : ''}
-        ${odb.length ? `<details class="kafelek-odbior" data-klucz="${esc(k.klucz)}"${odbOtwarty ? ' open' : ''}><summary>Do odbioru <span class="znacznik ok">${odb.length}</span></summary>
+        ${odb.length ? `<details class="kafelek-odbior" data-klucz="${esc(k.klucz)}"${odbOtwarty ? ' open' : ''}><summary>Do odbioru <span class="znacznik uwaga">${odb.length}</span></summary>
           <div class="lista">${odb.map(wierszZlecenia).join('')}</div></details>` : ''}
       </article>`;
     }).concat(kartyKarencji.map(kartaKarencji)).join('');
@@ -656,7 +656,8 @@
   });
 
   function statusKlasa(status) {
-    return { zgloszona: 'alarm', przyjeta: 'uwaga', w_trakcie: 'info', wstrzymana: 'neutral', oczekuje_potwierdzenia: 'ok' }[status] || 'neutral';
+    // Słownik kolorów GK (właściciel 16.12): przyjęta = w toku (niebieski), naprawiona i czeka na lidera = uwaga (żółty).
+    return { zgloszona: 'alarm', przyjeta: 'info', w_trakcie: 'info', wstrzymana: 'neutral', oczekuje_potwierdzenia: 'uwaga' }[status] || 'neutral';
   }
 
 
@@ -1124,7 +1125,8 @@
   });
 
   function klasaZlecenia(status) {
-    return { nowe: 'info', przyjete: 'info', wykonane: 'ok', odrzucone: 'uwaga', zamkniete: 'neutral', anulowane: 'neutral',
+    // Słownik kolorów GK (16.12): „Do odbioru” = czeka na decyzję (żółty), „Odebrane” = koniec pracy (zielony).
+    return { nowe: 'info', przyjete: 'info', wykonane: 'uwaga', odrzucone: 'uwaga', zamkniete: 'ok', anulowane: 'neutral',
              przepadlo: 'alarm', zaplanowane: 'neutral' }[status] || 'neutral';
   }
 
@@ -1396,8 +1398,14 @@
   function pustaListaZlecenTekst(chipy) {
     const filtryAktywne = !!(filtry.dzial || filtry.osoba || filtry.rodzaj || filtry.spoznione || filtry.status || filtry.linia || filtry.maszyna || filtry.od || filtry.doDnia);
     const tekst = W.pustaListaZlecen(filtrZlecen, chipy, filtryAktywne, stanListy.opis, stanListy.wszystkich);
-    return filtrZlecen === 'otwarte' && !filtryAktywne && mozeWyslac('zlecenie.utworzone')
-      ? `${tekst}. Dodasz je przyciskiem „+ Nowe”.` : tekst;
+    return tekst;
+  }
+  /* §1d pkt 8 (właściciel 16.12): pusty stan = szara ikona (CSS .pusto), jedno zdanie i „+ Nowe zadanie” u tych, którzy mogą zlecać
+     (ten sam przycisk co w menu „+ Nowe” — data-klik, wspólny naglowek.js). */
+  function pustaListaZlecenHtml(chipy) {
+    const filtryAktywne = !!(filtry.dzial || filtry.osoba || filtry.rodzaj || filtry.spoznione || filtry.status || filtry.linia || filtry.maszyna || filtry.od || filtry.doDnia);
+    const nowe = filtrZlecen === 'otwarte' && !filtryAktywne && mozeWyslac('zlecenie.utworzone');
+    return `<div class="pusto"><p>${esc(pustaListaZlecenTekst(chipy))}.</p>${nowe ? '<button type="button" class="odbierz pusto-nowe" data-klik="#nowe-zlecenie">+ Nowe zadanie</button>' : ''}</div>`;
   }
   /* Rozwinięcia sekcji <details> w wierszach listy Zleceń (Pozycje, Części, Nie mogę): klucz = id zlecenia + klasa sekcji. Zapisuje tylko to,
      co zrobiła osoba (klik w summary); domyślne otwarcie („Do odbioru” ma pozycje rozwinięte) działa jak dotąd, dopóki osoba nie zmieni. */
@@ -1512,7 +1520,7 @@
     // Właściciel 2026-11-24: rozwinięta historia/pozycje checklisty nie może się zwijać przy odświeżeniu listy (co kilka sekund, zdarzenia
     // na żywo). Stan rozwinięcia pamiętamy po id zlecenia i rodzaju sekcji (rozwinął/zwinął osoba — kliknięcie w summary) i przywracamy po rysowaniu.
     // Lista bez zmian nie jest rysowana od nowa (bez migotania i bez gubienia przewinięcia wewnątrz wiersza).
-    const htmlListy = wiersze.map(w => w.html).join('') || `<p class="pusto">${esc(pustaListaZlecenTekst(chipy))}</p>`;
+    const htmlListy = wiersze.map(w => w.html).join('') || pustaListaZlecenHtml(chipy);
     // Ostatni HTML w zmiennej, nie w atrybucie DOM (audyt kodu 2026-11-30, P6): przy „Odebrane” z długim okresem to megabajty kopiowane przy każdym zdarzeniu.
     const listaEl = $('lista-zlecen');
     if (ostatniHtmlListy !== htmlListy) {
@@ -1581,8 +1589,8 @@
   function akcjeZlecenia(z, { zrob, kier, stale }) {
     const p = (akcja, napis, klasa, title) => `<button type="button" class="maly${klasa ? ` ${klasa}` : ''}" data-akcja="${akcja}"${title ? ` title="${esc(title)}"` : ''}>${napis}</button>`;
     const glowne = [], obok = [], reszta = [];
-    if (zrob) glowne.push(p('wykonaj', 'Wykonaj', 'glowny'));
-    const przekaz = z.dzialania.przekaz ? p('przekaz', 'Przekaż', z.doKierownika ? 'glowny' : '') : '';
+    if (zrob) glowne.push(p('wykonaj', 'Wykonaj', 'odbierz'));   // §1d: w wierszu obrys, nie pomarańcz (jeden pomarańczowy na ekran)
+    const przekaz = z.dzialania.przekaz ? p('przekaz', 'Przekaż', z.doKierownika ? 'odbierz' : '') : '';
     const rozdziel = z.dzialania.rozdziel ? p('rozdziel', 'Rozdziel') : '';
     if (z.doKierownika && przekaz) { glowne.push(przekaz); if (rozdziel) obok.push(rozdziel); } else reszta.push(przekaz, rozdziel);
     const edytuj = kier && z.moznaEdytowac && mozeWyslac('zlecenie.edytowane')

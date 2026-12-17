@@ -51,8 +51,7 @@
   function data(chwila) {
     const t = ms(chwila);
     if (isNaN(t)) return '—';
-    const l = H().lokalny(t);
-    return `${String(l.dzien).padStart(2, '0')}.${String(l.miesiac).padStart(2, '0')}`;
+    return H().dataDnia(t);   // §1d pkt 6 (właściciel 16.12): zawsze z rokiem — „16.12.2026”
   }
 
   /* Data z rokiem „15.10.2026” (STYL-GK §6) — „Ważny do” alertu to data, którą liderzy czytają dosłownie;
@@ -68,7 +67,7 @@
   /* „dziś 14:05” / „24.09 14:05” — kontroler przegląda listy z kilku dni. */
   function kiedy(chwila, teraz) {
     if (chwila === null || chwila === undefined || chwila === '') return '—';
-    return (teraz !== undefined && data(chwila) === data(teraz) ? '' : data(chwila) + ' ') + godzina(chwila);
+    return H().dataGodzina(ms(chwila), teraz);   // §1d pkt 6: „24.09.2026 14:05”
   }
 
   /* Numer QA-/RK-/PB-… nadaje hub przy synchronizacji. Wcześniej „—” (KONTRAKT §5.3). */

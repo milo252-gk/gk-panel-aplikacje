@@ -357,6 +357,118 @@
       </section>`;
   }
 
+  // ------------------------------------------------------------ pliki (16.12)
+
+  /* Właściciel 16.12 (odłożone z 10.12, „eksport i wczytywanie z Excela tam, gdzie ma sens”): Pracownicy i Maszyny do pliku (Excel,
+     PDF, CSV — wspólne GKPliki, ten sam wzór „Pobierz” co Statystyki i RCP) i maszyny z pliku. Pobierają te same role co zestawienia
+     (HalaEksport.dlaRol: Kierownik zakładu, Menedżer, Prezes — decyzja 11.12: kierownicy działów nic nie pobierają). Plik to lista,
+     którą widać (szukaj, dział, „Pokaż wyłączone”), bez haseł i PIN-ów. */
+  const mozePobierac = () => !!(window.GKPliki && window.HalaEksport && hala.pracownik
+    && HalaEksport.dlaRol(hala.pracownik.role || []).length > 0);
+  const menuPobierz = co => (mozePobierac()
+    ? `<span class="admin-pobierz" data-pobierz="${co}">${GKPliki.menu({ grupy: [{ co, formaty: ['xlsx', 'pdf', 'csv'] }], klasa: 'do-prawej' })}</span>` : '');
+  const dzienPliku = () => (window.PanelPliki ? PanelPliki.dzienZakladu(hala.teraz()) : new Date().toISOString().slice(0, 10));
+  function dokumentListy(co) {
+    if (co === 'maszyny') return W.maszynyDoPliku(hala.slowniki || {});
+    const wszyscy = W.pracownicyAdmin({ lista, szukaj, nieaktywni, stale: hala.kontrakt && hala.kontrakt.stale, slowniki: hala.slowniki });
+    const dz = (W.chipyDzialowPracownikow(wszyscy, dzialPracownikow()).find(c => c.wybrany) || {}).kod || '';
+    return W.pracownicyDoPliku(W.filtrDzialu(wszyscy, dz));
+  }
+  function podepnijPobieranie(el) {
+    const m = el.querySelector('[data-pobierz]');
+    if (!m) return;
+    GKPliki.podepnij(m, async w => {
+      try {
+        const r = await GKPliki.zapisz(w.format, dokumentListy(w.co), `gk-${w.co}-${dzienPliku()}`);
+        if (!r.druk) P.komunikat(`Pobrano: ${r.nazwa}`, 'ok');
+      } catch (e) { P.komunikat((e && e.message) || 'Nie udało się zapisać pliku.', 'blad'); }
+    });
+  }
+
+  /* Wczytanie maszyn: plik → arkusz → kolumny (zgadnięte z nagłówków, do poprawienia) → podgląd W.maszynyZPliku (Doda się / Pominięte, już
+     są / Złe wiersze) → „Dodaj N” = te same zapisy slownik.zapisany co okno „Nowa maszyna”, po jednym (hub sprawdza każdy jak dotąd). */
+  const wcz = { plik: null, arkusz: 0, naglowek: 0, mapa: {}, wynik: null, brak: [] };
+  function przeliczWczytywanie() {
+    const a = wcz.plik && wcz.plik.arkusze[wcz.arkusz];
+    wcz.brak = W.POLA_MASZYN_PLIKU.filter(p => p.wymagane && !(wcz.mapa[p.klucz] >= 0)).map(p => p.napis);
+    wcz.wynik = a && !wcz.brak.length ? W.maszynyZPliku(a.wiersze, wcz.naglowek, wcz.mapa, hala.slowniki || {}) : null;
+  }
+  function ustawArkusz(i) {
+    wcz.arkusz = i;
+    const a = wcz.plik.arkusze[i];
+    wcz.naglowek = Math.max(0, GKPliki.wierszNaglowka(a.wiersze, W.POLA_MASZYN_PLIKU));
+    wcz.mapa = GKPliki.dopasujKolumny(a.wiersze[wcz.naglowek] || [], W.POLA_MASZYN_PLIKU);
+    przeliczWczytywanie();
+  }
+  function otworzWczytywanie() {
+    Object.assign(wcz, { plik: null, arkusz: 0, naglowek: 0, mapa: {}, wynik: null, brak: [] });
+    rysujWczytywanie();
+    $('okno-wczytaj-maszyny').showModal();
+  }
+  function rysujWczytywanie() {
+    const el = $('wczytaj-maszyny-tresc'), p = wcz.plik, w = wcz.wynik;
+    const a = p && p.arkusze[wcz.arkusz];
+    const nag = a ? (a.wiersze[wcz.naglowek] || []) : [];
+    const kolumny = wyb => '<option value="-1">— brak —</option>' + nag.map((h, i) =>
+      `<option value="${i}" ${i === wyb ? 'selected' : ''}>${esc(String(h === null || h === undefined || h === '' ? `kolumna ${i + 1}` : h))}</option>`).join('');
+    const lista = (x, f) => x.slice(0, 50).map(f).join('') + (x.length > 50 ? `<li class="slaby">i jeszcze ${x.length - 50}…</li>` : '');
+    el.innerHTML = `
+      <p class="slaby">Plik Excela (.xlsx) albo CSV z kolumnami Nazwa i Kod (Rodzaj i Typ nieobowiązkowe). Najprościej: „Pobierz → Excel”, dopisz
+        wiersze i wczytaj. Dodadzą się tylko nowe kody — istniejących maszyn nic nie zmieni ani nie usunie.</p>
+      ${p ? `<p class="wcz-plik">Wczytano: <b>${esc(p.nazwa)}</b>${p.arkusze.length > 1 ? ` · arkusz <select id="wcz-arkusz" aria-label="Arkusz">${p.arkusze.map((x, i) =>
+        `<option value="${i}" ${i === wcz.arkusz ? 'selected' : ''}>${esc(x.nazwa)}</option>`).join('')}</select>` : ''}
+        <button type="button" class="maly" id="wcz-inny">Wybierz inny plik</button></p>` : ''}
+      <label ${p ? 'hidden' : ''}>Plik<input type="file" id="wcz-plik" accept=".xlsx,.csv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
+      ${p ? `<div class="dwie">${W.POLA_MASZYN_PLIKU.map(f => `<label>${esc(f.napis)}${f.wymagane ? ' *' : ''}<select data-wcz-pole="${f.klucz}">${kolumny(wcz.mapa[f.klucz])}</select></label>`).join('')}</div>` : ''}
+      ${p && wcz.brak.length ? `<p class="blad" role="alert">Wskaż kolumnę: ${esc(wcz.brak.join(', '))}.</p>` : ''}
+      ${w ? `<p><b>Doda się: ${w.nowe.length}</b> · pominięte, już są: ${w.juz.length} · złe wiersze: ${w.bledy.length}</p>
+        ${w.nowe.length ? `<details open><summary>Doda się: ${w.nowe.length}</summary><ul class="wcz-lista">${lista(w.nowe, x =>
+          `<li>wiersz ${x.nr}: <b>${esc(x.nazwa)}</b> · ${esc(x.klucz)} · ${esc(x.rodzaj)}${x.wartosc.typ ? ` · typ: ${esc(x.wartosc.typ)}` : ''}</li>`)}</ul></details>` : ''}
+        ${w.juz.length ? `<details><summary>Pominięte, bo ten kod już jest: ${w.juz.length}</summary><ul class="wcz-lista">${lista(w.juz, x =>
+          `<li>wiersz ${x.nr}: ${esc(x.kod)}${x.nazwa ? ` · ${esc(x.nazwa)}` : ''}</li>`)}</ul></details>` : ''}
+        ${w.bledy.length ? `<details open><summary>Złe wiersze — nie dodadzą się: ${w.bledy.length}</summary><ul class="wcz-lista">${lista(w.bledy, x =>
+          `<li>wiersz ${x.nr}${x.kod ? ` (${esc(x.kod)})` : ''}: ${esc(x.powod)}</li>`)}</ul></details>` : ''}` : ''}`;
+    const dodaj = $('wczytaj-maszyny-dodaj');
+    dodaj.disabled = !(w && w.nowe.length);
+    dodaj.textContent = w && w.nowe.length ? `Dodaj ${w.nowe.length}` : 'Dodaj';
+    const inny = el.querySelector('#wcz-inny');
+    if (inny) inny.onclick = () => el.querySelector('#wcz-plik').click();
+    el.querySelector('#wcz-plik').onchange = async ev => {
+      const plik = ev.target.files && ev.target.files[0];
+      if (!plik) return;
+      try { wcz.plik = await GKPliki.czytajPlik(plik); } catch (e) { P.komunikat((e && e.message) || 'Nie udało się przeczytać pliku.', 'blad'); return; }
+      if (!wcz.plik.arkusze.some(x => x.wiersze.length)) { wcz.plik = null; P.komunikat('Plik jest pusty.', 'blad'); return; }
+      ustawArkusz(Math.max(0, wcz.plik.arkusze.findIndex(x => x.wiersze.length)));
+      rysujWczytywanie();
+    };
+    const ark = el.querySelector('#wcz-arkusz');
+    if (ark) ark.onchange = () => { ustawArkusz(Number(ark.value)); rysujWczytywanie(); };
+    el.querySelectorAll('[data-wcz-pole]').forEach(s => s.onchange = () => { wcz.mapa[s.dataset.wczPole] = Number(s.value); przeliczWczytywanie(); rysujWczytywanie(); });
+  }
+  async function dodajZPliku() {
+    przeliczWczytywanie();                 // świeży słownik: ktoś mógł w tym czasie dodać maszynę
+    const w = wcz.wynik;
+    if (!w || !w.nowe.length) { rysujWczytywanie(); return; }
+    const b = $('wczytaj-maszyny-dodaj');
+    b.disabled = true;
+    let ile = 0;
+    try {
+      if (w.nowaLinia) await hala.zapisz('slownik.zapisany', `linie/${w.nowaLinia.klucz}`, { slownik: 'linie', klucz: w.nowaLinia.klucz, wartosc: w.nowaLinia.wartosc });
+      for (const x of w.nowe) {
+        await hala.zapisz('slownik.zapisany', `maszyny/${x.klucz}`, { slownik: 'maszyny', klucz: x.klucz, wartosc: x.wartosc });
+        ile++;
+      }
+      $('okno-wczytaj-maszyny').close();
+      P.komunikat(`Dodano z pliku: ${ile}${w.juz.length ? `, pominięte (już były): ${w.juz.length}` : ''}`, 'ok');
+    } catch (e) {
+      P.komunikat(`Dodano ${ile} z ${w.nowe.length}. ${P.komunikatBledu(e)}`, 'blad');
+      przeliczWczytywanie();
+      rysujWczytywanie();
+    }
+  }
+  $('wczytaj-maszyny-dodaj').addEventListener('click', dodajZPliku);
+  $('okno-wczytaj-maszyny').querySelector('[data-zamknij]').addEventListener('click', () => $('okno-wczytaj-maszyny').close());
+
   // ------------------------------------------------------------ pracownicy
 
   /* D49: zdanie nad listą dla zarządzającego — kogo widzi i czego nie może (usunąć, wpisać hasła). */
@@ -377,9 +489,11 @@
           <label class="zaznacz"><input type="checkbox" id="admin-nieaktywni" ${nieaktywni ? 'checked' : ''}> Pokaż wyłączone</label>
           <button type="button" data-akcja="identyfikatory" id="admin-identyfikatory" title="Kody QR do logowania skanem (GK Produkcja, Utrzymanie Ruchu, Kontrola Jakości)">Drukuj identyfikatory</button>
           <button type="button" class="glowny" id="admin-dodaj">+ Dodaj osobę</button>
+          ${menuPobierz('pracownicy')}
         </div>
         <div class="chipy" id="admin-dzialy" role="group" aria-label="Dział"></div>
         <div id="admin-lista" class="lista"></div>`;
+      podepnijPobieranie(el);
     }
     // Linie osoby nazwami — przy jednej linii (D51) bez nich: „Hala” przy każdym liderze to szum.
     const wszyscy = W.pracownicyAdmin({ lista, szukaj, nieaktywni, stale: hala.kontrakt && hala.kontrakt.stale, slowniki: hala.slowniki });
@@ -408,7 +522,7 @@
           </div>
         </div>
         <div class="akcje">
-          ${p.zablokowany ? '<button type="button" class="maly glowny" data-akcja="odblokuj">Odblokuj</button>' : ''}
+          ${p.zablokowany ? '<button type="button" class="maly" data-akcja="odblokuj">Odblokuj</button>' : ''}
           ${zeSkanem.has(p.id) ? `<button type="button" class="maly" data-akcja="identyfikator" title="Drukuj identyfikator QR">${P.ik('drukuj')}Identyfikator</button>` : ''}
           ${uprawnienia(lista.find(x => x.id === p.id)).resetKonta ? '<button type="button" class="maly" data-akcja="resetuj-konto" title="Hasło startowe haslo123 — osoba ustawi nowe przy logowaniu">Resetuj hasło</button>' : ''}
           <button type="button" class="maly" data-akcja="edytuj">Zmień</button>
@@ -641,11 +755,14 @@
             .map(([k, n]) => `<option value="${k}" ${k === rodzajMaszyn ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
           <button type="button" class="glowny" data-akcja="nowa-maszyna">${esc(NOWE_URZADZENIE[rodzajMaszyn] || NOWE_URZADZENIE.maszyna)}</button>
           <button type="button" id="drukuj-etykiety" data-akcja="etykiety" aria-expanded="false">Drukuj etykiety</button>
+          <button type="button" data-akcja="wczytaj-maszyny" title="Dodaj wiele maszyn z pliku Excela albo CSV — najpierw zobaczysz, co się doda">Wczytaj z pliku</button>
+          ${menuPobierz('maszyny')}
         </div>
         <div id="etykiety-opcje" hidden></div>
         <section class="admin-linia" id="lista-maszyn"></section>
         <p class="slaby">Kod jest zapisany w kodzie QR na etykiecie — po wydrukowaniu etykiet go nie zmieniaj, bo skan przestanie działać.
           Wózki widłowe i inne urządzenia UR serwisuje jak maszyny (przeglądy, zadania, awarie), ale nie ma ich na liniach w GK Produkcja.</p>`;
+      podepnijPobieranie(el);
     }
     const nowy = el.querySelector('[data-akcja="nowa-maszyna"]');
     if (nowy) nowy.textContent = NOWE_URZADZENIE[rodzajMaszyn] || NOWE_URZADZENIE.maszyna;
@@ -794,7 +911,7 @@
         <div id="wiersze-zmian"></div>
         <button type="button" id="dodaj-zmiane">+ Dodaj zmianę</button>
         <p class="blad" role="alert" hidden></p>
-        <div class="przyciski"><button class="glowny" type="submit">Zapisz godziny zmian</button></div>
+        <div class="przyciski"><button type="submit">Zapisz godziny zmian</button></div>
       </form>
       <form id="formularz-zmian-mag" class="admin-ustawienia">
         <h3>Godziny zmian Magazynu</h3>
@@ -806,7 +923,7 @@
         <div id="wiersze-zmian-mag"></div>
         <p class="blad" role="alert" hidden></p>
         <div class="przyciski"><button type="button" id="zmiany-mag-zaklad">Usuń godziny Magazynu (licz jak zakład)</button>
-          <button class="glowny" type="submit">Zapisz godziny Magazynu</button></div>
+          <button type="submit">Zapisz godziny Magazynu</button></div>
       </form>`);
     const wierszZmiany = (nr, z) => `<div class="wiersz-zmiany"><input name="nr" value="${esc(nr)}" aria-label="Numer zmiany" maxlength="4">
       <input name="nazwa" value="${esc((z && z.nazwa) || '')}" placeholder="Nazwa" aria-label="Nazwa zmiany">
@@ -1022,7 +1139,7 @@
         <ul id="kopie-lista" class="slaby"></ul>
         <p class="blad" role="alert" hidden></p>
         <div class="przyciski"><button type="button" data-akcja="kopia-teraz">Zrób kopię teraz</button>
-          <button class="glowny" type="submit">Zapisz ustawienia kopii</button></div>
+          <button type="submit">Zapisz ustawienia kopii</button></div>
       </form>
       <form id="formularz-dostepu" class="admin-ustawienia" autocomplete="off">
         <h3>Dostęp z telefonów (tunel i GitHub)</h3>
@@ -1249,7 +1366,7 @@
         <span class="slaby">Fine-grained, „Contents: Read and write” tylko do tego repozytorium.</span></label>
       ${zapisany('github_token', 'token GitHub')}</div></details>
       <p class="blad" role="alert" hidden></p>
-      <div class="przyciski"><button class="glowny" type="submit">Zapisz tunel i GitHub</button></div>`;
+      <div class="przyciski"><button type="submit">Zapisz tunel i GitHub</button></div>`;
   }
 
   function rysujDostep(el) {
@@ -1261,7 +1378,7 @@
     // Serwis: alarm sieci zakładu nad zwiniętymi częściami, stan tunelu i wersji w nagłówku Dostępu.
     wstaw($('serwis-siec'), lz.alarm ? `<section class="admin-linia alarm-sieci" role="alert">
         <h3><span>Sieć zakładu <span class="znacznik alarm">Ustaw</span></span>
-          ${lz.alarm.wpis ? '<button type="button" class="maly glowny" data-akcja="wpisz-moj-adres">Wpisz mój adres</button>' : ''}</h3>
+          ${lz.alarm.wpis ? '<button type="button" class="maly" data-akcja="wpisz-moj-adres">Wpisz mój adres</button>' : ''}</h3>
         <p class="tekst-alarm">${esc(lz.alarm.opis)}</p>
       </section>` : '');
     const zablokowanych = lz.zablokowane.length;
@@ -1297,7 +1414,7 @@
       </section>
       <section class="admin-linia">
         <h3><span>Stały adres (GitHub Pages) <span class="znacznik ${s.wersja.kolor}">${esc(s.wersja.stan)}</span></span>
-          <button type="button" class="maly glowny" data-akcja="wyslij-pages" ${s.wyslij.mozna && !wysyla ? '' : 'disabled'}>${wysyla ? 'Wysyłam…' : 'Wyślij aplikacje na GitHub'}</button></h3>
+          <button type="button" class="maly${s.serwer ? '' : ' glowny'}" data-akcja="wyslij-pages" ${s.wyslij.mozna && !wysyla ? '' : 'disabled'}>${wysyla ? 'Wysyłam…' : 'Wyślij aplikacje na GitHub'}</button></h3>
         <p class="slaby">${esc(s.wersja.opis)}${s.wersja.ostatnio ? ` ${esc(s.wersja.ostatnio)}.` : ''}</p>
         ${s.wyslij.powod && !wysyla ? `<p class="slaby">${esc(s.wyslij.powod)}</p>` : ''}
         ${s.adres.opis && (dostepStan.ustawienia || {}).github_token_ustawiony ? `<p class="${s.adres.kolor === 'alarm' ? 'tekst-alarm' : 'slaby'}">${esc(s.adres.opis)}</p>` : ''}
@@ -1318,7 +1435,7 @@
             w firmowym wifi loguje się dalej.</p></details>
         ${lz.zablokowane.map(z => `<div class="admin-maszyna" data-id="${esc(z.id)}"><span><b>${esc(z.nazwa)}</b>
           <span class="${z.konto ? 'tekst-alarm' : 'slaby'}">${esc(z.opis)}</span></span>
-          <button type="button" class="maly glowny" data-akcja="odblokuj">Odblokuj</button></div>`).join('')}
+          <button type="button" class="maly" data-akcja="odblokuj">Odblokuj</button></div>`).join('')}
       </section>
       ${s.serwer ? `<section class="admin-linia">
         <h3><span>Aktualizacja serwera <span class="znacznik ${s.serwer.kolor}">${esc(s.serwer.stan)}</span></span>
@@ -1450,8 +1567,8 @@
         return `<section class="admin-linia" data-program="${esc(p.program)}">
           <h3><span>${esc(p.nazwa)} <span class="znacznik ${s.kolor}">${esc(s.stan)}</span></span>
             <span>${p.wlaczone ? '<button type="button" class="maly" data-akcja="wylacz-polaczenie">Wyłącz</button>' : ''}
-            <button type="button" class="maly ${tutaj ? '' : 'glowny'}" data-akcja="nowy-klucz">${p.klucz ? 'Nowy klucz' : 'Utwórz klucz'}</button>
-            ${tutaj ? '<button type="button" class="maly glowny" data-akcja="polacz-lokalnie">Połącz na tym komputerze</button>' : ''}</span></h3>
+            <button type="button" class="maly" data-akcja="nowy-klucz">${p.klucz ? 'Nowy klucz' : 'Utwórz klucz'}</button>
+            ${tutaj ? '<button type="button" class="maly" data-akcja="polacz-lokalnie">Połącz na tym komputerze</button>' : ''}</span></h3>
           <p class="slaby">${esc(s.opis)}</p>
           ${nowyKlucz && nowyKlucz.program === p.program ? `<div class="nowy-klucz"><b>Klucz — skopiuj teraz, więcej go nie zobaczysz:</b>
             <input readonly value="${esc(nowyKlucz.klucz)}" aria-label="Klucz ${esc(p.nazwa)}">
@@ -1568,6 +1685,7 @@
       if (akcja === 'wpisz-moj-adres') await wpiszMojAdres();
       if (akcja === 'kopia-teraz') await kopiaTeraz();
       if (akcja === 'nowa-maszyna') otworzMaszyne();
+      if (akcja === 'wczytaj-maszyny') otworzWczytywanie();
       if (akcja === 'etykiety') await przyciskEtykiet();
       if (akcja === 'drukuj-etykiety') await drukujEtykiety();
       const program = (b.closest('[data-program]') || {}).dataset?.program;

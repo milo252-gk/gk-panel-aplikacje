@@ -39,7 +39,7 @@ h2 { font-size: inherit; margin: 16px 0 8px; }
 /* Komputer i tablet poziomo: menu po lewej (hala.css → .hala-menu), więc bez zapasu na dolny pasek,
    a treść szersza niż na telefonie. Logo stoi w menu, nie w nagłówku. */
 @media (min-width: 821px) {
-  .ekran { max-width: none; padding: 24px 24px 40px; }   /* jak main w GK Trasy na komputerze */
+  .ekran { max-width: none; padding: 12px 12px 40px; }   /* margines treści 12 px wszędzie, jak Panel GK (właściciel 16.12; było 24 px) */
   .wstecz.z-wiecej { display: none; }   /* Reklamacje mają na komputerze własną pozycję w menu — powrót do „Więcej” tylko na telefonie */
 }
 
@@ -52,7 +52,7 @@ h2 { font-size: inherit; margin: 16px 0 8px; }
 .wstecz { display: inline-flex; align-items: center; min-height: var(--dotyk); text-decoration: none; color: var(--tekst-slaby); font-weight: 600; }
 .wstecz .ik { margin-right: 2px; }   /* szewron-lewo z gk-ikony.js zamiast znaku tekstowego (przegląd 2026-12-05) */
 .wstecz.dalej .ik { margin: 0 0 0 4px; }   /* szewron-prawo za napisem „Aktywne z wcześniejszych zmian: N” */
-.lista { display: flex; flex-direction: column; gap: 8px; }
+.lista { display: flex; flex-direction: column; gap: 12px; }   /* §1d pkt 4: 12 px między kartami */
 .pusto { margin: 16px 0; text-align: center; color: var(--tekst-slaby); }
 .pusto.ok { color: var(--zielony); font-weight: 600; }
 .wiersz { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
@@ -68,7 +68,7 @@ a.karta:active { background: var(--tlo); }
 .karta .tytul { display: block; margin: 4px 0; font-size: 14px; } @media (max-width: 820px) { .karta .tytul { font-size: 16px; } }
 .karta.alert { border-left: 8px solid var(--czerwony); }
 .karta.partia { border-left: 8px solid var(--czerwony); }
-.karta.reklamacja { border-left: 8px solid var(--zolty); }
+.karta.reklamacja { border-left: 8px solid var(--zolty-znak); }
 .karta.wycofany, .karta.zwolniona, .karta.zamknieta { border-left-color: var(--neutral); color: var(--tekst-slaby); }   /* przygaszone kolorem, nie opacity — napis zostaje czytelny (AA; przegląd 2026-12-05) */
 .archiwum { margin-top: 16px; }
 .archiwum > summary { list-style: none; min-height: var(--dotyk); display: flex; align-items: center; gap: 4px; cursor: pointer; font-weight: 600; color: var(--tekst-slaby); }
@@ -125,7 +125,7 @@ details.grupa[open] > summary::before { -webkit-mask-image: var(--szew-dol); mas
 .formularz label > :is(input, select, textarea), .okno label > :is(input, select, textarea) { display: block; margin-top: 4px; }
 fieldset { border: 0; padding: 0; margin: 0; }
 legend { font-weight: 600; margin-bottom: 4px; padding: 0; }
-.przyciski-formularza { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; margin-top: 8px; }
+.przyciski-formularza { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }   /* §1d pkt 3 (16.12): dwie równe kolumny, główny po prawej */
 .przyciski-formularza:has(> :only-child) { grid-template-columns: 1fr; }
 .z-przyciskiem { display: flex; gap: 8px; }
 .z-przyciskiem input { flex: 1; min-width: 0; }

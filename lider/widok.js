@@ -38,8 +38,7 @@
   function dataKrotka(chwila) {
     const t = ms(chwila);
     if (isNaN(t)) return '—';
-    const l = H().lokalny(t);
-    return `${String(l.dzien).padStart(2, '0')}.${String(l.miesiac).padStart(2, '0')}`;
+    return H().dataDnia(t);   // §1d pkt 6 (właściciel 16.12): zawsze z rokiem — „16.12.2026”
   }
 
   /* „2026-09-25/III” → „25.09 · Zmiana III”. */

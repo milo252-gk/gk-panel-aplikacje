@@ -3,57 +3,145 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<!-- Instrukcja w aplikacji (2026-11-21): telefon z GitHub Pages nie ma pliku Instrukcja.pdf z folderu programu na komputerze, więc
-     krótka wersja „na start” leży obok aplikacji i otwiera się w przeglądarce — jak w Panelu. Pełna instrukcja jest w folderze programu. -->
+<!-- Instrukcja w aplikacji (od 16.12.2026 zależna od uprawnień, decyzja właściciela): legenda na początku, potem funkcje.
+     Sekcje z data-dla="rola1 rola2" widzi tylko osoba z jedną z tych ról (brak = wszyscy) — gk-instrukcja.js; uprawnienia
+     egzekwuje serwer. „Pobierz PDF” = okno druku tej samej treści. Role GK Kontrola Jakości (kontrakt aplikacje.kj): kontroler,
+     kierownik_kj, kierownik, admin (Menedżer). Katalog, wyroby, plan — KJ.kierownikKJ (kierownik_kj, admin); reszta tylko ogląda
+     „Katalog wad”. Zrzuty: figure[data-zrzut] (lista w kj/web/zrzuty/zrzuty.json, robi je wspolne/narzedzia/zrzuty_instrukcji.py). -->
 <script src="../wspolne/motyw.js"></script>
 <title>GK Kontrola Jakości — instrukcja</title>
 <link rel="stylesheet" href="../wspolne/hala.css">
-<style>
-  body { margin: 0; background: var(--tlo); color: var(--tekst); font: 16px/1.5 system-ui, sans-serif; }
-  main { max-width: 720px; margin: 0 auto; padding: 16px; }
-  h1 { font-size: 22px; margin: 8px 0 4px; }
-  h2 { font-size: 17px; margin: 22px 0 6px; }
-  p, li { margin: 4px 0; }
-  ul { padding-left: 20px; }
-  .slaby { color: var(--tekst-slaby); }
-  a.wstecz { display: inline-flex; align-items: center; min-height: var(--dotyk); }
-</style>
+<link rel="stylesheet" href="../wspolne/gk-motywy.css">
 </head>
-<body>
-<main>
-  <a class="wstecz" href="./"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="margin-right:6px"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>Wróć do aplikacji</a>
-  <h1>GK Kontrola Jakości — krótka instrukcja</h1>
-  <p class="slaby">Dla Pracownika Kontroli Jakości i Kierownika Kontroli Jakości.</p>
+<body class="gki" data-instrukcja="kj">
+<main class="gki-strona">
+  <div class="gki-pasek">
+    <a class="gki-wstecz" href="./"><span data-ikona="strzalka-lewo" data-rozmiar="16"></span>Wróć do aplikacji</a>
+    <button type="button" class="gki-pdf" data-pobierz-pdf><span data-ikona="pobierz" data-rozmiar="16"></span>Pobierz PDF</button>
+  </div>
+  <h1>GK Kontrola Jakości — instrukcja</h1>
+  <p class="gki-opis" data-dopisek-rol></p>
 
-  <h2>Próba</h2>
-  <p><b>Skanuj maszynę</b> (gdzie są stanowiska — <b>Skanuj stanowisko</b>) → numer zlecenia produkcyjnego (skan przewodnika albo zdjęcie) → liczba sprawdzonych → wady z listy → zdjęcia → <b>Zapisz próbę</b>. Kod nieczytelny? <b>Wybierz z listy</b>. Braki liczą się same; po przekroczeniu progu aplikacja zapyta o partię brakową.</p>
+  <section class="gki-sekcja gki-legenda" id="legenda">
+    <h2>Legenda</h2>
+    <h3>Kolory</h3>
+    <div data-legenda-kolory></div>
+    <h3>Ikony</h3>
+    <ul class="gki-ikony">
+      <li><span data-ikona="pulpit"></span>Pulpit — co czeka teraz</li>
+      <li><span data-ikona="plan"></span>Próbkowanie — plan prób zmiany</li>
+      <li><span data-ikona="proba"></span>Próba</li>
+      <li><span data-ikona="ostrzezenie"></span>Alerty jakości</li>
+      <li><span data-ikona="reklamacje"></span>Reklamacje</li>
+      <li><span data-ikona="zlecenia"></span>Zadania</li>
+      <li><span data-ikona="kpi"></span>Najczęstsze wady (Pareto)</li>
+      <li><span data-ikona="paczka"></span>Partie brakowe</li>
+      <li><span data-ikona="skan"></span>Skanuj QR</li>
+      <li><span data-ikona="wiecej"></span>Więcej</li>
+    </ul>
+    <h3>Najważniejsze słowa</h3>
+    <dl class="gki-slowa">
+      <dt>Próba</dt><dd>sprawdzenie sztuk z maszyny: ile sprawdzonych, jakie wady, zdjęcia.</dd>
+      <dt>Partia brakowa</dt><dd>partia odłożona przez braki — czeka na decyzję i zwolnienie.</dd>
+      <dt>Alert jakości</dt><dd>ostrzeżenie dla liderów linii ze zdjęciem wzoru i wady; liderzy je potwierdzają.</dd>
+      <dt>Reklamacja</dt><dd>wada zgłoszona przez klienta; idzie do liderów linii, zamyka ją Kontrola Jakości.</dd>
+      <dt>Zadanie</dt><dd>jednorazowa praca od kierownika, z terminem.</dd>
+      <dt>Zadanie cykliczne</dt><dd>lista pozycji do odhaczenia na każdej zmianie.</dd>
+      <dt>Do odbioru</dt><dd>praca zgłoszona jako zrobiona — czeka, aż kierownik sprawdzi i odbierze.</dd>
+      <dt>Odebrane</dt><dd>kierownik sprawdził i zamknął.</dd>
+    </dl>
+    <h3>Twoja rola</h3>
+    <div class="gki-role">
+      <p data-dla="kontroler"><b>Pracownik Kontroli Jakości</b> — robisz próby, wystawiasz alerty i reklamacje, oznaczasz partie brakowe.</p>
+      <p data-dla="kierownik_kj"><b>Kierownik Kontroli Jakości</b> — to, co pracownik, plus katalog wad, wyroby, plan prób i urlopy zespołu.</p>
+      <p data-dla="kierownik"><b>Kierownik zakładu</b> — widzisz pracę Kontroli Jakości i urlopy zespołu.</p>
+      <p data-dla="admin"><b>Menedżer</b> — to, co Kierownik Kontroli Jakości; ustawienia całego systemu są w Panelu Zarządczym GK.</p>
+    </div>
+  </section>
 
-  <h2>Próbkowanie</h2>
-  <p>Ile prób zostało na zmianie (np. 1/2). Próby liderów ponad progiem trafiają do Ciebie: <b>Partia brakowa</b> albo <b>Pomiń</b> (chowa próbę do końca zmiany). Plan ustawia Kierownik Kontroli Jakości: <b>Więcej → Ustawienia → Katalog, wyroby, plan</b>.</p>
+  <h2 class="gki-grupa">Funkcje</h2>
 
-  <h2>Alerty</h2>
-  <p><b>Nowy alert</b>: tytuł, zdjęcie wzoru i wady, problem, instrukcja dla operatora → <b>Opublikuj</b>. Widzisz, kto potwierdził (np. 1/3).</p>
+  <section class="gki-sekcja" id="proba">
+    <h2><span data-ikona="proba"></span>Próba</h2>
+    <p><b>Skanuj maszynę</b> (gdzie są stanowiska — <b>Skanuj stanowisko</b>) → numer zlecenia produkcyjnego (skan przewodnika albo zdjęcie) → liczba sprawdzonych → wady z listy → zdjęcia → <b>Zapisz próbę</b>.</p>
+    <p>Kod nieczytelny? <b>Wybierz z listy</b>. Braki liczą się same; po przekroczeniu progu aplikacja podpowie partię brakową.</p>
+    <figure data-zrzut="kj-proba"><figcaption>Nowa próba</figcaption></figure>
+  </section>
 
-  <h2>Reklamacje</h2>
-  <p><b>Nowa</b>: kod wyrobu, opis i zdjęcia wady → <b>Zarejestruj</b>. Reklamację zamyka Kontrola Jakości. Pareto wad pokazuje, co daje najwięcej braków.</p>
+  <section class="gki-sekcja" id="probkowanie">
+    <h2><span data-ikona="plan"></span>Próbkowanie</h2>
+    <p>Ile prób zostało na zmianie (np. 1/2). Próby liderów ponad progiem trafiają do Ciebie: <b>Partia brakowa</b> albo <b>Pomiń</b> (chowa próbę do końca zmiany).</p>
+  </section>
 
-  <h2>Zadania</h2>
-  <p>Zadania od Kierownika: <b>Przyjmuję</b> → <b>Zrobione</b> (albo <b>Nie mogę</b>). Zadanie z próbą zalicza się samo po zapisaniu próby. Przy zadaniu z „Codzienną notatką z postępu” na karcie jest <b>Dodaj postęp</b> (notatka, zdjęcie). Pomyłka? Przez kilka sekund świeci pasek „Zrobione. Cofnij”.</p>
+  <section class="gki-sekcja" id="partie">
+    <h2><span data-ikona="paczka"></span>Partie brakowe</h2>
+    <p><b>Oznacz brakową</b>: powód wpisuje się z próby; numer partii i ilość są nieobowiązkowe. Partia jest od razu w Panelu Zarządczym GK.</p>
+    <p>Zwolnienie (np. po sortowaniu): <b>Więcej → Partie brakowe</b> → partia → <b>Zwolnij partię</b> i wpisz decyzję.</p>
+  </section>
 
-  <h2>Skanuj QR</h2>
-  <p>Pasek nad dolnym menu: kod QR maszyny → zadanie, awaria albo nieprawidłowość. Naklejka nieczytelna? Wpisz w oknie skanera sam kod maszyny (np. WT-01).</p>
+  <section class="gki-sekcja" id="alerty">
+    <h2><span data-ikona="ostrzezenie"></span>Alerty jakości</h2>
+    <p><b>Nowy alert</b>: tytuł, problem, zdjęcie wzoru i wady, instrukcja dla operatora, linie → <b>Opublikuj</b>. Alert jest u liderów w kilka sekund.</p>
+    <p>Na liście widać, kto potwierdził (np. 1/3). <b>Wycofaj alert</b>, gdy przestaje obowiązywać.</p>
+    <figure data-zrzut="kj-alerty"><figcaption>Alert z potwierdzeniami</figcaption></figure>
+  </section>
 
-  <h2>Moje wyniki</h2>
-  <p>Więcej → <b>Moje wyniki</b>: Twoja terminowość, ile zadań zrobionych z przydzielonych, ile średnio dziennie i ile w tym miesiącu, ile zadań bez przypisania wziętych na siebie i ile zwróconych przez kierownika do poprawy. Wybierz dzień, tydzień, miesiąc albo własny zakres; „i” przy kafelku mówi, jak liczymy. Zadanie rozdzielone na części liczy się temu, kto je rozdzielił, nie wykonawcom części.</p>
+  <section class="gki-sekcja" id="reklamacje">
+    <h2><span data-ikona="reklamacje"></span>Reklamacje</h2>
+    <p><b>Nowa</b>: kod wyrobu, linia, opis wady od klienta i zdjęcia → <b>Zarejestruj</b>. Reklamacja idzie do liderów tej linii.</p>
+    <p>Na liście widać, czy lider ją odczytał. Zamykasz ją w szczegółach: <b>Zamknij reklamację</b> i rozstrzygnięcie.</p>
+  </section>
 
-  <h2>Ustawienia i wygląd</h2>
-  <p>U góry <b>Powiadomienia</b> (dzwonek): lista ostatnich i ustawienia. <b>Więcej → Ustawienia</b>: <b>Moje konto</b> — <b>Wygląd</b> (tryb jasny, ciemny albo wysoki kontrast i wielkość tekstu — zapisane na Twoim koncie, to samo na każdym urządzeniu), zmiana hasła i wyloguj, a Kierownik Kontroli Jakości także <b>Urlopy zespołu</b> i <b>Katalog, wyroby, plan</b>. Kody QR aplikacji, instrukcja i wersja — na dole <b>Więcej</b>. Hasło wpisujesz raz na 16 godzin na urządzeniu.</p>
+  <section class="gki-sekcja" id="pareto">
+    <h2><span data-ikona="kpi"></span>Najczęstsze wady</h2>
+    <p><b>Więcej → Najczęstsze wady</b>: które wady dają najwięcej braków w wybranym okresie, z prób KJ, prób liderów albo obu. Zacznij od wad przed przerywaną kreską — razem to 80 % braków.</p>
+  </section>
 
-  <h2>Bez internetu</h2>
-  <p>Zapisy czekają na tym urządzeniu i wyślą się, gdy wróci połączenie. Pasek na dole pokazuje, ile czeka.</p>
-  <p>Gdy serwer nie przyjmie Twojego zapisu, raz pojawi się komunikat „Ten zapis nie wszedł — zrób go jeszcze raz” — zrób ten zapis ponownie. Nie ma listy ani licznika takich zapisów.</p>
-  <h2>Zdjęcia</h2>
-  <p>Dotknij miniatury — zdjęcie powiększy się nad oknem. Strzałki (albo przesunięcie palcem) pokazują następne zdjęcia, licznik mówi „2 z 5”. <b>Zamknij</b> albo <b>Esc</b> zamyka tylko zdjęcie — okno pod spodem zostaje.</p>
+  <section class="gki-sekcja" id="zadania">
+    <h2><span data-ikona="zlecenia"></span>Zadania</h2>
+    <p>Zadania od kierownika: <b>Przyjmuję</b> → <b>Zrobione</b> (albo <b>Nie mogę</b>). Zadanie z próbą zalicza się samo po zapisaniu próby. Pomyłka? Przez kilka sekund świeci pasek „Zrobione. Cofnij”.</p>
+    <p>Przy zadaniu z „Codzienną notatką z postępu” na karcie jest <b>Dodaj postęp</b> — wpisz krótko, co dziś zrobione.</p>
+  </section>
+
+  <section class="gki-sekcja" id="katalog" data-dla="kierownik_kj admin">
+    <h2><span data-ikona="dane"></span>Katalog, wyroby, plan</h2>
+    <p><b>Więcej → Ustawienia → Katalog, wyroby, plan</b>: lista wad, wyroby linii i plan prób na zmianę. Pozostali mogą katalog wad tylko oglądać.</p>
+  </section>
+
+  <section class="gki-sekcja" id="katalog-wad" data-dla="kontroler kierownik">
+    <h2><span data-ikona="dane"></span>Katalog wad</h2>
+    <p><b>Więcej → Katalog wad</b>: lista wad do podglądu. Zmienia ją Kierownik Kontroli Jakości.</p>
+  </section>
+
+  <section class="gki-sekcja" id="skanuj">
+    <h2><span data-ikona="skan"></span>Skanuj QR</h2>
+    <p>Pasek nad dolnym menu: kod QR maszyny → zadanie, awaria albo nieprawidłowość. Naklejka nieczytelna? Wpisz w oknie skanera sam kod maszyny (np. WT-01).</p>
+  </section>
+
+  <section class="gki-sekcja" id="wyniki">
+    <h2><span data-ikona="trend"></span>Moje wyniki i zgłoszenia</h2>
+    <p><b>Więcej → Moje wyniki</b>: Twoja terminowość, zrobione zadania, średnio dziennie, wzięte bez przypisania i zwrócone do poprawy. <b>Moje zgłoszenia</b>: Twoje awarie i nieprawidłowości ze statusem.</p>
+  </section>
+
+  <section class="gki-sekcja" id="ustawienia">
+    <h2><span data-ikona="ustawienia"></span>Ustawienia i konto</h2>
+    <p><b>Więcej → Ustawienia → Moje konto</b>: <b>Wygląd</b> (jasny, ciemny albo wysoki kontrast, wielkość tekstu), zmiana hasła i wyloguj. Hasło wpisujesz raz na 16 godzin na urządzeniu. Dzwonek u góry: powiadomienia i dźwięk.</p>
+    <p data-dla="kierownik_kj kierownik admin">Ustawienia → <b>Urlopy zespołu</b>: urlopy ludzi Kontroli Jakości — ten sam ekran co w Panelu.</p>
+    <p data-dla="admin">Ustawienia → Zakład → <b>Ustawienia w Panelu Zarządczym GK</b> otwiera Ustawienia Panelu.</p>
+  </section>
+
+  <section class="gki-sekcja" id="bez-internetu">
+    <h2>Bez internetu</h2>
+    <p>Zapisy czekają na tym urządzeniu i wyślą się same, gdy wróci połączenie. Gdy serwer nie przyjmie zapisu, raz zobaczysz „Ten zapis nie wszedł — zrób go jeszcze raz”.</p>
+    <p class="gki-opis">Dotknij miniatury zdjęcia, żeby je powiększyć; strzałki pokazują następne.</p>
+  </section>
+
+  <section class="gki-sekcja" id="co-nowego">
+    <h2>Co nowego</h2>
+    <div data-co-nowego="co-nowego.json"></div>
+  </section>
 </main>
+<script src="../wspolne/gk-ikony.js"></script>
+<script src="../wspolne/gk-instrukcja.js"></script>
 </body>
 </html>

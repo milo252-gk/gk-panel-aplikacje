@@ -66,12 +66,12 @@
           <div class="slaby">${esc(s.harmonogram)}</div>
           ${/* K-P9: „Zmień” jest teraz pod „Więcej” (gdy na wierzchu stoi „Zleć teraz”) — podpowiedź prowadzi tam, gdzie przycisk naprawdę jest. */
             s.nieZleca ? `<div class="ostrzezenie-stalego">${esc(W.opisNieZleca(s.nieZleca, zlecaj ? '„Więcej” → „Zmień”' : '„Zmień”'))}</div>` : ''}
-          ${s.nieAutomat ? `<div class="ostrzezenie-stalego">${P.ik('ostrzezenie', 16)}Nie zleca się samo — zlecasz je przyciskiem „Zleć teraz”.${pisze ? ' <button type="button" class="maly glowny" data-akcja="automat">Włącz automat</button>' : ''}</div>` : ''}
+          ${s.nieAutomat ? `<div class="ostrzezenie-stalego">${P.ik('ostrzezenie', 16)}Nie zleca się samo — zlecasz je przyciskiem „Zleć teraz”.${pisze ? ' <button type="button" class="maly odbierz" data-akcja="automat">Włącz automat</button>' : ''}</div>` : ''}
           ${/* P07: „Następne” obiecywało zlecenie, które nie wyjdzie — bez niego, dopóki nie zleca. */ s.aktywny && !s.reczny && !s.nieZleca ? `<div class="nastepne">${s.nastepne ? `Następne: ${esc(s.nastepne)}` : 'Brak wystąpień w najbliższych dwóch miesiącach'}</div>` : ''}
         </div>
         <div class="akcje">${akcjeStalego(s, { zlecaj, pisze, qr: punkty.get(s.kod), pomin: pisze ? W.pominDzisiajAkcja(((d.slowniki || {}).zlecenia_stale || {})[s.kod], dzis()) : null })}</div>
       </article>`).join('') || (wszystkie.length ? '<p class="pusto">Żadne zapisane zadanie nie pasuje do filtrów.</p>'
-        : `<p class="pusto">Nie ma jeszcze zapisanych zadań.${pisze ? ' Dodaj pierwsze: „+ Nowe” albo „Do zapisanych” przy zadaniu.' : ''}</p>`);
+        : `<div class="pusto"><p>Nie ma jeszcze zapisanych zadań.</p>${pisze ? '<button type="button" class="odbierz pusto-nowe" data-klik="#nowe-stale">+ Nowe zapisane</button>' : ''}</div>`);   // §1d pkt 8
     const brak = pisze ? W.brakujaceZestawu(d.slowniki, hala.pracownik.id) : [];
     $('zestaw-stalych').hidden = !brak.length;
     $('zestaw-stalych').textContent = `+ Zadania mistrza i lidera (${brak.length})`;

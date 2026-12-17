@@ -19,7 +19,7 @@
       el.innerHTML = `
         <a class="wstecz z-wiecej" href="#wiecej">${KJ.ik('szewron-lewo', 18)}Więcej</a><div class="tytul-ekranu"><h1>Reklamacje</h1>
           ${KJ.mozna('reklamacja.zarejestrowana') ? '<a class="przycisk glowny" href="#reklamacja-nowa">+ Nowa reklamacja</a>' : ''}</div>
-        <div class="lista">${otwarte.map(karta).join('') || `<p class="pusto">Brak otwartych reklamacji.${KJ.mozna('reklamacja.zarejestrowana') ? ' Zarejestruj nową przyciskiem „+ Nowa reklamacja”.' : ''}</p>`}</div>
+        <div class="lista">${otwarte.map(karta).join('') || `<div class="pusto"><p>Brak otwartych reklamacji.</p>${KJ.mozna('reklamacja.zarejestrowana') ? '<a class="przycisk odbierz pusto-nowe" href="#reklamacja-nowa">+ Nowa reklamacja</a>' : ''}</div>`}</div>
         ${zamkniete.length ? `<details class="archiwum"><summary>Zamknięte (${zamkniete.length})</summary><div class="lista">${zamkniete.map(karta).join('')}</div></details>` : ''}`;
     },
   });

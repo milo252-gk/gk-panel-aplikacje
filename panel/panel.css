@@ -145,9 +145,11 @@ section { background: var(--karta); box-shadow: var(--obrys-gorny), var(--cien);
 section h2 { font-size: 18px; margin: 0 0 8px; display: flex; align-items: center; gap: 8px; color: var(--tekst); }
 section h2 .licznik { margin-left: auto; display: flex; gap: 4px; text-transform: none; letter-spacing: 0; }
 section h2 .licznik button { font-size: 14px; }   /* P-32: przycisk w nagłówku nie dziedziczy 19 px z h2 — ten sam rozmiar co „+ Nowe zlecenie” na Pulpicie */
-.lista { display: flex; flex-direction: column; gap: 8px; overflow: auto; min-height: 0; position: relative; }
+.lista { display: flex; flex-direction: column; gap: 12px; overflow: auto; min-height: 0; position: relative; }   /* §1d pkt 4: 12 px między kartami */
+body.tryb-ekran .lista { gap: 8px; }   /* monitor: zwarte wiersze awarii (K-P2) */
 /* „▼ jeszcze N” pod listą, która się nie mieści — monitor nie ma myszy, żeby to zauważyć przewijaniem. */
-.jeszcze { margin: 4px 0 0; text-align: center; font-size: 12px; font-weight: 700; color: var(--tekst-slaby); cursor: pointer; } @media (max-width: 820px) { .jeszcze { font-size: 14px; } }   /* klik = strona niżej */
+/* §1d pkt 10 (16.12): poziom trzeci (dopiski) = 13 px na komputerze, 14 px na telefonie — bez 12 px w wierszach list. */
+.jeszcze { margin: 4px 0 0; text-align: center; font-size: 13px; font-weight: 700; color: var(--tekst-slaby); cursor: pointer; } @media (max-width: 820px) { .jeszcze { font-size: 14px; } }   /* klik = strona niżej */
 /* Nowe zatrzymanie / nowy Quality Alert miga przez minutę (panel.js → MIGANIE_MS). */
 .nowy { animation: mignij 1s ease-in-out infinite; }
 @keyframes mignij { 50% { box-shadow: 0 0 0 4px var(--czerwony); } }
@@ -233,7 +235,7 @@ section h2 .licznik button { font-size: 14px; }   /* P-32: przycisk w nagłówku
 .rcp-siatka thead th { color: var(--tekst-slaby); font-weight: 600; }
 .rcp-siatka tbody th { text-align: left; white-space: nowrap; font-weight: 600; }
 .rcp-siatka select { min-height: 34px; max-width: 128px; }
-.wczesniej { margin: 8px 0 0; font-size: 12px; color: var(--tekst-slaby); } @media (max-width: 820px) { .wczesniej { font-size: 14px; } }
+.wczesniej { margin: 8px 0 0; font-size: 13px; color: var(--tekst-slaby); } @media (max-width: 820px) { .wczesniej { font-size: 14px; } }
 
 /* Unifikacja E2 (2026-11-23): jedno przewijanie — strona. Sekcje mają naturalną wysokość. Wyjątek: konto „ekran” (monitor
    bez myszy nie przewinie strony — całość mieści się w oknie, listy przewijają się same co 12 s). */
@@ -257,7 +259,7 @@ section h2 .licznik button { font-size: 14px; }   /* P-32: przycisk w nagłówku
   .hala-uklad > .naglowek .zmiana { white-space: nowrap; flex: 0 1 auto; }
   .naglowek .dz-napis { font-size: 12px; }
   .hala-uklad > .naglowek .zmiana .slaby { display: none; }   /* „zostało …” zostaje na komputerze; na telefonie tytuł ma się zmieścić w dwóch wierszach */
-  .na-zywo { padding: 8px; gap: 8px; }
+  .na-zywo { padding: var(--odstep-12, 12px); gap: 8px; }   /* margines treści 12 px jak w pozostałych ekranach i aplikacjach hali (właściciel 16.12: 12 px wszędzie) */
 }
 
 /* ---------------------------------------------------------------- kafelki obchodów */
@@ -282,7 +284,7 @@ section h2 .licznik button { font-size: 14px; }   /* P-32: przycisk w nagłówku
    dominowała ekran) — czerwona zostaje sama plakietka „Stoi: N”; różowe tło karty ma tylko spóźniona checklista (.kolor-czerwony). */
 .kafelek header { display: flex; align-items: center; gap: 8px; min-height: 26px; }   /* P-22: karta z plakietką („Stoi: 1”) i bez niej trzymają jedną linię treści */
 .kafelek h3 { margin: 0; font-size: 16px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } @media (max-width: 820px) { .kafelek h3 { font-size: 18px; } }
-.kafelek .stan-zmiany { font-size: 12px; color: var(--tekst-slaby); margin: 2px 0 4px; } @media (max-width: 820px) { .kafelek .stan-zmiany { font-size: 14px; } }
+.kafelek .stan-zmiany { font-size: 13px; color: var(--tekst-slaby); margin: 2px 0 4px; } @media (max-width: 820px) { .kafelek .stan-zmiany { font-size: 14px; } }
 .kafelek .stan-zmiany.nieotwarta { color: var(--czerwony); font-weight: 600; }
 .postep { height: 10px; border-radius: 6px; background: var(--ramka); overflow: hidden; }
 .postep span { display: block; height: 100%; background: var(--kolor); transition: width .4s; }
@@ -301,7 +303,7 @@ section h2 .licznik button { font-size: 14px; }   /* P-32: przycisk w nagłówku
 .kafelek.ma-podglad .karta-pozycje, .kafelek.ma-podglad .kafelek-odbior { cursor: auto; }
 .karta-pozycje-przycisk { margin-top: 8px; }
 /* Podpis działu pod nazwą checklisty na karcie obchodu: „Mistrz”, „Lider · Linia 1”, „UR”… */
-.podpis-karty { margin: -2px 0 4px; font-size: 12px; } @media (max-width: 820px) { .podpis-karty { font-size: 14px; } }
+.podpis-karty { margin: -2px 0 4px; font-size: 13px; } @media (max-width: 820px) { .podpis-karty { font-size: 14px; } }
 .odrzucenia { margin-top: 4px; }
 .odrzucenia > summary { cursor: pointer; color: var(--czerwony); font-weight: 600; min-height: var(--dotyk); line-height: var(--dotyk); }   /* P-16: pole kliknięcia jak przycisk (było 23 px); znacznik rozwijania zostaje */
 .odrzucenia ul { margin: 4px 0 0; padding-left: 16px; }
@@ -320,7 +322,7 @@ section h2 .licznik button { font-size: 14px; }   /* P-32: przycisk w nagłówku
 .kafelek-odbior > summary { cursor: pointer; font-weight: 700; min-height: 44px; display: flex; align-items: center; gap: 8px; }
 .kafelek-odbior > .lista { margin-top: 4px; overflow: visible; }
 @media (min-width: 1100px) and (min-height: 600px) { body.tryb-ekran .obchody #kafelki { max-height: 55vh; overflow: auto; } }
-.opoznione { margin: 4px 0 0; padding: 0; list-style: none; font-size: 12px; color: var(--czerwony); font-weight: 600; } @media (max-width: 820px) { .opoznione { font-size: 14px; } }
+.opoznione { margin: 4px 0 0; padding: 0; list-style: none; font-size: 13px; color: var(--czerwony); font-weight: 600; } @media (max-width: 820px) { .opoznione { font-size: 14px; } }
 
 /* ---------------------------------------------------------------- awarie */
 
@@ -328,7 +330,7 @@ section h2 .licznik button { font-size: 14px; }   /* P-32: przycisk w nagłówku
    własnych em — wiersze awarii trzymają kolumnę licznika równo, także w większych literach konta ekranu. */
 .awaria {
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center;
-  border: 1px solid var(--ramka); border-left: 8px solid var(--zolty); border-radius: var(--promien); padding: 8px 12px;
+  border: 1px solid var(--ramka); border-left: 8px solid var(--zolty-znak); border-radius: var(--promien); padding: 8px 12px;
   background: var(--karta);
 }
 .awaria.zatrzymanie { border-left-color: var(--czerwony); }
@@ -337,9 +339,9 @@ section h2 .licznik button { font-size: 14px; }   /* P-32: przycisk w nagłówku
 .awaria.zatrzymanie .licznik-przestoju { color: var(--czerwony); }
 .awaria .maszyna { font-size: 14px; } @media (max-width: 820px) { .awaria .maszyna { font-size: 16px; } }
 .awaria .szczegoly { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; margin-top: 4px; font-size: 13px; } @media (max-width: 820px) { .awaria .szczegoly { font-size: 14px; } }
-.awaria .numer { text-align: right; font-size: 12px; } @media (max-width: 820px) { .awaria .numer { font-size: 13px; } }
+.awaria .numer { text-align: right; font-size: 13px; } @media (max-width: 820px) { .awaria .numer { font-size: 14px; } }   /* §1d pkt 10: trzy poziomy tekstu */
 .awaria .akcje-awarii { margin-top: 8px; }
-.tekst-opisu { font-size: 12px; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } @media (max-width: 820px) { .tekst-opisu { font-size: 14px; } }
+.tekst-opisu { font-size: 13px; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } @media (max-width: 820px) { .tekst-opisu { font-size: 14px; } }
 .awaria.alarm-potwierdzenia { outline: 3px solid var(--czerwony); outline-offset: -3px; animation: pulsuj 2s ease-in-out infinite; }
 @keyframes pulsuj { 50% { outline-color: transparent; } }
 @media (prefers-reduced-motion: reduce) { .awaria.alarm-potwierdzenia { animation: none; } }
@@ -354,7 +356,7 @@ section h2 .licznik button { font-size: 14px; }   /* P-32: przycisk w nagłówku
 
 /* ---------------------------------------------------------------- jakość */
 
-.incydent { border: 1px solid var(--ramka); border-left: 8px solid var(--zolty); border-radius: var(--promien); padding: 8px 12px; }
+.incydent { border: 1px solid var(--ramka); border-left: 8px solid var(--zolty-znak); border-radius: var(--promien); padding: 8px 12px; }
 .incydent.alert { border-left-color: var(--czerwony); }
 /* D60: rodzaj zadania na jednej liście Zleceń — obrys zamiast wypełnienia, żeby nie mylił się ze stanem (kolorowe). */
 .znacznik.rodzaj-zadania { background: transparent; color: var(--tekst); border: 1px solid var(--ramka-mocna); font-weight: 600; }
@@ -393,13 +395,16 @@ section h2 .licznik button { font-size: 14px; }   /* P-32: przycisk w nagłówku
   border: 1px solid var(--ramka); border-left: 6px solid var(--niebieski); border-radius: var(--promien); padding: 8px 12px;
 }
 .zlecenie.pilne { border-left-color: var(--czerwony); }
+/* Przegląd 17.12: karta „Pilne” ma tło --czerwony-tlo, to samo co plakietka „Pilne” — plakietki stały się samym czerwonym tekstem.
+   Na takiej karcie plakietki dostają tło karty i cienki obrys w kolorze swojego tekstu, więc dalej są pigułkami. */
+.zlecenie.pilne .szczegoly .znacznik { background: var(--karta); box-shadow: inset 0 0 0 1px currentColor; }
 .zlecenie.po-terminie { background: var(--czerwony-tlo); }
 /* P-10 (2026-12-06): szary --tekst-slaby na różowym tle wiersza po terminie miał 4,43:1 (numer, kroki, data, „Więcej”). Tu słabszy napis
    to kolor tekstu przygaszony do 80% — na tym tle ok. 6,5:1 w jasnym motywie i więcej w ciemnym; plakietki z własnym tłem bez zmian. */
 .zlecenie.po-terminie :is(.slaby, .hala-kroki li:not(.teraz)) { color: var(--tekst); opacity: .8; }
 .zlecenie .szczegoly { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; margin-top: 4px; font-size: 13px; } @media (max-width: 820px) { .zlecenie .szczegoly { font-size: 14px; } }
 .zlecenie .odpowiedz { margin-top: 4px; font-size: 13px; font-weight: 600; } @media (max-width: 820px) { .zlecenie .odpowiedz { font-size: 14px; } }
-.zlecenie .numer { text-align: right; font-size: 12px; } @media (max-width: 820px) { .zlecenie .numer { font-size: 13px; } }
+.zlecenie .numer { text-align: right; font-size: 13px; } @media (max-width: 820px) { .zlecenie .numer { font-size: 14px; } }   /* §1d pkt 10 */
 .zlecenie .akcje { display: flex; flex-direction: column; gap: 4px; }
 /* P-34: kolumna przycisków ma w każdym wierszu tę samą szerokość (było 85–123 px), więc data i termin obok trzymają jedną linię. */
 @media (min-width: 601px) { .zlecenie > .akcje { width: 128px; box-sizing: border-box; } }
@@ -422,6 +427,7 @@ button.maly { min-height: max(36px, var(--dotyk-maly)); padding: 0 12px; }   /* 
   .zlecenie { grid-template-columns: minmax(0, 1fr); }
   .zlecenie .numer { text-align: left; }
   .zlecenie .akcje { flex-direction: row; flex-wrap: wrap; }
+  .zlecenie .akcje > :is(button, a.przycisk) { flex: 1 1 120px; }   /* §1d pkt 3: przyciski w rzędzie równej szerokości (jeden — cała szerokość) */
   /* H-06 (2026-12-12): odbiór na telefonie — dwie równe kolumny, „Zwróć” w lewej, „Odbierz” w prawej (także gdy w karencji D88
      „Zwróć” nie ma: „Odbierz” zostaje po prawej). „Więcej” i to, co rozwija, schodzi pod spód. */
   /* 12.12: „Więcej” w tym samym rzędzie (trzy równe pola: Więcej | Zwróć | Odbierz) — osobny rząd na jedno „Więcej” wydłużał każdą kartę
@@ -480,6 +486,7 @@ dialog.okno label.zaznacz { display: flex; align-items: center; gap: 8px; font-s
 dialog.okno label.zaznacz input { width: 24px; min-height: 24px; }
 dialog.okno .dwie { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 dialog.okno .przyciski { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+@media (max-width: 600px) { dialog.okno .przyciski { flex-wrap: wrap; } dialog.okno .przyciski > :is(button, a.przycisk) { flex: 1 1 100px; } }   /* §1d pkt 3 */
 /* Przyciski okna zostają na dole widoku, gdy okno się przewija (Nowe zlecenie z „Więcej opcji”, osoba, zapisane): na laptopie 768 px
    i na telefonie „Zleć” / „Zapisz” były kilkaset pikseli niżej, poza ekranem. Ujemne marginesy równają się paddingowi formularza. */
 dialog.okno form > .przyciski { position: sticky; bottom: 0; z-index: 2; margin: 0 -16px -16px; padding: 12px 16px 16px;
@@ -662,7 +669,7 @@ body.tryb-ekran .zakladki button { min-height: 44px; }
 #admin-dzialy { margin: 0 0 8px; }
 .wstega-alarm, .wstega-uwaga { display: block; margin: 0; padding: 8px 12px; border-radius: var(--promien); font-weight: 600; font-size: 14px; color: var(--tekst); }
 .wstega-alarm { background: var(--czerwony-tlo); border-left: 6px solid var(--czerwony); }
-.wstega-uwaga { background: var(--zolty-tlo); border-left: 6px solid var(--zolty); }
+.wstega-uwaga { background: var(--zolty-tlo); border-left: 6px solid var(--zolty-znak); }
 .dla-serwisu > .admin-ustawienia { margin-top: 8px; }
 .admin-ustawienia label { display: grid; gap: 4px; font-weight: 700; font-size: 14px; }
 .admin-ustawienia label input { font-weight: 400; }
@@ -683,7 +690,7 @@ dialog.okno .zaznaczenia .zaznacz { font-size: 14px; color: var(--tekst); }
 .szablon { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center;
            border: 1px solid var(--ramka); border-radius: var(--promien); padding: 8px 12px; }
 .szablon .akcje { display: flex; gap: 4px; flex-wrap: wrap; }
-dialog.okno.okno-szerokie { width: min(860px, calc(100vw - 24px)); }
+dialog.okno.okno-szerokie { width: min(880px, calc(100vw - 24px)); }
 
 /* Telefon: wiersze z przyciskami (szablon, osoba) w jednej kolumnie — przyciski pod opisem, a nie obok
    (inaczej opis dostawał kilka liter szerokości). */
@@ -785,7 +792,7 @@ button.odsylacz { background: none; border: 0; padding: 0 2px; min-height: var(-
    ma już CSS druku (właściciel 2026-10-20: jeden sposób druku kodów QR wszędzie). */
 
 /* Okno „🖨 Kody QR” (Administracja → Kody QR): kategorie zwijane, w nagłówku liczba i „Drukuj wszystkie”, w środku 🖨 przy każdym kodzie. */
-dialog.okno.okno-kodow { width: min(680px, calc(100vw - 24px)); }
+dialog.okno.okno-kodow { width: min(880px, calc(100vw - 24px)); }
 .kody-kategoria { border: 1px solid var(--ramka); border-radius: var(--promien); margin: 0 0 8px; background: var(--karta); }
 .kody-kategoria > summary { display: flex; align-items: center; gap: 8px; padding: 8px 12px; cursor: pointer; font-weight: 700;
                             min-height: var(--dotyk); list-style: none; }
@@ -811,7 +818,7 @@ fieldset { border: 1px solid var(--ramka); border-radius: 8px; padding: 8px 12px
 legend { font-size: 13px; font-weight: 700; color: var(--tekst-slaby); padding: 0 4px; }
 
 .zlecenie .zdjecia, .awaria .zdjecia { display: flex; gap: 4px; margin-top: 4px; align-items: center; flex-wrap: wrap; }
-.zlecenie .zdjecia > .slaby { font-size: 12px; } @media (max-width: 820px) { .zlecenie .zdjecia > .slaby { font-size: 14px; } }
+.zlecenie .zdjecia > .slaby { font-size: 13px; } @media (max-width: 820px) { .zlecenie .zdjecia > .slaby { font-size: 14px; } }
 /* ZAWSZE zwarte miniatury (właściciel 2026-11-18, zrzut z produkcji: zdjęcie dowodu w karcie obchodu na Pulpicie miało pełny rozmiar,
    ~600 px wysokości). Reguły wyżej obejmują tylko .zlecenie/.awaria — dowody pozycji w karcie obchodu (.karta-pozycje), w „Do odbioru” na
    Pulpicie i każde inne miejsce z .zdjecia dostają tu ogólny wzór: kafelek 96 px (80 na telefonie), object-fit: cover; pełny rozmiar
@@ -857,8 +864,16 @@ legend { font-size: 13px; font-weight: 700; color: var(--tekst-slaby); padding: 
 @media (max-width: 600px) {
   .staly { grid-template-columns: minmax(0, 1fr); }
   .staly .akcje { flex-direction: row; flex-wrap: wrap; }
+  /* Audyt wyglądu 13.12 (właściciel 16.12: „Popraw wg STYL-GK”): zadanie cykliczne / zapisane na telefonie — „Zleć teraz” i „Więcej”
+     w dwóch równych kolumnach na całą szerokość karty, jak przyciski wiersza w Zadaniach (było: dwa wąskie przyciski przy lewej krawędzi);
+     „Więcej” po lewej, czynność wiersza po prawej — to samo miejsce co „Odbierz” w Zadaniach (H-06) i „Zleć teraz” na komputerze.
+     To, co „Więcej” rozwija, schodzi pod spód po dwa w rzędzie; samotny ostatni zajmuje cały rząd. */
+  .staly > .akcje { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--odstep-8, 8px); }
+  .staly > .akcje > button { padding-inline: var(--odstep-4, 4px); }
+  .staly > .akcje > .wiecej { order: -1; }
+  .staly > .akcje > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
-dialog.okno.okno-zdjecia { width: min(1000px, calc(100vw - 24px)); }
+dialog.okno.okno-zdjecia { width: min(880px, calc(100vw - 24px)); }
 dialog.okno.okno-zdjecia img { display: block; width: 100%; max-height: calc(100vh - 160px); object-fit: contain; background: var(--tlo); border-radius: 8px; }
 dialog.okno.okno-zdjecia .przyciski { align-items: center; }
 dialog.okno.okno-zdjecia .przyciski .slaby { margin-right: auto; }
@@ -914,7 +929,7 @@ dialog.okno { max-height: calc(100vh - 24px); overflow: auto; }
 .wskazniki-dwa h3 { margin: 0 0 8px; font-size: inherit; }
 .pasek-wsk { display: grid; grid-template-columns: minmax(90px, 1.2fr) minmax(60px, 2fr) auto; gap: 4px 8px; align-items: center; padding: 8px 0;
              border-top: 1px solid var(--ramka); }
-.pasek-wsk .slaby { grid-column: 1 / -1; font-size: 12px; } @media (max-width: 820px) { .pasek-wsk .slaby { font-size: 14px; } }
+.pasek-wsk .slaby { grid-column: 1 / -1; font-size: 13px; } @media (max-width: 820px) { .pasek-wsk .slaby { font-size: 14px; } }
 .pasek-wsk .liczba { font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
 .pasek-wsk .slupek { height: 12px; border-radius: 6px; background: var(--ramka); overflow: hidden; }
 .pasek-wsk .slupek i { display: block; height: 100%; background: var(--czerwony); }
@@ -1069,7 +1084,7 @@ button.tytul-historii:focus-visible { outline: 2px solid var(--akcent); outline-
 .pozycje-zlecenia .pozycja-otworz { display: flex; align-items: center; gap: 4px; width: 100%; min-height: 44px; padding: 4px 8px; margin: 0;
   background: none; border: 1px solid transparent; border-radius: 8px; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .pozycje-zlecenia .pozycja-otworz:hover { background: var(--tlo-neutralne); border-color: var(--ramka); }
-.pozycja-otworz .pozycja-znacznik { display: inline-flex; align-items: center; gap: 2px; color: var(--tekst-slaby); font-size: 12px; }
+.pozycja-otworz .pozycja-znacznik { display: inline-flex; align-items: center; gap: 2px; color: var(--tekst-slaby); font-size: 13px; }
 .pozycja-otworz .pozycja-strzalka { margin-left: auto; font-size: 18px; color: var(--tekst-slaby); }
 /* D87: pozycja do odbioru — nazwa (otwiera okno szczegółów) i obok niej Odbierz / Zwróć; pod spodem dowody od działu. */
 .poz-wiersz { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
@@ -1116,7 +1131,8 @@ button.tytul-historii:focus-visible { outline: 2px solid var(--akcent); outline-
 .kal-nawigacja h3, .kal-nawigacja b { margin: 0; min-width: 11em; text-align: center; font-size: 16px; }   /* 12.12: h3 w Panelu = 16 px na każdym ekranie (było 14 na komputerze) */
 .kal-nawigacja h3::first-letter, .kal-nawigacja b::first-letter { text-transform: uppercase; }
 .kal-siatka { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
-.kal-naglowek { text-align: center; font-size: 12px; font-weight: 700; color: var(--tekst-slaby); text-transform: uppercase; padding: 2px 0; }
+.kal-naglowek::first-letter, .kal-dzis::first-letter, .kal-kolumna-dzis::first-letter { text-transform: uppercase; }   /* §1d: bez wersalików, wielka litera na początku („Pn”, „Dziś”) */
+.kal-naglowek { text-align: center; font-size: 12px; font-weight: 700; color: var(--tekst-slaby); text-transform: none; padding: 2px 0; }
 .kal-komorka { display: flex; flex-direction: column; align-items: stretch; gap: 4px; min-height: 80px; padding: 8px; text-align: left;
   border: 1px solid var(--ramka); border-radius: 8px; background: var(--karta); color: var(--tekst); font: inherit; cursor: pointer; overflow: hidden; }
 .kal-komorka.weekend { background: var(--tlo-neutralne); }
@@ -1133,7 +1149,7 @@ button.tytul-historii:focus-visible { outline: 2px solid var(--akcent); outline-
 /* Dziś: data w pomarańczowym kółku + napis „dziś” — widać zawsze, także gdy dzień jest wybrany (grafitowa ramka). */
 .kal-komorka.dzis .kal-nr-liczba, .kal-wzor-dzis { background: var(--pomarancz); color: var(--na-pomarancz); }
 .kal-komorka.dzis.swieto .kal-nr-liczba { color: var(--na-pomarancz); }
-.kal-dzis { font-size: 12px; font-weight: 700; color: var(--tekst); text-transform: uppercase; letter-spacing: .3px; }   /* P-12: napis kolorem tekstu (pomarańcz miał 2,92:1); dzień i tak znaczy pomarańczowe kółko */
+.kal-dzis { font-size: 12px; font-weight: 700; color: var(--tekst); text-transform: none; }   /* P-12: napis kolorem tekstu (pomarańcz miał 2,92:1); dzień i tak znaczy pomarańczowe kółko */
 .kal-licznik { align-self: flex-start; min-width: 22px; padding: 1px 8px; border-radius: 999px; background: var(--granat); color: var(--na-marce);
   font-size: 13px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* Czytelność 2 — zlecenie/kalendarz (właściciel 2026-12-09, pkt 16): w miesiącu zamiast uciętych tytułów znaki wyjątków na dole
@@ -1284,9 +1300,9 @@ dialog.okno .mies-tryb label.zaznacz input[type="radio"] { flex: 0 0 auto; }
 .kal-kolumna-miesiac { font-size: 13px; font-weight: 600; }
 .kal-kolumna.dzis .kal-nr-liczba { background: var(--pomarancz); color: var(--na-pomarancz); }
 .kal-kolumna.swieto:not(.dzis) .kal-nr-liczba, .kal-kolumna-swieto { color: var(--czerwony); }
-.kal-kolumna-dzis { font-size: 12px; font-weight: 700; color: var(--tekst); text-transform: uppercase; letter-spacing: .3px; }   /* P-12: jak .kal-dzis */
+.kal-kolumna-dzis { font-size: 12px; font-weight: 700; color: var(--tekst); text-transform: none; }   /* P-12: jak .kal-dzis */
 .kal-kolumna-swieto { font-size: 12px; font-weight: 600; line-height: 1.25; }
-.kal-kolumna-licznik { font-size: 12px; color: var(--tekst-slaby); }
+.kal-kolumna-licznik { font-size: 13px; color: var(--tekst-slaby); }
 .kal-kolumna-wpisy { display: grid; gap: 4px; }
 .kal-blok { display: grid; gap: 2px; width: 100%; min-height: 0; padding: 8px 8px; text-align: left; font: inherit; font-size: 13px; line-height: 1.3;
   color: var(--tekst); background: var(--karta); border: 1px solid var(--ramka); border-left: 4px solid var(--akcent); border-radius: 8px; cursor: pointer;
@@ -1296,7 +1312,7 @@ dialog.okno .mies-tryb label.zaznacz input[type="radio"] { flex: 0 0 auto; }
 .kal-blok.nie-zleca .kal-blok-tytul { text-decoration: line-through; color: var(--tekst-slaby); }
 .kal-blok-godz { font-weight: 700; font-variant-numeric: tabular-nums; }
 .kal-blok-tytul { font-weight: 600; }
-.kal-blok-dla { font-size: 12px; color: var(--tekst-slaby); }
+.kal-blok-dla { font-size: 13px; color: var(--tekst-slaby); }
 .kal-blok .znacznik { justify-self: start; }
 .kal-kolumna.przeszly .kal-blok { color: var(--tekst-slaby); }
 .kal-dodaj { width: 100%; justify-content: center; }
@@ -1571,7 +1587,7 @@ dialog.okno .sobota-lista { grid-template-columns: 1fr; }
 .kreator [data-krok]:not(.krok-aktywny) { display: none; }
 .kreator .stale-suma { display: none; }
 @media (max-width: 600px) { .stale-wiersz-dnia { grid-template-columns: 1fr; } .stale-suma { flex-basis: 100%; } }
-.rcp-brak { border-left: 4px solid var(--zolty); padding: 8px 12px; margin: 0 0 12px; background: var(--zolty-tlo); }
+.rcp-brak { border-left: 4px solid var(--zolty-znak); padding: 8px 12px; margin: 0 0 12px; background: var(--zolty-tlo); }
 .rcp-brak p { margin: 4px 0 0; }
 .rcp-pula-formularz .akcje { display: flex; gap: 8px; align-items: flex-end; }
 .rcp-pula-formularz input[name=dni] { width: 5em; }
@@ -1609,7 +1625,8 @@ dialog.okno .sobota-lista { grid-template-columns: 1fr; }
 /* „Pilne od zespołu” (2026-11-25): blok nad kartami obchodów; ramka w kolorze ostrzeżenia, wpis = tytuł pozycji, kto i kiedy, notatka, miniatury. */
 /* :not(:where(.gk-kafelek)) — kafelek liczb z klasą stanu .pilne to sama czerwona liczba (właściciel 2026-12-07), ta ramka go nie dotyczy.
    :where zeruje wagę wykluczenia: reguła ma dalej wagę samego .pilne, więc wcześniejsze .zlecenie.pilne (czerwona lewa krawędź zgłoszenia „Pilne”) wygrywa. */
-.pilne:not(:where(.gk-kafelek)) { border: 1px solid var(--zolty); border-left: 8px solid var(--zolty); border-radius: var(--promien); background: var(--zolty-tlo); padding: 8px 12px; margin-bottom: 12px; }
+/* Słownik kolorów GK (właściciel 16.12): „Pilne od zespołu” = pilne → CZERWONY (blade tło + czerwona kreska), nie żółty. */
+.pilne:not(:where(.gk-kafelek)) { border: 1px solid var(--czerwony); border-left: 8px solid var(--czerwony); border-radius: var(--promien); background: var(--czerwony-tlo); padding: 8px 12px; margin-bottom: 12px; }
 .pilne h3 { font-size: 16px; margin: 0 0 8px; display: flex; align-items: center; gap: 8px; }
 /* P-27d (2026-12-06): reguła bloku „Pilne od zespołu” łapie też wiersz zlecenia z klasą .pilne — bez podwójnego odstępu pod nim.
    K-P1 (2026-12-07, zastąpione tego samego dnia): kremowej ramki alarmu na kafelkach liczb już nie ma — alarm to sama czerwona liczba (blok GK-KAFELKI). */
@@ -1627,7 +1644,7 @@ dialog.okno .sobota-lista { grid-template-columns: 1fr; }
 .zlecenia-zmiany { margin-top: 12px; }
 .zlecenia-zmiany h3 { font-size: 16px; margin: 0 0 8px; display: flex; align-items: center; gap: 8px; }
 .zlecenia-zmiany h3 .licznik { margin-left: auto; }
-.lista-zmiany { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.lista-zmiany { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .zlecenia-zakonczone > summary { cursor: pointer; font-weight: 600; margin: 4px 0 8px; min-height: var(--dotyk); line-height: var(--dotyk); }   /* P-16 */
 
 /* ================================================================ Przegląd graficzny 2026-12-06 */
@@ -1728,7 +1745,7 @@ body.tryb-ekran :is(.awaria.zwarta .licznik-przestoju) { font-size: 22px; }
 }
 /* Grafik RCP: nazwisko zostaje na ekranie przy przewijaniu dni w bok (telefon widzi 2–3 dni). */
 .rcp-siatka thead th:first-child, .rcp-siatka tbody th { position: sticky; left: 0; z-index: 1; background: var(--karta); box-shadow: 1px 0 0 var(--ramka); }
-.zlecenie .wymagania-zlecenia .wym-napis { font-size: 12px; color: var(--tekst-slaby); margin-left: 2px; }
+.zlecenie .wymagania-zlecenia .wym-napis { font-size: 13px; color: var(--tekst-slaby); margin-left: 2px; } @media (max-width: 820px) { .zlecenie .wymagania-zlecenia .wym-napis { font-size: 14px; } }
 /* czytelność 2 — RCP (właściciel 2026-12-09, pkt 2): Grafik na telefonie (≤ 820 px) jako „jeden dzień” — rcp.js grafikJednegoDnia:
    nagłówek dnia ze strzałkami, osoba w wierszu, zmiana jako przyciski-segmenty „— I II III” (cel dotyku ≥ 44 px). Komputer — siatka. */
 .rcp-dzien-widok { display: none; }
@@ -1851,3 +1868,6 @@ h3.eksport-dawne { margin: var(--odstep-24) 0 var(--odstep-8); font-size: var(--
   .eksport-wiersz { flex-direction: column; align-items: stretch; gap: var(--odstep-8); }
   .eksport-wiersz > button.eksport-pobierz, .eksport-wiersz > .gk-pobierz, .eksport-wiersz > .gk-pobierz > summary { width: 100%; justify-content: center; }
 }
+/* §1d pkt 9 (właściciel 16.12): jedno pogrubienie w wierszu — nazwa; licznik i dopiski pół-grube albo zwykłe, wagę niesie kolor. */
+.awaria.zwarta .licznik-przestoju { font-weight: 500; }
+.opoznione { font-weight: 400; }

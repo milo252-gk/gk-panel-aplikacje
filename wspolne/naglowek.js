@@ -209,6 +209,15 @@
     }, 150);
   }
 
+  /* §1d pkt 8 (właściciel 16.12): „+ Nowe…” w pustym stanie listy to ten sam przycisk co na górze ekranu — data-klik wskazuje go selektorem,
+     żeby nie powielać kodu otwierania okien w każdej aplikacji. */
+  if (typeof document !== 'undefined') document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-klik]');
+    if (!b) return;
+    const cel = document.querySelector(b.dataset.klik);
+    if (cel && cel !== b) { e.preventDefault(); cel.click(); }
+  });
+
   global.HalaNaglowek = { zamontuj, stalePole, filtruj, zaznacz, stanDzwonka };
   if (typeof module !== 'undefined' && module.exports) module.exports = global.HalaNaglowek;
 })(typeof window !== 'undefined' ? window : globalThis);

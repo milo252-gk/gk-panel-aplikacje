@@ -95,8 +95,8 @@
   function wiersze(lista, { dzial, linia, linie, moje, pracownicy, teraz, H, poczatekZmiany, zostaw, ja, widziWszystkie, slowniki, dzien, tylko,
                             pracownik, dzialyKontraktu, zamkniecieMin }) {
     const nazwa = id => { if (!id) return null; const p = (pracownicy || []).find(x => x.id === id); return p ? p.nazwa : id; };
-    const godz = t => { const ms = Date.parse(t); if (isNaN(ms)) return null; const l = H.lokalny(ms);
-      return `${String(l.dzien).padStart(2, '0')}.${String(l.miesiac).padStart(2, '0')} ${String(l.godz).padStart(2, '0')}:${String(l.min).padStart(2, '0')}`; };
+    // §1d (16.12): jeden zapis daty w hali — „Dziś, 14:30”, „16.12, 14:30” (Hala.dataGodzina; teraz z listy, żeby wynik nie zależał od zegara).
+    const godz = t => { const ms = Date.parse(t); if (isNaN(ms)) return null; return H.dataGodzina(ms, teraz); };
     // D76: część rozdzielonego zlecenia, którego całość jest na liście, stoi pod całością (postęp z osobami) — kierownik
     // działu nie dostaje drugi raz tych samych zadań jako osobnych kart. Własna część zawsze jest osobną kartą.
     const poId = new Map((lista || []).filter(Boolean).map(z => [z.id, z]));
@@ -397,7 +397,8 @@
       return `<li class="${i < nr ? 'zrobiony' : i === nr ? 'teraz' : ''}${odmowa || (i === 0 && status === 'przepadlo') ? ' odmowa' : ''}">${odmowa ? 'Nie mogę' : n}</li>`;
     }).join('')}</ol>`;
   }
-  const KLASA_STATUSU = { nowe: 'info', przyjete: 'uwaga', wykonane: 'ok', odrzucone: 'alarm', przepadlo: 'alarm', zamkniete: 'ok' };
+  // Słownik kolorów GK (właściciel 16.12): przyjęte = w toku (niebieski), do odbioru = czeka na decyzję (żółty), odebrane = zielony.
+  const KLASA_STATUSU = { nowe: 'info', przyjete: 'info', wykonane: 'uwaga', odrzucone: 'alarm', przepadlo: 'alarm', zamkniete: 'ok' };
 
   /* Ikona liniowa z gk-ikony.js (STYL-GK §8) zamiast emoji; bez załadowanego pliku — nic (napis obok mówi to samo). */
   const ikona = (nazwa, rozmiar, klasa) => (global.GKIkony && global.GKIkony.html(nazwa, rozmiar || 18)
@@ -605,9 +606,10 @@
     const przyc = (akcja, napis, klasa) => `<button type="button"${klasa ? ` class="${klasa}"` : ''} data-akcja="${akcja}">${napis}</button>`;
     const nowe = z.status === 'nowe' && !z.poCzasie;
     const doRozdzielenia = z.doKierownika && z.dzialania.przekaz && nowe;     // „Przekaż”/„Rozdziel” to dla niego następny krok
-    const biore = przyc('przyjmij', 'Przyjmuję', doRozdzielenia ? '' : 'glowny'), zrobione = przyc('wykonane', 'Zrobione', nowe ? '' : 'zielony');
+    // §1d (właściciel 16.12): czynność wiersza ma obrys (.odbierz), nie pomarańcz — pomarańczowy jest jeden na ekran.
+    const biore = przyc('przyjmij', 'Przyjmuję', doRozdzielenia ? '' : 'odbierz'), zrobione = przyc('wykonane', 'Zrobione', nowe ? '' : 'zielony');
     const nieMoge = przyc('nie-moge', 'Nie mogę');
-    const przekaz = z.dzialania.przekaz ? przyc('przekaz', 'Przekaż', doRozdzielenia ? 'glowny' : '') : '';
+    const przekaz = z.dzialania.przekaz ? przyc('przekaz', 'Przekaż', doRozdzielenia ? 'odbierz' : '') : '';
     const rozdziel = z.dzialania.rozdziel ? przyc('rozdziel', 'Rozdziel') : '';
     const widoczne = (doRozdzielenia ? [przekaz, rozdziel] : nowe ? [biore, zrobione, nieMoge] : [zrobione, nieMoge]).concat(przyciskPostepuDnia(z));
     const ukryte = [].concat(doRozdzielenia ? [biore, zrobione, nieMoge] : [przekaz, rozdziel],
@@ -708,8 +710,8 @@
         <div class="hala-zlecenie-kiedy slaby">${esc(z.zlecil || 'Kierownik zakładu')} · ${esc(z.kiedy || '—')}${z.termin && !z.doZrobienia ? ` · termin ${esc(z.termin)}` : ''}</div>
         ${z.doZrobienia && z.przed ? `<div class="hala-zlecenie-termin" role="status">${ikona('klepsydra', 16)}Zrobisz od ${esc(z.odGodz)}${z.termin ? ` do ${esc(z.termin)}` : ''}</div>`
         : z.doZrobienia && z.pozycje.length ? (s.formularz && s.formularz.id === z.id ? formularz(s.formularz) : `<div class="hala-zlecenie-akcje">
-          ${z.doKierownika && z.dzialania.przekaz && z.status === 'nowe' && !z.poCzasie ? '<button type="button" class="glowny" data-akcja="przyjmij">Przyjmuję</button>' : ''}
-          ${z.status === 'nowe' && !z.poCzasie && !(z.doKierownika && z.dzialania.przekaz) && opcje && opcje.przyjmijChecklisty && opcje.przyjmijChecklisty(z) ? '<button type="button" class="glowny" data-akcja="przyjmij">Przyjmuję</button>' : ''}
+          ${z.doKierownika && z.dzialania.przekaz && z.status === 'nowe' && !z.poCzasie ? '<button type="button" class="odbierz" data-akcja="przyjmij">Przyjmuję</button>' : ''}
+          ${z.status === 'nowe' && !z.poCzasie && !(z.doKierownika && z.dzialania.przekaz) && opcje && opcje.przyjmijChecklisty && opcje.przyjmijChecklisty(z) ? '<button type="button" class="odbierz" data-akcja="przyjmij">Przyjmuję</button>' : ''}
           ${z.dzialania.przekaz ? '<button type="button" data-akcja="przekaz">Przekaż</button>' : ''}
           ${z.postepPozycji && z.postepPozycji.pelne ? '<button type="button" class="zielony" data-akcja="wykonane">Zrobione</button>' : ''}
           ${z.zamkniecieZmiany ? '<button type="button" class="glowny" data-akcja="zamknij-zmiane">Zamknij z tym, co jest</button>' : ''}

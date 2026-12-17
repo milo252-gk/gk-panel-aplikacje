@@ -37,7 +37,10 @@
   /* ---- B) POWIERZCHNIE, od najniższej do najwyższej ----------------------- */
   --tlo: #f5f5f6; --karta: #ffffff; --tlo-podniesione: #ffffff;
   --marka-tlo: var(--grafit); --pole-tlo: #ffffff;
-  --tlo-neutralne: #eef1f5; --info-tlo: #e7eefb; --nasze-tlo: #FDF2E3;
+  --tlo-neutralne: #eef1f5; --info-tlo: #e7eefb;
+  /* „Nasze / moje” (słownik kolorów GK, właściciel 16.12): FIOLET — brąz był za podobny do pomarańczu GK i bursztynu „uwagi”.
+     Tło karty, napis i znak (kreska, obwódka). */
+  --nasze-tlo: #EFEAF8; --nasze-tekst: #5B3F90; --nasze-znak: #6B4FA0;
   --toast-tlo: #3B3B3B; --toast-tekst: #ffffff;    /* grafit, nie granat — jedna barwa dymków we wszystkich aplikacjach GK (2026-10-16) */
   --hover-jasnosc: .97;
   --zaslona: rgba(0, 0, 0, .45);                     /* czarne przyciemnienie za KAŻDYM oknem, jak „Moje konto” (STYL-GK §3) */
@@ -73,7 +76,10 @@
   /* Czerwony NAPIS na szarym tle (--tlo-neutralne: święto w sobotę albo niedzielę w kalendarzu Panelu) — w ciemnym motywie sam --czerwony
      ma tam 3,78:1; domieszka koloru tekstu daje ≥ 4,5:1 w obu motywach. Liczy się sam z tokenów motywu, nie trzeba go powtarzać w blokach ciemnych. */
   --czerwony-na-szarym: color-mix(in srgb, var(--czerwony) 70%, var(--tekst));
-  --zolty: #9a6512; --zolty-tlo: #fdf2e3;         /* zbliża się termin, praca z ograniczeniem */
+  /* „Uwaga — czeka na decyzję” (słownik kolorów GK, właściciel 16.12: do odbioru, do zatwierdzenia, do potwierdzenia, termin blisko):
+     czysty ŻÓŁTY, nie bursztyn (bursztyn, brąz i pomarańcz GK były zbyt podobne). --zolty = napis, --zolty-tlo = blade tło,
+     --zolty-znak = kreska i obwódka (sam znak, bez tekstu). Pomarańcz to tylko AKCJA, nigdy stan. */
+  --zolty: #6E5A00; --zolty-tlo: #FFF4BF; --zolty-znak: #B08F00;   /* kreska: musztardowy żółty ≈ 3:1 na białej karcie (Panel SP 16.12) */
   /* „W toku” — GK Flota ma tylko niebieskie tło (--info-tlo); Hala potrzebuje też plamy,
      bo na Panelu „naprawa w toku” musi się różnić od „wstrzymana” (szara). */
   --niebieski: #2f5f9e;
@@ -116,7 +122,7 @@
   :root:not([data-motyw="jasny"]) {
     color-scheme: dark;
     --marka-tlo: #191817; --pole-tlo: #1A1918; --tlo: #201F1E; --karta: #2A2928; --tlo-podniesione: #333230;
-    --tlo-neutralne: #403F3D; --info-tlo: #36404B; --nasze-tlo: #40331D;
+    --tlo-neutralne: #403F3D; --info-tlo: #36404B; --nasze-tlo: #2F2840; --nasze-tekst: #C4B0EC; --nasze-znak: #A48BD8;
     --toast-tlo: #403E3C; --toast-tekst: #ECEBE9;
     --hover-jasnosc: 1.14;
     --zaslona: rgba(0, 0, 0, .62);
@@ -128,7 +134,7 @@
     --akcent: #E0922E; --akcent-tekst: var(--akcent);
     --zielony: #4CC47D; --zielony-tlo: #1E3A26;
     --czerwony: #F0757C; --czerwony-tlo: #43242A;
-    --zolty: #EBB55A; --zolty-tlo: #43371C;
+    --zolty: #F2D04B; --zolty-tlo: #3B3512; --zolty-znak: #F2D04B;
     --niebieski: #8FB3E6; --szary: #ADABA8;
     --cien: 0 1px 2px rgba(0, 0, 0, .55), 0 6px 20px rgba(0, 0, 0, .45);
     --cien-mocny: 0 18px 50px rgba(0, 0, 0, .6);
@@ -139,7 +145,7 @@
 :root[data-motyw="ciemny"] {
     color-scheme: dark;
     --marka-tlo: #191817; --pole-tlo: #1A1918; --tlo: #201F1E; --karta: #2A2928; --tlo-podniesione: #333230;
-    --tlo-neutralne: #403F3D; --info-tlo: #36404B; --nasze-tlo: #40331D;
+    --tlo-neutralne: #403F3D; --info-tlo: #36404B; --nasze-tlo: #2F2840; --nasze-tekst: #C4B0EC; --nasze-znak: #A48BD8;
     --toast-tlo: #403E3C; --toast-tekst: #ECEBE9;
     --hover-jasnosc: 1.14;
     --zaslona: rgba(0, 0, 0, .62);
@@ -151,7 +157,7 @@
     --akcent: #E0922E; --akcent-tekst: var(--akcent);
     --zielony: #4CC47D; --zielony-tlo: #1E3A26;
     --czerwony: #F0757C; --czerwony-tlo: #43242A;
-    --zolty: #EBB55A; --zolty-tlo: #43371C;
+    --zolty: #F2D04B; --zolty-tlo: #3B3512; --zolty-znak: #F2D04B;
     --niebieski: #8FB3E6; --szary: #ADABA8;
     --cien: 0 1px 2px rgba(0, 0, 0, .55), 0 6px 20px rgba(0, 0, 0, .45);
     --cien-mocny: 0 18px 50px rgba(0, 0, 0, .6);
@@ -221,9 +227,9 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--akcent); ou
 .znacznik { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 999px; font-size: 13px; font-weight: 700;
             line-height: 1.3; color: var(--tekst-slaby); background: var(--tlo-neutralne); }
 .znacznik.ok { background: var(--zielony-tlo); color: var(--zielony); }
-.znacznik.uwaga { background: var(--zolty-tlo); color: color-mix(in srgb, var(--zolty) 88%, black); }   /* 2026-11-19: kontrast 4,47 → 5,5:1 bez zmiany tokenu (parytet z GK Flota) */
+.znacznik.uwaga { background: var(--zolty-tlo); color: var(--zolty); }   /* słownik kolorów 16.12: żółty napis na żółtym tle (jasny 6,3:1, ciemny 10:1) — domieszka czerni już niepotrzebna */
 .znacznik.alarm { background: var(--czerwony-tlo); color: var(--czerwony); }
-.znacznik.info { background: var(--info-tlo); color: var(--granat-jasny); }
+.znacznik.info { background: var(--info-tlo); color: var(--niebieski); }   /* „w toku” = niebieski (słownik kolorów 16.12) */
 .znacznik.neutral { background: var(--tlo-neutralne); color: var(--tekst-slaby); }
 
 /* Kolory checklisty: class="kolor-zielony|kolor-zolty|kolor-czerwony|kolor-szary" */
@@ -306,7 +312,7 @@ body .hala-polaczenie:not(.ok) { opacity: 1; border: 0; border-radius: 0; }
      (aria-current / aria-selected / .wybrany) jaśniejsza z pomarańczową kreską z lewej, jak w GK Trasy. */
 :root { --menu-szer: 224px; }
 /* Plakietka z liczbą na pozycji menu (nowe awarie, zlecenia…). Aplikacje mogą ją przesunąć na telefonie nad ikonę. */
-.plakietka { display: inline-block; min-width: 20px; height: 20px; padding: 0 8px; box-sizing: border-box; border-radius: 8px;
+.plakietka { display: inline-block; min-width: 20px; height: 20px; padding: 0 8px; box-sizing: border-box; border-radius: 999px;
              background: var(--czerwony); color: var(--na-barwie); font-size: 12px; font-weight: 800; line-height: 20px; text-align: center; }
 /* Przegląd 2026-12-05 (W3): cyfra plakietki 12 px we wszystkich aplikacjach, także tam, gdzie aplikacja daje względny rozmiar
    (GK Produkcja .85em = 11 px, UR .95em) — mocniejszy selektor niż `.plakietka` w plikach aplikacji, więc wystarczy ten jeden plik. */
@@ -366,7 +372,7 @@ body .hala-polaczenie:not(.ok) { opacity: 1; border: 0; border-radius: 0; }
   .hala-menu-logo { display: block; width: 150px; height: auto; margin-bottom: 12px; filter: brightness(0) invert(1); opacity: .92; }
   .hala-menu-nazwa { font-weight: 700; font-size: 16px; }
   .hala-menu-rola { font-size: 13px; opacity: .85; margin: 1px 0 4px; }
-  .hala-menu-kto { font-size: 12px; opacity: .65; text-transform: uppercase; letter-spacing: .6px; }
+  .hala-menu-kto { font-size: 12px; opacity: .65; text-transform: none; }
   /* „Wyloguj” na dole menu (STYL-GK §3, runda 2): zwykły wiersz menu z ikoną, w kolorze tekstu menu — nie goły
      pomarańczowy napis. Kreska nad nim oddziela go od ekranów aplikacji. */
   .hala-menu-stopka { display: block; margin-top: auto; padding: 0 0 env(safe-area-inset-bottom, 0px); border-top: 1px solid var(--menu-kreska); }
@@ -453,8 +459,8 @@ body .hala-polaczenie:not(.ok) { opacity: 1; border: 0; border-radius: 0; }
 .gk-kafelek { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 4px;
               box-sizing: border-box; min-width: 0; min-height: 80px; margin: 0; padding: 12px 8px; border: 0; border-radius: 8px;
               background: var(--tlo); box-shadow: none; color: var(--tekst); font: inherit; text-align: center; text-decoration: none; cursor: default; }
-.gk-kafelek .etykieta { display: block; max-width: 100%; font-size: 13px; font-weight: 600; line-height: 1.25; text-transform: uppercase;
-                        letter-spacing: .4px; color: var(--tekst-slaby); overflow-wrap: break-word; }
+.gk-kafelek .etykieta { display: block; max-width: 100%; font-size: 13px; font-weight: 600; line-height: 1.25;
+                        color: var(--tekst-slaby); overflow-wrap: break-word; }
 .gk-kafelek b { display: block; font-size: 28px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--tekst); }
 .gk-kafelek small { display: block; font-size: 12px; font-weight: 600; line-height: 1.3; color: var(--tekst-slaby); }
 .gk-kafelek.pilne b { color: var(--czerwony); }
@@ -526,6 +532,36 @@ a.gk-kafelek-cel { text-decoration: none; }
   .gk-i::after { inset: -10px; }
 }
 /* GK-KAFELKI-KONIEC */
+
+/* ======================================== STANDARD GK §1d (właściciel 16.12.2026) — reguły wspólne aplikacji hali ===
+   „Dbajmy o estetykę i układ i standard GK — to są podstawy przy wprowadzaniu dowolnych zmian i do zastosowania we wszystkich miejscach”.
+   Podpis kafelka bez WERSALIKÓW — w samym bloku GK-KAFELKI (kopie 1:1 w GK Trasy i GK Flota). */
+/* Tekst w każdej ramce na środku w poziomie i w pionie, także w dwóch liniach (§1b); plakietki to pigułki (§1d.1). */
+.znacznik { justify-content: center; text-align: center; }
+/* Czynność w wierszu listy (Przyjmuję, Odbierz, Wykonaj, Zatwierdź) — obrys koloru tekstu zamiast pomarańczu (§1d: jeden pomarańczowy na ekran). */
+button.odbierz { border-color: var(--tekst); }
+.plakietka { display: inline-flex; align-items: center; justify-content: center; line-height: 1; border-radius: var(--promien-pelny, 999px); }
+/* Liczby w tabelach i kafelkach — cyfry jednakowej szerokości (§1d.5). */
+table, .gk-kafelek b, .plakietka, .znacznik { font-variant-numeric: tabular-nums; }
+:is(td, th).liczba { text-align: right; }   /* §1d pkt 5: liczby w kolumnach do prawej */
+/* Okna na komputerze: zwykłe 560 px (§1d.12). */
+@media (min-width: 821px) { dialog.hala-okno { width: min(560px, calc(100vw - 24px)); } }
+/* §1d pkt 7 (właściciel 16.12): ikona tylko przy przycisku głównym, w menu (też ekran „Więcej”) i na pasku. Ikona PRZED napisem w zakładce,
+   chipie, plakietce, nagłówku sekcji, polu wyboru i opisie wiersza znika (DOM zostaje — nic się nie przestawia w kodzie). Zostają: szewrony
+   rozwijania za napisem (.ik.po i w <span> za tekstem), ikony samych przycisków z aria-label oraz zegar na chipie „W toku · N · ⏰M” (K-P7:
+   liczba przy zegarze to liczba spóźnionych — bez ikony byłaby nieczytelna). */
+:is(.zakladka-trybu, label.zaznacz, .znacznik, .plakietka, h2, h3, .odpowiedz, .szczegoly, .czeka-wiersz, .chip:not(.spoznione), .wym-napis) > .ik:not(.po) { display: none; }
+:is(.szczegoly, .czeka-wiersz .czeka-tresc, label.zaznacz) .ik:not(.po) { display: none; }   /* tam ikona siedzi w <span> opisu */
+/* §1d pkt 8 (właściciel 16.12): pusty stan — szara ikona na środku, jedno zdanie, pod nim „+ Nowe…” (obrys, nie pomarańcz — główny przycisk
+   ekranu już jest) u tych, którzy mogą dodać. Komunikaty „ok”/„błąd” w klasie .pusto zostają bez ikony (to stan, nie pusta lista). */
+:root { --ik-pusto: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 13h5l1.5 2.5h5L16 13h5'/%3E%3Cpath d='M5.5 5h13L21 13v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-5z'/%3E%3C/svg%3E"); }
+.pusto:not(.ok, .blad, .tekst-uwaga)::before { content: ''; display: block; width: 32px; height: 32px; margin: 0 auto 8px; flex: none;
+  background-color: var(--tekst-slaby); -webkit-mask: var(--ik-pusto) center / contain no-repeat; mask: var(--ik-pusto) center / contain no-repeat; }
+div.pusto, li.pusto:has(> p) { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.pusto > p { margin: 0; }
+.pusto-nowe { margin-top: 4px; }
+/* §1d (wariant A, 16.12): skan na ekranie z własnym przyciskiem zapisu (Próba KJ) jest grafitowy jak „Skanuj QR” — pomarańczowy zostaje zapis. */
+:is(.ekran, #ekran):has(button.glowny:not(.wlasny-skan)) button.glowny.wlasny-skan { background: var(--grafit); border-color: var(--grafit); color: var(--na-marce); }   /* „+ Nowe…” pod zdaniem pustego stanu */
 /* Dodatki hali do bloku (bez kolorów, rogów, rozmiarów i miejsca „i”): podpis zajmuje wolne miejsce kafelka — liczby w jednym rzędzie
    stoją na jednej linii, także gdy sąsiad ma podpis w dwóch wierszach (przegląd graficzny 2026-12-06, K1 — test „liczby w jednej linii” w UR i KJ). */
 .hala-kafelki > .gk-kafelek > .etykieta, .hala-kafelki > .gk-kafelek > .gk-kafelek-cel, .hala-kafelki .gk-kafelek-cel > .etykieta { flex-grow: 1; }
@@ -547,7 +583,7 @@ a.gk-kafelek-cel { text-decoration: none; }
 
 /* Ekran „Zlecenia od kierownika” (zlecenia.js) — ten sam w Liderze, UR i KJ. */
 .hala-zlecenia h2 { margin: 4px 0 12px; font-size: 18px; }
-.hala-zlecenia h3 { margin: 16px 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .4px; color: var(--tekst-slaby); }   /* jak nagłówki tabel GK Trasy */
+.hala-zlecenia h3 { margin: 16px 0 8px; font-size: 12px; text-transform: none; color: var(--tekst-slaby); }   /* jak nagłówki tabel GK Trasy */
 /* Karta zlecenia jak .przystanek w GK Trasy: pasek stanu 5 px z lewej, cień karty. */
 .hala-zlecenie { background: var(--karta); border: 1px solid var(--ramka); border-left: 5px solid var(--niebieski); border-radius: var(--promien);
                  padding: 12px; margin-bottom: 8px; box-shadow: var(--obrys-gorny), var(--cien); }
@@ -636,7 +672,7 @@ label.hala-dodaj-zdjecie:focus-within { outline: 2px solid var(--akcent); outlin
 .hala-zdjecie-miniatura { width: 52px; height: 52px; object-fit: cover; border-radius: 8px; border: 1px solid var(--ramka); }
 .hala-zdjecie-nazwa { flex: 1 1 120px; min-width: 0; font-size: 13px; color: var(--tekst-slaby); overflow-wrap: anywhere; }
 /* D31: termin po ludzku, zdjęcia i notatka jako dowód wykonania (jak dowód dostawy w GK Trasy). */
-.hala-zlecenie-termin { margin-top: 4px; font-weight: 700; }
+.hala-zlecenie-termin { margin-top: 4px; font-weight: 400; }   /* §1d pkt 9: wagę niesie kolor (po terminie — czerwony) */
 .hala-zlecenie-termin.po-terminie-tekst { color: var(--czerwony); }
 .hala-zlecenie-pole { display: grid; gap: 4px; }
 .hala-zlecenie-etykieta { font-size: 13px; font-weight: 700; color: var(--tekst-slaby); }
@@ -653,9 +689,9 @@ button.hala-zlecenie-zdjecie { width: 100%; background: transparent; font: inher
                                   border-radius: 0 8px 0 8px; background: var(--grafit-ciemny); color: var(--na-barwie); border: 0; font-size: 16px; }
 .hala-zlecenie-brakuje { margin: 0; color: var(--czerwony); font-weight: 700; }
 /* „Pilne — powiadom kierownika” (2026-11-25): pole wyboru z opisem; ramka w kolorze ostrzeżenia, cel dotyku jak przyciski. */
-.hala-zlecenie-pilne { display: flex; align-items: flex-start; gap: 8px; min-height: var(--dotyk); padding: 8px 12px; border: 1px solid var(--zolty);
+.hala-zlecenie-pilne { display: flex; align-items: flex-start; gap: 8px; min-height: var(--dotyk); padding: 8px 12px; border: 1px solid var(--zolty-znak);
   border-radius: 8px; background: var(--zolty-tlo); cursor: pointer; }
-.hala-zlecenie-pilne input { width: 22px; height: 22px; margin: 1px 0 0; flex: none; accent-color: var(--zolty); }
+.hala-zlecenie-pilne input { width: 22px; height: 22px; margin: 1px 0 0; flex: none; accent-color: var(--zolty-znak); }
 .hala-zlecenie-pilne > span { display: grid; gap: 2px; min-width: 0; }
 .hala-zlecenie-pilne .slaby { font-weight: 400; font-size: 13px; }
 /* Przegląd graficzny 2026-12-06 (W28): ikona i napis obok siebie — drugi wiersz napisu nie wchodzi pod ikonę. */
@@ -677,7 +713,7 @@ dialog.hala-okno label.hala-zlecenie-pilne > input { min-height: 0; }
                 color: var(--tekst); background: var(--czerwony-tlo); border: 1px solid var(--czerwony); border-left: 5px solid var(--czerwony);
                 border-radius: var(--promien); box-shadow: var(--obrys-gorny), var(--cien); min-height: var(--dotyk); }
 .hala-zalegle:hover { filter: brightness(.98); }
-.hala-zalegle-naglowek { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .4px; color: var(--czerwony); }
+.hala-zalegle-naglowek { font-size: 12px; font-weight: 800; text-transform: none; color: var(--czerwony); }
 .hala-zalegle-pozycja { display: flex; align-items: center; gap: 8px; font-size: 16px; }
 .hala-zalegle-opis { color: var(--czerwony); font-weight: 700; font-size: 14px; }
 .hala-zalegle-wiecej { justify-self: end; font-size: 13px; font-weight: 700; color: var(--tekst-slaby); }
@@ -705,9 +741,12 @@ dialog.hala-okno label.hala-zlecenie-pilne > input { min-height: 0; }
 }
 .komunikat { background: var(--toast-tlo); color: var(--toast-tekst); padding: 12px 16px; border-radius: 8px; font-size: 14px;
              box-shadow: var(--cien-mocny); max-width: 480px; box-sizing: border-box; animation: hala-wjazd .18s; transition: opacity .25s; }
-.komunikat.ok { background: var(--zielony); color: var(--na-barwie); }
-.komunikat.blad, .komunikat.alarm { background: var(--czerwony); color: var(--na-barwie); }
-.komunikat.uwaga { background: var(--zolty); color: var(--na-barwie); }
+/* §1d.11 (właściciel 16.12): każdy dymek grafitowy na dole pośrodku — bez pełnych plam stanu; rodzaj mówi kreska po lewej (kolor ze słownika)
+   i treść zdania. Czas: 4 s, błąd 7 s (rdzen.js). */
+.komunikat.ok { box-shadow: inset 4px 0 0 var(--zielony), var(--cien-mocny); }
+.komunikat.blad, .komunikat.alarm { box-shadow: inset 4px 0 0 var(--czerwony), var(--cien-mocny); }
+.komunikat.uwaga { box-shadow: inset 4px 0 0 var(--zolty-znak), var(--cien-mocny); }
+.komunikat { text-align: center; }
 .komunikat.znika { opacity: 0; }
 @keyframes hala-wjazd { from { opacity: 0; transform: translateY(10px); } }
 @media (min-width: 821px) { .komunikaty { bottom: 18px; } }
@@ -754,7 +793,7 @@ body.hala-ma-skan .hala-cofnij { bottom: calc(var(--dol-wys) + var(--wstega-wys,
 @media (prefers-reduced-motion: reduce) { .hala-cofnij-karta { animation: none; } }
 
 /* Etap 6b (2026-11-10): podpowiedź „Maszyna X ma już otwartą awarię… Dodać do niej?” w oknie zgłoszenia awarii (dzialania.js). */
-.hala-duplikat { background: var(--zolty-tlo); border: 1px solid var(--zolty); border-radius: 8px; padding: 8px 12px; display: grid; gap: 8px; }
+.hala-duplikat { background: var(--zolty-tlo); border: 1px solid var(--zolty-znak); border-radius: 8px; padding: 8px 12px; display: grid; gap: 8px; }
 .hala-duplikat p { margin: 0; font-size: 14px; }
 
 /* Etap 6a (2026-11-10): „Moje zgłoszenia” (dzialania.js → mojeZgloszenia) — lista kart w Liderze, UR i KJ. */
@@ -779,6 +818,8 @@ dialog.hala-okno label > input { font-size: 16px; font-weight: 400; color: var(-
 .hala-okno-opis { margin: 0; font-size: 13px; color: var(--tekst-slaby); }
 .hala-okno-blad { margin: 0; color: var(--czerwony); font-weight: 600; }
 .hala-okno-przyciski { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+/* §1d pkt 3 (16.12): na telefonie przycisk okna na całą szerokość, dwa — równe kolumny (Anuluj po lewej, główny po prawej — kolejność w kodzie). */
+@media (max-width: 600px) { .hala-okno-przyciski > :is(button, a.przycisk) { flex: 1 1 0; min-width: 0; } }
 /* Właściciel 2026-12-09: duży komunikat przy „Przyjmuję”, gdy poprzednia taka sama checklista tej osoby nie była cała zrobiona. */
 dialog.hala-ostrzezenie-poprzedniej form { gap: 20px; padding: 24px 20px 20px; }
 #hala-ostrzezenie-tekst { display: flex; gap: 12px; align-items: flex-start; margin: 0; font-size: 22px; line-height: 1.35; font-weight: 700; color: var(--tekst); }
@@ -809,7 +850,7 @@ dialog.hala-okno legend { padding: 0 4px; font-size: 13px; font-weight: 700; col
 .hala-konto-kto { margin: 0; display: grid; gap: 2px; }
 .hala-konto-kto b { font-size: 16px; font-weight: 600; }
 .hala-konto-kto span { font-size: 14px; color: var(--tekst-slaby); }
-.hala-konto-kto .hala-konto-program { font-size: 12px; text-transform: uppercase; letter-spacing: .6px; }   /* P-13: bez opacity .8 (dawało 3,4:1) */
+.hala-konto-kto .hala-konto-program { font-size: 12px; text-transform: none; }   /* P-13: bez opacity .8 (dawało 3,4:1) */
 .hala-konto-drobne { margin: 0; font-size: 12px; color: var(--tekst-slaby); }
 /* D78: zapisy innych osób na wspólnym telefonie — imię, liczba i „Wyślij” w jednej linii. */
 .hala-konto-cudze { display: grid; gap: 4px; margin-top: 4px; }
@@ -883,8 +924,10 @@ dialog.hala-okno label.hala-zespol-zaznacz > input { width: 20px; height: 20px; 
 .hala-start a { color: var(--akcent-tekst); }
 
 /* D55 (2026-10-13): wyraźne statusy zleceń — kolor lewej krawędzi i pasek kroków Zlecone → Przyjęte → Zrobione → Odebrane. */
-.hala-zlecenie.status-przyjete { border-left-color: var(--zolty); }
-.hala-zlecenie.status-wykonane, .hala-zlecenie.status-zamkniete { border-left-color: var(--zielony); }
+/* Słownik kolorów GK (16.12): przyjęte = w toku (niebieski), do odbioru = czeka na decyzję (żółty), odebrane = koniec pracy (zielony). */
+.hala-zlecenie.status-przyjete { border-left-color: var(--niebieski); }
+.hala-zlecenie.status-wykonane { border-left-color: var(--zolty-znak); }
+.hala-zlecenie.status-zamkniete { border-left-color: var(--zielony); }
 .hala-zlecenie.status-odrzucone, .hala-zlecenie.status-przepadlo { border-left-color: var(--czerwony); }
 /* Pasek stanu to wskaźnik postępu, a nie cztery przyciski (audyt 2026-11-09: szare prostokąty wyglądały jak klikalne) —
    cienka linia nad napisem, bez tła i obramowania; aktualny krok ciemniejszy i grubszy, zrobione zielone, „Nie mogę” czerwone. */
@@ -950,7 +993,8 @@ dialog.hala-okno textarea, dialog.hala-okno select { font: inherit; font-size: 1
 /* D56: „▣ Skanuj” na wierzchu każdego ekranu (Lider, UR, KJ) — nad dolnym paskiem na telefonie, w rogu na komputerze. */
 .hala-skan-fab { position: fixed; right: 16px; bottom: calc(var(--dol-wys) + 14px + env(safe-area-inset-bottom, 0px)); z-index: 45;
   display: inline-flex; align-items: center; gap: 8px; min-height: 56px; padding: 0 24px; border: 0; border-radius: 999px;
-  background: var(--pomarancz); color: var(--na-pomarancz); font-size: 16px; font-weight: 800; box-shadow: var(--cien-mocny); cursor: pointer; }
+  background: var(--grafit); color: var(--na-marce); font-size: 16px; font-weight: 800; box-shadow: var(--cien-mocny); cursor: pointer; }
+/* §1d (właściciel 16.12, wariant A): „Skanuj QR” grafitowy z ikoną, jak pasek — pomarańczowy zostaje tylko przycisk główny ekranu. */
 .hala-skan-fab .ik { margin: 0; }
 .hala-skan-fab .ik svg { width: 24px; height: 24px; }
 /* Ikona liniowa (gk-ikony.js) przed napisem na przycisku, chipie albo w nagłówku: <span class="ik" data-ikona="drukuj" data-rozmiar="16">. */
@@ -981,7 +1025,7 @@ body:has(.ekran:not([hidden]) .wlasny-skan) .hala-skan-fab { display: none; }
 }
 /* D56: wymagania zlecenia odhaczane na żywo i kroki postępu. */
 .hala-zlecenie-wymogi { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
-.hala-krok-wymogu { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 999px; font-size: 13px; font-weight: 700;
+.hala-krok-wymogu { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 999px; font-size: 13px; font-weight: 500;
   background: var(--tlo-neutralne); color: var(--tekst-slaby); }
 .hala-krok-wymogu.ok { background: var(--zielony-tlo); color: var(--zielony); }
 /* D67: checklista w karcie zlecenia — pozycje do odhaczenia (✓ zrobione, – pominięte, ○ do zrobienia, po godzinie na
@@ -1151,7 +1195,7 @@ dialog.hala-zamkniecie .hala-zamkniecie-tytul { margin: 0; font-size: 16px; }
 /* Flex zamiast siatki: w siatce z max-height wiersze się ściskały i wyniki nachodziły na siebie (audyt 2026-11-18, telefon). */
 .szukaj-wyniki { margin-top: 8px; max-height: 55vh; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
 .szukaj-wyniki > * { flex: none; }
-.szukaj-grupa { margin: 8px 0 0; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--tekst-slaby); }
+.szukaj-grupa { margin: 8px 0 0; font-size: 13px; text-transform: none; color: var(--tekst-slaby); }
 .szukaj-wynik { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 52px; padding: 8px 12px;
   text-align: left; background: var(--karta); color: var(--tekst); border: 1px solid var(--ramka); border-radius: var(--promien, 10px); font-weight: 400; }
 .szukaj-tekst { display: grid; gap: 2px; min-width: 0; }
@@ -1176,7 +1220,7 @@ dialog.hala-zamkniecie .hala-zamkniecie-tytul { margin: 0; font-size: 16px; }
 .wyniki-filtry label { display: flex; align-items: center; gap: 4px; font-weight: 600; }
 .wyniki-filtry select { width: auto; min-height: var(--dotyk); }
 .wyniki-opis { margin: 0 0 8px; }
-.wyniki-tytul { margin: 16px 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .4px; color: var(--tekst-slaby); }
+.wyniki-tytul { margin: 16px 0 8px; font-size: 12px; text-transform: none; color: var(--tekst-slaby); }
 .wyniki-uwaga { margin: 0 0 8px; padding: 8px 12px; border-radius: 8px; background: var(--czerwony-tlo); color: var(--czerwony); font-weight: 600; }
 /* Kafelki Wyników = blok GK-KAFELKI (karta, telefon dwa w rzędzie, podpis <small>) — bez własnych reguł. */
 /* Dostępność (audyt 2026-11-24): na telefonie cel dotyku co najmniej 44 px — ikony w nagłówku, tytuły zleceń (zwykłe button.maly mają już 52 px wyżej);
@@ -1386,7 +1430,7 @@ dialog.ma-x :is(h2, h3):first-of-type { padding-right: 44px; }
 .hala-konto-czeka > .ik { margin: 0; color: var(--tekst); }
 .hala-konto-czeka button.maly { min-height: var(--dotyk); padding: 2px 12px; background: var(--karta); }
 .hala-ustawienia-grupa { margin: 0 0 20px; }
-.hala-ustawienia-grupa > h2 { margin: 0 0 8px; font-size: 13px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; color: var(--tekst-slaby); }
+.hala-ustawienia-grupa > h2 { margin: 0 0 8px; font-size: 13px; font-weight: 700; text-transform: none; color: var(--tekst-slaby); }
 .hala-ustawienia-grupa > nav { margin: 0; }
 /* KONTO-PERSONALIZACJA-KONIEC */
 

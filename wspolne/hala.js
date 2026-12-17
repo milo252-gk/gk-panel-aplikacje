@@ -1051,9 +1051,10 @@
      Obiekt innej osoby (dane.zglosil) odpada tu, a serwer i tak oddaje tylko własne. Zapis z kolejki telefonu (_oczekuje) ma
      oczekuje: true — człowiek widzi, że jeszcze nie dotarł. */
   const STATUSY_ZGLOSZEN = {
-    awaria: { zgloszona: ['Zgłoszone', 'alarm'], przyjeta: ['Przyjęte', 'uwaga'], w_trakcie: ['W naprawie', 'info'], wstrzymana: ['W naprawie', 'info'],
-              oczekuje_potwierdzenia: ['Zrobione', 'ok'], zamknieta: ['Zrobione', 'neutral'], anulowana: ['Odwołane', 'neutral'] },
-    zgloszenie: { nowe: ['Zgłoszone', 'uwaga'], przyjete: ['Przyjęte', 'ok'], odrzucone: ['Odrzucone', 'neutral'] },
+    // Słownik kolorów GK (właściciel 16.12): przyjęte = w toku (info), czeka na potwierdzenie = uwaga, zielony tylko na koniec pracy.
+    awaria: { zgloszona: ['Zgłoszone', 'alarm'], przyjeta: ['Przyjęte', 'info'], w_trakcie: ['W naprawie', 'info'], wstrzymana: ['W naprawie', 'info'],
+              oczekuje_potwierdzenia: ['Zrobione', 'uwaga'], zamknieta: ['Zrobione', 'ok'], anulowana: ['Odwołane', 'neutral'] },
+    zgloszenie: { nowe: ['Zgłoszone', 'uwaga'], przyjete: ['Przyjęte', 'info'], odrzucone: ['Odrzucone', 'neutral'] },
   };
   /* „Jan Kowalski” → „Jan K.” (jak w pasku zespołu; na wąskim ekranie telefonu pełne nazwisko się nie mieści). */
   function skrotOsoby(nazwa) {
@@ -1368,16 +1369,27 @@
 
   const dwie = n => String(n).padStart(2, '0');
 
+  /* Standard GK §1d pkt 6 (właściciel 16.12.2026, ostatecznie): JEDEN zapis daty w całej hali — zawsze z rokiem, bez „Dziś/Wczoraj”
+     i bez przecinka: „16.12.2026 14:30”, sama data „16.12.2026”. Czas zakładu (lokalny). Ten sam zapis składa hub w Pythonie
+     (powiadomienia, opisy). Argument „teraz” zostaje dla zgodności wywołań (nie zmienia wyniku). Eksporty mają własny format. */
+  function dataGodzina(chwila, teraz, bezGodziny) {
+    if (chwila === null || chwila === undefined || chwila === '') return '—';
+    const t = typeof chwila === 'number' ? chwila : Date.parse(chwila);
+    if (isNaN(t)) return '—';
+    const l = lokalny(t);
+    const dzien = `${dwie(l.dzien)}.${dwie(l.miesiac)}.${l.rok}`;
+    return bezGodziny ? dzien : `${dzien} ${dwie(l.godz)}:${dwie(l.min)}`;
+  }
+  const dataDnia = (chwila, teraz) => dataGodzina(chwila, teraz, true);
+
   /* Termin zlecenia po ludzku, ten sam w Panelu i w ekranie działu (D31): „do 14:00 (za 25 min)”,
-     „po terminie o 1 h 20 min”. Inny dzień niż dziś — z datą („do 02.10 10:00”). null = bez terminu. */
+     „po terminie o 1 h 20 min”. Zawsze z pełną datą („do 02.10.2026 10:00”, §1d pkt 6). null = bez terminu. */
   function opisTerminu(termin, teraz) {
     if (termin === null || termin === undefined || termin === '') return null;
     const t = typeof termin === 'number' ? termin : Date.parse(termin);
     if (isNaN(t)) return null;
     const tms = typeof teraz === 'number' ? teraz : Date.now();
-    const l = lokalny(t), n = lokalny(tms);
-    const godz = `${dwie(l.godz)}:${dwie(l.min)}`;
-    const kiedy = l.rok === n.rok && l.miesiac === n.miesiac && l.dzien === n.dzien ? godz : `${dwie(l.dzien)}.${dwie(l.miesiac)} ${godz}`;
+    const kiedy = dataGodzina(t, tms);   // §1d pkt 6 (właściciel 16.12): zawsze pełna data — „do 02.10.2026 10:00”
     if (t < tms) return { tekst: `po terminie o ${formatCzasu(tms - t)}`, po: true, kiedy };
     return { tekst: `do ${kiedy} (za ${formatCzasu(t - tms)})`, po: false, kiedy };
   }
@@ -3254,7 +3266,7 @@
     kpiAwarii, OPIS_MTBF, przestojWOknieMs, alertAktywny, loginZNazwy, moznaAnulowacZlecenie, moznaAnulowacAwarie, skrotyDoPanelu, wierszeMoichZgloszen, mozeCofnac, skrotOsoby, otwartaAwariaMaszyny, podpowiedzODuplikacie, mozeDopisacDoAwarii, dzialyOsoby, nazwaRoliMenu, NAJWYZSZA_ROLA, mozeOdebracZlecenie, jestPrezesem, zlecilPrezes, mozeUrlopOsoby, naUrlopie, wskaznikiOkresu, terminowoscZlecenia, ktoPracowal, dzienZakladu, mozeUrlopyZespolu, urlopyLista, osobyDoUrlopow, urlopZFormularza,
     dzialyKierownika, czesciRozdzialu, postepRozdzialu, mozeRozdzielic, doKierownika, widziRozdzial, szczegolyRozdzialu,
     mozePrzekazac, liczWeryfikator, poprosOTrwalaPamiec, limitZapytania, pilnujBledow, opisBledu, NIE_ZAPISANO,
-    codzienneZadanie, plakietkiCodzienne,
+    codzienneZadanie, plakietkiCodzienne, dataGodzina, dataDnia, zegarWidoku: () => Date.now(),
   };
   global.Hala = Hala;
   if (typeof module !== 'undefined' && module.exports) module.exports = Hala;

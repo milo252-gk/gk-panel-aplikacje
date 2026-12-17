@@ -3,62 +3,134 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<!-- Instrukcja w aplikacji (2026-11-21): telefon z GitHub Pages nie ma pliku Instrukcja.pdf z folderu programu na komputerze, więc
-     krótka wersja „na start” leży obok aplikacji i otwiera się w przeglądarce — jak w Panelu. Pełna instrukcja jest w folderze programu. -->
+<!-- Instrukcja w aplikacji (od 16.12.2026 zależna od uprawnień, decyzja właściciela): legenda na początku, potem funkcje.
+     Sekcje z data-dla="rola1 rola2" widzi tylko osoba z jedną z tych ról (brak = wszyscy) — gk-instrukcja.js; uprawnienia
+     egzekwuje serwer. „Pobierz PDF” = okno druku tej samej treści. Role GK Produkcja (kontrakt aplikacje.lider): lider, mistrz,
+     brygadzista_sp, kierownik, admin (Menedżer), kierownik_mag, pracownik_mag. Magazyn (widok.js profilMagazynu) nie ma Jakości
+     ani Raportu zmiany; RCP „Ludzie ze zmiany” — ROLE_RCP (bez Pracownika Magazynu). Zrzuty: figure[data-zrzut] (lista w
+     lider/web/zrzuty/zrzuty.json, robi je wspolne/narzedzia/zrzuty_instrukcji.py). -->
 <script src="../wspolne/motyw.js"></script>
 <title>GK Produkcja — instrukcja</title>
 <link rel="stylesheet" href="../wspolne/hala.css">
-<style>
-  body { margin: 0; background: var(--tlo); color: var(--tekst); font: 16px/1.5 system-ui, sans-serif; }
-  main { max-width: 720px; margin: 0 auto; padding: 16px; }
-  h1 { font-size: 22px; margin: 8px 0 4px; }
-  h2 { font-size: 17px; margin: 22px 0 6px; }
-  p, li { margin: 4px 0; }
-  ul { padding-left: 20px; }
-  .slaby { color: var(--tekst-slaby); }
-  a.wstecz { display: inline-flex; align-items: center; min-height: var(--dotyk); }
-</style>
+<link rel="stylesheet" href="../wspolne/gk-motywy.css">
 </head>
-<body>
-<main>
-  <a class="wstecz" href="./"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="margin-right:6px"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>Wróć do aplikacji</a>
-  <h1>GK Produkcja — krótka instrukcja</h1>
-  <p class="slaby">Dla Lidera Produkcji GK, Mistrza Produkcji GK i Lidera Produkcji SP. Rolę widzisz w menu pod swoim imieniem.</p>
+<body class="gki" data-instrukcja="lider">
+<main class="gki-strona">
+  <div class="gki-pasek">
+    <a class="gki-wstecz" href="./"><span data-ikona="strzalka-lewo" data-rozmiar="16"></span>Wróć do aplikacji</a>
+    <button type="button" class="gki-pdf" data-pobierz-pdf><span data-ikona="pobierz" data-rozmiar="16"></span>Pobierz PDF</button>
+  </div>
+  <h1>GK Produkcja — instrukcja</h1>
+  <p class="gki-opis" data-dopisek-rol></p>
 
-  <h2>Zmiana</h2>
-  <ul>
-    <li>Na początku zmiany dotknij <b>Przyjmuję zadania</b> — bierzesz na siebie całe zadanie cykliczne swojego działu. Potem odhaczasz pozycje; pozycje z kodem QR zaliczasz skanem maszyny.</li>
-    <li>Kolor karty mówi, czy zmiana idzie na czas. <b>Po terminie</b> przy pozycji znaczy, że godzina minęła — pozycję nadal można zrobić.</li>
-    <li>Pomyłka? Po <b>Przyjmuję</b> albo <b>Zrobione</b> przez kilka sekund świeci pasek „Zrobione. Cofnij”.</li>
-    <li>Na koniec zmiany: <b>Raport zmiany</b> → przekazanie zmiany → wyślij. Raport widzi Kierownik zakładu w Panelu.</li>
-  </ul>
+  <section class="gki-sekcja gki-legenda" id="legenda">
+    <h2>Legenda</h2>
+    <h3>Kolory</h3>
+    <div data-legenda-kolory></div>
+    <h3>Ikony</h3>
+    <ul class="gki-ikony">
+      <li><span data-ikona="zmiana"></span>Moja zmiana</li>
+      <li data-dla="lider mistrz brygadzista_sp kierownik admin"><span data-ikona="proba"></span>Jakość — próby, alerty, BHP</li>
+      <li><span data-ikona="awaria"></span>Awarie</li>
+      <li><span data-ikona="zlecenia"></span>Zadania</li>
+      <li><span data-ikona="skan"></span>Skanuj QR</li>
+      <li><span data-ikona="wiecej"></span>Więcej</li>
+      <li><span data-ikona="trend"></span>Moje wyniki</li>
+      <li><span data-ikona="dzwonek-dzwoni"></span>Dźwięk włączony</li>
+    </ul>
+    <h3>Najważniejsze słowa</h3>
+    <dl class="gki-slowa">
+      <dt>Zadanie</dt><dd>jednorazowa praca od kierownika, z terminem.</dd>
+      <dt>Zadanie cykliczne</dt><dd>lista pozycji do odhaczenia na każdej zmianie.</dd>
+      <dt>Przyjmuję</dt><dd>bierzesz zadanie na siebie.</dd>
+      <dt>Do odbioru</dt><dd>praca zgłoszona jako zrobiona — czeka, aż kierownik sprawdzi i odbierze.</dd>
+      <dt>Odebrane</dt><dd>kierownik sprawdził i zamknął.</dd>
+      <dt>Awaria</dt><dd>maszyna stoi albo działa źle — zgłoszenie idzie do Utrzymania Ruchu.</dd>
+      <dt data-dla="lider mistrz brygadzista_sp kierownik admin">Próba</dt><dd data-dla="lider mistrz brygadzista_sp kierownik admin">sprawdzenie sztuk z linii, z wadami i zdjęciami.</dd>
+      <dt data-dla="lider mistrz brygadzista_sp kierownik admin">Alert jakości</dt><dd data-dla="lider mistrz brygadzista_sp kierownik admin">ostrzeżenie od Kontroli Jakości — trzeba je potwierdzić.</dd>
+    </dl>
+    <h3>Twoja rola</h3>
+    <div class="gki-role">
+      <p data-dla="lider"><b>Lider Produkcji GK</b> — prowadzisz zmianę na swojej linii: zadania cykliczne, próby, awarie i raport zmiany.</p>
+      <p data-dla="mistrz"><b>Mistrz Produkcji GK</b> — prowadzisz zmianę na swoich liniach, jak Lider, i sprawdzasz ludzi zmiany w RCP.</p>
+      <p data-dla="brygadzista_sp"><b>Lider Produkcji SP</b> — prowadzisz zmianę w Strefie Płyt: zadania cykliczne, próby, awarie i raport zmiany.</p>
+      <p data-dla="kierownik_mag"><b>Lider Magazynu</b> — prowadzisz zadania Magazynu, zgłaszasz awarie wózków i sprawdzasz ludzi zmiany w RCP.</p>
+      <p data-dla="pracownik_mag"><b>Pracownik Magazynu</b> — robisz zadania Magazynu i zgłaszasz awarie wózków.</p>
+      <p data-dla="kierownik"><b>Kierownik zakładu</b> — widzisz to, co liderzy, i prowadzisz swój zespół (Mój zespół).</p>
+      <p data-dla="admin"><b>Menedżer</b> — widzisz to, co liderzy; ustawienia całego systemu są w Panelu Zarządczym GK.</p>
+    </div>
+  </section>
 
-  <h2>Ludzie ze zmiany (RCP)</h2>
-  <p><b>Więcej → Ludzie ze zmiany (RCP)</b>: lista osób z Twojej zmiany i Twoich linii — kto wszedł, o której, spóźnienie, brak wyjścia. Przy każdej dotknij <b>Sprawdzone</b> (przy spóźnieniu lub braku możesz dopisać uwagę), na końcu napisz jedną notatkę do zmiany i <b>Potwierdzam zmianę</b>. Pozycja zadania cyklicznego „ludzie w RCP” odhaczy się sama. To potwierdzenie — dzień zatwierdza Kierownik zakładu. Ekran działa tylko z internetem.</p>
+  <h2 class="gki-grupa">Funkcje</h2>
 
-  <h2>Awaria</h2>
-  <p>Czerwona zakładka <b>Awaria</b>: na górze czerwony przycisk <b>Zgłoś awarię</b>, pod nim aktywne awarie. Dotknij przycisku, wybierz maszynę (albo zeskanuj jej kod), priorytet i dotknij <b>Wyślij zgłoszenie</b>. Notatka i zdjęcie są nieobowiązkowe. Po naprawie potwierdź, że maszyna ruszyła. Swoje zgłoszenia znajdziesz w <b>Więcej → Moje zgłoszenia</b>.</p>
+  <section class="gki-sekcja" id="zmiana">
+    <h2><span data-ikona="zmiana"></span>Moja zmiana</h2>
+    <p>Na początku zmiany dotknij <b>Przyjmuję zadania</b> — bierzesz na siebie zadanie cykliczne swojego działu. Potem odhaczasz pozycje; pozycję z kodem QR zaliczasz skanem maszyny.</p>
+    <p>Kolor karty mówi, czy zmiana idzie na czas. <b>Po terminie</b> przy pozycji znaczy, że godzina minęła — pozycję nadal można zrobić. Pomyłka? Przez kilka sekund świeci pasek „Zrobione. Cofnij”.</p>
+    <p data-dla="kierownik_mag pracownik_mag" class="gki-opis">Magazyn pracuje bez wyboru linii — zadania są dla całego działu.</p>
+    <figure data-zrzut="lider-zmiana"><figcaption>Moja zmiana z zadaniem cyklicznym</figcaption></figure>
+  </section>
 
-  <h2>Zadania</h2>
-  <p>Zadania od Kierownika: <b>Przyjmuję</b> → <b>Zrobione</b> (albo <b>Nie mogę</b>). Zdjęcie i notatkę dodasz pod <b>Więcej</b> na karcie zadania; przy zadaniu z „Codzienną notatką z postępu” jest <b>Dodaj postęp</b> na wierzchu. Zadania innego działu serwer odrzuci — poproś Kierownika o „Przekaż”.</p>
+  <section class="gki-sekcja" id="raport-zmiany" data-dla="lider mistrz brygadzista_sp kierownik admin">
+    <h2><span data-ikona="raporty"></span>Raport zmiany</h2>
+    <p>Na koniec zmiany: <b>Więcej → Raport zmiany</b>, napisz notatkę dla następnej zmiany i wyślij. Raport widzi Kierownik zakładu w Panelu.</p>
+  </section>
 
-  <h2>Jakość</h2>
-  <p>Próby, alerty jakości i zgłoszenia BHP. Alert jakości trzeba potwierdzić, zanim wrócisz do pracy.</p>
+  <section class="gki-sekcja" id="rcp" data-dla="lider mistrz brygadzista_sp kierownik_mag kierownik admin">
+    <h2><span data-ikona="konta"></span>Ludzie ze zmiany (RCP)</h2>
+    <p><b>Więcej → Ludzie ze zmiany (RCP)</b>: kto z Twojej zmiany wszedł, o której, czy się spóźnił. Przy każdej osobie dotknij <b>Sprawdzone</b>, na końcu napisz notatkę i <b>Potwierdzam zmianę</b>.</p>
+    <p class="gki-opis">To tylko potwierdzenie — dzień zatwierdza Kierownik zakładu. Ekran działa tylko z internetem.</p>
+  </section>
 
-  <h2>Skanuj QR</h2>
-  <p>Pasek nad dolnym menu: kod QR maszyny → zadanie, awaria albo nieprawidłowość. Naklejka nieczytelna? Wpisz w oknie skanera sam kod maszyny (np. WT-01).</p>
+  <section class="gki-sekcja" id="awaria">
+    <h2><span data-ikona="awaria"></span>Awaria</h2>
+    <p>Zakładka <b>Awarie</b> → <b>Zgłoś awarię</b>: wybierz maszynę (albo zeskanuj jej kod), priorytet i <b>Wyślij zgłoszenie</b>. Notatka i zdjęcie są nieobowiązkowe. Po naprawie potwierdź, że maszyna ruszyła.</p>
+    <p data-dla="kierownik_mag pracownik_mag" class="gki-opis">W Magazynie awarie dotyczą wózków widłowych — wybierz wózek z listy albo wpisz go ręcznie.</p>
+    <p class="gki-opis">Swoje zgłoszenia znajdziesz w <b>Więcej → Moje zgłoszenia</b>.</p>
+    <figure data-zrzut="lider-awaria"><figcaption>Zgłoszenie awarii</figcaption></figure>
+  </section>
 
-  <h2>Moje wyniki</h2>
-  <p>Więcej → <b>Moje wyniki</b>: Twoja terminowość, ile zadań zrobionych z przydzielonych, ile średnio dziennie i ile w tym miesiącu, ile zadań bez przypisania wziętych na siebie i ile zwróconych przez kierownika do poprawy. Wybierz dzień, tydzień, miesiąc albo własny zakres; „i” przy kafelku mówi, jak liczymy. Zadanie rozdzielone na części liczy się temu, kto je rozdzielił, nie wykonawcom części.</p>
+  <section class="gki-sekcja" id="zadania">
+    <h2><span data-ikona="zlecenia"></span>Zadania</h2>
+    <p>Zadania od kierownika: <b>Przyjmuję</b> → <b>Zrobione</b> (albo <b>Nie mogę</b>). Zdjęcie i notatkę dodasz pod <b>Więcej</b> na karcie zadania.</p>
+    <p>Przy zadaniu z „Codzienną notatką z postępu” na karcie jest <b>Dodaj postęp</b> — wpisz krótko, co dziś zrobione. Zadanie innego działu serwer odrzuci — poproś kierownika o „Przekaż”.</p>
+  </section>
 
-  <h2>Ustawienia i wygląd</h2>
-  <p>U góry <b>Powiadomienia</b> (dzwonek): lista ostatnich i ustawienia. <b>Więcej → Ustawienia</b>: <b>Moje konto</b> — <b>Wygląd</b> (tryb jasny, ciemny albo wysoki kontrast i wielkość tekstu — zapisane na Twoim koncie, to samo na każdym urządzeniu), zmiana hasła i wyloguj, a kierownik zakładu także <b>Mój zespół</b>. Kody QR aplikacji, instrukcja i wersja — na dole <b>Więcej</b>. Hasło wpisujesz raz na 16 godzin na urządzeniu.</p>
+  <section class="gki-sekcja" id="jakosc" data-dla="lider mistrz brygadzista_sp kierownik admin">
+    <h2><span data-ikona="proba"></span>Jakość</h2>
+    <p>Próby, alerty jakości i zgłoszenia BHP. Próba: skan maszyny, liczba sprawdzonych sztuk, wady i zdjęcia.</p>
+    <p><b>Alert jakości</b> trzeba potwierdzić, zanim wrócisz do pracy. Reklamację od Kontroli Jakości tylko potwierdzasz odczyt.</p>
+  </section>
 
-  <h2>Bez internetu</h2>
-  <p>Zapisy czekają na tym urządzeniu i wyślą się, gdy wróci połączenie. Pasek na dole pokazuje, ile czeka.</p>
-  <p>Gdy serwer nie przyjmie Twojego zapisu, raz pojawi się komunikat „Ten zapis nie wszedł — zrób go jeszcze raz” — zrób ten zapis ponownie. Nie ma listy ani licznika takich zapisów.</p>
-  <h2>Zdjęcia</h2>
-  <p>Dotknij miniatury — zdjęcie powiększy się nad oknem. Strzałki (albo przesunięcie palcem) pokazują następne zdjęcia, licznik mówi „2 z 5”. <b>Zamknij</b> albo <b>Esc</b> zamyka tylko zdjęcie — okno pod spodem zostaje.</p>
+  <section class="gki-sekcja" id="skanuj">
+    <h2><span data-ikona="skan"></span>Skanuj QR</h2>
+    <p>Pasek nad dolnym menu: kod QR maszyny → zadanie, awaria albo nieprawidłowość. Naklejka nieczytelna? Wpisz w oknie skanera sam kod maszyny (np. WT-01).</p>
+  </section>
+
+  <section class="gki-sekcja" id="wyniki">
+    <h2><span data-ikona="trend"></span>Moje wyniki</h2>
+    <p><b>Więcej → Moje wyniki</b>: Twoja terminowość, ile zadań zrobionych, ile średnio dziennie, ile wziętych bez przypisania i ile zwróconych do poprawy. Wybierz dzień, tydzień, miesiąc albo własny zakres; „i” przy kafelku mówi, jak liczymy.</p>
+  </section>
+
+  <section class="gki-sekcja" id="ustawienia">
+    <h2><span data-ikona="ustawienia"></span>Ustawienia i konto</h2>
+    <p><b>Więcej → Ustawienia → Moje konto</b>: <b>Wygląd</b> (jasny, ciemny albo wysoki kontrast, wielkość tekstu), zmiana hasła i wyloguj. Hasło wpisujesz raz na 16 godzin na urządzeniu. Dzwonek u góry: powiadomienia i dźwięk.</p>
+    <p data-dla="kierownik">Ustawienia → Ludzie → <b>Mój zespół</b>: konta Twojego zespołu.</p>
+    <p data-dla="admin">Ustawienia → Zakład → <b>Ustawienia w Panelu Zarządczym GK</b> otwiera Ustawienia Panelu.</p>
+  </section>
+
+  <section class="gki-sekcja" id="bez-internetu">
+    <h2>Bez internetu</h2>
+    <p>Zapisy czekają na tym urządzeniu i wyślą się same, gdy wróci połączenie. Gdy serwer nie przyjmie zapisu, raz zobaczysz „Ten zapis nie wszedł — zrób go jeszcze raz”.</p>
+    <p class="gki-opis">Dotknij miniatury zdjęcia, żeby je powiększyć; strzałki pokazują następne.</p>
+  </section>
+
+  <section class="gki-sekcja" id="co-nowego">
+    <h2>Co nowego</h2>
+    <div data-co-nowego="co-nowego.json"></div>
+  </section>
 </main>
+<script src="../wspolne/gk-ikony.js"></script>
+<script src="../wspolne/gk-instrukcja.js"></script>
 </body>
 </html>

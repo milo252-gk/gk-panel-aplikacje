@@ -246,7 +246,7 @@
           <span class="ikona-typu" aria-hidden="true">${ikonaPozycji(w)}</span>
           <span class="tresc">${esc(w.nazwa)}${w.zwrot !== null && w.zwrot !== undefined ? `<span class="pozycja-zwrot">${window.GKIkony ? window.GKIkony.html('powtarzaj', 14) + ' ' : ''}Wróciła od kierownika${w.zwrot ? `: ${esc(w.zwrot)}` : ''}</span>` : ''}${w.wymaga_qr ? ' <span class="slaby">QR</span>' : ''}${
             w.maszyny && w.maszyny.length > 1 && w.wymaga_qr ? ` <span class="slaby">${L.ik('skan', 14)}${w.maszyny.filter(m => (w.skany || []).includes(m)).length}/${w.maszyny.length}</span>` : ''}</span>
-          <span class="stan">${w.poTerminie ? '<span class="znacznik neutral">późno</span> ' : ''}${w.stan === 'wykonana' ? `${L.ik('haczyk', 18)}<span class="tylko-czytnik">Zrobione</span>` : w.stan === 'przed' ? `${L.ik('klepsydra', 14)}od ${esc(w.odGodz)}` : esc(OPIS_STANU[w.stan])}</span>
+          <span class="stan">${w.poTerminie ? '<span class="znacznik alarm">późno</span> ' : ''}${w.stan === 'wykonana' ? `${L.ik('haczyk', 18)}<span class="tylko-czytnik">Zrobione</span>` : w.stan === 'przed' ? `${L.ik('klepsydra', 14)}od ${esc(w.odGodz)}` : esc(OPIS_STANU[w.stan])}</span>
         </li>`;
 
   function rysujZmiane(el) {

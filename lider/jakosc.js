@@ -193,13 +193,13 @@
             <span class="znacznik ${r.przeczytana ? 'neutral' : 'uwaga'}">${r.przeczytana ? (r.otwarta ? 'Otwarta' : 'Zamknięta') : 'Nowa'}</span></li>`).join('')
           || '<li class="pusto">Brak reklamacji dla linii. Rejestruje je Kontrola Jakości.</li>'}</ul>
         <h2>Moje próby</h2>
-        <ul class="lista">${moje.map(wierszProby).join('') || '<li class="pusto">Brak prób. Dodaj pierwszą przyciskiem „+ Próba”.</li>'}</ul>
+        <ul class="lista">${moje.map(wierszProby).join('') || '<li class="pusto"><p>Brak prób.</p><button type="button" class="odbierz pusto-nowe" data-klik="[data-a=proba]">+ Próba</button></li>'}</ul>
         <h2>Zgłoszenia BHP — otwarte</h2>
         <ul class="lista">${bhp.map(b => `<li class="wiersz" data-bhp="${esc(b.id)}">
             <span class="czas">${esc(W.godzina((b.dane || {}).czas_zgloszenia || b.utworzono))}</span>
             <span class="tresc"><b>${esc(b.numer || '—')}</b> ${esc(rodzajeBhp[(b.dane || {}).rodzaj] || '')} <span class="slaby">${esc(((b.dane || {}).opis || '').slice(0, 80))}</span></span>
             <button type="button" class="maly" data-zamknij-bhp="${esc(b.id)}">Zamknij</button></li>`).join('')
-          || '<li class="pusto">Brak otwartych zgłoszeń BHP. Nowe dodasz przyciskiem „+ Zgłoszenie BHP”.</li>'}</ul>`;
+          || '<li class="pusto"><p>Brak otwartych zgłoszeń BHP.</p><button type="button" class="odbierz pusto-nowe" data-klik="[data-a=bhp]">+ Zgłoszenie BHP</button></li>'}</ul>`;
     },
   };
 

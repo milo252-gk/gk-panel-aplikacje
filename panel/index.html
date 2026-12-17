@@ -830,6 +830,15 @@
   </form>
 </dialog>
 
+<!-- 16.12 (właściciel, odłożone z 10.12): maszyny z Excela/CSV — podgląd „co się doda”, tylko nowe kody (administracja.js, W.maszynyZPliku). -->
+<dialog id="okno-wczytaj-maszyny" class="okno okno-szerokie" aria-labelledby="t-okno-wczytaj-maszyny">
+  <form method="dialog" autocomplete="off">
+    <h2 id="t-okno-wczytaj-maszyny">Wczytaj maszyny z pliku</h2>
+    <div id="wczytaj-maszyny-tresc"></div>
+    <div class="przyciski"><button type="button" data-zamknij>Anuluj</button><button type="button" class="glowny" id="wczytaj-maszyny-dodaj" disabled>Dodaj</button></div>
+  </form>
+</dialog>
+
 <!-- Personalizacja i „Moje konto” rysuje ../wspolne/konto.js (HalaKonto.przyciskPersonalizacji, sekcjaKonta) — to samo co w Liderze,
      UR i KJ (STYL-GK §3). Tu tylko lista odrzuconych przez hub. -->
 <dialog id="okno-odrzucone" class="okno" aria-labelledby="t-okno-odrzucone">
@@ -938,6 +947,7 @@
 <!-- Skaner QR (przegląd 2026-10-14): zadanie kierownika z „▣ Wymagaj skanu QR maszyny” — bez skanera nie dało się go zamknąć. -->
 <script src="../wspolne/skaner.js"></script>
 <script src="../wspolne/gk-ikony.js"></script>
+<script src="../wspolne/gk-instrukcja.js"></script>
 <script src="../wspolne/gk-dzwieki.js"></script>
 <script src="../wspolne/reakcje.js"></script>
 <script src="../wspolne/okna-x.js"></script>

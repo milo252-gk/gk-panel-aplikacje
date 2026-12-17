@@ -1080,6 +1080,8 @@
     w.className = 'hala-menu-wersja';
     stopka.append(w);
     if (global.HalaAktualizacja) global.HalaAktualizacja.wpiszWersje(w, o.aplikacja);
+    // 16.12.2026: okno „Co nowego” raz po wydaniu i role dla Instrukcji zależnej od uprawnień (gk-instrukcja.js).
+    if (global.GKCoNowego && o.instrukcja) global.GKCoNowego.zHala(hala, { aplikacja: o.aplikacja, instrukcja: o.instrukcja });
   }
 
   /* Przegląd spójności 10.12 (właściciel): „Kody QR aplikacji” i „Instrukcja” to zwykłe pozycje listy — ten sam znacznik i klasa co sąsiednie

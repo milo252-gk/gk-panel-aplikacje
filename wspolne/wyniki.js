@@ -334,7 +334,7 @@
     return c || null;
   }
 
-  const godzinaDnia = ms => { const l = H().lokalny(ms); return `${dwa(l.dzien)}.${dwa(l.miesiac)} ${dwa(l.godz)}:${dwa(l.min)}`; };
+  const godzinaDnia = ms => H().dataGodzina(ms);   // §1d (16.12): jeden zapis daty w hali
   const pasekProc = v => `<span class="wyniki-pasek" aria-hidden="true"><i class="${v !== null && v >= 80 ? 'dobrze' : ''}" style="width:${v === null ? 0 : v}%"></i></span>`;
   const klasaProc = v => (v === null || v === undefined ? '' : v >= 80 ? 'dobrze' : 'zle');
 

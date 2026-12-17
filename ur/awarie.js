@@ -11,7 +11,8 @@
 
   const UR = global.UR, W = UR.W, hala = UR.hala, esc = UR.esc;
 
-  const KLASA_STATUSU = { zgloszona: 'alarm', przyjeta: 'uwaga', w_trakcie: 'info', wstrzymana: 'neutral', oczekuje_potwierdzenia: 'ok', zamknieta: 'ok', anulowana: 'neutral' };
+  // Słownik kolorów GK (16.12): przyjęta = w toku (niebieski), czeka na potwierdzenie lidera = żółty, zamknięta = zielony.
+  const KLASA_STATUSU = { zgloszona: 'alarm', przyjeta: 'info', w_trakcie: 'info', wstrzymana: 'neutral', oczekuje_potwierdzenia: 'uwaga', zamknieta: 'ok', anulowana: 'neutral' };
   // Czerwień „stoi linia” tylko, dopóki awaria trwa — zamknięta już nie zatrzymuje linii.
   const klasaPriorytetu = w => (!w.aktywny ? '' : w.stoi ? 'zatrzymanie' : w.priorytet === 'ograniczenie' ? 'ograniczenie' : '');
   const stoi = w => w.stoi;
