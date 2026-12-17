@@ -148,7 +148,7 @@ const ETA = (() => {
         : Math.max(0, Math.round(liczba(u.czas_rozladunku_min, 15))),
       zaladunek: Math.max(0, Math.round(liczba(u.czas_zaladunku_min, 30))),
       kretosc: liczba(u.kretosc_drogi, KRETOSC_DOMYSLNA),
-      wyjazd: t.wyjazd || t.wyjazd_o || u.godzina_wyjazdu || '07:00',
+      wyjazd: t.wyjazd || t.wyjazd_o || u.godzina_wyjazdu || '08:00',
       baza: t.baza_lat != null ? [t.baza_lat, t.baza_lon]
         : (u.baza_lat ? [Number(u.baza_lat), Number(u.baza_lon)] : null),
       /* Układ zlecenia: baza NIE jest już założeniem. Przy „start u pierwszego

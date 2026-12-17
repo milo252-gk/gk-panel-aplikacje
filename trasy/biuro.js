@@ -2401,7 +2401,7 @@ EKRANY.trasa = {
             <label>Nazwa<input id="tr-nazwa" value="${escHtml(t.nazwa || '')}"></label>
             <label>Godzina wyjazdu
               <input type="time" id="tr-wyjazd" value="${escHtml(t.wyjazd_o || '')}"
-                     placeholder="${escHtml(t.wyjazd || '07:00')}"></label>
+                     placeholder="${escHtml(t.wyjazd || '08:00')}"></label>
             <label>Miejsce wyjazdu na tej trasie
               <select id="tr-baza">
                 <option value="">— ${escHtml(t.baza_nazwa || 'domyślne miejsce')} —</option>
@@ -2414,7 +2414,7 @@ EKRANY.trasa = {
               </select></label>
           </div>
           <p class="male slaby" style="margin:-6px 0 10px">Między naszymi magazynami wybierz
-            „Bez bazy”. Pusta godzina = z Ustawień (${escHtml(stan.ustawienia.godzina_wyjazdu || '07:00')}).</p>
+            „Bez bazy”. Pusta godzina = z Ustawień (${escHtml(stan.ustawienia.godzina_wyjazdu || '08:00')}).</p>
           <label>Uwagi dla kierowcy <span class="slaby">(widzi je na górze ekranu)</span>
             <textarea id="tr-uwagi">${escHtml(t.uwagi || '')}</textarea>
           </label>
@@ -4935,7 +4935,7 @@ function kartaGodzinUst(ustawienia) {
         <p class="male">Z tego program liczy, o której auto będzie u każdego klienta, i ostrzega, gdy nie zdąży przed zamknięciem.</p>
         <div class="trzy">
           <label>Godzina wyjazdu z bazy
-            <input type="time" id="u-wyjazd" value="${escHtml(ustawienia.godzina_wyjazdu || '07:00')}"></label>
+            <input type="time" id="u-wyjazd" value="${escHtml(ustawienia.godzina_wyjazdu || '08:00')}"></label>
           <label>Średnia prędkość (km/h)
             <input type="number" id="u-predkosc" min="20" max="120"
                    value="${escHtml(ustawienia.srednia_predkosc || '50')}"></label>
