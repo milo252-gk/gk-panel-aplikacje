@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>Panel Zarządczy SP — instrukcja</title>
+<title>GK Strefa Płyt — instrukcja</title>
 <!-- Instrukcja w aplikacji (przycisk „Instrukcja” na dole menu), od 16.12.2026 zależna od uprawnień (decyzja właściciela):
      legenda na początku, potem funkcje. Sekcje z data-dla="rola1 rola2" widzi tylko osoba z jedną z tych ról (brak = wszyscy) —
      gk-instrukcja.js (kopia 1:1 z huba); role zapisuje app.js przy wejściu (GKCoNowego.start, klucz hala.instrukcja.role.trasy).
@@ -38,7 +38,7 @@
     <button type="button" class="gki-pdf" data-pobierz-pdf><span data-ikona="pobierz" data-rozmiar="16"></span>Pobierz PDF</button>
   </div>
   <img src="logo-gkf.png" alt="GK Factory" width="57" height="32" class="logo-druk">
-  <h1>Panel Zarządczy SP — instrukcja</h1>
+  <h1>GK Strefa Płyt — instrukcja</h1>
   <p class="gki-opis" data-dopisek-rol></p>
 
   <section class="gki-sekcja gki-legenda" id="legenda">
@@ -105,9 +105,9 @@
 
   <section class="gki-sekcja" id="dostawa" data-dla="kierowca">
     <h2><span data-ikona="aparat"></span>Dostawa</h2>
-    <p>U klienta obowiązkowo: zdjęcie każdego WZ wydanego klientowi (ma być widać numer i podpis klienta) i jedno zdjęcie ładunku. Program nie sprawdza numeru — zadbaj, żeby był czytelny. Przy odbiorze w SP Wolsztyn albo GK Rostarzewo — samo zdjęcie ładunku.</p>
+    <p>U klienta obowiązkowo: zdjęcie każdego WZ wydanego klientowi (ma być widać numer i podpis klienta) i jedno zdjęcie dostawy. Program nie sprawdza numeru — zadbaj, żeby był czytelny. W naszym miejscu (SP Wolsztyn, GK Rostarzewo) — zdjęcie załadunku. Notatka jest dobrowolna. Te wymogi są stałe dla wszystkich punktów — ustawia je Szef Sprzedaży.</p>
     <p>Nie da się zrobić zdjęć? Wpisz powód i wybierz „Nie mogę zakończyć” — biuro zobaczy czerwony znacznik. Dostawa się nie udała — „Nieudane” i powód. Wczorajszy dzień skończył się załadunkiem w tym samym naszym miejscu — „Załadowane wczoraj”.</p>
-    <figure data-zrzut="trasy-dostawa"><figcaption>Dostawa: zdjęcia WZ i ładunku</figcaption></figure>
+    <figure data-zrzut="trasy-dostawa"><figcaption>Dostawa: zdjęcia WZ i dostawy</figcaption></figure>
   </section>
 
   <section class="gki-sekcja" id="w-trasie" data-dla="kierowca">

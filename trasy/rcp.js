@@ -149,7 +149,7 @@ EKRANY.rcp = {
       const kolumny = [{ nazwa: 'Osoba' }].concat(['Dni pracy', 'Nieobecności (dni)', 'Czas pracy (h)', 'Spóźnienia', 'Spóźnienia (min)', 'Ponad 8 h (h)', 'Niedziela/święto (h)',
         'Godziny nocne (h)', 'Dni zatwierdzone', 'Dni do zatwierdzenia', 'w tym z uwagami', 'Brak odbić w grafiku'].map(nazwa => ({ nazwa, typ: 'liczba' })));
       return { tytul: 'RCP — zestawienie godzin · ' + poPolsku(od) + '–' + poPolsku(doDnia), poziomo: true,
-               podtytul: GKPliki.podpis(['Panel Zarządczy SP', szukaj ? 'szukaj: ' + szukaj : ''].filter(Boolean).join(' · ')),
+               podtytul: GKPliki.podpis(['GK Strefa Płyt', szukaj ? 'szukaj: ' + szukaj : ''].filter(Boolean).join(' · ')),
                bloki: [{ typ: 'tabela', nazwa: 'RCP zestawienie', kolumny, wiersze: wierszeP, pusto: 'Brak odbić w tym okresie.' }] };
     };
     // datetime-local („2026-11-18T14:00”) → ISO z przesunięciem strefy komputera (bez toISOString — daty liczy przeglądarka lokalnie)

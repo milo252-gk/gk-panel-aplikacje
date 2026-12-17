@@ -13,7 +13,7 @@
 
 :root{
   color-scheme:light;
-  --wersja-arkusza:'trasex-51cebc89cb08';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
+  --wersja-arkusza:'trasex-c0d55527491a';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
 
   /* ---- A) BARWY MARKI -------------------------------------------------
      Wzięte wprost z firmowych znaków — próbkowane z plików logo, nie dobrane
@@ -1670,17 +1670,32 @@ dialog.dp-lightbox:not([open]){display:none}
 }
 /* „Wstecz” nad ekranem (edytor trasy, import): zwykły przycisk w pasku, jak „← Administracja”. */
 .pasek-wstecz{margin-bottom:8px}
-/* T-34 (7.12): krótki pasek danych trasy — opis z lewej, przyciski z prawej (na wąskim ekranie pod opisem); pola zmian
-   pod kreską dopiero po „Zmień dane trasy”. Karta bez wstęg ma wtedy wysokość jednego–dwóch wierszy tekstu. */
+/* Nagłówek karty trasy (T-34, 7.12; od 17.12 bez „Zmień dane trasy”): numer, stan i postęp z lewej, przyciski z prawej
+   (na wąskim ekranie pod opisem). */
 .trasa-skrot{display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px 16px}
 .trasa-skrot-opis{flex:1 1 300px; min-width:0}
 .trasa-skrot-glowne{font-size:var(--pismo-14); line-height:1.5}
 .trasa-skrot-glowne .plakietka{margin-left:8px; vertical-align:1px}
-.trasa-skrot-brak{color:var(--czerwony)}
-.trasa-skrot-uwagi{margin-top:2px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis}
 .trasa-skrot>.przyciski{flex:none; max-width:100%}
-.trasa-formularz{margin-top:12px; padding-top:12px; border-top:1px solid var(--ramka)}
-.trasa-formularz[hidden]{display:none}
+/* Ekran trasy (decyzja właściciela 17.12): pola trasy zawsze na wierzchu karty, pod nagłówkiem z numerem, stanem i postępem —
+   bez „Zmień dane trasy”. Komputer od 1280 px: sześć pól w jednym rzędzie (układ ma najdłuższe napisy — szersza kolumna,
+   godzina — węższa); węższy komputer — dwa rzędy po trzy; telefon — dzień i godzina obok siebie, listy wyboru każda na całą
+   szerokość (w połowie ekranu „— nie przydzielono —” się nie mieści). Uwagi dla kierowcy pod nimi na całą szerokość. Pola zablokowane (trasa zakończona, odwołana) jak
+   zablokowane pola w oknach i Ustawieniach. */
+.trasa-pola{display:grid; gap:var(--odstep-12);
+  grid-template-columns:minmax(0, 1fr) minmax(0, .8fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr);
+  margin-top:var(--odstep-12); padding-top:var(--odstep-12); border-top:1px solid var(--ramka)}
+.trasa-pola>label{margin-bottom:0; min-width:0}
+.trasa-uwagi{margin:var(--odstep-12) 0 0}
+.trasa-uwagi textarea{min-height:0}
+.trasa-pola-opis{margin:var(--odstep-8) 0 0}
+.trasa-skrot-glowne .trasa-postep{margin-left:var(--odstep-8)}
+.trasa-skrot-glowne>.p-nr+b{margin-right:var(--odstep-4)}
+.trasa-dane .wiecej-trasy{margin-top:var(--odstep-8)}
+.trasa-nowa-przyciski{margin-top:var(--odstep-12)}
+.trasa-dane input:disabled,.trasa-dane textarea:disabled,.trasa-dane select:disabled{opacity:.7; cursor:not-allowed}
+@media (min-width:821px) and (max-width:1279px){ .trasa-pola{grid-template-columns:repeat(3, minmax(0, 1fr))} }
+@media (max-width:820px){ .trasa-pola{grid-template-columns:repeat(2, minmax(0, 1fr))} .trasa-pola>label:nth-child(n+3){grid-column:1 / -1} }
 /* Wiersz punktu w edytorze trasy: „Szczegóły” ma swoją wysokość, nie wysokość kolumny strzałek. */
 .przystanek .prawo .przyciski{align-items:center}
 /* Niszczący przycisk poza stopką okna („Odwołaj trasę”, „Usuń trasę” w „Więcej”): czerwony napis i obwódka. */
@@ -2438,7 +2453,7 @@ h2 > .przelacz-sekcje{float:none; margin-left:auto}
 /* Liczba przy tytule sekcji Sprzedaży (spLicznikNaglowka): tytuł i plakietka w jednym rzędzie, na środku wysokości —
    jak „Do zatwierdzenia” na Pulpicie (h2 z przyciskiem Ukryj). */
 :is(h2, h3):has(> .licznik-naglowka){display:flex; align-items:center; flex-wrap:wrap; gap:var(--odstep-4) var(--odstep-8)}
-/* Nagłówek trasy (edytor) na telefonie: „Zmień dane trasy”, „Wyślij do Google Maps”, „Przebieg trasy — kto i co” — każdy
+/* Nagłówek trasy (edytor) na telefonie: „Wyślij do Google Maps”, „Przebieg trasy — kto i co” — każdy
    na pełną szerokość, równe, jak przyciski karty trasy kierowcy (.przyciski-trasy). */
 @media (max-width:480px){
   .trasa-skrot>.przyciski{flex:1 1 100%}

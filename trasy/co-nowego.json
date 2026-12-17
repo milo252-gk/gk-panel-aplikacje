@@ -1,6 +1,6 @@
 {
   "aplikacja": "trasy",
-  "opis": "Co nowego w Panelu Zarządczym SP. Okno pokazuje raz najnowszy wpis (najwyżej 5 punktów dla ról osoby, w tej kolejności); historia jest w Instrukcji. dla = role (puste = wszyscy): kierowca, biuro (Spedytor), admin (Szef Sprzedaży / Menedżer), podglad, prezes, podglad_spedytora, handlowiec, przedstawiciel, sprzedaz (ekran Sprzedaży). Punkty ułożone tak, że każda kombinacja ról mieści się w 5.",
+  "opis": "Co nowego w GK Strefa Płyt. Okno pokazuje raz najnowszy wpis (najwyżej 5 punktów dla ról osoby, w tej kolejności); historia jest w Instrukcji. dla = role (puste = wszyscy): kierowca, biuro (Spedytor), admin (Szef Sprzedaży / Menedżer), podglad, prezes, podglad_spedytora, handlowiec, przedstawiciel, sprzedaz (ekran Sprzedaży). Punkty ułożone tak, że każda kombinacja ról mieści się w 5.",
   "wpisy": [
     {
       "id": "2026.12.16",

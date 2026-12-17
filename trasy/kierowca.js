@@ -212,7 +212,24 @@ const NAPISY_RODZAJU = { dostawa: 'Dostawa', odbior: 'Odbiór', oba: 'Dostawa i 
    Podpis u klienta to „podpis klienta”, w naszym miejscu „podpis” (właściciel 10.12). */
 const WYMOGI_WYCOFANE = ['odebral'];
 const ETYKIETY_WYMOGOW = { podpis: 'podpis', zdjecie: 'zdjęcie', notatka: 'notatka', dokument: 'numer zamówienia' };
+/* Stałe wymogi dla kierowcy (właściciel 17.12): program przysyła z trasą `wymogi_kierowcy` ({klient, nasze}) — dwa zestawy
+   wspólne dla wszystkich punktów, bez podpisu i numeru zamówienia; domyślnie u klienta zdjęcie WZ i zdjęcie dostawy, w naszym
+   miejscu zdjęcie załadunku. Wymogi zapisane w punkcie wtedy nic nie robią. null = starszy program (liczy się jak dotąd).
+   Czysta funkcja: punkt i trasa. Serwer liczy to samo (braki_zestawu i wz_przy_dostawie w trasex.py). */
+function zestawKierowcy(p, trasa) {
+  const z = trasa && trasa.wymogi_kierowcy;
+  if (!p || !z || typeof z !== 'object') return null;
+  const lista = z[p.nasze ? 'nasze' : 'klient'];
+  return Array.isArray(lista) ? lista.filter(w => ['wz', 'zdjecie', 'notatka'].includes(w) && !(p.nasze && w === 'wz')) : [];
+}
+/* Co kierowca oddaje przy punkcie — po ludzku (okno punktu). */
+function napisZestawu(p, lista) {
+  const n = { wz: 'zdjęcie WZ', zdjecie: p && p.nasze ? 'zdjęcie załadunku' : 'zdjęcie dostawy', notatka: 'notatka' };
+  return (lista || []).map(w => n[w] || ETYKIETY_WYMOGOW[w] || w).join(', ');
+}
 function wymogiPunktu(p) {
+  const zestaw = typeof zestawKierowcy === 'function' ? zestawKierowcy(p, typeof mojaTrasa !== 'undefined' ? mojaTrasa : null) : null;
+  if (zestaw) return zestaw.filter(w => w !== 'wz');      // zdjęcie WZ zbiera pole WZ (wz.js), nie lista wymogów
   // Numer zamówienia kierowca wpisuje tylko w naszym miejscu (u klienta wpisuje go biuro i pola w telefonie nie ma) —
   // flaga przy kliencie (np. stary wiersz) nie może blokować zakończenia dostawy, której nie da się spełnić.
   return p ? String(p.wymogi || '').split(',')
@@ -641,10 +658,9 @@ function oknoPrzystanku(id) {
         ${p.klient_uwagi ? `<div class="wstega uwaga" style="margin:10px 0 0">${escHtml(p.klient_uwagi)}</div>` : ''}
       </div>
       ${p.nasze ? `<div class="wstega info">To nasze miejsce — doładunek albo odbiór,
-          nie dostawa do klienta. ${wymogiPunktu(p).length ? '' : 'Nie ma tu podpisu ani numeru zamówienia.'}
+          nie dostawa do klienta.
           ${NAPISY_RODZAJU[p.rodzaj] ? `<br><b>Co zrobić:</b> ${NAPISY_RODZAJU[p.rodzaj]}.` : ''}
-          ${wymogiPunktu(p).length ? `<br><b>Biuro prosi o:</b> ${wymogiPunktu(p).map(w =>
-            (escHtml(ETYKIETY_WYMOGOW[w] || w))).join(', ')}.` : ''}</div>` : ''}
+          ${wymogiPunktu(p).length ? `<br><b>Oddajesz:</b> ${escHtml(napisZestawu(p, wymogiPunktu(p)))}.` : ''}</div>` : ''}
       ${p.towar ? `<p><b>Towar:</b> ${escHtml(p.towar)}</p>` : ''}
       ${typeof htmlWzMagazynu === 'function' ? htmlWzMagazynu(p) : ''}
       ${p.dokument && !p.nasze ? `<p><b>Numer zamówienia:</b> ${escHtml(p.dokument)}</p>` : ''}
@@ -922,11 +938,12 @@ function oknoDostarczone(p) {
   // odbierającego — to doładunek, nie dostawa. Zostaje zdjęcie i notatka.
   const nasze = !!p.nasze;
   // Trasa od 15.12 (web/wz.js); od 16.12 u klienta zdjęcie każdego WZ i ładunku, bez podpisu na telefonie (właściciel).
-  const wz = typeof wzDostawy === 'function' ? wzDostawy(p, mojaTrasa) : null;
-  // Wymogi ustawione przez biuro dla naszego punktu (np. odbiór z podpisem). Bez nich — jak dotąd. Na trasie z WZ dowód
-  // wyznaczają zasady WZ (16.12, właściciel: u klienta zdjęcia WZ i ładunku, w naszym miejscu samo zdjęcie ładunku) — dawne
-  // wymogi punktu (podpis, zdjęcie, notatka, numer zamówienia) nie dochodzą, inaczej kierowca dostawał podwójne „zdjęcie”.
-  const wymogi = wz ? [] : wymogiPunktu(p);
+  // Stały zestaw (17.12, zestawKierowcy): na trasie z WZ zdjęcia WZ i jedno zdjęcie dostawy/załadunku zbiera pole WZ (wz.js,
+  // według zestawu), notatkę — lista wymogów niżej. Bez zestawu (starszy program) jak dotąd: na trasie z WZ zasady WZ,
+  // dawne wymogi punktu (podpis, zdjęcie, notatka, numer zamówienia) nie dochodzą, inaczej kierowca dostawał podwójne „zdjęcie”.
+  const zestaw = typeof zestawKierowcy === 'function' ? zestawKierowcy(p, mojaTrasa) : null;   // bywa wyjmowana osobno (testy)
+  const wz = typeof wzDostawy === 'function' ? wzDostawy(p, mojaTrasa, zestaw) : null;
+  const wymogi = wz ? (zestaw ? zestaw.filter(w => w === 'notatka') : []) : wymogiPunktu(p);
   const plyty = pytaOPlyty(p);
   const zbierzDane = () => {
     const wart = id => (document.getElementById(id) || {}).value || '';
@@ -1042,7 +1059,7 @@ function oknoDostarczone(p) {
           plyty ? (plytyWczoraj ? ' Wczorajsze potwierdzenie płyt przechodzi na dziś.' : ' Najpierw zaznacz niżej, że płyty są sprawdzone.') : ''}
         <button class="zielony duzy" id="d-zaladowane-wczesniej" type="button" style="margin-top:8px">${ikonka('haczyk')}${escHtml(wczesniej.przycisk)}</button>
       </div>` : ''}
-      ${(!nasze && !wz) || wymogi.includes('podpis') ? `<label>${nasze ? 'Podpis' : 'Podpis klienta'}${wymogi.includes('podpis') ? ' <span class="slaby">(wymagany)</span>' : ''}
+      ${(!nasze && !wz && !zestaw) || wymogi.includes('podpis') ? `<label>${nasze ? 'Podpis' : 'Podpis klienta'}${wymogi.includes('podpis') ? ' <span class="slaby">(wymagany)</span>' : ''}
         <canvas class="pole-podpisu" id="d-podpis"></canvas>
       </label>
       <button class="maly" id="d-czysc-podpis" type="button">Wyczyść podpis</button>` : ''}
@@ -1057,8 +1074,8 @@ function oknoDostarczone(p) {
       ${wz ? wz.htmlWz() + wz.htmlLadunku() : `<label style="margin-top:16px">Zdjęcia <span class="slaby">(${wymogi.includes('zdjecie') ? 'wymagane co najmniej jedno — ' : ''}towar, dokument, miejsce)</span></label>
       ${przyciskAparatu('d-zdjecia')}
       <div class="miniatury" id="d-miniatury"></div>`}
-      ${!nasze && !wz && wymogi.length ? `<div class="male slaby" style="margin-top:10px">Biuro prosi o: ${wymogi.map(w => escHtml(w === 'podpis' ? 'podpis klienta' : (ETYKIETY_WYMOGOW[w] || w))).join(', ')}.</div>` : ''}
-      <label style="margin-top:12px">Notatka <span class="slaby">(${wymogi.includes('notatka') ? 'wymagana przez biuro' : 'nieobowiązkowa'})</span>
+      ${!nasze && !wz && wymogi.length ? `<div class="male slaby" style="margin-top:10px">${zestaw ? 'Wymagane' : 'Biuro prosi o'}: ${zestaw ? escHtml(napisZestawu(p, wymogi)) : wymogi.map(w => escHtml(w === 'podpis' ? 'podpis klienta' : (ETYKIETY_WYMOGOW[w] || w))).join(', ')}.</div>` : ''}
+      <label style="margin-top:12px">Notatka <span class="slaby">(${wymogi.includes('notatka') ? (zestaw ? 'wymagana' : 'wymagana przez biuro') : 'nieobowiązkowa'})</span>
         <textarea id="d-notatka" placeholder="np. zostawione w magazynie od podwórza"></textarea>
       </label>
       <div class="wstega uwaga" id="d-braki" role="alert" style="display:none;margin-top:12px"></div>
@@ -1085,7 +1102,7 @@ function oknoDostarczone(p) {
         // Ostrzeżenie o braku dowodu ma sens tylko przy dostawie do odbiorcy.
         // Przy własnym magazynie pokazywałoby się ZAWSZE, a ostrzeżenie, które
         // zawsze się pojawia, przestaje cokolwiek znaczyć.
-        if (!nasze && !wymogi.length && !dane.podpis && !dane.zdjecia.length) {
+        if (!nasze && !zestaw && !wymogi.length && !dane.podpis && !dane.zdjecia.length) {
           if (!await potwierdz('Brak dowodu dostawy',
             'Nie ma podpisu ani zdjęcia. Zapisać mimo to?')) return;
         }
@@ -1093,7 +1110,8 @@ function oknoDostarczone(p) {
         // (nie blokuje — kierowca bywa w terenie).
         // Trasa z WZ (16.12): podpisu klienta nie ma — bez ostrzeżenia o nim.
         const brakuje = brakiDowoduDostawy(wymogi, dane, nasze);
-        if (wz) brakuje.splice(0, brakuje.length, ...brakuje.filter(b => b !== 'podpis klienta'));   // 16.12: na trasie z WZ bez podpisu
+        // 16.12: na trasie z WZ bez podpisu; 17.12: przy stałym zestawie podpisu nie ma nigdzie.
+        if (wz || zestaw) brakuje.splice(0, brakuje.length, ...brakuje.filter(b => b !== 'podpis klienta'));
         if (brakuje.length && !await potwierdz('Brakuje: ' + brakuje.join(', '),
           'Biuro prosi o to przy tym punkcie. Zapisać mimo to?')) return;
         z();

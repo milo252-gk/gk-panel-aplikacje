@@ -1,6 +1,6 @@
 {
-  "name": "Panel Zarządczy SP",
-  "short_name": "Panel SP",
+  "name": "GK Strefa Płyt",
+  "short_name": "Strefa Płyt",
   "start_url": ".",
   "scope": ".",
   "display": "standalone",

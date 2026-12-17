@@ -97,9 +97,8 @@ EKRANY.miesiac = {
     pole.querySelector('#k-dalej').onclick = () => pokazEkran('miesiac', { miesiac: sasiedni(1) });
     pole.querySelector('#k-dzis').onclick = () => pokazEkran('miesiac', { miesiac: dzis.slice(0, 7) });
     // T-17 (wybór 7.12): „+ Nowa trasa” także w Kalendarzu — w bieżącym miesiącu na dziś, w innym na jego pierwszy dzień
-    // (dzień można zmienić w oknie nowej trasy).
-    pole.querySelector('#t-nowa').onclick = async () =>
-      oknoNowejTrasy(miesiac === dzis.slice(0, 7) ? dzis : miesiac + '-01', await listaKierowcow());
+    // (dzień można zmienić na ekranie nowej trasy).
+    pole.querySelector('#t-nowa').onclick = () => nowaTrasa(miesiac === dzis.slice(0, 7) ? dzis : miesiac + '-01');
     pole.querySelector('#k-miesiac').onchange = e => { if (/^\d{4}-\d{2}$/.test(e.target.value)) pokazEkran('miesiac', { miesiac: e.target.value }); };
     pole.querySelectorAll('[data-dzien]').forEach(b => b.onclick = () => pokazEkran('trasy', { data: b.dataset.dzien, widok: 'dzien' }));
   },

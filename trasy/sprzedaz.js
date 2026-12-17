@@ -60,7 +60,8 @@ function spFunkcje() { return typeof funkcjeSprzedazy === 'function' ? funkcjeSp
 function spSzef() { return spFunkcje().includes('szef'); }
 function spWidziZespol() { const f = spFunkcje(); return f.includes('szef') || f.includes('odczyt'); }
 /* 16.12 (właściciel, jak w CRM): każdy z funkcją sprzedaży WIDZI klientów, szanse, zadania i wizyty wszystkich (filtr „Osoba”),
-   a zmienia tylko swoje (serwer: _sp_wglad / zapis=True). Liczby firmy i „Zespół” w Mój dzień — dalej spWidziZespol(). */
+   a zmienia tylko swoje (serwer: _sp_wglad / zapis=True). Liczby firmy i „Zespół” w Mój dzień — dalej spWidziZespol().
+   17.12: kontakt, zadanie i wizytę DODAJE u każdego klienta (serwer _sp_dodaje_aktywnosc) — przyciski na karcie: moznaDodac. */
 function spWidziWszystkich() { return spMaSprzedaz(); }
 /* Czy rekord jest „mój” (opiekun, odpowiedzialny, zlecający albo opiekun klienta) — wtedy handlowiec/przedstawiciel go zmienia. */
 function spMojRekord(...osoby) { const ja = String(spJa()); return osoby.some(o => o != null && String(o) === ja); }
@@ -2087,6 +2088,10 @@ async function spDolaczDoKarty(k) {
   const szef = spSzef();
   const moj = d.moj === true || spMoj(kl);
   const mozna = spMozeZmieniac() && (szef || moj);
+  // 17.12 (zgłoszenie zespołu sprzedaży): kontakt (telefon, spotkanie…), zadanie i wizytę dodaje u KAŻDEGO klienta każdy z funkcją
+  // zapisu sprzedaży (serwer _sp_dodaje_aktywnosc); pola karty i opiekun — dalej tylko opiekun i Szef (`mozna`).
+  // 17.12 (Szef Sprzedaży: „wszyscy działają na klientach wszystkich”): także „+ Nowa szansa” (opiekun szansy = zakładający).
+  const moznaDodac = spMozeDodacKlienta();
   const dis = mozna ? '' : 'disabled';
   // Warunki, opis warunków, kwota za dostawę i zwolnienie z transportu — tylko Szef Sprzedaży (decyzja właściciela 15.12;
   // serwer _sp_pola_klienta przyjmuje je tylko od Szefa, więc u handlowca pole aktywne „zapisywało się” po cichu bez skutku).
@@ -2139,7 +2144,7 @@ async function spDolaczDoKarty(k) {
     ${mozna ? `<p class="male slaby">${szef ? 'Status, źródło, transport i warunki' : 'Status, źródło i prospecting'} zapisuje przycisk „Zapisz” na dole okna.</p>` : ''}
 
     <h3 class="sp-sekcja">${ikonka('trend')}Aktywne szanse${aktywne.length ? ` <span class="slaby">${escHtml(`${aktywne.length} · ${spZl(sumaAktywnych)}`)}</span>` : ''}</h3>
-    ${mozna ? '<div class="przyciski"><button type="button" class="maly" id="sk-szansa">+ Nowa szansa</button></div>' : ''}
+    ${moznaDodac ? '<div class="przyciski"><button type="button" class="maly" id="sk-szansa">+ Nowa szansa</button></div>' : ''}
     ${aktywne.length ? `<div class="sp-lista">${spNajpierwPilne(aktywne, spPoziomSzansy).map(s => spWierszSzansy(s, { bezKlienta: true })).join('')}</div>`
       : '<p class="male slaby">Brak aktywnych szans.</p>'}
     ${zamkniete.length ? `<details class="sp-zamkniete"><summary class="sp-sekcja">${ikonka('trend')}Zamknięte szanse <span class="slaby">${zamkniete.length}</span></summary>
@@ -2147,7 +2152,7 @@ async function spDolaczDoKarty(k) {
 
     <h3 class="sp-sekcja">${ikonka('kalendarz')}Otwarte zadania i wyjazdy${spLiczbaAlarmu(zadania.filter(spPoziomZadania).length
       + wizyty.filter(spPoziomWizyty).length, 'Po terminie')}</h3>
-    ${mozna ? `<div class="przyciski"><button type="button" class="maly" id="sk-zadanie">+ Nowe zadanie</button>
+    ${moznaDodac ? `<div class="przyciski"><button type="button" class="maly" id="sk-zadanie">+ Nowe zadanie</button>
       ${jestPrzedstawicielem() || szef ? '<button type="button" class="maly" id="sk-wizyta">+ Wizyta</button>' : ''}</div>` : ''}
     ${zadania.length || wizyty.length ? `<div class="sp-lista">${spNajpierwPilne(zadania, spPoziomZadania).map(z => spWierszZadania(z)).join('')}${
       spNajpierwPilne(wizyty, spPoziomWizyty).map(v => spWierszWizyty(v)).join('')}</div>` : '<p class="male slaby">Brak otwartych zadań i wyjazdów.</p>'}
@@ -2155,7 +2160,7 @@ async function spDolaczDoKarty(k) {
     ${dostawy.length ? `<h3 class="sp-sekcja">${ikonka('ciezarowka')}Dostawy</h3>${spDostawyHtml(dostawy)}` : ''}
 
     <h3 class="sp-sekcja">${ikonka('notatka')}Historia kontaktów</h3>
-    ${spPrzyciskiKontaktu(mozna)}
+    ${spPrzyciskiKontaktu(moznaDodac)}
     <div class="sp-historia">${historia.length ? historia.map(spWpisHistorii).join('') : '<p class="male slaby">Bez wpisów.</p>'}</div>
     ${szef && mozna ? `<div class="okno-inne sp-karta-inne"><div class="okno-inne-tytul">Klient w sprzedaży</div><div class="przyciski">
       ${archiwum ? (kl.polaczony_z || kl.przeniesiony_do ? '' : `<button type="button" class="maly" id="sk-przywroc">${ikonka('cofnij')}Przywróć z archiwum</button>`)
@@ -2401,6 +2406,15 @@ function spFiltryKlientowHtml() {
     ${spSzef() && spMozeZmieniac() ? `<button type="button" class="chip" data-k-sp-duplikaty>${ikonka('szukaj')}Znajdź duplikaty</button>` : ''}
   </div></div>`;
 }
+/* 17.12 (zgłoszenie „nie da się filtrować prospectingu”): licznik nad listą i pusty wynik muszą wiedzieć, że filtr sprzedaży
+   zawęża listę — dawniej licznik stał na „N klientów w kartotece”, a pusty wynik mówił „Kartoteka klientów jest pusta”. */
+function spFiltrKlientowAktywny() {
+  if (!spMaSprzedaz()) return false;
+  const f = spFiltrKlientow();
+  return ['moi', 'opiekun', 'status', 'zrodlo', 'prospecting'].some(p => f[p]);
+}
+function spArchiwumKlientow() { return spMaSprzedaz() && !!spFiltrKlientow().archiwum; }
+function spWyczyscFiltryKlientow() { stan._spFiltrKlientow = {}; }
 function spPasujeKlient(k) {
   if (!spMaSprzedaz()) return true;
   const f = spFiltrKlientow();
@@ -2796,7 +2810,7 @@ async function rysujStatystykiSprzedazy(pole, param) {
   spPodepnijStatystyki(tresc, miesiac, () => ustaw({}));
   const zapiszPlik = async format => {
     const dok = { tytul: 'Sprzedaż — ' + (SP_CZESCI_STATYSTYK.find(x => x[0] === f.czesc) || ['', ''])[1] + ` ${spData(od)}–${spData(doDnia)}`,
-                  podtytul: GKPliki.podpis('Panel Zarządczy SP'), poziomo: true, bloki: bloki.dok };
+                  podtytul: GKPliki.podpis('GK Strefa Płyt'), poziomo: true, bloki: bloki.dok };
     try {
       const wyn = await GKPliki.zapisz(format, dok, `sprzedaz-${f.czesc}-${od}-${doDnia}`);
       if (wyn && !wyn.druk) komunikat('Pobrano: ' + wyn.nazwa, 'ok');
@@ -3250,7 +3264,7 @@ function spCzytajPlik(plik) {
 }
 function spRysujImportCrm(el, s) {
   const p = s.podglad;
-  const zdanie = '<p class="slaby">Wczytaj plik z przycisku „Pobierz kopię (JSON)” w dotychczasowym CRM. Klienci łączą się z kartoteką, dane z Panelu SP zostają.</p>';
+  const zdanie = '<p class="slaby">Wczytaj plik z przycisku „Pobierz kopię (JSON)” w dotychczasowym CRM. Klienci łączą się z kartoteką, dane z GK Strefa Płyt zostają.</p>';
   if (s.czyta) { el.innerHTML = `${zdanie}<p>Czytam plik „${escHtml(s.nazwa)}”…</p><progress class="sp-postep-importu" aria-label="Czytam plik"></progress>`; return; }
   if (s.wynik) {
     const w = s.wynik, kl = w.klienci || {};
@@ -3298,7 +3312,7 @@ function spRysujImportCrm(el, s) {
       spKafel('Nowi klienci', kl.nowych || 0, kl.nowych ? '' : 'zero', kl.w_pliku != null ? `w pliku ${kl.w_pliku}` : ''),
       spKafel('Połączeni z kartoteką', kl.polaczonych || 0, kl.polaczonych ? 'dobrze' : 'zero', 'dopisane puste pola'),
       spKafel('Klienci bez zmian', kl.bez_zmian || 0, 'zero', kl.pominiete ? `pominięci ${kl.pominiete}` : ''),
-      spKafel('Konflikty', kl.konfliktow || 0, kl.konfliktow ? 'uwaga' : 'zero', 'zostaje wartość z Panelu SP'),
+      spKafel('Konflikty', kl.konfliktow || 0, kl.konfliktow ? 'uwaga' : 'zero', 'zostaje wartość z GK Strefa Płyt'),
       trzy('szanse', 'Szanse'), trzy('zadania', 'Zadania'), trzy('historia', 'Historia kontaktów'), trzy('cele', 'Cele KPI'), trzy('marza', 'Marża'),
       spKafel('Faktury w pliku', (L.faktury && L.faktury.w_pliku) || 0, 'zero', 'nie przenosimy — liczą się z dostaw'),
     ])}
@@ -3315,19 +3329,19 @@ function spRysujImportCrm(el, s) {
           ${spLista(k, 'nierozpoznane').length ? `<p class="slaby">Pomijam: ${escHtml(spLista(k, 'nierozpoznane').join(', '))}</p>` : ''}</div></details>` : ''}</td></tr>`).join('')}
     </tbody></table></div>
     ${laczenia.length ? `<h3 class="sp-sekcja">${ikonka('firma')}Łączenie z kartoteką${spLicznikNaglowka(laczenia.length)}</h3>
-    <div class="tabela-przewijana"><table class="tabela-karty sp-tabela"><thead><tr><th class="tekst">Z pliku</th><th class="tekst">Klient w Panelu SP</th>
+    <div class="tabela-przewijana"><table class="tabela-karty sp-tabela"><thead><tr><th class="tekst">Z pliku</th><th class="tekst">Klient w GK Strefa Płyt</th>
       <th class="tekst">Rozpoznany</th><th class="tekst">Stan</th></tr></thead><tbody>
       ${laczenia.map(x => `<tr><td class="tekst" data-etykieta="Z pliku">${escHtml([x.nazwa, x.miasto].filter(Boolean).join(', '))}</td>
-        <td class="tekst" data-etykieta="W Panelu SP">${escHtml(x.klient_nazwa || (x.w_pliku ? 'wcześniejszy wiersz pliku' : ''))}${spLista(x, 'uzupelnij').length
+        <td class="tekst" data-etykieta="W GK Strefa Płyt">${escHtml(x.klient_nazwa || (x.w_pliku ? 'wcześniejszy wiersz pliku' : ''))}${spLista(x, 'uzupelnij').length
           ? `<span class="male slaby sp-blok">uzupełnię: ${escHtml(spLista(x, 'uzupelnij').join(', '))}</span>` : ''}</td>
         <td class="tekst" data-etykieta="Rozpoznany">${escHtml(SP_PO_LACZENIA[x.po] || x.po || '')}</td>
         <td class="tekst" data-etykieta="Stan">${spPlakietkaLaczenia(x.stan)}</td></tr>`).join('')}
     </tbody></table></div>` : ''}
-    ${konflikty.length ? `<h3 class="sp-sekcja">${ikonka('ostrzezenie')}Konflikty — zostaje wartość z Panelu SP${spLicznikNaglowka(konflikty.length)}</h3>
+    ${konflikty.length ? `<h3 class="sp-sekcja">${ikonka('ostrzezenie')}Konflikty — zostaje wartość z GK Strefa Płyt${spLicznikNaglowka(konflikty.length)}</h3>
     <div class="tabela-przewijana"><table class="tabela-karty sp-tabela"><thead><tr><th class="tekst">Klient</th><th class="tekst">Pole</th>
-      <th class="tekst">W Panelu SP</th><th class="tekst">W pliku</th></tr></thead><tbody>
+      <th class="tekst">W GK Strefa Płyt</th><th class="tekst">W pliku</th></tr></thead><tbody>
       ${konflikty.map(x => `<tr><td class="tekst" data-etykieta="Klient">${escHtml(x.nazwa || '')}</td><td class="tekst" data-etykieta="Pole">${escHtml(spNazwaPolaImportu(x.pole || ''))}</td>
-        <td class="tekst" data-etykieta="W Panelu SP">${escHtml(String(x.w_trasach != null ? x.w_trasach : ''))}</td>
+        <td class="tekst" data-etykieta="W GK Strefa Płyt">${escHtml(String(x.w_trasach != null ? x.w_trasach : ''))}</td>
         <td class="tekst" data-etykieta="W pliku">${escHtml(String(x.w_pliku != null ? x.w_pliku : ''))}</td></tr>`).join('')}
     </tbody></table></div>` : ''}
     ${lejki.length || etapy.length ? `<h3 class="sp-sekcja">${ikonka('trend')}Nowe lejki i etapy</h3>
@@ -3335,7 +3349,7 @@ function spRysujImportCrm(el, s) {
         ? `Etapy: ${escHtml(etapy.map(x => `${x.lejek} → ${x.etap}`).join(', '))}.` : ''} <span class="male slaby">Dopiszę je na końcu, istniejące zostają.</span></p>` : ''}
     ${osoby.length || bezKonta.length ? `<h3 class="sp-sekcja">${ikonka('osoba')}Osoby</h3>
       ${osoby.length ? `<p>${osoby.map(o => `${escHtml(o.crm)} → <b>${escHtml(o.konto)}</b>`).join(' · ')}</p>` : ''}
-      ${bezKonta.length ? `<p class="sp-pilne">Bez konta w Panelu SP (pole opiekuna zostanie puste): ${escHtml(bezKonta.join(', '))}</p>` : ''}` : ''}
+      ${bezKonta.length ? `<p class="sp-pilne">Bez konta w GK Strefa Płyt (pole opiekuna zostanie puste): ${escHtml(bezKonta.join(', '))}</p>` : ''}` : ''}
     ${nierozp.length ? `<h3 class="sp-sekcja">${ikonka('podpowiedz')}Wartości bez dopasowania</h3>
       <p class="male">${nierozp.map(([pole, v]) => `<b>${escHtml(spNazwaPolaImportu(pole))}</b>: ${escHtml(v.join(', '))}`).join('<br>')}</p>` : ''}
     ${spLista(p, 'uwagi').length ? `<div class="wstega info">${spLista(p, 'uwagi').map(u => escHtml(u)).join('<br>')}</div>` : ''}
@@ -3345,7 +3359,7 @@ function spRysujImportCrm(el, s) {
   el.querySelector('#ic-inny').onclick = () => { Object.assign(s, { plik: '', nazwa: '', podglad: null }); spRysujImportCrm(el, s); };
   el.querySelector('#ic-importuj').onclick = async () => {
     if (!await potwierdz('Zaimportować dane z CRM?',
-      `Nowi klienci: ${kl.nowych || 0}, połączeni: ${kl.polaczonych || 0}, konflikty: ${kl.konfliktow || 0} (zostaje Panel SP). Przed zapisem program zrobi kopię bazy.`,
+      `Nowi klienci: ${kl.nowych || 0}, połączeni: ${kl.polaczonych || 0}, konflikty: ${kl.konfliktow || 0} (zostaje GK Strefa Płyt). Przed zapisem program zrobi kopię bazy.`,
       { tak: 'Importuj', nie: 'Anuluj' })) return;
     s.czyta = true; spRysujImportCrm(el, s);
     const w = await sprobuj(() => SP.post('/import-crm/wykonaj', { plik: s.plik, nazwa: s.nazwa }));
@@ -3459,6 +3473,9 @@ const SprzedazUI = {
   wzbogacKlientow: spWzbogacKlientow,
   filtryKlientowHtml: spFiltryKlientowHtml,
   pasujeKlient: spPasujeKlient,
+  filtrKlientowAktywny: spFiltrKlientowAktywny,
+  archiwumKlientow: spArchiwumKlientow,
+  wyczyscFiltryKlientow: spWyczyscFiltryKlientow,
   dopisekKlienta: spDopisekKlienta,
   kontaktKlienta: spKontaktKlienta,
   tekstSzukania: spTekstSzukania,

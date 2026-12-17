@@ -195,7 +195,7 @@ async function wydrukPotwierdzenia(przystanekId) {
         : `<img src="${adresPliku(z.plik, token)}" alt="zdjęcie">`).join('')}</div>` : ''}
     ${podpis ? `<p style="margin-top:16px"><b>Podpis odbierającego</b></p>
       <img class="podpis" src="${adresPliku(podpis.plik, token)}" alt="podpis">` : ''}
-    <div class="stopka">Wydrukowano ${escHtml(czasTeraz())} z Panelu Zarządczego SP.</div>
+    <div class="stopka">Wydrukowano ${escHtml(czasTeraz())} z GK Strefa Płyt.</div>
     <p class="nodruku" style="margin-top:20px">
       <button onclick="window.print()" style="padding:10px 18px;font-size:14px">Drukuj</button></p>
     </body></html>`);

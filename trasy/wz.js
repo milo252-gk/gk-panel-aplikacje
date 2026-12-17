@@ -168,13 +168,18 @@ function poleZdjecWz(p) {
 /* Wpięcie w oknoDostarczone (kierowca.js). null = stare zasady. Zasady 16.12 (właściciel): u klienta zdjęcie każdego WZ
    (numer i podpis klienta widoczne, program nie sprawdza) i jedno zdjęcie ładunku, bez podpisu na telefonie; w naszym
    miejscu samo zdjęcie ładunku. Zwraca: html pola WZ i pola „Zdjęcie ładunku” (jedno), podłączenie, pola zapisu i braki. */
-function wzDostawy(p, trasa) {
+/* 17.12 (właściciel): stały zestaw wymogów (`zestaw` z kierowca.js zestawKierowcy; null = starszy program — jak dotąd):
+   bez „wz” w zestawie nie ma pola zdjęć WZ, bez „zdjecie” zdjęcie dostawy (u klienta) / załadunku (w naszym miejscu) jest
+   dobrowolne. Napisy: u klienta „Zdjęcie dostawy”, w naszym miejscu „Zdjęcie załadunku” (słowa właściciela). */
+function wzDostawy(p, trasa, zestaw) {
   if (!wzNaTrasie(trasa)) return null;
-  const wz = p.nasze ? null : poleZdjecWz(p);
+  const wz = p.nasze || (zestaw && !zestaw.includes('wz')) ? null : poleZdjecWz(p);
+  const zdjecieWymagane = !zestaw || zestaw.includes('zdjecie');
+  const nazwaZdjecia = zestaw ? (p.nasze ? 'Zdjęcie załadunku' : 'Zdjęcie dostawy') : 'Zdjęcie ładunku';
   return {
     htmlWz: () => (wz ? wz.html() : ''),
-    htmlLadunku: () => `<label style="margin-top:16px">Zdjęcie ładunku <span class="slaby">(wymagane — jedno)</span></label>
-      ${przyciskJednegoZdjecia('d-zdjecia', 'Zdjęcie ładunku')}
+    htmlLadunku: () => `<label style="margin-top:16px">${nazwaZdjecia} <span class="slaby">(${zdjecieWymagane ? 'wymagane — jedno' : 'nieobowiązkowe — jedno'})</span></label>
+      ${przyciskJednegoZdjecia('d-zdjecia', nazwaZdjecia)}
       <div class="miniatury" id="d-miniatury"></div>`,
     podlacz(pole, zdjecia, poZdjeciu) {
       if (wz) wz.podlacz(pole, poZdjeciu);
@@ -200,10 +205,10 @@ function wzDostawy(p, trasa) {
       if (lista.length) dane.wz_potwierdzenia = lista;
       return dane;
     },
-    /* Twarde braki punktu: u klienta zdjęcie każdego WZ, zawsze jedno zdjęcie ładunku. Podpisu nie ma (16.12). */
+    /* Twarde braki punktu: u klienta zdjęcie każdego WZ, jedno zdjęcie dostawy / załadunku (według zestawu). Podpisu nie ma (16.12). */
     braki(dane) {
       const b = wz ? wz.braki() : [];
-      if (!dane.zdjecia || !dane.zdjecia.length) b.push('zdjęcia ładunku');
+      if (zdjecieWymagane && (!dane.zdjecia || !dane.zdjecia.length)) b.push(zestaw ? nazwaZdjecia.toLowerCase() : 'zdjęcia ładunku');
       return b;
     },
     /* Od 16.12 nic w sprawie WZ nie trzyma „Nie mogę zakończyć” ani „Załadowane wczoraj” (zdjęcie WZ to też zdjęcie —
@@ -587,7 +592,7 @@ async function wstawPrzyciskiOdbioru(pole, t, admin) {
     b.innerHTML = ikonka('plus') + escHtml(o.napis);
     b.onclick = async () => {
       const w = await sprobuj(() => API.post(`/api/trasy/${t.id}/przystanki`,
-        { punkty: [{ typ: 'lokalizacja', id: l.id }], rodzaj: 'odbior', wymogi: 'zdjecie' }), 'Dodano: ' + o.napis);
+        { punkty: [{ typ: 'lokalizacja', id: l.id }], rodzaj: 'odbior' }), 'Dodano: ' + o.napis);
       if (w) pokazEkran('trasa', { id: t.id });
     };
     dodaj.parentNode.insertBefore(b, miejsce);

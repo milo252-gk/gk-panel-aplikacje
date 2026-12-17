@@ -1,7 +1,7 @@
 /* Rdzen aplikacji: logowanie, przelaczanie ekranow, rozmowa z serwerem
    i wysylanie kolejki offline.                                              */
 
-const WERSJA_SKRYPTU = 'trasex-51cebc89cb08';   // stempluje zbuduj.py
+const WERSJA_SKRYPTU = 'trasex-c0d55527491a';   // stempluje zbuduj.py
 
 /* Pamięć przeglądarki (localStorage) — wyłącznie przez Pamiec i ZAWSZE
    z przedrostkiem „gk-trasy.”.
@@ -602,6 +602,9 @@ const Szkice = (() => {
     if (!stan.uz || !kolejkowanieBiuraWlaczone()) return;
     const wyjsciowe = zbierz(kontener, o.filtr);
     const s = czytaj(nazwa);
+    // Szkic zapisany starszą wersją mógł objąć więcej pól niż dzisiejszy filtr (np. dzień, kierowca, auto trasy) —
+    // te pola zapisują się od razu, więc przywrócenie ich nadpisałoby cudze zmiany (recenzja 17.12). Bierzemy tylko pola z filtra.
+    if (s && o.filtr) s.pola = Object.fromEntries(Object.entries(s.pola).filter(([k]) => k.startsWith('r:') || o.filtr.test(k)));
     if (s && JSON.stringify(s.pola) !== JSON.stringify(wyjsciowe)) {
       const o2 = new Date(s.czas);
       const kiedy = String(o2.getHours()).padStart(2, '0') + ':' + String(o2.getMinutes()).padStart(2, '0');
@@ -2118,6 +2121,9 @@ async function wyloguj(cicho) {
     await zapomnijOdpowiedzi(null);
   } catch (e) { /* brak pamieci nie moze zatrzymac wylogowania */ }
   stan.klienci = []; stan.pojazdy = []; stan.lokalizacje = []; stan.ustawienia = {};
+  // 17.12 (filtry CRM): filtry i podręczne listy Sprzedaży (stan._spFiltrKlientow, _spFiltrZadan z „osoba” = poprzednie konto,
+  // _spKlienci z „moj” poprzedniej osoby…) należą do osoby — następna na tym urządzeniu zaczyna od domyślnych.
+  Object.keys(stan).forEach(k => { if (k.startsWith('_sp')) delete stan[k]; });
   pokazLogowanie();
 }
 
@@ -2511,7 +2517,7 @@ const GRUPA_ZAKLADKI = { konta: 'ludzie', dane: 'ludzie', kody: 'konto', ustawie
    przyciski w Ustawieniach (Firma, Ludzie). Same ekrany i ich adresy (#miesiac, #szablony, #lokalizacje, #zaproszenie, linki
    z push i wstęg) zostają; tu tylko mówimy, którą pozycję menu podświetlić, gdy ekran należy do grupy. */
 function pozycjaMenuEkranu(nazwa) {
-  if (nazwa === 'miesiac' || nazwa === 'szablony') return 'trasy';
+  if (nazwa === 'miesiac' || nazwa === 'szablony' || nazwa === 'trasa') return 'trasy';   // ekran trasy (także nowej) — podświetlone „Trasy” (zrzuty Mac 17.12)
   if (nazwa === 'lokalizacje' || nazwa === 'zaproszenie') return 'ustawienia';
   return nazwa;
 }
@@ -2876,7 +2882,7 @@ function oknoKodowAplikacji() {
     tytul: 'Kody QR aplikacji', ikona: 'telefon',
     konto: true,
     tresc: `<p class="konto-drobne">Zeskanuj kod aparatem telefonu, otwórz stronę i dodaj ją do ekranu
-        głównego. Aplikacje hali, Panel Zarządczy SP i GK Flota — konto GK (imię i nazwisko oraz hasło);
+        głównego. Aplikacje hali, GK Strefa Płyt i GK Flota — konto GK (imię i nazwisko oraz hasło);
         inne logowanie jest opisane przy aplikacji.</p>
       <div class="kody-aplikacji" id="kody-aplikacji"><p class="konto-drobne">Wczytuję…</p></div>`,
     // Jak w każdym oknie GK (2026-10-16): drugorzędny „Zamknij” obrysowany po lewej,
@@ -3004,7 +3010,7 @@ function rysujMojeKonto(el) {
   const wyloguj = `<button type="button" id="mk-wyloguj">${ikonka('wyloguj')}Wyloguj</button>`;
   el.innerHTML = `<div class="karta moje-konto">
       <p class="konto-kto"><b>${escHtml(stan.uz.imie)}</b><span>${escHtml(etykietaRoli(stan.uz))}</span><span
-        class="konto-program">Panel Zarządczy SP</span></p>
+        class="konto-program">GK Strefa Płyt</span></p>
       <div class="moje-konto-pozycje" id="mk-przyciski">
         <button type="button" id="mk-dane">${ikonka('dane')}Dane w tym urządzeniu</button>
         ${maKodyQR() ? `<button type="button" id="mk-kody">${ikonka('kody')}${napisKodowQR()}</button>` : ''}
