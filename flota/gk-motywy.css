@@ -14,11 +14,13 @@
 /* ---- Wysoki kontrast: białe tło, czarny tekst, czarny nagłówek i menu, wyraźne ramki (karty mają obrys zamiast miękkiego cienia),
    stany i akcent przyciemnione tak, żeby napis w ich barwie miał na bieli co najmniej 7:1. Bez szarego tekstu na szarym:
    „słaby” tekst to ciemny grafit. Plama akcentu (--pomarancz) jest tu ciemnym bursztynem z BIAŁYM napisem — jasny pomarańcz na bieli
-   miałby 1,9:1; na czarnym menu akcent (--menu-akcent) jest jasny. Alarm zostaje czerwony, ciemniejszy niż w trybie jasnym. */
+   miałby 1,9:1; na czarnym menu akcent (--menu-akcent) jest jasny. Alarm zostaje czerwony, ciemniejszy niż w trybie jasnym.
+   Słownik kolorów GK (właściciel 16.12): „uwaga” = ŻÓŁTY (#5E4C00 na #FFF0A0, 7,3:1), „nasze” = FIOLET (#4A2F80 na #EEE6FF, 8,7:1);
+   kreska żółta #8A6F00 (≥ 3:1 na bieli), fioletowa w barwie napisu. */
 :root[data-gk-kontrast] {
   color-scheme: light;
   --marka-tlo: #000000; --tlo: #FFFFFF; --karta: #FFFFFF; --tlo-podniesione: #FFFFFF; --pole-tlo: #FFFFFF;
-  --tlo-neutralne: #E8E8E8; --info-tlo: #E1ECFF; --nasze-tlo: #FFEFD2; --nasze-tekst: #5C3200;
+  --tlo-neutralne: #E8E8E8; --info-tlo: #E1ECFF; --nasze-tlo: #EEE6FF; --nasze-tekst: #4A2F80; --nasze-znak: #4A2F80;
   --karta-ok: #FFFFFF; --karta-nie: #FFFFFF;
   --toast-tlo: #000000; --toast-tekst: #FFFFFF;
   --hover-jasnosc: .9; --hover-tlo: rgba(0, 0, 0, .1);
@@ -34,7 +36,7 @@
   --pomarancz: #7A4300; --pomarancz-ciemny: #5C3200; --pomarancz-tlo: #FFEFD2;
   --zielony: #0A5229; --zielony-tlo: #E0F5E7;
   --czerwony: #8F0012; --czerwony-tlo: #FFE5E8;
-  --zolty: #5E3D00; --zolty-tlo: #FFF0C7;
+  --zolty: #5E4C00; --zolty-tlo: #FFF0A0; --zolty-znak: #8A6F00;
   --niebieski: #0B3A82; --szary: #333333;
   --cien: 0 0 0 1px #595959;
   --cien-mocny: 0 0 0 2px #000000, 0 18px 50px rgba(0, 0, 0, .45);

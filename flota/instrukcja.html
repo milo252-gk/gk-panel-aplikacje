@@ -5,73 +5,143 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <title>GK Flota — instrukcja</title>
-<!-- Instrukcja do czytania w telefonie (przycisk „Instrukcja” w Moim koncie). Leży w web/, więc trafia na GitHub Pages
-     razem z aplikacją i otwiera się także tam; sw.js trzyma jej kopię na brak zasięgu. Pełna instrukcja do wydruku
-     (instalacja, konta, kopie) to Instrukcja.pdf w folderze programu na komputerze w biurze. Bez skryptów i bez danych. -->
-<style>
-  :root { --grafit: #4E4E4E; --pomarancz: #E0922E; --tlo: #f6f6f7; --karta: #ffffff; --tekst: #2b2b2d; --slaby: #6d6d72; --linia: #e2e2e4; }
-  @media (prefers-color-scheme: dark) { :root { --tlo: #191817; --karta: #232221; --tekst: #ECEBE9; --slaby: #ADABA8; --linia: #3E3D3B; } }
-  * { box-sizing: border-box; }
-  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif; font-size: 16px; line-height: 1.5;
-         color: var(--tekst); background: var(--tlo); padding-bottom: env(safe-area-inset-bottom); }
-  header { background: var(--grafit); color: #fff; padding: 12px 16px; display: flex; align-items: center; gap: 12px;
-           border-bottom: 3px solid var(--pomarancz); position: sticky; top: 0; }
-  header img { height: 32px; width: auto; filter: brightness(0) invert(1); }
-  header h1 { font-size: 18px; margin: 0; flex: 1; }
-  header a { color: #fff; font-weight: 600; text-decoration: none; padding: 8px 12px; border: 1px solid rgba(255,255,255,.5); border-radius: 8px; min-height: 44px; display: inline-flex; align-items: center; }
-  main { max-width: 760px; margin: 0 auto; padding: 16px; }
-  section { background: var(--karta); border: 1px solid var(--linia); border-radius: 12px; padding: 4px 16px 12px; margin-bottom: 14px; }
-  h2 { font-size: 18px; margin: 14px 0 6px; padding-bottom: 4px; border-bottom: 2px solid var(--pomarancz); }
-  p, ul, ol { margin: 6px 0; }
-  ul, ol { padding-left: 22px; }
-  li { margin: 4px 0; }
-  .slabe { color: var(--slaby); font-size: 14px; }
-</style>
+<!-- Instrukcja w aplikacji (od 16.12.2026 zależna od uprawnień, decyzja właściciela): legenda na początku, potem funkcje.
+     Leży w web/, więc trafia na GitHub Pages razem z aplikacją; sw.js trzyma jej kopię na brak zasięgu. Sekcje z
+     data-dla="rola1 rola2" widzi tylko osoba z jedną z tych ról (brak = wszyscy) — gk-instrukcja.js (kopia 1:1 z huba);
+     uprawnienia egzekwuje serwer (flotex.py). „Pobierz PDF” = okno druku tej samej treści. Role Floty: kierowca, biuro,
+     admin (Administrator Floty, także Menedżer). Zrzuty: figure[data-zrzut] (lista w web/zrzuty/zrzuty.json). Motyw: skrypt niżej
+     ustawia data-motyw jak index.html (wspólny „gk.motyw” albo tryb systemu; stare klucze przenosi app.js), zanim wczyta się
+     style.css — bez niego strona byłaby zawsze jasna. Pełna instrukcja do wydruku dla biura — Instrukcja.pdf w folderze programu. -->
+<script>
+(function () {
+  var w = null, c = false;
+  try { w = localStorage.getItem('gk.motyw'); } catch (e) { /* tryb prywatny */ }
+  try { c = !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches); } catch (e) { /* stara przeglądarka */ }
+  var m = (w === 'ciemny' || (w !== 'jasny' && c)) ? 'ciemny' : 'jasny';
+  document.documentElement.setAttribute('data-motyw', m);
+  document.documentElement.style.colorScheme = m === 'ciemny' ? 'dark' : 'light';
+})();
+</script>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="gk-motywy.css">
 </head>
-<body>
-<header>
-  <img src="logo-gkf.png" alt="GK Factory" width="57" height="32">
+<body class="gki" data-instrukcja="flota">
+<main class="gki-strona">
+  <div class="gki-pasek">
+    <a class="gki-wstecz" href="./"><span data-ikona="strzalka-lewo" data-rozmiar="16"></span>Wróć do aplikacji</a>
+    <button type="button" class="gki-pdf" data-pobierz-pdf><span data-ikona="pobierz" data-rozmiar="16"></span>Pobierz PDF</button>
+  </div>
   <h1>GK Flota — instrukcja</h1>
-  <a href="./">Wróć do aplikacji</a>
-</header>
-<main>
+  <p class="gki-opis" data-dopisek-rol></p>
 
-<section>
-<h2>Do czego służy</h2>
-<p>GK Flota pilnuje samochodów firmy. Biuro widzi w jednym miejscu terminy badań, polis i serwisów, a kierowcy raz w miesiącu wysyłają z telefonu zdjęcia auta i stan licznika oraz zgłaszają usterki.</p>
-</section>
+  <section class="gki-sekcja gki-legenda" id="legenda">
+    <h2>Legenda</h2>
+    <h3>Kolory</h3>
+    <div data-legenda-kolory></div>
+    <h3>Ikony</h3>
+    <ul class="gki-ikony">
+      <li data-dla="biuro admin"><span data-ikona="pulpit"></span>Pulpit — co wymaga uwagi</li>
+      <li><span data-ikona="pojazd"></span>Flota / Moje auto</li>
+      <li data-dla="kierowca"><span data-ikona="aparat"></span>Przegląd — zdjęcia auta</li>
+      <li data-dla="biuro admin"><span data-ikona="plan"></span>Terminy</li>
+      <li data-dla="biuro admin"><span data-ikona="raporty"></span>Przeglądy</li>
+      <li><span data-ikona="awaria"></span>Usterki</li>
+      <li><span data-ikona="ratunek"></span>Pomoc w drodze</li>
+      <li><span data-ikona="ustawienia"></span>Ustawienia</li>
+      <li><span data-ikona="szukaj"></span>Szukaj</li>
+      <li><span data-ikona="alerty"></span>Powiadomienia i dźwięk</li>
+      <li data-dla="biuro admin"><span data-ikona="pobierz"></span>Pobierz plik</li>
+    </ul>
+    <h3>Najważniejsze słowa</h3>
+    <dl class="gki-slowa">
+      <dt>Auto</dt><dd>samochód firmy z kartą: rejestracja, kierowca, przebieg, terminy.</dd>
+      <dt>Termin</dt><dd>data do pilnowania: badanie, OC, AC, serwis, opony, tachograf.</dd>
+      <dt>Przegląd</dt><dd>raz w miesiącu zdjęcia auta i stan licznika od kierowcy.</dd>
+      <dt>Do zatwierdzenia</dt><dd>przegląd oddany przez kierowcę, czeka na biuro.</dd>
+      <dt>Usterka</dt><dd>wada auta zgłoszona przez kierowcę; waga mówi, jak pilna.</dd>
+      <dt>Pomoc w drodze</dt><dd>co robić przy awarii, wypadku albo kontroli na drodze; działa bez zasięgu.</dd>
+    </dl>
+    <h3>Twoja rola</h3>
+    <div class="gki-role">
+      <p data-dla="kierowca"><b>Kierowca</b> — widzisz swoje auto i jego terminy, robisz comiesięczny przegląd ze zdjęciami, zgłaszasz usterki i czytasz Pomoc w drodze.</p>
+      <p data-dla="biuro"><b>Biuro</b> — prowadzisz całą flotę: auta, terminy, przeglądy, usterki, Pomoc w drodze i konta kierowców.</p>
+      <p data-dla="admin"><b>Administrator Floty</b> (także Menedżer) — to, co biuro, plus Ustawienia, konta biura, kopie, usuwanie aut i Czyszczenie.</p>
+    </div>
+  </section>
 
-<section>
-<h2>Kierowca: na co dzień</h2>
-<ol>
-  <li><b>Moje auto</b> — dane auta, które prowadzisz, i jego najbliższe terminy.</li>
-  <li><b>Przegląd</b> — raz w miesiącu zrób wszystkie wymagane zdjęcia auta, wpisz stan licznika i wyślij. Biuro zatwierdza przegląd albo zwraca go z powodem — wtedy poprawiasz i wysyłasz jeszcze raz.</li>
-  <li><b>Usterka</b> — opisz, co się dzieje, dodaj zdjęcie i wyślij. Poważna usterka od razu trafia do biura.</li>
-  <li><b>Pomoc w drodze</b> — instrukcja na wypadek awarii na poboczu: telefony i kolejne kroki. Działa także bez zasięgu.</li>
-</ol>
-<p><b>Bez zasięgu</b> aplikacja działa dalej: zdjęcia i zgłoszenia czekają w telefonie (pasek u góry pokazuje ile) i same się wysyłają, gdy wróci internet. Nie kasuj danych aplikacji, zanim pasek nie pokaże, że wszystko poszło. Jeśli serwer jakiegoś zapisu nie przyjmie, raz zobaczysz komunikat „Ten zapis nie wszedł — zrób go jeszcze raz” — zrób to jeszcze raz.</p>
-</section>
+  <h2 class="gki-grupa">Funkcje</h2>
 
-<section>
-<h2>Biuro: codzienna praca</h2>
-<ul>
-  <li><b>Pulpit</b> — kafelki liczb: po terminie, terminy w ciągu 30 dni, zaległe przeglądy, otwarte usterki, do zatwierdzenia. Dotknięcie kafelka otwiera listę z tym filtrem.</li>
-  <li><b>Flota</b> — kartoteka aut; w karcie auta kierowca, przebieg, terminy, usterki i historia przeglądów.</li>
-  <li><b>Terminy</b> — badanie, OC, AC, serwis, opony, tachograf; „Załatwione” samo zakłada następny termin.</li>
-  <li><b>Przeglądy</b> — miesięczne przeglądy od kierowców; „Zatwierdź” albo „Zwróć kierowcy” z powodem.</li>
-  <li><b>Usterki</b> — co jest zgłoszone i w naprawie; zmiana statusu i opis, co zrobiono. Zdjęcie dotknięte w oknie powiększa się nad nim: licznik „2 z 5”, strzałki, Esc zamyka samo zdjęcie.</li>
-  <li><b>Instrukcja w razie awarii</b> — treść, którą kierowca zobaczy na poboczu; uzupełnij ją, jeśli pulpit o to prosi.</li>
-  <li><b>Ustawienia → Ludzie</b> — <b>Zaproś kierowcę</b> (kod QR i adres aplikacji dla telefonu kierowcy) i <b>Konta kierowców</b> (zakładanie i odblokowanie logowania).</li>
-</ul>
-<p class="slabe">Administrator floty ma w Ustawieniach także <b>Pracownicy</b>, <b>Zakład</b> (firma: nazwa i telefon, przeglądy i terminy) i <b>Serwer</b> (dostęp z telefonów, kopie, połączenia GK, poczta). W <b>Kopie i dane</b> jest cicha karta <b>Odrzucone zapisy</b>: zapisy, których serwer nie przyjął, i sporne zapisy biura z tego komputera („Wyślij mimo to”, „Porzuć”) — bez liczników i powiadomień.</p>
-</section>
+  <section class="gki-sekcja" id="moje-auto" data-dla="kierowca">
+    <h2><span data-ikona="pojazd"></span>Moje auto</h2>
+    <p>Dane auta, które prowadzisz, i jego najbliższe terminy. Jeśli masz kilka aut (np. ciągnik z przyczepą), widzisz wszystkie.</p>
+  </section>
 
-<section>
-<h2>Logowanie i konto</h2>
-<p>Logujesz się imieniem i nazwiskiem i hasłem — to samo konto GK we wszystkich aplikacjach GK (PIN-ów już nie ma). Zmień hasło i Wyloguj są w <b>Ustawienia → Moje konto</b> (Wyloguj także na dole menu). Wygląd (jasny, ciemny albo wysoki kontrast, wielkość tekstu) — też w <b>Moje konto</b>, zapisany na koncie. Powiadomienia i dźwięki są pod dzwonkiem.</p>
-<p class="slabe">Konto zakłada Menedżer w Panelu Zarządczym GK → Ustawienia → Pracownicy.</p>
-</section>
+  <section class="gki-sekcja" id="przeglad" data-dla="kierowca">
+    <h2><span data-ikona="aparat"></span>Przegląd</h2>
+    <p>Raz w miesiącu: wpisz stan licznika, zrób wszystkie wymagane zdjęcia auta (aparatem albo z galerii) i wyślij. Bez kompletu zdjęć wysyłka jest zablokowana — program napisze, czego brakuje.</p>
+    <p>Gdy biuro zwróci przegląd, na górze zobaczysz powód i „Popraw i wyślij ponownie”; dorabiasz tylko to, o co prosi biuro.</p>
+    <figure data-zrzut="flota-przeglad-kierowca"><figcaption>Przegląd w telefonie kierowcy</figcaption></figure>
+  </section>
 
+  <section class="gki-sekcja" id="usterka">
+    <h2><span data-ikona="awaria"></span>Usterka</h2>
+    <p data-dla="kierowca">Opisz, co się dzieje, wybierz wagę, dodaj zdjęcie i wyślij. Pod formularzem jest lista Twoich zgłoszeń. „Unieruchamiająca” znaczy, że tym autem dziś nikt nie jedzie.</p>
+    <p data-dla="biuro admin">Ekran Usterki: wszystko, co zgłoszono i jest w naprawie. Zmieniasz status i opisujesz, co zrobiono. Dotknięte zdjęcie powiększa się nad oknem.</p>
+    <p data-dla="admin" class="gki-opis">Przycisk Czyszczenie (na ekranie Usterki) usuwa wybrane stare usterki i historię przeglądów; przed usunięciem powstaje pełna kopia bazy.</p>
+  </section>
+
+  <section class="gki-sekcja" id="pomoc-w-drodze">
+    <h2><span data-ikona="ratunek"></span>Pomoc w drodze</h2>
+    <p data-dla="kierowca">Co zrobić przy awarii, wypadku albo kontroli: telefony i kolejne kroki. Działa także bez zasięgu.</p>
+    <p data-dla="biuro admin">To treść, którą kierowca zobaczy na poboczu. Uzupełnij ją, jeśli Pulpit o to prosi.</p>
+  </section>
+
+  <section class="gki-sekcja" id="pulpit" data-dla="biuro admin">
+    <h2><span data-ikona="pulpit"></span>Pulpit</h2>
+    <p>Liczby w nagłówkach: po terminie, terminy w najbliższych dniach, zaległe przeglądy, otwarte usterki, do zatwierdzenia. Dotknij liczby, żeby otworzyć listę z tym filtrem; pod spodem alarmy od najpilniejszych.</p>
+    <figure data-zrzut="flota-pulpit"><figcaption>Pulpit biura</figcaption></figure>
+  </section>
+
+  <section class="gki-sekcja" id="flota" data-dla="biuro admin">
+    <h2><span data-ikona="pojazd"></span>Flota</h2>
+    <p>Kartoteka aut. „+ Dodaj auto” wystarczy z samym numerem rejestracyjnym. Kierowcę zmieniasz przyciskiem <b>Kierowca</b> na karcie auta; „Kto prowadził” pokazuje historię przypisań.</p>
+    <p><b>Pobierz</b> daje zestawienia (Flota, Koszty, Tankowania) w Excelu, PDF albo CSV; <b>Wczytaj z pliku</b> dodaje tankowania i koszty z Excela albo CSV.</p>
+    <p data-dla="admin" class="gki-opis">„Wycofaj z floty” (tylko administrator) niczego nie kasuje — auto znika z list, a historia zostaje.</p>
+  </section>
+
+  <section class="gki-sekcja" id="terminy" data-dla="biuro admin">
+    <h2><span data-ikona="plan"></span>Terminy</h2>
+    <p>Jedna lista wszystkich dat do pilnowania, jako lista albo kalendarz. „+ Dodaj termin”, „Popraw”, a <b>Załatwione</b> zamyka termin i od razu zakłada następny.</p>
+  </section>
+
+  <section class="gki-sekcja" id="przeglady" data-dla="biuro admin">
+    <h2><span data-ikona="raporty"></span>Przeglądy</h2>
+    <p>Kolejka „Do zatwierdzenia”: zdjęcia, stan licznika i ile kilometrów od poprzedniego przeglądu. <b>Zatwierdź</b> albo <b>Zwróć kierowcy</b> z powodem — ten tekst czyta kierowca, więc napisz konkretnie.</p>
+    <p><b>Wykonaj przegląd wewnętrzny</b>: lista punktów z oceną i podpisem. Przy punkcie z zastrzeżeniem możesz dodać zdjęcie; punkt „usterka” zakłada usterkę.</p>
+    <p>Pobierz: zestawienie przeglądów oraz Punkty przeglądów i Zdjęcia przeglądów (wiersz na punkt i na zdjęcie).</p>
+    <figure data-zrzut="flota-przeglady"><figcaption>Przeglądy do zatwierdzenia</figcaption></figure>
+  </section>
+
+  <section class="gki-sekcja" id="ustawienia">
+    <h2><span data-ikona="ustawienia"></span>Ustawienia i konto</h2>
+    <p>Logujesz się imieniem i nazwiskiem i hasłem — raz na 16 godzin na tym urządzeniu; to samo konto GK we wszystkich aplikacjach GK. Konto zakłada Menedżer w Panelu Zarządczym GK → Ustawienia → Pracownicy. <b>Ustawienia → Moje konto</b>: Wygląd, Zmień hasło, Wyloguj.</p>
+    <p data-dla="biuro admin">Ustawienia → Ludzie: <b>Zaproś kierowcę</b> (kod QR i adres aplikacji dla telefonu) i <b>Konta kierowców</b> (zakładanie i odblokowanie logowania).</p>
+    <p data-dla="admin">Także Pracownicy, Zakład (dane firmy, punkty przeglądu, terminy, telefon do biura) i Serwer (dostęp z telefonów, kopie, połączenia GK, poczta). Karta <b>Odrzucone zapisy</b> pokazuje zapisy, których serwer nie przyjął.</p>
+  </section>
+
+  <section class="gki-sekcja" id="bez-internetu">
+    <h2>Bez internetu</h2>
+    <p data-dla="kierowca">Zdjęcia i zgłoszenia czekają w telefonie (pasek u góry pokazuje ile) i wyślą się same, gdy wróci sieć. Nie kasuj danych aplikacji, zanim wszystko nie pójdzie.</p>
+    <p data-dla="biuro admin">Gdy program w biurze nie odpowiada, ekrany pokazują dane z ostatniego połączenia, a część zmian (przeglądy, usterki, dane auta) czeka w tym komputerze i wyśle się sama.</p>
+    <p>Gdy serwer nie przyjmie zapisu, raz zobaczysz „Ten zapis nie wszedł — zrób go jeszcze raz”.</p>
+  </section>
+
+  <section class="gki-sekcja" id="co-nowego">
+    <h2>Co nowego</h2>
+    <div data-co-nowego="co-nowego.json"></div>
+  </section>
 </main>
+<script src="gk-ikony.js"></script>
+<script src="gk-instrukcja.js"></script>
 </body>
 </html>

@@ -6,7 +6,7 @@
    API, sprobuj). Pliki ekranow nic wlasnego w tych sprawach nie robia.
    Instrukcja "jak dodac ekran" stoi na samym koncu pliku.                   */
 
-const WERSJA_SKRYPTU = 'flotex-b6fc5318535b';   // stempluje zbuduj.py
+const WERSJA_SKRYPTU = 'flotex-d1f881d8a235';   // stempluje zbuduj.py
 
 /* localStorage tylko przez te trzy funkcje.
 
@@ -375,14 +375,33 @@ function polskaData(iso) {
   return `${d}.${m}.${r}`;
 }
 function samaGodzina(czas) { return czas ? String(czas).slice(11, 16) : ''; }
+/* STYL-GK §1d.6 (właściciel 16.12, zmiana tego samego dnia): data na EKRANIE zawsze pełna — „16.12.2026”, chwila
+   „16.12.2026 14:30” (bez „Dziś/Wczoraj”, bez przecinka). Jedno miejsce dla całej aplikacji; polskaData() daje to samo
+   i zostaje tam, gdzie data idzie dalej (pole formularza, wydruk, szukanie). Eksporty (PDF, xlsx, nazwy plików) robi serwer. */
+/* Dzień RRRR-MM-DD z zegara TEGO urządzenia (bez UTC); własna kopia, żeby funkcje daty nie zależały od reszty pliku. */
+function dzienUrzadzenia(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+function dzienNaEkranie(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ''));
+  return m ? `${m[3]}.${m[2]}.${m[1]}` : String(iso || '');
+}
+function chwilaNaEkranie(t) {
+  const s = String(t || '');
+  if (/T\d{2}:\d{2}.*(Z|[+-]\d{2}:?\d{2})$/.test(s)) {          // ISO z telefonu (UTC) → czas lokalny
+    const d = new Date(s);
+    return isNaN(d.getTime()) ? s : dzienNaEkranie(dzienUrzadzenia(d)) + ' ' + d.toTimeString().slice(0, 5);
+  }
+  const m = /^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}))?/.exec(s);   // zapis bazy „2026-12-16 14:30:00” (czas biura)
+  if (!m) return s;
+  return m[2] ? `${dzienNaEkranie(m[1])} ${m[2]}` : dzienNaEkranie(m[1]);
+}
 /* Chwila zapisana w telefonie jako ISO w UTC („…T22:15:00.000Z”) → „13.10.2026 00:15”
    w czasie lokalnym. Ucięty tekst ISO pokazywał godzinę o dwie za wcześnie. */
 function czasLokalny(iso) {
   const d = new Date(iso || '');
   if (isNaN(d.getTime())) return String(iso || '');
-  const dwie = n => String(n).padStart(2, '0');
-  return `${dwie(d.getDate())}.${dwie(d.getMonth() + 1)}.${d.getFullYear()} `
-    + `${dwie(d.getHours())}:${dwie(d.getMinutes())}`;
+  return chwilaNaEkranie(d.toISOString());   // §1d.6: „Dziś, 14:30” (czas lokalny)
 }
 
 /* Przebieg zawsze z odstępami: „128 400 km". Sześć cyfr ciągiem czyta się
@@ -462,7 +481,7 @@ function okno({ tytul, tresc, przyciski, poOtwarciu, szerokie, konto, szkic }) {
     b.onclick = () => p.klik(zamknijOkno);      // akcja sama decyduje, czy zamknąć
     stopka.appendChild(b);
   });
-  document.getElementById('okno').style.maxWidth = szerokie ? '860px' : '';
+  document.getElementById('okno').style.maxWidth = szerokie ? '880px' : '';   // STYL-GK §1d.12: szerokie okno 880 px (zwykłe 560 px w style.css)
   tlo.classList.remove('ukryty');
   oznaczOtwarteOkno();
   poleTresci.scrollTop = 0;
@@ -2214,6 +2233,8 @@ function menuDlaRoli() {
   document.querySelectorAll('.tylko-administrator')
     .forEach(e => e.classList.toggle('ukryty', !jestAdministratorem()));
   document.querySelectorAll('.tylko-kierowca').forEach(e => e.classList.toggle('ukryty', biuro));
+  // §1d.10 (16.12): kierowca na telefonie czyta treść 16 px (w aucie, w słońcu) — jak w Panelu SP (style.css, rola-kierowca).
+  document.body.classList.toggle('rola-kierowca', !biuro);
   // D103: biuro/administrator z przypisanym autem (albo oznaczony w Panelu jako „Kierowca GK Flota”) ma w menu
   // bocznym „Moje auto” i „Przegląd” — te same ekrany co kierowca, na jego własnym aucie.
   if (biuro && stan.uz && stan.uz.moje_auto) {
@@ -2887,7 +2908,7 @@ function oknoPowiadomien() {
 const PAMIEC_POWIADOMIEN = 'powiadomienia-lista';   // Kolejka (IndexedDB) — kopia listy na drogę bez sieci
 function czasPowiadomienia(czas) {
   const s = String(czas || '');
-  return /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(s) ? `${polskaData(s)} ${samaGodzina(s.replace('T', ' '))}` : s;
+  return /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(s) ? chwilaNaEkranie(s) : s;   // §1d.6
 }
 async function rysujListePowiadomien(el) {
   if (!el) return;
@@ -3671,6 +3692,7 @@ async function wejdzDoAplikacji() {
   // Tylko konto biura z hasłem krótszym niż 8 znaków (D46). Konta z GK Trasy to
   // kierowcy — ich hasło (także dawne 4 cyfry) może być dowolne (D74), więc żadnego ostrzeżenia.
   if (stan.uz.haslo_startowe && jestBiuro() && stan.uz.zrodlo !== 'trasex') oknoStartowegoHasla();
+  if (window.GKCoNowego) GKCoNowego.start({ aplikacja: 'flota', konto: stan.uz.id, role: [stan.uz.rola] });   // 16.12: okno „Co nowego” raz po wydaniu
 }
 
 /* Trwała pamięć: bez niej iOS i Android mogą po cichu wyczyścić IndexedDB

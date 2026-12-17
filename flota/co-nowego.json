@@ -1,0 +1,24 @@
+{
+  "aplikacja": "flota",
+  "opis": "Co nowego w GK Flota. Okno pokazuje raz najnowszy wpis (3–5 punktów dla roli osoby); historia jest w Instrukcji. dla = role kierowca, biuro, admin (puste = wszyscy).",
+  "wpisy": [
+    {
+      "id": "2026.12.16",
+      "data": "2026-12-16",
+      "tytul": "Nowe kolory i nowa instrukcja",
+      "okno": false,
+      "punkty": [
+        { "tekst": "Nowe kolory: jeden kolor znaczy wszędzie to samo. Czerwony — pilne, żółty — czeka na decyzję, niebieski — w toku, zielony — zrobione. Pomarańczowy to tylko przycisk do kliknięcia.",
+          "dla": [] },
+        { "tekst": "Nowa Instrukcja (menu → Instrukcja): na początku legenda kolorów, ikon i słów, potem tylko to, co dotyczy Twojej roli. „Pobierz PDF” zapisze ją do pliku.",
+          "dla": [] },
+        { "tekst": "Zdjęcie powiększa się nad oknem: strzałki przechodzą do następnego, Esc albo „Zamknij” zamyka samo zdjęcie — tekst wpisany w oknie zostaje.",
+          "dla": [] },
+        { "tekst": "Przegląd wewnętrzny: przy punkcie „do obserwacji” albo „usterka” możesz dodać zdjęcie tego punktu.",
+          "dla": ["biuro", "admin"] },
+        { "tekst": "Przeglądy → Pobierz: nowe zestawienia „Punkty przeglądów” i „Zdjęcia przeglądów” (Excel, PDF, CSV).",
+          "dla": ["biuro", "admin"] }
+      ]
+    }
+  ]
+}

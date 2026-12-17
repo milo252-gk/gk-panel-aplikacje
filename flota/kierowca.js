@@ -126,7 +126,7 @@ function kartaMojegoAuta(p, okres, czeka) {
 
       <p><b>Licznik:</b> ${p.przebieg != null
         ? escHtml(kilometry(p.przebieg)) : '<span class="slaby">jeszcze nie spisany</span>'}
-        ${p.przebieg_o ? `<span class="slaby male">(${escHtml(polskaData(p.przebieg_o))})</span>`
+        ${p.przebieg_o ? `<span class="slaby male">(${escHtml(dzienNaEkranie(p.przebieg_o))})</span>`
                        : ''}</p>
 
       ${pr.do_zrobienia && wTelefonie ? `<div class="wstega info">
@@ -146,7 +146,7 @@ function kartaMojegoAuta(p, okres, czeka) {
              'miesiąc', 'miesiące', 'miesięcy')}).</div>
          <button data-protokol-pojazd="${p.id}" style="width:100%">Zrób przegląd teraz</button>`
       : `<div class="wstega ok">Przegląd za ${escHtml(miesiacSlownie(pr.okres || okres))} jest oddany${
-          pr.wykonano_o ? ' ' + escHtml(polskaData(pr.wykonano_o)) : ''}${
+          pr.wykonano_o ? ' ' + escHtml(dzienNaEkranie(pr.wykonano_o)) : ''}${
           pr.status === 'zatwierdzony' ? ' i zatwierdzony przez biuro' : ' — czeka na biuro'}.</div>
          <button data-protokol-pojazd="${p.id}" style="width:100%">Otwórz przegląd</button>`}
     </div>
@@ -158,9 +158,9 @@ function kartaMojegoAuta(p, okres, czeka) {
       <details class="karta karta-zwijana" open><summary>Moje terminy</summary>
         <div class="zwijana-tresc">${(p.terminy.lista).map(t => `
           <div class="brak">
-            <span class="plakietka p-${escHtml(t.stan)}">${escHtml(opisTerminu(t.dni))}</span>
+            <span class="plakietka p-${escHtml(klasaTerminu(t.stan))}">${escHtml(opisTerminu(t.dni))}</span>
             <span><b>${escHtml(t.nazwa)}</b>${t.termin
-              ? ' — do ' + escHtml(polskaData(t.termin)) : ''}</span>
+              ? ' — do ' + escHtml(dzienNaEkranie(t.termin)) : ''}</span>
           </div>`).join('')}</div></details>` : ''}
 
     ${(p.usterki || []).length ? `
@@ -170,7 +170,7 @@ function kartaMojegoAuta(p, okres, czeka) {
             <span class="plakietka p-${escHtml(u.status)}">${
               escHtml(opisKodu(OPIS_USTERKI, u.status))}</span>
             <span>${escHtml(u.opis)}<br><span class="slaby male">${
-              escHtml(polskaData(u.utworzono))}</span></span>
+              escHtml(dzienNaEkranie(u.utworzono))}</span></span>
           </div>`).join('')}</div></details>` : ''}`;
 }
 
@@ -322,7 +322,7 @@ async function podsumowanieOddanego(pole, p, auta, pr, okres) {
   const token = g && (g.zdjecia || []).length ? await TokenZdjec.daj().catch(() => null) : null;
   pole.innerHTML = `
     <div class="wstega ok" id="pg-oddany">Przegląd za ${escHtml(miesiacSlownie(okres))} oddany${
-      pr.wykonano_o ? ' ' + escHtml(polskaData(pr.wykonano_o)) : ''} — czeka na biuro.</div>
+      pr.wykonano_o ? ' ' + escHtml(dzienNaEkranie(pr.wykonano_o)) : ''} — czeka na biuro.</div>
     <div class="karta">
       ${auta.length > 1 ? `<label class="pole">Auto
         <select id="pg-pojazd">${auta.map(a => `<option value="${a.id}"${

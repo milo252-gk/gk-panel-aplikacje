@@ -174,7 +174,7 @@ EKRANY.ustawienia = {
         </div>
         ${terminyStan.ostatnio ? `<p class="slaby male">Automat terminów: ${
           escHtml(terminyStan.stan || '')}, ostatnio ${escHtml(terminyStan.ostatnio)}${
-          terminyStan.pilne ? `, pilnych terminów: ${terminyStan.pilne}` : ''}.</p>` : ''}
+          terminyStan.pilne ? `, terminów blisko: ${terminyStan.pilne}` : ''}.</p>` : ''}
         ${jakDziala(`<p>Program pilnuje terminów zawsze — widać je na pulpicie i w kalendarzu, także przy wyłączonym
           automacie. Przełącznik decyduje tylko o tym, czy program ma sam z siebie wysyłać e-maile; fabrycznie jest wyłączony,
           bo program nie pisze do ludzi bez wiedzy człowieka.</p>`)}
@@ -651,7 +651,7 @@ function sekcjaGithub(u) {
       ${p.adres ? `<div class="wstega info">Adres dla telefonów:<br>
         <a href="${escHtml(p.adres)}" target="_blank" rel="noopener"><b>${escHtml(p.adres)}</b></a></div>` : ''}
 
-      ${p.opublikowano ? dlaSerwisu(`<p class="male">Wysłano: <b>${escHtml(polskaData(p.opublikowano))} ${escHtml(samaGodzina(p.opublikowano))}</b> ·
+      ${p.opublikowano ? dlaSerwisu(`<p class="male">Wysłano: <b>${escHtml(chwilaNaEkranie(p.opublikowano))}</b> ·
         wersja na Pages <code>${escHtml(p.wersja_pages || '?')}</code>, programu <code>${escHtml(p.wersja_programu || '?')}</code></p>`,
         'u-pages-serwis') : ''}
       ${jakDziala(`<p>Na GitHub Pages leży sam wygląd aplikacji, bez danych firmy. Program podaje Panelowi Zarządczemu GK
@@ -816,7 +816,7 @@ function wstegiAlarmow(alarmy, czescNaWidoku) {
    jedno zdanie, szczegóły w „Jak to działa” (te same zdania co GK Trasy).       */
 function sekcjaKopii(u) {
   const k = u.kopia || {};
-  const kiedy = k.ostatnia ? `${polskaData(k.ostatnia)} ${samaGodzina(k.ostatnia)}` : '';
+  const kiedy = k.ostatnia ? chwilaNaEkranie(k.ostatnia) : '';
   const [klasa, opis] = k.trwa ? ['p-oczekuje', 'kopia w toku…']
     : !k.folder ? ['p-oczekuje', 'tylko na tym komputerze']
     : k.blad || k.dostepny === false ? ['p-odrzucony', 'nie działa']
@@ -874,7 +874,7 @@ function kartaOdrzuconychZapisow() {
 }
 function wierszeOdrzuconychZapisow(odp) {
   return ((odp && odp.zapisy) || []).map(z => ({
-    kiedy: z.czas ? `${polskaData(z.czas)} ${samaGodzina(z.czas)}` : '',
+    kiedy: z.czas ? chwilaNaEkranie(z.czas) : '',
     osoba: z.osoba || '—',
     rodzaj: RODZAJE_ODRZUCONYCH[z.typ] || z.typ || '—',
     powod: String(z.powod || ''),

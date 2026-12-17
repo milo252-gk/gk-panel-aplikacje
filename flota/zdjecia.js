@@ -349,12 +349,12 @@ const Zdjecia = (() => {
 
   function plakietkaKadru(u, ile, wBiurze) {
     if (ile) {
-      return `<span class="plakietka p-wykonany">${ile} `
+      return `<span class="plakietka p-w_toku">${ile} `
         + `${odmiana(ile, 'zdjęcie', 'zdjęcia', 'zdjęć')}</span>`;
     }
     // Kadr, który biuro już ma (przegląd odrzucony albo dosyłany): nie straszymy
     // czerwonym „brak" — nowe zdjęcie robi się tylko wtedy, gdy biuro o nie prosi.
-    if (wBiurze) return '<span class="plakietka p-wykonany">jest w biurze</span>';
+    if (wBiurze) return '<span class="plakietka">jest w biurze</span>';
     return u.obowiazkowe
       ? '<span class="plakietka p-zalegly">brak</span>'
       : '<span class="plakietka p-oczekuje">nieobowiązkowe</span>';

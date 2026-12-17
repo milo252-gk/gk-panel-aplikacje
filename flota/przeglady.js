@@ -204,7 +204,7 @@ function pozycjaProtokolu(g, biuro) {
             ? ` · ${g.ile_zdjec} ` + odmiana(g.ile_zdjec, 'zdjęcie', 'zdjęcia', 'zdjęć')
             : ''}</span>` : ''}
         ${g.wykonano_o && g.status !== 'oczekuje' && g.status !== 'zalegly'
-          ? `<span class="dopisek slaby">oddany ${escHtml(polskaData(g.wykonano_o))}</span>` : ''}
+          ? `<span class="dopisek slaby">oddany ${escHtml(dzienNaEkranie(g.wykonano_o))}</span>` : ''}
         ${g.uwagi ? `<span class="dopisek"><b>Uwagi kierowcy:</b> ${escHtml(g.uwagi)}</span>` : ''}
         ${(g.status === 'wykonany' || g.status === 'odrzucony') && (g.braki || []).length
           ? `<span class="dopisek brak-kadrow">Brakuje zdjęć: ${g.braki.map(b => escHtml(b.etykieta || b)).join(', ')}</span>` : ''}
@@ -256,7 +256,7 @@ EKRANY.protokol = {
         Powód: ${escHtml(g.powod || 'nie podano')}</div>` : ''}
       ${g.status === 'zatwierdzony' ? `<div class="wstega ok">
         Zatwierdzony${g.zatwierdzil_imie ? ' przez ' + escHtml(g.zatwierdzil_imie) : ''}${
-          g.zatwierdzono_o ? ' ' + escHtml(polskaData(g.zatwierdzono_o)) : ''}.</div>` : ''}
+          g.zatwierdzono_o ? ' ' + escHtml(dzienNaEkranie(g.zatwierdzono_o)) : ''}.</div>` : ''}
 
       <div class="karta">
         <div class="karta-gora">
@@ -280,7 +280,7 @@ EKRANY.protokol = {
                 ? ` — przejechane <b>${escHtml(kilometry(g.przejechane))}</b>` : ''}</p>` : ''}
           </div>
           <div>
-            ${g.wykonano_o ? `<p><b>Wykonany:</b> ${escHtml(polskaData(g.wykonano_o))}</p>` : ''}
+            ${g.wykonano_o ? `<p><b>Wykonany:</b> ${escHtml(dzienNaEkranie(g.wykonano_o))}</p>` : ''}
           </div>
         </div>
         ${g.uwagi ? `<p class="dopisek"><b>Uwagi kierowcy:</b> ${escHtml(g.uwagi)}</p>` : ''}
@@ -611,7 +611,7 @@ EKRANY.usterki = {
             <span class="nazwa">${escHtml(u.opis)}</span>
             <span class="adres">${u.zglosil_imie
               ? 'zgłosił ' + escHtml(u.zglosil_imie) + ' · ' : ''}${
-              escHtml(polskaData(u.utworzono))}</span>
+              escHtml(dzienNaEkranie(u.utworzono))}</span>
             ${u.rozwiazanie ? `<span class="dopisek">${escHtml(u.rozwiazanie)}</span>` : ''}
           </span>
           ${(u.zdjecia || []).length ? `<button type="button" class="miniatura-usterki"
@@ -661,7 +661,7 @@ function oknoUsterki(u, token) {
     tresc: `
       <div class="zgloszenie-usterki">
         <p class="slaby male">${escHtml(u.rejestracja || '')}${u.zglosil_imie
-          ? ' · zgłosił ' + escHtml(u.zglosil_imie) : ''} · ${escHtml(polskaData(u.utworzono))}</p>
+          ? ' · zgłosił ' + escHtml(u.zglosil_imie) : ''} · ${escHtml(dzienNaEkranie(u.utworzono))}</p>
         <p class="opis-usterki">${escHtml(u.opis)}</p>
         ${zdjecia.length ? `<div class="zdjecia-usterki">${zdjecia.map((plik, i) => `
           <a href="${escHtml(adresZdjecia(plik, token))}" target="_blank" rel="noopener"

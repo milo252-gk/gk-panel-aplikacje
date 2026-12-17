@@ -219,7 +219,7 @@ function oknoCzyszczenia(dane) {
   const wierszUsterki = u => `<label class="plaska" style="display:flex;gap:8px;align-items:flex-start;padding:4px 0">
       <input type="checkbox" data-usterka="${u.id}" data-otwarta="${u.status === 'zamknieta' ? '0' : '1'}"
              data-zdjec="${Number(u.ile_zdjec) || 0}">
-      <span>${escHtml(polskaData(u.utworzono))} · <b>${escHtml(u.rejestracja)}</b> · ${escHtml(skrot(u.opis, 80))}
+      <span>${escHtml(dzienNaEkranie(u.utworzono))} · <b>${escHtml(u.rejestracja)}</b> · ${escHtml(skrot(u.opis, 80))}
       <span class="slaby">· ${escHtml(opisKodu(OPIS_WAGI, u.waga))} · ${u.status === 'zamknieta'
         ? 'zamknięta' : `<b>${escHtml(opisKodu(OPIS_USTERKI, u.status))}</b>`}${zdjecia(u.ile_zdjec)}</span></span></label>`;
   const wierszPrzegladu = p => `<label class="plaska" style="display:flex;gap:8px;align-items:flex-start;padding:4px 0">

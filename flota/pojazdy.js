@@ -113,6 +113,11 @@ const NAZWY_RODZAJU = {
 
 /* Opis terminu w jednym zdaniu, po polsku, z odmianą. „za 1 dni" na liście
    stu aut czyta się jak usterka programu, a nie jak termin.                 */
+/* Słownik kolorów 16.12 (decyzja właściciela): „pilne” (ćwierć okna ostrzegania) i „blisko” to na ekranie jedno — żółta
+   plakietka „termin blisko” (p-blisko); po terminie zostaje czerwone. Stan z serwera (po_terminie / pilne / blisko / ok)
+   się nie zmienia — tylko klasa wyglądu. */
+// 17.12 (słownik §1b): odległy termin („ok”) jest szary (p-daleko), nie zielony — zielony znaczy „zrobione”.
+function klasaTerminu(stan) { return stan === 'pilne' ? 'blisko' : stan === 'ok' ? 'daleko' : String(stan || ''); }
 function opisTerminu(dni) {
   if (dni === null || dni === undefined) return 'data nieczytelna';
   if (dni < 0) return `${-dni} ${odmiana(-dni, 'dzień', 'dni', 'dni')} po terminie`;
@@ -139,7 +144,7 @@ function plakietkaTerminu(t) {
   if (!t || !t.najblizszy) {
     return '<span class="plakietka">brak dat</span>';
   }
-  return `<span class="plakietka p-${escHtml(t.stan)}">${escHtml(t.najblizszy.nazwa)}
+  return `<span class="plakietka p-${escHtml(klasaTerminu(t.stan))}">${escHtml(t.najblizszy.nazwa)}
           — ${escHtml(opisTerminu(t.dni))}</span>`;
 }
 
@@ -219,10 +224,10 @@ EKRANY.pulpit = {
 /* Kafelki Pulpitu — standard GK-KAFELKI (właściciel 2026-12-07: „równy standard, zasady i wygląd między aplikacjami”).
    Na Pulpicie pokazujemy tylko liczby większe od zera, jak Panel Zarządczy GK/SP: zero nie jest powodem, żeby
    otworzyć pulpit; same zera → jedno spokojne zdanie. Stan to TYLKO kolor liczby, wg słownika GK:
-     pilne (czerwony) = po terminie albo coś stoi:  „Po terminie”; „Otwarte usterki”, gdy któraś unieruchamia auto
+     pilne (czerwony) = po terminie albo coś stoi:  „Po terminie”; „Zaległe przeglądy” (decyzja 17.12: licznik i kółko
+                        w wierszu jednym kolorem, czerwonym); „Otwarte usterki”, gdy któraś unieruchamia auto
                         (jak awaria, która zatrzymuje linię w Panelu — auto stoi);
-     uwaga (bursztyn) = zbliża się termin albo czeka robota: „Terminy w ciągu N dni”, „Zaległe przeglądy” (przegląd
-                        należy się w tym miesiącu — termin to koniec miesiąca, nie minął), pozostałe „Otwarte usterki”,
+     uwaga (bursztyn) = zbliża się termin albo czeka robota: „Terminy w ciągu N dni”, pozostałe „Otwarte usterki”,
                         „Do zatwierdzenia”.
    Liczb nie liczymy tutaj — oddaje je serwer (flotex.py → a_pulpit). Usterki unieruchamiające serwer sortuje na początek
    listy `usterki`, więc wystarczy jej pierwsza część (lista ma do 40 pozycji). */
@@ -234,7 +239,7 @@ function kafelkiPulpitu(kaf, usterki) {
     { kafel: 'terminy', miara: 'po-terminie', etykieta: 'Po terminie', ile: kaf.po_terminie, klasa: 'pilne' },
     { kafel: 'terminy', miara: 'w-oknie', etykieta: `Terminy w ciągu ${okno} ${odmiana(okno, 'dnia', 'dni', 'dni')}`,
       ile: kaf.terminy_w_oknie, klasa: 'uwaga' },
-    { kafel: 'zalegle', miara: 'zalegle', etykieta: 'Zaległe przeglądy', ile: kaf.zalegle, klasa: 'uwaga' },
+    { kafel: 'zalegle', miara: 'zalegle', etykieta: 'Zaległe przeglądy', ile: kaf.zalegle, klasa: 'pilne' },   // 17.12: jak kółko w wierszu
     { kafel: 'usterki', miara: 'usterki', etykieta: 'Otwarte usterki', ile: kaf.usterki, klasa: autoStoi ? 'pilne' : 'uwaga' },
     { kafel: 'do-zatwierdzenia', miara: 'do-zatwierdzenia', etykieta: 'Do zatwierdzenia', ile: kaf.do_zatwierdzenia, klasa: 'uwaga' },
   ].map(k => Object.assign(k, { ile: Number(k.ile) || 0 })).filter(k => k.ile > 0);
@@ -330,15 +335,15 @@ function listaAlarmow(alarmy) {
             Żaden termin nie zbliża się do końca. Nic nie wymaga reakcji.</div>`;
   }
   return alarmy.map(a => `
-    <button class="pozycja s-${escHtml(a.stan)}" data-pojazd="${a.pojazd}">
+    <button class="pozycja s-${escHtml(klasaTerminu(a.stan))}" data-pojazd="${a.pojazd}">
       <span class="numer">${escHtml(a.rejestracja || '')}</span>
       <span class="srodek">
         <span class="nazwa">${escHtml(a.nazwa || a.rodzaj || 'termin')}</span>
         <span class="adres">${a.kierowca_imie ? escHtml(a.kierowca_imie) : 'bez kierowcy'}</span>
-        ${a.termin ? `<span class="dopisek slaby">do ${escHtml(polskaData(a.termin))}</span>` : ''}
+        ${a.termin ? `<span class="dopisek slaby">do ${escHtml(dzienNaEkranie(a.termin))}</span>` : ''}
       </span>
       <span class="prawo">
-        <span class="plakietka p-${escHtml(a.stan)}">${escHtml(opisTerminu(a.dni))}</span>
+        <span class="plakietka p-${escHtml(klasaTerminu(a.stan))}">${escHtml(opisTerminu(a.dni))}</span>
       </span>
     </button>`).join('');
 }
@@ -383,7 +388,7 @@ function listaUsterekPulpitu(usterki) {
       <span class="numer">${escHtml(u.rejestracja || '')}</span>
       <span class="srodek">
         <span class="nazwa">${escHtml(u.opis)}</span>
-        <span class="adres">zgłoszona ${escHtml(polskaData(u.utworzono))}</span>
+        <span class="adres">zgłoszona ${escHtml(dzienNaEkranie(u.utworzono))}</span>
       </span>
       <span class="prawo">
         <span class="plakietka p-${escHtml(u.waga)}">${escHtml(opisKodu(OPIS_WAGI, u.waga))}</span>
@@ -426,7 +431,7 @@ EKRANY.pojazdy = {
         <span class="duza-ikona">${GKIkony.html('pojazd', 38)}</span>
         ${f.rodzaj ? 'Nic nie pasuje do tych warunków.'
           : (biuro ? 'Nie ma jeszcze żadnego auta — dodaj pierwsze.'
-                   : 'Nie masz przypisanego żadnego auta. Zgłoś to biuru.' + kontaktBiura())}</div>`}
+                   : 'Nie masz przypisanego auta — zgłoś to biuru.' + kontaktBiura())}</div>`}
     `;
 
     // Szukanie po tekście jest tylko w nagłówku (#gora-szukaj): jedno pole, jedno
@@ -529,7 +534,7 @@ function szukajMapuj(dane) {
     tytul: (g.rejestracja || '') + ' — ' + (g.okres || ''),
     opis: [opisKodu(OPIS_STATUSU, g.status), g.kierowca_imie].filter(Boolean).join(' · ') }));
   const terminy = (dane.terminy || []).map(t => ({ rodzaj: 'termin', id: t.id, pojazd: t.pojazd,
-    tytul: (t.rejestracja || '') + ' — ' + (t.nazwa || '') + ' ' + polskaData(t.termin),
+    tytul: (t.rejestracja || '') + ' — ' + (t.nazwa || '') + ' ' + dzienNaEkranie(t.termin),
     opis: t.dni == null ? '' : opisTerminu(t.dni) }));
   return { auta, usterki, przeglady, terminy };
 }
@@ -778,7 +783,7 @@ EKRANY.pojazd = {
               : '<span class="slaby">brak — auto nie jest nikomu przypisane</span>'}</p>
             <p><b>Przebieg:</b> ${p.przebieg != null ? escHtml(kilometry(p.przebieg)) : '—'}
               ${p.przebieg_o ? `<span class="slaby male">(spisany ${
-                escHtml(polskaData(p.przebieg_o))})</span>` : ''}</p>
+                escHtml(dzienNaEkranie(p.przebieg_o))})</span>` : ''}</p>
             <p><b>Przegląd wewnętrzny:</b> co ${p.przeglad_co_mies || 1}
               ${odmiana(p.przeglad_co_mies || 1, 'miesiąc', 'miesiące', 'miesięcy')}</p>
           </div>
@@ -825,7 +830,7 @@ EKRANY.pojazd = {
           ? (p.usterki || []).map(u => `<div class="brak">
               <span class="plakietka p-${escHtml(u.waga)}">${escHtml(opisKodu(OPIS_WAGI, u.waga))}</span>
               <span>${escHtml(u.opis)}<br><span class="slaby male">zgłoszona ${
-                escHtml(polskaData(u.utworzono))}</span></span></div>`).join('')
+                escHtml(dzienNaEkranie(u.utworzono))}</span></span></div>`).join('')
           : '<p class="slaby">Nic nie wisi na tym aucie.</p>'}</div></details>
 
       <div class="przyciski"><button id="p-wroc">${ikonka('strzalka-lewo')}Wróć do floty</button>
@@ -871,10 +876,10 @@ function terminyPojazdu(t, biuro) {
   if (!lista.length) return '<p class="slaby">Nie wpisano żadnej pilnowanej daty.</p>' + podpowiedz;
   return lista.map(w => `
     <div class="brak">
-      <span class="plakietka p-${escHtml(w.stan)}">${escHtml(opisTerminu(w.dni))}</span>
+      <span class="plakietka p-${escHtml(klasaTerminu(w.stan))}">${escHtml(opisTerminu(w.dni))}</span>
       <span>${biuro ? `<button class="tekstowy" data-do-terminow="${escHtml(w.rodzaj)}"
           title="Otwórz ten termin w Terminach"><b>${escHtml(w.nazwa)}</b></button>`
-          : `<b>${escHtml(w.nazwa)}</b>`}${w.termin ? ' — do ' + escHtml(polskaData(w.termin)) : ''}
+          : `<b>${escHtml(w.nazwa)}</b>`}${w.termin ? ' — do ' + escHtml(dzienNaEkranie(w.termin)) : ''}
         ${w.id ? '' : '<br><span class="slaby male">data z karty auta</span>'}</span>
     </div>`).join('') + podpowiedz;
 }
@@ -896,7 +901,7 @@ function historiaOdczytow(lista) {
   return `<div class="tabela-przewijana"><table>
     <thead><tr><th>Data</th><th class="liczba">Licznik</th><th>Skąd</th><th>Kto</th></tr></thead>
     <tbody>${lista.map(o => `<tr>
-      <td>${escHtml(polskaData(o.czas))}</td>
+      <td>${escHtml(dzienNaEkranie(o.czas))}</td>
       <td class="liczba">${escHtml(kilometry(o.km))}</td>
       <td>${escHtml(opisKodu(OPIS_ZRODLA, o.zrodlo))}</td>
       <td>${escHtml(o.kierowca_imie || '—')}</td></tr>`).join('')}
@@ -908,7 +913,7 @@ function historiaOdczytow(lista) {
    szkoda). Puste „od" to przypisanie sprzed zapisywania historii.          */
 function historiaPrzypisan(lista) {
   if (!lista.length) return '<p class="slaby">Auto jeszcze nie miało kierowcy.</p>';
-  const kiedy = (t) => t ? `${polskaData(t)} ${String(t).slice(11, 16)}` : '';
+  const kiedy = (t) => t ? chwilaNaEkranie(t) : '';
   return `<div class="tabela-przewijana"><table>
     <thead><tr><th>Kierowca</th><th>Od</th><th>Do</th><th>Zmienił</th></tr></thead>
     <tbody>${lista.map(h => `<tr>
@@ -930,7 +935,7 @@ function historiaKosztow(lista) {
   return `<div class="tabela-przewijana"><table>
     <thead><tr><th>Data</th><th>Rodzaj</th><th>Opis</th><th class="liczba">Kwota</th></tr></thead>
     <tbody>${lista.map(k => `<tr>
-      <td>${escHtml(polskaData(k.data))}</td>
+      <td>${escHtml(dzienNaEkranie(k.data))}</td>
       <td>${escHtml(k.rodzaj || '—')}</td>
       <td>${escHtml([k.opis, k.dokument].filter(Boolean).join(' · ') || '—')}</td>
       <td class="liczba">${escHtml(zl(k.kwota))}</td></tr>`).join('')}</tbody></table></div>
@@ -950,7 +955,7 @@ function historiaTankowan(lista, spalanie) {
     <thead><tr><th>Data</th><th class="liczba">Litry</th>${zKwota
       ? '<th class="liczba">Kwota</th>' : ''}<th class="liczba">Licznik</th><th>Kto</th></tr></thead>
     <tbody>${lista.map(t => `<tr>
-      <td>${escHtml(polskaData(t.data))}</td>
+      <td>${escHtml(dzienNaEkranie(t.data))}</td>
       <td class="liczba">${escHtml(liczba(t.litry, 1))}</td>
       ${zKwota ? `<td class="liczba">${t.kwota == null ? '—'
         : escHtml(liczba(t.kwota, 2)) + ' zł'}</td>` : ''}
@@ -1213,17 +1218,16 @@ function chipyTerminow(rodzaje, wpisy, wybrany) {
 function listaTerminow(lista) {
   if (!lista.length) {
     return `<div class="pusto"><span class="duza-ikona">${GKIkony.html('kalendarz', 38)}</span>
-      Nie ma żadnych pilnowanych dat. Dodaj termin — badanie techniczne, OC
-      i inne daty wpisuje się tutaj.</div>`;
+      Tu będą pilnowane daty aut: badanie techniczne, OC i inne terminy.</div>`;
   }
   /* Wiersz to <div>, a nie <button>: w środku siedzą przyciski „Popraw”
      i „Załatwione”, a przycisk w przycisku przeglądarka rozcina po swojemu
      (jak lista usterek w przeglady.js). Kliknięcie w wiersz dalej otwiera kartę auta. */
   return lista.map(t => `
-    <div class="pozycja s-${escHtml(t.stan)}" data-pojazd="${t.pojazd}" role="button" tabindex="0">
+    <div class="pozycja s-${escHtml(klasaTerminu(t.stan))}" data-pojazd="${t.pojazd}" role="button" tabindex="0">
       <span class="numer">${escHtml(t.rejestracja || '')}</span>
       <span class="srodek">
-        <span class="nazwa">${escHtml(t.nazwa)} — ${escHtml(polskaData(t.termin))}</span>
+        <span class="nazwa">${escHtml(t.nazwa)} — ${escHtml(dzienNaEkranie(t.termin))}</span>
         <span class="adres">${escHtml([t.marka, t.model].filter(Boolean).join(' ') || 'bez opisu')}</span>
         ${t.dokument || t.ubezpieczyciel ? `<span class="dopisek slaby">${
           [t.ubezpieczyciel, t.dokument ? 'nr ' + t.dokument : '']
@@ -1231,7 +1235,7 @@ function listaTerminow(lista) {
         ${t.uwagi ? `<span class="dopisek">${escHtml(t.uwagi)}</span>` : ''}
       </span>
       <span class="prawo prawo-rzad">
-        <span class="plakietka p-${escHtml(t.stan)}">${escHtml(opisTerminu(t.dni))}</span>
+        <span class="plakietka p-${escHtml(klasaTerminu(t.stan))}">${escHtml(opisTerminu(t.dni))}</span>
         ${t.id ? `<span class="uchwyty"><button data-popraw="${t.id}">Popraw</button>
           <button data-odnow="${t.id}">Załatwione</button></span>`
           : (t.czeka ? '<span class="slaby male">czeka na wysłanie do programu</span>'
@@ -1267,7 +1271,7 @@ function kalendarzTerminow(lista) {
         .map(t => `<li class="${t.stan === 'po_terminie' ? 'nie' : (t.stan === 'ok' ? 'ok' : '')}">
           <b>${escHtml(t.termin.slice(8))}.</b> ${escHtml(t.nazwa)} —
           <button class="tekstowy" data-pojazd="${t.pojazd}">${escHtml(t.rejestracja)}</button>
-          <span class="plakietka p-${escHtml(t.stan)}">${escHtml(opisTerminu(t.dni))}</span>
+          <span class="plakietka p-${escHtml(klasaTerminu(t.stan))}">${escHtml(opisTerminu(t.dni))}</span>
         </li>`).join('')}</ul></div>`;
   }).join('');
 }
@@ -1646,7 +1650,7 @@ function oknoImportuFloty() {
     const danych = a ? wierszeImportu(st.rodzaj, a.wiersze, st.naglowek, st.mapa).length : 0;
     const p = st.podglad;
     const lista = (wiersze, opis) => wiersze.slice(0, 50).map(opis).join('') + (wiersze.length > 50 ? `<li class="slaby">i jeszcze ${wiersze.length - 50}…</li>` : '');
-    const opisWiersza = x => `<li>wiersz ${escHtml(x.nr)}: ${escHtml(x.rejestracja)} · ${escHtml(polskaData(x.data))}${x.litry != null ? ` · ${escHtml(String(x.litry).replace('.', ','))} l` : ''}${x.kwota != null ? ` · ${escHtml(Number(x.kwota).toFixed(2).replace('.', ','))} zł` : ''}${x.rodzaj ? ` · ${escHtml(x.rodzaj)}` : ''}</li>`;
+    const opisWiersza = x => `<li>wiersz ${escHtml(x.nr)}: ${escHtml(x.rejestracja)} · ${escHtml(dzienNaEkranie(x.data))}${x.litry != null ? ` · ${escHtml(String(x.litry).replace('.', ','))} l` : ''}${x.kwota != null ? ` · ${escHtml(Number(x.kwota).toFixed(2).replace('.', ','))} zł` : ''}${x.rodzaj ? ` · ${escHtml(x.rodzaj)}` : ''}</li>`;
     pole().innerHTML = `
       <div class="import-floty">
         <p class="slaby male" style="margin-top:0">Plik Excela (.xlsx) albo CSV. Pierwszy wiersz tabeli to nazwy kolumn — dopasujemy je same, możesz poprawić.

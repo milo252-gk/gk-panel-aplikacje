@@ -1,0 +1,112 @@
+/* gk-instrukcja.css — strona Instrukcji i okno „Co nowego” (16.12.2026). Dołącza go sam gk-instrukcja.js (obok siebie).
+   Źródło: hub wspolne/klient; GK Trasy i GK Flota — kopie 1:1 w web/ (.github/spojnosc.py).
+   Tylko tokeny aplikacji (STYL-GK §1a, §1b, §1d): odstępy 4/8/12/16/24, pismo 12–28, rogi 6/8/12/999. Zapasowa wartość
+   po przecinku (var(--x, …)) tylko dla tokenów, których starsza wersja arkusza aplikacji jeszcze nie ma. */
+
+/* ------------------------------------------------------------------ strona instrukcji */
+body.gki { margin: 0; background: var(--tlo); color: var(--tekst); font-family: var(--czcionka, system-ui, sans-serif);
+           font-size: var(--pismo-14, 14px); line-height: 1.5; }
+@media (max-width: 820px) { body.gki { font-size: var(--pismo-16, 16px); } }
+.gki-strona { max-width: 760px; margin: 0 auto; padding: var(--odstep-12, 12px) var(--odstep-12, 12px) var(--odstep-24, 24px); box-sizing: border-box; }
+.gki-pasek { display: flex; align-items: center; justify-content: space-between; gap: var(--odstep-8, 8px); flex-wrap: wrap;
+             margin-bottom: var(--odstep-12, 12px); }
+.gki-wstecz { display: inline-flex; align-items: center; gap: 6px; min-height: var(--dotyk, 44px); color: var(--akcent-tekst, var(--tekst));
+              font-weight: 600; text-decoration: none; }
+.gki-pdf { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: var(--dotyk, 44px);
+           padding: 0 var(--odstep-16, 16px); border: 1px solid var(--ramka); border-radius: var(--promien-8, 8px); background: var(--karta);
+           color: var(--tekst); font: inherit; font-weight: 600; cursor: pointer; }
+.gki-pdf:hover { background: var(--tlo-neutralne); }
+.gki-pdf:focus-visible, .gki-wstecz:focus-visible { outline: 3px solid var(--pomarancz, #E0922E); outline-offset: 2px; }
+
+/* Trzy poziomy tekstu (§1d.10): tytuł, treść, opis. Tytuły do lewej, bez wersalików (§1d.2). */
+.gki h1 { font-size: var(--pismo-22, 22px); line-height: 1.25; margin: 0 0 var(--odstep-4, 4px); text-align: left; }
+.gki h2 { font-size: var(--pismo-18, 18px); line-height: 1.3; margin: 0 0 var(--odstep-8, 8px); text-align: left; }
+.gki h3 { font-size: var(--pismo-14, 14px); line-height: 1.4; margin: var(--odstep-12, 12px) 0 var(--odstep-4, 4px); }
+.gki p, .gki li { margin: var(--odstep-4, 4px) 0; }
+.gki ul { padding-left: var(--odstep-24, 24px); margin: var(--odstep-4, 4px) 0; }
+.gki-opis { color: var(--tekst-slaby); font-size: var(--pismo-13, 13px); }
+
+/* Karty sekcji: 12 px wewnątrz i między kartami, 24 px przed grupą (§1d.4). */
+.gki-sekcja { background: var(--karta); border: 1px solid var(--ramka); border-radius: var(--promien-12, 12px);
+              padding: var(--odstep-12, 12px); margin: 0 0 var(--odstep-12, 12px); }
+.gki-grupa { font-size: var(--pismo-18, 18px); margin: var(--odstep-24, 24px) 0 var(--odstep-12, 12px); }
+.gki-sekcja > h2 { display: flex; align-items: center; gap: var(--odstep-8, 8px); }
+.gki-sekcja > h2 [data-ikona] { display: inline-flex; color: var(--tekst-slaby); }
+.gki-rola-znak { font-size: var(--pismo-12, 12px); font-weight: 600; color: var(--tekst-slaby); margin: 0 0 var(--odstep-4, 4px); }
+
+/* Legenda */
+.gki-legenda .gki-kolory { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--odstep-8, 8px); }
+.gki-kolory li { display: grid; grid-template-columns: 148px 1fr; align-items: center; gap: var(--odstep-12, 12px); margin: 0; }
+@media (max-width: 480px) { .gki-kolory li { grid-template-columns: 1fr; gap: var(--odstep-4, 4px); } .gki-kolory .gki-pigulka { justify-self: start; } }
+.gki-pigulka { display: inline-flex; align-items: center; justify-content: center; text-align: center; min-height: 28px; box-sizing: border-box;
+               padding: 0 var(--odstep-12, 12px); border-radius: var(--promien-pelny, 999px); font-size: var(--pismo-13, 13px); font-weight: 600;
+               white-space: nowrap; }
+.gki-akcja { background: var(--glowny-tlo, var(--pomarancz, #E0922E)); color: var(--glowny-tekst, #1D1D1D); }
+.gki-pilne { background: var(--czerwony-tlo); color: var(--czerwony); }
+.gki-uwaga { background: var(--zolty-tlo); color: var(--zolty-tekst, color-mix(in srgb, var(--zolty) 88%, black)); }
+.gki-w-toku { background: var(--info-tlo); color: var(--niebieski); }
+.gki-zrobione { background: var(--zielony-tlo); color: var(--zielony); }
+.gki-zaplanowane { background: var(--tlo-neutralne); color: var(--szary, var(--tekst-slaby)); }
+.gki-nasze { background: var(--nasze-tlo, #EFEAF8); color: var(--nasze-tekst, #5B3F90); }
+.gki-kolor-opis { font-size: var(--pismo-13, 13px); color: var(--tekst-slaby); }
+.gki-kolor-opis b { color: var(--tekst); font-weight: 600; }
+
+.gki-ikony { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--odstep-8, 8px); }
+.gki-ikony li { display: flex; align-items: center; gap: var(--odstep-8, 8px); margin: 0; }
+.gki-ikony [data-ikona] { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 36px; height: 36px;
+                          border-radius: var(--promien-8, 8px); background: var(--tlo-neutralne); color: var(--tekst); }
+.gki-slowa { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: var(--odstep-4, 4px) var(--odstep-12, 12px); }
+.gki-slowa dt { font-weight: 600; }
+.gki-slowa dd { margin: 0; color: var(--tekst-slaby); }
+@media (max-width: 480px) { .gki-slowa { grid-template-columns: 1fr; } .gki-slowa dd { margin-bottom: var(--odstep-8, 8px); } }
+.gki-role p { margin: var(--odstep-4, 4px) 0; }
+
+/* Zrzuty: ramka widoczna dopiero z obrazkiem (gk-instrukcja.js — lista zrzuty/zrzuty.json). */
+figure[data-zrzut] { display: none; margin: var(--odstep-8, 8px) 0 0; }
+figure[data-zrzut].gki-zrzut-jest { display: block; }
+figure[data-zrzut] img { display: block; max-width: min(100%, 360px); height: auto; border: 1px solid var(--ramka); border-radius: var(--promien-8, 8px); }
+figure[data-zrzut] figcaption { font-size: var(--pismo-12, 12px); color: var(--tekst-slaby); margin-top: var(--odstep-4, 4px); }
+
+.gki-wpis { padding: var(--odstep-8, 8px) 0; border-top: 1px solid var(--ramka); }
+.gki-wpis:first-child { border-top: 0; padding-top: 0; }
+.gki-wpis h3 { margin-top: 0; }
+
+[hidden] { display: none !important; }
+
+/* Wydruk = „Pobierz PDF”: bez paska, bez ramek kart, tylko widoczna (przefiltrowana) treść. */
+@media print {
+  @page { size: A4; margin: 14mm 14mm 16mm; }
+  body.gki { background: #fff; color: #1D1D1D; font-size: 11pt; }
+  .gki-pasek, .gki-bez-druku { display: none !important; }
+  .gki-strona { max-width: none; padding: 0; }
+  .gki-sekcja { border: 0; border-radius: 0; padding: 0; margin: 0 0 10pt; break-inside: avoid-page; }
+  .gki h2 { border-bottom: 2px solid #E0922E; padding-bottom: 2pt; }
+  .gki-pigulka { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  figure[data-zrzut].gki-zrzut-jest img { max-width: 70mm; }
+}
+
+/* ------------------------------------------------------------------ okno „Co nowego” (§1d.12: 560 px, tytuł do lewej, główny po prawej) */
+.gkcn-tlo { position: fixed; inset: 0; z-index: 1100; display: flex; align-items: center; justify-content: center;
+            padding: var(--odstep-12, 12px); background: var(--zaslona, rgba(0, 0, 0, .45)); box-sizing: border-box; }
+.gkcn-okno { width: min(560px, 100%); max-height: calc(100dvh - 24px); overflow: auto; box-sizing: border-box;
+             background: var(--karta); color: var(--tekst); border-radius: var(--promien-12, 12px); box-shadow: var(--cien-mocny, var(--cien));
+             padding: var(--odstep-16, 16px); display: grid; gap: var(--odstep-12, 12px); text-align: left; }
+.gkcn-tytul { margin: 0; font-size: var(--pismo-18, 18px); line-height: 1.3; font-weight: 700; }
+.gkcn-podtytul { margin: var(--odstep-4, 4px) 0 0; font-size: var(--pismo-13, 13px); color: var(--tekst-slaby); }
+.gkcn-punkty { margin: 0; padding-left: var(--odstep-24, 24px); display: grid; gap: var(--odstep-8, 8px); font-size: var(--pismo-14, 14px); line-height: 1.45; }
+.gkcn-opis { margin: 0; font-size: var(--pismo-13, 13px); color: var(--tekst-slaby); }
+.gkcn-opis a { color: var(--akcent-tekst, var(--tekst)); font-weight: 600; }
+.gkcn-stopka { display: flex; justify-content: flex-end; gap: var(--odstep-8, 8px); }
+.gkcn-rozumiem { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: var(--dotyk, 44px);
+                 padding: 0 var(--odstep-24, 24px); border: 0; border-radius: var(--promien-8, 8px); cursor: pointer;
+                 background: var(--glowny-tlo, var(--pomarancz, #E0922E)); color: var(--glowny-tekst, #1D1D1D);
+                 font: inherit; font-size: var(--pismo-16, 16px); font-weight: 700; }
+.gkcn-rozumiem:focus-visible { outline: 3px solid var(--tekst); outline-offset: 2px; }
+/* Telefon: okno od dołu (STYL-GK §1), jeden przycisk na całą szerokość (§1d.3). */
+@media (max-width: 820px) {
+  .gkcn-tlo { align-items: flex-end; padding: 0; }
+  .gkcn-okno { width: 100%; border-radius: var(--promien-12, 12px) var(--promien-12, 12px) 0 0; max-height: 90dvh;
+               padding-bottom: calc(var(--odstep-16, 16px) + env(safe-area-inset-bottom, 0px)); }
+  .gkcn-punkty { font-size: var(--pismo-16, 16px); }
+  .gkcn-rozumiem { width: 100%; min-height: var(--dotyk, 52px); }
+}
