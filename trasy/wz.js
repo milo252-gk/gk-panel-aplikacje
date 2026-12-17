@@ -2,9 +2,10 @@
 
    Właściciel: „numery muszą się zgadzać i musimy być ich pewni, bez żadnych ostrzeżeń”; wersja 2 (14.12): przy punkcie może być
    KILKA WZ (np. dwa zamówienia jednego klienta).
-   * BIURO przy każdym punkcie u klienta (od 17.12 bez naszych miejsc — właściciel: WZ tylko przy dostawie do klienta) dodaje listę WZ (co najmniej jeden): zdjęcie dokumentu (serwer
-     czyta numer rozpoznawaniem tekstu Windows — przyjmuje TYLKO pewny odczyt; zdjęcie niewyraźne albo bez numeru nie zapisuje się
-     jako WZ) albo wpis. Numery na trasie są różne. Pojedynczy WZ biuro poprawia albo usuwa. Bez WZ trasa nie wyjeżdża.
+   * BIURO przy każdym punkcie u klienta (od 17.12 bez naszych miejsc — właściciel: WZ tylko przy dostawie do klienta) dodaje listę WZ (co najmniej jeden). Od 17.12 (właściciel:
+     „wgranie dokumentu WZ jest wymogiem”) każdy nowy WZ to zdjęcie lub skan dokumentu; numer program czyta rozpoznawaniem tekstu Windows
+     i podstawia, Spedytor może go poprawić albo zostawić pusty — bez numeru wszędzie „Odczytaj numer na WZ”. Stare wpisy z samym
+     numerem zostają ważne. Niepuste numery na trasie są różne. Pojedynczy WZ biuro poprawia albo usuwa. Bez WZ trasa nie wyjeżdża.
    * KIEROWCA (od 16.12, właściciel): przy załadunku WZ nie potwierdza — tylko „Potwierdź załadunek” przy pozycji i jedno zdjęcie
      całego ładunku. U klienta robi zdjęcie KAŻDEGO WZ wydanego klientowi (numer i podpis klienta widoczne; program numeru nie
      sprawdza, odczyt w tle to podpowiedź dla biura) i jedno zdjęcie ładunku, bez podpisu na telefonie. W naszym miejscu — samo
@@ -301,35 +302,53 @@ function htmlBrakuWzBiura(trasa) {
 
 /* ------------------------------------------------------------- biuro: lista WZ punktu i szybkie „+ Odbiór” */
 
-/* Okno biura: jeden WZ punktu — dodanie (d brak) albo poprawka. Zdjęcie zapisuje się tylko z pewnym odczytem numeru
-   (znak od programu); niewyraźne zdjęcie i zdjęcie bez numeru — komunikat i nic się nie zapisuje (zostaje wpis ręczny). */
+/* 17.12 (właściciel): WZ bez numeru (Spedytor wgrał samo zdjęcie, program nie odczytał numeru) — wszędzie ten napis zamiast numeru,
+   zwykłą plakietką, nie alarmem. NAPIS_BEZ_NUMERU w trasy_wz.py. */
+const NAPIS_WZ_BEZ_NUMERU = 'Odczytaj numer na WZ';
+
+/* Numer WZ do pokazania: krótki numer bez przedrostka „WZ” albo '' (WZ bez numeru). Czysta funkcja. */
+function numerWzBezPrzedrostka(numer) {
+  return krotkiWz(String(numer == null ? '' : numer).trim()).replace(/^WZ\s*/i, '').trim();
+}
+
+/* „WZ 246/12/26” albo „WZ” + plakietka „Odczytaj numer na WZ” (HTML). */
+function htmlNumeruWz(numer) {
+  const n = numerWzBezPrzedrostka(numer);
+  return n ? `WZ ${escHtml(n)}` : `<span class="plakietka">${escHtml(NAPIS_WZ_BEZ_NUMERU)}</span>`;
+}
+
+/* Okno biura: jeden WZ punktu — dodanie (d brak) albo poprawka. Właściciel 17.12: „wgranie dokumentu WZ jest wymogiem”, numer nie —
+   zdjęcie lub skan dokumentu jest wymagane przy nowym WZ; program czyta z niego numer i wpisuje go w pole (Spedytor może poprawić albo
+   wpisać sam). Gdy odczyt się nie uda albo rozpoznawanie jest niedostępne, WZ zapisuje się ze zdjęciem i bez numeru — nic nie blokuje
+   (w aplikacjach stoi wtedy „Odczytaj numer na WZ”). */
 function oknoWzBiura(t, p, d) {
   let zdjecie = null;
   let odczyty = [];                    // [{numer, znak}] z ostatniego pewnego odczytu
+  let wpisanyZOdczytu = '';            // numer, który wstawił program (gdy osoba go nie zmieniła, nowy odczyt go zastępuje)
   const ileJuz = listaWz(p).length;
   okno({
     tytul: (d ? 'Popraw WZ: ' : 'Dodaj WZ: ') + p.klient_nazwa,
     tresc: `
-      <p class="male slaby">${d ? 'Popraw numer albo zrób nowe zdjęcie.' : `Dodaj WZ każdego zamówienia tego punktu (jeden lub kilka)${
-        ileJuz ? ` — przy punkcie ${ileJuz === 1 ? 'jest już 1 WZ' : `są już ${ileJuz} WZ`}` : ''}.`} Kierowca robi zdjęcie każdego WZ
-        u klienta (z numerem i podpisem) — bez WZ trasa nie wyjedzie.</p>
-      <label class="przycisk-aparatu">${ikonka('aparat')}<span data-napis-aparatu>Zdjęcie WZ</span>
+      <p class="male slaby">${d ? 'Zrób nowe zdjęcie dokumentu albo popraw numer.' : `Wgraj zdjęcie lub skan WZ każdego zamówienia tego punktu (jeden lub kilka)${
+        ileJuz ? ` — przy punkcie ${ileJuz === 1 ? 'jest już 1 WZ' : `są już ${ileJuz} WZ`}` : ''}.`} Numer program odczyta ze zdjęcia —
+        możesz go poprawić albo zostawić pusty. Bez WZ trasa nie wyjedzie.</p>
+      <label class="przycisk-aparatu">${ikonka('aparat')}<span data-napis-aparatu>${escHtml(d ? 'Nowe zdjęcie WZ' : 'Zdjęcie lub skan WZ')}</span>
         <input type="file" class="ukryty" id="wzb-plik" accept="image/*"></label>
       <div class="miniatury" id="wzb-miniatura"></div>
       <div id="wzb-stan" role="status" style="display:none;margin-top:8px"></div>
-      <label style="margin-top:12px">Numer WZ
-        <input id="wzb-numer" maxlength="60" autocomplete="off" placeholder="np. WZ 246/12/26" value="${escHtml(krotkiWz((d && d.numer) || ''))}"></label>
+      <label style="margin-top:12px">Numer WZ <span class="slaby">(nieobowiązkowy)</span>
+        <input id="wzb-numer" maxlength="60" autocomplete="off" placeholder="program odczyta ze zdjęcia" value="${escHtml(krotkiWz((d && d.numer) || ''))}"></label>
       ${d && (d.zal_o || d.roz_o) ? `<div class="male slaby" style="margin-top:6px">Kierowca już potwierdził ten WZ — zmiana numeru
         zdejmie potwierdzenie.</div>` : ''}`,
     poOtwarciu: pole => {
       const wej = pole.querySelector('#wzb-plik');
+      const pNumer = pole.querySelector('#wzb-numer');
       const stan = (rodzaj, tekst) => {
         const s = pole.querySelector('#wzb-stan');
         s.className = 'wstega ' + rodzaj;
         s.style.display = '';
         s.textContent = tekst;
       };
-      const odrzucZdjecie = () => { zdjecie = null; odczyty = []; miniaturaJedna(pole.querySelector('#wzb-miniatura'), null); };
       // Poprawka WZ ze zdjęciem: pokaż zapisane zdjęcie dokumentu (nowe zdjęcie je zastąpi).
       if (d && d.plik && typeof tokenDoPlikow === 'function') {
         tokenDoPlikow().then(tok => {
@@ -345,38 +364,45 @@ function oknoWzBiura(t, p, d) {
         zdjecie = obraz;
         odczyty = [];
         miniaturaJedna(pole.querySelector('#wzb-miniatura'), obraz);
+        const napis = wej.closest('label') && wej.closest('label').querySelector('[data-napis-aparatu]');
+        if (napis) napis.textContent = 'Zrób ponownie';
         stan('info', 'Odczytuję numer ze zdjęcia…');
-        const w = await sprobuj(() => API.post(`/api/przystanki/${p.id}/wz/odczyt`, { zdjecie: obraz }));
+        const w = await API.post(`/api/przystanki/${p.id}/wz/odczyt`, { zdjecie: obraz }).catch(() => null);
         if (obraz !== zdjecie) return;
+        const reczny = pNumer.value.trim() && pNumer.value.trim() !== wpisanyZOdczytu;
         if (!w || w.stan !== 'ok' || !w.numer) {
-          // Niewyraźne albo bez numeru: zdjęcie NIE zapisuje się jako WZ (właściciel 14.12) — zostaje wpis ręczny.
-          odrzucZdjecie();
-          stan(w && w.stan === 'niewyrazne' ? 'blad' : 'info', (w && w.komunikat) || 'Nie udało się odczytać numeru — wpisz go ręcznie');
-          pole.querySelector('#wzb-numer').focus();
+          // Nie odczytano (niewyraźne, bez numeru, rozpoznawanie niedostępne) — zdjęcie zostaje, zapis nie jest blokowany.
+          if (!reczny) { pNumer.value = ''; wpisanyZOdczytu = ''; }
+          stan('info', `Nie udało się odczytać numeru — WZ zapisze się ze zdjęciem, a w aplikacjach będzie „${NAPIS_WZ_BEZ_NUMERU}”. `
+            + 'Możesz wpisać numer, jeśli chcesz.');
           return;
         }
         odczyty = Array.isArray(w.odczyty) && w.odczyty.length ? w.odczyty : [{ numer: w.numer, znak: w.znak }];
-        pole.querySelector('#wzb-numer').value = w.numer;
-        stan('ok', w.komunikat + (odczyty.length > 1 ? ' Na zdjęciu są też: ' + odczyty.slice(1).map(x => x.numer).join(', ')
-          + ' — każdy dodaj osobno.' : ''));
-        pole.querySelector('#wzb-numer').focus();
+        if (!reczny) { pNumer.value = w.numer; wpisanyZOdczytu = w.numer; }
+        stan('ok', 'Odczytano numer — sprawdź go z dokumentem.' + (odczyty.length > 1 ? ' Na zdjęciu są też: '
+          + odczyty.slice(1).map(x => x.numer).join(', ') + ' — każdy WZ dodaj osobno.' : ''));
       };
     },
     przyciski: [
       { napis: 'Anuluj', klik: z => z() },
       ...(d ? [{ napis: 'Usuń WZ', klasa: 'czerwony', klik: async z => {
-        if (!await potwierdz('Usunąć WZ?', `${p.klient_nazwa}: ${krotkiWz(d.numer)}.${ileJuz === 1 ? ' To jedyny WZ punktu — bez WZ trasa nie wyjedzie.' : ''}`)) return;
+        if (!await potwierdz('Usunąć WZ?', `${p.klient_nazwa}: ${numerWzBezPrzedrostka(d.numer) ? krotkiWz(d.numer) : 'WZ bez numeru'}.${ileJuz === 1 ? ' To jedyny WZ punktu — bez WZ trasa nie wyjedzie.' : ''}`)) return;
         const w = await sprobuj(() => API.del(`/api/przystanki/${p.id}/wz/${d.id}`), 'WZ usunięty');
         if (w) { z(); pokazEkran('trasa', { id: t.id }); }
       } }] : []),
       { napis: 'Zapisz WZ', ikona: 'haczyk', klasa: 'glowny', klik: async z => {
         const numer = (document.getElementById('wzb-numer') || {}).value.trim();
-        if (rdzenWz(numer).length < 4) { komunikat('Wpisz cały numer WZ z dokumentu (np. WZ 246/12/26)', 'blad'); return; }
+        if (!d && !zdjecie) { komunikat('Dodaj zdjęcie lub skan dokumentu WZ — numer program odczyta sam', 'blad'); return; }
+        if (d && !zdjecie && !d.plik && !numer) { komunikat('Dodaj zdjęcie lub skan WZ albo wpisz numer', 'blad'); return; }
+        if (numer && rdzenWz(numer).length < 4) { komunikat('Wpisz cały numer WZ z dokumentu (np. WZ 246/12/26) albo zostaw pole puste', 'blad'); return; }
         const dane = { numer };
         if (d) dane.wz = d.id;
-        // Zdjęcie jedzie tylko z numerem, który program odczytał (znak); numer zmieniony ręcznie = sam wpis, bez zdjęcia.
-        const odczyt = zdjecie && odczyty.find(x => rdzenWz(x.numer) === rdzenWz(numer));
-        if (odczyt) Object.assign(dane, { zdjecie, znak: odczyt.znak, numer: odczyt.numer });
+        if (zdjecie) {
+          dane.zdjecie = zdjecie;
+          // Numer z odczytu programu jedzie ze znakiem (oś czasu: „odczytany ze zdjęcia”); wpisany ręcznie — bez znaku.
+          const odczyt = numer && odczyty.find(x => rdzenWz(x.numer) === rdzenWz(numer));
+          if (odczyt) Object.assign(dane, { znak: odczyt.znak, numer: odczyt.numer });
+        }
         const w = await sprobuj(() => API.post(`/api/przystanki/${p.id}/wz`, dane), 'WZ zapisany');
         if (w) { z(); pokazEkran('trasa', { id: t.id }); }
       } },
@@ -479,7 +505,7 @@ function htmlWzWiersza(p, admin) {
     const potw = p.nasze ? d.zal_o : (d.roz_o || d.zal_o);
     const opis = potw ? opisPotwierdzeniaWz(d, p.nasze) : '';
     const inny = d.roz_sposob === 'zdjecie_inny';
-    const tresc = `${ikonka('dokument')}WZ ${escHtml(krotkiWz(d.numer).replace(/^WZ\s*/i, ''))}${potw
+    const tresc = `${ikonka('dokument')}${htmlNumeruWz(d.numer)}${potw
       ? ` <span style="color:var(${inny ? '--zolty' : '--zielony'})" title="${escHtml(opis)}">${ikonka(inny ? 'ostrzezenie' : 'haczyk')}</span>` : ''}`;
     return edycja
       ? `<button type="button" class="maly" data-wz-biuro="${p.id}" data-wz="${d.id}" title="Popraw albo usuń WZ">${tresc}</button>`
