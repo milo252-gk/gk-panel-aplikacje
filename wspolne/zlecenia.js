@@ -94,7 +94,8 @@
 
   function wiersze(lista, { dzial, linia, linie, moje, pracownicy, teraz, H, poczatekZmiany, zostaw, ja, widziWszystkie, slowniki, dzien, tylko,
                             pracownik, dzialyKontraktu, zamkniecieMin }) {
-    const nazwa = id => { if (!id) return null; const p = (pracownicy || []).find(x => x.id === id); return p ? p.nazwa : id; };
+    // Zadanie zrobione przez automat huba (`system`) — po ludzku, jak w Historii (dzialania.js); WZ od magazynu (1.48.0) — skąd przyszło.
+    const nazwa = id => { if (!id) return null; const p = (pracownicy || []).find(x => x.id === id); return p ? p.nazwa : id === 'system' ? 'Serwer (automat)' : id; };
     // §1d (16.12): jeden zapis daty w hali — „Dziś, 14:30”, „16.12, 14:30” (Hala.dataGodzina; teraz z listy, żeby wynik nie zależał od zegara).
     const godz = t => { const ms = Date.parse(t); if (isNaN(ms)) return null; return H.dataGodzina(ms, teraz); };
     // D76: część rozdzielonego zlecenia, którego całość jest na liście, stoi pod całością (postęp z osobami) — kierownik
@@ -126,7 +127,7 @@
         return {
           id: z.id, numer: z.numer || '—', status: z.status, etykieta: etykietaStatusu(z, d),
           tytul: d.tytul || '', opis: d.opis || '', pilne: d.priorytet === 'pilne', maszyna: d.maszyna || null, linia: d.linia || null,
-          dlaKogo: nazwa(d.wykonawca), zlecil: nazwa(d.zlecil), kiedy: godz(d.czas_zlecenia), termin: godz(d.termin),
+          dlaKogo: nazwa(d.wykonawca), zlecil: d.zrodlo && d.zrodlo.program === 'trasy' ? 'Panel Zarządczy SP' : nazwa(d.zlecil), kiedy: godz(d.czas_zlecenia), termin: godz(d.termin),
           terminMs: isNaN(termin) ? null : termin, terminOpis: opis ? opis.tekst : null,
           poTerminie, zalegle: poTerminie || zPoprzedniejZmiany || poCzasie, poCzasie,
           // Klucz kolejki zaległych: termin, a bez terminu chwila zlecenia (najdłużej czeka = pierwsze).
@@ -136,6 +137,7 @@
           doZrobienia, wyslane: WYSLANE.has(z.status),
           odMs: isNaN(odMs) ? null : odMs, odGodz: godz(d.od), przed: przedZl,
           wymagajZdjecia: d.wymagaj_zdjecia === true, wymagajNotatki: d.wymagaj_notatki === true, stale: !!d.stale,
+          bezOdbioru: d.bez_odbioru === true,          // 1.48.0: WZ od magazynu — serwer zamyka zadanie sam, pozycji się nie pomija
           // D56: kilka maszyn jednego zlecenia, postęp krok po kroku (zlecenie.postep) i czynność, która zalicza sama.
           maszyny, wymagajSkanu: d.wymagaj_skanu === true && maszyny.length > 0,
           postep: [].concat(d.postep || []), juz: juzZrobione(d), czynnosc: d.czynnosc || null,
@@ -225,6 +227,7 @@
                terminMs: isNaN(t) ? null : t, czynnosc: p.czynnosc || null,
                maszyna: p.maszyna || null, maszyny, skany: skanyPozycji(d, p.id),
                wymagajZdjecia: p.wymagaj_zdjecia === true, wymagajNotatki: p.wymagaj_notatki === true, wymagajRcp: p.wymagaj_rcp === true,
+               wymagajWz: p.wymagaj_wz === true,                              // 1.48.0: zdjęcie WZ albo numer WZ
                wymagajSkanu: (p.wymagaj_skanu === true && maszyny.length > 0) || p.czynnosc === 'obchod', stan, wpis: wyk || pom || null,
                // D87: kierownik zwrócił TĘ pozycję do poprawy (powód); null = nie zwrócona albo już poprawiona.
                zwrot: odbior[p.id] && odbior[p.id].zwrocona ? { uwagi: (odbior[p.id].zwrot || {}).uwagi || '', autor: (odbior[p.id].zwrot || {}).autor || null } : null };
@@ -250,6 +253,8 @@
     const juz = w.juz || {};
     const lista = [];
     if (w.wymagajZdjecia && !pliki.length && !(juz.zdjecia > 0)) lista.push('zdjęcia');
+    // 1.48.0: dokument WZ — wystarczy zdjęcie ALBO wpisany numer (bliźniak serwera: Hala.bladWzPozycji / hala.py blad_wz_pozycji).
+    if (w.wymagajWz && !pliki.length && !numerWz(f && f.numerWz)) lista.push('zdjęcia WZ albo numeru WZ');
     if (w.wymagajNotatki && !tekst && !juz.notatka) lista.push('notatki');
     if (w.wymagajSkanu) {
       const potrzebne = w.maszyny && w.maszyny.length ? w.maszyny : (w.maszyna ? [w.maszyna] : []);
@@ -258,6 +263,8 @@
     }
     return lista;
   }
+  const numerWz = v => (global.Hala && global.Hala.numerWz ? global.Hala.numerWz(v)
+    : (typeof v === 'string' ? v.split(/\s+/).filter(Boolean).join(' ').slice(0, 40) : ''));
   const tekstBraku = lista => (lista.length
     ? `Brakuje: ${lista.length > 1 ? `${lista.slice(0, -1).join(', ')} i ${lista[lista.length - 1]}` : lista[0]}` : '');
 
@@ -432,8 +439,9 @@
     if (!hala || !hala.brudnopis || !f) return Promise.resolve();
     const klucz = KLUCZ_SZKICU[rodzajFormularza(f)];
     try {
-      if (!String(f.tekst || '').trim() && !(f.pliki || []).length && !((f.skany || []).length)) return hala.brudnopis.usun(klucz);
+      if (!String(f.tekst || '').trim() && !(f.pliki || []).length && !((f.skany || []).length) && !String(f.numerWz || '').trim()) return hala.brudnopis.usun(klucz);
       const d = { id: f.id, tekst: f.tekst || '', zdjecia: (f.pliki || []).map(p => p.id), skan: f.skan || null, czas: Date.now() };
+      if (String(f.numerWz || '').trim()) d.numer_wz = f.numerWz;            // 1.48.0
       if (f.pilne) d.pilne = true;
       if (f.rodzaj !== undefined) { d.rodzaj = f.rodzaj; d.skany = f.skany || []; } else d.pozycja = f.pozycja;
       return hala.brudnopis.zapisz(klucz, d, odrazu ? { odrazu: true } : undefined);
@@ -496,7 +504,7 @@
       // Pozycja otwarta z ekranu Zmiana (lider: Zmiana → pozycja → karta w Zleceniach) powstaje PUSTA, zanim szkic zdąży się wczytać —
       // zdjęcia z zabitej karty przepadały (iPhone, aparat). Pusta ta sama pozycja przyjmuje szkic; cokolwiek już wpisane zostaje.
       const pustaTa = () => rodzaj === 'poz' && !!s.poz && !!d && s.poz.id === d.id && s.poz.pozycja === d.pozycja
-        && !s.poz.pliki.length && !s.poz.tekst && !s.poz.skan && !s.poz.wysyla;
+        && !s.poz.pliki.length && !s.poz.tekst && !s.poz.skan && !s.poz.numerWz && !s.poz.wysyla;
       if (!d || typeof d !== 'object' || (s[rodzaj] && !pustaTa())) continue;
       const ids = Array.isArray(d.zdjecia) ? d.zdjecia.filter(x => typeof x === 'string') : [];
       const sprzatnij = () => { for (const id of ids) if (hala.usunPlik) hala.usunPlik(id).catch(() => {}); try { hala.brudnopis.usun(KLUCZ_SZKICU[rodzaj]); } catch (e) { /* bez szkicu */ } };
@@ -514,7 +522,7 @@
         ? { id: d.id, rodzaj: d.rodzaj === 'odrzucone' ? 'odrzucone' : 'wykonane', tekst: String(d.tekst || ''), pliki, blad: null, skan: d.skan || null,
             pilne: !!d.pilne, skany: Array.isArray(d.skany) ? d.skany : [], wymagania: wymaganiaZ(w, hala), checklista: !!(w.pozycje && w.pozycje.length) }
         : { id: d.id, pozycja: d.pozycja, tekst: String(d.tekst || ''), pliki, skan: d.skan || null, pilne: !!d.pilne, blad: null, wysyla: false, pracownicy: hala.pracownicy,
-            wymagania: wymaganiaPozycji(q, w, hala.slowniki) };
+            numerWz: typeof d.numer_wz === 'string' ? d.numer_wz : '', wymagania: wymaganiaPozycji(q, w, hala.slowniki) };
       zmiana = true;
     }
     if (zmiana) rysuj(el, hala, s.opcje);
@@ -731,8 +739,8 @@
     const pusto = s.moje ? 'Nie masz przypisanych zadań. Dotknij „Wszystkie”, żeby zobaczyć zadania działu.'
       : 'Brak zadań do zrobienia. Nowe pojawią się tu same.';
     // Kursor w polu tekstowym — przerysowanie nie może go zabrać (tekst i tak jest w stanie).
-    const wPolu = document.activeElement && el.contains(document.activeElement) && document.activeElement.matches('[data-pole], [data-postep-pole], [data-pozycja-pole]');
-    const poleZFocusem = wPolu ? ['[data-pole]', '[data-postep-pole]', '[data-pozycja-pole]'].find(x => document.activeElement.matches(x)) : null;
+    const wPolu = document.activeElement && el.contains(document.activeElement) && document.activeElement.matches('[data-pole], [data-postep-pole], [data-pozycja-pole], [data-pozycja-wz]');
+    const poleZFocusem = wPolu ? ['[data-pole]', '[data-postep-pole]', '[data-pozycja-pole]', '[data-pozycja-wz]'].find(x => document.activeElement.matches(x)) : null;
     const role = (hala.pracownik && hala.pracownik.role) || [];
     const DZ = global.HalaDzialania;
     // D55: skan QR maszyny (menu: wykonaj zadanie / zgłoś awarię / nieprawidłowość), zgłoszenie do kierownika, narzędzia (mistrz).
@@ -768,6 +776,7 @@
         if (zNaszejTresci(ev, el) && ev.target.matches('[data-pole]') && s.formularz) { s.formularz.tekst = ev.target.value; odswiezBlokade(el, s.formularz); zapiszSzkic(hala, s.formularz); }
         if (zNaszejTresci(ev, el) && ev.target.matches('[data-postep-pole]') && s.notatka) s.notatka.tekst = ev.target.value;
         if (zNaszejTresci(ev, el) && ev.target.matches('[data-pozycja-pole]') && s.poz) { s.poz.tekst = ev.target.value; s.poz.blad = null; odswiezPozycje(el, s.poz); zapiszSzkic(hala, s.poz); }
+        if (zNaszejTresci(ev, el) && ev.target.matches('[data-pozycja-wz]') && s.poz) { s.poz.numerWz = ev.target.value; s.poz.blad = null; odswiezPozycje(el, s.poz); zapiszSzkic(hala, s.poz); }
       });
       el.addEventListener('change', async ev => {
         if (zNaszejTresci(ev, el) && ev.target.matches('[data-pilne]')) {
@@ -982,15 +991,16 @@
     // W oknie jednego zlecenia („▶ Wykonaj”, opcje.tylko) checklista jest jedyną treścią — tam zawsze rozwinięta.
     const dluga = z.pozycje.length > 3 && !(opcje && opcje.tylko);
     const rozwinieta = !dluga || s.rozw.has(z.id) || !!otwarta;
-    return `<div class="hala-checklista" aria-label="Zadanie cykliczne">
+    // 1.48.0: zadanie WZ od magazynu (bez odbioru, jednorazowe) ma dwie pozycje, ale nie jest zadaniem cyklicznym — nagłówek „Do zrobienia”.
+    return `<div class="hala-checklista" aria-label="${z.bezOdbioru ? 'Do zrobienia' : 'Zadanie cykliczne'}">
       ${dluga ? `<button type="button" class="hala-checklista-naglowek hala-checklista-przelacz" data-akcja="checklista-przelacz" aria-expanded="${rozwinieta}">${ikona('lista', 16)}Zadanie cykliczne: <b>${p.gotowe} z ${p.wszystkie}</b>${ikona(rozwinieta ? 'szewron-gora' : 'szewron-dol', 16, 'po')}</button>`
-        : `<div class="hala-checklista-naglowek">${ikona('lista', 16)}Zadanie cykliczne: <b>${p.gotowe} z ${p.wszystkie}</b></div>`}
+        : `<div class="hala-checklista-naglowek">${ikona('lista', 16)}${z.bezOdbioru ? 'Do zrobienia' : 'Zadanie cykliczne'}: <b>${p.gotowe} z ${p.wszystkie}</b></div>`}
       ${!rozwinieta ? '' : z.pozycje.map(q => `<button type="button" class="hala-pozycja stan-${esc(q.stan)}" data-akcja="pozycja" data-pozycja="${esc(q.id)}" aria-expanded="${!!(otwarta && otwarta.pozycja === q.id)}" ${z.doZrobienia && !z.przed && q.stan !== 'przed' ? '' : 'disabled'}>
           <span class="hala-pozycja-znak" aria-hidden="true">${znakHtml(ZNAK_POZYCJI[q.stan], 16)}</span>
           ${q.odGodz || q.godz ? `<span class="hala-pozycja-godz">${esc(q.odGodz ? (q.godz ? `${q.odGodz}–${q.godz}` : `od ${q.odGodz}`) : q.godz)}</span>` : ''}
           <span class="hala-pozycja-nazwa">${esc(q.nazwa)}${q.zwrot ? `<span class="hala-pozycja-zwrot">${ikona('powtarzaj', 14)} Wróciła od kierownika${q.zwrot.uwagi ? `: ${esc(q.zwrot.uwagi)}` : ''}</span>` : ''}${q.maszyny.length === 1 ? ` <span class="slaby">· ${esc(nazwaM(q.maszyny[0]))}</span>`
             : q.maszyny.length > 1 ? ` <span class="slaby">· ${q.maszyny.length} maszyn${q.wymagajSkanu ? ` · ${ikona('skan', 12)}${q.maszyny.filter(m => q.skany.includes(m)).length}/${q.maszyny.length}` : ''}</span>` : ''}</span>
-          <span class="hala-pozycja-wymogi" aria-hidden="true">${q.czynnosc ? (IKONA_CZYNNOSCI[q.czynnosc] ? ikona(IKONA_CZYNNOSCI[q.czynnosc], 16) : ikona('skan', 16)) : ''}${q.wymagajZdjecia ? ikona('aparat', 16) : ''}${q.wymagajNotatki ? ikona('notatka', 16) : ''}${q.wymagajRcp ? ikona('osoba', 16) : ''}${q.wymagajSkanu && q.czynnosc !== 'obchod' ? ikona('skan', 16) : ''}</span>
+          <span class="hala-pozycja-wymogi" aria-hidden="true">${q.czynnosc ? (IKONA_CZYNNOSCI[q.czynnosc] ? ikona(IKONA_CZYNNOSCI[q.czynnosc], 16) : ikona('skan', 16)) : ''}${q.wymagajZdjecia || q.wymagajWz ? ikona('aparat', 16) : ''}${q.wymagajNotatki ? ikona('notatka', 16) : ''}${q.wymagajRcp ? ikona('osoba', 16) : ''}${q.wymagajSkanu && q.czynnosc !== 'obchod' ? ikona('skan', 16) : ''}</span>
         </button>${otwarta && otwarta.pozycja === q.id ? formularzPozycji(z, q, otwarta, opcje, nazwaM) : ''}`).join('')}
     </div>`;
   }
@@ -998,7 +1008,8 @@
   function wymaganiaPozycji(q, z, slowniki) {
     // Obchód bez wskazanej maszyny: dowolna maszyna z linii zlecenia (bez linii — dowolna w zakładzie).
     const wszystkie = Object.entries((slowniki && slowniki.maszyny) || {}).filter(([, m]) => !z.linia || !m || !m.linia || m.linia === z.linia).map(([k]) => k);
-    return { wymagajZdjecia: q.wymagajZdjecia, wymagajNotatki: q.wymagajNotatki, wymagajSkanu: q.wymagajSkanu,
+    return { wymagajZdjecia: q.wymagajZdjecia, wymagajNotatki: q.wymagajNotatki, wymagajSkanu: q.wymagajSkanu, wymagajWz: !!q.wymagajWz,
+             bezPominiecia: !!(z.bezOdbioru || q.wymagajWz),       // 1.48.0: serwer i tak odmówi (Hala.bladWzPozycji) — przycisku nie pokazujemy
              maszyny: q.maszyny && q.maszyny.length ? q.maszyny.slice() : [], doSkanu: q.maszyny && q.maszyny.length ? q.maszyny.slice() : wszystkie,
              juz: { skany: (q.skany || []).slice() } };
   }
@@ -1007,6 +1018,7 @@
     const kto = q.wpis && q.wpis.autor ? (((global.Hala && f.pracownicy) || []).find(x => x.id === q.wpis.autor) || {}).nazwa || q.wpis.autor : '';
     if (q.stan === 'wykonana') {
       return `<div class="hala-pozycja-panel"><p class="ok-tekst">Zrobione ${esc(godzinaLok(q.wpis.czas))}${kto ? ` · ${esc(kto)}` : ''}</p>
+        ${q.wpis.numer_wz ? `<p>Numer WZ: <b>${esc(q.wpis.numer_wz)}</b></p>` : ''}
         ${q.wpis.uwagi ? `<p>${esc(q.wpis.uwagi)}</p>` : ''}${q.wpis.skan ? `<p class="slaby">${ikona('skan', 14)}${esc(nazwaM(q.wpis.skan))}</p>` : ''}
         ${[].concat(q.wpis.zdjecia || []).length ? `<div class="hala-zlecenie-zdjecia">${miniatury([].concat(q.wpis.zdjecia))}</div>` : ''}
         <div class="hala-zlecenie-akcje"><button type="button" data-akcja="pozycja-zamknij">Zamknij</button>
@@ -1024,7 +1036,9 @@
     const opisPozycji = q.opis ? `<p class="hala-pozycja-opis">${esc(q.opis)}</p>` : '';
     const wielo = q.czynnosc !== 'obchod' && q.maszyny.length > 0;          // 2026-10-26: skany liczą się od razu (postęp pozycji)
     const zesk = new Set([].concat(q.skany || [], (w.juz || {}).skany || []));
-    const brak = brakuje(w, { rodzaj: 'wykonane', tekst: f.tekst, pliki: f.pliki, skan: f.skan, skany: [...zesk] });
+    const brak = brakuje(w, { rodzaj: 'wykonane', tekst: f.tekst, pliki: f.pliki, skan: f.skan, skany: [...zesk], numerWz: f.numerWz });
+    // 1.48.0: pozycja „Dokument WZ” — zdjęcie dokumentu ALBO sam numer; obie drogi obok siebie, „wymagane” znika po jednej z nich.
+    const brakWz = w.wymagajWz && !f.pliki.length && !numerWz(f.numerWz);
     const pole = (wymagane, nazwa) => `${nazwa} <span class="slaby">(${wymagane ? 'wymagane' : 'można pominąć'})</span>`;
     const cz = q.czynnosc && opcje && opcje.czynnosc && (opcje.czynnosc.nazwy || {})[q.czynnosc];
     const samo = !cz && (q.czynnosc === 'proba' || q.czynnosc === 'przeglad')
@@ -1043,27 +1057,38 @@
       : w.wymagajSkanu ? `<div class="hala-zlecenie-pole"><span class="hala-zlecenie-etykieta">${pole(!f.skan, q.czynnosc === 'obchod' && !q.maszyna ? 'Skan QR maszyny na linii' : 'Skan QR maszyny')}</span>
         ${f.skan ? `<p class="hala-zlecenie-skan"><span class="hala-krok-wymogu ok">${znakHtml('✓')} ${esc(nazwaM(f.skan))}</span></p>`
                  : `<button type="button" class="hala-zlecenie-zdjecie brak" data-akcja="pozycja-skan">${ikona('skan', 16)}Zeskanuj QR${q.maszyna ? `: ${esc(nazwaM(q.maszyna))}` : ''}</button>`}</div>` : ''}
-      <div class="hala-zlecenie-pole"><span class="hala-zlecenie-etykieta">${pole(w.wymagajZdjecia && !f.pliki.length, 'Zdjęcie')}</span>
+      ${w.wymagajWz ? `<p class="hala-pozycja-wz" data-pozycja-wz-napis>${ikona('aparat', 16)}Zdjęcie WZ albo numer <span class="slaby">(${brakWz ? 'wymagane jedno z dwóch' : 'jest'})</span></p>` : ''}
+      <div class="hala-zlecenie-pole"><span class="hala-zlecenie-etykieta">${w.wymagajWz ? 'Zdjęcie WZ' : pole(w.wymagajZdjecia && !f.pliki.length, 'Zdjęcie')}</span>
         <div class="hala-zlecenie-miniatury">${f.pliki.map((p, i) => `<span class="hala-zlecenie-miniatura"><img src="${esc(p.url)}" alt="Zdjęcie ${i + 1}"></span>`).join('')}
-          ${f.pliki.length < MAKS_ZDJEC ? `<label class="hala-zlecenie-zdjecie ${w.wymagajZdjecia && !f.pliki.length ? 'brak' : ''}">${ikona('aparat')}${f.pliki.length ? 'Jeszcze jedno' : 'Dodaj zdjęcie'}
+          ${f.pliki.length < MAKS_ZDJEC ? `<label class="hala-zlecenie-zdjecie ${(w.wymagajZdjecia && !f.pliki.length) || brakWz ? 'brak' : ''}" data-pozycja-zdjecie-przycisk>${ikona('aparat')}${f.pliki.length ? 'Jeszcze jedno' : 'Dodaj zdjęcie'}
             <input type="file" accept="image/*" capture="environment" multiple data-pozycja-zdjecie hidden></label>` : ''}</div>${f.dodaje ? '<p class="slaby" role="status">Dodaję zdjęcia…</p>' : ''}</div>
-      <label class="hala-zlecenie-pole"><span class="hala-zlecenie-etykieta">${pole(w.wymagajNotatki, 'Notatka')} <span class="slaby">— przy „Pomiń” to powód</span></span>
+      ${w.wymagajWz ? `<label class="hala-zlecenie-pole"><span class="hala-zlecenie-etykieta">Numer WZ <span class="slaby">— gdy bez zdjęcia</span></span>
+        <input type="text" data-pozycja-wz maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="np. WZ 1531/12/2026" value="${esc(f.numerWz || '')}"></label>` : ''}
+      <label class="hala-zlecenie-pole"><span class="hala-zlecenie-etykieta">${pole(w.wymagajNotatki, 'Notatka')}${w.bezPominiecia ? '' : ' <span class="slaby">— przy „Pomiń” to powód</span>'}</span>
         <textarea data-pozycja-pole rows="2" maxlength="1000" placeholder="Co zrobione, co zauważone">${esc(f.tekst)}</textarea></label>
       <p class="hala-zlecenie-brakuje" data-pozycja-brakuje ${brak.length ? '' : 'hidden'}>${esc(tekstBraku(brak))}</p>
       <p class="hala-zlecenie-blad" ${f.blad ? '' : 'hidden'}>${esc(f.blad || '')}</p>
       <div class="hala-zlecenie-akcje">
         <button type="button" data-akcja="pozycja-zamknij">Anuluj</button>
-        ${q.stan === 'pominieta' ? '' : '<button type="button" data-akcja="pozycja-pomin">Pomiń</button>'}
+        ${q.stan === 'pominieta' || w.bezPominiecia ? '' : '<button type="button" data-akcja="pozycja-pomin">Pomiń</button>'}
         <button type="button" class="zielony" data-akcja="pozycja-odhacz" ${brak.length || f.wysyla || f.dodaje ? 'disabled' : ''}>${ikona('haczyk', 16)}Odhacz</button>
       </div></div>`;
   }
 
   function odswiezPozycje(el, f) {
-    const brak = brakuje(f.wymagania, { rodzaj: 'wykonane', tekst: f.tekst, pliki: f.pliki, skan: f.skan });
+    const brak = brakuje(f.wymagania, { rodzaj: 'wykonane', tekst: f.tekst, pliki: f.pliki, skan: f.skan, numerWz: f.numerWz });
     const b = el.querySelector('.hala-pozycja-panel [data-akcja="pozycja-odhacz"]');
     const p = el.querySelector('.hala-pozycja-panel [data-pozycja-brakuje]');
     if (b) b.disabled = !!brak.length || !!f.wysyla || !!f.dodaje;
     if (p) { p.textContent = tekstBraku(brak); p.hidden = !brak.length; }
+    // 1.48.0: wpisany numer WZ zdejmuje czerwień z „Dodaj zdjęcie” bez przerysowania (kursor zostaje w polu numeru).
+    if (f.wymagania && f.wymagania.wymagajWz) {
+      const brakWz = !f.pliki.length && !numerWz(f.numerWz);
+      const z = el.querySelector('.hala-pozycja-panel [data-pozycja-zdjecie-przycisk]');
+      if (z) z.classList.toggle('brak', brakWz);
+      const n = el.querySelector('.hala-pozycja-panel [data-pozycja-wz-napis] .slaby');
+      if (n) n.textContent = `(${brakWz ? 'wymagane jedno z dwóch' : 'jest'})`;
+    }
   }
 
   /* Wszystkie pozycje wykonane albo pominięte → „Zrobione” idzie samo (bez drugiego dotknięcia). Gdy ostatnią pozycję
@@ -1174,7 +1199,7 @@
     }
     if (a === 'pozycja-odhacz') {
       if (f.dodaje) { f.blad = 'Poczekaj chwilę — zdjęcia jeszcze się dodają.'; return rysuj(el, hala, o); }
-      const brak = brakuje(f.wymagania, { rodzaj: 'wykonane', tekst: f.tekst, pliki: f.pliki, skan: f.skan });
+      const brak = brakuje(f.wymagania, { rodzaj: 'wykonane', tekst: f.tekst, pliki: f.pliki, skan: f.skan, numerWz: f.numerWz });
       if (brak.length) { f.blad = tekstBraku(brak); return rysuj(el, hala, o); }
       if (f.wysyla) return;
       f.wysyla = true; b.disabled = true;
@@ -1186,9 +1211,10 @@
         for (const p of f.pliki) zdjecia.push(p.id);               // zdjęcia już są w kolejce telefonu (dodajZdjeciaDoFormularza)
         if (zdjecia.length) dane.zdjecia = zdjecia;
         if (f.skan) dane.skan = f.skan;
+        if (f.wymagania.wymagajWz && numerWz(f.numerWz)) dane.numer_wz = numerWz(f.numerWz);
         const w = await odhaczPozycje(hala, id, q.id, dane);
         zwolnij(f); s.poz = null;
-        s.info = w.koniec ? 'Zadanie cykliczne skończone — wysłane do kierownika' : `Odhaczone: ${q.nazwa}`;
+        s.info = w.koniec ? (z.bezOdbioru ? 'Zadanie zrobione — zamknie się samo, bez odbioru' : 'Zadanie cykliczne skończone — wysłane do kierownika') : `Odhaczone: ${q.nazwa}`;
       } catch (e) { f.wysyla = false; f.blad = (e && e.message) || 'Nie udało się zapisać. Spróbuj jeszcze raz.'; }
       return rysuj(el, hala, o);
     }

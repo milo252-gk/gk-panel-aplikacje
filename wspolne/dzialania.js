@@ -252,6 +252,7 @@
         if (typeof d[pole] === 'string' && d[pole].trim() && !(pole === 'tytul' && z.typ !== 'zgloszenie.utworzone')) teksty.push(etykieta + d[pole].trim());
       }
       if (d.skan) teksty.push(`Zeskanowano QR maszyny ${d.skan}`);
+      if (typeof d.numer_wz === 'string' && d.numer_wz.trim()) teksty.push(`Numer WZ: ${d.numer_wz.trim()}`);      // 1.48.0
       // D87: uwaga przy zwrocie pozycji to powód zwrotu, nie zwykła notatka.
       if (z.typ === 'zlecenie.pozycja_zwrocona') { const i = teksty.findIndex(t => t.startsWith('Notatka: ')); if (i >= 0) teksty[i] = 'Powód: ' + teksty[i].slice(9); }
       // D76: komu kierownik działu przekazał albo rozdzielił zlecenie.
@@ -265,12 +266,15 @@
         if (Array.isArray(d.niewykonane) && d.niewykonane.length)
           teksty.push('Niewykonane: ' + d.niewykonane.map(i => { const o = pozycjaZ(i); return o.nr ? `${o.nr}. ${o.nazwa}` : o.tekst; }).join('; '));
         if (z.typ === 'zlecenie.zatwierdzone_automatycznie' && d.przyczyna === 'wdrozenie') teksty.push('Przyczyna: starsze zadanie zatwierdzone przy wdrożeniu odbioru zmianowego');
+        if (z.typ === 'zlecenie.zatwierdzone_automatycznie' && d.przyczyna === 'wz_magazynu') teksty.push('Przyczyna: WZ od magazynu — zadanie bez odbioru, zamyka się samo');
       }
       if (z.typ === 'zlecenie.zwrocone') { st.wyk.clear(); st.pom.clear(); }
       let spoznienie = null;
       const czas = Date.parse(z.czas);
       if (z.typ === 'zlecenie.wykonane' && termin && !isNaN(czas) && czas > termin && Hh && Hh.formatCzasu) spoznienie = `spóźnione o ${Hh.formatCzasu(czas - termin)}`;
-      return { kiedy: z.czas, kto: nazwa(z.autor), co: OPISY_ZDARZEN[z.typ] || z.typ.split('.').pop().replace(/_/g, ' '),
+      const co = z.typ === 'zlecenie.zatwierdzone_automatycznie' && d.przyczyna === 'wz_magazynu' ? 'Zamknięte automatycznie (bez odbioru)'
+        : OPISY_ZDARZEN[z.typ] || z.typ.split('.').pop().replace(/_/g, ' ');
+      return { kiedy: z.czas, kto: nazwa(z.autor), co,
                teksty, zdjecia: [].concat(d.zdjecia || []), spoznienie, uwaga: z.uwaga || null, pozycja };
     });
   }

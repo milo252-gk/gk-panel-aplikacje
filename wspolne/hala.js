@@ -39,7 +39,8 @@
      odbiorPozycji       <-> odbior_pozycji    (D87: odbiór checklisty pozycja po pozycji)
      koniecZwrotu        <-> koniec_zwrotu_zmianowego (D88: zwrot tylko do końca zmiany, bez karencji)
      koniecOdbioru       <-> koniec_odbioru_zmianowego (D88: odbiór zlecenia zmianowego tylko do końca zmiany + karencji)
-     oknoZamknieciaZmiany <-> okno_zamkniecia_zmiany (1.33.0: pytanie „Zamknąć zmianę?” przy niepełnej checkliście); pozycjeBezWykonania <-> pozycje_bez_wykonania */
+     oknoZamknieciaZmiany <-> okno_zamkniecia_zmiany (1.33.0: pytanie „Zamknąć zmianę?” przy niepełnej checkliście); pozycjeBezWykonania <-> pozycje_bez_wykonania
+     bladWzPozycji, numerWz <-> blad_wz_pozycji (1.48.0: pozycja „Dokument WZ” — zdjęcie ALBO numer; zadania bez odbioru bez „Pomiń”) */
 
 (function (global) {
   'use strict';
@@ -295,6 +296,19 @@
     return powody.join('; ') || null;
   }
 
+  /* 1.48.0 (WZ od magazynu, właściciel 2026-12-17): pozycja z `wymagaj_wz` przechodzi ze zdjęciem ALBO wpisanym numerem WZ; pozycji
+     zadania `bez_odbioru` (i samej pozycji WZ) nie pomija się — nikt go potem nie odbiera. Zwraca powód albo null.
+     Bliźniak: hala.py → blad_wz_pozycji (wektory „wymog_wz”). numerWz — numer tak, jak zapisze go hub: białe znaki sklejone, do 40 znaków. */
+  const TEKST_BRAK_WZ = 'Dodaj zdjęcie dokumentu WZ albo wpisz numer WZ';
+  const TEKST_BEZ_POMINIECIA = 'Tej pozycji nie pomija się — zadanie zamyka się samo, bez odbioru. Dodaj zdjęcie albo numer WZ; gdy się nie da — „Nie mogę” z powodem.';
+  const numerWz = v => (typeof v === 'string' ? v.split(/\s+/).filter(Boolean).join(' ').slice(0, 40) : '');
+  function bladWzPozycji(p, typ, dane, bezOdbioru) {
+    const q = p || {}, d = dane || {};
+    if (typ === 'zlecenie.pozycja_pominieta' && (bezOdbioru === true || q.wymagaj_wz === true)) return TEKST_BEZ_POMINIECIA;
+    if (typ === 'zlecenie.pozycja_wykonana' && q.wymagaj_wz === true && puste(d.zdjecia) && puste(d.numer_wz)) return TEKST_BRAK_WZ;
+    return null;
+  }
+
   /* Pole `uwaga` zdarzenia niesie dwie różne rzeczy: konflikt (hub zapisał fakt, ale stan się NIE zmienił) albo
      niewiarygodny czas telefonu (stan się zmienił, tylko z czasem huba — etap 1). Konflikt idzie w uwadze pierwszy,
      więc sama uwaga o czasie to dokładnie UWAGA_CZASU. Powiadomienia (UR, push w hubie) milkną tylko przy konflikcie.
@@ -531,7 +545,7 @@
                                   cel: maszynyPozycji(p).length === 1 ? maszynyPozycji(p)[0] : (p.maszyna || null),
                                   maszyna: p.maszyna || null, maszyny: maszynyPozycji(p), skany: skanyPozycji(d, p.id),
                                   wymagaj_zdjecia: !!p.wymagaj_zdjecia, wymagaj_notatki: !!p.wymagaj_notatki,
-                                  wymagaj_skanu: !!p.wymagaj_skanu, wymagaj_rcp: !!p.wymagaj_rcp, od: p.od || d.od || null, opis: p.opis || '', zlecenie: z.id, pozycja: p.id });
+                                  wymagaj_skanu: !!p.wymagaj_skanu, wymagaj_rcp: !!p.wymagaj_rcp, wymagaj_wz: !!p.wymagaj_wz, od: p.od || d.od || null, opis: p.opis || '', zlecenie: z.id, pozycja: p.id });
         if ((d.wykonane || {})[p.id]) wynik.dane.wykonane[id] = d.wykonane[p.id];
         if ((d.pominiete || {})[p.id]) wynik.dane.pominiete[id] = d.pominiete[p.id];
         // D87: pozycja zwrócona przez kierownika (nie zrobiona, z powodem) — lider widzi, DLACZEGO wróciła. Klucz tylko, gdy jest zwrot.
@@ -3266,7 +3280,7 @@
     kpiAwarii, OPIS_MTBF, przestojWOknieMs, alertAktywny, loginZNazwy, moznaAnulowacZlecenie, moznaAnulowacAwarie, skrotyDoPanelu, wierszeMoichZgloszen, mozeCofnac, skrotOsoby, otwartaAwariaMaszyny, podpowiedzODuplikacie, mozeDopisacDoAwarii, dzialyOsoby, nazwaRoliMenu, NAJWYZSZA_ROLA, mozeOdebracZlecenie, jestPrezesem, zlecilPrezes, mozeUrlopOsoby, naUrlopie, wskaznikiOkresu, terminowoscZlecenia, ktoPracowal, dzienZakladu, mozeUrlopyZespolu, urlopyLista, osobyDoUrlopow, urlopZFormularza,
     dzialyKierownika, czesciRozdzialu, postepRozdzialu, mozeRozdzielic, doKierownika, widziRozdzial, szczegolyRozdzialu,
     mozePrzekazac, liczWeryfikator, poprosOTrwalaPamiec, limitZapytania, pilnujBledow, opisBledu, NIE_ZAPISANO,
-    codzienneZadanie, plakietkiCodzienne, dataGodzina, dataDnia, zegarWidoku: () => Date.now(),
+    codzienneZadanie, plakietkiCodzienne, dataGodzina, dataDnia, zegarWidoku: () => Date.now(), bladWzPozycji, numerWz,
   };
   global.Hala = Hala;
   if (typeof module !== 'undefined' && module.exports) module.exports = Hala;

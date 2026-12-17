@@ -132,7 +132,8 @@
     // jest aparat i pole notatki; ta sama pozycja otwarta od razu.
     // 2026-10-26: pozycja z kilkoma maszynami do zeskanowania — postęp skanów (haczyk i kropka przy maszynach) jest w karcie zlecenia.
     const wielomaszynowa = (p.maszyny || []).length > 1 && p.typ !== 'obchod';
-    if ((p.wymagaj_zdjecia || p.wymagaj_notatki || wielomaszynowa) && !['proba', 'bhp', 'obsada', 'przekazanie'].includes(p.typ)) {
+    // 1.48.0: pozycja „Dokument WZ” (zdjęcie albo numer WZ) — też w karcie zadania, gdzie są oba pola.
+    if ((p.wymagaj_zdjecia || p.wymagaj_notatki || p.wymagaj_wz || wielomaszynowa) && !['proba', 'bhp', 'obsada', 'przekazanie'].includes(p.typ)) {
       const m = k.lista.mapa[p.id];
       L.zamknijOkno();
       L.pokazEkran('zlecenia');
