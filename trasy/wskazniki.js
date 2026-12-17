@@ -48,6 +48,9 @@ EKRANY.statystyki = {
     pole.querySelectorAll('[data-czesc]').forEach(b => b.onclick = () => {
       if (b.dataset.czesc !== stan.statystykiCzesc) pokazEkran('statystyki', { czesc: b.dataset.czesc });
     });
+    // 17.12: na telefonie pasek zakładek przewija się poziomo — wybrana (np. „Eksport” na końcu) ma być widoczna.
+    const wybrana = pole.querySelector('.zakladka-czesci[aria-selected="true"]');
+    if (wybrana && wybrana.scrollIntoView) { try { wybrana.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) { /* stara przeglądarka */ } }
     const tresc = pole.querySelector('#st-tresc');
     if (czesc === 'praca') return rysujPraceKierowcow(tresc, p);
     if (czesc === 'planowanie') return rysujTerminowoscPlanowania(tresc);

@@ -424,7 +424,7 @@ EKRANY.moja = {
               + '<button class="glowny" id="btn-start">' + ikonka('odtworz') + 'Rozpocznij trasę</button>'
             : mojaTrasa.status === 'planowana' ? ('<button class="glowny" id="btn-start">' + ikonka('odtworz') + 'Rozpocznij pracę</button>') : ''}
           ${zrobione === l.wszystkie && (l.wszystkie || (mojaTrasa.przystanki || []).length) && !mojaTrasa.koniec_klik && mojaTrasa.status !== 'odwolana'
-        ? ('<button class="zielony" id="btn-koniec">' + ikonka('haczyk') + 'Zakończ pracę</button>') : ''}
+        ? ('<button class="glowny" id="btn-koniec">' + ikonka('haczyk') + 'Zakończ pracę</button>') : ''}
           ${widac.uwaga ? ('<button id="btn-uwaga">' + ikonka('ostrzezenie') + 'Uwaga w trasie</button>') : ''}
           <button id="btn-mapa-link">${ikonka('mapa')}Cała trasa w Google Maps</button>        </div>
       </div>
@@ -1067,7 +1067,7 @@ function oknoDostarczone(p) {
         try { await Kolejka.zapomnij(kluczSzkicu(p)); } catch (e) { /* trudno */ }
         z();
       } },
-      { napis: nasze ? 'Zapisz postój' : 'Zapisz dostawę', ikona: 'haczyk', klasa: 'zielony', klik: async z => {
+      { napis: nasze ? 'Zapisz postój' : 'Zapisz dostawę', ikona: 'haczyk', klasa: 'glowny', klik: async z => {
         const dane = zbierzDane();
         // Twardy wymóg (2026-11-26): bez wymaganych dowodów punktu nie da się zakończyć — zostaje okno z listą braków
         // i wyjściem „Nie mogę zakończyć” (powód w notatce). Zapis w kolejce bez zasięgu nie przepada: blokada działa tylko tu.

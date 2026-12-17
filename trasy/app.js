@@ -1,7 +1,7 @@
 /* Rdzen aplikacji: logowanie, przelaczanie ekranow, rozmowa z serwerem
    i wysylanie kolejki offline.                                              */
 
-const WERSJA_SKRYPTU = 'trasex-9d4abbd25d8d';   // stempluje zbuduj.py
+const WERSJA_SKRYPTU = 'trasex-48e0712b1342';   // stempluje zbuduj.py
 
 /* Pamięć przeglądarki (localStorage) — wyłącznie przez Pamiec i ZAWSZE
    z przedrostkiem „gk-trasy.”.
@@ -103,7 +103,7 @@ function odstepBleduSerwera(ile) {
 /* Ikona liniowa (gk-ikony.js, STYL-GK §8) przed napisem przycisku — zamiast emoji. */
 function ikonka(nazwa, rozmiar, poTekscie) {
   // poTekscie: ikona stoi PO napisie (np. „Następny →”) — odstęp z lewej, nie z prawej.
-  return '<span class="ik' + (poTekscie ? ' ik-po' : '') + '">' + GKIkony.html(nazwa, rozmiar || 16) + '</span>';
+  return '<span class="ik ik-' + nazwa + (poTekscie ? ' ik-po' : '') + '">' + GKIkony.html(nazwa, rozmiar || 16) + '</span>';
 }
 
 function escHtml(t) {

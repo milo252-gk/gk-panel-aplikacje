@@ -10,7 +10,13 @@ EKRANY.pulpit = {
   tylkoBiuro: true,
   async rysuj(pole, param) {
     const data = param.data || dzisiaj();
+    // P-1 (właściciel 17.12): kafelki sprzedaży stoją na górze — ich dane idą razem z Pulpitem, żeby wstawić je od pierwszego
+    // rysunku (dorysowane później spychałyby w dół wszystko, co już widać). Wolny serwer sprzedaży nie wstrzymuje Pulpitu
+    // dłużej niż 3 s — wtedy kafelki dochodzą, gdy przyjdą.
+    const spDane = typeof SprzedazUI !== 'undefined' && SprzedazUI.danePulpitu ? SprzedazUI.danePulpitu().catch(() => null) : Promise.resolve(null);
     const p = await API.get('/api/pulpit?data=' + data);
+    const spCzas = {};
+    const sprzedazPulpitu = await Promise.race([spDane, new Promise(r => setTimeout(() => r(spCzas), 3000))]);
 
     const razem = p.trasy.reduce((s, t) => ({
       ile: s.ile + t.ile, ok: s.ok + t.ile_ok, nie: s.nie + t.ile_nie,
@@ -50,6 +56,8 @@ EKRANY.pulpit = {
 
       ${podglad ? '' : htmlFiltrowPulpitu(czytajFiltryPulpitu())}
 
+      <div id="p-sprzedaz"></div>
+
       <p id="p-liczby" class="pulpit-liczby" aria-label="Najważniejsze liczby dnia" hidden></p>
 
       <div id="p-do-przyjecia" data-sekcja-pulpitu="przyjecie"></div>
@@ -73,11 +81,9 @@ EKRANY.pulpit = {
         </div>` : ''}
 
       ${podglad ? '' : `<details class="zaawansowane" id="p-zatwierdzone" data-sekcja-pulpitu="zatwierdzone">
-        <summary><span class="znak-zwiniecia">${ikonka('szewron-prawo')}</span> Ostatnio zatwierdzone (24 h) <span class="filtry-licznik" id="p-zatwierdzone-licznik" hidden></span>${przyciskUkryjSekcje('zatwierdzone', false)}</summary>
+        <summary><span class="znak-zwiniecia">${ikonka('szewron-prawo')}</span> Ostatnio zatwierdzone trasy (24h) <span class="filtry-licznik" id="p-zatwierdzone-licznik" hidden></span>${przyciskUkryjSekcje('zatwierdzone', false)}</summary>
         <div id="p-zatwierdzone-tresc" class="male slaby">Otwórz, żeby zobaczyć dostawy zatwierdzone w ostatniej dobie.</div>
       </details>`}
-
-      <div id="p-sprzedaz"></div>
 
       <div id="p-auta" data-sekcja-pulpitu="auta">
       <div class="gdzie-auta-gora">
@@ -103,6 +109,10 @@ EKRANY.pulpit = {
     pole.querySelector('#p-jutro').onclick = () => pokazEkran('pulpit', { data: przesunDate(data, 1) });
     pole.querySelector('#p-dzis').onclick = () => pokazEkran('pulpit', { data: dzisiaj() });
     pole.querySelector('#p-planuj').onclick = () => pokazEkran('trasy', { data });
+    // P-1/P-4/P-6/P-11 (17.12): kafelki dnia, sprzedaż miesiąca i rytm zespołu — kierownictwo (sprzedaz.js).
+    const spPole = pole.querySelector('#p-sprzedaz');
+    const spRysuj = d => { if (d && spPole.isConnected) SprzedazUI.kafelkiPulpitu(spPole, d, { data, trasy: p.trasy }); };
+    if (sprzedazPulpitu === spCzas) spDane.then(spRysuj); else spRysuj(sprzedazPulpitu);
     rysujLiczbyPulpitu();
     const ileDoPrzyjecia = await rysujDoPrzyjecia(pole.querySelector('#p-do-przyjecia'), () => pokazEkran('pulpit', { data }));
     if (nieaktualne()) return;
@@ -160,7 +170,8 @@ EKRANY.pulpit = {
     podepnijChipyAut(pole);
     p.ostatnie_pozycje.forEach(poz => punkty.push([poz.lat, poz.lon]));
     Mapa.dopasujWidok(mapa, punkty);
-    // Sprzedaż (15.12): liczby dnia kierownictwa i przedstawiciel na mapie; Spedytor — „Do zaplanowania” (sprzedaz.js).
+    // Sprzedaż (15.12): wizyty i przedstawiciel na mapie (kierownictwo); Spedytor — „Do zaplanowania” (sprzedaz.js).
+    // Kafelki liczb stoją od 17.12 na górze (wyżej, SprzedazUI.kafelkiPulpitu) — tu już tylko mapa i lista.
     if (typeof SprzedazUI !== 'undefined') SprzedazUI.naPulpicie(pole, { mapa, data, trasy: p.trasy }).catch(() => {});
   },
 };
@@ -1784,7 +1795,7 @@ async function wzbogacNieudane(el, lista) {
   podepnijPowiekszenia(el);
 }
 
-/* „Ostatnio zatwierdzone (24 h)”: zwijana sekcja tylko do odczytu. Punkty z `przyjeto_o` w ostatniej dobie (`/api/zatwierdzone`; starszy serwer: trasy z dzisiaj i wczoraj) (ręcznie albo automatycznie), z dowodami po rozwinięciu. */
+/* „Ostatnio zatwierdzone trasy (24h)” (napis od 17.12, P-3): zwijana sekcja tylko do odczytu. Punkty z `przyjeto_o` w ostatniej dobie (`/api/zatwierdzone`; starszy serwer: trasy z dzisiaj i wczoraj) (ręcznie albo automatycznie), z dowodami po rozwinięciu. */
 function sekcjaZatwierdzonychHtml(punkty, token) {
   if (!punkty.length) return '<div class="male slaby">Przez ostatnią dobę nic nie zostało zatwierdzone.</div>';
   return `<div class="karta">${punkty.map(x => `<div style="padding:9px 0;border-bottom:1px solid var(--ramka)">
@@ -2910,7 +2921,9 @@ function wierszPrzystanku(p, indeks, ile, admin, statusTrasy, dataTrasy) {
 
   // Decyzja 8.12 (C2): dotknięcie karty punktu otwiera „Szczegóły” (na telefonie przycisk „Szczegóły” jest ukryty wizualnie,
   // zostaje dla klawiatury i czytnika ekranu), a ↑ ↓ × stoją w jednym rzędzie ikon 44 px.
-  return `<div class="przystanek punkt-trasy s-${p.status}" data-punkt-karta="${p.id}">
+  // 17.12: dostarczony, ale jeszcze niezatwierdzony — żółty pasek i numer jak u kierowcy (§1b: zielony dopiero po zatwierdzeniu).
+  const doZatwierdzenia = p.status === 'dostarczone' && p.do_przyjecia ? ' do-zatwierdzenia' : '';
+  return `<div class="przystanek punkt-trasy s-${escHtml(p.status)}${escHtml(doZatwierdzenia)}" data-punkt-karta="${p.id}">
       <span class="numer">${indeks + 1}</span>
       <span class="srodek">
         <span class="nazwa">${nasze ? ikonka('fabryka') : ''}${escHtml(p.klient_nazwa)}</span>
@@ -3699,7 +3712,7 @@ function ukladPowrot(uklad) { return (uklad || 'baza_baza').endsWith('_baza'); }
    rysujemy i odświeżamy. */
 let zegarTablicy = null;
 
-function kartaNaZywo(t, data) {
+function kartaNaZywo(t, data, rozwinieta) {
   const l = t.licznik || {};
   const zrobione = (l.dostarczone || 0) + (l.nieudane || 0);
   const proc = l.wszystkie ? Math.round(zrobione / l.wszystkie * 100) : 0;
@@ -3753,38 +3766,56 @@ function kartaNaZywo(t, data) {
       escHtml(kontakt.slice(11, 16))}`
     : ('<span class="slaby">' + ikonka('zaproszenie') + 'telefon jeszcze się dziś nie odezwał</span>'));
 
-  return `<div class="karta scisla">
-    <div class="karta-gora">
-      <div>
-        <h2 class="nazwa-trasy" style="margin:0">${plakietkaNrTrasy(t)}<span>${escHtml(t.kierowca || t.nazwa || 'bez kierowcy')}</span></h2>
-        <div class="male slaby">${opisTrasyHtml(t, { data: t.data || data || '', kierowca: t.kierowca, auto: t.pojazd })}${
-          t.rejestracja ? ' · ' + escHtml(t.rejestracja) : ''}${
-          t.start_o ? ' · start ' + escHtml(t.start_o) : ' · wyjazd ' + escHtml(t.wyjazd || '')}${
-          t.status === 'zakonczona' && t.koniec_o
-            ? ' · koniec pracy ' + escHtml(samaGodzina(t.koniec_o)) + (t.koniec_klik ? '' : ' (wg ostatniego punktu — kierowca nie kliknął w bazie)')
-            : ''}</div>
-      </div>
+  // P-2 (właściciel 17.12): jedna linia na trasę — numer, kierowca, auto, postęp, następny punkt, stan; szczegóły, punkty i przyciski
+  // po kliknięciu linii; ostrzeżenia trasy zawsze widoczne pod linią. Przycisk linii trzyma tylko treść w linii (span/b).
+  const kierowca = t.kierowca || t.nazwa || 'bez kierowcy';
+  const czerwony = !!(b && (b.minelo || b.spoznienie));
+  const dalej = t.status === 'zakonczona'
+    ? (t.koniec_o ? 'koniec ' + escHtml(samaGodzina(t.koniec_o)) : '')
+    : b && t.status === 'w_toku'
+      ? `${b.nasze ? 'jedzie po towar do' : 'jedzie do'}: ${escHtml(b.klient)}${b.eta ? `, <span${czerwony ? ' class="zywo-po-czasie"' : ''}>${escHtml(b.eta)}</span>` : ''}`
+      : t.status === 'planowana' ? 'wyjazd ' + escHtml(t.wyjazd || '') : '';
+  return `<div class="zywo-trasa" data-zywo-trasa="${t.id}">
+    <button type="button" class="zywo-wiersz" data-zywo-wiersz="${t.id}" aria-expanded="${rozwinieta ? 'true' : 'false'}" aria-controls="zywo-szcz-${t.id}">
+      ${plakietkaNrTrasy(t)}
+      <span class="zywo-srodek">
+        <span class="zywo-linia"><b class="zywo-kierowca">${escHtml(kierowca)}</b>${t.pojazd ? ` · <b>${escHtml(t.pojazd)}</b>` : ''}<span class="zywo-stan-linii slaby"><span class="zywo-sep"> · </span>${zrobione} z ${l.wszystkie || 0}${
+          l.nieudane ? ` · <span class="zywo-po-czasie">${l.nieudane} nieudane</span>` : ''}${dalej ? ' · ' + dalej : ''}</span></span>
+        <span class="postep"><i class="ok" style="width:${proc}%"></i></span>
+      </span>
       <span class="plakietka p-${t.status}">${escHtml(etykietaStatusuTrasy(t.status))}</span>
-    </div>
-    <div class="male"><b>${zrobione}</b> z <b>${l.wszystkie || 0}</b>
-      ${odmiana(l.wszystkie || 0, 'punktu', 'punktów', 'punktów')}${
-      l.nieudane ? ` · <span style="color:var(--czerwony)">${l.nieudane} nieudane</span>` : ''}${
-      zostalo > 0 && t.status !== 'zakonczona' ? ` · <b>zostało ${zostalo}</b>` : ''}</div>
-    <div class="postep"><i class="ok" style="width:${proc}%"></i></div>
-    ${dokad}
-    <div class="male slaby" style="margin-top:8px">${slady.join(' &nbsp;·&nbsp; ')}</div>
+      <span class="znak-zwiniecia">${ikonka('szewron-prawo')}</span>
+    </button>
     ${(t.alerty || []).map(a => `<div class="wstega zywo-alert ${escHtml(KLASA_ALERTU[a.waga] || 'info')}">${
       ikonka(a.waga === 'pilne' ? 'stop' : a.waga === 'uwaga' ? 'ostrzezenie' : 'info')}${escHtml(a.tekst)}</div>`).join('')}
-    <details class="zaawansowane zywo-punkty" data-zywo-punkty="${t.id}">
-      <summary><span class="znak-zwiniecia">${ikonka('szewron-prawo')}</span> Punkty trasy (${l.wszystkie || 0})</summary>
-      <div class="zywo-punkty-tresc male slaby">Wczytuję…</div>
-    </details>
-    <div class="przyciski" style="margin-top:10px">
-      <button class="maly" data-trasa-zywo="${t.id}">Otwórz trasę</button>
-      ${b ? `<button class="maly" data-punkt-zywo="${b.id}" data-trasa="${t.id}">Szczegóły punktu</button>` : ''}
+    <div class="zywo-szczegoly" id="zywo-szcz-${t.id}"${rozwinieta ? '' : ' hidden'}>
+      <div class="male slaby zywo-opis">${opisTrasyHtml(t, { data: t.data || data || '', kierowca: t.kierowca, auto: t.pojazd })}${
+        t.rejestracja ? ' · ' + escHtml(t.rejestracja) : ''}${
+        t.start_o ? ' · start ' + escHtml(t.start_o) : ' · wyjazd ' + escHtml(t.wyjazd || '')}${
+        t.status === 'zakonczona' && t.koniec_o
+          ? ' · koniec pracy ' + escHtml(samaGodzina(t.koniec_o)) + (t.koniec_klik ? '' : ' (wg ostatniego punktu — kierowca nie kliknął w bazie)')
+          : ''}</div>
+      <div class="male"><b>${zrobione}</b> z <b>${l.wszystkie || 0}</b>
+        ${odmiana(l.wszystkie || 0, 'punktu', 'punktów', 'punktów')}${
+        l.nieudane ? ` · <span style="color:var(--czerwony)">${l.nieudane} nieudane</span>` : ''}${
+        zostalo > 0 && t.status !== 'zakonczona' ? ` · zostało ${zostalo}` : ''}</div>
+      ${dokad}
+      <div class="male slaby" style="margin-top:8px">${slady.join(' &nbsp;·&nbsp; ')}</div>
+      <details class="zaawansowane zywo-punkty" data-zywo-punkty="${t.id}">
+        <summary><span class="znak-zwiniecia">${ikonka('szewron-prawo')}</span> Punkty trasy (${l.wszystkie || 0})</summary>
+        <div class="zywo-punkty-tresc male slaby">Wczytuję…</div>
+      </details>
+      <div class="przyciski" style="margin-top:8px">
+        <button class="maly" data-trasa-zywo="${t.id}">Otwórz trasę</button>
+        ${b ? `<button class="maly" data-punkt-zywo="${b.id}" data-trasa="${t.id}">Szczegóły punktu</button>` : ''}
+      </div>
     </div>
   </div>`;
 }
+
+/* Które linie „Trasy dziś” są rozwinięte — tylko w pamięci strony: odświeżenie co 30 s ich nie zwija, nowe wejście na Pulpit
+   zaczyna od samych linii (P-2). */
+const rozwinieteTrasyZywo = new Set();
 
 /* Wstawiane W PULPIT, a nie na osobny ekran: zlecenia mają swoją zakładkę,
    a pulpit ma odpowiadać na pytanie „co się teraz dzieje". Odświeżamy tylko
@@ -3805,7 +3836,7 @@ async function rysujZywo(cel, data) {
       <span class="liczby-sekcji" data-liczby="zywo"></span>
       <span class="male slaby" style="font-weight:400">— stan na ${escHtml(dane.teraz)},
         odświeża się co 30&nbsp;s</span>${przyciskUkryjSekcje('zywo')}</h2>
-    ${dane.trasy.length ? dane.trasy.map(t => kartaNaZywo(t, dane.data)).join('')
+    ${dane.trasy.length ? `<div class="karta scisla zywo-lista">${dane.trasy.map(t => kartaNaZywo(t, dane.data, rozwinieteTrasyZywo.has(t.id))).join('')}</div>`
       : wszystkieTrasy.length ? `<p class="male slaby">Filtry ukrywają wszystkie trasy (${wszystkieTrasy.length}) — kliknij „Wyczyść filtry”.</p>`
       : `<div class="karta"><div class="pusto"><span class="duza-ikona">${GKIkony.html('kalendarz', 38)}</span>
            Na ten dzień nie ma jeszcze żadnej trasy.
@@ -3817,6 +3848,18 @@ async function rysujZywo(cel, data) {
   pulpitSprawy.oczekiwane.delete('zywo');
   rysujLiczbyPulpitu();
 
+  cel.querySelectorAll('[data-zywo-wiersz]').forEach(b => b.onclick = () => {
+    const id = Number(b.dataset.zywoWiersz);
+    const szcz = cel.querySelector('#zywo-szcz-' + id);
+    if (!szcz) return;
+    const otworz = szcz.hidden;
+    szcz.hidden = !otworz;
+    b.setAttribute('aria-expanded', otworz ? 'true' : 'false');
+    if (otworz) rozwinieteTrasyZywo.add(id); else rozwinieteTrasyZywo.delete(id);
+    // zapamiętana lista punktów tej trasy (klucz zywo-rozwiniete-<osoba>) wczytuje się dopiero przy rozwinięciu linii
+    const det = szcz.querySelector('[data-zywo-punkty]');
+    if (otworz && det && !det.open && czytajRozwinieteZywo().has(id)) det.open = true;
+  });
   cel.querySelectorAll('[data-trasa-zywo]').forEach(b =>
     b.onclick = () => pokazEkran('trasa', { id: Number(b.dataset.trasaZywo) }));
   cel.querySelectorAll('[data-dowody-zywo]').forEach(b =>
@@ -3837,7 +3880,7 @@ async function rysujZywo(cel, data) {
    treść znika. Pamięć na osobę w tej przeglądarce pod NOWYM kluczem gk-trasy.pulpitUkryte = { <id osoby>: { sekcja: wpis } }
    (istniejące klucze bez zmian). Wpis: true = ukryta do „Pokaż”; { idy } przy „Do zatwierdzenia” = dostawy widoczne w chwili
    ukrycia — nowa dostawa odsłania sekcję sama (jak nowa awaria w Panelu). „Ostatnio zatwierdzone” było zwinięte od zawsze:
-   tam przycisk otwiera i zamyka tę samą sekcję, a pamięć trzyma „pokaz” (domyślnie zwinięta, jak dotąd). */
+   tam przycisk otwiera i zamyka tę samą sekcję; od 17.12 (P-3) bez pamięci — każde wejście na Pulpit zaczyna od zwiniętej. */
 const SEKCJE_PULPITU_SP = ['przyjecie', 'zywo', 'zatwierdzone', 'auta'];
 const MAX_IDY_UKRYCIA_SP = 300;
 let idyDoPrzyjeciaPulpitu = [];
@@ -3888,16 +3931,10 @@ function zastosujUkryciaPulpitu() {
   if (zmiana) zapiszUkryteSekcjePulpitu(s);
 }
 function podepnijUkryciaPulpitu(pole) {
+  // P-3 (właściciel 17.12): „Ostatnio zatwierdzone trasy (24h)” po każdym wejściu jest zwinięte — rozwinięcia nie pamiętamy
+  // (dawny wpis „pokaz” w pamięci zostaje nieczytany; klucza nie ruszamy).
   const zatw = pole.querySelector('[data-sekcja-pulpitu="zatwierdzone"]');
-  if (zatw) {
-    if (ukryteSekcjePulpitu().zatwierdzone === 'pokaz') zatw.open = true;     // „toggle” wczyta listę (podepnijZatwierdzone)
-    zatw.addEventListener('toggle', () => {
-      const s = ukryteSekcjePulpitu();
-      if (zatw.open) s.zatwierdzone = 'pokaz'; else delete s.zatwierdzone;
-      zapiszUkryteSekcjePulpitu(s);
-      zastosujUkryciaPulpitu();
-    });
-  }
+  if (zatw) zatw.addEventListener('toggle', () => zastosujUkryciaPulpitu());
   pole.querySelectorAll('[data-sekcja-pulpitu]').forEach(el => el.addEventListener('click', ev => {
     const b = ev.target.closest('[data-przelacz]');
     if (!b || !el.contains(b) || !kluczOsobyPulpitu()) return;
@@ -4018,7 +4055,8 @@ function podepnijPunktyZywo(cel, data) {
       zapiszRozwinieteZywo(z);
       if (det.open) wypelnijPunktyZywo(det, data);
     });
-    if (otwarte.has(id)) det.open = true;     // po podpięciu zdarzenia — „toggle” samo wczyta punkty
+    // po podpięciu zdarzenia — „toggle” samo wczyta punkty; w zwiniętej linii trasy (P-2) dopiero po jej rozwinięciu
+    if (otwarte.has(id) && !det.closest('[hidden]')) det.open = true;
   });
 }
 
@@ -5120,18 +5158,21 @@ async function rysujUstawieniaBiura(pole, czesc) {
 
 /* ===================================================== USTAWIENIA (wszystkie role)
 
-   Jeden ekran dla każdej roli, części w grupach Moje konto · Ludzie · Zakład · Serwer (jak Panel Zarządczy GK i GK Flota,
-   STYL-GK §8). Pigułka (komputer) albo pozycja listy (telefon) otwiera jedną część; `drzwi` — okno nad Ustawieniami (Role
+   Jeden ekran dla każdej roli, części w grupach Moje konto · Ludzie · Zakład · Sprzedaż · Powiadomienia · Serwer (jak Panel
+   Zarządczy GK i GK Flota, STYL-GK §8). Pozycja spisu w lewej kolumnie (komputer, od 17.12 — karta P-7; znaczniki pigułek
+   .chip zostają) albo pozycja listy (telefon) otwiera jedną część; `drzwi` — okno nad Ustawieniami (Role
    i uprawnienia). `dla`: admin (Szef Sprzedaży, Menedżer), biuro, wszyscy — serwer i tak egzekwuje te same progi. Kody grup
    i części żyją tylko w parametrach ekranu; stare adresy (#administracja, { zakladka }) prowadzi tu STARE_EKRANY w app.js. */
+// 17.12.2026 (karta P-7, właściciel): stała kolejność Moje konto · Ludzie · Zakład · Sprzedaż · Powiadomienia · Serwer — ta sama na
+// komputerze (spis w lewej kolumnie) i telefonie (lista). Grupa „Zakład” zostaje (nie „Firma”); kody grup bez zmian.
 const GRUPY_USTAWIEN = [
   { id: 'konto', napis: 'Moje konto', ikona: 'osoba' },
-  // 14.12.2026 (właściciel): bramki do klientów „na wierzchu w ustawieniach” — zaraz po Moim koncie (dziś e-mail, potem SMS).
-  { id: 'powiadomienia', napis: 'Powiadomienia', ikona: 'poczta' },
   { id: 'ludzie', napis: 'Ludzie', ikona: 'konta' },
   { id: 'firma', napis: 'Zakład', ikona: 'firma' },
   // 15.12.2026 (projekt Sprzedaży §4): słowniki i cele sprzedaży — Szef Sprzedaży i Menedżer.
   { id: 'sprzedaz', napis: 'Sprzedaż', ikona: 'trend' },
+  // 14.12.2026 (właściciel): bramki do klientów (dziś e-mail, potem SMS); od 17.12 za Sprzedażą, przed Serwerem.
+  { id: 'powiadomienia', napis: 'Powiadomienia', ikona: 'poczta' },
   { id: 'serwer', napis: 'Serwer', ikona: 'dane' },
 ];
 const CZESCI_USTAWIEN = [

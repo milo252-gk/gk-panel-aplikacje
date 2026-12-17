@@ -2,7 +2,7 @@
 
    Właściciel: „numery muszą się zgadzać i musimy być ich pewni, bez żadnych ostrzeżeń”; wersja 2 (14.12): przy punkcie może być
    KILKA WZ (np. dwa zamówienia jednego klienta).
-   * BIURO przy każdym punkcie (dostawa do klienta i nasze miejsce) dodaje listę WZ (co najmniej jeden): zdjęcie dokumentu (serwer
+   * BIURO przy każdym punkcie u klienta (od 17.12 bez naszych miejsc — właściciel: WZ tylko przy dostawie do klienta) dodaje listę WZ (co najmniej jeden): zdjęcie dokumentu (serwer
      czyta numer rozpoznawaniem tekstu Windows — przyjmuje TYLKO pewny odczyt; zdjęcie niewyraźne albo bez numeru nie zapisuje się
      jako WZ) albo wpis. Numery na trasie są różne. Pojedynczy WZ biuro poprawia albo usuwa. Bez WZ trasa nie wyjeżdża.
    * KIEROWCA (od 16.12, właściciel): przy załadunku WZ nie potwierdza — tylko „Potwierdź załadunek” przy pozycji i jedno zdjęcie
@@ -67,6 +67,7 @@ function listaWz(p) {
 function brakWzPunktu(p, wymagane) {
   if (!wymagane || !p || typeof p !== 'object') return '';
   if (p.status && p.status !== 'oczekuje') return '';
+  if (p.nasze) return '';              // 17.12 (właściciel): w naszych miejscach (odbiór towaru) WZ nie jest wymagany
   const lista = listaWz(p);
   if (!lista.length) return 'WZ od biura';
   return '';                           // 16.12: przy załadunku WZ się nie potwierdza (kierowca fotografuje WZ u klienta)
@@ -410,8 +411,8 @@ function htmlWzWiersza(p, admin) {
       : `<span class="dopis">${tresc}</span>`;
   });
   if (edycja) {
-    czesci.push(`<button type="button" class="maly${lista.length ? '' : ' czerwony'}" data-wz-biuro="${p.id}">${ikonka('plus')}WZ</button>`);
-  } else if (!lista.length && p.status === 'oczekuje') {
+    czesci.push(`<button type="button" class="maly${lista.length || p.nasze ? '' : ' czerwony'}" data-wz-biuro="${p.id}">${ikonka('plus')}WZ</button>`);
+  } else if (!lista.length && p.status === 'oczekuje' && !p.nasze) {
     czesci.push(`<span class="dopis" style="color:var(--czerwony)">${ikonka('ostrzezenie')}brak WZ</span>`);
   }
   return czesci.join(' ');
@@ -442,7 +443,7 @@ function podlaczWzBiura(pole, t, admin) {
     oknoWzBiura(t, p, b.dataset.wz ? listaWz(p).find(d => d.id === Number(b.dataset.wz)) : null);
   });
   if (edycjaWz) {
-    const brak = (t.przystanki || []).filter(x => x.status === 'oczekuje' && !listaWz(x).length).length;
+    const brak = (t.przystanki || []).filter(x => x.status === 'oczekuje' && !x.nasze && !listaWz(x).length).length;   // 17.12: nasze miejsca bez WZ
     const lista = pole.querySelector('#tr-lista');
     if (brak && lista && t.status === 'planowana') {
       const w = document.createElement('div');

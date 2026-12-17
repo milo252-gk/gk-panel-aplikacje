@@ -2470,40 +2470,160 @@ if (typeof document !== 'undefined' && document.addEventListener) {
 
 /* ================================================================== PULPIT (kierownictwo i Spedytor) */
 
-/* Pulpit kierownictwa (Menedżer, Szef Sprzedaży, Prezes): rząd liczb dnia nad mapą i przedstawiciele (pomarańcz) na mapie
-   „Gdzie są auta”. Spedytor (konto biura) — karta „Do zaplanowania” z zamówieniami od przedstawiciela. */
+/* Pulpit kierownictwa (Menedżer, Szef Sprzedaży, Prezes) — wybory właściciela 17.12.2026:
+   P-1  kafelki liczb dnia na samej górze Pulpitu (pod filtrami); dane pobiera Pulpit RAZEM ze swoimi (spDanePulpitu), więc kafelki
+        stoją od pierwszego rysunku i nic pod nimi nie skacze. Mapa (wizyty, przedstawiciele) i „Do zaplanowania” rysują się osobno (spNaPulpicie).
+   P-4  drugi rząd: sprzedaż miesiąca — marża wobec celu, prognoza na koniec, tempo zespołu (KPI), skuteczność szans.
+   P-6  „Rytm zespołu”: pasek na osobę — zrobione % celów miesiąca wobec upływu miesiąca (kreska), kolor = stan rytmu jak w Sprzedaży.
+   P-10 na telefonie każdy rząd kafelków to jeden poziomo przewijany rząd (style.css, .pulpit-sp).
+   P-11 kafelek prowadzi do swojej listy (spCelKafla) — kafelek GK z „i”: <div class="gk-kafelek"> z <button class="gk-kafelek-cel">.
+   Na Pulpicie bez zieleni (STYL-GK §1c): liczba w kafelku jest zwykła, żółta albo czerwona. Spedytor (konto biura) — „Do zaplanowania”. */
+async function spDanePulpitu() {
+  if (!czytaJakSzef()) return null;
+  const [st, marza] = await Promise.all([
+    SP.get('/start?zespol=1').catch(() => null),
+    SP.get('/marza?miesiac=' + encodeURIComponent(spMiesiac())).catch(() => null),
+  ]);
+  return st && st.zespol ? { zespol: st.zespol, marza } : null;
+}
+
+/* Dokąd prowadzi kafelek Pulpitu (P-11). Czysta funkcja (testy w Node): { ekran, param } albo { przewin: '#id' }. */
+function spCelKafla(kod, o) {
+  const dzien = (o && o.data) || dzisiaj();
+  if (kod === 'dostawy') return { ekran: 'trasy', param: { data: dzien, widok: 'dzien' } };
+  if (kod === 'wizyty') return { ekran: 'sprzedaz', param: { czesc: 'wizyty', filtr: { tryb: 'dzien', dzien } } };
+  // Zamówienia od przedstawicieli czekają w „Do zaplanowania” niżej na Pulpicie; Prezes tej sekcji nie ma — idzie do Szans.
+  if (kod === 'zamowienia') return o && o.doZaplanowania ? { przewin: '#p-do-zaplanowania' } : { ekran: 'sprzedaz', param: { czesc: 'szanse' } };
+  if (kod === 'zalegle') return { ekran: 'sprzedaz', param: { czesc: 'zadania', filtr: { widok: 'zalegle', osoba: '' } } };
+  if (kod === 'tempo') return { ekran: 'statystyki', param: { czesc: 'sprzedaz', sp: { czesc: 'kpi', mOkres: 'ten' } } };
+  if (kod === 'marza' || kod === 'prognoza' || kod === 'skutecznosc') {
+    return { ekran: 'statystyki', param: { czesc: 'sprzedaz', sp: { czesc: 'marza', mOkres: 'ten' } } };
+  }
+  return null;
+}
+
+/* Kwota w kafelku: „184 tys.” (od 10 000 zł, żeby liczba mieściła się w kafelku telefonu), mniejsza — pełna („4 800 zł”). */
+function spKwotaKafla(x) {
+  if (x === null || x === undefined || x === '' || !Number.isFinite(Number(x))) return '—';
+  const n = Number(x);
+  return Math.abs(n) >= 10000 ? spTysiace(Math.round(n / 1000)) + ' tys.' : spZl(n);
+}
+
+/* Kafelek klikalny z „i” (STYL-GK §1c). `kod` = cel kliknięcia (spCelKafla) i zaczep testów. */
+function spKafelPulpitu(kod, napis, wartosc, klasa, dopisek, opis) {
+  let info = '';
+  if (opis && typeof MiaryTras !== 'undefined') {
+    const klucz = 'sp-pulpit-' + kod;
+    MiaryTras.DEFINICJE[klucz] = { nazwa: napis, tekst: opis };
+    info = MiaryTras.przycisk(klucz);
+  }
+  return `<div class="${escHtml(['gk-kafelek', klasa].filter(Boolean).join(' '))}" data-p-kafel="${escHtml(kod)}"${opis ? ` title="${escHtml(napis + ' — ' + opis)}"` : ''}>`
+    + `<button type="button" class="gk-kafelek-cel" data-p-kafel-cel="${escHtml(kod)}" aria-label="${escHtml(`${napis}: ${wartosc}. Pokaż listę`)}">`
+    + `<span class="etykieta">${escHtml(napis)}</span><b>${escHtml(String(wartosc))}</b><small>${escHtml(dopisek || '')}</small></button>${info}</div>`;
+}
+
+/* Stan liczby w kafelku procentu celu (Pulpit: bez zieleni) — < 80 % czerwona, 80–99 % żółta, od 100 % zwykła. */
+function spKlasaPulpitu(proc) {
+  if (proc === null || proc === undefined || proc === '' || !Number.isFinite(Number(proc))) return '';
+  return Number(proc) >= 100 ? '' : Number(proc) >= 80 ? 'uwaga' : 'pilne';
+}
+const SP_KLASA_RYTMU_PULPITU = { w_rytmie: '', lekko_za: 'uwaga', poza_rytmem: 'pilne' };
+
+/* HTML trzech bloków: liczby dnia, sprzedaż miesiąca, rytm zespołu. Czysta funkcja (testy w Node). */
+function spPulpitHtml(d, o) {
+  if (!d || !d.zespol) return '';
+  const z = d.zespol, m = d.marza || {};
+  const dzien = (o && o.data) || dzisiaj();
+  const trasy = (o && o.trasy) || [];
+  // Dostawy dnia z Pulpitu (te same trasy co lista niżej); dziś — z serwera sprzedaży, gdy podał (§6.3 dostawy_dzis).
+  const dd = dzien === dzisiaj() && z.dostawy_dzis ? z.dostawy_dzis
+    : { wszystkie: trasy.reduce((s, t) => s + (t.ile || 0), 0), w_drodze: trasy.filter(t => t.status === 'w_toku').length };
+  const wz = z.wizyty_dzis || {};
+  const dnia = [
+    spKafelPulpitu('dostawy', dzien === dzisiaj() ? 'Dostawy dziś / w drodze' : 'Dostawy dnia / w drodze', `${dd.wszystkie || 0} / ${dd.w_drodze || 0}`, '',
+      'wszystkie / w drodze', 'Punkty dostaw dnia na wszystkich trasach i ile z nich jest teraz w drodze. Kliknij — trasy tego dnia.'),
+    spKafelPulpitu('wizyty', 'Wizyty przedstawiciela', `${wz.zrobione || 0} / ${wz.wszystkie || 0}`, '', 'zakończone / zaplanowane',
+      'Wizyty przedstawicieli zaplanowane na dziś (bez odwołanych) i ile z nich już zakończono. Kliknij — wizyty dnia.'),
+    spKafelPulpitu('zamowienia', 'Nowe zamówienia i szanse', `${z.nowe_zamowienia || 0} / ${z.nowe_szanse_dzis || 0}`, z.nowe_zamowienia ? 'uwaga' : '',
+      'zamówienia / szanse', 'Zamówienia od przedstawicieli czekające u Spedytora i szanse dodane dziś. Kliknij — „Do zaplanowania” albo Szanse.'),
+    // GK-KAFELKI (7.12): na Pulpicie kafelka z zerem nie ma; alarm = sama czerwona liczba.
+    z.zalegle ? spKafelPulpitu('zalegle', 'Zaległe zadania sprzedaży', z.zalegle, 'pilne', 'po terminie',
+      'Niezrobione zadania handlowców i przedstawicieli z terminem przed dziś. Kliknij — lista zaległych zadań.') : '',
+  ];
+  // P-4: sprzedaż miesiąca. Kafelka bez danych nie ma (cel marży wpisuje Szef Sprzedaży, KPI — cele osób).
+  const tempo = z.tempo_kpi || {};
+  const miesiac = [
+    m.cel != null || m.zrealizowana != null ? spKafelPulpitu('marza', 'Marża wobec celu',
+      m.realizacja_proc != null ? spProc(m.realizacja_proc) : spKwotaKafla(m.zrealizowana), '',
+      m.cel != null ? `${spKwotaKafla(m.zrealizowana)} z ${spKwotaKafla(m.cel)}` : 'cel nie jest wpisany',
+      'Marża zrealizowana w tym miesiącu (wpisuje Szef Sprzedaży) jako procent celu marży. Kliknij — Statystyki → Sprzedaż → Marża.') : '',
+    m.cel != null && m.prognoza_koncowa != null ? spKafelPulpitu('prognoza', 'Prognoza na koniec', spKwotaKafla(m.prognoza_koncowa),
+      spKlasaPulpitu(spProcentZ(m.prognoza_koncowa, m.cel)), `${spProc(spProcentZ(m.prognoza_koncowa, m.cel))} celu`,
+      'Marża zrealizowana + prognoza z szans w toku: tyle będzie na koniec miesiąca, jeśli szanse zamkną się jak zwykle.') : '',
+    tempo.procent != null ? spKafelPulpitu('tempo', 'Tempo zespołu', spProc(tempo.procent), SP_KLASA_RYTMU_PULPITU[tempo.stan] || spKlasaPulpitu(tempo.procent),
+      (SP_STANY_RYTMU[tempo.stan] || spStanRytmu(tempo.procent))[0],
+      'Średnie tempo celów KPI zespołu: wynik do dziś wobec celu do końca bieżącego tygodnia. Kliknij — realizacja KPI.') : '',
+    m.win_rate_miesiac_proc != null ? spKafelPulpitu('skutecznosc', 'Skuteczność szans', spProc(m.win_rate_miesiac_proc), '', 'w tym miesiącu',
+      'Udział wygranych wśród szans zamkniętych w tym miesiącu.') : '',
+  ].filter(Boolean);
+  const dzis = spData(dzisiaj());
+  const blokMiesiaca = miesiac.length ? `<section class="karta scisla pulpit-sp-miesiac" aria-label="Sprzedaż w tym miesiącu">
+      <h2>Sprzedaż — ${escHtml(spNazwaMiesiaca(spMiesiac()))} <span class="male slaby">stan na ${escHtml(dzis)}</span></h2>
+      <div class="gk-kafelki bez-karty sp-kafelki">${miesiac.join('')}</div></section>` : '';
+  return `<div class="kafelki-liczb gk-kafelki sp-kafelki" aria-label="Liczby dnia — dostawy i sprzedaż">${dnia.join('')}</div>${blokMiesiaca}${spRytmPulpituHtml(z)}`;
+}
+function spProcentZ(a, b) { return Number(b) ? Math.round(Number(a) / Number(b) * 1000) / 10 : null; }
+
+/* P-6: „Rytm zespołu” — wiersz na osobę: imię, pasek „zrobione % celów miesiąca” z kreską upływu miesiąca, procent w kolorze stanu
+   (te same klasy co Sprzedaż → Rytm zespołu: w rytmie / lekko za tempem / poza rytmem). Bez celów KPI karty nie ma. */
+function spRytmPulpituHtml(z) {
+  const rytm = spLista(z, 'rytm').filter(r => r && (r.wynik_proc != null || r.tempo_proc != null));
+  if (!rytm.length) return '';
+  const uplyw = z.uplyw_proc != null ? Number(z.uplyw_proc) : (rytm[0].uplyw_proc != null ? Number(rytm[0].uplyw_proc) : null);
+  const szer = x => Math.max(0, Math.min(100, Number(x) || 0));
+  return `<section class="karta scisla pulpit-rytm" aria-label="Rytm zespołu">
+    <h2>Rytm zespołu${uplyw != null ? ` <span class="male slaby">upłynęło ${escHtml(spProc(uplyw))} miesiąca</span>` : ''}
+      <button type="button" class="maly" data-p-kafel-cel="tempo">Szczegóły</button></h2>
+    <div class="pulpit-rytm-lista">${rytm.map(r => {
+      const imie = r.imie || spImie(r.osoba);
+      const [napis, klasa] = spStanRytmu(r.tempo_proc, r.stan);
+      const wynik = r.wynik_proc != null ? Number(r.wynik_proc) : null;
+      const pkt = r.pkt === null || r.pkt === undefined ? '' : `${Number(r.pkt) > 0 ? '+' : ''}${Number(r.pkt)} pkt`;
+      const opis = [wynik != null ? `zrobione ${spProc(wynik)} celów miesiąca` : '', uplyw != null ? `upłynęło ${spProc(uplyw)} miesiąca` : '',
+                    r.tempo_proc != null ? `tempo ${spProc(r.tempo_proc)}` : '', pkt, napis].filter(Boolean).join(' · ');
+      return `<div class="pulpit-rytm-wiersz" title="${escHtml(imie + ': ' + opis)}">
+        <span class="pulpit-rytm-osoba">${escHtml(imie)}</span>
+        <span class="pulpit-rytm-pasek" role="img" aria-label="${escHtml(opis)}"><i class="${escHtml(klasa)}" style="width:${szer(wynik)}%"></i>${
+          uplyw != null ? `<span class="pulpit-rytm-uplyw" style="left:${szer(uplyw)}%"></span>` : ''}</span>
+        <b class="sp-stan-rytmu ${escHtml(klasa)}">${escHtml(wynik != null ? spProc(wynik) : '—')}</b>
+      </div>`;
+    }).join('')}</div></section>`;
+}
+
+/* Rysuje bloki w #p-sprzedaz (wołane przez Pulpit zaraz po wstawieniu szablonu, z danymi z spDanePulpitu) i podpina kliknięcia. */
+function spKafelkiPulpitu(el, d, o) {
+  if (!el) return;
+  el.innerHTML = spPulpitHtml(d, o);
+  el.classList.toggle('pulpit-sp', !!el.innerHTML);
+  spPodlaczInfo(el);
+  el.querySelectorAll('[data-p-kafel-cel]').forEach(b => b.onclick = () => {
+    const doZapl = document.getElementById('p-do-zaplanowania');
+    const cel = spCelKafla(b.dataset.pKafelCel, { data: (o && o.data) || dzisiaj(), doZaplanowania: !!(doZapl && doZapl.firstElementChild) });
+    if (!cel) return;
+    if (cel.przewin) { const x = document.querySelector(cel.przewin); if (x) x.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+    pokazEkran(cel.ekran, cel.param);
+  });
+}
+
+/* Po narysowaniu Pulpitu: wizyty i przedstawiciele na mapie „Gdzie są auta” (kierownictwo, dziś) i „Do zaplanowania” (Spedytor). */
 async function spNaPulpicie(pole, o) {
   const kierownictwo = czytaJakSzef();
   const zaplanuj = kontoBiura() && !jestPrezesem();
-  const liczby = pole.querySelector('#p-sprzedaz');
   const doZapl = pole.querySelector('#p-do-zaplanowania');
-  if (kierownictwo && liczby) {
-    const dzien = o.data || dzisiaj();
-    const [st, m] = await Promise.all([
-      SP.get('/start?zespol=1').catch(() => null),
-      dzien === dzisiaj() ? SP.get('/mapa').catch(() => null) : Promise.resolve(null),
-    ]);
-    if (!liczby.isConnected) return;
-    const z = (st && st.zespol) || null;
-    const trasy = o.trasy || [];
-    // Dostawy dnia z Pulpitu (te same trasy co lista niżej); dziś — z serwera sprzedaży, gdy podał (§6.3 dostawy_dzis).
-    const dd = z && dzien === dzisiaj() && z.dostawy_dzis ? z.dostawy_dzis
-      : { wszystkie: trasy.reduce((s, t) => s + (t.ile || 0), 0), w_drodze: trasy.filter(t => t.status === 'w_toku').length };
-    const wz = (z && z.wizyty_dzis) || {};
-    // B8: rząd liczb stoi tuż nad mapą „Gdzie są auta” (projekt §4), na całą szerokość jak kafelki Statystyk.
-    liczby.innerHTML = z ? spKafelki('Liczby dnia — dostawy i sprzedaż', [
-      spKafel('Dostawy dziś / w drodze', `${dd.wszystkie || 0} / ${dd.w_drodze || 0}`, '', 'wszystkie / w drodze',
-        'Punkty dostaw dnia na wszystkich trasach i ile z nich jest teraz w drodze.'),
-      spKafel('Wizyty przedstawiciela', `${wz.zrobione || 0} / ${wz.wszystkie || 0}`, '', 'zakończone / zaplanowane',
-        'Wizyty przedstawicieli zaplanowane na dziś (bez odwołanych) i ile z nich już zakończono. Na mapie: numer wizyty przy kliencie.'),
-      spKafel('Nowe zamówienia i szanse', `${z.nowe_zamowienia || 0} / ${z.nowe_szanse_dzis || 0}`, z.nowe_zamowienia ? 'uwaga' : '', 'zamówienia / szanse',
-        'Zamówienia od przedstawicieli czekające u Spedytora i szanse dodane dziś.'),
-      // GK-KAFELKI (7.12): na Pulpicie kafelka z zerem nie ma; alarm = sama czerwona liczba.
-      z.zalegle ? spKafel('Zaległe zadania sprzedaży', z.zalegle, 'pilne', '',
-        'Niezrobione zadania handlowców i przedstawicieli z terminem przed dziś.') : '',
-    ]) : '';
-    spPodlaczInfo(liczby);
-    if (m && o.mapa && typeof Mapa !== 'undefined' && Mapa.znacznikOsoby) {
+  const dzien = o.data || dzisiaj();
+  if (kierownictwo && o.mapa && dzien === dzisiaj() && typeof Mapa !== 'undefined' && Mapa.znacznikOsoby) {
+    const m = await SP.get('/mapa').catch(() => null);
+    if (m && pole.isConnected) {
       // B7: wizyty dnia (położenie klienta) — kółko z numerem wizyty w kolejności godzin; przedstawiciel — pomarańczowe inicjały.
       spLista(m, 'wizyty').filter(v => v.lat != null && v.lon != null)
         .sort((a, b) => String(a.godzina || '99').localeCompare(String(b.godzina || '99'))).forEach((v, i) => {
@@ -3345,6 +3465,8 @@ const SprzedazUI = {
   podepnijFiltryKlientow: spPodepnijFiltryKlientow,
   maSprzedaz: spMaSprzedaz,
   naPulpicie: spNaPulpicie,
+  danePulpitu: spDanePulpitu,
+  kafelkiPulpitu: spKafelkiPulpitu,
   rysujStatystyki: rysujStatystykiSprzedazy,
   rysujUstawienia: rysujUstawieniaSprzedazy,
   ustawienia: spUst,
