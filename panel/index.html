@@ -354,7 +354,10 @@
       <!-- D49: kierownik zakładu widzi w Pracownikach tylko swój zespół — zdanie o zakresie rysuje administracja.js. -->
       <p id="admin-zespol" class="slaby opis-widoku" hidden></p>
       <!-- Ustawienia (właściciel 2026-12-10): grupy Moje konto · Ludzie · Zakład · Serwer; kto co widzi — W.czesciAdministracji (widok.js).
-           Kody części bez zmian: „Serwer” = 'serwis', „Progi alarmów” = 'ustawienia'. Lista na telefonie (K-P11) bierze grupy i kolejność stąd. -->
+           Kody części bez zmian: „Kopie i dane” (dawniej „Serwer”) = 'serwis', „Progi alarmów” = 'ustawienia'. Lista na telefonie (K-P11) bierze grupy
+           i kolejność stąd. P-8 (właściciel 2026-12-17): Logowania i Odrzucone zapisy w grupie Serwer; na komputerze spis grup w kolumnie po lewej
+           (.admin-uklad: spis | treść, panel.css), telefon bez zmian. -->
+      <div class="admin-uklad">
       <div class="chipy" id="admin-chipy" role="group" aria-label="Część ustawień">
         <div class="admin-grupa" data-grupa="konto" role="group" aria-label="Moje konto">
         <button type="button" class="chip" data-czesc="konto" aria-pressed="true"><span class="ik" data-ikona="osoba" data-rozmiar="16"></span>Moje konto</button>
@@ -363,8 +366,6 @@
         <button type="button" class="chip" data-czesc="pracownicy" aria-pressed="false"><span class="ik" data-ikona="konta" data-rozmiar="16"></span>Pracownicy</button>
         <button type="button" class="chip" data-czesc="urlopy" aria-pressed="false"><span class="ik" data-ikona="urlop" data-rozmiar="16"></span>Urlopy</button>
         <button type="button" class="chip" data-czesc="role" aria-pressed="false"><span class="ik" data-ikona="zamek" data-rozmiar="16"></span>Role i uprawnienia</button>
-        <button type="button" class="chip" data-czesc="logowania" aria-pressed="false"><span class="ik" data-ikona="zaloguj" data-rozmiar="16"></span>Logowania</button>
-        <button type="button" class="chip" data-czesc="odrzucone" aria-pressed="false"><span class="ik" data-ikona="poczta" data-rozmiar="16"></span>Odrzucone zapisy</button>
         </div>
         <div class="admin-grupa" data-grupa="zaklad" role="group" aria-label="Zakład"><span class="admin-grupa-nazwa" aria-hidden="true">Zakład</span>
         <button type="button" class="chip" data-czesc="maszyny" aria-pressed="false"><span class="ik" data-ikona="fabryka" data-rozmiar="16"></span>Maszyny i urządzenia</button>
@@ -373,13 +374,16 @@
         <button type="button" class="chip" data-czesc="rcp_slowniki" aria-pressed="false"><span class="ik" data-ikona="kalendarz" data-rozmiar="16"></span>RCP: zmiany i płace</button>
         <button type="button" class="chip" data-czesc="ustawienia" aria-pressed="false"><span class="ik" data-ikona="licznik" data-rozmiar="16"></span>Progi alarmów</button>
         </div>
-        <div class="admin-grupa" data-grupa="serwer" role="group" aria-label="Serwer">
-        <button type="button" class="chip" data-czesc="serwis" aria-pressed="false"><span class="ik" data-ikona="komputer" data-rozmiar="16"></span>Serwer</button>
+        <div class="admin-grupa" data-grupa="serwer" role="group" aria-label="Serwer"><span class="admin-grupa-nazwa" aria-hidden="true">Serwer</span>
+        <button type="button" class="chip" data-czesc="serwis" aria-pressed="false"><span class="ik" data-ikona="komputer" data-rozmiar="16"></span>Kopie i dane</button>
+        <button type="button" class="chip" data-czesc="logowania" aria-pressed="false"><span class="ik" data-ikona="zaloguj" data-rozmiar="16"></span>Logowania</button>
+        <button type="button" class="chip" data-czesc="odrzucone" aria-pressed="false"><span class="ik" data-ikona="poczta" data-rozmiar="16"></span>Odrzucone zapisy</button>
         </div>
       </div>
       <!-- K-P11: telefon — lista części jeden pod drugim zamiast rzędu chipów (te same kody części; rysuje administracja.js z chipów wyżej). -->
       <div id="admin-wybor" class="admin-drzwi" role="group" aria-label="Części ustawień"></div>
       <div id="admin-tresc" class="admin-tresc"></div>
+      </div>
     </section>
   </div>
 

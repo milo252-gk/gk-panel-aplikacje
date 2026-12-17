@@ -711,7 +711,8 @@
      czeka już na mnie), przeglądy po terminie / w trakcie / na dziś — moje albo bez przypisanej osoby, i zlecenia do zrobienia (wiersze
      HalaZlecenia z flagą doZrobienia — te same, które liczy kafelek). Najwyżej CZEKA_MAKS wierszy jednego rodzaju, reszta jako „jeszcze N”
      z linkiem do listy. Czysta funkcja: { wiersze, ile, pilne, reszta }. */
-  const KLASA_AWARII_CZEKA = { przyjeta: 'uwaga', w_trakcie: 'info', wstrzymana: 'neutral' };   // jak znaczniki na liście awarii (awarie.js)
+  // Jak znaczniki na liście awarii (awarie.js KLASA_STATUSU) i w Panelu GK: „Pracownik UR w drodze” = w toku (niebieski), nie żółty (regres 17.12).
+  const KLASA_AWARII_CZEKA = { przyjeta: 'info', w_trakcie: 'info', wstrzymana: 'neutral' };
   const CZEKA_MAKS = 4;
   const bezKreski = n => (n && n !== '—' ? n : '');      // zapis jeszcze bez numeru z serwera — bez „—” w opisie
   function czekaNaCiebie({ przeglady, awarie, zlecenia, slowniki, pracownicy, stale, teraz, ja }) {

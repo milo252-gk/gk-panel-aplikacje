@@ -891,8 +891,86 @@
      tam każdy krok wysyłki dawał „Wczytuję…” i zwijał rozwinięte wpisy. Ta sama reguła co rdzen.js → pasek.ustawKolejke. */
   const bezOdrzuconych = k => !((k && k.odrzucone) || 0) && !((k && k.plikiOdrzucone) || 0);
 
+  // ------------------------------------------------------------ Spedycja (właściciel 17.12.2026)
+
+  /* Ekran „Spedycja” (Więcej): Lider i Pracownicy Magazynu widzą trasy Panelu SP od dziś do +7 dni — co i dla kogo załadować. Tylko odczyt: zmienia
+     Spedytor w Panelu SP. (Właściciel 17.12: nikt inny z hali — bez Kierownika zakładu; Menedżer technicznie.) Te same role sprawdza serwer (lider/serwer/rozszerzenie.py → ROLE_SPEDYCJI + admin); inne dostają 403. */
+  const ROLE_SPEDYCJI = ['kierownik_mag', 'pracownik_mag', 'admin'];
+  const mozeSpedycje = pracownik => ((pracownik && pracownik.role) || []).some(r => ROLE_SPEDYCJI.includes(r));
+  /* Właściciel 17.12: „podgląd tras u magazyniera na wierzchu, nie w Więcej” — profil Magazynu ma w pasku Zmianę, Awarie i Zadania, więc
+     Spedycja wchodzi jako czwarty ekran (STYL-GK §8: najwyżej 4 + Więcej). Admin i inni z dostępem mają pełny pasek — u nich Spedycja zostaje w Więcej. */
+  const spedycjaNaPasku = pracownik => profilMagazynu(pracownik) && mozeSpedycje(pracownik);
+  // Słownik kolorów (STYL-GK §1b): zaplanowane — szary, w toku — niebieski, koniec pracy — zielony, nie udało się — czerwony.
+  const STAN_TRASY = { planowana: { tekst: 'Planowana', klasa: 'neutral' }, w_toku: { tekst: 'W trasie', klasa: 'info' },
+                       zakonczona: { tekst: 'Zakończona', klasa: 'ok' } };
+  const STAN_PUNKTU = { oczekuje: null, dostarczone: { tekst: 'Dostarczone', klasa: 'ok' }, nieudane: { tekst: 'Nieudane', klasa: 'alarm' } };
+  const DNI_TYGODNIA = ['niedziela', 'poniedziałek', 'wtorek', 'środa', 'czwartek', 'piątek', 'sobota'];
+  // Panel SP wysyła migawkę po każdej zmianie tras, a bez zmian co 30 min — dopiero dłuższa cisza znaczy, że dane mogą być stare.
+  const SPEDYCJA_NIEAKTUALNA_MS = 40 * MIN;
+  const ZAKLADKI_SPEDYCJI = [{ kod: 'dzis', tekst: 'Dziś' }, { kod: 'jutro', tekst: 'Jutro' }, { kod: 'tydzien', tekst: 'Tydzień' }];
+
+  /* „2026-12-17” → „czwartek, 17.12.2026” (§1d pkt 6: pełna data z rokiem). Dzień tygodnia z samej daty kalendarzowej (UTC), bez strefy. */
+  function naglowekDnia(dzien) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dzien || '');
+    if (!m) return String(dzien || '');
+    return `${DNI_TYGODNIA[new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDay()]}, ${m[3]}.${m[2]}.${m[1]}`;
+  }
+  const dzienPo = (dzien, n) => {
+    const [r, mi, d] = dzien.split('-').map(Number);
+    return new Date(Date.UTC(r, mi - 1, d + n)).toISOString().slice(0, 10);
+  };
+
+  /* Trasa z migawki → karta: plakietka „Nr …”, kierowca i auto (pogrubione — §1d pkt 9), wyjazd, stan; punkty w kolejności rozwozu. */
+  function trasaSpedycji(t) {
+    const punkty = (t.punkty || []).map((p, i) => ({
+      lp: i + 1, klient: p.klient || '—', miasto: p.miasto || '', towar: p.towar || '', zamowienie: p.zamowienie || '',
+      wz: (p.wz || []).join(', '), stan: STAN_PUNKTU[p.status] || null,
+    }));
+    const auto = [t.auto, t.rejestracja].filter(Boolean).join(' ');
+    // Godzina „7:05” z Panelu SP → „07:05”, żeby kolejność tras dnia liczyła się po tekście.
+    const godz = t.wyjazd ? String(t.wyjazd).padStart(5, '0') : '';
+    return { nr: t.nr || '', nazwa: t.nazwa || '', dzien: t.data, godz, kierowca: t.kierowca || 'Bez kierowcy', auto: auto || 'Bez auta',
+             wyjazd: godz ? `Wyjazd ${godz}` : 'Bez godziny wyjazdu', stan: STAN_TRASY[t.status] || STAN_TRASY.planowana,
+             punkty, ilePunktow: liczebnik(punkty.length, 'punkt', 'punkty', 'punktów'),
+             klucz: `${t.data}/${t.nr || ''}` };
+  }
+
+  /* Odpowiedź serwera ({spedycja, przyjeto}) → ekran. zakladka: dzis | jutro | tydzien (dni po jutrze do końca migawki).
+     Trasy dnia po godzinie wyjazdu (bez godziny na końcu), potem po numerze. */
+  function spedycja(odp, teraz, zakladka) {
+    const m = odp && odp.spedycja;
+    const dzis = H().dzienZakladu(teraz), jutro = dzienPo(dzis, 1);
+    const wybrana = ZAKLADKI_SPEDYCJI.some(z => z.kod === zakladka) ? zakladka : 'dzis';
+    const doKtorej = kod => d => (kod === 'dzis' ? d === dzis : kod === 'jutro' ? d === jutro : d > jutro);
+    const trasy = ((m && m.trasy) || []).filter(t => t && t.data >= dzis).map(trasaSpedycji);
+    const klucz = t => `${t.dzien} ${t.godz || '~'}`;        // „~” za cyframi — trasa bez godziny na końcu dnia
+    const kolejnosc = (a, b) => (klucz(a) < klucz(b) ? -1 : klucz(a) > klucz(b) ? 1 : 0)
+      || String(a.nr).localeCompare(String(b.nr), 'pl', { numeric: true });
+    trasy.sort(kolejnosc);
+    const dni = [];
+    for (const t of trasy.filter(x => doKtorej(wybrana)(x.dzien))) {
+      const ostatni = dni[dni.length - 1];
+      if (ostatni && ostatni.dzien === t.dzien) ostatni.trasy.push(t);
+      else dni.push({ dzien: t.dzien, naglowek: naglowekDnia(t.dzien), trasy: [t] });
+    }
+    const przyjeto = odp && odp.przyjeto ? ms(odp.przyjeto) : NaN;
+    const pusto = { dzis: `Na ${naglowekDnia(dzis)} nie ma zaplanowanych tras.`, jutro: `Na ${naglowekDnia(jutro)} nie ma zaplanowanych tras.`,
+                    tydzien: 'Na kolejne dni tygodnia nie ma jeszcze zaplanowanych tras.' }[wybrana];
+    return {
+      brak: !m,
+      zakladka: wybrana,
+      zakladki: ZAKLADKI_SPEDYCJI.map(z => ({ ...z, ile: trasy.filter(t => doKtorej(z.kod)(t.dzien)).length })),
+      dni, pusto,
+      // Dziś i jutro — lista „Co załadować” rozwinięta (to praca na teraz); dalsze dni zwinięte, klik w trasę rozwija.
+      rozwiniete: wybrana !== 'tydzien',
+      stanZ: isNaN(przyjeto) ? '' : `Stan z ${H().dataGodzina(przyjeto)} (Panel Zarządczy SP)`,
+      nieaktualne: !isNaN(przyjeto) && teraz - przyjeto > SPEDYCJA_NIEAKTUALNA_MS,
+    };
+  }
+
   global.LiderWidok = {
     kafelekMaszyny, bezOdrzuconych,
+    mozeSpedycje, spedycjaNaPasku, spedycja, naglowekDnia, trasaSpedycji, SPEDYCJA_NIEAKTUALNA_MS,
     wieleLinii, nazwaPriorytetu, coStoi, ruszyl, rodzajeZdarzenObsady, skanProby, punktyAudytuBhp, kluczBrudnopisu, zmianaFormularza, czekaNaWyslanie,
     opisCzekajacych, zakonczonaNaZmianie, przyciskiZmiany, zgloszenieZaczete, przebudowacZgloszenie, zgloszenieRozwiniete, napisZgloszenia, awarieNaEkranie, liczbyProby,
     maksPola, licznikZnakow, sprawdzOdpowiedz, ekranZAdresu, nazwaTypu,

@@ -98,11 +98,12 @@ body.tryb-ekran .na-zywo { grid-template-areas: "liczby" "obchody" "awarie"; }
   .filtry-biezace { flex-wrap: wrap; overflow: visible; }
   .pulpit-gora > .filtry-biezace { min-width: 0; max-width: 100%; flex-basis: 100%; }   /* rząd przewija się w karcie, nie wystaje poza nią */
   .filtry-biezace > .filtry-biezace-pola { display: flex; flex: 1 1 100%; min-width: 0; flex-wrap: nowrap; gap: 8px; align-items: end; overflow-x: auto;
-    scrollbar-width: none; -webkit-overflow-scrolling: touch; padding: 0 28px 2px 0;
+    scrollbar-width: none; -webkit-overflow-scrolling: touch; padding: 0 36px 2px 0;   /* 17.12: odstęp = szerokość blednięcia, po przewinięciu „Spóźnione” całe */
     -webkit-mask-image: linear-gradient(to right, black calc(100% - 36px), transparent); mask-image: linear-gradient(to right, black calc(100% - 36px), transparent); }
   .filtry-biezace-pola::-webkit-scrollbar { display: none; }
   .filtry-biezace-pola > :is(label, button) { flex: none; }
-  .filtry-biezace-pola select { width: 120px; }
+  .filtry-biezace-pola > label:not(.zaznacz) { flex: 1 1 0; min-width: 72px; }   /* 17.12: pola dzielą miejsce, „Spóźnione” mieści się przed blednięciem; 72 px — przy „Wyczyść filtry” pola nie znikają, rząd znów się przewija (recenzja Panelu GK) */
+  .filtry-biezace-pola select { width: 100%; }
   .filtry-biezace-pola > label.zaznacz { display: grid; gap: 4px; min-height: var(--dotyk); padding-right: 4px; }
   .filtry-biezace-pola > label.zaznacz .podpis-telefon { display: block; font-size: 13px; font-weight: 700; color: var(--tekst-slaby); }
   .filtry-biezace-pola > label.zaznacz .zaznacz-pole { min-height: var(--dotyk); }
@@ -666,6 +667,32 @@ body.tryb-ekran .zakladki button { min-height: 44px; }
 #administracja.z-grupami #admin-chipy .admin-grupa-nazwa { display: inline; }
 #admin-wybor h3.admin-grupa-nazwa { display: block; margin: 8px 0 0; font-size: 14px; }
 #admin-wybor h3.admin-grupa-nazwa:first-child { margin-top: 0; }
+/* P-8 (właściciel 2026-12-17): na komputerze spis części Ustawień w lewej kolumnie, treść obok — wymiary 1:1 z Ustawieniami Panelu SP (P-7,
+   style.css Tras): karta 220 px z ramką i cieniem (zaokrąglenie 12, w środku 8), pozycje pionowo 36 px (--dotyk-maly), zaokrąglenie 8, bez ramki
+   i bez ikon, nagłówki grup 13 px szare, wybrana grafitowa jak wybrany chip. Spis przyklejony u góry przewijanej sekcji i sam się przewija, gdy
+   jest wyższy niż okno (Menedżer ma 12 części). Telefon (≤ 820 px) bez zmian: lista K-P11. Bez chipów (zespół kierownika) treść na całą szerokość. */
+@media (min-width: 821px) {
+  .admin-uklad { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 0 16px; align-items: start; }
+  .admin-uklad > #admin-chipy[hidden] + #admin-wybor + #admin-tresc { grid-column: 1 / -1; }
+  .admin-uklad > #admin-tresc { grid-column: 2; min-width: 0; }
+  #admin-chipy { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 4px; margin: 0; padding: 8px;
+                 background: var(--karta); border: 1px solid var(--ramka); border-radius: var(--promien-12); box-shadow: var(--obrys-gorny), var(--cien);
+                 position: sticky; top: 0; z-index: 1; max-height: calc(100vh - var(--gora-wys, 56px) - 48px); overflow-y: auto; }
+  #admin-chipy .admin-grupa { flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 4px; }
+  #administracja.z-grupami #admin-chipy .admin-grupa-nazwa { display: block; padding: 12px 12px 4px; line-height: 1.2; font-size: 13px; color: var(--tekst-slaby); }
+  #admin-chipy .chip { justify-content: flex-start; width: 100%; padding: 0 12px; text-align: left; min-height: var(--dotyk-maly);
+                       border-color: transparent; border-radius: var(--promien-8); background: none; color: var(--tekst); font-weight: 400; }
+  #admin-chipy .chip:not([aria-pressed="true"]):hover { background: var(--tlo); }
+  #admin-chipy .chip[aria-pressed="true"] { background: var(--granat); border-color: var(--granat); color: var(--na-marce); font-weight: 600; }
+  /* Role i uprawnienia: tabela 14 ról potrzebuje całej szerokości (K-P12: wszystkie role bez przewijania w bok na 1366 px) — tylko tu spis
+     zwęża się do samych ikon (napis w title i dla czytnika ekranu: font-size 0 nie zabiera tekstu z drzewa dostępności), nagłówki grup znikają. */
+  #administracja[data-czesc="role"] .admin-uklad { grid-template-columns: 52px minmax(0, 1fr); gap: 0 12px; }
+  #administracja[data-czesc="role"] #admin-chipy { padding: 4px; gap: 4px; }
+  #administracja[data-czesc="role"] #admin-chipy .admin-grupa-nazwa { display: none; }
+  #administracja[data-czesc="role"] #admin-chipy .chip { font-size: 0; gap: 0; justify-content: center; padding: 0; }
+  #administracja[data-czesc="role"] #admin-chipy .chip > .ik { display: inline-flex; margin: 0; font-size: 16px; }   /* K-P5 chowa ikony chipów — w wąskim spisie to jedyny znak */
+  #administracja[data-czesc="role"] .role-tabela col.kol-rola { width: 58px; }   /* 14 × 4 px oddane kolumnie funkcji (≥ 180 px, dwa wiersze) */
+}
 #admin-dzialy { margin: 0 0 8px; }
 .wstega-alarm, .wstega-uwaga { display: block; margin: 0; padding: 8px 12px; border-radius: var(--promien); font-weight: 600; font-size: 14px; color: var(--tekst); }
 .wstega-alarm { background: var(--czerwony-tlo); border-left: 6px solid var(--czerwony); }
@@ -1242,7 +1269,7 @@ dialog.okno .mies-tryb label.zaznacz input[type="radio"] { flex: 0 0 auto; }
 .admin-drzwi { display: grid; gap: 8px; max-width: 420px; }
 #wiecej-stopka { margin-top: 16px; }
 /* K-P11 (2026-12-07): telefon — lista części Ustawień jeden pod drugim, po wyborze część z powrotem do listy (administracja.js).
-   Na komputerze zostają chipy. Grupa bez nagłówka (Moje konto, Serwer) — przycisk odsunięty od poprzedniej grupy. */
+   Na komputerze — spis po lewej (P-8). Grupa bez nagłówka (Moje konto) — przycisk odsunięty od poprzedniej grupy. */
 #admin-wybor, .admin-powrot { display: none; }
 #admin-wybor .admin-drzwi-przycisk.osobno { margin-top: 12px; }
 @media (max-width: 820px) {

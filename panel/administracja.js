@@ -178,7 +178,7 @@
   /* K-P11 (wybór właściciela 2026-12-07): Ustawienia na telefonie zaczynają się listą dużych przycisków jeden pod drugim zamiast rzędu
      chipów; po wyborze otwiera się część z przyciskiem powrotu do listy („‹ Ustawienia”). Lista powstaje z tych samych chipów (kody, ikony,
      nazwy, grupy — jedno źródło), a co pokazać, rozstrzyga CSS (≤ 820 px, klasy `z-lista` i `na-liscie`) — na komputerze zostają chipy.
-     Grupa z nagłówkiem (Ludzie, Zakład) dostaje mały tytuł; grupa jednej części o tej samej nazwie (Moje konto, Serwer) — sam przycisk,
+     Grupa z nagłówkiem (Ludzie, Zakład, od P-8 17.12 także Serwer) dostaje mały tytuł; grupa jednej części o tej samej nazwie (Moje konto) — sam przycisk,
      odsunięty od poprzedniej grupy. Bez listy: jedna część (Prezes — samo Moje konto). */
   let naLiscie = true;
   function rysujWybor() {
@@ -193,6 +193,9 @@
     const nazwa = b => b.textContent.trim();
     const wybrany = chipy.find(b => b.dataset.czesc === czesc);
     $('admin-nazwa-czesci').textContent = wybrany ? nazwa(wybrany) : '';
+    // P-8 (17.12): otwarta część dla CSS — szeroka tabela Ról zwęża spis po lewej do samych ikon (podpis zostaje w dymku i dla czytnika ekranu).
+    widok.dataset.czesc = czesc || '';
+    for (const b of chipy) if (!b.title) b.title = nazwa(b);
     const odcisk = zLista ? chipy.map(b => b.dataset.czesc).join() + (widok.classList.contains('z-grupami') ? '+g' : '') : '';
     if (wybor.dataset.odcisk === odcisk) return;
     wybor.dataset.odcisk = odcisk;

@@ -961,7 +961,7 @@
     setTimeout(() => { const s = $('pulpit-czeka'); if (s && !s.hidden) s.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 50);
   }
   function obsluzAdres() {
-    if (!hala.zalogowany() || !['#zlecenia', '#administracja', '#ustawienia', '#urlopy', '#rcp', '#checklisty', '#bhp', '#pilne', '#czeka', '#kamery'].includes(location.hash)) return;
+    if (!hala.zalogowany() || !['#zlecenia', '#administracja', '#ustawienia', '#urlopy', '#rcp', '#checklisty', '#bhp', '#pilne', '#pulpit', '#czeka', '#kamery'].includes(location.hash)) return;
     const adres = location.hash;
     try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* stary adres zostanie — bez szkody */ }
     // #administracja = dotknięty alarm huba (etap 2: kopia, adres na Pages, token, miejsce; adres w pushu huba bez zmian) — Ustawienia
@@ -996,7 +996,8 @@
       return;
     }
     // #pilne — dotknięte powiadomienie „Pilne — powiadom kierownika” (2026-11-25): Pulpit, gdzie stoi sekcja „Pilne od zespołu”.
-    if (adres === '#pilne') { const z = document.querySelector('.zakladki [data-widok="na-zywo"]'); if (z) z.click(); return; }
+    // #pulpit — poranne podsumowanie (2026-12-17, push i wpis w dzwonku): też Pulpit.
+    if (adres === '#pilne' || adres === '#pulpit') { const z = document.querySelector('.zakladki [data-widok="na-zywo"]'); if (z) z.click(); return; }
     // #czeka — dotknięte powiadomienie o pilnym zgłoszeniu (2026-11-26): Pulpit, sekcja „Czeka na Ciebie”.
     if (adres === '#czeka') { pokazCzeka(); return; }
     // #kamery (2026-12-14) — bezpośredni odnośnik do podglądu kamer (zakładka widoczna tylko dla ról z kamerami; inni zostają, gdzie byli).
@@ -2612,7 +2613,27 @@
   };
   // Wpis z listy powiadomień → ten sam ekran co dotknięte powiadomienie (obsluzAdres): awaria — Pulpit, BHP — lista BHP, alarm huba (A7,
   // administracja.js) — Ustawienia z częścią do naprawy, reszta — Zadania.
-  const ADRESY_POWIADOMIEN = { awaria: '#pilne', bhp: '#bhp', zlecenie: '#zlecenia', alarm: '#administracja' };
+  const ADRESY_POWIADOMIEN = { awaria: '#pilne', bhp: '#bhp', zlecenie: '#zlecenia', alarm: '#administracja', poranek: '#pulpit' };
+  /* Poranne podsumowanie (właściciel 2026-12-17, karta 12): hub liczy je o 7:00 w dzień pracy zakładu (w pierwszy dzień pracy tygodnia — cały
+     poprzedni tydzień) i wysyła push; tu ten sam wpis trafia do dzwonka „Powiadomienia” Menedżera, Prezesa i Kierownika zakładu (GET
+     /api/v1/panel/poranek, sam odczyt). Raz na dzień (klucz z datą — HalaKonto nie dodaje drugi raz), tylko dzisiejsze, klik → Pulpit.
+     Sprawdzane po zalogowaniu i co 10 minut (Panel otwarty od wczoraj dostaje poranek bez odświeżania). */
+  const ROLE_PORANKA = ['admin', 'kierownik', 'prezes'];
+  let poranekCzas = 0;
+  async function wczytajPoranek() {
+    const role = (hala.pracownik && hala.pracownik.role) || [];
+    if (!window.HalaKonto || !HalaKonto.dodajPowiadomienie || !role.some(r => ROLE_PORANKA.includes(r))) return;
+    poranekCzas = Date.now();
+    let p = null;
+    try { p = (await hala.zapytaj('GET', '/api/v1/panel/poranek')).poranek; } catch (e) { return; }   // bez sieci — spróbujemy za 10 min
+    const l = Hala.lokalny(hala.teraz ? hala.teraz() : Date.now());
+    const dzis = `${l.rok}-${String(l.miesiac).padStart(2, '0')}-${String(l.dzien).padStart(2, '0')}`;
+    if (!p || p.dzien !== dzis) return;
+    HalaKonto.dodajPowiadomienie(hala, { klucz: `poranek|${p.dzien}`, rodzaj: 'poranek', tytul: p.tytul || 'Podsumowanie',
+                                         tresc: p.tresc || '', adres: '#pulpit', pilne: false });
+  }
+  hala.na('sesja', s => { if (s && s.zalogowany) setTimeout(wczytajPoranek, 0); });
+  setInterval(() => { if (hala.zalogowany() && Date.now() - poranekCzas >= 10 * 60000) wczytajPoranek(); }, 60000);
   function otworzPowiadomienia() {
     HalaKonto.oknoPowiadomien(hala, {
       opis: 'Gdy Twoje zadanie jest po terminie — także przy zamkniętym Panelu.', lokalne: false, komunikat,

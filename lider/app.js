@@ -41,7 +41,9 @@
   /* D92: zalogowana osoba z Magazynu (W.profilMagazynu) — profil Magazynu: Zmiana, Zlecenia i Awarie (wózki) bez linii; bez Jakości i Raportu zmiany (RCP „Ludzie ze zmiany” w Więcej jak u Lidera).
      Ekrany, wezwania i powiadomienia produkcji pytają o to tutaj (awarie.js, jakosc.js). */
   Lider.magazyn = () => hala.zalogowany() && W.profilMagazynu(hala.pracownik);
-  Lider.ekranDostepny = nazwa => !W.ukryteEkrany(hala.pracownik).includes(nazwa) && (nazwa !== 'rcp' || W.mozeRcp(hala.pracownik));
+  // 17.12.2026: „Spedycja” tylko dla ról z W.mozeSpedycje (Lider Magazynu, Kierownik zakładu, Menedżer) — serwer i tak odpowie innym 403.
+  Lider.ekranDostepny = nazwa => !W.ukryteEkrany(hala.pracownik).includes(nazwa) && (nazwa !== 'rcp' || W.mozeRcp(hala.pracownik))
+    && (nazwa !== 'spedycja' || W.mozeSpedycje(hala.pracownik));
 
   // ------------------------------------------------------------ komunikaty
 
@@ -472,7 +474,9 @@
      linii i startuje na Zleceniach. Inne role — menu jak dotąd. Wołane po każdym zalogowaniu (wspólny telefon). */
   function zastosujProfil() {
     const ukryte = W.ukryteEkrany(hala.pracownik);
-    for (const b of document.querySelectorAll('.dolny [data-ekran]')) b.hidden = ukryte.includes(b.dataset.ekran);
+    for (const b of document.querySelectorAll('.dolny [data-ekran]')) {
+      b.hidden = ukryte.includes(b.dataset.ekran) || (b.dataset.ekran === 'spedycja' && !W.spedycjaNaPasku(hala.pracownik));
+    }
     document.body.classList.toggle('profil-magazyn', Lider.magazyn());
     if (ukryte.includes(Lider.stan.ekran)) Lider.pokazEkran(W.ekranStartowy(hala.pracownik), { bezHistorii: true });
   }
@@ -712,7 +716,8 @@
     if (nazwa !== Lider.stan.ekran && !(opcje && opcje.bezHistorii)) wHistorii(nazwa);
     Lider.stan.ekran = nazwa;
     // Ekrany schowane w „Więcej” (D74) podświetlają w menu „Więcej”.
-    const wMenu = ['koniec', 'moje', 'wyniki', 'rcp', 'odrzucone', 'ustawienia'].includes(nazwa) ? 'wiecej' : nazwa;
+    const wMenu = nazwa === 'spedycja' && W.spedycjaNaPasku(hala.pracownik) ? 'spedycja'
+      : ['koniec', 'moje', 'wyniki', 'rcp', 'spedycja', 'odrzucone', 'ustawienia'].includes(nazwa) ? 'wiecej' : nazwa;
     for (const b of document.querySelectorAll('.dolny [data-ekran]')) {
       if (b.dataset.ekran === wMenu) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     }
@@ -792,7 +797,7 @@
   /* K-H10 (wybór właściciela 2026-12-07): wszystkie pozycje z jednakową ramką („Raport zmiany” nie jest już wypełniony jak przycisk
      główny) i małą ikoną z lewej — te same ikony dla tych samych pozycji co w GK Utrzymanie Ruchu i GK Kontrola Jakości
      (Moje zgłoszenia, Moje wyniki, Nie wysłane, Ustawienia). Ikona wg pozycji (data-a). */
-  const IKONY_WIECEJ = { koniec: 'raporty', rcp: 'konta', moje: 'awaria', wyniki: 'trend', niewyslane: 'poczta', ustawienia: 'ustawienia' };
+  const IKONY_WIECEJ = { koniec: 'raporty', rcp: 'konta', spedycja: 'ciezarowka', moje: 'awaria', wyniki: 'trend', niewyslane: 'poczta', ustawienia: 'ustawienia' };
   Lider.ekrany.wiecej = {
     rysuj(el) {
       const mag = Lider.magazyn();       // D92: Magazyn — bez linii i bez Raportu zmiany
@@ -800,6 +805,7 @@
         <nav class="menu-wiecej">
           ${mag ? '' : '<button type="button" data-a="koniec">Raport zmiany</button>'}
           ${W.mozeRcp(hala.pracownik) ? '<button type="button" data-a="rcp">Ludzie ze zmiany (RCP)</button>' : ''}
+          ${W.mozeSpedycje(hala.pracownik) && !W.spedycjaNaPasku(hala.pracownik) ? '<button type="button" data-a="spedycja">Spedycja</button>' : ''}
           <button type="button" data-a="moje">Moje zgłoszenia</button>
           <button type="button" data-a="wyniki">Moje wyniki</button>
           <button type="button" data-a="ustawienia">Ustawienia</button>
@@ -813,6 +819,8 @@
       if (koniec) koniec.addEventListener('click', () => Lider.pokazEkran('koniec'));
       const rcp = el.querySelector('[data-a=rcp]');
       if (rcp) rcp.addEventListener('click', () => Lider.pokazEkran('rcp'));
+      const sped = el.querySelector('[data-a=spedycja]');
+      if (sped) sped.addEventListener('click', () => Lider.pokazEkran('spedycja'));
       el.querySelector('[data-a=moje]').addEventListener('click', () => Lider.pokazEkran('moje'));
       el.querySelector('[data-a=wyniki]').addEventListener('click', () => Lider.pokazEkran('wyniki'));
       el.querySelector('[data-a=ustawienia]').addEventListener('click', () => Lider.pokazEkran('ustawienia'));
