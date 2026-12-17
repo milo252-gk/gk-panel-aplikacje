@@ -3,7 +3,11 @@
    serwera (hala.py: spedycja_gk); tu czytamy ją przez hala.zapytaj (lider/serwer/rozszerzenie.py: GET /api/v1/lider/spedycja, role sprawdza serwer).
 
    Ekran działa tylko z siecią (jak RCP). Przerysowujemy go wyłącznie po nowych danych albo zmianie zakładki — nie przy każdym zdarzeniu hali —
-   żeby rozwinięte trasy i przewinięcie zostały na miejscu. */
+   żeby rozwinięte trasy i przewinięcie zostały na miejscu.
+
+   Właściciel 17.12 (po pierwszej wersji): punkty ponumerowane w kolejności rozładunku (1, 2, 3…, „ostatni”) ze zdaniem o załadunku od końca
+   (W.trasaSpedycji) i zdjęcia WZ, które dołączył Spedytor (1.49.0): miniatury wczytują się dopiero, gdy są na ekranie (rozwinięta trasa),
+   z tokenem w nagłówku (hala.zdjecieSpedycji → Blob → adres w pamięci karty); dotknięcie = powiększenie z przybliżaniem (Lider.powiekszenie). */
 
 (function () {
   'use strict';
@@ -13,6 +17,12 @@
   // otwarte: klucz trasy → true/false, gdy osoba sama rozwinęła albo zwinęła trasę (inaczej domyślnie: Dziś i Jutro rozwinięte).
   const S = { odp: null, blad: '', ostatnio: 0, wczytuje: false, zakladka: 'dzis', otwarte: {} };
   let korzen = null;
+  // Zdjęcia WZ: id → { adres } (wczytane) | { blad } | { czeka: Promise }. Zdjęcie o danym id się nie zmienia (nowe zdjęcie = nowe id),
+  // więc trzymamy je do zmiany osoby; przy wylogowaniu adresy zwalniamy.
+  let obrazy = new Map();
+  let obserwator = null;
+  const BRAK_SIECI = 'Bez sieci — zdjęcia WZ teraz nie widać';
+  const W_DRODZE = 'Zdjęcie WZ jeszcze nie dotarło z Panelu SP';
 
   const tekstBledu = e => (e && e.kod === 403 ? 'Spedycję widzą Lider i Pracownicy Magazynu.'
     : (e && e.message) || 'Brak połączenia z serwerem — Spedycja działa tylko z siecią.');
@@ -35,14 +45,20 @@
 
   const znacznik = z => (z ? `<span class="znacznik ${esc(z.klasa)}">${esc(z.tekst)}</span>` : '');
 
+  const miniatura = z => `<button type="button" class="sped-miniatura" data-zdjecie="${esc(z.id)}" data-jest="${z.jest ? 1 : 0}"
+      aria-label="${esc(z.podpis)} — powiększ" title="${esc(z.podpis)}"><img alt="${esc(z.podpis)}" hidden><span class="slaby" data-napis></span></button>`;
+
   function punkt(p) {
     // Numery WZ z Panelu SP zwykle już zaczynają się od „WZ” — wtedy bez drugiego przedrostka.
     const wz = p.wz && (/^WZ\b/i.test(p.wz) ? p.wz : `WZ ${p.wz}`);
     const opis = [p.zamowienie && `Zamówienie ${p.zamowienie}`, wz].filter(Boolean).join(' · ');
     return `<li class="sped-punkt">
-      <div class="sped-punkt-gora"><span class="sped-lp">${p.lp}.</span><b>${esc(p.klient)}</b>${p.miasto ? `<span class="slaby">${esc(p.miasto)}</span>` : ''}${znacznik(p.stan)}</div>
+      <div class="sped-punkt-gora"><span class="znacznik nr sped-lp" aria-label="Punkt ${p.lp}${p.ostatni ? ', ostatni' : ''}">${p.lp}</span>${
+        p.ostatni ? '<span class="znacznik neutral">ostatni</span>' : ''}<b>${esc(p.klient)}</b>${p.miasto ? `<span class="slaby">${esc(p.miasto)}</span>` : ''}${znacznik(p.stan)}</div>
       ${p.towar ? `<p class="sped-towar">${esc(p.towar)}</p>` : ''}
-      ${opis ? `<p class="slaby sped-dokumenty">${esc(opis)}</p>` : ''}
+      ${opis || p.bezNumeru ? `<p class="slaby sped-dokumenty">${esc(opis)}${p.bezNumeru
+        ? `${opis ? ' ' : ''}<span class="znacznik neutral">${esc(W.NAPIS_WZ_BEZ_NUMERU)}</span>` : ''}</p>` : ''}
+      ${p.zdjecia.length ? `<div class="sped-wz" role="group" aria-label="Zdjęcia WZ">${p.zdjecia.map(miniatura).join('')}</div>` : ''}
     </li>`;
   }
 
@@ -54,8 +70,9 @@
         <span class="sped-trasa-gora">${t.nr ? `<span class="znacznik nr">Nr ${esc(t.nr)}</span>` : ''}<b>${esc(t.kierowca)} · ${esc(t.auto)}</b>${znacznik(t.stan)}</span>
         <span class="slaby sped-trasa-opis">${esc(opis)}</span>
       </summary>
-      <h3 class="sped-zaladuj">Co załadować</h3>
+      <h3 class="sped-zaladuj">Co załadować — kolejność rozładunku</h3>
       ${t.punkty.length ? `<ol class="sped-punkty">${t.punkty.map(punkt).join('')}</ol>` : '<p class="slaby">Trasa nie ma jeszcze punktów.</p>'}
+      ${t.zaladunek ? `<p class="sped-zaladunek">${esc(t.zaladunek)}</p>` : ''}
     </details>`;
   }
 
@@ -80,6 +97,67 @@
           : `<div class="pusto"><p>${esc(v.pusto)}</p></div>`);
     }
     korzen.querySelector('[data-stan]').textContent = v.stanZ;
+    pilnujMiniatur();
+  }
+
+  // ------------------------------------------------------------ zdjęcia WZ (1.49.0)
+  function pokazMiniature(b) {
+    const z = obrazy.get(b.dataset.zdjecie), img = b.querySelector('img'), napis = b.querySelector('[data-napis]');
+    if (z && z.adres) { img.src = z.adres; img.hidden = false; napis.textContent = ''; b.disabled = false; return; }
+    img.hidden = true;
+    napis.textContent = b.dataset.jest !== '1' ? W_DRODZE : z && z.blad ? z.blad : 'Wczytuję…';
+    b.disabled = !(z && z.adres);
+  }
+
+  async function wczytajZdjecie(id) {
+    const byl = obrazy.get(id);
+    if (byl && (byl.adres || byl.czeka)) return;
+    const kto = (hala.pracownik || {}).id;
+    const czeka = hala.zdjecieSpedycji(id).then(blob => {
+      if (kto !== (hala.pracownik || {}).id) return;            // osoba się zmieniła — nie zostawiamy zdjęcia następnej
+      obrazy.set(id, { adres: URL.createObjectURL(blob) });
+    }).catch(e => {
+      obrazy.set(id, { blad: e && e.kod === 404 ? W_DRODZE : e && e.kod === 403 ? 'Zdjęcia WZ widzą Lider i Pracownicy Magazynu.' : BRAK_SIECI });
+    }).then(() => {
+      if (korzen) korzen.querySelectorAll(`[data-zdjecie="${CSS.escape(id)}"]`).forEach(pokazMiniature);
+    });
+    obrazy.set(id, { czeka });
+  }
+
+  /* Leniwe wczytywanie: tylko miniatury na ekranie (zwinięta trasa ich nie pokazuje). Bez IntersectionObserver — od razu. Po błędzie sieci
+     następne przerysowanie (odświeżenie co minutę) próbuje jeszcze raz. */
+  function pilnujMiniatur() {
+    if (!korzen) return;
+    if (obserwator) obserwator.disconnect();
+    const miniatury = Array.from(korzen.querySelectorAll('[data-zdjecie]'));
+    for (const [id, z] of obrazy) if (z.blad && z.blad === BRAK_SIECI) obrazy.delete(id);
+    miniatury.forEach(pokazMiniature);
+    const doWczytania = miniatury.filter(b => b.dataset.jest === '1');
+    if (typeof IntersectionObserver !== 'function') { doWczytania.forEach(b => wczytajZdjecie(b.dataset.zdjecie)); return; }
+    obserwator = new IntersectionObserver(wpisy => wpisy.forEach(w => {
+      if (w.isIntersecting) { obserwator.unobserve(w.target); wczytajZdjecie(w.target.dataset.zdjecie); }
+    }), { rootMargin: '200px 0px' });
+    doWczytania.forEach(b => obserwator.observe(b));
+  }
+
+  function powiekszZdjecie(b) {
+    const grupa = Array.from(b.closest('.sped-wz').querySelectorAll('[data-zdjecie]'));
+    const lista = [];
+    let nr = 0;
+    grupa.forEach(x => {
+      const z = obrazy.get(x.dataset.zdjecie);
+      if (!z || !z.adres) return;
+      if (x === b) nr = lista.length;
+      lista.push({ adres: z.adres, podpis: x.getAttribute('title') || 'Zdjęcie WZ' });
+    });
+    if (lista.length) L.powiekszenie(lista, nr, b, { przyblizanie: true });
+  }
+
+  function zwolnijObrazy() {
+    if (obserwator) obserwator.disconnect();
+    obserwator = null;
+    for (const z of obrazy.values()) if (z.adres) URL.revokeObjectURL(z.adres);
+    obrazy = new Map();
   }
 
   function zbuduj(el) {
@@ -92,6 +170,8 @@
       <p class="slaby sped-stan" data-stan></p>`;
     korzen = el;
     el.addEventListener('click', ev => {
+      const m = ev.target.closest('[data-zdjecie]');
+      if (m) { powiekszZdjecie(m); return; }
       const b = ev.target.closest('[data-zakladka]');
       if (!b) return;
       S.zakladka = b.dataset.zakladka;
@@ -111,6 +191,7 @@
     if (kto === ktoEkranu) return;
     ktoEkranu = kto;
     S.odp = null; S.blad = ''; S.ostatnio = 0; S.zakladka = 'dzis'; S.otwarte = {};
+    zwolnijObrazy();
     if (korzen) korzen.textContent = '';
     korzen = null;
   });

@@ -909,6 +909,8 @@
   const SPEDYCJA_NIEAKTUALNA_MS = 40 * MIN;
   const ZAKLADKI_SPEDYCJI = [{ kod: 'dzis', tekst: 'Dziś' }, { kod: 'jutro', tekst: 'Jutro' }, { kod: 'tydzien', tekst: 'Tydzień' }];
 
+  const NAPIS_WZ_BEZ_NUMERU = 'Odczytaj numer na WZ';     // trasy_wz.py NAPIS_BEZ_NUMERU (Panel SP)
+
   /* „2026-12-17” → „czwartek, 17.12.2026” (§1d pkt 6: pełna data z rokiem). Dzień tygodnia z samej daty kalendarzowej (UTC), bez strefy. */
   function naglowekDnia(dzien) {
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dzien || '');
@@ -920,18 +922,29 @@
     return new Date(Date.UTC(r, mi - 1, d + n)).toISOString().slice(0, 10);
   };
 
-  /* Trasa z migawki → karta: plakietka „Nr …”, kierowca i auto (pogrubione — §1d pkt 9), wyjazd, stan; punkty w kolejności rozwozu. */
+  /* Trasa z migawki → karta: plakietka „Nr …”, kierowca i auto (pogrubione — §1d pkt 9), wyjazd, stan; punkty w kolejności rozwozu.
+     Właściciel 17.12 (po pierwszej wersji): magazynier ma widzieć kolejność rozładunku — numer 1, 2, 3…, przy ostatnim „ostatni” — i pod listą
+     zdanie o załadunku (ładuje się od końca: towar ostatniego punktu w głąb auta, punktu 1 — przy drzwiach). Kolejność = kolejność punktów
+     w Panelu SP (migawka idzie według `kolejnosc`). 1.49.0: zdjęcia WZ Spedytora przy punkcie (`wz_zdjecia`; starszy Panel SP — bez pola, bez miniatur). */
   function trasaSpedycji(t) {
-    const punkty = (t.punkty || []).map((p, i) => ({
-      lp: i + 1, klient: p.klient || '—', miasto: p.miasto || '', towar: p.towar || '', zamowienie: p.zamowienie || '',
+    const wejscie = t.punkty || [];
+    const punkty = wejscie.map((p, i) => ({
+      lp: i + 1, ostatni: wejscie.length > 1 && i === wejscie.length - 1,
+      klient: p.klient || '—', miasto: p.miasto || '', towar: p.towar || '', zamowienie: p.zamowienie || '',
       wz: (p.wz || []).join(', '), stan: STAN_PUNKTU[p.status] || null,
+      zdjecia: (Array.isArray(p.wz_zdjecia) ? p.wz_zdjecia : []).filter(z => z && typeof z.id === 'string' && z.id)
+        .map(z => ({ id: z.id, jest: z.jest !== false, podpis: z.numer ? (/^WZ\b/i.test(z.numer) ? z.numer : `WZ ${z.numer}`) : NAPIS_WZ_BEZ_NUMERU })),
     }));
+    // Właściciel 17.12: WZ bez numeru (Spedytor wgrał samo zdjęcie, program nie odczytał numeru) — zamiast numeru „Odczytaj numer na WZ”.
+    punkty.forEach(p => { p.bezNumeru = p.zdjecia.some(z => z.podpis === NAPIS_WZ_BEZ_NUMERU); });
+    const zaladunek = punkty.length > 1
+      ? `Ładuj od końca: najpierw towar na punkt ${punkty.length} (ostatni), na koniec na punkt 1 — ma stać najbliżej drzwi.` : '';
     const auto = [t.auto, t.rejestracja].filter(Boolean).join(' ');
     // Godzina „7:05” z Panelu SP → „07:05”, żeby kolejność tras dnia liczyła się po tekście.
     const godz = t.wyjazd ? String(t.wyjazd).padStart(5, '0') : '';
     return { nr: t.nr || '', nazwa: t.nazwa || '', dzien: t.data, godz, kierowca: t.kierowca || 'Bez kierowcy', auto: auto || 'Bez auta',
              wyjazd: godz ? `Wyjazd ${godz}` : 'Bez godziny wyjazdu', stan: STAN_TRASY[t.status] || STAN_TRASY.planowana,
-             punkty, ilePunktow: liczebnik(punkty.length, 'punkt', 'punkty', 'punktów'),
+             punkty, zaladunek, ilePunktow: liczebnik(punkty.length, 'punkt', 'punkty', 'punktów'),
              klucz: `${t.data}/${t.nr || ''}` };
   }
 
@@ -970,7 +983,7 @@
 
   global.LiderWidok = {
     kafelekMaszyny, bezOdrzuconych,
-    mozeSpedycje, spedycjaNaPasku, spedycja, naglowekDnia, trasaSpedycji, SPEDYCJA_NIEAKTUALNA_MS,
+    mozeSpedycje, spedycjaNaPasku, spedycja, naglowekDnia, trasaSpedycji, SPEDYCJA_NIEAKTUALNA_MS, NAPIS_WZ_BEZ_NUMERU,
     wieleLinii, nazwaPriorytetu, coStoi, ruszyl, rodzajeZdarzenObsady, skanProby, punktyAudytuBhp, kluczBrudnopisu, zmianaFormularza, czekaNaWyslanie,
     opisCzekajacych, zakonczonaNaZmianie, przyciskiZmiany, zgloszenieZaczete, przebudowacZgloszenie, zgloszenieRozwiniete, napisZgloszenia, awarieNaEkranie, liczbyProby,
     maksPola, licznikZnakow, sprawdzOdpowiedz, ekranZAdresu, nazwaTypu,

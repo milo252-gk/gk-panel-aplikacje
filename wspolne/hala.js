@@ -2047,6 +2047,32 @@
       }
       return r;
     };
+    /* 1.49.0 (właściciel 17.12): zdjęcie WZ Spedytora w GK Produkcja → Spedycja. Obraz z tokenem w nagłówku (nigdy w adresie) jako Blob —
+       ekran robi z niego adres URL.createObjectURL. Tylko /api/v1/lider/spedycja/zdjecie/<id>; błąd huba rzuca Error z .kod jak api(). */
+    h.zdjecieSpedycji = async id => {
+      if (typeof id !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9_-]{7,63}$/.test(id)) throw new Error('hala.zdjecieSpedycji: zły identyfikator');
+      const nag = { 'X-Hala-Urzadzenie': urzadzenie() };
+      const tokenZapytania = token;
+      if (tokenZapytania) nag.Authorization = 'Bearer ' + tokenZapytania;
+      let r;
+      const stop = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const limit = LIMIT_PLIKU_MS;          // zdjęcie dokumentu (do ~1 MB) na słabym łączu hali — limit jak wysyłka pliku
+      const zegar = stop ? setTimeout(() => stop.abort(), limit) : null;
+      try {
+        try { r = await fetch(hub + '/api/v1/lider/spedycja/zdjecie/' + id, { method: 'GET', headers: nag, cache: 'no-store', signal: stop ? stop.signal : undefined }); }
+        catch (e) { bladSieci(); throw (stop && stop.signal.aborted ? bladLimitu(limit) : e); }
+        if (!r.ok) {
+          let dane = null;
+          try { dane = await r.json(); } catch (e) { dane = null; }
+          if (toNieHub(r.status, dane)) bladSieci();
+          if (r.status === 401 && tokenZapytania && token === tokenZapytania) await utracSesje();
+          const e = new Error(tekstHuba((dane && dane.blad) || `HTTP ${r.status}`)); e.kod = r.status; e.odHuba = !!(dane && typeof dane === 'object');
+          e.powod = (dane && typeof dane.kod === 'string') ? dane.kod : null;
+          throw e;
+        }
+        return await r.blob();
+      } finally { clearTimeout(zegar); }
+    };
     h.pobierz = async (sciezka, nazwaPliku, opcje) => {
       if (typeof sciezka !== 'string' || !sciezka.startsWith('/api/v1/eksport/') || /\/\.\.?(\/|$|\?)|\/\//.test(sciezka))
         throw new Error('hala.pobierz: tylko zestawienia /api/v1/eksport/…');

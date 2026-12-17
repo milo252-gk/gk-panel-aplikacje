@@ -291,8 +291,11 @@
   /* Powiększenie zdjęcia (wzór: Panel SP oknoPowiekszenia, GK Flota Zdjecia.podglad): <dialog>.showModal() w warstwie górnej
      przeglądarki — ponad oknem aplikacji, które zostaje pod spodem z tym samym przewinięciem; zamknięcie wraca fokusem na
      zdjęcie. Kilka zdjęć: strzałki (przyciski, klawisze strzałek, przesunięcie palcem) i licznik „2 z 5”. Esc zamyka tylko powiększenie.
-     lista = [{ adres, podpis }], nr = które otworzyć, zrodlo = element, na który wraca fokus. Zwraca funkcję zamykającą. */
-  Lider.powiekszenie = (lista, nr, zrodlo) => {
+     lista = [{ adres, podpis }], nr = które otworzyć, zrodlo = element, na który wraca fokus. Zwraca funkcję zamykającą.
+     opcje.przyblizanie (1.49.0, zdjęcia WZ w Spedycji — magazynier sprawdza numer i pozycje): dwa palce albo kółko myszy przybliżają (do pięciu razy),
+     przybliżone zdjęcie przesuwa się palcem/myszą, dwuklik przełącza między zwykłym widokiem a 2,5 raza; dotknięcie zdjęcia wtedy go nie zamyka (Zamknij, Esc, tło). */
+  Lider.powiekszenie = (lista, nr, zrodlo, opcje) => {
+    const zZoomem = !!(opcje && opcje.przyblizanie);
     if (!lista || !lista.length) return null;
     const stare = document.getElementById('podglad-zdjecia');
     if (stare && stare._zamknij) stare._zamknij(); else if (stare) stare.remove();
@@ -301,7 +304,7 @@
     const zDialogiem = typeof document.createElement('dialog').showModal === 'function';
     const tlo = document.createElement(zDialogiem ? 'dialog' : 'div');
     tlo.id = 'podglad-zdjecia';
-    tlo.className = 'podglad-zdjecia';
+    tlo.className = 'podglad-zdjecia' + (zZoomem ? ' przyblizanie' : '');
     if (!zDialogiem) { tlo.setAttribute('role', 'dialog'); tlo.setAttribute('aria-modal', 'true'); }
     const strzalka = (krok, ikona, opis) => `<button type="button" class="maly podglad-strzalka" data-krok="${krok}"
       aria-label="${opis}" title="${opis}">${Lider.ik(ikona, 20)}</button>`;
@@ -311,7 +314,18 @@
       <div class="podglad-ramka">${wiele ? strzalka(-1, 'szewron-lewo', 'Poprzednie zdjęcie') : ''}<img alt="">${
         wiele ? strzalka(1, 'szewron-prawo', 'Następne zdjęcie') : ''}</div>`;
     const obraz = tlo.querySelector('img');
+    // Przybliżenie: skala i przesunięcie (px) zdjęcia; nowe zdjęcie (strzałki) wraca do zwykłego widoku.
+    const zoom = { s: 1, x: 0, y: 0, palce: new Map(), start: null, gest: false };
+    const ustawZoom = (s, x, y) => {
+      zoom.s = Math.min(5, Math.max(1, s));
+      const r = obraz.getBoundingClientRect(), mx = (r.width / zoom.s) * (zoom.s - 1) / 2, my = (r.height / zoom.s) * (zoom.s - 1) / 2;
+      zoom.x = zoom.s === 1 ? 0 : Math.min(mx, Math.max(-mx, x));
+      zoom.y = zoom.s === 1 ? 0 : Math.min(my, Math.max(-my, y));
+      obraz.style.transform = zoom.s === 1 ? '' : `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.s})`;
+      tlo.classList.toggle('przyblizone', zoom.s > 1);
+    };
     const pokaz = () => {
+      if (zZoomem) ustawZoom(1, 0, 0);
       const z = lista[biezacy];
       obraz.src = z.adres;
       obraz.alt = z.podpis || 'Zdjęcie';
@@ -339,12 +353,39 @@
       if (przesuniete) { przesuniete = false; return; }
       const s = e.target.closest('.podglad-strzalka');
       if (s) { krok(Number(s.dataset.krok)); return; }
-      if (e.target === tlo || e.target.closest('#podglad-zamknij') || e.target === obraz
+      if (e.target === tlo || e.target.closest('#podglad-zamknij') || (e.target === obraz && !zZoomem)
           || e.target.classList.contains('podglad-ramka')) zamknij();
     });
+    if (zZoomem) {
+      const ramka = tlo.querySelector('.podglad-ramka');
+      const odl = () => { const [a, b] = [...zoom.palce.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; };
+      ramka.addEventListener('wheel', e => {
+        e.preventDefault();
+        ustawZoom(zoom.s * Math.exp(-e.deltaY * 0.0015), zoom.x, zoom.y);
+      }, { passive: false });
+      obraz.addEventListener('dblclick', e => { e.preventDefault(); ustawZoom(zoom.s > 1 ? 1 : 2.5, 0, 0); });
+      obraz.addEventListener('pointerdown', e => {
+        zoom.palce.set(e.pointerId, [e.clientX, e.clientY]);
+        if (obraz.setPointerCapture) try { obraz.setPointerCapture(e.pointerId); } catch (er) { /* bez przechwycenia */ }
+        if (zoom.palce.size === 2) { zoom.start = { d: odl(), s: zoom.s }; zoom.gest = true; }
+        if (zoom.s > 1) zoom.gest = true;
+      });
+      obraz.addEventListener('pointermove', e => {
+        const byl = zoom.palce.get(e.pointerId);
+        if (!byl) return;
+        zoom.palce.set(e.pointerId, [e.clientX, e.clientY]);
+        if (zoom.palce.size === 2 && zoom.start) ustawZoom(zoom.start.s * odl() / zoom.start.d, zoom.x, zoom.y);
+        else if (zoom.palce.size === 1 && zoom.s > 1) ustawZoom(zoom.s, zoom.x + e.clientX - byl[0], zoom.y + e.clientY - byl[1]);
+      });
+      const pusc = e => { zoom.palce.delete(e.pointerId); if (zoom.palce.size < 2) zoom.start = null; };
+      obraz.addEventListener('pointerup', pusc);
+      obraz.addEventListener('pointercancel', pusc);
+    }
     let dotyk = null;
     tlo.addEventListener('pointerdown', e => { dotyk = e.pointerType === 'mouse' ? null : [e.clientX, e.clientY]; });
     tlo.addEventListener('pointerup', e => {
+      // Przybliżone zdjęcie albo gest dwoma palcami — to przesuwanie, nie „następne zdjęcie”.
+      if (zZoomem && (zoom.gest || zoom.s > 1)) { if (!zoom.palce.size) zoom.gest = false; dotyk = null; return; }
       if (!dotyk) return;
       const dx = e.clientX - dotyk[0], dy = e.clientY - dotyk[1];
       dotyk = null;
