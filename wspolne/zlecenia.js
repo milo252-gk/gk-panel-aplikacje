@@ -127,7 +127,7 @@
         return {
           id: z.id, numer: z.numer || '—', status: z.status, etykieta: etykietaStatusu(z, d),
           tytul: d.tytul || '', opis: d.opis || '', pilne: d.priorytet === 'pilne', maszyna: d.maszyna || null, linia: d.linia || null,
-          dlaKogo: nazwa(d.wykonawca), zlecil: d.zrodlo && d.zrodlo.program === 'trasy' ? 'Panel Zarządczy SP' : nazwa(d.zlecil), kiedy: godz(d.czas_zlecenia), termin: godz(d.termin),
+          dlaKogo: nazwa(d.wykonawca), zlecil: d.zrodlo && d.zrodlo.program === 'trasy' ? 'GK Strefa Płyt' : nazwa(d.zlecil), kiedy: godz(d.czas_zlecenia), termin: godz(d.termin),
           terminMs: isNaN(termin) ? null : termin, terminOpis: opis ? opis.tekst : null,
           poTerminie, zalegle: poTerminie || zPoprzedniejZmiany || poCzasie, poCzasie,
           // Klucz kolejki zaległych: termin, a bez terminu chwila zlecenia (najdłużej czeka = pierwsze).

@@ -976,7 +976,7 @@
       dni, pusto,
       // Dziś i jutro — lista „Co załadować” rozwinięta (to praca na teraz); dalsze dni zwinięte, klik w trasę rozwija.
       rozwiniete: wybrana !== 'tydzien',
-      stanZ: isNaN(przyjeto) ? '' : `Stan z ${H().dataGodzina(przyjeto)} (Panel Zarządczy SP)`,
+      stanZ: isNaN(przyjeto) ? '' : `Stan z ${H().dataGodzina(przyjeto)} (GK Strefa Płyt)`,
       nieaktualne: !isNaN(przyjeto) && teraz - przyjeto > SPEDYCJA_NIEAKTUALNA_MS,
     };
   }

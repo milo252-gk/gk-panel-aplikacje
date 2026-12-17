@@ -2172,7 +2172,7 @@
     }
     // Hub nie zna długości hasła sprzed D43 (import z programu) — rola biura dochodzi tylko z hasłem startowym.
     if (biuroTransportu(role) && istniejacy && !startowe && !istniejacy.dlugie_haslo)
-      bledy.push('Rola Spedytora (Panel Zarządczy SP) albo Biura (GK Flota) wymaga hasła min. 8 znaków — kliknij „Resetuj hasło”.');
+      bledy.push('Rola Spedytora (GK Strefa Płyt) albo Biura (GK Flota) wymaga hasła min. 8 znaków — kliknij „Resetuj hasło”.');
     const telefon = String(f.telefon || '').trim();
     if (!/^[0-9+()\- ]{0,30}$/.test(telefon)) bledy.push('Telefon: cyfry, spacje, + i myślnik, np. 600 100 200.');
     const dane = { id, nazwa, role, linie: [].concat(f.linie || []).filter(Boolean), aktywny: f.aktywny !== false, telefon };
@@ -2416,7 +2416,7 @@
   };
   const ZRODLA_LOGOWAN = { zaklad: 'sieć zakładu', internet: 'internet', lokalny: 'ten komputer' };
   // Przegląd UI 2026-11-27: pełne, stałe nazwy programów (STYL-GK §5), nie „Lider”/„Trasy”.
-  const PROGRAMY_LOGOWAN = { panel: 'Panel Zarządczy GK', lider: 'GK Produkcja', ur: 'GK Utrzymanie Ruchu', kj: 'GK Kontrola Jakości', trasy: 'Panel Zarządczy SP', flota: 'GK Flota',
+  const PROGRAMY_LOGOWAN = { panel: 'Panel Zarządczy GK', lider: 'GK Produkcja', ur: 'GK Utrzymanie Ruchu', kj: 'GK Kontrola Jakości', trasy: 'GK Strefa Płyt', flota: 'GK Flota',
                              szkolenia: 'GK Szkolenia', wycena: 'GK Wycena', foto: 'GK Foto', czytnik: 'GK Czytnik' };
   // Nazwy funkcji (D92, 2026-11-19 — tylko napisy; kody ról bez zmian). Kody bez słownika kontraktu (biuro, kierowca, kierownik-ur…)
   // przychodzą z dziennika logowań programów.
@@ -3020,11 +3020,32 @@
     if (admin) c.push('ustawienia', 'serwis');
     return c;
   }
+  /* Porządek Ustawień (właściciel 2026-12-17: „oczekuję posprzątania w samych zakładkach”): każda część zaczyna się tym samym nagłówkiem —
+     tytuł (nazwa z menu po lewej) i jedno zdanie, co tu jest. Zdanie z tej tablicy (kod części → zdanie); kodów części nie zmieniamy.
+     Urlopy: kierownik działu dostaje dopisek, że wpisuje tylko swoich (dawniej zdanie wspólnego ekranu urlopów). */
+  const OPISY_CZESCI_USTAWIEN = {
+    konto: 'Twoje dane, wygląd aplikacji i hasło.',
+    pracownicy: 'Konta osób we wszystkich aplikacjach GK: funkcje, hasła startowe i identyfikatory.',
+    urlopy: 'W czasie urlopu serwer nie zleca osobie zapisanych zadań, a jej statystyki pomijają te dni.',
+    role: 'Co wolno każdej funkcji — to samo sprawdza serwer.',
+    logowania: 'Kto, kiedy i skąd się logował, bez haseł. Tylko do odczytu.',
+    odrzucone: 'Zapisy z telefonów, których serwer nie przyjął. Tylko do sprawdzenia.',
+    maszyny: 'Maszyny i urządzenia z kodami QR do obchodów, awarii i przeglądów.',
+    kody: 'Kody QR aplikacji, maszyn, punktów skanu i identyfikatorów do druku.',
+    plan: 'Które zmiany pracują w które dni i w jakich godzinach.',
+    rcp_slowniki: 'Słowniki RCP: własne zmiany, spółki, numery w WAPRO i dni wolne firmy.',
+    ustawienia: 'Kiedy kafelki żółkną, kiedy włącza się alarm i która sieć jest siecią zakładu.',
+    serwis: 'Stan serwera w biurze — każda karta mówi, czy wszystko działa; szczegóły po rozwinięciu.',
+  };
+  function opisCzesciUstawien(kod, { kierownikDzialu } = {}) {
+    const o = OPISY_CZESCI_USTAWIEN[kod] || '';
+    return kod === 'urlopy' && kierownikDzialu ? `${o} Wpisujesz urlopy osób ze swojego działu.` : o;
+  }
   /* Cicha karta „Odrzucone zapisy” (właściciel 2026-12-14: „Nie chcę widzieć odrzuconych zapisów z telefonów nigdzie i nie informować o tym.
      Do sprawdzenia niech zostanie”). Odpowiedź GET /api/v1/panel/zapisy-odrzucone → wiersze: kiedy, osoba, aplikacja (nazwa programu),
      rodzaj zapisu (nazwaTypu z Panelu), powód. Bez liczby w nagłówku i bez plakietek — tylko lista, najnowsze na górze (kolejność huba). */
   const NAZWY_APLIKACJI_ZAPISOW = { panel: 'Panel Zarządczy GK', lider: 'GK Produkcja', ur: 'GK Utrzymanie Ruchu', kj: 'GK Kontrola Jakości',
-                                    trasy: 'Panel Zarządczy SP', flota: 'GK Flota' };
+                                    trasy: 'GK Strefa Płyt', flota: 'GK Flota' };
   function odrzuconeZapisy(odp, nazwaTypu) {
     const o = odp || {};
     const nazwa = typeof nazwaTypu === 'function' ? nazwaTypu : (t => t);
@@ -4345,7 +4366,7 @@
   }
 
   const PanelWidok = { RODZAJE_URLOPU, nazwaRodzajuUrlopu, klasaWykonanych, opisBezNazwy, nazwyStatusowFiltra, OPIS_KOLEJNOSCI_DOMYSLNEJ, licznikListy, ktoPracowal, rcpCzas, rcpUwaga, RCP_FILTRY, rcpWiersze, rcpAkcjeDnia, RCP_WLASNY_CZAS, RCP_CZAS_KADRY, rcpCzytnikKrok, rcpCzytnikKoniec, RCP_CZYTNIK_CISZA_MS, rcpOdbicieOpis, rcpBiuroOpis, rcpDzis, rcpLiczby, rcpZNieobecnosciami, rcpRodzajNieobecnosci, rcpOkres, rcpOkresy, rcpPodsumowanie, rcpDoZatwierdzeniaHurtem, rcpWynikHurtu, rcpPrzedzialy, rcpGodzinyOpis, rcpGodzinyLista, CZYNNOSCI_POZYCJI, GOTOWE_CZYNNOSCI, podpowiedziCzynnosci, gotowaCzynnosc, checklistaDoFormularza, pozycjaZZapisanego, zmianyPowiazane, zastosujPowiazane, nazwaPorownawcza, checklistaTeraz, wieluAdresatow, zleceniaTeraz, RODZAJE_ZADAN, nazwaRodzaju, rodzajZlecenia, polaczZadania, listaProb, postepZlecenia, maszynyPostepZlecenia, maszynyPostepPozycji, szczegolyPozycji, zadaniaDoChecklisty, nazwaPracownika, filtrujZlecenia, zleceniaWedlugFiltrow, zakresDat, sortujWgDaty, kluczFiltrow, filtryZPamieci, filtryDoPamieci, opisFiltrow, filtryAktywne, SORTOWANIA, OKRESY_DNI, naZmiane, zleceniaNaZmiane, statystykiOsob, urlopyLista, urlopZFormularza, osobyDoUrlopow, zgloszeniaLista, zlecenieZeZgloszenia, bhpLista, zlecenieZBhp,
-                       SEKCJE_PULPITU, sekcjaUkryta, wpisUkrycia, checklistaZFormularza, dzienZakladu, napisJeszcze, procent, czesciAdministracji, czescAdministracji, odrzuconeZapisy, roznicaZegarow, osobyDoZlecenia, zapisaneDlaOsoby, moznaZmieniacZapisane, obchody, obchodyMistrza, obchodyDzialow, obchodyKarty, DZIALY_OBCHODOW, bezKopiiLiniiMistrza, wykonanieListy, pilneOdZespolu, stanKafelkaCzerwony, DZIALY_NOWEJ_CHECKLISTY, awarie, incydenty, raporty, zmianyBezRaportu, pasekPolaczenia, opisUrzadzen, autorNieZleca, staleAutora, ostrzezenieAutora,
+                       SEKCJE_PULPITU, sekcjaUkryta, wpisUkrycia, checklistaZFormularza, dzienZakladu, napisJeszcze, procent, czesciAdministracji, czescAdministracji, OPISY_CZESCI_USTAWIEN, opisCzesciUstawien, odrzuconeZapisy, roznicaZegarow, osobyDoZlecenia, zapisaneDlaOsoby, moznaZmieniacZapisane, obchody, obchodyMistrza, obchodyDzialow, obchodyKarty, DZIALY_OBCHODOW, bezKopiiLiniiMistrza, wykonanieListy, pilneOdZespolu, stanKafelkaCzerwony, DZIALY_NOWEJ_CHECKLISTY, awarie, incydenty, raporty, zmianyBezRaportu, pasekPolaczenia, opisUrzadzen, autorNieZleca, staleAutora, ostrzezenieAutora,
                        pokrycieDoby, uzyciaZmian, ZAKRESY_USTAWIEN, ustawieniaZFormularza, wynikZapisu, opisBiezacejZmiany, godzina, dataKrotka, opisZmiany, licznik, noweAlarmy,
                        dlaKogoPoLudzku, adresaciPoLudzku, kierownicyStalego, czasZPola, uprawnienia, DZIALY_ROL, roleWDzialach, agendaZlecen, automatDlaStalego, ekranDoPamieci, ekranZPamieci, filtrujZapisane, godzinyZmianOpis, maWynikLogowania, BEZ_LINII_AWARII, liniePolaAwarii, maszynaPasujeDoLinii, opisNieZleca, juzZleconeNaZmianie, pytanieZlecTeraz, bezMinionychPozycji, zlecenieEdytowane, zdjeciaEdycji, pozycjeDlaInstancji, wzorzecZInstancji, instancjeWzorca, pozycjeZFormularza, siatkaMiesiaca, podgladKalendarza, przelaczDzien, najblizszeWystapienia,
                        zmianyDniZMacierzy, obslugujeZmianyWgDni, obslugujeWymogRcp, pozycjeZTekstu, pominDzisiajAkcja, doDodaniaSoboty, duplikatStalego, kalendarzZlecen, slowoZlecen, stanPostepuKarty, opisDniaKalendarza, sasiedniDzien, tydzienZlecen, poczatekTygodnia, zakresDniPoLudzku, powodPominiecia, ktoryDzienPoLudzku, MIESIACE, komunikatUciecia, logowania,

@@ -132,7 +132,7 @@
   /* „Pokaż” przy alarmie: część + miejsce w niej (Serwis — rozwinięta część „dostep” / „polaczenia”; Ustawienia —
      id formularza). Bez przewinięcia administrator szukałby formularza tokenu pod godzinami zmian. */
   function pokaz(nowa, sekcja) {
-    if (nowa === 'serwis' && sekcja) serwisOtwarte[sekcja] = true;
+    if (nowa === 'serwis' && sekcja) serwisOtwarte[KARTA_FORMULARZA[sekcja] || sekcja] = true;
     przejdz(nowa);
     if (sekcja === 'formularz-dostepu') otworzDlaSerwisu();   // token GitHub leży w zwiniętym „Dla serwisu” (czytelność 2)
     const cel = nowa === 'serwis' ? ($(`serwis-${sekcja}`) || $(sekcja)) : sekcja && $(sekcja);
@@ -193,6 +193,7 @@
     const nazwa = b => b.textContent.trim();
     const wybrany = chipy.find(b => b.dataset.czesc === czesc);
     $('admin-nazwa-czesci').textContent = wybrany ? nazwa(wybrany) : '';
+    rysujGlowe(wybrany ? nazwa(wybrany) : '');
     // P-8 (17.12): otwarta część dla CSS — szeroka tabela Ról zwęża spis po lewej do samych ikon (podpis zostaje w dymku i dla czytnika ekranu).
     widok.dataset.czesc = czesc || '';
     for (const b of chipy) if (!b.title) b.title = nazwa(b);
@@ -209,6 +210,19 @@
       return tytul ? `<h3 class="admin-grupa-nazwa">${esc(tytul)}</h3>${w.map(b => przycisk(b, '')).join('')}`
         : w.map(b => przycisk(b, i && zGrupami ? ' osobno' : '')).join('');
     }).join('') : '';
+  }
+  /* Porządek Ustawień (właściciel 2026-12-17): nagłówek części — tytuł i jedno zdanie (W.opisCzesciUstawien); bez chipów (Prezes — samo
+     Moje konto) tytułem jest nazwa części. Na telefonie tytuł stoi w .admin-powrot (CSS chowa h3), zdanie zostaje. */
+  function rysujGlowe(tytul) {
+    const dzialy = ((hala.kontrakt && hala.kontrakt.stale) || {}).dzialy || [];
+    const kierownikDzialu = czesc === 'urlopy' && !jestAdmin() && window.Hala && Hala.dzialyKierownika
+      && Hala.dzialyKierownika(hala.pracownik && hala.pracownik.role, dzialy) !== null;
+    const t = tytul || (czesc === 'konto' ? 'Moje konto' : '');
+    const opis = W.opisCzesciUstawien(czesc, { kierownikDzialu });
+    if ($('admin-tytul-czesci').textContent !== t) $('admin-tytul-czesci').textContent = t;
+    if ($('admin-opis-czesci').textContent !== opis) $('admin-opis-czesci').textContent = opis;
+    $('admin-opis-czesci').hidden = !opis;
+    $('admin-glowa').hidden = !t && !opis;
   }
   const naGore = () => { try { window.scrollTo(0, 0); $('administracja').querySelector('section').scrollTop = 0; } catch (e) { /* stara przeglądarka */ } };
   $('admin-wybor').addEventListener('click', ev => {
@@ -249,19 +263,20 @@
   function rysujLogowania(el) {
     if (el.querySelector('[data-karta="logowania"]')) return;
     const opcje = (lista) => lista.map(([v, n]) => `<option value="${v}">${n}</option>`).join('');
-    el.innerHTML = `<section class="admin-linia" data-karta="logowania-startowe">
+    el.innerHTML = `<section class="admin-linia admin-karta" data-karta="logowania-startowe">
         <h3>Hasła startowe</h3>
         <p class="slaby" id="logowania-startowe-opis">Wczytuję…</p>
         <div id="logowania-startowe" class="lista"></div>
       </section>
-      <section class="admin-linia" data-karta="logowania-niespojnosci" id="logowania-niespojnosci" hidden></section>
-      <section class="admin-linia" data-karta="logowania">
-        <h3>Dziennik logowań <button type="button" class="maly" data-akcja="odswiez-logowania">Odśwież</button></h3>
-        <p class="slaby">Kto, kiedy i skąd się logował — bez haseł. Wpisy leżą 90 dni, adres widzi tylko Menedżer. Ekran tylko do odczytu.</p>
+      <section class="admin-linia admin-karta" data-karta="logowania-niespojnosci" id="logowania-niespojnosci" hidden></section>
+      <section class="admin-linia admin-karta" data-karta="logowania">
+        <h3>Dziennik logowań</h3>
+        <p class="slaby">Wpisy leżą 90 dni, adres widzi tylko Menedżer.</p>
         <div class="admin-pasek">
           <label>Wynik <select id="logowania-wynik">${opcje([['', 'wszystkie'], ['ok', 'udane'], ['zle_haslo', 'złe hasło'], ['zly_pin', 'zły PIN'],
             ['wymagane_haslo', 'wymagane hasło'], ['pauza', 'pauza'], ['seria', 'serie złych prób'], ['nieznany', 'nieznany identyfikator']])}</select></label>
           <label>Skąd <select id="logowania-zrodlo">${opcje([['', 'wszędzie'], ['zaklad', 'sieć zakładu'], ['internet', 'internet'], ['lokalny', 'ten komputer']])}</select></label>
+          <button type="button" class="maly" data-akcja="odswiez-logowania">Odśwież</button>
         </div>
         <div id="logowania-lista" class="lista"><p class="pusto">Wczytuję…</p></div>
       </section>`;
@@ -325,10 +340,11 @@
   let odrzuconeOdp = null, bladOdrzuconych = '';
   function rysujOdrzuconeZapisy(el) {
     if (el.querySelector('[data-karta="odrzucone-zapisy"]')) return;
-    el.innerHTML = `<section class="admin-linia" data-karta="odrzucone-zapisy">
-        <h3>Lista zapisów <button type="button" class="maly" data-akcja="odswiez-odrzucone">Odśwież</button></h3>
+    el.innerHTML = `<section class="admin-linia admin-karta" data-karta="odrzucone-zapisy">
+        <h3>Lista zapisów</h3>
         <p class="slaby" id="odrzucone-zapisy-opis">Wczytuję…</p>
         <div id="odrzucone-zapisy-lista" class="lista"></div>
+        <div class="przyciski"><button type="button" class="maly" data-akcja="odswiez-odrzucone">Odśwież</button></div>
       </section>`;
     el.querySelector('[data-akcja="odswiez-odrzucone"]').addEventListener('click', wczytajOdrzuconeZapisy);
     wczytajOdrzuconeZapisy();
@@ -352,11 +368,10 @@
 
   function rysujKody(el) {
     if (el.querySelector('[data-karta="kody"]')) return;
-    el.innerHTML = `<section class="admin-linia" data-karta="kody">
-        <h3>Kody QR</h3>
-        <p class="slaby">Kody aplikacji, maszyn, punktów skanu, linii i identyfikatorów osób — każdy osobno albo wszystkie z kategorii.
-          Okno to samo co wszędzie, gdzie są kody (Kierownik zakładu i Menedżer).</p>
-        <div class="admin-pasek"><button type="button" class="glowny" data-akcja="otworz-kody">Kody QR</button></div>
+    el.innerHTML = `<section class="admin-linia admin-karta" data-karta="kody">
+        <h3>Wszystkie kody w jednym oknie</h3>
+        <p class="slaby">Każdy kod drukujesz osobno albo wszystkie z kategorii naraz. To samo okno co przy maszynach i osobach.</p>
+        <div class="przyciski"><button type="button" class="glowny" data-akcja="otworz-kody">Otwórz kody QR</button></div>
       </section>`;
   }
 
@@ -490,12 +505,13 @@
         <div class="admin-pasek">
           <input id="admin-szukaj" type="search" placeholder="Szukaj osoby (imię, login)" aria-label="Szukaj osoby: imię, nazwisko albo login" value="${esc(szukaj)}">
           <label class="zaznacz"><input type="checkbox" id="admin-nieaktywni" ${nieaktywni ? 'checked' : ''}> Pokaż wyłączone</label>
+          <span class="admin-pasek-akcje">
           <button type="button" data-akcja="identyfikatory" id="admin-identyfikatory" title="Kody QR do logowania skanem (GK Produkcja, Utrzymanie Ruchu, Kontrola Jakości)">Drukuj identyfikatory</button>
-          <button type="button" class="glowny" id="admin-dodaj">+ Dodaj osobę</button>
           ${menuPobierz('pracownicy')}
+          <button type="button" class="glowny" id="admin-dodaj">+ Dodaj osobę</button></span>
         </div>
         <div class="chipy" id="admin-dzialy" role="group" aria-label="Dział"></div>
-        <div id="admin-lista" class="lista"></div>`;
+        <div id="admin-lista" class="lista admin-karta admin-karta-lista"></div>`;
       podepnijPobieranie(el);
     }
     // Linie osoby nazwami — przy jednej linii (D51) bez nich: „Hala” przy każdym liderze to szum.
@@ -678,7 +694,7 @@
     // Etap 3: osoba zleca zlecenia stałe — po usunięciu hub przestanie je zlecać (jak po wyłączeniu).
     const ostrz = W.ostrzezenieAutora(hala.slowniki, o, Object.assign({}, o, { aktywny: false }),
                                       ((hala.kontrakt.zdarzenia['zlecenie.utworzone'] || {}).role) || []);
-    $('usun-osobe-tresc').textContent = `${o.nazwa} zniknie z list, logowania i programów Panel Zarządczy SP i GK Flota. Historia `
+    $('usun-osobe-tresc').textContent = `${o.nazwa} zniknie z list, logowania i programów GK Strefa Płyt i GK Flota. Historia `
       + `(awarie, zadania, raporty) zostaje z dopiskiem „(usunięty)”. Tego nie da się cofnąć — tę samą osobę można później `
       + `założyć od nowa.${ostrz ? ' ' + ostrz : ''}`;
     fu.reset();
@@ -756,13 +772,14 @@
           <input id="admin-szukaj-maszyn" type="search" placeholder="Szukaj" aria-label="Szukaj maszyny albo urządzenia: nazwa, kod albo typ" value="${esc(szukajMaszyn)}">
           <select id="admin-rodzaj-maszyn" aria-label="Rodzaj">${[['', 'Wszystkie rodzaje']].concat(W.RODZAJE_URZADZEN.map(([k, , mn]) => [k, mn]))
             .map(([k, n]) => `<option value="${k}" ${k === rodzajMaszyn ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
-          <button type="button" class="glowny" data-akcja="nowa-maszyna">${esc(NOWE_URZADZENIE[rodzajMaszyn] || NOWE_URZADZENIE.maszyna)}</button>
+          <span class="admin-pasek-akcje">
           <button type="button" id="drukuj-etykiety" data-akcja="etykiety" aria-expanded="false">Drukuj etykiety</button>
           <button type="button" data-akcja="wczytaj-maszyny" title="Dodaj wiele maszyn z pliku Excela albo CSV — najpierw zobaczysz, co się doda">Wczytaj z pliku</button>
           ${menuPobierz('maszyny')}
+          <button type="button" class="glowny" data-akcja="nowa-maszyna">${esc(NOWE_URZADZENIE[rodzajMaszyn] || NOWE_URZADZENIE.maszyna)}</button></span>
         </div>
         <div id="etykiety-opcje" hidden></div>
-        <section class="admin-linia" id="lista-maszyn"></section>
+        <section class="admin-linia admin-karta admin-karta-lista" id="lista-maszyn"></section>
         <p class="slaby">Kod jest zapisany w kodzie QR na etykiecie — po wydrukowaniu etykiet go nie zmieniaj, bo skan przestanie działać.
           Wózki widłowe i inne urządzenia UR serwisuje jak maszyny (przeglądy, zadania, awarie), ale nie ma ich na liniach w GK Produkcja.</p>`;
       podepnijPobieranie(el);
@@ -869,7 +886,7 @@
     const wart = (k, d) => ((u[k] || {}).wartosc !== undefined ? u[k].wartosc : d);
     // „Sieć zakładu” (adresy IP) jest rzadko ruszana i techniczna, więc stoi po progach — na wierzchu są liczby, które kierownik rozumie.
     el.innerHTML = `
-      <form id="formularz-ustawien" class="admin-ustawienia" novalidate>
+      <form id="formularz-ustawien" class="admin-ustawienia admin-karta" novalidate>
         <h3>Alarmy i sieć zakładu</h3>
         ${USTAWIENIA.map(([k, opis, d]) => `<label>${esc(opis)}<input name="${k}" type="number" min="${W.ZAKRESY_USTAWIEN[k][0]}" max="${W.ZAKRESY_USTAWIEN[k][1]}" value="${esc(wart(k, d))}">
           <span class="blad-pola" data-blad="${k}" hidden></span></label>`).join('')}
@@ -907,7 +924,7 @@
      pracy i „Inne godziny” — tu). Tylko Menedżer (kontrakt: slowniki.zmiany/zmiany_magazyn.zapis = admin); id formularzy i pól bez zmian. */
   function dodajGodzinyZmian(el) {
     el.insertAdjacentHTML('beforeend', `
-      <form id="formularz-zmian" class="admin-ustawienia">
+      <form id="formularz-zmian" class="admin-ustawienia admin-karta">
         <h3>Godziny zmian zakładu</h3>
         <p class="slaby">Obchody, raporty i „ta zmiana” w Panelu liczą się od tych godzin; nocna kończy się następnego dnia (np. 22:00–06:00).</p>
         <div class="naglowek-zmian" aria-hidden="true"><span>Nr</span><span>Nazwa</span><span>Od</span><span>Do</span><span></span></div>
@@ -916,7 +933,7 @@
         <p class="blad" role="alert" hidden></p>
         <div class="przyciski"><button type="submit">Zapisz godziny zmian</button></div>
       </form>
-      <form id="formularz-zmian-mag" class="admin-ustawienia">
+      <form id="formularz-zmian-mag" class="admin-ustawienia admin-karta">
         <h3>Godziny zmian Magazynu</h3>
         <p class="slaby">Magazyn pracuje we własnych godzinach; reszta zakładu wg „Godziny zmian zakładu” wyżej.</p>
         <details class="wiecej-opcji jak-dziala"><summary>Jak to działa</summary>
@@ -1033,7 +1050,7 @@
         <button type="button" class="maly" data-usun-wyjatek aria-label="Usuń wyjątek">${P.ik('zamknij')}</button></div>
         <div class="plan-wyjatek-zmiany">${przelaczniki(w, w.data || 'Wyjątek')}</div>${godzinyDnia(w, w.data || 'Wyjątek')}</div>`;
     el.innerHTML = `
-      <form id="formularz-planu" class="admin-ustawienia" style="--zmian: ${nry.length}">
+      <form id="formularz-planu" class="admin-ustawienia admin-karta" style="--zmian: ${nry.length}">
         <h3>Plan zmian zakładu</h3>
         <p class="slaby">Zaznacz zmiany, które pracują w dany dzień — dzień bez zaznaczenia oznacza, że zakład nie pracuje.</p>
         <details class="wiecej-opcji jak-dziala"><summary>Jak to działa</summary>
@@ -1125,34 +1142,38 @@
   /* Dwa formularze, które były przy progach i godzinach obok rzeczy dla kierownika, a są techniczne: kopie poza
      komputerem i „Tunel i GitHub”. Stoją w części „Serwer” (kod 'serwis', dawny Serwis) pod stanem dostępu z
      telefonów, do którego należą — i tak prowadzą tam ścieżki z serwera („Ustawienia → Serwer → Tunel i GitHub”). */
-  const FORMULARZE_KOPII_I_TUNELU = `
+  /* Porządek Ustawień (właściciel 2026-12-17): oba formularze są treścią zwijanych kart „Kopie poza komputerem” i „Tunel i GitHub” (nagłówek
+     ze stanem i zdaniem ma karta, nie formularz). Etykieta nad polem, podpowiedź pod polem, pola najwyżej tak szerokie jak w oknach
+     Administracji, przyciski zapisu razem na dole. Id formularzy i pól bez zmian. */
+  const FORMULARZE_KOPII_I_TUNELU = {
+    kopie: `
       <form id="formularz-kopii" class="admin-ustawienia" autocomplete="off">
-        <h3>Kopie poza komputerem <span id="kopie-znacznik"></span></h3>
-        <p class="slaby">Raz na dobę serwer kopiuje bazę i nowe zdjęcia do folderu poza tym komputerem.</p>
         <p class="slaby" id="kopie-opis">Wczytuję…</p>
-        <details class="wiecej-opcji jak-dziala"><summary>Jak to działa</summary>
-          <p class="slaby">Kopia bazy jest bez tokenów i kluczy. Serwer trzyma 7 dziennych, 4 tygodniowe i 12 miesięcznych kopii, a co godzinę robi też
-            kopię na tym komputerze (lista niżej). Co zrobić, gdy dysk padnie: Instrukcja biura, punkt 3b.</p></details>
+        <ul id="kopie-lista" class="lista-zwykla slaby"></ul>
         <label>Folder kopii
           <input name="kopia_folder" placeholder="np. E:\\GK-kopie" autocapitalize="none" spellcheck="false">
           <span class="slaby">Dysk zewnętrzny albo folder OneDrive / Dysk Google — tylko na kopie, nigdy na żywą bazę.</span></label>
         <label>Przechowuj zdjęcia (miesięcy)
           <input name="retencja_zdjec_mies" type="number" min="1" max="120" placeholder="puste = bez kasowania">
-          <span class="wstega-uwaga">Starsze zdjęcia znikają na zawsze — z serwera i z kopii (RODO). Puste pole: nic nie kasujemy.</span></label>
-        <ul id="kopie-lista" class="slaby"></ul>
+          <span class="slaby">Starsze zdjęcia znikają na zawsze — z serwera i z kopii (RODO). Puste pole: nic nie kasujemy.</span></label>
+        <details class="wiecej-opcji jak-dziala"><summary>Jak to działa</summary>
+          <p class="slaby">Kopia bazy jest bez tokenów i kluczy. Serwer trzyma 7 dziennych, 4 tygodniowe i 12 miesięcznych kopii, a co godzinę robi też
+            kopię na tym komputerze (lista wyżej). Co zrobić, gdy dysk padnie: Instrukcja biura, punkt 3b.</p></details>
         <p class="blad" role="alert" hidden></p>
         <div class="przyciski"><button type="button" data-akcja="kopia-teraz">Zrób kopię teraz</button>
           <button type="submit">Zapisz ustawienia kopii</button></div>
-      </form>
+      </form>`,
+    tunel: `
       <form id="formularz-dostepu" class="admin-ustawienia" autocomplete="off">
-        <h3>Dostęp z telefonów (tunel i GitHub)</h3>
-        <p class="slaby">Tunel łączy telefony spoza sieci firmowej z serwerem w biurze.</p>
+        <div id="pola-dostepu" class="admin-ustawienia"><p class="slaby">Wczytuję…</p></div>
         <details class="wiecej-opcji jak-dziala"><summary>Jak to działa</summary>
           <p class="slaby">Telefony otwierają aplikacje ze stałego adresu (GitHub Pages), a dane idą tunelem Cloudflare do serwera. „Szybki” tunel ma
             adres losowy — serwer sam wpisuje go na stały adres i telefony znajdują go same; „Stały” wymaga własnej domeny w Cloudflare. Stan, adresy
-            i kody QR — wyżej, po rozwinięciu „Dostęp z telefonów”. Token GitHub robi się raz — Instrukcja biura, punkt 2.</p></details>
-        <div id="pola-dostepu"><p class="slaby">Wczytuję…</p></div>
-      </form>`;
+            i kody QR — w karcie „Dostęp z telefonów”. Token GitHub robi się raz — Instrukcja biura, punkt 2.</p></details>
+        <p class="blad" role="alert" hidden></p>
+        <div class="przyciski"><button type="submit">Zapisz tunel i GitHub</button></div>
+      </form>`,
+  };
 
   function podlaczKopieITunel() {
     wczytajDostep().then(() => wypelnijDostep());
@@ -1221,12 +1242,14 @@
   function rysujStanKopii() {
     if (!kopieStan || !$('kopie-opis')) return;
     const s = W.stanKopii(kopieStan, hala.teraz());
-    $('kopie-znacznik').innerHTML = `<span class="znacznik ${s.kolor}">${esc(s.stan)}</span>`;
+    $('serwis-kopie-stan').innerHTML = `<span class="znacznik ${s.kolor}">${esc(s.stan)}</span>`;
     $('kopie-opis').textContent = s.opis;
     // Czytelność 2 (pkt 10): ostrzeżenie chroniące dane (brak kopii poza komputerem, folder niedostępny, stara kopia, błąd) — wstęga na wierzchu.
     // P23 (audyt 10.12): gdy ten sam alarm stoi już banerem u góry Administracji, w sekcji zwykłe (czerwone) zdanie — nie drugi baner.
     const naGorze = (alarmy || []).some(a => a.kod === 'kopia');
-    $('kopie-opis').className = s.kolor === 'alarm' ? (naGorze ? 'tekst-alarm' : 'wstega-alarm') : 'slaby';
+    // Porządek Ustawień (17.12): w karcie bez drugiej wstęgi — czerwone zdanie (stan i tak stoi plakietką w nagłówku karty).
+    $('kopie-opis').className = s.kolor === 'alarm' ? 'tekst-alarm' : 'slaby';
+    void naGorze;
     $('kopie-lista').innerHTML = [s.lokalna, ...s.kopie.map(k => 'Poza komputerem: ' + k)].filter(Boolean)
       .map(t => `<li>${esc(t)}</li>`).join('');
   }
@@ -1269,29 +1292,30 @@
      było widać „czy wszystko gra” bez rozwijania. Czerwona karta „Sieć zakładu” stoi nad nimi, niezwinięta — to alarm.
      Rozwinięcie pamiętamy do wylogowania (przerysowanie co 20 s go nie zwija); Dostęp pierwszy raz rozwija się sam,
      gdy jest w nim coś do zrobienia (alarm sieci, konta zablokowane z internetu). */
-  let serwisOtwarte = { dostep: null, polaczenia: false, zegary: false, kamery: false };
+  let serwisOtwarte = { dostep: null, polaczenia: false, zegary: false, kamery: false, kopie: false, tunel: false, siec: false };
+  /* „Pokaż” przy alarmie prowadzi do formularza (sekcja = id formularza) — formularz leży w zwiniętej karcie, którą trzeba rozwinąć. */
+  const KARTA_FORMULARZA = { 'formularz-kopii': 'kopie', 'formularz-dostepu': 'tunel' };
+
+  /* Porządek Ustawień (właściciel 2026-12-17: „wygląda to na bałagan”): „Kopie i dane” to lista kart jednego wzoru — Sieć zakładu, Dostęp
+     z telefonów, Połączenia GK, Różnice zegarów, Kamery, Kopie poza komputerem, Tunel i GitHub. Każda karta ma nagłówek ze stanem
+     (plakietka) i jedno zdanie, szczegóły i formularze są zwinięte pod nagłówkiem (jeden mechanizm: details.serwis-czesc). Alarm sieci
+     zakładu zostaje na wierzchu — czerwona karta z przyciskiem pod zdaniem. Id kart, formularzy i pól bez zmian (alarmy „Pokaż” → id). */
+  const kartaSerwisu = (sekcja, tytul, zdanie, tresc) => `
+        <details class="serwis-czesc admin-karta" id="serwis-${sekcja}" data-sekcja="${sekcja}" ${serwisOtwarte[sekcja] ? 'open' : ''}>
+          <summary><h3>${tytul}</h3><span class="serwis-stan" id="serwis-${sekcja}-stan"></span><span class="serwis-zdanie" id="serwis-${sekcja}-zdanie">${zdanie}</span></summary>
+          <div class="serwis-czesc-tresc" id="serwis-${sekcja}-tresc">${tresc || ''}</div>
+        </details>`;
 
   function rysujSerwis(el) {
     if (!el.querySelector('#serwis-dostep')) {
       el.innerHTML = `
-        <div id="serwis-siec"></div>
-        <details class="serwis-czesc" id="serwis-dostep" data-sekcja="dostep" ${serwisOtwarte.dostep ? 'open' : ''}>
-          <summary><h3>Dostęp z telefonów</h3><span id="serwis-dostep-stan"></span></summary>
-          <div class="serwis-czesc-tresc" id="serwis-dostep-tresc"></div>
-        </details>
-        <details class="serwis-czesc" id="serwis-polaczenia" data-sekcja="polaczenia" ${serwisOtwarte.polaczenia ? 'open' : ''}>
-          <summary><h3>Połączenia GK</h3><span id="serwis-polaczenia-stan"></span></summary>
-          <div class="serwis-czesc-tresc" id="serwis-polaczenia-tresc"></div>
-        </details>
-        <details class="serwis-czesc" id="serwis-zegary" data-sekcja="zegary" ${serwisOtwarte.zegary ? 'open' : ''}>
-          <summary><h3>Różnice zegarów</h3><span id="serwis-zegary-stan"></span></summary>
-          <div class="serwis-czesc-tresc" id="serwis-zegary-tresc"></div>
-        </details>
-        <details class="serwis-czesc" id="serwis-kamery" data-sekcja="kamery" ${serwisOtwarte.kamery ? 'open' : ''}>
-          <summary><h3>Kamery</h3><span id="serwis-kamery-stan"></span></summary>
-          <div class="serwis-czesc-tresc" id="serwis-kamery-tresc"></div>
-        </details>
-        <div id="serwis-formularze">${FORMULARZE_KOPII_I_TUNELU}</div>
+        <div id="serwis-siec"></div>${
+        kartaSerwisu('dostep', 'Dostęp z telefonów', 'Telefony otwierają aplikacje ze stałego adresu, a dane idą tunelem do serwera w biurze.')}${
+        kartaSerwisu('polaczenia', 'Połączenia GK', 'Programy na tym komputerze biorą konta z serwera — konta zakłada się w Pracownikach.')}${
+        kartaSerwisu('zegary', 'Różnice zegarów', 'Czy cofnięty zegar telefonu zmieniłby komuś wynik odbioru zadania.')}${
+        kartaSerwisu('kamery', 'Kamery', 'Rejestratory, kanały i kto widzi podgląd na żywo.')}${
+        kartaSerwisu('kopie', 'Kopie poza komputerem', 'Raz na dobę serwer kopiuje bazę i nowe zdjęcia do folderu poza tym komputerem.', FORMULARZE_KOPII_I_TUNELU.kopie)}${
+        kartaSerwisu('tunel', 'Tunel i GitHub', 'Tunel łączy telefony spoza sieci firmowej z serwerem w biurze.', FORMULARZE_KOPII_I_TUNELU.tunel)}
         <p class="slaby">Czyszczenie zadań (usuwanie historii) jest w <b>Zadania → Czyszczenie</b> — tylko dla Menedżera.</p>`;
       podlaczKopieITunel();
     }
@@ -1301,6 +1325,25 @@
     // Kamery (2026-12-14): rejestratory, kanały, kto widzi — kamery-admin.js; wczytuje się dopiero po rozwinięciu (rzadko używane).
     if (P.widoki.kameryAdmin && serwisOtwarte.kamery) P.widoki.kameryAdmin.rysuj($('serwis-kamery-tresc'));
   }
+
+  /* Karta „Sieć zakładu”: przy alarmie (D35 — nikt nie wpisał sieci, a są złe hasła z internetu) czerwona, niezwinięta, przycisk „Wpisz mój
+     adres” pod zdaniem; bez alarmu — zwykła zwinięta karta z adresami i drogą do „Progi alarmów”, gdzie się je zmienia. */
+  function kartaSieci(lz) {
+    if (lz.alarm) {
+      return `<section class="admin-linia admin-karta karta-alarm alarm-sieci" role="alert">
+        <h3>Sieć zakładu <span class="znacznik alarm">Ustaw</span></h3>
+        <p class="tekst-alarm">${esc(lz.alarm.opis)}</p>
+        ${lz.alarm.wpis ? '<div class="przyciski"><button type="button" class="maly" data-akcja="wpisz-moj-adres">Wpisz mój adres</button></div>' : ''}
+      </section>`;
+    }
+    const siec = String((((hala.slowniki && hala.slowniki.ustawienia) || {}).siec_zakladu || {}).wartosc || '').trim();
+    return kartaSerwisu('siec', 'Sieć zakładu', 'Złe hasła z sieci zakładu nie blokują kont z internetu.', `
+      <p>${siec ? `Adresy: <b>${esc(siec)}</b>` : 'Nie wpisano adresów — liczą się tylko sieci lokalne (192.168…, 10…).'}</p>
+      ${czesciDostepne().includes('ustawienia') ? '<div class="przyciski"><button type="button" class="maly" data-akcja="do-progow">Zmień w „Progi alarmów”</button></div>' : ''}`)
+      .replace('<span class="serwis-stan" id="serwis-siec-stan"></span>',
+        `<span class="serwis-stan" id="serwis-siec-stan"><span class="znacznik ${siec ? 'ok' : 'neutral'}">${siec ? 'Ustawiona' : 'Tylko sieci lokalne'}</span></span>`);
+  }
+  const czesciDostepne = () => W.czesciAdministracji(P.dostepAdministracji());
 
   // ------------------------------------------------------------ różnice zegarów (H1, przegląd 2026-12-05)
 
@@ -1328,12 +1371,12 @@
     const r = W.roznicaZegarow(zegary, hala.pracownicy || []);
     wstaw($('serwis-zegary-stan'), `<span class="znacznik ${r.kolor}">${esc(r.stan)}</span>`);
     wstaw(el, `
-      <p class="slaby opis-widoku">${esc(r.wstep)}</p>
+      <p class="slaby">${esc(r.wstep)}</p>
       <p><span class="znacznik ${r.kolor}">${esc(r.stan)}</span> ${esc(r.opis)}</p>
       ${r.osoby.length ? `<h4>Kto</h4><ul class="lista-zwykla">${r.osoby.map(o => `<li>${esc(o.nazwa)}: ${o.ile}</li>`).join('')}</ul>` : ''}
       ${r.ostatnie.length ? `<h4>Ostatnie</h4><ul class="lista-zwykla">${r.ostatnie.map(w => `<li>${esc(w.kiedy)} · ${esc(w.osoba)} · zegar cofnięty o ${esc(w.roznica)}${w.zKolejki ? ' · <span class="slaby">telefon był bez sieci</span>' : ''}</li>`).join('')}</ul>` : ''}
       <details class="wiecej-opcji jak-dziala"><summary>Jak to działa</summary><p class="slaby">${esc(r.stopka)}</p></details>
-      <div class="admin-pasek"><button type="button" class="maly" data-akcja="odswiez-zegary">Odśwież</button></div>`);
+      <div class="przyciski"><button type="button" class="maly" data-akcja="odswiez-zegary">Odśwież</button></div>`);
   }
 
   /* Wstawia HTML tylko, gdy się zmienił — nagłówki i karta alarmu są przerysowywane co 20 s (P.narysuj). */
@@ -1367,9 +1410,7 @@
       <label>Token GitHub
         <input name="github_token" type="password" autocomplete="off" placeholder="${u.github_token_ustawiony ? 'zapisany — zostaw puste, żeby nie zmieniać' : 'wklej token z GitHuba (github_pat_…)'}">
         <span class="slaby">Fine-grained, „Contents: Read and write” tylko do tego repozytorium.</span></label>
-      ${zapisany('github_token', 'token GitHub')}</div></details>
-      <p class="blad" role="alert" hidden></p>
-      <div class="przyciski"><button type="submit">Zapisz tunel i GitHub</button></div>`;
+      ${zapisany('github_token', 'token GitHub')}</div></details>`;
   }
 
   function rysujDostep(el) {
@@ -1379,17 +1420,14 @@
     const lz = W.logowanieZInternetu(dostepStan.logowanie, hala.teraz());
     const programy = W.programyNaPages(dostepStan, hala.teraz());
     // Serwis: alarm sieci zakładu nad zwiniętymi częściami, stan tunelu i wersji w nagłówku Dostępu.
-    wstaw($('serwis-siec'), lz.alarm ? `<section class="admin-linia alarm-sieci" role="alert">
-        <h3><span>Sieć zakładu <span class="znacznik alarm">Ustaw</span></span>
-          ${lz.alarm.wpis ? '<button type="button" class="maly" data-akcja="wpisz-moj-adres">Wpisz mój adres</button>' : ''}</h3>
-        <p class="tekst-alarm">${esc(lz.alarm.opis)}</p>
-      </section>` : '');
+    wstaw($('serwis-siec'), kartaSieci(lz));
+    wstaw($('serwis-tunel-stan'), `<span class="znacznik ${s.tunel.kolor}">${esc(s.tunel.stan)}</span>`);
     const zablokowanych = lz.zablokowane.length;
     wstaw($('serwis-dostep-stan'), `<span class="znacznik ${s.tunel.kolor}">Tunel: ${esc(s.tunel.stan)}</span>
       <span class="znacznik ${s.wersja.kolor}">Stały adres: ${esc(s.wersja.stan)}</span>
       ${zablokowanych ? `<span class="znacznik alarm">Zablokowane z internetu: ${zablokowanych}</span>` : ''}`);
     const det = $('serwis-dostep');
-    if (det && serwisOtwarte.dostep === null) { serwisOtwarte.dostep = !!(lz.alarm || zablokowanych); det.open = serwisOtwarte.dostep; }
+    if (det && serwisOtwarte.dostep === null) { serwisOtwarte.dostep = !!zablokowanych; det.open = serwisOtwarte.dostep; }   // 17.12: alarm sieci ma własną kartę na wierzchu
     // Odcisk: przerysowanie co 20 s (P.narysuj) nie może migać kodami QR ani kasować zaznaczenia adresu. Godzina
     // sprawdzenia przez strażnika (co 2 min) zmienia tylko swój akapit — bez niej w odcisku.
     const straznik = s.tunel.straznik;
@@ -1404,10 +1442,9 @@
     /* Czytelność 2 (właściciel 2026-12-09, pkt 10 + 11): jedno zdanie + zwinięte „Jak to działa”; ta sama nazwa we wszystkich programach —
        „Dostęp z telefonów” z pozycjami „Tunel” i „Stały adres (GitHub Pages)”. Stan (znaczniki, opisy z W.dostepZTelefonow) bez zmian. */
     el.innerHTML = `
-      <p class="slaby opis-widoku">Telefony otwierają aplikacje ze stałego adresu (GitHub Pages), a dane idą tunelem do serwera w biurze.</p>
       <details class="wiecej-opcji jak-dziala"><summary>Jak to działa</summary>
-        <p class="slaby">Na stałym adresie leży sam wygląd aplikacji, bez danych firmy: cztery aplikacje hali, Panel Zarządczy SP, GK Flota, GK Szkolenia
-          i GK Wycena. Kod QR pokaż albo wydrukuj — telefon zeskanuje go aparatem i doda aplikację do ekranu. Ustawienia tunelu i tokenu: Ustawienia → Serwer → Tunel i GitHub.</p></details>
+        <p class="slaby">Na stałym adresie leży sam wygląd aplikacji, bez danych firmy: cztery aplikacje hali, GK Strefa Płyt, GK Flota
+          i GK Szkolenia. Kod QR pokaż albo wydrukuj — telefon zeskanuje go aparatem i doda aplikację do ekranu. Ustawienia tunelu i tokenu — karta „Tunel i GitHub” niżej.</p></details>
       <section class="admin-linia">
         <h3><span>Tunel <span class="znacznik ${s.tunel.kolor}">${esc(s.tunel.stan)}</span></span>
           <button type="button" class="maly" data-akcja="odswiez-dostep">Odśwież</button></h3>
@@ -1428,7 +1465,7 @@
             <figcaption><b>${esc(a.nazwa)}</b>${link(a.adres)}${a.opis ? `<span class="slaby">${esc(a.opis)}</span>` : ''}
               <button type="button" class="maly" data-akcja="drukuj-qr-aplikacji" data-app="${esc(a.app)}" aria-label="Drukuj kod ${esc(a.nazwa)}">Drukuj kod</button></figcaption>
           </figure>`).join('')}</div>
-        <div class="admin-pasek"><button type="button" data-akcja="drukuj-qr-aplikacji">Drukuj wszystkie</button></div>
+        <div class="przyciski"><button type="button" data-akcja="drukuj-qr-aplikacji">Drukuj wszystkie</button></div>
       </section>
       <section class="admin-linia">
         <h3><span>Logowanie z internetu <span class="znacznik ${lz.licznik.kolor}">${esc(String((dostepStan.logowanie || {}).zle_proby_godzina || 0))}</span></span></h3>
@@ -1450,7 +1487,7 @@
             Aplikacje na telefony serwer wyśle potem sam.</p></details>
       </section>` : ''}
       <section class="admin-linia">
-        <h3><span>Panel Zarządczy SP i GK Flota</span></h3>
+        <h3><span>GK Strefa Płyt i GK Flota</span></h3>
         <p class="slaby">W programach nic nie trzeba ustawiać — serwer sam wysyła ich aplikacje na stały adres.</p>
         <details class="wiecej-opcji jak-dziala"><summary>Jak to działa</summary>
           <p class="slaby">Programy na tym komputerze same mówią serwerowi swój adres tunelu, a serwer wysyła ich aplikacje na tę samą
@@ -1491,7 +1528,7 @@
 
   async function aktualizujSerwer() {
     if (!(await P.potwierdz('Zaktualizować serwer teraz?', 'Serwer pobierze najnowsze wydanie z GitHuba i zainstaluje je w ciągu kilku minut. '
-      + 'Programy w biurze (hala, Panel Zarządczy SP, GK Flota, Szkolenia, Wycena) wyłączą się na chwilę — najlepiej poza godzinami pracy.', 'Zaktualizuj'))) return;
+      + 'Programy w biurze (hala, GK Strefa Płyt, GK Flota, Szkolenia) wyłączą się na chwilę — najlepiej poza godzinami pracy.', 'Zaktualizuj'))) return;
     aktualizuje = true; rysuj();
     try {
       dostepStan = await hala.admin('POST', '/api/v1/admin/serwer/aktualizuj', {}); dostepCzas = Date.now();
@@ -1504,7 +1541,7 @@
 
   async function wyslijNaPages() {
     if (!(await P.potwierdz('Wysłać aplikacje na GitHub?', 'Na publiczną stronę GitHub Pages trafia sam wygląd czterech aplikacji hali i adres '
-      + 'tunelu — bez danych firmy. Telefony wezmą nową wersję same. Panel Zarządczy SP i GK Flota serwer wysyła sam, bez tego przycisku.', 'Wyślij'))) return;
+      + 'tunelu — bez danych firmy. Telefony wezmą nową wersję same. GK Strefa Płyt i GK Flota serwer wysyła sam, bez tego przycisku.', 'Wyślij'))) return;
     wysyla = true; rysuj();
     try {
       const r = await hala.admin('POST', '/api/v1/admin/dostep/publikuj', {});
@@ -1518,7 +1555,7 @@
   }
 
   /* Właściciel 2026-10-15: „chcę móc wydrukować kody QR do wszystkich aplikacji, nie tylko produkcyjnych” — ten sam arkusz
-     co okno „Kody QR aplikacji” (HalaKonto.drukujKodyAplikacji): aplikacje hali, GK Trasy, GK Flota, GK Szkolenia, GK Wycena;
+     co okno „Kody QR aplikacji” (HalaKonto.drukujKodyAplikacji): aplikacje hali, GK Trasy, GK Flota, GK Szkolenia;
      na dole, które są bez kodu i dlaczego. app — jedna aplikacja (właściciel 2026-10-20: „każdy kod QR osobno”). */
   async function drukujKodyAplikacji(app) {
     try {
@@ -1558,7 +1595,6 @@
     if (el.dataset.odcisk === odcisk) return;
     el.dataset.odcisk = odcisk;
     el.innerHTML = `
-      <p class="slaby opis-widoku">Konta wszystkich aplikacji GK zakłada się w Pracownikach; programy na tym komputerze łączą się same.</p>
       <details class="wiecej-opcji jak-dziala"><summary>Jak to działa</summary>
         <p class="slaby">Serwer robi dla programów klucz i podaje go przez plik w profilu Windows — nic nie trzeba wklejać. Klucz ręczny
           („Utwórz klucz”) jest dla programu na innym komputerze: wpisz go tam razem z adresem serwera. Klucz widać tylko raz.</p>
@@ -1578,7 +1614,7 @@
             <button type="button" class="maly" data-akcja="kopiuj-klucz">Kopiuj</button></div>` : ''}
         </section>`;
       }).join('')}
-      <div class="admin-pasek"><button type="button" class="maly" data-akcja="odswiez-polaczenia">Odśwież stan</button></div>`;
+      <div class="przyciski"><button type="button" class="maly" data-akcja="odswiez-polaczenia">Odśwież stan</button></div>`;
   }
 
   async function nowyKluczProgramu(program, nazwa) {
@@ -1602,7 +1638,7 @@
     const lista = window.PanelEtykiety.pozycje(sl, { linie: etykietyLinie, rodzaje: rodzajeEtykiet(sl) });
     if (!el.querySelector('#formularz-etykiet')) {
       el.innerHTML = `
-        <form id="formularz-etykiet" class="admin-ustawienia admin-linia" onsubmit="return false">
+        <form id="formularz-etykiet" class="admin-ustawienia admin-linia admin-karta" onsubmit="return false">
           <p class="slaby">Naklejki z kodami do obchodów i zgłoszeń ze skanu. Kartka A4: 1, 2 albo 4 kody — drukuj w skali 100 %
             na papierze samoprzylepnym albo zwykłym i zalaminuj.</p>
           <fieldset ${W.wieleLinii(sl) ? '' : 'hidden'}><legend>Linie (nic nie zaznaczone = wszystkie)</legend><div class="zaznaczenia">
@@ -1612,8 +1648,8 @@
             ${window.PanelEtykiety.rodzajeDoWyboru(sl).map(r => `<label class="zaznacz"><input type="checkbox" name="rodzaje" value="${r}"
               ${rodzajeEtykiet(sl).includes(r) ? 'checked' : ''}> ${{ linie: 'Linie', stanowiska: 'Stanowiska', maszyny: 'Maszyny' }[r]}</label>`).join('')}
           </div></fieldset>
-          <div class="przyciski"><span id="etykiet-ile" class="slaby"></span>
-            <button type="button" class="glowny" data-akcja="drukuj-etykiety">Drukuj</button></div>
+          <div class="przyciski"><button type="button" class="glowny" data-akcja="drukuj-etykiety">Drukuj</button>
+            <span id="etykiet-ile" class="slaby"></span></div>
         </form>`;
       $('formularz-etykiet').addEventListener('change', () => {
         const f = $('formularz-etykiet');
@@ -1686,6 +1722,7 @@
       if (akcja === 'otworz-kody' && P.widoki.kody) P.widoki.kody.otworz();
       if (akcja === 'odswiez-logowania') await wczytajLogowania();
       if (akcja === 'wpisz-moj-adres') await wpiszMojAdres();
+      if (akcja === 'do-progow') przejdz('ustawienia');
       if (akcja === 'kopia-teraz') await kopiaTeraz();
       if (akcja === 'nowa-maszyna') otworzMaszyne();
       if (akcja === 'wczytaj-maszyny') otworzWczytywanie();
@@ -1735,7 +1772,7 @@
   // Po wylogowaniu lista pracowników nie może zostać w pamięci strony dla następnej osoby.
   hala.na('sesja', () => {
     lista = null; zakres = null; szukaj = ''; szukajMaszyn = ''; rodzajMaszyn = ''; polaczenia = null; nowyKlucz = null; dostepStan = null; bladDostepu = ''; bladListy = ''; bladPolaczen = '';
-    kopieStan = null; alarmy = []; alarmyCzas = 0; serwisOtwarte = { dostep: null, polaczenia: false, zegary: false }; etykietyOtwarte = false;
+    kopieStan = null; alarmy = []; alarmyCzas = 0; serwisOtwarte = { dostep: null, polaczenia: false, zegary: false, kamery: false, kopie: false, tunel: false, siec: false }; etykietyOtwarte = false;
     zegary = null; bladZegarow = ''; dzialWybrany = null; dlaSerwisuOtwarte = false;
     $('admin-tresc').innerHTML = ''; delete $('admin-tresc').dataset.odcisk;
     czesc = 'konto'; naLiscie = true;          // następna osoba zaczyna od początku Ustawień, nie od części poprzedniej

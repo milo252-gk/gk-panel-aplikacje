@@ -101,15 +101,15 @@
     const s = dane.stan || {};
     const dz = (dane.dziennik || []).slice(0, 20);
     korzen.innerHTML = `
-      <p class="slaby opis-widoku">Podgląd na żywo w Panelu GK i Panelu SP. Obraz idzie przez ten serwer — rejestratorów nie wystawiamy do internetu. Nic nie nagrywamy.</p>
+      <p class="slaby opis-widoku">Podgląd na żywo w Panelu GK i w GK Strefa Płyt. Obraz idzie przez ten serwer — rejestratorów nie wystawiamy do internetu. Nic nie nagrywamy.</p>
       ${s.blad ? `<p class="blad">${esc(s.blad)}</p>` : ''}
       ${(dane.rejestratory || []).map(kartaRejestratora).join('')}
       ${edycja === 'nowy' ? formularz(null) : (edycja ? formularz(dane.rejestratory.find(r => r.id === edycja)) : '<div class="admin-pasek"><button type="button" data-akcja="kam-nowy">+ Rejestrator</button></div>')}
       <details class="wiecej-opcji jak-dziala"><summary>Kto widzi kamery</summary><p class="slaby">
-        Prezes i Menedżer — wszystkie włączone kamery w obu Panelach. Kierownik zakładu — kamery „Panel GK” w Panelu GK. Szef Sprzedaży — kamery „Panel SP” w Panelu SP.
+        Prezes i Menedżer — wszystkie włączone kamery w obu aplikacjach. Kierownik zakładu — kamery „Panel GK” w Panelu GK. Szef Sprzedaży — kamery „GK Strefa Płyt” w GK Strefa Płyt.
         Pozostali nie widzą kamer. Na żywo naraz najwyżej ${esc(dane.maks_na_zywo)} ${Number(dane.maks_na_zywo) >= 2 && Number(dane.maks_na_zywo) <= 4 ? 'osoby' : 'osób'} (łącze biura), każda jedną kamerę. Wejścia zapisujemy w dzienniku na 90 dni.</p></details>
       <details class="wiecej-opcji"><summary>Dziennik oglądania</summary>${dz.length
-        ? `<ul class="lista-zwykla">${dz.map(d => `<li>${esc(Hala.dataGodzina(d.czas))} · ${esc(d.osoba)} · ${esc(d.kamera)} · ${esc(({ na_zywo: 'na żywo', na_zywo_hd: 'na żywo, pełna jakość', lista: 'otwarcie listy', klatka: 'klatka', ustawienia: 'podgląd w Ustawieniach' })[d.rodzaj] || d.rodzaj)} · ${esc(d.aplikacja === 'trasy' ? 'Panel SP' : 'Panel GK')}</li>`).join('')}</ul>`
+        ? `<ul class="lista-zwykla">${dz.map(d => `<li>${esc(Hala.dataGodzina(d.czas))} · ${esc(d.osoba)} · ${esc(d.kamera)} · ${esc(({ na_zywo: 'na żywo', na_zywo_hd: 'na żywo, pełna jakość', lista: 'otwarcie listy', klatka: 'klatka', ustawienia: 'podgląd w Ustawieniach' })[d.rodzaj] || d.rodzaj)} · ${esc(d.aplikacja === 'trasy' ? 'GK Strefa Płyt' : 'Panel GK')}</li>`).join('')}</ul>`
         : '<p class="pusto">Nikt jeszcze nie oglądał.</p>'}</details>
       <div class="admin-pasek"><span class="slaby">Program podglądu: go2rtc ${esc(s.wersja || '')}${s.strumieni ? ` · oglądają na żywo: ${s.strumieni}` : ''}</span><span class="odstep"></span>
         <button type="button" class="maly" data-akcja="kam-odswiez">Odśwież</button></div>`;

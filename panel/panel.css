@@ -602,23 +602,92 @@ body.tryb-ekran .zakladki button { min-height: 44px; }
 .admin-osoba .szczegoly { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; margin-top: 4px; font-size: 13px; } @media (max-width: 820px) { .admin-osoba .szczegoly { font-size: 14px; } }
 .admin-osoba .akcje { display: flex; gap: 4px; }
 .admin-linia { margin-bottom: 12px; }
-/* K-P13 (wybór właściciela 2026-12-07): jeden poziom ramek w Administracji. Było: karta ekranu → karta części → ramka wpisu
-   (w Ustawieniach cztery poziomy). Jest: części oddziela nagłówek i cienka linia, wpisy dziennika to zwykłe wiersze z linią pod spodem.
-   Czerwony pasek alarmu sieci (.alarm-sieci) zostaje — to sygnał, nie ramka. */
+/* Porządek Ustawień (właściciel 2026-12-17: „poza samym bocznym paskiem oczekuję posprzątania w samych zakładkach — wygląda to na bałagan”;
+   zastępuje K-P13 z 7.12). Jeden wzór części: nagłówek (tytuł + jedno zdanie, .admin-glowa), pod nim karty .admin-karta tego samego rodzaju
+   co karta „Moje konto” (.hala-sekcja-konta: ramka 1 px, zaokrąglenie 12, w środku 12/16) — jeden poziom ramek: w karcie wiersze i podczęści
+   oddziela tylko cienka linia. Odstęp 12 px między kartami i w kartach (§1d pkt 4) daje siatka, nie marginesy akapitów. Formularze jak okna
+   Administracji: etykieta nad polem (13 px, szara), pole najwyżej 560 px (szerokość okna, §1d pkt 12), podpowiedź pod polem, przyciski razem
+   na dole karty (główny po prawej od zwykłego). Zwijane karty „Kopie i dane”: details.serwis-czesc.admin-karta — nagłówek, plakietka stanu
+   i zdanie widać bez rozwijania. */
+.admin-strona { display: grid; gap: var(--odstep-12); align-content: start; min-width: 0; }
+.admin-glowa { display: grid; gap: var(--odstep-4); }
+.admin-glowa[hidden] { display: none; }
+.admin-glowa h3 { margin: 0; font-size: var(--pismo-18); line-height: 1.2; }
+.admin-glowa p { margin: 0; font-size: var(--pismo-13); } @media (max-width: 820px) { .admin-glowa p { font-size: var(--pismo-14); } }
+#admin-tresc, #admin-tresc :is(.rcp-slowniki, .role-czesc, .hala-urlopy) { display: grid; gap: var(--odstep-12); align-content: start; min-width: 0; }
+#admin-tresc:empty { display: none; }
+#admin-tresc > :is(p, .admin-pasek, .chipy, #admin-dzialy) { margin: 0; }
+#admin-tresc > .chipy[hidden], #serwis-siec:empty { display: none; }
 #admin-tresc section { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0; flex: none; overflow: visible; }
-#admin-tresc section.admin-linia { border-top: 1px solid var(--ramka); padding-top: 16px; margin: 16px 0 0; }
-#admin-tresc > section.admin-linia:first-child, #admin-tresc .serwis-czesc-tresc > :first-child:is(section.admin-linia),
-#admin-tresc [hidden] + section.admin-linia:nth-child(2) { border-top: 0; padding-top: 0; margin-top: 0; }
-#admin-tresc > section.admin-linia:first-child { margin-top: 4px; }
-#admin-tresc section#lista-maszyn { border-top: 0; padding-top: 0; margin-top: 8px; }   /* wiersze maszyn mają własne linie — bez podwójnej */
-#admin-tresc section.admin-linia.alarm-sieci { border-top: 0; border-left: 6px solid var(--czerwony); padding: 0 0 0 8px; }
-#admin-tresc .serwis-czesc { border: 0; border-top: 1px solid var(--ramka); border-radius: 0; padding: 0; margin: 0; background: none; }
-#admin-tresc .serwis-czesc[open] > summary { border-bottom: 0; margin-bottom: 4px; }
-#admin-tresc .serwis-czesc-tresc { padding-bottom: 16px; }
-/* 15.12: na telefonie nagłówek części Serwera zawija plakietki stanu pod tytuł — bez pionowego odstępu dotykały kreski następnej części.
-   Przyciski formularzy Ustawień (np. „Zrób kopię teraz” / „Zapisz ustawienia kopii”) w rzędzie z odstępem 8 px jak w oknach — po zawinięciu
-   na telefonie stykały się krawędziami. */
-@media (max-width: 820px) { #admin-tresc .serwis-czesc > summary { padding: 4px 0; } }
+#admin-tresc .admin-karta { display: grid; gap: var(--odstep-12); align-content: start; min-width: 0; max-width: none; margin: 0; box-sizing: border-box;
+  padding: var(--odstep-12) var(--odstep-16); background: var(--karta); border: 1px solid var(--ramka); border-radius: var(--promien-12); box-shadow: none; }
+#admin-tresc .admin-karta[hidden] { display: none; }
+#admin-tresc .admin-karta > :is(p, h3, h4, ul, ol, dl, .admin-pasek, .tabela-przewijana, .lista, form) { margin: 0; }
+#admin-tresc .admin-karta > h3 { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: var(--odstep-8); font-size: var(--pismo-16); }
+#admin-tresc .admin-karta .lista:empty { display: none; }
+#admin-tresc .przyciski { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: var(--odstep-8); margin: 0; }
+/* Listy w karcie: wiersze bez własnych ramek, rozdzielone linią (Pracownicy, Maszyny, Logowania, Odrzucone, Urlopy, słowniki RCP). */
+#admin-tresc .admin-karta-lista { gap: 0; }
+#admin-tresc :is(.admin-karta-lista, .admin-karta .lista) { gap: 0; overflow: visible; }
+#admin-tresc :is(.admin-karta-lista, .admin-karta .lista) > :is(.admin-osoba, .zlecenie, .admin-maszyna, article) {
+  margin: 0; padding: var(--odstep-8) 0; border: 0; border-top: 1px solid var(--ramka); border-radius: 0; background: none; box-shadow: none; }
+#admin-tresc :is(.admin-karta-lista, .admin-karta .lista) > :first-child { border-top: 0; padding-top: 0; }
+#admin-tresc :is(.admin-karta-lista, .admin-karta .lista) > :last-child { padding-bottom: 0; }
+#admin-tresc :is(.admin-karta-lista, .admin-karta .lista) > .admin-osoba.zablokowana { border-left: 6px solid var(--czerwony); padding-left: var(--odstep-8); }
+#admin-tresc .admin-karta-lista > .pusto { margin: 0; }
+/* Podczęści w karcie (Dostęp z telefonów: Tunel, Stały adres, Logowanie z internetu…; Połączenia GK: program) — linia, nie druga ramka. */
+#admin-tresc .admin-karta section.admin-linia, #admin-tresc .serwis-czesc-tresc > section.admin-linia {
+  display: grid; gap: var(--odstep-8); margin: 0; padding: var(--odstep-12) 0 0; border-top: 1px solid var(--ramka); }
+#admin-tresc .serwis-czesc-tresc > :first-child:is(section.admin-linia) { border-top: 0; padding-top: 0; }
+#admin-tresc section.admin-linia > :is(p, h3, h4, ul) { margin: 0; }
+#admin-tresc .admin-linia h3 { justify-content: flex-start; flex-wrap: wrap; margin: 0; }   /* przycisk przy tytule, nie na drugim końcu karty */
+/* Zwijana karta (Kopie i dane): nagłówek = szewron, tytuł, plakietki stanu, pod nimi zdanie (wcięte do tytułu). */
+#admin-tresc details.serwis-czesc.admin-karta { display: block; padding: 0 var(--odstep-16); }
+#admin-tresc .serwis-czesc > summary { min-height: var(--dotyk); padding: var(--odstep-12) 0; gap: var(--odstep-4) var(--odstep-8); box-sizing: border-box; }
+#admin-tresc .serwis-czesc > summary h3 { margin: 0; font-size: var(--pismo-16); }
+#admin-tresc .serwis-stan { display: inline-flex; flex-wrap: wrap; gap: var(--odstep-4); }
+#admin-tresc .serwis-stan:empty { display: none; }
+#admin-tresc .serwis-zdanie { flex: 1 0 100%; padding-left: calc(16px + var(--odstep-8)); font-size: var(--pismo-13); font-weight: 400; color: var(--tekst-slaby); }
+@media (max-width: 820px) { #admin-tresc .serwis-zdanie { font-size: var(--pismo-14); } }
+#admin-tresc .serwis-zdanie:empty { display: none; }
+#admin-tresc .serwis-czesc[open] > summary { border-bottom: 1px solid var(--ramka); margin: 0; }
+#admin-tresc .serwis-czesc-tresc { display: grid; gap: var(--odstep-12); padding: var(--odstep-12) 0 var(--odstep-16); }
+#admin-tresc .serwis-czesc-tresc > :is(p, h4, ul, .admin-pasek, form) { margin: 0; }
+/* Alarm na wierzchu (sieć zakładu nieustawiona): czerwona karta — blade tło, pasek 6 px, przycisk pod zdaniem (nie na drugim końcu ekranu). */
+#admin-tresc .admin-karta.karta-alarm { background: var(--czerwony-tlo); border-color: var(--czerwony); border-left-width: 6px; padding-left: calc(16px - 5px); }
+#admin-tresc .karta-alarm > p { color: var(--tekst); font-weight: 600; }
+/* Formularze w kartach: jak okna Administracji. */
+#admin-tresc .admin-ustawienia { display: grid; gap: var(--odstep-12); max-width: none; margin: 0; }
+#admin-tresc .admin-ustawienia > h3 { margin: 0; }
+#admin-tresc .admin-ustawienia :is(p, h4) { margin: 0; }
+#admin-tresc .admin-ustawienia label:not(.zaznacz, .plan-zmiana) { display: grid; gap: var(--odstep-4); max-width: 560px; font-size: var(--pismo-13); font-weight: 700; color: var(--tekst-slaby); }
+#admin-tresc .admin-ustawienia label:not(.zaznacz, .plan-zmiana) > :is(input, select, textarea) { width: 100%; box-sizing: border-box; font-weight: 400; color: var(--tekst); }
+#admin-tresc .admin-ustawienia label:not(.zaznacz, .plan-zmiana) > :is(.slaby, .blad-pola) { font-size: var(--pismo-13); font-weight: 400; }
+#admin-tresc .admin-ustawienia label .slaby { color: var(--tekst-slaby); }
+#admin-tresc .admin-ustawienia > details.wiecej-opcji > summary { min-height: var(--dotyk-maly); }
+#admin-tresc .admin-ustawienia > details.wiecej-opcji > p { margin: 0 0 0 calc(16px + var(--odstep-8)); }
+#admin-tresc .admin-ustawienia > p.blad[hidden] { display: none; }
+#admin-tresc #pola-dostepu > :is(details, div) { margin: 0; }
+#admin-tresc :is(.naglowek-zmian, #wiersze-zmian, #wiersze-zmian-mag) { max-width: 560px; width: 100%; }   /* godziny zmian — szerokość pola okna, nie całej karty */
+/* Pasek nad listą (Pracownicy, Maszyny): szukaj i filtry po lewej, przyciski razem po prawej — główny na końcu. */
+.admin-pasek-akcje { display: flex; flex-wrap: wrap; align-items: center; gap: var(--odstep-8); margin-left: auto; }
+/* Urlopy (wspólny ekran HalaUrlopy): zdanie stoi w nagłówku części; formularz i lista jako karty. */
+#admin-tresc .dostep-qr { border: 0; padding: 0; }   /* kody QR w karcie Dostępu — bez drugiej ramki */
+#admin-tresc .hala-urlopy > .opis-widoku { display: none; }
+#admin-tresc .hala-urlopy > :is(p, .urlopy-filtr) { margin: 0; }
+#admin-tresc .hala-urlopy > :is(.urlop-formularz, .lista-urlopow) { margin: 0; padding: var(--odstep-12) var(--odstep-16); background: var(--karta);
+  border: 1px solid var(--ramka); border-radius: var(--promien-12); box-sizing: border-box; }
+#admin-tresc .hala-urlopy > .lista-urlopow { display: grid; gap: 0; overflow: visible; }
+#admin-tresc .hala-urlopy > .lista-urlopow > article { margin: 0; padding: var(--odstep-8) 0; border: 0; border-top: 1px solid var(--ramka); border-radius: 0; background: none; box-shadow: none; }
+#admin-tresc .hala-urlopy > .lista-urlopow > :first-child { border-top: 0; padding-top: 0; }
+#admin-tresc .hala-urlopy > .lista-urlopow > :last-child { padding-bottom: 0; }
+#admin-tresc .hala-urlopy > .lista-urlopow > .pusto { margin: 0; }
+/* Telefon: przyciski w karcie na całą szerokość — jeden pełny, dwa w równych kolumnach (§1d pkt 3). */
+@media (max-width: 600px) {
+  #admin-tresc .admin-karta .przyciski > button, #admin-tresc .serwis-czesc-tresc .przyciski > button { flex: 1 1 140px; }
+  .admin-pasek-akcje { margin-left: 0; }
+  #admin-tresc .serwis-stan { flex: 1 0 100%; padding-left: calc(16px + var(--odstep-8)); box-sizing: border-box; }   /* plakietki pod tytułem, w linii ze zdaniem */
+}
 .admin-ustawienia > .przyciski { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 /* „+ Dodaj dzień” (Plan zmian) i „+ Dodaj zmianę” (Godziny zmian) — szerokość napisu jak pozostałe przyciski Ustawień, nie na całą kolumnę formularza. */
 .admin-ustawienia > button { justify-self: start; }
@@ -673,8 +742,8 @@ body.tryb-ekran .zakladki button { min-height: 44px; }
    jest wyższy niż okno (Menedżer ma 12 części). Telefon (≤ 820 px) bez zmian: lista K-P11. Bez chipów (zespół kierownika) treść na całą szerokość. */
 @media (min-width: 821px) {
   .admin-uklad { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 0 16px; align-items: start; }
-  .admin-uklad > #admin-chipy[hidden] + #admin-wybor + #admin-tresc { grid-column: 1 / -1; }
-  .admin-uklad > #admin-tresc { grid-column: 2; min-width: 0; }
+  .admin-uklad > #admin-chipy[hidden] + #admin-wybor + .admin-strona { grid-column: 1 / -1; }
+  .admin-uklad > .admin-strona { grid-column: 2; min-width: 0; }
   #admin-chipy { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 4px; margin: 0; padding: 8px;
                  background: var(--karta); border: 1px solid var(--ramka); border-radius: var(--promien-12); box-shadow: var(--obrys-gorny), var(--cien);
                  position: sticky; top: 0; z-index: 1; max-height: calc(100vh - var(--gora-wys, 56px) - 48px); overflow-y: auto; }
@@ -1275,7 +1344,8 @@ dialog.okno .mies-tryb label.zaznacz input[type="radio"] { flex: 0 0 auto; }
 @media (max-width: 820px) {
   #administracja.z-lista #admin-chipy { display: none; }
   #administracja.z-lista.na-liscie #admin-wybor { display: grid; max-width: none; }
-  #administracja.z-lista.na-liscie :is(#admin-tresc, #admin-zespol) { display: none; }
+  #administracja.z-lista.na-liscie :is(.admin-strona, #admin-zespol) { display: none; }
+  #administracja.z-lista .admin-glowa h3 { display: none; }   /* 17.12: tytuł części stoi w .admin-powrot — tu samo zdanie */
   #administracja.z-lista:not(.na-liscie) #t-administracja { display: none; }
   #administracja.z-lista:not(.na-liscie) .admin-powrot { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; }
   .admin-powrot button { display: inline-flex; align-items: center; gap: 4px; flex: none; min-height: 44px; padding-left: 8px; }
@@ -1395,7 +1465,6 @@ dialog.okno .mies-tryb label.zaznacz input[type="radio"] { flex: 0 0 auto; }
    (te same komórki, klasa .wybrana z role.js); w nagłówku kolumny pełna nazwa roli, rząd działów niepotrzebny. */
 .role-wybor, .role-tabela .rola-slowo { display: none; }
 .role-uprawnienia .role-legenda { margin: 0; }
-#admin-tresc .role-czesc > section.admin-linia:first-child { border-top: 0; padding-top: 0; margin-top: 4px; }
 /* Stałe szerokości: całą resztę bierze kolumna „Funkcja”; poniżej 1100 px tabela przewija się w swojej ramce. */
 /* Szerokości z <colgroup> (przy table-layout: fixed liczy się pierwszy rząd, a to rząd działów z colspan). */
 @media (min-width: 821px) { .role-czesc .role-tabela { table-layout: fixed; min-width: 1000px; } .role-tabela col.kol-rola { width: 62px; } }

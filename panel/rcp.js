@@ -880,7 +880,7 @@
     const wiersz = (tytul, opis, akcje, dane) => `<article class="zlecenie"${dane || ''}><div class="opis"><div class="tytul"><b>${esc(tytul)}</b></div>
       ${opis ? `<div class="szczegoly"><span>${esc(opis)}</span></div>` : ''}</div><div class="akcje">${akcje}</div></article>`;
     return `${SL.blad ? `<p class="blad" role="alert">${esc(SL.blad)}</p>` : ''}
-      <h3>Słownik zmian</h3>
+      <section class="admin-karta"><h3>Słownik zmian</h3>
       <p class="slaby">Zmiany inne niż I, II i III — np. Magazyn 7:00–15:00, Mechanicy, 12 h 18:00–6:00. Wybierasz je w RCP → Grafik; I, II i III zostają bez zmian.</p>
       <form class="rcp-sl-zmiana" autocomplete="off">
         <label>Nazwa<input name="nazwa" maxlength="40" required placeholder="np. Magazyn"></label>
@@ -890,23 +890,23 @@
         <p class="blad" role="alert" hidden></p>
       </form>
       <div class="lista">${zmiany.map(([k, z]) => wiersz(z.nazwa, `${z.od}–${z.do}${z.aktywna === false ? ' · wyłączona' : ''}`,
-        z.aktywna === false ? '' : '<button type="button" class="maly" data-sl="zmiana-wylacz">Wyłącz</button>', ` data-kod="${esc(k)}"`)).join('') || '<p class="pusto">Są tylko zmiany I, II i III.</p>'}</div>
-      <h3>Spółki</h3>
+        z.aktywna === false ? '' : '<button type="button" class="maly" data-sl="zmiana-wylacz">Wyłącz</button>', ` data-kod="${esc(k)}"`)).join('') || '<p class="pusto">Są tylko zmiany I, II i III.</p>'}</div></section>
+      <section class="admin-karta"><h3>Spółki</h3>
       <p class="slaby">Spółka osoby wybiera, do którego pliku dla płac (WAPRO) trafi — jeden plik na spółkę.</p>
       <form class="rcp-sl-spolka" autocomplete="off">
         <label>Nazwa spółki<input name="nazwa" maxlength="80" required placeholder="np. GK Factory Sp. z o.o."></label>
         <button type="submit">Dodaj spółkę</button>
         <p class="blad" role="alert" hidden></p>
       </form>
-      <div class="lista">${spolki.map(s => wiersz(s.nazwa, '', '<button type="button" class="maly" data-sl="spolka-usun">Usuń</button>', ` data-kod="${esc(s.kod)}"`)).join('')}</div>
-      <h3>Numer w WAPRO i spółka</h3>
+      <div class="lista">${spolki.map(s => wiersz(s.nazwa, '', '<button type="button" class="maly" data-sl="spolka-usun">Usuń</button>', ` data-kod="${esc(s.kod)}"`)).join('')}</div></section>
+      <section class="admin-karta"><h3>Numer w WAPRO i spółka</h3>
       <p class="slaby">Numer pracownika z WAPRO (do 6 znaków). Osoba bez numeru nie trafi do pliku dla płac — Panel powie, kogo pominął.</p>
       <div class="tabela-przewijana"><table class="tabela-osob rcp-place"><thead><tr><th>Osoba</th><th>Numer w WAPRO</th><th>Spółka</th><th></th></tr></thead>
         <tbody>${osoby.map(o => { const pl = (SL.place || {})[o.id] || {}; return `<tr data-pracownik="${esc(o.id)}"><th scope="row">${esc(o.nazwa)}</th>
           <td><input name="numer" maxlength="6" inputmode="numeric" value="${esc(pl.numer_wapro || '')}" aria-label="Numer w WAPRO: ${esc(o.nazwa)}" data-pole="${esc('nr|' + o.id)}"></td>
           <td><select name="spolka" aria-label="Spółka: ${esc(o.nazwa)}">${opcjeSpolek(pl.spolka || '')}</select></td>
-          <td><button type="button" class="maly" data-sl="place-zapisz">Zapisz</button></td></tr>`; }).join('')}</tbody></table></div>
-      <h3>Dodatkowe dni wolne firmy</h3>
+          <td><button type="button" class="maly" data-sl="place-zapisz">Zapisz</button></td></tr>`; }).join('')}</tbody></table></div></section>
+      <section class="admin-karta"><h3>Dodatkowe dni wolne firmy</h3>
       <p class="slaby">Liczą się jak święto: praca tego dnia to nadgodziny 100 %, urlop go nie zabiera, brak odbić nie jest uwagą.</p>
       <form class="rcp-sl-wolne" autocomplete="off">
         <label>Dzień<input name="dzien" type="date" required></label>
@@ -915,7 +915,7 @@
         <p class="blad" role="alert" hidden></p>
       </form>
       <div class="lista">${wolne.map(([dz, n]) => wiersz(`${dataPl(dz)} — ${n}`, '', '<button type="button" class="maly" data-sl="wolne-usun">Usuń</button>', ` data-dzien="${esc(dz)}"`)).join('')
-        || '<p class="pusto">Brak dodatkowych dni wolnych.</p>'}</div>`;
+        || '<p class="pusto">Brak dodatkowych dni wolnych.</p>'}</div></section>`;
   }
   function rysujSlowniki(el) {
     SL.el = el;

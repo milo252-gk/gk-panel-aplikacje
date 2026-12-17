@@ -50,7 +50,7 @@
     const opcje = dzialy.map(d => `<optgroup label="${esc(d.nazwa)}">${d.role.map(r =>
       `<option value="${esc(r.kod)}" data-opis="${esc(r.opis)}"${r.kod === wybrana ? ' selected' : ''}>${esc(r.nazwa)}${moje.has(r.kod) ? ' (to Ty)' : ''}</option>`).join('')}</optgroup>`).join('');
     el.innerHTML = `<div class="role-czesc" data-karta="role" id="role-tresc">
-      <section class="admin-linia role-uprawnienia"><h3>Co wolno której roli</h3>
+      <section class="admin-linia admin-karta role-uprawnienia"><h3>Co wolno której roli</h3>
         <div class="role-wybor"><label>Rola <select id="role-wybor">${opcje}</select></label>
           <p class="slaby" id="role-wybor-opis"></p></div>
         <div class="role-pasek"><p class="slaby role-legenda"><span class="rola-tak">${P.ik('haczyk', 16)}</span> wolno · <span class="rola-dzial">${P.ik('pol-kola', 16)}</span> tylko w swoim dziale · <span class="rola-nie">—</span> nie wolno</p>
@@ -62,8 +62,8 @@
         </table></div>
         <p class="slaby konto-drobne">Konto Menedżera może wszystko, ale tylko ono ma konfigurację i serwis (wiersze na czerwono).</p>
       </section>
-      <details class="admin-linia wiecej-opcji role-opisy"><summary>Kto jest kim (${role.length})</summary><dl>${role.map(r => `<dt class="${moje.has(r.kod) ? 'moja-rola' : ''}">${esc(r.nazwa)}${moje.has(r.kod) ? ' <span class="znacznik ok">to Ty</span>' : ''}</dt><dd>${esc(r.opis)}</dd>`).join('')}</dl></details>
-      <details class="admin-linia wiecej-opcji role-zasady"><summary>Zasady (${u.zasady.length})</summary><ol>${u.zasady.map(z => `<li>${esc(z).replace(/\u25D0/g, P.ik('pol-kola', 16))}</li>`).join('')}</ol></details>
+      <details class="admin-linia admin-karta wiecej-opcji role-opisy"><summary>Kto jest kim (${role.length})</summary><dl>${role.map(r => `<dt class="${moje.has(r.kod) ? 'moja-rola' : ''}">${esc(r.nazwa)}${moje.has(r.kod) ? ' <span class="znacznik ok">to Ty</span>' : ''}</dt><dd>${esc(r.opis)}</dd>`).join('')}</dl></details>
+      <details class="admin-linia admin-karta wiecej-opcji role-zasady"><summary>Zasady (${u.zasady.length})</summary><ol>${u.zasady.map(z => `<li>${esc(z).replace(/\u25D0/g, P.ik('pol-kola', 16))}</li>`).join('')}</ol></details>
     </div>`;
     el.querySelector('#role-wybor').addEventListener('change', ev => { wybrana = ev.target.value; zaznacz(el); });
     el.querySelector('#role-opisy-funkcji').addEventListener('change', ev => el.querySelector('.role-tabela-opak').classList.toggle('z-opisami', ev.target.checked));

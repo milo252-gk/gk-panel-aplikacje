@@ -382,7 +382,12 @@
       </div>
       <!-- K-P11: telefon — lista części jeden pod drugim zamiast rzędu chipów (te same kody części; rysuje administracja.js z chipów wyżej). -->
       <div id="admin-wybor" class="admin-drzwi" role="group" aria-label="Części ustawień"></div>
-      <div id="admin-tresc" class="admin-tresc"></div>
+      <!-- Porządek Ustawień (właściciel 2026-12-17): każda część ma ten sam nagłówek — tytuł i jedno zdanie (rysuje administracja.js,
+           W.OPISY_CZESCI_USTAWIEN); pod nim treść w kartach .admin-karta. Telefon: tytuł stoi w .admin-powrot, tu tylko zdanie. -->
+      <div class="admin-strona">
+        <div class="admin-glowa" id="admin-glowa" hidden><h3 id="admin-tytul-czesci"></h3><p id="admin-opis-czesci" class="slaby"></p></div>
+        <div id="admin-tresc" class="admin-tresc"></div>
+      </div>
       </div>
     </section>
   </div>
@@ -786,7 +791,7 @@
       <label>Karta (zeskanuj czytnikiem)<input name="karta" autocapitalize="off" spellcheck="false" placeholder="zostaw puste — bez zmian"></label>
     </div>
     <div class="dwie">
-      <label>Telefon (Panel Zarządczy SP, GK Flota)<input name="telefon" type="tel" maxlength="30" placeholder="np. 600 100 200"></label>
+      <label>Telefon (GK Strefa Płyt, GK Flota)<input name="telefon" type="tel" maxlength="30" placeholder="np. 600 100 200"></label>
       <p class="slaby konto-drobne" id="osoba-loginy"></p>
     </div>
     <label class="zaznacz" id="osoba-usun-karte" hidden><input type="checkbox" name="usun_karte"> Karta zgubiona — usuń (stary kod przestanie działać)</label>

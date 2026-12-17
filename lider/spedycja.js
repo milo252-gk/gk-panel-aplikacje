@@ -22,7 +22,7 @@
   let obrazy = new Map();
   let obserwator = null;
   const BRAK_SIECI = 'Bez sieci — zdjęcia WZ teraz nie widać';
-  const W_DRODZE = 'Zdjęcie WZ jeszcze nie dotarło z Panelu SP';
+  const W_DRODZE = 'Zdjęcie WZ jeszcze nie dotarło z GK Strefa Płyt';
 
   const tekstBledu = e => (e && e.kod === 403 ? 'Spedycję widzą Lider i Pracownicy Magazynu.'
     : (e && e.message) || 'Brak połączenia z serwerem — Spedycja działa tylko z siecią.');
@@ -89,9 +89,9 @@
     if (!S.odp) {
       el.innerHTML = S.blad ? '' : '<p class="slaby">Wczytuję…</p>';
     } else if (v.brak) {
-      el.innerHTML = '<div class="pusto"><p>Brak danych z Panelu Zarządczego SP. Trasy pojawią się tu, gdy Spedytor je zaplanuje (serwer dostaje je co kilka minut).</p></div>';
+      el.innerHTML = '<div class="pusto"><p>Brak danych z GK Strefa Płyt. Trasy pojawią się tu, gdy Spedytor je zaplanuje (serwer dostaje je co kilka minut).</p></div>';
     } else {
-      el.innerHTML = (v.nieaktualne ? '<p class="sped-uwaga" role="status">Dane z Panelu Zarządczego SP mogą być nieaktualne — sprawdź u Spedytora.</p>' : '')
+      el.innerHTML = (v.nieaktualne ? '<p class="sped-uwaga" role="status">Dane z GK Strefa Płyt mogą być nieaktualne — sprawdź u Spedytora.</p>' : '')
         + (v.dni.length ? v.dni.map(d => `<section class="sped-dzien"><h2>${esc(d.naglowek)} <span class="slaby">(${d.trasy.length})</span></h2>
             ${d.trasy.map(t => trasa(t, v.rozwiniete)).join('')}</section>`).join('')
           : `<div class="pusto"><p>${esc(v.pusto)}</p></div>`);
@@ -163,7 +163,7 @@
   function zbuduj(el) {
     // Magazyn ma Spedycję w dolnym pasku (W.spedycjaNaPasku) — bez linku „Więcej”; inni wchodzą z „Więcej” i do niego wracają.
     el.innerHTML = `${W.spedycjaNaPasku(L.hala.pracownik) ? '' : L.powrotDoWiecej()}<h1>Spedycja</h1>
-      <p class="slaby">Trasy z Panelu Zarządczego SP — tylko podgląd. Zmiany wprowadza Spedytor.</p>
+      <p class="slaby">Trasy z GK Strefa Płyt — tylko podgląd. Zmiany wprowadza Spedytor.</p>
       <div class="hala-zlecenia-filtr sped-zakladki" role="group" aria-label="Które dni" data-zakladki></div>
       <p class="blad" role="alert" data-blad hidden></p>
       <div data-tresc><p class="slaby">Wczytuję…</p></div>
