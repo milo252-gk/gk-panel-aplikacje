@@ -395,6 +395,81 @@ function opisPotwierdzeniaWz(d, nasze) {
   return nasze ? 'kierowca potwierdził' : 'kierowca potwierdził przy załadunku';
 }
 
+/* ------------------------------------------------------------- WZ od magazynu (transport wewnętrzny, właściciel 17.12)
+
+   Biuro przy NASZYM punkcie zaznacza „Transport wewnętrzny — WZ od magazynu”; magazyn dostaje w GK Produkcja zadanie i dodaje
+   WZ (numer albo zdjęcie). Program przynosi wynik z Panelu (`wz_magazyn_lista`: numer, kto, zdjęcie WZ i ładunku). Brak WZ
+   NIE blokuje wyjazdu — biuro widzi żółte „Czeka na WZ od magazynu”, kierowca ma WZ do wglądu, nic nie potwierdza. */
+const NAPIS_CZEKA_WZ_MAGAZYNU = 'Czeka na WZ od magazynu';
+
+/* Lista WZ od magazynu z programu: [{id, numer, kto, kiedy, plik?, ladunek_plik?, odczyt?}]. Czysta funkcja. */
+function listaWzMagazynu(p) {
+  return p && Array.isArray(p.wz_magazyn_lista) ? p.wz_magazyn_lista : [];
+}
+
+/* Punkt czeka na WZ od magazynu: nasz punkt z zaznaczoną opcją, bez WZ, nie zdjęty z trasy. Czysta funkcja. */
+function czekaNaWzMagazynu(p) {
+  return !!(p && p.nasze && p.wz_magazyn && p.status !== 'odwolany' && !listaWzMagazynu(p).length);
+}
+
+/* „WZ 1531/12/2026 · od magazynu: Jan Kowalski” (numer krótko; bez numeru — „WZ bez numeru”). Czysta funkcja. */
+function opisWzMagazynu(d) {
+  const numer = krotkiWz(String((d && d.numer) || '')).replace(/^WZ\s*/i, '').trim();
+  return (numer ? 'WZ ' + numer : 'WZ bez numeru') + (d && d.kto ? ' · od magazynu: ' + d.kto : ' · od magazynu');
+}
+
+/* Na karcie punktu (biuro): żółta plakietka albo przycisk z numerem i osobą z magazynu. Czysta funkcja. */
+function htmlWzMagazynuWiersza(p) {
+  if (!p || !p.nasze || !p.wz_magazyn || p.status === 'odwolany') return '';
+  const lista = listaWzMagazynu(p);
+  if (!lista.length) return `<span class="plakietka p-uwaga" data-wz-magazyn-czeka="${escHtml(p.id)}">${ikonka('klepsydra')}${escHtml(NAPIS_CZEKA_WZ_MAGAZYNU)}</span>`;
+  return lista.map(d => `<button type="button" class="maly" data-wz-magazyn="${escHtml(p.id)}" title="Zobacz WZ od magazynu">${
+    ikonka('dokument')}${escHtml(opisWzMagazynu(d))}</button>`).join(' ');
+}
+
+/* Blok w oknie punktu (biuro i telefon kierowcy): numer, kto z magazynu, zdjęcia WZ i ładunku (wstawZdjeciaWzMagazynu).
+   Tylko do wglądu. Czysta funkcja. */
+function htmlWzMagazynu(p) {
+  if (!p || !p.nasze || !p.wz_magazyn || p.status === 'odwolany') return '';
+  const lista = listaWzMagazynu(p);
+  return `<div class="karta scisla okno-sekcja" id="wz-magazyn-blok">
+      <div class="male slaby">${ikonka('dokument')}Transport wewnętrzny — WZ od magazynu</div>
+      ${lista.length ? lista.map(d => `<div data-galeria>
+        <div><b>${escHtml(opisWzMagazynu(d))}</b>${d.odczyt ? ' <span class="male slaby">(numer odczytany ze zdjęcia)</span>' : ''}</div>
+        ${d.kiedy ? `<div class="male slaby">${escHtml(typeof czasNaEkran === 'function' ? czasNaEkran(d.kiedy) : d.kiedy)}</div>` : ''}
+        <div class="galeria" data-wz-magazyn-zdjecia="${escHtml(d.id)}"></div></div>`).join('')
+        : `<span class="plakietka p-uwaga">${ikonka('klepsydra')}${escHtml(NAPIS_CZEKA_WZ_MAGAZYNU)}</span>`}
+    </div>`;
+}
+
+/* Miniatury zdjęć WZ od magazynu w bloku htmlWzMagazynu (adres pliku z tokenem, powiększenie jak dowody). */
+async function wstawZdjeciaWzMagazynu(pole, p) {
+  const lista = listaWzMagazynu(p).filter(d => d.plik || d.ladunek_plik);
+  if (!pole || !lista.length || typeof tokenDoPlikow !== 'function') return;
+  let tok;
+  try { tok = await tokenDoPlikow(); } catch (e) { return; }     // bez miniatur — numer i tak jest na wierzchu
+  lista.forEach(d => {
+    const miejsce = pole.querySelector(`[data-wz-magazyn-zdjecia="${d.id}"]`);
+    if (!miejsce) return;
+    miejsce.innerHTML = [[d.plik, 'WZ od magazynu'], [d.ladunek_plik, 'Ładunek — zdjęcie magazynu']].filter(x => x[0]).map(([plik, rodzaj]) => {
+      const adres = adresPliku(plik, tok);
+      return `<a class="dowod" href="${escHtml(adres)}" target="_blank" rel="noopener" data-powieksz="${escHtml(adres)}"
+          data-rodzaj="${escHtml(rodzaj)}" title="${escHtml(rodzaj)}"><img src="${escHtml(adres)}" alt="${escHtml(rodzaj)}" loading="lazy"></a>`;
+    }).join('');
+  });
+  if (typeof podepnijPowiekszenia === 'function') podepnijPowiekszenia(pole.querySelector('#wz-magazyn-blok') || pole);
+}
+
+/* Okno z karty punktu w biurze (przycisk z numerem WZ od magazynu). */
+function oknoWzMagazynu(p) {
+  okno({
+    tytul: 'WZ od magazynu: ' + p.klient_nazwa, ikona: 'fabryka',
+    tresc: htmlWzMagazynu(p),
+    poOtwarciu: pole => { wstawZdjeciaWzMagazynu(pole, p); },
+    przyciski: [{ napis: 'Zamknij', klik: z => z() }],
+  });
+}
+
 /* Wiersz punktu w biurze (trasa od 15.12): każdy WZ jako plakietka (z kropką „kierowca potwierdził”), „+ WZ”. Czysta funkcja. */
 function htmlWzWiersza(p, admin) {
   if (p.status === 'odwolany') return '';
@@ -415,6 +490,8 @@ function htmlWzWiersza(p, admin) {
   } else if (!lista.length && p.status === 'oczekuje' && !p.nasze) {
     czesci.push(`<span class="dopis" style="color:var(--czerwony)">${ikonka('ostrzezenie')}brak WZ</span>`);
   }
+  const magazyn = htmlWzMagazynuWiersza(p);         // 17.12: WZ od magazynu (nasz punkt) — nie blokuje wyjazdu
+  if (magazyn) czesci.unshift(magazyn);
   return czesci.join(' ');
 }
 
@@ -441,6 +518,10 @@ function podlaczWzBiura(pole, t, admin) {
     const p = (t.przystanki || []).find(x => x.id === Number(b.dataset.wzBiuro));
     if (!p) return;
     oknoWzBiura(t, p, b.dataset.wz ? listaWz(p).find(d => d.id === Number(b.dataset.wz)) : null);
+  });
+  pole.querySelectorAll('[data-wz-magazyn]').forEach(b => b.onclick = () => {
+    const p = (t.przystanki || []).find(x => x.id === Number(b.dataset.wzMagazyn));
+    if (p) oknoWzMagazynu(p);
   });
   if (edycjaWz) {
     const brak = (t.przystanki || []).filter(x => x.status === 'oczekuje' && !x.nasze && !listaWz(x).length).length;   // 17.12: nasze miejsca bez WZ

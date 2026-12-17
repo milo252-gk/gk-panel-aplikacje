@@ -646,6 +646,7 @@ function oknoPrzystanku(id) {
           ${wymogiPunktu(p).length ? `<br><b>Biuro prosi o:</b> ${wymogiPunktu(p).map(w =>
             (escHtml(ETYKIETY_WYMOGOW[w] || w))).join(', ')}.` : ''}</div>` : ''}
       ${p.towar ? `<p><b>Towar:</b> ${escHtml(p.towar)}</p>` : ''}
+      ${typeof htmlWzMagazynu === 'function' ? htmlWzMagazynu(p) : ''}
       ${p.dokument && !p.nasze ? `<p><b>Numer zamówienia:</b> ${escHtml(p.dokument)}</p>` : ''}
       ${p.uwagi ? `<p><b>Uwagi do dostawy:</b> ${escHtml(p.uwagi)}</p>` : ''}
       ${!p.nasze && !zamkniety && typeof odlozonaNaPozniej === 'function' && odlozonaNaPozniej(p)
@@ -686,6 +687,7 @@ function oknoPrzystanku(id) {
     ],
     poOtwarciu: pole => {
       if (doZabrania) wstawZdjeciaDoZabrania(pole, p);
+      if (typeof wstawZdjeciaWzMagazynu === 'function') wstawZdjeciaWzMagazynu(pole, p);   // 17.12: WZ od magazynu do wglądu
       const btnZabrane = pole.querySelector('#btn-zabrane');
       if (btnZabrane) btnZabrane.onclick = async () => {
         zamknijOkno();

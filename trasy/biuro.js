@@ -1623,7 +1623,7 @@ function skrotZabrania(opis, ile) {
   return t.length > ile ? t.slice(0, ile) + '…' : t;
 }
 
-/* Wiersze „Płyty” i „Do zabrania” z kto i kiedy — do karty punktu, „Więcej” w „Do zatwierdzenia” i zatwierdzonych. */
+/* Wiersze „Płyty” i „Do zabrania” z kto i kiedy — do karty punktu i zatwierdzonych. */
 function htmlPlytIZabrania(x, token, zNiewiadomym) {
   const plyty = stanPlytBiura(x, zNiewiadomym);
   const zabr = stanZabraniaBiura(x, x && x.status_trasy);
@@ -1871,27 +1871,28 @@ function podepnijZatwierdzone(blok) {
   });
 }
 
-/* Wiersz dostawy w „Do zatwierdzenia” (decyzja właściciela 7.12.2026, T-12): jeden niski wiersz — z lewej klient,
-   kierowca, godzina i przyciski, z prawej małe miniatury dowodów (kliknięcie powiększa jak dotąd; na telefonie jeden
-   poziomo przewijany rząd pod tekstem). Dokument, towar i notatka są pod „Więcej”. Czerwone „Brakuje…” i „bez pełnego
-   dowodu” zostają na wierzchu — to one decydują o zatwierdzeniu. Rozwinięte „Więcej” pamiętamy do przeładowania strony,
-   bo Pulpit rysuje listę od nowa po każdym zatwierdzeniu i odświeżeniu. */
-const dpRozwiniete = new Set();
+/* Wiersz dostawy w „Do zatwierdzenia” (T-12 7.12; układ bez „Więcej” — właściciel 17.12: „Nie chcę tu klikać »Więcej«”).
+   Jeden układ dla każdej dostawy: w pierwszym rzędzie tekst z lewej i przyciski z prawej, w drugim miniatury dowodów na
+   całą szerokość wiersza, wszystkie grupy w jednym rzędzie (przewijanym w poziomie, gdy się nie mieszczą; kliknięcie
+   powiększa jak dotąd). Na telefonie: tekst, miniatury, przyciski po dwa. Wszystko, co było pod „Więcej”, jest od razu
+   w kolumnie tekstu i zwięźle: „Zamówienie · Towar” w jednej linii, notatka i „Do zabrania” (z tym, kto zabrał)
+   tylko wtedy, gdy są; zdjęcia „Do zabrania” od biura dochodzą do rzędu miniatur. Czerwone „Brakuje…”, „bez pełnego dowodu”, płyty i „Zabrane” zostają zaraz pod kierowcą. */
 function wierszDoPrzyjecia(x, token, pokazNr) {
-  const pole = (nazwa, wartosc) => wartosc ? `<div class="dp-pole"><span class="slaby">${nazwa}</span> ${escHtml(wartosc)}</div>` : '';
+  const etykieta = (nazwa, wartosc) => wartosc ? `<span class="slaby">${nazwa}</span> ${escHtml(wartosc)}` : '';
+  const pole = (...czesci) => { const tresc = czesci.filter(Boolean).join(' · '); return tresc ? `<div class="dp-pole">${tresc}</div>` : ''; };
   const zal = x.zalaczniki || [];
   const braki = brakiDowodow(x);
+  const bezDowodu = bezDowoduPowod(x);
   const miniatury = miniaturyDowodow(zal, 'wz', 'Dokument WZ', token, x.klient_nazwa + ' · WZ')
     + miniaturyDowodow(zal, 'zdjecie', 'Zdjęcia', token, x.klient_nazwa)
     + miniaturyDowodow(zal, 'podpis', 'Podpis', token, [x.klient_nazwa, x.odebral].filter(Boolean).join(' · '))
     + miniaturyDowodow(zal, 'zaladunek', 'Załadunek', token, x.klient_nazwa + ' · załadunek')
-    + miniaturyDowodow(zal, 'wz_zaladunek', 'WZ przy załadunku', token, x.klient_nazwa + ' · WZ przy załadunku');
-  // Płyty i „Do zabrania” (7.12): na wierzchu krótka plakietka albo czerwony brak; kto i kiedy — pod „Więcej”.
+    + miniaturyDowodow(zal, 'wz_zaladunek', 'WZ przy załadunku', token, x.klient_nazwa + ' · WZ przy załadunku')
+    + miniaturyDowodow(zal, 'do_zabrania', 'Do zabrania (od biura)', token, x.klient_nazwa + ' · do zabrania dodatkowo');
+  // Płyty i „Do zabrania” (7.12): zielona plakietka u góry (kto i kiedy w podpowiedzi) albo czerwony brak. Płyty „bez
+  // potwierdzenia” (starsza wersja aplikacji) tu pomijamy jak w wierszu trasy — są na karcie punktu.
   const plyty = stanPlytBiura(x, false);
   const zabr = stanZabraniaBiura(x, '');
-  const wiecej = pole('Numer zamówienia:', x.dokument) + pole('Towar:', x.towar) + pole('Notatka:', x.notatka)
-    + htmlPlytIZabrania(x, token, true);
-  const otwarte = dpRozwiniete.has(x.id);
   return `<div class="dp-wiersz${miniatury ? '' : ' dp-bez-zdjec'}">
         <div class="dp-tekst">
           <b>${escHtml(x.klient_nazwa)}</b>
@@ -1901,32 +1902,21 @@ function wierszDoPrzyjecia(x, token, pokazNr) {
             zabr && zabr.kolor === 'ok' ? `<span class="plakietka p-dostarczone dp-zabrane" style="margin-left:6px" title="${escHtml('Zabrane — ' + zabr.kto)}">${ikonka('paczka')}zabrane</span>` : ''}
           <div class="male slaby">${pokazNr ? plakietkaNrTrasy({ id: x.trasa }) + ' ' : ''}${escHtml(x.kierowca_imie || '')}${x.pojazd_nazwa ? ' · ' + escHtml(x.pojazd_nazwa) + (x.rejestracja ? ' (' + escHtml(x.rejestracja) + ')' : '') : ''} · ${dzienNaEkranie(x.data)} ${samaGodzina(x.zamkniete_o)}${
             x.odebral ? ' · odebrał: ' + escHtml(x.odebral) : ''}${!token && x.ile_zalacznikow ? (' · ' + ikonka('spinacz')) + x.ile_zalacznikow : ''}</div>
-          ${bezDowoduPowod(x) ? `<div class="dp-pole dp-brak">${ikonka('ostrzezenie')}Zakończone bez pełnego dowodu — powód kierowcy: ${escHtml(bezDowoduPowod(x))}</div>` : ''}
+          ${bezDowodu ? `<div class="dp-pole dp-brak">${ikonka('ostrzezenie')}Zakończone bez pełnego dowodu — powód kierowcy: ${escHtml(bezDowodu)}</div>` : ''}
           ${braki.length ? `<div class="dp-pole dp-brak">Brakuje: ${escHtml(braki.join(', '))}</div>` : ''}
           ${plyty && plyty.kolor === 'blad' ? `<div class="dp-pole dp-brak">${ikonka('ostrzezenie')}Płyty NIE potwierdzone${plyty.kto ? ' — ' + escHtml(plyty.kto) : ''}</div>` : ''}
           ${zabr && zabr.kolor !== 'ok' ? `<div class="dp-pole dp-brak">${ikonka('paczka')}„Do zabrania dodatkowo”: „Zabrane” NIE zaznaczone</div>` : ''}
+          ${pole(etykieta('Zamówienie:', x.dokument), etykieta('Towar:', x.towar))}${
+            bezDowodu ? '' : pole(etykieta('Notatka:', x.notatka))}${
+            zabr ? pole(etykieta('Do zabrania:', zabr.opis || 'zdjęcie od biura'), zabr.kolor === 'ok' && zabr.kto ? etykieta('zabrał:', zabr.kto) : '') : ''}
         </div>
-        ${miniatury ? `<div class="dp-media dp-bok">${miniatury}</div>` : ''}
         <div class="przyciski dp-akcje">
           <button class="maly" data-przyjmij="${x.id}">${ikonka('haczyk')}Zatwierdź</button>
           <button class="maly" data-zwroc="${x.id}">${ikonka('cofnij')}Zwróć kierowcy</button>
           <button class="maly" data-do-trasy="${x.trasa}">Trasa</button>
-          ${wiecej ? `<button type="button" class="maly" data-dp-wiecej="${x.id}" aria-expanded="${otwarte ? 'true' : 'false'}" aria-controls="dp-wiecej-${x.id}">${otwarte ? 'Mniej' : 'Więcej'}</button>` : ''}
         </div>
-        ${wiecej ? `<div class="dp-wiecej" id="dp-wiecej-${x.id}"${otwarte ? '' : ' hidden'}>${wiecej}</div>` : ''}
+        ${miniatury ? `<div class="dp-media dp-bok">${miniatury}</div>` : ''}
       </div>`;
-}
-
-/* „Więcej” przy dostawie: odsłania (i chowa) dokument, towar i notatkę; nic nie zapisuje. */
-function przelaczWiecejDostawy(przycisk) {
-  const id = Number(przycisk.dataset.dpWiecej);
-  const pola = document.getElementById(przycisk.getAttribute('aria-controls'));
-  if (!pola) return;
-  const pokaz = pola.hidden;
-  pola.hidden = !pokaz;
-  przycisk.setAttribute('aria-expanded', pokaz ? 'true' : 'false');
-  przycisk.textContent = pokaz ? 'Mniej' : 'Więcej';
-  if (pokaz) dpRozwiniete.add(id); else dpRozwiniete.delete(id);
 }
 
 async function rysujDoPrzyjecia(el, poZmianie) {
@@ -1968,7 +1958,6 @@ async function rysujDoPrzyjecia(el, poZmianie) {
             ? ` (${g.pozycje.length - g.dostarczone.length} ${odmiana(g.pozycje.length - g.dostarczone.length, 'nieudana', 'nieudane', 'nieudanych')} — zatwierdź osobno)` : ''}</span></b>
         ${g.dostarczone.length > 1 ? `<button class="maly glowny" data-przyjmij-trase="${g.trasa}">${ikonka('haczyk')}Zatwierdź dostarczone (${g.dostarczone.length})</button>` : ''}
       </div>` : ''}${g.pozycje.map(x => wierszDoPrzyjecia(x, token, g.pozycje.length === 1)).join('')}`).join('')}</div>`;
-  el.querySelectorAll('[data-dp-wiecej]').forEach(bt => bt.onclick = () => przelaczWiecejDostawy(bt));
   el.querySelectorAll('[data-przyjmij]').forEach(bt => bt.onclick = () => {
     const x = lista.find(y => y.id === Number(bt.dataset.przyjmij));
     przyjmijDostawe(Number(bt.dataset.przyjmij), poZmianie, x && x.trasa, x);
@@ -3540,6 +3529,7 @@ function oknoSzczegolowPunktu(t, id) {
       ${!zamkniety && stanPlytBiura(p, true) ? `<div class="male" id="sp-plyty" style="margin:0 0 10px">${(pl => kolorStanu(pl,
           escHtml(pl.pelny + (pl.kto ? ' — ' + pl.kto : ''))))(stanPlytBiura(p, true))}</div>` : ''}
       ${htmlZaladunkuPozniej(p, true)}
+      ${typeof htmlWzMagazynu === 'function' ? htmlWzMagazynu(p) : ''}
       <div id="sp-os">${osCzasuPunktu(t, p, null)}</div>
       <div id="sp-postep"></div>
       <div class="przyciski" style="margin:0 0 14px">
@@ -3565,6 +3555,9 @@ function oknoSzczegolowPunktu(t, id) {
           niżej „Numer zamówienia”), a kierowca nie musi potwierdzać przy nim załadunku.</p>
           <label>Rodzaj czynności w tym miejscu
             <select id="sp-rodzaj">${opcjeRodzajuNaszych(p.rodzaj)}</select></label>
+          <label class="plaska"><input type="checkbox" id="sp-wz-magazyn"${p.wz_magazyn ? ' checked' : ''}>
+            <span>Transport wewnętrzny — WZ od magazynu</span></label>
+          <div class="male slaby">Magazyn dostanie w GK Produkcja zadanie i doda WZ (numer albo zdjęcie) — wyjazdu to nie wstrzymuje.</div>
           <div class="male slaby" style="margin-top:8px">Kierowca ma przy tym punkcie podać:</div>
           <div id="sp-wymogi">${checkboxyWymogow('sp', p.wymogi)}</div>`
           : `<label>Numer zamówienia <span class="slaby">(albo WZ)</span>
@@ -3597,6 +3590,9 @@ function oknoSzczegolowPunktu(t, id) {
         };
         // Rodzaj i wymogi tylko dla naszych punktów — u klienta pól nie ma, więc nie wysyłamy nic nowego.
         if (p.nasze) zmiany.rodzaj = document.getElementById('sp-rodzaj').value;
+        // „Transport wewnętrzny — WZ od magazynu” (17.12): tylko nasz punkt; stary program klucz pomija.
+        const poleMagazynu = document.getElementById('sp-wz-magazyn');
+        if (p.nasze && poleMagazynu) zmiany.wz_magazyn = poleMagazynu.checked ? 1 : 0;
         zmiany.wymogi = wymogiZPola(document, 'sp');       // od 2026-11-25 także u klienta
         // „Do zabrania dodatkowo” (7.12): pole opcjonalne zapisu — tylko gdy biuro je zmieniło (stary program je pomija).
         const poleZabrac = document.getElementById('sp-zabrac');
@@ -3620,6 +3616,7 @@ function oknoSzczegolowPunktu(t, id) {
     poOtwarciu: pole => {
       // „Do zabrania dodatkowo”: miniatury, dodawanie zdjęć i zrzutów (edycja — biuro przy czekającej dostawie).
       if (!p.nasze && !zamkniety && kontoBiura()) podepnijCzescDoZabrania(pole, t, p, admin);
+      if (typeof wstawZdjeciaWzMagazynu === 'function') wstawZdjeciaWzMagazynu(pole, p);
       const podepnij = (id, akcja) => {
         const przycisk = pole.querySelector(id);
         if (przycisk) przycisk.onclick = akcja;
