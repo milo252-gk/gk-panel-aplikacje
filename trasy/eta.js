@@ -386,7 +386,10 @@ const ETA = (() => {
       } else if (el.dataset.etaPole === 'start') {
         if (t.koniec_teraz && t.koniec_teraz.start) el.textContent = t.koniec_teraz.start;
       } else if (el.dataset.etaPole === 'godzina') {
-        el.textContent = t.koniec_teraz ? t.koniec_teraz.godzina + dzienEta({ eta_dni: t.koniec_teraz.dni }) : '—';
+        el.textContent = t.koniec_teraz ? t.koniec_teraz.godzina : '—';
+        // 16.12: dopisek dnia w podpisie kafelka, nie w liczbie (liczba = sama godzina).
+        const podpis = el.parentElement && el.parentElement.querySelector('.etykieta[data-etykieta]');
+        if (podpis) podpis.textContent = podpisZDniem(podpis.dataset.etykieta, t.koniec_teraz && t.koniec_teraz.dni);
       } else if (el.dataset.etaPole === 'trwa' && t.koniec_teraz && t.koniec_teraz.trwa_min != null
         && typeof godzinyMinuty === 'function') {
         el.textContent = godzinyMinuty(t.koniec_teraz.trwa_min);
@@ -411,9 +414,19 @@ const ETA = (() => {
   /* Krótki opis pod punktem — to, co człowiek ma przeczytać. */
   /* Dopisek dnia do godziny: „następnego dnia”, „za 2 dni” — tylko gdy godzina wypada po dniu trasy. */
   function dzienEta(p) {
-    const n = Number(p && p.eta_dni) || 0;
+    const slowo = slowoDnia(p && p.eta_dni);
+    return slowo ? ` (${slowo})` : '';
+  }
+  /* To samo bez nawiasu — do podpisu kafelka („Koniec ok. · następnego dnia”); liczba kafelka to sama godzina (16.12). */
+  function slowoDnia(dni) {
+    const n = Number(dni) || 0;
     if (n <= 0) return '';
-    return n === 1 ? ' (następnego dnia)' : ` (za ${n} dni)`;
+    return n === 1 ? 'następnego dnia' : `za ${n} dni`;
+  }
+  /* Podpis kafelka z godziną: stały napis z data-etykieta + „· następnego dnia”, gdy godzina wypada po dniu trasy. */
+  function podpisZDniem(etykieta, dni) {
+    const slowo = slowoDnia(dni);
+    return slowo ? etykieta + ' · ' + slowo : etykieta;
   }
 
   function opis(p) {
@@ -435,5 +448,5 @@ const ETA = (() => {
   }
 
   return { policz, opis, odlegloscKm, naGodzine, naMinuty, minutyOdPoczatkuDnia, modelCzasu,
-    liczba, dzienEta, zegarTrasy, opisKonca, pilnuj, odswiezEkran };
+    liczba, dzienEta, slowoDnia, podpisZDniem, zegarTrasy, opisKonca, pilnuj, odswiezEkran };
 })();

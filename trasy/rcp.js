@@ -260,10 +260,10 @@ EKRANY.rcp = {
       if (w.godziny_nocne_min > 0) info.appendChild(el('span', 'slaby', 'nocne: ' + hm(w.godziny_nocne_min)));
       const zm = w.zmiana_wynik || w.zmiana;
       if (zm) info.appendChild(plakietka('Zmiana ' + zm));
-      if (w.spoznienie_min > 0) info.appendChild(plakietka('Spóźnienie ' + w.spoznienie_min + ' min', 'p-w_toku'));
+      if (w.spoznienie_min > 0) info.appendChild(plakietka('Spóźnienie ' + w.spoznienie_min + ' min', 'p-uwaga'));
       if (wPracy) info.appendChild(plakietka('W pracy', 'p-w_toku'));
       if (zat) info.appendChild(plakietka('Zatwierdzone (' + (w.zatwierdzono.kto || '') + ')', 'p-dostarczone'));
-      for (const a of w.anomalie || []) info.appendChild(plakietka(UWAGI[a] || a, 'p-w_toku'));
+      for (const a of w.anomalie || []) info.appendChild(plakietka(UWAGI[a] || a, 'p-uwaga'));
       for (const u of uwagiBiura(w.biuro)) info.appendChild(el('span', 'slaby', u));
       opis.append(tytul, info);
       const akcje = el('div', 'rcp-akcje');

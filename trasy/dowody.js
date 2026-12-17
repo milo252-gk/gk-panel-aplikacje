@@ -65,7 +65,7 @@ async function oknoZalacznikow(przystanekId, tytul) {
   const wz = zalaczniki.filter(z => z.typ === 'wz');
   const wzBiura = zalaczniki.filter(z => z.typ === 'wz_biuro');
   const wzZaladunku = zalaczniki.filter(z => z.typ === 'wz_zaladunek');    // WZ od kierowcy rano przy Załadunku (14.12, kilka WZ)
-  const opisKontekstu = kontekst ? [napisNrTrasy({ id: kontekst.trasa }), kontekst.data ? polskaData(kontekst.data) : '',
+  const opisKontekstu = kontekst ? [napisNrTrasy({ id: kontekst.trasa }), kontekst.data ? dzienNaEkranie(kontekst.data) : '',
     kontekst.kierowca_imie || 'bez kierowcy', (kontekst.pojazd_nazwa || 'bez auta') + (kontekst.rejestracja ? ` (${kontekst.rejestracja})` : ''),
     typeof adresJednymCiagiem === 'function' ? adresJednymCiagiem(kontekst) : ''].filter(Boolean).join(' · ') : '';
   // Podpis zdjęcia w powiększeniu: rodzaj dowodu i chwila zapisu (np. „dokument WZ · 14.12.2026 10:32”).
@@ -207,7 +207,7 @@ async function wydrukPotwierdzenia(przystanekId) {
 async function oknoHistoriiKlienta(klientId, nazwa) {
   const historia = await API.get(`/api/klienci/${klientId}/historia`);
   const wiersz = (h) => `<tr>
-      <td>${escHtml(polskaData(h.data))}</td>
+      <td>${escHtml(dzienNaEkranie(h.data))}</td>
       <td><span class="plakietka p-${h.status}">${
         h.status === 'dostarczone' ? ikonka('haczyk') : h.status === 'nieudane' ? ikonka('zamknij') + escHtml(h.powod || '') : escHtml(h.status)
       }</span></td>
@@ -273,7 +273,7 @@ function oknoSzukania(poczatkowa) {
             <table><thead><tr><th>Dzień</th><th>Klient</th><th>Nr zamówienia</th>
               <th>Status</th><th>Kierowca</th><th>Odebrał</th><th></th></tr></thead>
             <tbody>${lista.map(h => `<tr>
-              <td>${escHtml(polskaData(h.data))}${h.trasa ? `<br><span class="male slaby">${escHtml(napisNrTrasy({ id: h.trasa }))}</span>` : ''}</td>
+              <td>${escHtml(dzienNaEkranie(h.data))}${h.trasa ? `<br><span class="male slaby">${escHtml(napisNrTrasy({ id: h.trasa }))}</span>` : ''}</td>
               <td><b>${escHtml(h.klient_nazwa)}</b></td>
               <td class="male">${escHtml(h.dokument || '')}</td>
               <td><span class="plakietka p-${h.status}">${
@@ -350,7 +350,7 @@ function htmlWynikowSzukania(d) {
     [opisTrasyHtml(t), escHtml(etykietaStatusuTrasy(t.status)), t.punktow + ' pkt'].join(' · '))).join(''));
   if (dostawy.length) czesci.push('<div class="wyniki-grupa">Dostawy</div>' + dostawy.map(h => wiersz(
     `data-wynik-trasa="${h.trasa}"`, h.klient_nazwa,
-    [h.dokument ? escHtml(h.dokument) : '', h.trasa ? escHtml(napisNrTrasy({ id: h.trasa })) : '', polskaData(h.data), statusDostawySzukaj(h.status),
+    [h.dokument ? escHtml(h.dokument) : '', h.trasa ? escHtml(napisNrTrasy({ id: h.trasa })) : '', dzienNaEkranie(h.data), statusDostawySzukaj(h.status),
       h.kierowca_imie ? escHtml(h.kierowca_imie) : '',
       h.status === 'oczekuje' && h.kolejnosc ? h.kolejnosc + '. z ' + (h.punktow_trasy || '?') : ''].filter(Boolean).join(' · '),
     trafienie(h))).join(''));

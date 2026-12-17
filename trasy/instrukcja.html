@@ -5,93 +5,250 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <title>Panel Zarządczy SP — instrukcja</title>
-<!-- Instrukcja do czytania w telefonie (przycisk „Instrukcja” na dole menu). Leży w web/, więc trafia na GitHub Pages
-     razem z aplikacją i otwiera się także tam; sw.js trzyma jej kopię na brak zasięgu. Pełna instrukcja do wydruku to
-     Instrukcja.pdf w folderze programu na komputerze w biurze. Bez skryptów i bez danych. -->
+<!-- Instrukcja w aplikacji (przycisk „Instrukcja” na dole menu), od 16.12.2026 zależna od uprawnień (decyzja właściciela):
+     legenda na początku, potem funkcje. Sekcje z data-dla="rola1 rola2" widzi tylko osoba z jedną z tych ról (brak = wszyscy) —
+     gk-instrukcja.js (kopia 1:1 z huba); role zapisuje app.js przy wejściu (GKCoNowego.start, klucz hala.instrukcja.role.trasy).
+     To tylko pokazywanie — uprawnienia egzekwuje serwer. „Pobierz PDF” = okno druku tej samej, przefiltrowanej treści.
+     Tokeny ról: kierowca, biuro (Spedytor), admin (Szef Sprzedaży / Menedżer), podglad, prezes, podglad_spedytora, handlowiec,
+     przedstawiciel, sprzedaz (ktokolwiek z ekranem Sprzedaży). Leży w web/: trafia na GitHub Pages, sw.js trzyma kopię na brak
+     zasięgu. Słownik Tras: trasa, dostawa, punkt, zamówienie, auto (t_ui_etap2). Zrzuty: figure[data-zrzut] (lista w zrzuty/zrzuty.json). -->
+<script>
+/* Motyw przed arkuszem — ta sama reguła co początek index.html (wspólny klucz „gk.motyw”, inaczej motyw systemu). */
+(function () {
+  var w = null, ciemny = false;
+  try { w = localStorage.getItem('gk.motyw'); } catch (e) { /* tryb prywatny */ }
+  try { ciemny = !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches); } catch (e) { /* stara przeglądarka */ }
+  var m = (w === 'ciemny' || (w !== 'jasny' && ciemny)) ? 'ciemny' : 'jasny';
+  document.documentElement.setAttribute('data-motyw', m);
+  document.documentElement.style.colorScheme = m === 'ciemny' ? 'dark' : 'light';
+})();
+</script>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="gk-motywy.css">
 <style>
-  :root { --grafit: #4E4E4E; --pomarancz: #E0922E; --tlo: #f6f6f7; --karta: #ffffff; --tekst: #2b2b2d; --slaby: #6d6d72; --linia: #e2e2e4; }
-  @media (prefers-color-scheme: dark) { :root { --tlo: #191817; --karta: #232221; --tekst: #ECEBE9; --slaby: #ADABA8; --linia: #3E3D3B; } }
-  * { box-sizing: border-box; }
-  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif; font-size: 16px; line-height: 1.5;
-         color: var(--tekst); background: var(--tlo); padding-bottom: env(safe-area-inset-bottom); }
-  header { background: var(--grafit); color: #fff; padding: 12px 16px; display: flex; align-items: center; gap: 12px;
-           border-bottom: 3px solid var(--pomarancz); position: sticky; top: 0; }
-  header img { height: 32px; width: auto; filter: brightness(0) invert(1); }   /* znak jest grafitowy jak pasek — jednolita biel, jak w menu aplikacji */
-  header h1 { font-size: 18px; margin: 0; flex: 1; }
-  header a { color: #fff; font-weight: 600; text-decoration: none; padding: 8px 12px; border: 1px solid rgba(255,255,255,.5); border-radius: 8px; min-height: 44px; display: inline-flex; align-items: center; }
-  main { max-width: 760px; margin: 0 auto; padding: 16px; }
-  section { background: var(--karta); border: 1px solid var(--linia); border-radius: 12px; padding: 4px 16px 12px; margin-bottom: 14px; }
-  h2 { font-size: 18px; margin: 14px 0 6px; padding-bottom: 4px; border-bottom: 2px solid var(--pomarancz); }
-  p, ul, ol { margin: 6px 0; }
-  ul, ol { padding-left: 22px; }
-  li { margin: 4px 0; }
-  .slabe { color: var(--slaby); font-size: 14px; }
+  /* Logo GK Factory tylko na wydruku („Pobierz PDF”, STYL-GK §7); na ekranie pasek z „Wróć” i „Pobierz PDF”. */
+  .logo-druk { display: none; }
+  @media print { .logo-druk { display: block; height: 32px; width: auto; margin: 0 0 8px; } }
 </style>
 </head>
-<body>
-<header>
-  <img src="logo-gkf.png" alt="GK Factory" width="57" height="32">
+<body class="gki" data-instrukcja="trasy">
+<main class="gki-strona">
+  <div class="gki-pasek">
+    <a class="gki-wstecz" href="./"><span data-ikona="strzalka-lewo" data-rozmiar="16"></span>Wróć do aplikacji</a>
+    <button type="button" class="gki-pdf" data-pobierz-pdf><span data-ikona="pobierz" data-rozmiar="16"></span>Pobierz PDF</button>
+  </div>
+  <img src="logo-gkf.png" alt="GK Factory" width="57" height="32" class="logo-druk">
   <h1>Panel Zarządczy SP — instrukcja</h1>
-  <a href="./">Wróć do aplikacji</a>
-</header>
-<main>
+  <p class="gki-opis" data-dopisek-rol></p>
 
-<section>
-<h2>Do czego służy</h2>
-<p>Spedytor układa w Panelu Zarządczym SP trasy dostaw, a kierowcy w telefonach odhaczają każdą dostawę zdjęciami (WZ z podpisem klienta i ładunek). Dzięki temu biuro na bieżąco widzi, co jest rozwiezione, a raport pracy kierowcy wypełnia się sam. Część <b>Sprzedaż</b> prowadzi klientów, szanse, zadania i wizyty handlowców.</p>
-</section>
+  <section class="gki-sekcja gki-legenda" id="legenda">
+    <h2>Legenda</h2>
+    <h3>Kolory</h3>
+    <div data-legenda-kolory></div>
+    <h3>Ikony</h3>
+    <ul class="gki-ikony">
+      <li data-dla="biuro admin podglad prezes podglad_spedytora"><span data-ikona="pulpit"></span>Pulpit — co dzieje się dziś</li>
+      <li data-dla="biuro admin podglad prezes podglad_spedytora"><span data-ikona="mapa"></span>Trasy</li>
+      <li data-dla="kierowca"><span data-ikona="ciezarowka"></span>Moja trasa</li>
+      <li data-dla="kierowca"><span data-ikona="paczka"></span>Załadunek</li>
+      <li data-dla="kierowca"><span data-ikona="raporty"></span>Raport pracy</li>
+      <li data-dla="biuro admin prezes podglad_spedytora"><span data-ikona="klepsydra"></span>Zaległe dostawy</li>
+      <li data-dla="biuro admin prezes podglad_spedytora kierowca sprzedaz"><span data-ikona="firma"></span>Klienci</li>
+      <li data-dla="sprzedaz"><span data-ikona="trend"></span>Sprzedaż, Szanse</li>
+      <li data-dla="handlowiec przedstawiciel"><span data-ikona="dom"></span>Dziś — mój dzień</li>
+      <li data-dla="sprzedaz"><span data-ikona="zlecenia"></span>Zadania sprzedaży</li>
+      <li data-dla="biuro admin prezes podglad_spedytora"><span data-ikona="wskazniki"></span>Statystyki</li>
+      <li data-dla="admin"><span data-ikona="zegar"></span>RCP — czas pracy</li>
+      <li data-dla="admin"><span data-ikona="kamera"></span>Kamery</li>
+      <li><span data-ikona="ustawienia"></span>Ustawienia</li>
+      <li><span data-ikona="dzwonek-dzwoni"></span>Powiadomienia i dźwięk</li>
+      <li><span data-ikona="aparat"></span>Zdjęcie</li>
+    </ul>
+    <h3>Najważniejsze słowa</h3>
+    <dl class="gki-slowa">
+      <dt>Trasa</dt><dd>jeden wyjazd kierowcy jednym autem w danym dniu; ma numer „Nr 413” — podawaj go przy rozmowie.</dd>
+      <dt>Punkt</dt><dd>jedno miejsce na trasie: dostawa do klienta albo odbiór w naszym miejscu.</dd>
+      <dt>Dostawa</dt><dd>towar dowieziony do klienta; zamyka ją kierowca zdjęciami, potem zatwierdza biuro.</dd>
+      <dt>Zamówienie</dt><dd>to, co klient zamówił; przy punkcie ma swój dokument WZ.</dd>
+      <dt>WZ</dt><dd>dokument wydania towaru (np. WZ 246/12/26) — biuro dodaje go przy każdym punkcie.</dd>
+      <dt>Do zatwierdzenia</dt><dd>dostawa zamknięta przez kierowcę czeka na decyzję biura.</dd>
+      <dt>Zaległe</dt><dd>punkty z minionych dni, które nie zostały dowiezione.</dd>
+      <dt data-dla="sprzedaz">Szansa</dt><dd data-dla="sprzedaz">możliwa sprzedaż u klienta, prowadzona etapami aż do „Wygrana” albo „Przegrana”.</dd>
+    </dl>
+    <h3>Twoja rola</h3>
+    <div class="gki-role">
+      <p data-dla="kierowca"><b>Kierowca</b> — widzisz swoje trasy, robisz załadunek i dowody dostaw, piszesz swój raport pracy.</p>
+      <p data-dla="biuro"><b>Spedytor</b> — układasz trasy i punkty, dodajesz WZ, zatwierdzasz dostawy, prowadzisz klientów i konta kierowców.</p>
+      <p data-dla="admin"><b>Szef Sprzedaży</b> (te same uprawnienia ma tu <b>Menedżer</b>) — to, co Spedytor, plus Ustawienia firmy, konta Spedytorów, kopie, kasowanie na stałe i cała Sprzedaż.</p>
+      <p data-dla="podglad"><b>Podgląd</b> ogląda plan i przy czekających punktach dodaje, poprawia i usuwa WZ — nic więcej nie zmienia.</p>
+      <p data-dla="podglad_spedytora"><b>Podgląd Spedycji</b> — oglądasz to, co Spedytor (Pulpit, Trasy, Zaległe, dowody, Klienci), a zapisujesz tylko WZ; swoją Sprzedaż prowadzisz jak dotąd.</p>
+      <p data-dla="prezes"><b>Prezes</b> — oglądasz to, co Menedżer (plan, Pulpit, dowody, Statystyki), pobierasz Eksport i pliki Statystyk; niczego nie zmieniasz.</p>
+      <p data-dla="handlowiec"><b>Handlowiec</b> — prowadzisz w Sprzedaży swoich klientów, szanse i zadania; widzisz dane całego działu.</p>
+      <p data-dla="przedstawiciel"><b>Przedstawiciel</b> — prowadzisz wizyty w terenie, swoich klientów, szanse i zamówienia; widzisz dane całego działu.</p>
+    </div>
+  </section>
 
-<section>
-<h2>Kierowca: dzień pracy</h2>
-<ol>
-  <li><b>Od 15 grudnia</b> przy każdym punkcie trasy jest dokument WZ od biura; od 16.12 kierowca fotografuje WZ u klienta (bez sprawdzania numeru).</li>
-  <li><b>Moja trasa</b> — lista punktów na dziś w kolejności jazdy; przy każdym adres, telefon do klienta i przycisk nawigacji. Telefon nie wysyła położenia (auta pokazują lokalizatory IKOL).</li>
-  <li><b>Załadunek</b> — przy załadunku (także późniejszym w GK Rostarzewo): sprawdź towar i przy każdej pozycji wybierz „Potwierdź załadunek”, potem zrób jedno zdjęcie całego ładunku — bez niego trasa nie ruszy. WZ przy załadunku nie potwierdzasz. Na trasach sprzed 15.12: przy każdej pozycji wpisz numer zamówienia. Zaznacz też „Sprawdzone — brak widocznych uszkodzeń”. „Do zabrania dodatkowo” od biura — zabierz i zaznacz „Zabrane”. Część towaru ładujesz dopiero w trakcie trasy? Przy tej pozycji wybierz „Załaduję później” — ruszysz z tym, co masz, a załadunek potwierdzisz przy kolejnym ładowaniu. W polu „Notatka” napiszesz biuru np. „brak 2 paczek”.</li>
-  <li><b>Dostawa</b> — u klienta obowiązkowo: zdjęcie każdego WZ wydanego klientowi (ma być widać numer i podpis klienta) i jedno zdjęcie ładunku; podpisu na telefonie nie ma. Przy odbiorze w SP Wolsztyn lub GK Rostarzewo: jedno zdjęcie ładunku. Nowe zdjęcie zastępuje poprzednie („Zrób ponownie”). Na trasach sprzed 15.12: po rozładunku zrób co najmniej jedno zdjęcie, weź podpis i wybierz „Dostarczone”. Bez tego punktu nie zamkniesz; jeśli się nie da (np. aparat nie działa), wpisz powód w notatce i wybierz „Nie mogę zakończyć” — biuro zobaczy czerwony znacznik. Jeśli się nie udało dostarczyć, wybierz „Nieudane” i powód. Gdy wczorajszy dzień skończył się załadunkiem w tym samym naszym miejscu, wystarczy przycisk „Załadowane wczoraj” — bez drugiego zdjęcia.</li>
-  <li><b>Uwaga w trasie</b> — objazd, długi załadunek, awaria: dotknij przycisku na trasie, wybierz powód, biuro dostaje wiadomość (działa też bez zasięgu).</li>
-  <li><b>Raport pracy</b> — start, koniec, przerwa, licznik i tankowanie; godziny podpowiadają się z całego dnia, a załadunek lub rozładunek poza trasą dopisz przyciskiem „Dodaj inną pracę”.</li>
-</ol>
-<p><b>Bez zasięgu</b> aplikacja działa dalej: zapisy czekają w telefonie (pasek u góry pokazuje ile) i same się wysyłają, gdy wróci internet. Nie kasuj danych aplikacji, zanim pasek nie pokaże, że wszystko poszło. Jeśli serwer jakiegoś zapisu nie przyjmie, raz zobaczysz komunikat „Ten zapis nie wszedł — zrób go jeszcze raz” — zrób tę czynność jeszcze raz.</p>
-</section>
+  <h2 class="gki-grupa" data-dla="kierowca">Kierowca: dzień pracy</h2>
 
-<section>
-<h2>Spedytor: codzienna praca</h2>
-<ul>
-  <li><b>Pulpit</b> — kafelki liczb dnia (zaległe, odrzucone zapisy, do zatwierdzenia, nieudane), trasy w toku i mapa aut. Przy kafelkach jest <b>„i”</b> — dotknij, a zobaczysz, jak ta liczba jest liczona.</li>
-  <li><b>Trasy</b> — plan na dzień, tydzień albo listę; każda trasa ma swój numer (pomarańczowe „Nr 413” — podawaj go przy rozmowie z kierowcą); „+ Nowa trasa”, przenoszenie punktów, kopiowanie tras, wczytywanie planu z Excela. Przełącznik nad listą ma też <b>Zapisane trasy</b> i <b>Kalendarz</b> (miesiąc tras: w kratce liczba tras i punktów dnia, czerwona liczba to nieudane dostawy; dotknięcie dnia otwiera ten dzień). Trasa domyślnie omija drogi płatne — płatną wybierasz przy trasie po „Pokaż przebieg po drogach”. W oknie punktu „Na miejscu 12:31–12:52 · IKOL” mówi, kiedy auto było przy punkcie. Zdjęcie dotknięte w oknie punktu powiększa się nad oknem; strzałki przechodzą do następnego, Esc zamyka samo zdjęcie.</li>
-  <li><b>WZ przy punktach (od 15.12)</b> — przy KAŻDYM punkcie trasy (dostawa i odbiór) dodaj „+ WZ” każdego zamówienia (jeden lub kilka): zdjęcie dokumentu (program sam odczyta numer — sprawdź go) albo wpisz numer. Zdjęcie niewyraźne albo bez odczytanego numeru nie zapisuje się — zrób nowe z bliska albo wpisz numer. Dotknięty WZ poprawisz albo usuniesz. Bez WZ przy każdym punkcie trasa nie wyjedzie. Odbiory towaru dodajesz przyciskami „+ Odbiór SP Wolsztyn” i „+ Odbiór GK Rostarzewo”. Kierowca robi u klienta zdjęcie każdego WZ (z numerem i podpisem); program odczytuje numer tylko jako podpowiedź — przy WZ żółty znak, gdy odczytał inny numer. Ten sam numer może być tylko przy naszych punktach i jednym kliencie. Program sam skraca numer (WZ 246/SPNWTN/12/26 to WZ 246/12/26).</li>
-  <li><b>Do zaplanowania</b> — zamówienia od handlowców i przedstawicieli: wstaw je do trasy albo odrzuć z powodem.</li>
-  <li><b>Do zatwierdzenia</b> — dostawy zamknięte przez kierowców czekają na decyzję biura: zatwierdź albo zwróć do poprawy. Gdy ręcznie wyzerujesz tę listę, raz dziennie pojawi się krótka buźka.</li>
-  <li><b>Zaległe dostawy</b> — punkty z minionych dni, które nie dojechały; zaznacz je i wyznacz nadrobienie.</li>
-  <li><b>Statystyki</b> — części u góry: <b>Dostawy</b> (ile udało się za pierwszym razem, które nie wyszły i dlaczego; podział na kierowców ma tylko Szef Sprzedaży i Menedżer) i <b>Do sprawdzenia</b>. Szef Sprzedaży i Menedżer mają zamiast „Do sprawdzenia” <b>Godziny i kilometry</b> oraz <b>Terminowość planowania</b>. Część <b>Eksport</b> (Szef Sprzedaży, Menedżer i Prezes): dla okresu, kierowcy i auta — zdjęcia z tras w ZIP (folder na trasę), raport PDF i Excel; niżej dawne zestawienia.</li>
-  <li><b>Ustawienia</b> — grupy: <b>Moje konto</b>, <b>Ludzie</b> (konta kierowców, Zaproś kierowcę), <b>Firma</b> (baza, godziny, przerwy, Miejsca wyjazdu) i <b>Serwer</b> (kopie, dostęp z telefonów, połączenia, odrzucone zapisy — tylko Szef Sprzedaży i Menedżer). <b>Odrzucone zapisy</b> to cicha lista do sprawdzenia: zapisy, których serwer nie przyjął (data, osoba, rodzaj, powód); nigdzie indziej nie ma o nich liczników ani pasków.</li>
-</ul>
-</section>
+  <section class="gki-sekcja" id="moja-trasa" data-dla="kierowca">
+    <h2><span data-ikona="ciezarowka"></span>Moja trasa</h2>
+    <p>Lista punktów na dziś w kolejności jazdy: adres, telefon do klienta i przycisk nawigacji. Telefon nie wysyła położenia — auta pokazują lokalizatory IKOL.</p>
+    <figure data-zrzut="trasy-moja-trasa"><figcaption>Moja trasa w telefonie</figcaption></figure>
+  </section>
 
-<section>
-<h2>Sprzedaż</h2>
-<p>Każdy z działu sprzedaży <b>widzi</b> klientów, szanse, zadania, wizyty i realizację KPI wszystkich (filtr „Osoba”), a <b>zmienia</b> tylko swoje. Szef Sprzedaży i Menedżer zmieniają wszystko.</p>
-<ul>
-  <li><b>Mój dzień</b> (w telefonie „Dziś”) — „Ja”: zaległe, zadania i wizyty na dziś, szanse bez następnego kroku. „Zespół”: zadania i zaległe całego zespołu, szanse bez kroku i <b>Rytm zespołu</b> — cele KPI każdej osoby w tygodniach T1–T5.</li>
-  <li><b>Zadania</b> — telefony, zadania i wyjazdy (Tydzień, Dziś, Jutro, Zaległe, Do zaplanowania, Bez oferty, Wszystkie). Po rozmowie otwórz zadanie i w zielonej ramce <b>Zakończ i zarejestruj wynik</b>: zaznacz „Wysłano ofertę / złożył zamówienie”, wpisz notatkę z rozmowy (trafi do historii klienta; można podyktować), a w „Zaplanuj następny krok” od razu ustaw kolejne zadanie — dla siebie albo kogoś z działu. Zadanie zakończone z wynikiem liczy się do KPI „Telefony”.</li>
-  <li><b>Szanse</b> — lejek w kolumnach etapów; w oknie szansy lista kontrolna etapu, „Kolejny etap”, następny krok i termin, na koniec „Wygrana” albo „Przegrana” z powodem. „Pilne” = termin w ciągu 7 dni albo po terminie.</li>
-  <li><b>Wizyty</b> — plan wyjazdów („Według daty”, „Tydzień”, „Zaległe”), „Trasa w Mapach”. Na miejscu „Na miejscu”, po rozmowie „Zakończ wizytę” (klient na miejscu, oferta, zamówienie, notatka). Zamówienie od klienta trafia do Spedytora jako „Do zaplanowania”.</li>
-  <li><b>Klienci</b> — kartoteka z filtrami sprzedaży (opiekun, status, źródło, prospecting, archiwum, „Znajdź duplikaty”); w karcie klienta historia kontaktów i „+ Dodaj kontakt”.</li>
-  <li><b>Szef Sprzedaży</b> — także <b>Macierz</b> (grupy klientów → „Wrzuć handlowcowi do koszyka „Do zaplanowania””), <b>Faktury transportowe</b>, <b>Statystyki → Sprzedaż</b> (marża, KPI, prospecting, spotkania i telefony; „Drukuj / PDF”) i <b>Ustawienia → Sprzedaż</b> (statusy, lejki, powody, cele KPI, Import z CRM z podglądem i kopią bazy).</li>
-</ul>
-</section>
+  <section class="gki-sekcja" id="zaladunek" data-dla="kierowca">
+    <h2><span data-ikona="paczka"></span>Załadunek</h2>
+    <p>Sprawdź towar i przy każdej pozycji wybierz „Potwierdź załadunek”, potem zrób jedno zdjęcie całego ładunku — bez niego trasa nie ruszy. WZ przy załadunku nie potwierdzasz.</p>
+    <p>Część towaru ładujesz w trakcie trasy? Wybierz „Załaduję później”. „Do zabrania dodatkowo” od biura zaznacz „Zabrane”. W „Notatce” napiszesz biuru np. „brak 2 paczek”.</p>
+    <figure data-zrzut="trasy-zaladunek"><figcaption>Załadunek i zdjęcie ładunku</figcaption></figure>
+  </section>
 
-<section>
-<h2>Role</h2>
-<p><b>Kierowca</b> widzi swoje trasy. <b>Spedytor</b> układa trasy, zatwierdza dostawy, prowadzi klientów i kierowców. <b>Szef Sprzedaży</b> ma jeszcze konta biura, ustawienia techniczne, kopie i kasowanie na stałe (to samo ma tu Menedżer — administrator całego systemu GK). Konto <b>Podgląd</b> ogląda plan i przy czekających punktach dodaje, poprawia i usuwa WZ („+ WZ”) — nic więcej nie zmienia. <b>Handlowiec</b> i <b>Przedstawiciel</b> pracują w Sprzedaży: widzą dane całego działu, zmieniają swoje. <b>Podgląd Spedycji</b> (dodatkowa rola handlowca albo przedstawiciela) ogląda wszystko, co Spedytor, i zapisuje tylko WZ. <b>Prezes</b> (konto z Panelu Zarządczego GK, to samo hasło) ogląda wszystko jak Menedżer, pobiera Eksport i pliki Statystyk i przegląda Odrzucone zapisy — niczego nie zmienia. Pełna tabela „kto co może”: Ustawienia → Moje konto → <b>Moje uprawnienia</b> (Spedytor) albo Ustawienia → Ludzie → <b>Role i uprawnienia</b> (Szef).</p>
-</section>
+  <section class="gki-sekcja" id="dostawa" data-dla="kierowca">
+    <h2><span data-ikona="aparat"></span>Dostawa</h2>
+    <p>U klienta obowiązkowo: zdjęcie każdego WZ wydanego klientowi (ma być widać numer i podpis klienta) i jedno zdjęcie ładunku. Program nie sprawdza numeru — zadbaj, żeby był czytelny. Przy odbiorze w SP Wolsztyn albo GK Rostarzewo — samo zdjęcie ładunku.</p>
+    <p>Nie da się zrobić zdjęć? Wpisz powód i wybierz „Nie mogę zakończyć” — biuro zobaczy czerwony znacznik. Dostawa się nie udała — „Nieudane” i powód. Wczorajszy dzień skończył się załadunkiem w tym samym naszym miejscu — „Załadowane wczoraj”.</p>
+    <figure data-zrzut="trasy-dostawa"><figcaption>Dostawa: zdjęcia WZ i ładunku</figcaption></figure>
+  </section>
 
-<section>
-<h2>Konto i powiadomienia</h2>
-<p><b>Ustawienia → Moje konto</b>: wygląd (jasny, ciemny albo wysoki kontrast, wielkość tekstu — zapisane na koncie), zmiana hasła, dane w tym urządzeniu, wylogowanie. <b>Powiadomienia</b> (dzwonek): lista spraw z 14 dni i ustawienia powiadomień i dźwięku. Gdy zapisy czekają na wysłanie, u góry jest żółty pasek z przyciskiem „Wyślij”. Instrukcja i wersja programu — na dole menu. Logujesz się imieniem i nazwiskiem i hasłem (od 26 listopada 2026 PIN-ów nie ma) — na tym samym telefonie hasło wpisujesz raz na 16 godzin.</p>
-<p class="slabe">Coś nie działa? Zrób zrzut ekranu z wersją (dół menu) i pokaż go w biurze.</p>
-</section>
+  <section class="gki-sekcja" id="w-trasie" data-dla="kierowca">
+    <h2><span data-ikona="raporty"></span>Uwaga w trasie i raport pracy</h2>
+    <p>Objazd, długi załadunek, awaria: dotknij przycisku uwagi na trasie i wybierz powód — biuro dostaje wiadomość (działa też bez zasięgu).</p>
+    <p><b>Raport pracy</b>: start, koniec, przerwa, licznik i tankowanie. Godziny podpowiadają się z całego dnia; pracę poza trasą dopisz przyciskiem „Dodaj inną pracę”.</p>
+    <p class="gki-opis">„Moje auto” w menu (gdy program jest połączony z GK Flota) otwiera Twoje auto w GK Flota.</p>
+  </section>
 
+  <h2 class="gki-grupa" data-dla="biuro admin podglad prezes podglad_spedytora">Spedycja</h2>
+
+  <section class="gki-sekcja" id="pulpit" data-dla="biuro admin podglad prezes podglad_spedytora">
+    <h2><span data-ikona="pulpit"></span>Pulpit</h2>
+    <p>Kafelki liczb dnia (zaległe, do zatwierdzenia, nieudane), trasy w toku i mapa aut. Przy kafelku jest „i” — dotknij, a zobaczysz, jak liczba jest liczona.</p>
+    <figure data-zrzut="trasy-pulpit"><figcaption>Pulpit Spedytora</figcaption></figure>
+  </section>
+
+  <section class="gki-sekcja" id="trasy" data-dla="biuro admin podglad prezes podglad_spedytora">
+    <h2><span data-ikona="mapa"></span>Trasy</h2>
+    <p>Plan na dzień, tydzień albo listę; nad listą także <b>Zapisane trasy</b> i <b>Kalendarz</b> (miesiąc: liczba tras i punktów dnia, czerwona liczba to nieudane dostawy). Każda trasa ma numer „Nr 413”.</p>
+    <p data-dla="biuro admin">„+ Nowa trasa”, przenoszenie punktów, kopiowanie tras i wczytywanie planu z Excela. Trasa domyślnie omija drogi płatne. W oknie punktu „Na miejscu 12:31–12:52 · IKOL” mówi, kiedy auto było przy punkcie.</p>
+    <p data-dla="podglad prezes podglad_spedytora" class="gki-opis">Oglądasz plan i dowody; przycisków zmian nie ma.</p>
+    <p data-dla="admin" class="gki-opis">Czyszczenie starych tras: przycisk „Czyszczenie” na ekranie Trasy (przed usunięciem powstaje pełna kopia bazy).</p>
+    <figure data-zrzut="trasy-trasy"><figcaption>Trasy — plan dnia</figcaption></figure>
+  </section>
+
+  <section class="gki-sekcja" id="wz" data-dla="biuro admin podglad podglad_spedytora">
+    <h2><span data-ikona="dokument"></span>WZ przy punktach</h2>
+    <p>Przy <b>każdym</b> punkcie trasy (dostawa i odbiór) dodaj „+ WZ” każdego zamówienia: zdjęcie dokumentu (program sam odczyta numer — sprawdź go) albo wpisz numer. Bez WZ przy każdym punkcie trasa nie wyjedzie.</p>
+    <p>Program sam skraca numer (WZ 246/SPNWTN/12/26 to WZ 246/12/26). Ten sam numer może być tylko przy naszych punktach i jednym kliencie. Dotknięty WZ poprawisz albo usuniesz.</p>
+    <p data-dla="biuro admin">Odbiory towaru dodajesz przyciskami „+ Odbiór SP Wolsztyn” i „+ Odbiór GK Rostarzewo”.</p>
+    <p class="gki-opis">Kierowca robi u klienta zdjęcie każdego WZ; odczytany numer to tylko podpowiedź — żółty znak przy WZ, gdy na zdjęciu jest inny numer.</p>
+    <figure data-zrzut="trasy-wz"><figcaption>WZ przy punkcie</figcaption></figure>
+  </section>
+
+  <section class="gki-sekcja" id="do-zatwierdzenia" data-dla="biuro admin">
+    <h2><span data-ikona="haczyk"></span>Do zaplanowania i Do zatwierdzenia</h2>
+    <p><b>Do zaplanowania</b> — zamówienia od handlowców i przedstawicieli: wstaw je do trasy albo odrzuć z powodem.</p>
+    <p><b>Do zatwierdzenia</b> — dostawy zamknięte przez kierowców: zatwierdź albo zwróć do poprawy. Po 15 minutach od ostatniego dowodu dostawa zatwierdza się sama („zatwierdzone automatycznie”).</p>
+    <figure data-zrzut="trasy-do-zatwierdzenia"><figcaption>Do zatwierdzenia</figcaption></figure>
+  </section>
+
+  <section class="gki-sekcja" id="zalegle" data-dla="biuro admin prezes podglad_spedytora">
+    <h2><span data-ikona="klepsydra"></span>Zaległe dostawy</h2>
+    <p>Punkty z minionych dni, które nie dojechały.</p>
+    <p data-dla="biuro admin">Zaznacz je i wyznacz nadrobienie.</p>
+  </section>
+
+  <section class="gki-sekcja" id="klienci" data-dla="biuro admin prezes podglad_spedytora kierowca sprzedaz">
+    <h2><span data-ikona="firma"></span>Klienci</h2>
+    <p>Kartoteka klientów: adres, telefon, historia dostaw.</p>
+    <p data-dla="biuro admin">Dodajesz i poprawiasz klientów.</p>
+    <p data-dla="sprzedaz">W karcie klienta historia kontaktów i „+ Dodaj kontakt”; filtry sprzedaży (opiekun, status, źródło, archiwum, „Znajdź duplikaty”).</p>
+  </section>
+
+  <section class="gki-sekcja" id="statystyki" data-dla="biuro admin prezes podglad_spedytora">
+    <h2><span data-ikona="wskazniki"></span>Statystyki</h2>
+    <p><b>Dostawy</b> — ile udało się za pierwszym razem, które nie wyszły i dlaczego.</p>
+    <p data-dla="admin prezes"><b>Godziny i kilometry</b>, <b>Terminowość planowania</b> i podział na kierowców.</p>
+    <p data-dla="admin prezes"><b>Eksport</b>: dla okresu, kierowcy i auta trzy kafle — <b>Zdjęcia (ZIP)</b> (folder na każdą trasę), <b>Raport PDF</b> i <b>Excel (.xlsx)</b>; niżej dawne zestawienia CSV.</p>
+  </section>
+
+  <section class="gki-sekcja" id="rcp" data-dla="admin">
+    <h2><span data-ikona="zegar"></span>RCP i Kamery</h2>
+    <p><b>RCP</b>: czas pracy kierowców i biura — te same funkcje co w Panelu Zarządczym GK: zatwierdzasz dni, poprawiasz z powodem, układasz grafik i pobierasz plik dla płac.</p>
+    <p><b>Kamery</b>: podgląd na żywo z rejestratora SP Wolsztyn. Obie pozycje działają dla kont z Panelu Zarządczego GK.</p>
+  </section>
+
+  <h2 class="gki-grupa" data-dla="sprzedaz">Sprzedaż</h2>
+
+  <section class="gki-sekcja" id="sprzedaz" data-dla="sprzedaz">
+    <h2><span data-ikona="trend"></span>Kto co widzi</h2>
+    <p>Każdy z działu sprzedaży <b>widzi</b> klientów, szanse, zadania i wizyty wszystkich (filtr „Osoba”), a <b>zmienia</b> tylko swoje. Szef Sprzedaży i Menedżer zmieniają wszystko.</p>
+  </section>
+
+  <section class="gki-sekcja" id="moj-dzien" data-dla="sprzedaz">
+    <h2><span data-ikona="dom"></span>Mój dzień</h2>
+    <p>„Ja”: zaległe, zadania i wizyty na dziś, szanse bez następnego kroku. „Zespół”: zadania i zaległe całego zespołu i <b>Rytm zespołu</b> — realizacja celów KPI każdej osoby w tygodniach.</p>
+    <figure data-zrzut="trasy-moj-dzien"><figcaption>Mój dzień</figcaption></figure>
+  </section>
+
+  <section class="gki-sekcja" id="zadania-sprzedazy" data-dla="sprzedaz">
+    <h2><span data-ikona="zlecenia"></span>Zadania</h2>
+    <p>Telefony, zadania i wyjazdy (Tydzień, Dziś, Jutro, Zaległe, Do zaplanowania, Bez oferty, Wszystkie).</p>
+    <p>Po rozmowie otwórz zadanie i wybierz <b>Zakończ i zarejestruj wynik</b>: zaznacz „Wysłano ofertę / złożył zamówienie”, wpisz notatkę (trafi do historii klienta) i od razu „Zaplanuj następny krok”. Zadanie zakończone z wynikiem liczy się do KPI „Telefony”.</p>
+    <p>Wynik wyjazdu „Złożył zamówienie” liczy się do „Zamówienia ze spotkań” (i jako oferta) — jak w dawnym CRM.</p>
+    <figure data-zrzut="trasy-zakoncz-wynik"><figcaption>Zakończ i zarejestruj wynik</figcaption></figure>
+  </section>
+
+  <section class="gki-sekcja" id="szanse" data-dla="sprzedaz">
+    <h2><span data-ikona="trend"></span>Szanse</h2>
+    <p>Lejek w kolumnach etapów; w oknie szansy lista kontrolna etapu, „Kolejny etap”, następny krok i termin, na koniec „Wygrana” albo „Przegrana” z powodem. Czerwone „Pilne” = termin w ciągu 7 dni albo po terminie.</p>
+  </section>
+
+  <section class="gki-sekcja" id="wizyty" data-dla="przedstawiciel admin prezes">
+    <h2><span data-ikona="kalendarz"></span>Wizyty i zamówienia</h2>
+    <p>Plan wyjazdów („Według daty”, „Tydzień”, „Zaległe”) i „Trasa w Mapach”. Na miejscu „Na miejscu”, po rozmowie „Zakończ wizytę” (klient na miejscu, oferta, zamówienie, notatka).</p>
+    <p data-dla="przedstawiciel">Ekran <b>Zamówienia</b>: „+ Zamówienie / zapytanie”. Zamówienie od klienta trafia do Spedytora jako „Do zaplanowania”.</p>
+    <p data-dla="admin prezes">Zamówienie od klienta trafia do Spedytora jako „Do zaplanowania”.</p>
+  </section>
+
+  <section class="gki-sekcja" id="dostawy-klientow" data-dla="handlowiec">
+    <h2><span data-ikona="ciezarowka"></span>Dostawy klientów</h2>
+    <p>Kiedy przyjedzie dostawa: wybierz klienta — widać dzień, okno godzin i stan dostawy. Bez wyboru — najbliższe dostawy Twoich klientów.</p>
+  </section>
+
+  <section class="gki-sekcja" id="szef-sprzedazy" data-dla="admin prezes">
+    <h2><span data-ikona="wskazniki"></span>Szef Sprzedaży</h2>
+    <p><b>Macierz</b> (grupy klientów → „Wrzuć handlowcowi do koszyka „Do zaplanowania””), <b>Faktury transportowe</b>, <b>Statystyki → Sprzedaż</b> (marża, KPI, prospecting, spotkania i telefony; „Drukuj / PDF”).</p>
+    <p data-dla="admin"><b>Ustawienia → Sprzedaż</b>: statusy, lejki, powody, cele KPI i Import z CRM z podglądem i kopią bazy.</p>
+    <p data-dla="prezes" class="gki-opis">Prezes ogląda i pobiera, niczego nie zmienia.</p>
+  </section>
+
+  <h2 class="gki-grupa">Dla wszystkich</h2>
+
+  <section class="gki-sekcja" id="ustawienia">
+    <h2><span data-ikona="ustawienia"></span>Ustawienia i konto</h2>
+    <p><b>Moje konto</b>: wygląd (jasny, ciemny albo wysoki kontrast, wielkość tekstu — zapisane na koncie), zmiana hasła, wyloguj. Logujesz się imieniem i nazwiskiem i hasłem; na tym samym telefonie hasło wpisujesz raz na 16 godzin. Zapomniane hasło resetuje Szef Sprzedaży albo Menedżer.</p>
+    <p data-dla="biuro admin"><b>Ludzie</b>: konta kierowców, „Zaproś kierowcę” (kod QR), odblokowanie. <b>Zakład</b>: Firma (baza, godziny, przerwy), Miejsca wyjazdu.</p>
+    <p data-dla="biuro" class="gki-opis">Ustawienia firmy tylko oglądasz — zmienia je Szef Sprzedaży albo Menedżer. Twoje uprawnienia: Moje konto → Moje uprawnienia.</p>
+    <p data-dla="admin"><b>Serwer</b>: kopie, dostęp z telefonów, połączenia z Panelem GK i GK Flota. <b>Ludzie → Role i uprawnienia</b>: kto co może.</p>
+    <p data-dla="admin prezes"><b>Odrzucone zapisy</b> — cicha lista do sprawdzenia: zapisy, których serwer nie przyjął (data, osoba, rodzaj, powód).</p>
+  </section>
+
+  <section class="gki-sekcja" id="powiadomienia">
+    <h2><span data-ikona="dzwonek-dzwoni"></span>Powiadomienia</h2>
+    <p>Dzwonek u góry: lista spraw z 14 dni oraz ustawienia powiadomień i dźwięku.</p>
+  </section>
+
+  <section class="gki-sekcja" id="bez-zasiegu">
+    <h2>Bez zasięgu</h2>
+    <p>Aplikacja działa dalej: zapisy czekają w telefonie (pasek u góry pokazuje ile) i same się wysyłają, gdy wróci internet. Nie kasuj danych aplikacji, zanim wszystko nie pójdzie. Gdy serwer zapisu nie przyjmie, raz zobaczysz „Ten zapis nie wszedł — zrób go jeszcze raz”.</p>
+    <p class="gki-opis">Coś nie działa? Zrób zrzut ekranu z wersją (dół menu) i pokaż go w biurze.</p>
+  </section>
+
+  <section class="gki-sekcja" id="co-nowego">
+    <h2>Co nowego</h2>
+    <div data-co-nowego="co-nowego.json"></div>
+  </section>
 </main>
+<script src="gk-ikony.js"></script>
+<script src="gk-instrukcja.js"></script>
 </body>
 </html>

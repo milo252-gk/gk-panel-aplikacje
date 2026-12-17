@@ -201,7 +201,7 @@ function spProcWTekscie(s) {
   return String(s || '').replace(/(\d+(?:[.,]\d+)?)\s?%/g, (m, n) => spProc(n.replace(',', '.')));
 }
 function spProc(x) { return x === null || x === undefined || x === '' ? '—' : String(Math.round(Number(x) * 10) / 10).replace('.', ',') + ' %'; }
-function spData(iso) { return iso ? polskaData(String(iso).slice(0, 10)) : ''; }
+function spData(iso) { return iso ? dzienNaEkranie(String(iso).slice(0, 10)) : ''; }
 function spDniOd(iso) {
   if (!iso) return null;
   const d = new Date(String(iso).slice(0, 10) + 'T12:00:00');
@@ -216,7 +216,8 @@ function spPoniedzialek(iso) {
 function spPrzesun(iso, dni) { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + dni); return dataLokalna(d); }
 function spIkonaTypu(typ, lista) { const t = (lista || SP_TYPY_ZADAN).find(x => x[0] === typ); return t ? t[2] : 'lista'; }
 function spNazwaTypu(typ, lista) { const t = (lista || SP_TYPY_ZADAN).find(x => x[0] === typ); return t ? t[1] : (typ || ''); }
-function spPusto(tekst) { return `<div class="pusto">${escHtml(tekst)}</div>`; }
+/* Pusty stan (STYL-GK §1d.8): szara ikona i jedno zdanie; „+ Nowe…” stoi w pasku nad listą, gdy osoba może dodać. */
+function spPusto(tekst) { return `<div class="pusto"><span class="duza-ikona">${ikonka('pusto')}</span>${escHtml(tekst)}</div>`; }
 function spOpcje(lista, wybrany, pierwsza) {
   return (pierwsza !== undefined ? `<option value="">${escHtml(pierwsza)}</option>` : '')
     + lista.map(([k, n]) => `<option value="${escHtml(k)}"${String(k) === String(wybrany) ? ' selected' : ''}>${escHtml(n)}</option>`).join('');
@@ -259,9 +260,9 @@ const SP_DNI_KROTKO = ['niedz.', 'pon.', 'wt.', 'śr.', 'czw.', 'pt.', 'sob.'];
 const SP_DNI_TYGODNIA = ['Niedziela', 'Poniedziałek', 'Wtorek', 'Środa', 'Czwartek', 'Piątek', 'Sobota'];
 const SP_MIESIACE_DOPELNIACZ = ['stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca', 'lipca', 'sierpnia', 'września', 'października',
   'listopada', 'grudnia'];
-function spDzienKrotko(iso) { const d = new Date(iso + 'T12:00:00'); return `${SP_DNI_KROTKO[d.getDay()]}, ${iso.slice(8, 10)}.${iso.slice(5, 7)}.`; }
+function spDzienKrotko(iso) { const d = new Date(iso + 'T12:00:00'); return `${SP_DNI_KROTKO[d.getDay()]}, ${dzienNaEkranie(iso)}`; }
 function spDzienSlowami(iso) { const d = new Date(iso + 'T12:00:00'); return `${SP_DNI_TYGODNIA[d.getDay()]}, ${d.getDate()} ${SP_MIESIACE_DOPELNIACZ[d.getMonth()]}`; }
-function spDzienMiesiac(iso) { return iso ? polskaData(String(iso)).slice(0, 5) : ''; }
+function spDzienMiesiac(iso) { return iso ? dzienNaEkranie(String(iso)) : ''; }   // §1d.6: pełna data z rokiem
 /* „Pilne szanse” (CRM): aktywna z terminem w ciągu 7 dni albo po terminie — ten sam próg co serwer (DNI_PILNEJ_SZANSY). */
 const SP_DNI_PILNEJ = 7;
 function spPilna(s) { return s.stan === 'aktywna' && !!s.termin && String(s.termin).slice(0, 10) <= spPrzesun(dzisiaj(), SP_DNI_PILNEJ); }
@@ -271,7 +272,7 @@ function spPilna(s) { return s.stan === 'aktywna' && !!s.termin && String(s.term
    - pilne (czerwony): zadanie po terminie, szansa po terminie, wizyta zaległa, odrzucone zamówienie, „Poza rytmem”;
    - uwaga (bursztyn): termin szansy w ciągu 7 dni, brak następnego kroku, „Lekko za tempem”, zamówienie czeka na zaplanowanie.
    Wiersz listy dostaje pasek z lewej (.sp-wiersz.pilne / .uwaga — jak .karta-tygodnia.kt-problem, bez kolorowego tła)
-   i plakietkę z NAPISEM stanu (p-nieudane / p-w_toku), więc stan nie jest tylko kolorem. Przy „Domyślnie” pilne idą na górę. */
+   i plakietkę z NAPISEM stanu (p-nieudane / p-uwaga), więc stan nie jest tylko kolorem. Przy „Domyślnie” pilne idą na górę. */
 const SP_WAGA_POZIOMU = { pilne: 0, uwaga: 1, '': 2 };
 function spPoTerminie(iso) { return !!iso && String(iso).slice(0, 10) < dzisiaj(); }
 function spPoziomZadania(z) { return z && z.stan !== 'zrobione' && z.stan !== 'anulowane' && spPoTerminie(z.dzien) ? 'pilne' : ''; }
@@ -288,12 +289,12 @@ function spNajpierwPilne(lista, poziom) {
 }
 /* Liczba w nagłówku sekcji albo w pigułce: czerwona plakietka, gdy coś pilnego (jak „Zaległe dostawy”); zero — nic (decyzja 7.12). */
 /* Liczba przy nagłówku sekcji (15.12, właściciel: spójność): ta sama plakietka co na Pulpicie („Do zatwierdzenia 5”,
-   „Do zaplanowania 2”) — .plakietka.p-w_toku; samo zero nie ma plakietki (decyzja 7.12), proporcja „0/3” czy „1 z 3” — ma.
+   „Do zaplanowania 2”) — .plakietka.p-uwaga (żółta, słownik 16.12); samo zero nie ma plakietki (decyzja 7.12), proporcja „0/3” czy „1 z 3” — ma.
    Nagłówek z taką plakietką jest rzędem (style.css: :has(> .licznik-naglowka)), więc plakietka stoi na środku wysokości tytułu. */
 function spLicznikNaglowka(wartosc, opis) {
   const t = String(wartosc == null ? '' : wartosc);
   if (!t || t === '0') return '';
-  return ` <span class="plakietka p-w_toku licznik-naglowka"${opis ? ` title="${escHtml(opis)}"` : ''}>${escHtml(t)}</span>`;
+  return ` <span class="plakietka p-uwaga licznik-naglowka"${opis ? ` title="${escHtml(opis)}"` : ''}>${escHtml(t)}</span>`;
 }
 function spLiczbaAlarmu(n, opis) {
   const x = Number(n) || 0;
@@ -511,13 +512,13 @@ async function rysujMojDzien(pole, p) {
   const tempoProc = tempo.procent != null ? tempo.procent : tempo.tempo_proc;
   // W7: „Mój dzień” jest raz (pigułka u góry); pod nią mały przełącznik widoku Ja / Zespół jak „Dzień / Tydzień” w Trasach.
   const przelacznik = zespolMozliwy ? `<span class="przelacznik-widoku" role="group" aria-label="Widok">${[['ja', 'Ja'], ['zespol', 'Zespół']].map(([k, n]) =>
-    `<button type="button" data-sp-widok="${k}"${widok === k ? ' class="glowny" aria-pressed="true"' : ' aria-pressed="false"'}>${n}</button>`).join('')}</span>` : '';
+    `<button type="button" data-sp-widok="${k}" aria-pressed="${escHtml(String(widok === k))}">${n}</button>`).join('')}</span>` : '';
   pole.innerHTML = `
     ${przelacznik || mozna ? `<div class="pasek-narzedzi sp-akcje">${przelacznik}
       ${mozna ? `<span class="przyciski do-prawej">
-        <button type="button" class="glowny" id="sp-kontakt" title="Notatkę możesz podyktować przyciskiem „Dyktuj”">${ikonka('glos')}Zarejestruj kontakt</button>
         <button type="button" id="sp-nowe-zadanie">+ Nowe zadanie</button>
-        <button type="button" id="sp-nowa-szansa">+ Nowa szansa</button></span>` : ''}</div>` : ''}
+        <button type="button" id="sp-nowa-szansa">+ Nowa szansa</button>
+        <button type="button" class="glowny" id="sp-kontakt" title="Notatkę możesz podyktować przyciskiem „Dyktuj”">${ikonka('glos')}Zarejestruj kontakt</button></span>` : ''}</div>` : ''}
     ${widok === 'zespol' ? `
       ${spKafelki('Zespół dziś', [
         spKafel('Zadania zespołu dziś', `${zd.zrobione || 0} / ${zd.wszystkie || 0}`, '', 'zrobione / wszystkie',
@@ -615,7 +616,7 @@ function spSygnalyHtml(kpi) {
 
 function spKlasaTempa(t) {
   if (t === null || t === undefined || t === '') return '';
-  return t >= 100 ? '' : t >= 80 ? 'uwaga' : 'pilne';
+  return t >= 100 ? 'dobrze' : t >= 80 ? 'uwaga' : 'pilne';   // słownik 16.12: ≥ 100 % zielony jak spStanRytmu
 }
 const SP_STANY_RYTMU = { w_rytmie: ['w rytmie', 'w-rytmie'], lekko_za: ['lekko za tempem', 'za-tempem'], poza_rytmem: ['poza rytmem', 'poza-rytmem'] };
 function spStanRytmu(t, stanSerwera) {
@@ -623,11 +624,11 @@ function spStanRytmu(t, stanSerwera) {
   if (t === null || t === undefined || t === '') return ['', ''];
   return t >= 100 ? ['w rytmie', 'w-rytmie'] : t >= 80 ? ['lekko za tempem', 'za-tempem'] : ['poza rytmem', 'poza-rytmem'];
 }
-/* Stan rytmu jako plakietka (hierarchia 15.12): poza rytmem = p-nieudane (pilne), lekko za tempem = p-w_toku (uwaga),
+/* Stan rytmu jako plakietka (hierarchia 15.12): poza rytmem = p-nieudane (pilne), lekko za tempem = p-uwaga (żółty),
    w rytmie = p-dostarczone; licznik zero — szara plakietka bez alarmu. */
 function spPlakietkaRytmu(klasa, n) {
   if (!Number(n)) return 'p-oczekuje';
-  return { 'poza-rytmem': 'p-nieudane', 'za-tempem': 'p-w_toku', 'w-rytmie': 'p-dostarczone' }[klasa] || 'p-oczekuje';
+  return { 'poza-rytmem': 'p-nieudane', 'za-tempem': 'p-uwaga', 'w-rytmie': 'p-dostarczone' }[klasa] || 'p-oczekuje';
 }
 /* Rytm zespołu (§8, CRM): u góry tempo zespołu i liczniki W rytmie / Lekko za tempem / Poza rytmem; wiersz na osobę — inicjały,
    stan, „zrobione N % miesiąca · tempo N % · -N pkt” (zrobione wobec upływu miesiąca) i kafelki T1–T5 (· = tydzień przed nami). */
@@ -702,15 +703,15 @@ function spWierszSzansy(s, o) {
     + (s.nastepny_termin && String(s.nastepny_termin).slice(0, 10) !== String(s.termin || '').slice(0, 10) ? ' (' + spData(s.nastepny_termin) + ')' : '') : '';
   // Przegląd 15.12: zamknięta szansa nie ma „etapu · dni w etapie” — pokazuje „Wygrana 14.12” / „Przegrana 14.12”.
   const zamknieta = s.stan === 'wygrana' || s.stan === 'przegrana';
-  const kiedy = zamknieta && s.zamknieto_o ? ' ' + polskaData(String(s.zamknieto_o)).slice(0, 5) : '';
+  const kiedy = zamknieta && s.zamknieto_o ? ' ' + dzienNaEkranie(String(s.zamknieto_o)) : '';
   // 15.12 (CRM): lista kontrolna etapu „x/y” i „dodano … | zmieniono …” na karcie listy (o.meta).
   const lista = !zamknieta && Number(s.lista_wszystkie) > 0 ? `lista ${Number(s.lista_zrobione) || 0}/${Number(s.lista_wszystkie)}` : '';
   const meta = o && o.meta ? spDodanoZmieniono(s, s.utworzyl_imie) : '';
   const stanTxt = s.stan === 'wygrana' ? `<span class="plakietka p-dostarczone">Wygrana${escHtml(kiedy)}</span>`
     : s.stan === 'przegrana' ? `<span class="plakietka p-nieudane">Przegrana${escHtml(kiedy)}</span>`
     : poTerminie ? `<span class="plakietka p-nieudane">Po terminie · ${escHtml(spDzienMiesiac(s.termin))}</span>`
-    : blisko ? `<span class="plakietka p-w_toku">Termin ${escHtml(spDzienMiesiac(s.termin))}</span>`
-    : bezKroku ? '<span class="plakietka p-w_toku">Bez kroku</span>' : '';
+    : blisko ? `<span class="plakietka p-uwaga">Termin ${escHtml(spDzienMiesiac(s.termin))}</span>`
+    : bezKroku ? '<span class="plakietka p-uwaga">Bez kroku</span>' : '';
   const opisKroku = [spPole(s, 'opiekun_imie'), krok || (bezKroku && (poTerminie || blisko) ? 'bez następnego kroku' : '')].filter(Boolean);
   return `<button type="button" class="sp-wiersz sp-klik${escHtml(poziom ? ' ' + poziom : '')}" data-sp-szansa="${escHtml(s.id)}">
     <span class="sp-ikona" aria-hidden="true">${ikonka('trend')}</span>
@@ -738,9 +739,9 @@ function spWierszPilnej(s) {
     <span class="sp-srodek">
       <span class="sp-tytul">${escHtml(s.nazwa || 'Szansa')}</span>
       <span class="sp-opis">${escHtml([spPole(s, 'klient_nazwa'), spNazwaEtapu(s), spPole(s, 'opiekun_imie')].filter(Boolean).join(' · '))}</span>
-      <span class="sp-opis">${krok ? escHtml('krok: ' + krok) : '<span class="plakietka p-w_toku">Brak zaplanowanego kroku</span>'}</span>
+      <span class="sp-opis">${krok ? escHtml('krok: ' + krok) : '<span class="plakietka p-uwaga">Brak zaplanowanego kroku</span>'}</span>
     </span>
-    <span class="sp-prawo"><b>${escHtml(spZl(s.wartosc))}</b><span class="plakietka ${po ? 'p-nieudane' : 'p-w_toku'}">${
+    <span class="sp-prawo"><b>${escHtml(spZl(s.wartosc))}</b><span class="plakietka ${po ? 'p-nieudane' : 'p-uwaga'}">${
       escHtml(po ? 'Po terminie · ' + spDzienMiesiac(t) : 'Termin ' + spDzienMiesiac(t))}</span></span>
   </button>`;
 }
@@ -915,7 +916,7 @@ function spPlakietkaSzansy(s) {
   if (!poziom) return '';
   const napis = spPoTerminie(s.termin) ? 'Po terminie · ' + spDzienMiesiac(s.termin)
     : spPilna(Object.assign({}, s, { stan: 'aktywna' })) ? 'Termin ' + spDzienMiesiac(s.termin) : 'Bez kroku';
-  return ` <span class="plakietka ${poziom === 'pilne' ? 'p-nieudane' : 'p-w_toku'}">${escHtml(napis)}</span>`;
+  return ` <span class="plakietka ${poziom === 'pilne' ? 'p-nieudane' : 'p-uwaga'}">${escHtml(napis)}</span>`;
 }
 /* Pozycja listy kontrolnej: „Wymagane” nieodhaczone = plakietka alarmowa (p-nieudane), odhaczone i „Opcjonalne” — szara. */
 function spTekstBrakuWymaganych(n) { return n ? 'Najpierw odhacz wymagane: ' + n : ''; }
@@ -949,8 +950,8 @@ async function oknoSzansy(id) {
     szerokie: true,
     tresc: `
       <p class="slaby">${escHtml([spPole(s, 'klient_nazwa'), s.lejek_nazwa || (spLejek(s.lejek) ? spLejek(s.lejek).nazwa : ''), aktywna && dni != null ? `${dni} dni w etapie` : ''].filter(Boolean).join(' · '))}
-        ${s.stan === 'wygrana' ? ` <span class="plakietka p-dostarczone">Wygrana${s.zamknieto_o ? ' ' + escHtml(polskaData(String(s.zamknieto_o)).slice(0, 5)) : ''}</span>` : s.stan === 'przegrana'
-          ? ` <span class="plakietka p-nieudane">Przegrana${s.zamknieto_o ? ' ' + escHtml(polskaData(String(s.zamknieto_o)).slice(0, 5)) : ''}</span> ${
+        ${s.stan === 'wygrana' ? ` <span class="plakietka p-dostarczone">Wygrana${s.zamknieto_o ? ' ' + escHtml(dzienNaEkranie(String(s.zamknieto_o))) : ''}</span>` : s.stan === 'przegrana'
+          ? ` <span class="plakietka p-nieudane">Przegrana${s.zamknieto_o ? ' ' + escHtml(dzienNaEkranie(String(s.zamknieto_o))) : ''}</span> ${
             escHtml([s.powod_utraty, s.powod_opis].filter(Boolean).join(' — '))}` : spPlakietkaSzansy(s)}</p>
       <div class="sp-etapy" role="group" aria-label="Etapy lejka">${etapy.map((e, i) => `<button type="button" class="sp-etap${
         i < iBiez ? ' zrobiony' : ''}${i === iBiez ? ' biezacy' : ''}" data-sp-etap="${escHtml(e.id)}" ${zmienia && i !== iBiez ? '' : 'disabled'}
@@ -1343,7 +1344,8 @@ function spHtmlWyniku(z, pre) {
   const wyjazd = z.typ === 'wyjazd';
   return `${zKlientem ? `<div class="sp-wynik-kpi"><div class="okno-inne-tytul">${wyjazd ? 'Wynik wyjazdu (KPI)' : 'Wynik telefonu / zadania (KPI)'}</div>
       ${wyjazd ? `<label class="plaska"><input type="checkbox" id="${pre}-na-miejscu" checked> Klient był na miejscu</label>` : ''}
-      <label class="plaska"><input type="checkbox" id="${pre}-oferta"> Wysłano ofertę / złożył zamówienie</label></div>
+      <label class="plaska"><input type="checkbox" id="${pre}-oferta"> Wysłano ofertę / złożył zamówienie</label>
+      ${wyjazd ? `<label class="plaska"><input type="checkbox" id="${pre}-zamowienie"> Złożył zamówienie</label>` : ''}</div>
     <label>Notatka z rozmowy <span class="slaby">(wymagana — trafi do historii kontaktów klienta)</span>
       <textarea id="${pre}-notatka" placeholder="Co ustaliliście? Czego dotyczyła rozmowa?"></textarea></label>
     ${spPrzyciskDyktowania(pre + '-notatka')}` : '<p class="male slaby">Zadanie bez klienta — zamknięcie nie dopisuje nic do historii kontaktów ani do KPI.</p>'}
@@ -1379,7 +1381,13 @@ function spPodepnijWynik(pole, z, pre, przycisk, poZapisie) {
       if (!notatka) { pole.querySelector('#' + pre + '-notatka').focus(); return komunikat('Wpisz notatkę z rozmowy — trafi do historii klienta', 'blad'); }
       dane.kpi_oferta = pole.querySelector('#' + pre + '-oferta').checked ? 1 : 0;
       dane.notatka = notatka;
-      if (z.typ === 'wyjazd') dane.kpi_na_miejscu = pole.querySelector('#' + pre + '-na-miejscu').checked ? 1 : 0;
+      if (z.typ === 'wyjazd') {
+        dane.kpi_na_miejscu = pole.querySelector('#' + pre + '-na-miejscu').checked ? 1 : 0;
+        /* 16.12 (właściciel: „Zamówienia ze spotkań” — „tak jak w CRM”): w dawnym CRM wyjazd z ofertą miał wynik „zamówienie”
+           albo „zapytanie” i zamówienie liczyło się do zamówień ze spotkań. Zamówienie jest też ofertą (jak w imporcie). */
+        dane.kpi_zamowienie = pole.querySelector('#' + pre + '-zamowienie').checked ? 1 : 0;
+        if (dane.kpi_zamowienie) dane.kpi_oferta = 1;
+      }
     }
     if (krok && krok.checked) {
       const typ = val(pre + '-krok-typ');
@@ -1640,7 +1648,7 @@ async function rysujDzienPrzedstawiciela(pole) {
   const zrobione = wizyty.filter(v => v.stan === 'zrobiona').length;
   pole.innerHTML = `
     <div class="pasek-narzedzi sp-akcje"><span class="przelacznik-widoku" role="group" aria-label="Widok">
-      <button type="button" class="glowny" aria-pressed="true">Ja</button>
+      <button type="button" aria-pressed="true">Ja</button>
       <button type="button" data-sp-zespol aria-pressed="false">Zespół</button></span></div>
     ${nast ? `<div class="karta scisla nastepny-punkt sp-nastepna" data-sp-nast="${escHtml(nast.id)}">
       <div class="np-naglowek">${nast.stan === 'na_miejscu' ? 'Jesteś na miejscu' : 'Następna wizyta'} · ${wizyty.indexOf(nast) + 1} z ${wizyty.length}</div>
@@ -1708,7 +1716,7 @@ async function oknoZamowienia(klient) {
   });
 }
 
-const SP_STAN_ZAMOWIENIA = { nowe: ['Czeka u Spedytora', 'p-w_toku'], zaplanowane: ['W trasie', 'p-dostarczone'], odrzucone: ['Odrzucone', 'p-nieudane'] };
+const SP_STAN_ZAMOWIENIA = { nowe: ['Czeka u Spedytora', 'p-uwaga'], zaplanowane: ['W trasie', 'p-w_toku'], odrzucone: ['Odrzucone', 'p-nieudane'] };
 function spWierszZamowienia(z, akcje) {
   const [napis, klasa] = SP_STAN_ZAMOWIENIA[z.stan] || [z.stan || '', 'p-oczekuje'];
   // Hierarchia 15.12: odrzucone — pasek czerwony (pilne), czeka u Spedytora — bursztynowy (uwaga); napis stanu w plakietce.
@@ -1824,15 +1832,15 @@ async function rysujMacierz(pole, p) {
       <div class="karta-gora"><h2>${escHtml((SP_MACIERZ.find(g => g.kod === f.grupa) || {}).nazwa || '')}</h2>
         <span class="male slaby">Rozdysponowano ${escHtml(String(rozdysponowaneWGrupie))} / ${escHtml(String(klienci.length))} w tej grupie${
           klienci.length > rozdysponowaneWGrupie ? ` (zostało ${escHtml(String(klienci.length - rozdysponowaneWGrupie))})` : ''}</span></div>
-      ${klienci.length ? `<div class="tabela-przewijana"><table class="tabela-karty sp-tabela"><thead><tr>${szef ? '<th><input type="checkbox" id="sp-m-wszyscy" aria-label="Zaznacz wszystkich"></th>' : ''}
+      ${klienci.length ? `<div class="tabela-przewijana"><table class="tabela-karty sp-tabela"><thead><tr>${szef ? '<th><label class="zaznacz-cel"><input type="checkbox" id="sp-m-wszyscy" aria-label="Zaznacz wszystkich"></label></th>' : ''}
         <th>Firma</th><th>Opiekun</th><th>Status w wybranym miesiącu</th></tr></thead><tbody>
         ${klienci.map(k => {
           // Luki CRM 15.12: klient, który ma już zadanie tego rodzaju w miesiącu, nie da się zaznaczyć (jak w CRM) — zamiast
           // pominięcia dopiero w komunikacie po zapisie.
           const zajety = !!(k.stan_miesiaca && k.stan_miesiaca.stan && k.stan_miesiaca.stan !== 'nie_przydzielono');
           const tytul = zajety ? 'Klient ma już zadanie w tym miesiącu' : '';
-          return `<tr>${szef ? `<td data-etykieta=""><input type="checkbox" data-sp-m-klient="${escHtml(k.id)}" aria-label="${escHtml(k.nazwa)}"${
-            zajety ? ` disabled title="${escHtml(tytul)}"` : ''}></td>` : ''}
+          return `<tr>${szef ? `<td data-etykieta=""><label class="zaznacz-cel"><input type="checkbox" data-sp-m-klient="${escHtml(k.id)}" aria-label="${escHtml(k.nazwa)}"${
+            zajety ? ` disabled title="${escHtml(tytul)}"` : ''}></label></td>` : ''}
           <td data-etykieta="Firma">${escHtml(k.nazwa)}${k.nip ? `<span class="male slaby sp-blok">NIP ${escHtml(k.nip)}</span>` : ''}</td><td data-etykieta="Opiekun">${escHtml(k.opiekun_imie || spImie(k.opiekun) || '—')}</td>
           <td data-etykieta="Status">${escHtml(k.stan_opis || spOpisStanuMacierzy(k.stan_miesiaca))}</td></tr>`;
         }).join('')}
@@ -2844,7 +2852,7 @@ function spBlokiStatystyk(czesc, d) {
         'Na ilu zakończonych wizytach klient był na miejscu.', s.na_miejscu ? 'sp:na_miejscu' : ''),
       spKafel('Oferty do spotkań', spProc(s.oferty_proc), '', s.oferty != null ? spIle(s.oferty, 'oferta', 'oferty', 'ofert') : '',
         'Na ilu spotkaniach z klientem na miejscu wysłano ofertę.', s.oferty ? 'sp:oferty' : ''),
-      spKafel('Zamówienia ze spotkań', s.zamowienia != null ? s.zamowienia : '—', '', '', 'Zakończone wizyty z odpowiedzią „Złożył zamówienie: tak”.',
+      spKafel('Zamówienia ze spotkań', s.zamowienia != null ? s.zamowienia : '—', '', '', 'Zakończone wizyty i wyjazdy z odpowiedzią „Złożył zamówienie” (jak w CRM).',
         s.zamowienia ? 'sp:zamowienia' : ''),
       spKafel('Telefony', tel.zapisane != null ? tel.zapisane : '—', '', 'zadania i szybkie notatki',
         'Zrobione zadania „Telefon”, zadania zakończone z wynikiem (jak „KPI Telefonu/Zadania” w CRM) i notatki kontaktu z rodzajem „Telefon”.', tel.zapisane ? 'tel:wszystkie' : ''),
@@ -3100,7 +3108,7 @@ async function rysujUstawieniaSprzedazy(pole) {
 const SP_RODZAJE_CRM = { klienci: 'Klienci', szanse: 'Szanse', zadania: 'Zadania i wyjazdy', historia: 'Historia kontaktów', cele: 'Cele KPI',
   marza: 'Marża', faktury: 'Faktury (nie przenosimy)', osoby: 'Osoby', etapy: 'Etapy lejków', lejki: 'Lejki' };
 const SP_STAN_LACZENIA = { nowy: ['nowy', 'p-planowana'], polaczony: ['połączony', 'p-dostarczone'], bez_zmian: ['bez zmian', 'p-oczekuje'],
-  konflikt: ['konflikt', 'p-w_toku'] };
+  konflikt: ['konflikt', 'p-uwaga'] };
 const SP_PO_LACZENIA = { crm_id: 'po identyfikatorze', nip: 'po NIP', nazwa_adres: 'po nazwie i adresie', nazwa_miasto: 'po nazwie i mieście' };
 // Nazwy pól dla ludzi (konflikty, wartości bez dopasowania); pola klienta z kartoteki biura, gdy jest załadowana.
 const SP_POLA_IMPORTU = { opiekun: 'Opiekun', status_sprz: 'Status klienta', status: 'Status klienta', zrodlo: 'Źródło', etap: 'Etap',

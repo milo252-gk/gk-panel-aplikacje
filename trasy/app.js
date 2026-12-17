@@ -1,7 +1,7 @@
 /* Rdzen aplikacji: logowanie, przelaczanie ekranow, rozmowa z serwerem
    i wysylanie kolejki offline.                                              */
 
-const WERSJA_SKRYPTU = 'trasex-8eb90fd49f5b';   // stempluje zbuduj.py
+const WERSJA_SKRYPTU = 'trasex-9d4abbd25d8d';   // stempluje zbuduj.py
 
 /* Pamięć przeglądarki (localStorage) — wyłącznie przez Pamiec i ZAWSZE
    z przedrostkiem „gk-trasy.”.
@@ -375,7 +375,7 @@ function dzisiaj() { return dataLokalna(new Date()); }
 /* Data i godzina na ekranie: „06.10.2026 14:20” (wzór GK, STYL-GK punkt 6). */
 function czasZIso(iso) {
   const d = new Date(iso || '');
-  return isNaN(d.getTime()) ? '' : polskaData(dataLokalna(d)) + ' ' + d.toTimeString().slice(0, 5);
+  return isNaN(d.getTime()) ? '' : chwilaNaEkranie(iso);   // §1d.6
 }
 /* Ekran dotykowy (palec) czy myszka — wykrycie jak w CSS: (pointer: coarse) = palec. Napisy „Dotknij…” / „Kliknij…”
    (decyzja P15 z 27.11, kalendarz od 5.12). */
@@ -391,11 +391,32 @@ function polskaData(iso) {
   return `${d}.${m}.${r}`;
 }
 function samaGodzina(czas) { return czas ? String(czas).slice(11, 16) : ''; }
+/* STYL-GK §1d.6 (właściciel 16.12, zmiana tego samego dnia): data na EKRANIE zawsze pełna — „16.12.2026”, chwila
+   „16.12.2026 14:30” (bez „Dziś/Wczoraj”, bez przecinka). Jedno miejsce dla całej aplikacji; polskaData() daje to samo
+   i zostaje tam, gdzie data idzie dalej (pole formularza, wydruk, szukanie). Eksporty (PDF, xlsx, nazwy plików) robi serwer. */
+/* Dzień RRRR-MM-DD z zegara TEGO urządzenia (bez UTC); własna kopia, żeby funkcje daty nie zależały od reszty pliku. */
+function dzienUrzadzenia(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+function dzienNaEkranie(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ''));
+  return m ? `${m[3]}.${m[2]}.${m[1]}` : String(iso || '');
+}
+function chwilaNaEkranie(t) {
+  const s = String(t || '');
+  if (/T\d{2}:\d{2}.*(Z|[+-]\d{2}:?\d{2})$/.test(s)) {          // ISO z telefonu (UTC) → czas lokalny
+    const d = new Date(s);
+    return isNaN(d.getTime()) ? s : dzienNaEkranie(dzienUrzadzenia(d)) + ' ' + d.toTimeString().slice(0, 5);
+  }
+  const m = /^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}))?/.exec(s);   // zapis bazy „2026-12-16 14:30:00” (czas biura)
+  if (!m) return s;
+  return m[2] ? `${dzienNaEkranie(m[1])} ${m[2]}` : dzienNaEkranie(m[1]);
+}
 /* „06.12.2026 07:50” z zapisu bazy „2026-12-06 07:50:00” — na ekranie polska kolejność i bez sekund. */
 function dataZGodzina(czas) {
   if (!czas) return '';
   const godzina = samaGodzina(czas);
-  return polskaData(String(czas)) + (godzina ? ' ' + godzina : '');
+  return godzina ? chwilaNaEkranie(czas) : dzienNaEkranie(String(czas));   // §1d.6
 }
 /* Liczba na ekranie z przecinkiem dziesiętnym („316,5 km”, nie „316.5 km”). */
 function liczbaPl(x) { return String(x).replace('.', ','); }
@@ -420,17 +441,17 @@ function napisNrTrasy(t) {
 function plakietkaNrTrasy(t) {
   return `<span class="plakietka p-nr${numerTrasy(t) ? '' : ' p-nr-czeka'}" title="Numer trasy w programie">${escHtml(napisNrTrasy(t))}</span>`;
 }
-/* Jedna linia pod nazwą: data, kierowca i auto pogrubione. Pola mają różne nazwy w odpowiedziach (lista tras: kierowca_imie,
+/* Jedna linia pod nazwą: data, kierowca i auto; pogrubione tylko kierowca i auto (STYL-GK §1d.9, 16.12). Pola mają różne nazwy w odpowiedziach (lista tras: kierowca_imie,
    pojazd_nazwa; „Na żywo”: kierowca, pojazd; Szukaj: auto_nazwa) — wołający podaje je w `o`, gdy są inne. */
 function opisTrasyHtml(t, o) {
   const x = Object.assign({ data: t.data, kierowca: t.kierowca_imie, auto: t.pojazd_nazwa || t.auto_nazwa }, o || {});
-  return [x.data ? polskaData(x.data) : '', x.kierowca || 'bez kierowcy', x.auto || 'bez auta']
-    .filter(Boolean).map(s => `<b>${escHtml(s)}</b>`).join(' · ');
+  return [x.data ? escHtml(dzienNaEkranie(x.data)) : '', `<b>${escHtml(x.kierowca || 'bez kierowcy')}</b>`, `<b>${escHtml(x.auto || 'bez auta')}</b>`]
+    .filter(Boolean).join(' · ');
 }
 /* Ten sam opis zwykłym tekstem (listy wyboru, tytuł ekranu): „Nr 413 · Kalisz – Ostrów · 14.12.2026 · Jan Kowalski · DAF”. */
 function etykietaTrasy(t, o) {
   const x = Object.assign({ data: t.data, kierowca: t.kierowca_imie, auto: t.pojazd_nazwa || t.auto_nazwa }, o || {});
-  return [napisNrTrasy(t), t.nazwa || '', x.data ? polskaData(x.data) : '', x.kierowca || 'bez kierowcy', x.auto || 'bez auta']
+  return [napisNrTrasy(t), t.nazwa || '', x.data ? dzienNaEkranie(x.data) : '', x.kierowca || 'bez kierowcy', x.auto || 'bez auta']
     .filter(Boolean).join(' · ');
 }
 /* Chwila z programu („2026-10-06 14:20:33”, czas biura) albo z telefonu (ISO z „Z”)
@@ -441,7 +462,7 @@ function czasNaEkran(t) {
   const s = String(t || '');
   if (/T\d{2}:\d{2}.*(Z|[+-]\d{2}:?\d{2})$/.test(s)) return czasZIso(s) || s;
   const m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})/.exec(s);
-  return m ? `${polskaData(m[1])} ${m[2]}` : s;
+  return m ? chwilaNaEkranie(s) : s;   // §1d.6
 }
 
 /* ---------------------------------------------------------------- okienko */
@@ -490,7 +511,7 @@ function okno({ tytul, tresc, przyciski, poOtwarciu, szerokie, konto, szkic, iko
     b.onclick = () => p.klik(zamknijOkno);
     stopka.appendChild(b);
   });
-  document.getElementById('okno').style.maxWidth = szerokie ? '860px' : '';
+  document.getElementById('okno').style.maxWidth = szerokie ? '880px' : '';   // STYL-GK §1d.12: szerokie okno 880 px (zwykłe 560 px w style.css)
   tlo.classList.remove('ukryty');
   odswiezZnacznikOkna();
   poleTresci.scrollTop = 0;
@@ -3439,7 +3460,7 @@ async function rysujOdrzucone(pole) {
       return `Dostawa (punkt ${o.przystanek})`
         + (zalaczniki ? ` · ${zalaczniki} ${odmiana(zalaczniki, 'załącznik', 'załączniki', 'załączników')}` : '');
     }
-    if (o.typ === 'raport') return `Raport pracy z ${polskaData(o.data)}`;
+    if (o.typ === 'raport') return `Raport pracy z ${dzienNaEkranie(o.data)}`;
     if (o.typ === 'pozycje') return 'Ślad GPS';
     if (o.typ === 'stan_trasy') return 'Rozpoczęcie/zakończenie trasy';
     if (o.typ === 'zaladunek') return `Załadunek (punkt ${o.przystanek})`;
@@ -3743,6 +3764,8 @@ async function wejdzDoAplikacji() {
   if (!otworzAdres(zPowiadomienia)) pokazEkran(tylkoSprzedaz() ? 'dzis' : jestBiuro() ? 'pulpit' : 'moja');
   if (stan.uz.haslo_startowe && jestBiuro()) oknoStartowegoHasla();
   if (typeof pokazNoweZasady === 'function') pokazNoweZasady();     // 15.12.2026: raz na osobę (web/wz.js)
+  // 16.12.2026: okno „Co nowego” raz po wydaniu + role dla Instrukcji (gk-instrukcja.js): rola, funkcje sprzedaży, „sprzedaz” = ekran Sprzedaży.
+  if (window.GKCoNowego) GKCoNowego.start({ aplikacja: 'trasy', konto: stan.uz.id, role: [stan.uz.rola].concat(funkcjeSprzedazy().filter(f => f === 'handlowiec' || f === 'przedstawiciel'), maEkranSprzedazy() || tylkoSprzedaz() ? ['sprzedaz'] : []) }).catch(() => {});
 }
 
 /* Konto z Panelu przy działającym połączeniu — opis w formularzu „Zmień hasło” (nowe hasło działa wszędzie). */

@@ -207,7 +207,7 @@ async function rysujWynikiOsoby(pole, kierowca, od, doDnia) {
       nieudane ${o.nieudane}, za pierwszym razem ${proc(o.proc_za_pierwszym)}</h3>
     ${o.proby.length ? `<div class="tabela-przewijana"><table class="tabela-wsk">
       <thead><tr><th>Dzień</th><th>Klient</th><th>Wynik</th><th>Okno godzin</th><th>Godzina</th><th>W terminie</th></tr></thead>
-      <tbody>${o.proby.map(x => `<tr><td>${escHtml(polskaData(x.data))}</td><td>${escHtml(x.klient)}</td>
+      <tbody>${o.proby.map(x => `<tr><td>${escHtml(dzienNaEkranie(x.data))}</td><td>${escHtml(x.klient)}</td>
         <td class="${x.wynik === 'nieudane' ? 'zle' : ''}">${WYNIK[x.wynik] || ''}${x.powod ? ' — ' + escHtml(x.powod) : ''}${x.przeniesiona ? ' <span class="slaby">(przeniesiona)</span>' : ''}</td>
         <td>${escHtml(x.okno || '—')}</td><td>${escHtml(x.godzina || '')}</td>
         <td class="${x.w_terminie === false ? 'zle' : x.w_terminie ? 'dobrze' : ''}">${x.w_terminie === null ? '' : x.w_terminie ? 'tak' : 'nie'}</td></tr>`).join('')}</tbody>
@@ -240,9 +240,9 @@ async function rysujKlientowBezDostaw(pole, param) {
       ${d.klienci.length ? `<div class="tabela-przewijana"><table class="tabela-wsk">
         <thead><tr><th>Klient</th><th>Miasto</th><th>Ostatnia dostawa</th><th>Dostawy w 30 dni</th><th>Nieudane w 30 dni</th><th>Następna zaplanowana</th></tr></thead>
         <tbody>${d.klienci.map(k => `<tr><td>${escHtml(k.nazwa)}</td><td>${escHtml(k.miasto)}</td>
-          <td>${k.ostatnia ? `${escHtml(polskaData(k.ostatnia))} <span class="slaby male">(${k.dni_od_ostatniej} dni temu)</span>` : '<span class="slaby">nigdy</span>'}</td>
+          <td>${k.ostatnia ? `${escHtml(dzienNaEkranie(k.ostatnia))} <span class="slaby male">(${k.dni_od_ostatniej} dni temu)</span>` : '<span class="slaby">nigdy</span>'}</td>
           <td>${k.dostawy_30}</td><td class="${k.nieudane_30 ? 'zle' : ''}">${k.nieudane_30}</td>
-          <td>${k.nastepna ? escHtml(polskaData(k.nastepna)) : ''}</td></tr>`).join('')}</tbody>
+          <td>${k.nastepna ? escHtml(dzienNaEkranie(k.nastepna)) : ''}</td></tr>`).join('')}</tbody>
       </table></div>` : `<p class="pusto ok">Każdy aktywny klient miał dostawę w ostatnich ${dni} dniach</p>`}
     </section>`;
 }
@@ -306,7 +306,7 @@ async function rysujPlikiStatystyk(pole, param) {
   const kierowcy = await listaKierowcow();
   const auta = (stan.pojazdy || []).filter(a => a && a.id != null && (a.aktywny !== 0 || String(a.id) === autoId));
   const pliki = PLIKI_STATYSTYK.filter(x => admin || !x.admin);
-  const okres = od === doDnia ? polskaData(od) : `${polskaData(od)}–${polskaData(doDnia)}`;
+  const okres = od === doDnia ? dzienNaEkranie(od) : `${dzienNaEkranie(od)}–${dzienNaEkranie(doDnia)}`;
   const podsumowanie = await API.get(`/api/eksport/tras/podsumowanie?od=${od}&do=${doDnia}`
     + (kierowcaId ? '&kierowca=' + kierowcaId : '') + (autoId ? '&auto=' + autoId : '')).catch(e => ({ blad: poLudzku(e) }));
   const zaDlugo = !podsumowanie.blad && podsumowanie.dni > podsumowanie.maks_dni_zdjec;

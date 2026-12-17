@@ -390,7 +390,7 @@ async function pokazSugestie() {
   stanImportu.sugestie = w;
   const dzien = iso => {
     const d = new Date(iso + 'T12:00:00');
-    return polskaData(iso) + ' (' + ['niedz.', 'pon.', 'wt.', 'śr.', 'czw.', 'pt.', 'sob.'][d.getDay()] + ')';
+    return dzienNaEkranie(iso) + ' (' + ['niedz.', 'pon.', 'wt.', 'śr.', 'czw.', 'pt.', 'sob.'][d.getDay()] + ')';
   };
   const znak = n => (n > 0 ? '+' : '') + n;
   pole.innerHTML = w.propozycje.length || w.bez_decyzji.length ? `
@@ -404,7 +404,7 @@ async function pokazSugestie() {
         <p class="male slaby" style="margin:4px 0 6px">${escHtml(p.powod)}</p>
         <div class="tabela-przewijana"><table><tbody>
           ${p.zmiany.map(z => `<tr><td>${escHtml(z.dokument || '')}</td><td>${escHtml(z.klient)}</td>
-            <td class="male">${polskaData(z.od)} → <b>${polskaData(z.do)}</b></td>
+            <td class="male">${dzienNaEkranie(z.od)} → <b>${dzienNaEkranie(z.do)}</b></td>
             <td class="male slaby">${z.dni ? znak(z.dni) + ' ' + odmiana(Math.abs(z.dni), 'dzień', 'dni', 'dni') : 'bez zmiany'}</td></tr>`).join('')}
         </tbody></table></div>
       </div>`).join('')}
@@ -488,14 +488,14 @@ async function pokazPodgladImportu(zachowajPrzesuniecia) {
         <div class="tabela-przewijana" style="max-height:340px;overflow-y:auto">
           <table><thead><tr><th>Dzień</th><th>Kierowca</th><th>Punkty</th></tr></thead>
           <tbody>${plan.trasy.slice(0, 60).map(t => `<tr>
-            <td>${polskaData(t.data)}</td>
+            <td>${dzienNaEkranie(t.data)}</td>
             <td>${escHtml(t.kierowca_tekst || nazwaKierowcyZFormularza() || 'do przydzielenia')}</td>
             <td class="male">${t.przystanki.map(x => x.duplikat
               ? `<span class="slaby" style="text-decoration:line-through">${escHtml(x.klient.nazwa)}</span>
                  <span class="slaby">— ${escHtml(x.duplikat)}</span>`
               : `${escHtml(x.klient.nazwa)}${x.godzina ? ' <span class="slaby">' + x.godzina + '</span>' : ''}${
                   x.data_pierwotna && x.data_pierwotna !== t.data
-                    ? ' <span class="slaby">(było ' + polskaData(x.data_pierwotna) + ')</span>' : ''}`
+                    ? ' <span class="slaby">(było ' + dzienNaEkranie(x.data_pierwotna) + ')</span>' : ''}`
             ).join('<br>')}</td>
           </tr>`).join('')}</tbody></table>
         </div>

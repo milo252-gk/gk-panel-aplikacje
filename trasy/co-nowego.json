@@ -1,0 +1,36 @@
+{
+  "aplikacja": "trasy",
+  "opis": "Co nowego w Panelu Zarządczym SP. Okno pokazuje raz najnowszy wpis (najwyżej 5 punktów dla ról osoby, w tej kolejności); historia jest w Instrukcji. dla = role (puste = wszyscy): kierowca, biuro (Spedytor), admin (Szef Sprzedaży / Menedżer), podglad, prezes, podglad_spedytora, handlowiec, przedstawiciel, sprzedaz (ekran Sprzedaży). Punkty ułożone tak, że każda kombinacja ról mieści się w 5.",
+  "wpisy": [
+    {
+      "id": "2026.12.16",
+      "data": "2026-12-16",
+      "tytul": "Nowe kolory, nowa instrukcja, zmiany w spedycji i sprzedaży",
+      "okno": false,
+      "punkty": [
+        { "tekst": "Nowe kolory: jeden kolor znaczy wszędzie to samo — czerwony pilne, żółty czeka na decyzję, niebieski w toku, zielony zrobione; pomarańczowy to tylko przycisk do kliknięcia. Nowa Instrukcja w menu: najpierw legenda, potem tylko to, co dotyczy Twojej roli („Pobierz PDF” zapisze ją do pliku).",
+          "dla": [] },
+        { "tekst": "Zdjęcia na trasie: przy załadunku jedno zdjęcie całego ładunku (bez WZ). U klienta zdjęcie każdego WZ — ma być widać numer i podpis klienta — i jedno zdjęcie ładunku. Numeru nie sprawdzasz, podpisu na telefonie nie ma. Nie da się zrobić zdjęć? „Nie mogę zakończyć” z powodem.",
+          "dla": ["kierowca"] },
+        { "tekst": "Od 15.12.2026 biuro dodaje WZ przy każdym punkcie — bez nich trasa nie ruszy; wtedy zadzwoń do biura. Każda trasa ma numer „Nr …” — podawaj go przy rozmowie z biurem.",
+          "dla": ["kierowca"] },
+        { "tekst": "Od 15.12.2026 przy każdym punkcie (dostawa i odbiór) dodajesz każdy WZ — zdjęcie albo numer; bez tego trasa nie wyjedzie. Odbiory: „+ Odbiór SP Wolsztyn” i „+ Odbiór GK Rostarzewo”. WZ wpisuje też nowa rola Podgląd Spedycji (widzi to, co Spedytor).",
+          "dla": ["biuro", "admin"] },
+        { "tekst": "Przy czekających punktach dodajesz, poprawiasz i usuwasz WZ — zdjęcie albo numer. Od 15.12.2026 bez WZ przy każdym punkcie trasa nie wyjedzie.",
+          "dla": ["podglad"] },
+        { "tekst": "Nowa rola Podgląd Spedycji: widzisz to, co Spedytor (Pulpit, Trasy, Zaległe, dowody, Klienci), a zapisujesz tylko WZ — przy każdym punkcie każdy WZ (zdjęcie albo numer); bez tego trasa nie wyjedzie.",
+          "dla": ["podglad_spedytora"] },
+        { "tekst": "Kierowca u klienta robi zdjęcie każdego WZ (z numerem i podpisem) i ładunku; numerów już nie potwierdza. Odczytany numer to tylko podpowiedź — żółty znak przy WZ, gdy na zdjęciu jest inny. „Nie mogę zakończyć” zwalnia ze zdjęć WZ (czerwony znacznik).",
+          "dla": ["biuro", "admin", "podglad", "podglad_spedytora", "prezes"] },
+        { "tekst": "Każda trasa ma numer „Nr …” — widać go na listach, w oknie trasy i w plikach.",
+          "dla": ["biuro", "podglad", "podglad_spedytora"] },
+        { "tekst": "Każda trasa ma numer „Nr …” — widać go wszędzie, także w plikach. Statystyki → Eksport: kafle Zdjęcia (ZIP), Raport PDF i Excel dla okresu, kierowcy i auta.",
+          "dla": ["admin", "prezes"] },
+        { "tekst": "Sprzedaż: na karcie zadania „Zakończ i zarejestruj wynik” — wynik, notatka i od razu następny krok. Wynik wyjazdu „Złożył zamówienie” liczy się do KPI jak w dawnym CRM.",
+          "dla": ["admin", "prezes"] },
+        { "tekst": "Sprzedaż: na karcie zadania „Zakończ i zarejestruj wynik” — wynik, notatka i od razu następny krok; „Złożył zamówienie” przy wyjeździe liczy się do KPI jak w CRM. Widok „Zespół” i realizację KPI widzisz teraz i Ty.",
+          "dla": ["handlowiec", "przedstawiciel"] }
+      ]
+    }
+  ]
+}

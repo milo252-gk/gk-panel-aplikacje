@@ -562,7 +562,7 @@ async function wstawPotwierdzeniaZasad(pole) {
   karta.innerHTML = `<div class="karta-gora"><h2>Potwierdzili nowe zasady</h2><span class="plakietka">${lista.length}</span></div>
     <p class="male slaby">${escHtml(w.tytul || '')} — każda osoba potwierdza raz („Rozumiem”).</p>
     ${lista.length ? `<div class="tabela-przewijana"><table><thead><tr><th>Data</th><th>Osoba</th><th>Rola</th></tr></thead><tbody>${
-      lista.map(x => `<tr><td>${escHtml(polskaData(String(x.kiedy).slice(0, 10)))} ${escHtml(samaGodzina(x.kiedy))}</td>
+      lista.map(x => `<tr><td>${escHtml(chwilaNaEkranie(x.kiedy))}</td>
         <td>${escHtml(x.imie)}</td><td class="male slaby">${escHtml(x.rola || '')}</td></tr>`).join('')}</tbody></table></div>`
       : '<div class="pusto">Jeszcze nikt nie potwierdził.</div>'}`;
   pole.appendChild(karta);

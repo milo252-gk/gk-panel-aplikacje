@@ -199,7 +199,7 @@ function oknoTrasyZSzablonu(s, kierowcy, busy) {
           data: dzien,
           kierowca: document.getElementById('ts-kierowca').value || null,
           pojazd: document.getElementById('ts-pojazd').value || null,
-        }, { opis: 'trasa z zapisanej „' + s.nazwa + '” na ' + polskaData(dzien) }), 'Trasa utworzona');
+        }, { opis: 'trasa z zapisanej „' + s.nazwa + '” na ' + dzienNaEkranie(dzien) }), 'Trasa utworzona');
         if (!w) return;
         z();
         pokazEkran(w.wKolejce ? 'trasy' : 'trasa', w.wKolejce ? { data: dzien } : { id: w.id });
@@ -304,7 +304,7 @@ EKRANY.zaladunek = {
               ${czekaPlyty ? `<span class="dopisek do-zabrania-czeka">${ikonka('ostrzezenie')}zaznacz „Sprawdzone — brak widocznych uszkodzeń”</span>` : ''}
               ${jestCoZabrac(p) ? `<span class="dopisek${czekaZabrane ? ' do-zabrania-czeka' : ''}">${ikonka('paczka')}do zabrania dodatkowo${
                   czekaZabrane ? ' — zaznacz „Zabrane”' : p.zabrane_o ? ' — zabrane' : ''}</span>` : ''}
-              ${p.z_dnia ? `<span class="dopisek">${ikonka('zegar')}zaległe z ${escHtml(polskaData(p.z_dnia))}</span>` : ''}
+              ${p.z_dnia ? `<span class="dopisek">${ikonka('zegar')}zaległe z ${escHtml(dzienNaEkranie(p.z_dnia))}</span>` : ''}
               ${naPozniej ? `<span class="dopisek do-zabrania-czeka">${ikonka('zegar')}załadujesz później</span>` : ''}
               ${p.notatka_zaladunku ? `<span class="dopisek">${ikonka('notatka')}${escHtml(p.notatka_zaladunku)}</span>` : ''}
             </span>

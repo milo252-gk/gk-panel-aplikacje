@@ -212,7 +212,7 @@ function opisCzasuAuta(czas) {
   const wczoraj = przesunDate(dzisiaj(), -1);
   if (dzien === dzisiaj()) return `dziś ${godz}`;
   if (dzien === wczoraj) return `ostatnia pozycja wczoraj ${godz}`;
-  return `ostatnia pozycja ${polskaData(dzien)} ${godz}`;
+  return `ostatnia pozycja ${dzienNaEkranie(dzien)} ${godz}`;
 }
 
 function chipyAutHtml(wszystkie) {
@@ -449,7 +449,7 @@ function kafelkiPulpitu(s) {
   });
   if (braki) lista.push({
     kod: 'braki', etykieta: 'Do sprawdzenia', liczba: braki.braki.length,
-    klasa: braki.braki.some(b => b.rodzaj === 'brak_raportu' || b.rodzaj === 'licznik') ? 'uwaga' : '', idzie: 'braki',
+    klasa: 'uwaga', idzie: 'braki',   // słownik 16.12 (właściciel): „Do sprawdzenia” to sprawa do decyzji — zawsze żółta
     opis: braki.braki.slice(0, 2).map(b => b.opis).join('; ') + (braki.braki.length > 2 ? '…' : '') + ' — zobacz wszystko',
     od: braki.od, do: braki.do,
   });
@@ -499,7 +499,7 @@ function rysujLiczbyPulpitu() {
   if (!linia) return;
   const l = liczbyPulpitu(pulpitSprawy);
   // Stan to kolor plakietki wg słownika GK: pilne = czerwona, uwaga = bursztynowa, zwykła liczba dnia = szara.
-  const KLASY = { pilne: 'p-nieudane', uwaga: 'p-w_toku' };
+  const KLASY = { pilne: 'p-nieudane', uwaga: 'p-uwaga' };
   const znak = k => {
     const klasa = 'plakietka ' + (KLASY[k.klasa] || 'p-oczekuje');
     const opis = (typeof MiaryTras !== 'undefined' && MiaryTras.title('p-' + k.kod)) || k.opis || '';   // „jak liczymy” — dawne „i” kafelka
@@ -598,7 +598,7 @@ EKRANY.trasy = {
         ${przyciskImportuTras()}
         ${menuPobierzTras(data, data)}
         ${menuWiecejTras([pozycjaPobierzWWiecej(), pozycjaImportuWWiecej(),
-          kontoBiura() ? `<button type="button" id="t-powtorz" title="Kopiuje trasy ostatniego dnia, w którym były, na ${polskaData(data)}">${ikonka('powtarzaj')}Powtórz wczoraj</button>` : '',
+          kontoBiura() ? `<button type="button" id="t-powtorz" title="Kopiuje trasy ostatniego dnia, w którym były, na ${dzienNaEkranie(data)}">${ikonka('powtarzaj')}Powtórz wczoraj</button>` : '',
           przyciskCzyszczeniaTras()])}
       </div>
       ${htmlFiltrow(f, def, widoczne.length, trasy.length)}
@@ -606,9 +606,9 @@ EKRANY.trasy = {
           Nie masz jeszcze żadnego konta kierowcy. Załóż je w Ustawieniach → Ludzie.</div>`}
       ${widoczne.length ? kartyTrasWgAuta(widoczne)
         : `<div class="karta"><div class="pusto"><span class="duza-ikona">${GKIkony.html('mapa', 38)}</span>
-             ${!bezFiltrow && trasy.length ? `Na ${polskaData(data)} żadna trasa nie pasuje do wybranych filtrów.
+             ${!bezFiltrow && trasy.length ? `Na ${dzienNaEkranie(data)} żadna trasa nie pasuje do wybranych filtrów.
                <div style="margin-top:8px"><button type="button" class="maly" data-filtr-wyczysc>Wyczyść filtry</button></div>`
-               : `Na ${polskaData(data)} nie ma jeszcze trasy.`}
+               : `Na ${dzienNaEkranie(data)} nie ma jeszcze trasy.`}
              ${bezFiltrow || !trasy.length ? przyciskiPustegoDnia() : ''}</div></div>`}`;
 
     podepnijPrzelacznikWidokuTras(pole, data);
@@ -655,20 +655,20 @@ async function powtorzTrasyZPoprzedniegoDnia(naDzien, ileJuzJest) {
   if (!dzien) { komunikat('W ostatnim tygodniu przed tym dniem nie było tras', 'uwaga'); return; }
   const trasy = zrodlowe.filter(t => t.data === dzien);
   const ile = trasy.length;
-  const ktory = dzien === przesunDate(naDzien, -1) ? 'wczorajszego dnia' : 'dnia ' + polskaData(dzien);
+  const ktory = dzien === przesunDate(naDzien, -1) ? 'wczorajszego dnia' : 'dnia ' + dzienNaEkranie(dzien);
   if (!await potwierdz('Powtórzyć trasy?',
-    `Skopiuję ${ile} ${odmiana(ile, 'trasę', 'trasy', 'tras')} z ${ktory} na ${polskaData(naDzien)}: punkty i kolejność, bez potwierdzeń dostaw.`
+    `Skopiuję ${ile} ${odmiana(ile, 'trasę', 'trasy', 'tras')} z ${ktory} na ${dzienNaEkranie(naDzien)}: punkty i kolejność, bez potwierdzeń dostaw.`
     + (ileJuzJest ? ` Ten dzień ma już ${ileJuzJest} ${odmiana(ileJuzJest, 'trasę', 'trasy', 'tras')} — kopie dojdą obok.` : ''),
     { tak: 'Skopiuj', nie: 'Anuluj' })) return;
   let zrobione = 0;
   for (const t of trasy) {
     const nowa = await sprobuj(() => zapisBiura('POST', `/api/trasy/${t.id}/kopiuj`, { data: naDzien }, {
-      opis: `kopia trasy „${t.nazwa || polskaData(t.data)}” na ${polskaData(naDzien)}`,
+      opis: `kopia trasy „${t.nazwa || dzienNaEkranie(t.data)}” na ${dzienNaEkranie(naDzien)}`,
     }));
     if (!nowa) { komunikat(`Skopiowano ${zrobione} z ${ile} tras — reszty nie udało się skopiować`, 'blad'); break; }
     zrobione++;
   }
-  if (zrobione === ile) komunikat(`Skopiowano ${zrobione} ${odmiana(zrobione, 'trasę', 'trasy', 'tras')} na ${polskaData(naDzien)}`, 'ok');
+  if (zrobione === ile) komunikat(`Skopiowano ${zrobione} ${odmiana(zrobione, 'trasę', 'trasy', 'tras')} na ${dzienNaEkranie(naDzien)}`, 'ok');
   pokazEkran('trasy', { data: naDzien });
 }
 
@@ -918,7 +918,7 @@ function htmlFiltrow(f, def, ile, razem) {
   const nazwaOpcji = (opcje, id) => { const o = (opcje || []).find(p => String(p[0]) === String(id)); return o ? o[1] : String(id); };
   const opis = k => {
     if (k === 'sort') return FILTRY_SORTOWANIA[f.sort].toLowerCase();
-    if (k === 'od' || k === 'do') return polskaData(f[k]);
+    if (k === 'od' || k === 'do') return dzienNaEkranie(f[k]);
     if (k === 'status') return nazwaOpcji(def.statusy, f.status);
     if (k === 'kierowca') return f.kierowca === '-' ? 'bez kierowcy' : nazwaOpcji(def.kierowcy, f.kierowca);
     if (k === 'auto') return f.auto === '-' ? 'bez auta' : nazwaOpcji(def.auta, f.auto);
@@ -1017,7 +1017,7 @@ function defFiltrowTras(widok, trasy, kierowcy, filtrAuta) {
 
 /* Jedno zdanie o zakresie dat widoku Lista (T-23): dawniej to samo mówiły dwa miejsca — uwaga w pasku filtrów i wiersz pod nim. */
 function opisZakresuListy(od, doDnia, wybraneDaty, przyciete) {
-  return `Trasy od ${polskaData(od)} do ${polskaData(doDnia)}`
+  return `Trasy od ${dzienNaEkranie(od)} do ${dzienNaEkranie(doDnia)}`
     + (wybraneDaty ? '' : ' — bez wybranych dat: 30 dni wstecz i 14 dni do przodu')
     + (przyciete ? ' (najwyżej 366 dni)' : '');
 }
@@ -1055,9 +1055,9 @@ async function rysujListeTras(pole, data, kierowcy) {
     ${dniZTrasami.length ? dniZTrasami.map(dz => {
       const lista = odwolaneNaKoniec(wg[dz]);
       const nr = (new Date(dz + 'T12:00:00').getDay() + 6) % 7;
-      return `<section class="dzien-tygodnia${dz === dzis ? ' dzisiaj' : ''}" aria-label="${DNI_TYGODNIA[nr]} ${polskaData(dz)}">
+      return `<section class="dzien-tygodnia${dz === dzis ? ' dzisiaj' : ''}" aria-label="${DNI_TYGODNIA[nr]} ${dzienNaEkranie(dz)}">
           <div class="dzien-tygodnia-gora">
-            <span class="dzien-tygodnia-nazwa"><b>${DNI_TYGODNIA[nr]}</b> ${polskaData(dz)}${dz === dzis ? ' <span class="plakietka p-w_toku">dziś</span>' : ''}</span>
+            <span class="dzien-tygodnia-nazwa"><b>${DNI_TYGODNIA[nr]}</b> ${dzienNaEkranie(dz)}${dz === dzis ? ' <span class="plakietka p-w_toku">dziś</span>' : ''}</span>
             <span class="male slaby dzien-tygodnia-podsumowanie">${podsumowanieDnia(lista)}</span>
           </div>
           ${kartyTrasWgAuta(lista)}
@@ -1085,7 +1085,7 @@ function podsumowanieDnia(trasy) {
   const doPrzyjecia = czynne.reduce((s, t) => s + (t.ile_do_przyjecia || 0), 0);
   // „0 z 1 punktu” (dopełniacz jak w karcie trasy i na Pulpicie) — było „0 z 1 punktów” (audyt 7/8.12).
   return `${czynne.length} ${odmiana(czynne.length, 'trasa', 'trasy', 'tras')} · ${ok} z ${ile} ${odmiana(ile, 'punktu', 'punktów', 'punktów')} dostarczone`
-    + (doPrzyjecia ? ` · <b style="color:var(--zolty)">${ikonka('klepsydra')}${doPrzyjecia} do zatwierdzenia</b>` : '');
+    + (doPrzyjecia ? ` · <span class="plakietka p-uwaga">${ikonka('klepsydra')}${doPrzyjecia} do zatwierdzenia</span>` : '');
 }
 
 /* Widok „Tydzień” w kolumnach (właściciel 2026-12-02, wzór: kalendarz zadań ze zrzutu): dni obok siebie, nagłówek
@@ -1148,7 +1148,7 @@ function kartaTrasyTydzien(t, dzis) {
   // Długa trasa („+ jeszcze N”, właściciel 2.12): 1. klik rozwija WSZYSTKICH klientów w kolejności jazdy ze stanem
   // (✓ ✗ •) i pokazuje pod kartą „Otwórz trasę” / „Zwiń”; kolejny klik w kartę ją zwija. Krótkie otwierają się od razu.
   const dluga = klienci.length > KLIENCI_NA_KARCIE;
-  const meta = [t.wyjazd_o ? escHtml(t.wyjazd_o) : '', `<b>${escHtml(polskaData(t.data))}</b>`,
+  const meta = [t.wyjazd_o ? escHtml(t.wyjazd_o) : '', escHtml(dzienNaEkranie(t.data)),   // §1d.9: pogrubione tylko kierowca i auto
     `<b>${escHtml(t.kierowca_imie || 'bez kierowcy')}</b>`, `<b>${escHtml(t.pojazd_nazwa || 'bez auta')}</b>`].filter(Boolean).join(' · ');
   const slowo = etykietaStatusuTrasy(t.status);
   const karta = `<button type="button" class="karta-tygodnia kt-${stanK}" data-trasa="${t.id}"${dluga ? ' data-rozwin aria-expanded="false"' : ''}>
@@ -1161,7 +1161,7 @@ function kartaTrasyTydzien(t, dzis) {
       <span class="kt-stopka"><span>${escHtml(slowo.charAt(0).toUpperCase() + slowo.slice(1))} · ${(t.ile_ok || 0) + (t.ile_nie || 0)
         ? `${t.ile_ok || 0} z ${t.ile || 0}` : `${t.ile || 0} ${odmiana(t.ile || 0, 'punkt', 'punkty', 'punktów')}`}${
         t.ile_nie ? `, <b class="kt-nie-tekst">${t.ile_nie} ${odmiana(t.ile_nie, 'nieudana', 'nieudane', 'nieudanych')}</b>` : ''}</span>${
-        t.ile_do_przyjecia ? `<b class="kt-uwaga">${ikonka('klepsydra', 16)}${t.ile_do_przyjecia} do zatwierdzenia</b>` : ''}${
+        t.ile_do_przyjecia ? `<span class="plakietka p-uwaga kt-uwaga">${ikonka('klepsydra', 16)}${t.ile_do_przyjecia} do zatwierdzenia</span>` : ''}${
         t.ile_uwag ? `<b class="kt-uwaga">${ikonka('ostrzezenie', 16)}uwagi: ${t.ile_uwag}</b>` : ''}</span>
     </button>`;
   if (!dluga) return karta;
@@ -1220,10 +1220,10 @@ async function rysujTydzienTras(pole, data, kierowcy) {
     ${dni.map(dz => {
       const lista = wg[dz] || [];
       const ile = lista.filter(t => t.status !== 'odwolana').length;
-      return `<section class="kolumna-dnia${dz === dzis ? ' dzisiaj' : ''}" data-dzien="${dz}" aria-label="${DNI_TYGODNIA[nrDnia(dz)]} ${polskaData(dz)}">
+      return `<section class="kolumna-dnia${dz === dzis ? ' dzisiaj' : ''}" data-dzien="${dz}" aria-label="${DNI_TYGODNIA[nrDnia(dz)]} ${dzienNaEkranie(dz)}">
           <div class="kolumna-dnia-gora" title="${escHtml(podsumowanieDnia(lista).replace(/<[^>]*>/g, ''))}">
             <b>${nazwaDnia(dz)}</b>
-            <span class="kolumna-dnia-data">${polskaData(dz).slice(0, 5)}${ile ? ' · ' + ile : ''}</span>
+            <span class="kolumna-dnia-data">${dzienNaEkranie(dz)}${ile ? ' · ' + ile : ''}</span>
           </div>
           <div class="kolumna-dnia-karty">
             ${lista.length ? lista.map(t => kartaWKolumnieDnia(t, dzis)).join('')
@@ -1366,7 +1366,7 @@ function grupyDoPrzyjecia(lista) {
     if (!wg.has(x.trasa)) wg.set(x.trasa, {
       trasa: x.trasa, pozycje: [], dostarczone: [],
       // Data raz: bez własnej nazwy trasy zaczynamy od słowa „Trasa” (dawniej „Trasa 18.11.2026 · … · 18.11.2026”).
-      nazwa: [x.trasa_nazwa || 'Trasa', x.kierowca_imie, polskaData(x.data)].filter(Boolean).join(' · '),
+      nazwa: [x.trasa_nazwa || 'Trasa', x.kierowca_imie, dzienNaEkranie(x.data)].filter(Boolean).join(' · '),
     });
     const g = wg.get(x.trasa);
     g.pozycje.push(x);
@@ -1482,9 +1482,15 @@ function bezDowoduPowod(x) {
   return x && x.status === 'dostarczone' && n.startsWith(PREFIKS_BEZ_DOWODU_BIURA) ? n.slice(PREFIKS_BEZ_DOWODU_BIURA.length).trim() : '';
 }
 
+/* Zasady 16.12 (trasa z WZ, od 15.12.2026 — pole programu `wymogi_wz` w „Do zatwierdzenia” albo dzień trasy `data_trasy` /
+   `data`): telefon nie zbiera podpisu ani notatki i nie pokazuje wymogów punktu (kierowca.js: `wz ? [] : …`) — u klienta
+   zdjęcie każdego WZ i jedno zdjęcie ładunku pilnuje serwer. Brakiem może być tylko zdjęcie (ładunku); podpis, notatka
+   i numer zamówienia nie są brakiem. Stare trasy (sprzed 15.12) bez zmian. Wymogów zapisanych w punkcie nie ruszamy. */
 function brakiDowodow(x) {
   if (x.status !== 'dostarczone') return [];
-  const wymogi = String(x.wymogi || '').split(',').filter(Boolean);
+  const dataTrasy = x.data_trasy || x.data;
+  const zasadyWz = !!x.wymogi_wz || (!!dataTrasy && typeof wzTrasyBiura === 'function' && wzTrasyBiura({ data: dataTrasy }));
+  const wymogi = String(x.wymogi || '').split(',').filter(Boolean).filter(w => !zasadyWz || w === 'zdjecie');
   const zal = x.zalaczniki || [];
   const ma = {
     podpis: zal.some(z => z.typ === 'podpis'),
@@ -1748,14 +1754,14 @@ function podepnijPrzenosinyNaJutro(pole, trasy, poZapisie) {
     let data = jutro();
     try { data = (await API.get('/api/dzien-roboczy?po=' + dzisiaj())).data || data; } catch (e) { /* zostaje jutro */ }
     if (!await potwierdz(data === jutro() ? 'Przenieść na jutro?' : 'Przenieść na najbliższy dzień pracy?',
-      `Punkt trafi na trasę ${polskaData(data)}${trasa.kierowca_imie ? ' — ' + trasa.kierowca_imie : ''}.`)) return;
+      `Punkt trafi na trasę ${dzienNaEkranie(data)}${trasa.kierowca_imie ? ' — ' + trasa.kierowca_imie : ''}.`)) return;
     const w = await zRyzykiemKolejki(
       { punkty: [punkt], data, kierowca: trasa.kierowca || null },
       d => zapisBiura('POST', '/api/zalegle/przenies', d, {
-        opis: 'przeniesienie nieudanej dostawy na ' + polskaData(data), zrodla: ['/api/zalegle'],
+        opis: 'przeniesienie nieudanej dostawy na ' + dzienNaEkranie(data), zrodla: ['/api/zalegle'],
       }));
     if (!w) return;
-    komunikat(w.wKolejce ? KOMUNIKAT_KOLEJKI_BIURA : 'Przeniesione na ' + polskaData(data), 'ok');
+    komunikat(w.wKolejce ? KOMUNIKAT_KOLEJKI_BIURA : 'Przeniesione na ' + dzienNaEkranie(data), 'ok');
     poZapisie();
   });
 }
@@ -1787,7 +1793,7 @@ function sekcjaZatwierdzonychHtml(punkty, token) {
         : `<span class="plakietka p-nieudane" style="margin-left:6px">${ikonka('zamknij')}${escHtml(x.powod || 'nieudane')}</span>`}
       <span class="plakietka p-oczekuje" style="margin-left:6px">${x.przyjete_auto ? 'zatwierdzone automatycznie' : 'zatwierdzone przez biuro'}</span>
       ${x.zamkniete_auto ? '<span class="plakietka p-oczekuje" style="margin-left:6px">zamknięte automatycznie</span>' : ''}
-      <div class="male slaby">${escHtml(x.kierowca_imie || '')} · ${escHtml(polskaData(x.data))} · zatwierdzono ${escHtml(polskaData(x.przyjeto_o))} ${escHtml(samaGodzina(x.przyjeto_o))}</div>
+      <div class="male slaby">${escHtml(x.kierowca_imie || '')} · ${escHtml(dzienNaEkranie(x.data))} · zatwierdzono ${escHtml(dzienNaEkranie(x.przyjeto_o))} ${escHtml(samaGodzina(x.przyjeto_o))}</div>
       ${x.notatka ? `<div class="male">${escHtml(x.notatka)}</div>` : ''}
       ${htmlDowodow(x, token, true)}
       <div class="przyciski" style="margin-top:6px"><button class="maly" data-do-trasy="${x.trasa}">Trasa</button></div>
@@ -1878,11 +1884,11 @@ function wierszDoPrzyjecia(x, token, pokazNr) {
   return `<div class="dp-wiersz${miniatury ? '' : ' dp-bez-zdjec'}">
         <div class="dp-tekst">
           <b>${escHtml(x.klient_nazwa)}</b>
-          ${x.status === 'dostarczone' ? ('<span class="plakietka p-dostarczone" style="margin-left:6px">' + ikonka('haczyk') + 'dostarczone</span>')
+          ${x.status === 'dostarczone' ? ('<span class="plakietka p-uwaga" style="margin-left:6px">' + ikonka('haczyk') + 'dostarczone</span>')
             : `<span class="plakietka p-nieudane" style="margin-left:6px">${ikonka('zamknij')}${escHtml(x.powod)}</span>`}${
             plyty && plyty.kolor === 'ok' ? `<span class="plakietka p-dostarczone dp-plyty" style="margin-left:6px" title="${escHtml(plyty.pelny + (plyty.kto ? ' — ' + plyty.kto : ''))}">${ikonka('haczyk')}${escHtml(plyty.krotko)}</span>` : ''}${
             zabr && zabr.kolor === 'ok' ? `<span class="plakietka p-dostarczone dp-zabrane" style="margin-left:6px" title="${escHtml('Zabrane — ' + zabr.kto)}">${ikonka('paczka')}zabrane</span>` : ''}
-          <div class="male slaby">${pokazNr ? plakietkaNrTrasy({ id: x.trasa }) + ' ' : ''}${escHtml(x.kierowca_imie || '')}${x.pojazd_nazwa ? ' · ' + escHtml(x.pojazd_nazwa) + (x.rejestracja ? ' (' + escHtml(x.rejestracja) + ')' : '') : ''} · ${polskaData(x.data)} ${samaGodzina(x.zamkniete_o)}${
+          <div class="male slaby">${pokazNr ? plakietkaNrTrasy({ id: x.trasa }) + ' ' : ''}${escHtml(x.kierowca_imie || '')}${x.pojazd_nazwa ? ' · ' + escHtml(x.pojazd_nazwa) + (x.rejestracja ? ' (' + escHtml(x.rejestracja) + ')' : '') : ''} · ${dzienNaEkranie(x.data)} ${samaGodzina(x.zamkniete_o)}${
             x.odebral ? ' · odebrał: ' + escHtml(x.odebral) : ''}${!token && x.ile_zalacznikow ? (' · ' + ikonka('spinacz')) + x.ile_zalacznikow : ''}</div>
           ${bezDowoduPowod(x) ? `<div class="dp-pole dp-brak">${ikonka('ostrzezenie')}Zakończone bez pełnego dowodu — powód kierowcy: ${escHtml(bezDowoduPowod(x))}</div>` : ''}
           ${braki.length ? `<div class="dp-pole dp-brak">Brakuje: ${escHtml(braki.join(', '))}</div>` : ''}
@@ -1929,7 +1935,7 @@ async function rysujDoPrzyjecia(el, poZmianie) {
   idyDoPrzyjeciaPulpitu = wszystkie.map(x => x.id);     // B4: nowa dostawa (id spoza zapamiętanych) odsłania ukrytą sekcję
   if (!widoczna.length) {
     el.innerHTML = `<h2 style="margin-top:20px">Do zatwierdzenia
-      <span class="plakietka p-w_toku" style="margin-left:6px">0 z ${wszystkie.length}</span>${przyciskUkryjSekcje('przyjecie')}</h2>
+      <span class="plakietka p-uwaga" style="margin-left:6px">0 z ${wszystkie.length}</span>${przyciskUkryjSekcje('przyjecie')}</h2>
       <p class="male slaby">Filtry ukrywają wszystkie dostawy czekające na zatwierdzenie (${wszystkie.length}) — kliknij „Wyczyść filtry”.</p>`;
     zastosujUkryciaPulpitu();
     return wszystkie.length;
@@ -1939,13 +1945,14 @@ async function rysujDoPrzyjecia(el, poZmianie) {
   let token = '';
   try { token = await tokenDoPlikow(); } catch (e) { token = ''; }
   el.innerHTML = `<h2 style="margin-top:20px">Do zatwierdzenia
-      <span class="plakietka p-w_toku" style="margin-left:6px">${lista.length === wszystkie.length ? lista.length : lista.length + ' z ' + wszystkie.length}</span>${przyciskUkryjSekcje('przyjecie')}</h2>
+      <span class="plakietka p-uwaga" style="margin-left:6px">${lista.length === wszystkie.length ? lista.length : lista.length + ' z ' + wszystkie.length}</span>${przyciskUkryjSekcje('przyjecie')}</h2>
     <p class="male slaby" style="margin:0 0 6px">Dostawy zatwierdzają się same 15 minut po zamknięciu całej trasy
       — do tego czasu możesz zwrócić kierowcy to, co trzeba poprawić.</p>
     <div class="karta">${grupyDoPrzyjecia(lista).map(g => `${g.pozycje.length > 1 ? `
       <div class="przyciski" style="justify-content:space-between;align-items:center;padding:8px 0 2px;border-bottom:2px solid var(--ramka)">
         <b>${plakietkaNrTrasy({ id: g.trasa })} ${escHtml(g.nazwa)} <span class="slaby male">· ${g.pozycje.length} ${odmiana(g.pozycje.length, 'dostawa czeka', 'dostawy czekają', 'dostaw czeka')}${
           /* Przycisk zbiorczy zatwierdza tylko dostarczone — nieudane zostają do decyzji przy każdej z osobna. */
+          /* Słownik kolorów 16.12 (właściciel): zbiorczy „Zatwierdź dostarczone (N)” zostaje pomarańczowy także przy kilku trasach. */
           g.dostarczone.length > 1 && g.pozycje.length > g.dostarczone.length
             ? ` (${g.pozycje.length - g.dostarczone.length} ${odmiana(g.pozycje.length - g.dostarczone.length, 'nieudana', 'nieudane', 'nieudanych')} — zatwierdź osobno)` : ''}</span></b>
         ${g.dostarczone.length > 1 ? `<button class="maly glowny" data-przyjmij-trase="${g.trasa}">${ikonka('haczyk')}Zatwierdź dostarczone (${g.dostarczone.length})</button>` : ''}
@@ -2079,14 +2086,14 @@ async function zmienPrzydzial(wybor) {
 
 function kartaTrasy(t) {
   return `<button class="przystanek s-oczekuje" data-trasa="${t.id}" style="border-left-color:${
-    t.status === 'zakonczona' ? 'var(--zielony)' : t.status === 'w_toku' ? 'var(--zolty)' : 'var(--akcent)'}">
+    t.status === 'zakonczona' ? 'var(--zielony)' : t.status === 'w_toku' ? 'var(--niebieski)' : 'var(--szary)'}">
       <span class="numer" title="${t.ile} ${odmiana(t.ile, 'punkt', 'punkty', 'punktów')} na trasie">${t.ile}</span>
       <span class="srodek">
         <span class="nazwa nazwa-trasy">${plakietkaNrTrasy(t)}${t.nazwa ? `<span>${escHtml(t.nazwa)}</span>` : ''}</span>
         <span class="adres">${opisTrasyHtml(t)}</span>
         <span class="dopisek">${t.ile_ok} ${odmiana(t.ile_ok, 'dostarczona', 'dostarczone', 'dostarczonych')}${
           t.ile_nie ? ', ' + t.ile_nie + ' ' + odmiana(t.ile_nie, 'nieudana', 'nieudane', 'nieudanych') : ''}
-          z ${t.ile}${t.ile_uwag ? ` · <b style="color:var(--zolty)">${ikonka('ostrzezenie')}Uwagi w trasie: ${t.ile_uwag}</b>` : ''}${t.ile_do_przyjecia ? ` · <b style="color:var(--zolty)">${ikonka('klepsydra')}${t.ile_do_przyjecia + ' do zatwierdzenia'}</b>` : ''}</span>
+          z ${t.ile}${t.ile_uwag ? ` · <span class="plakietka p-uwaga">${ikonka('ostrzezenie')}Uwagi w trasie: ${t.ile_uwag}</span>` : ''}${t.ile_do_przyjecia ? ` · <span class="plakietka p-uwaga">${ikonka('klepsydra')}${t.ile_do_przyjecia + ' do zatwierdzenia'}</span>` : ''}</span>
       </span>
       <span class="prawo"><span class="plakietka p-${t.status}">${escHtml(etykietaStatusuTrasy(t.status))}</span></span>
     </button>`;
@@ -2150,7 +2157,7 @@ function znacznikFlotexu(f) {
       + (ikonka('ostrzezenie') + 'niesprawne</span>');
   }
   if ((f.uwagi || []).length) {
-    return `<span class="plakietka p-w_toku" title="${escHtml(f.uwagi.join('\n'))}">! uwagi</span>`;
+    return `<span class="plakietka p-uwaga" title="${escHtml(f.uwagi.join('\n'))}">! uwagi</span>`;
   }
   return ('<span class="plakietka p-dostarczone" title="GK Flota: bez zastrzeżeń">' + ikonka('haczyk') + 'sprawne</span>');
 }
@@ -2296,7 +2303,7 @@ function skrotDanychTrasy(t) {
     : 'bez punktów');
   return `<div class="trasa-skrot">
           <div class="trasa-skrot-opis">
-            <div class="trasa-skrot-glowne">${plakietkaNrTrasy(t)} <b>${escHtml(polskaData(t.data))}</b> · ${t.kierowca_imie ? `<b>${escHtml(t.kierowca_imie)}</b>` : brak('bez kierowcy')}
+            <div class="trasa-skrot-glowne">${plakietkaNrTrasy(t)} ${escHtml(dzienNaEkranie(t.data))} · ${t.kierowca_imie ? `<b>${escHtml(t.kierowca_imie)}</b>` : brak('bez kierowcy')}
               · ${auto ? `<b>${auto}</b>` : brak('bez auta')}
               <span class="plakietka p-${escHtml(t.status)}">${escHtml(etykietaStatusuTrasy(t.status))}</span></div>
             <div class="male slaby">${drugi.join(' · ')}</div>
@@ -2339,7 +2346,7 @@ EKRANY.trasa = {
     const t = trasaWEdycji;
     const admin = kontoBiura();      // podgląd tras dostaje ten sam widok co kierowca: bez pól i przycisków zmian
     document.getElementById('tytul-ekranu').textContent =
-      napisNrTrasy(t) + ' · ' + (t.nazwa || 'Trasa') + ' · ' + polskaData(t.data);
+      napisNrTrasy(t) + ' · ' + (t.nazwa || 'Trasa') + ' · ' + dzienNaEkranie(t.data);
 
     const kierowcy = await listaKierowcow();
     // Świeży stan aut: GK Flota mogła od rana uznać któreś za niesprawne.
@@ -2450,7 +2457,7 @@ EKRANY.trasa = {
           </div>` : ''}
         </div>
         <div id="tr-lista">
-          ${t.przystanki.length ? t.przystanki.map((p, i) => wierszPrzystanku(p, i, t.przystanki.length, admin, t.status)).join('')
+          ${t.przystanki.length ? t.przystanki.map((p, i) => wierszPrzystanku(p, i, t.przystanki.length, admin, t.status, t.data)).join('')
             : '<div class="pusto">Brak punktów. Dodaj klientów albo nasze miejsca, żeby ułożyć trasę.</div>'}
         </div>
       </div>
@@ -2465,8 +2472,9 @@ EKRANY.trasa = {
           <div class="gk-kafelek"><span class="etykieta">${t.szacunek.start_w_bazie ? 'Wyjazd z bazy' : 'Start'}</span>
             <b ${zywo && zywo.zegar && !t.start_o ? `data-eta-trasa="${escHtml(t.id)}" data-eta-pole="start"` : ''}>${
               escHtml(zywo ? zywo.start : t.szacunek.wyjazd)}</b></div>
-          <div class="gk-kafelek"><span class="etykieta">${zywo && zywo.zakonczona ? 'Koniec' : t.szacunek.powrot_do_bazy
-            ? 'Powrót ok.' : 'Koniec ok.'}</span><b ${zywo && zywo.zegar ? `data-eta-trasa="${escHtml(t.id)}" data-eta-pole="godzina"` : ''}>${
+          ${(() => { const et = zywo && zywo.zakonczona ? 'Koniec' : t.szacunek.powrot_do_bazy ? 'Powrót ok.' : 'Koniec ok.';
+            return `<div class="gk-kafelek"><span class="etykieta" data-etykieta="${escHtml(et)}">${
+              escHtml(ETA.podpisZDniem(et, zywo && zywo.koniecDni))}</span>`; })()}<b ${zywo && zywo.zegar ? `data-eta-trasa="${escHtml(t.id)}" data-eta-pole="godzina"` : ''}>${
             escHtml(zywo ? zywo.koniec : (t.szacunek.powrot || '—'))}</b></div>
           <div class="gk-kafelek"><span class="etykieta">Trasa</span><b>${liczbaPl(t.szacunek.km)} km</b></div>
           <div class="gk-kafelek"><span class="etykieta">Punktów</span><b>${t.szacunek.punktow}</b></div>
@@ -2544,7 +2552,7 @@ EKRANY.trasa = {
           uklad: pole.querySelector('#tr-uklad').value,
         };
         const w = await sprobuj(() => zapisBiura('POST', '/api/trasy', zmiany, {
-          opis: 'zmiana trasy ' + (t.nazwa || polskaData(t.data)),
+          opis: 'zmiana trasy ' + (t.nazwa || dzienNaEkranie(t.data)),
           zrodla: ['/api/trasy/' + t.id],
           popraw: (sciezka, d) => {
             if (sciezka !== '/api/trasy/' + t.id && !sciezka.startsWith('/api/trasy?')) return;
@@ -2753,7 +2761,7 @@ function czasTrasyNaZywo(t) {
   const k = t.koniec_teraz;
   if (!k || !k.zywy || t.status === 'odwolana') return null;
   const granica = ETA.naMinuty(s.koniec_zmiany);
-  return { start: t.start_o ? samaGodzina(t.start_o) : (k.start || s.wyjazd || ''), koniec: k.godzina + ETA.dzienEta({ eta_dni: k.dni }),
+  return { start: t.start_o ? samaGodzina(t.start_o) : (k.start || s.wyjazd || ''), koniec: k.godzina, koniecDni: k.dni,   // 16.12: dzień w podpisie kafelka
     trwa: k.trwa_min, zegar: true, zakonczona: false, poKoncuZmiany: granica != null && k.minuty > granica };
 }
 
@@ -2772,12 +2780,13 @@ function przebiegZakonczonej(t) {
   const koniec = t.koniec_o || (ostatnia && ostatnia.czas) || '';
   if (!start || !koniec) return null;
   const minuty = c => ETA.minutyOdPoczatkuDnia(c, t.data);
-  const godzina = c => samaGodzina(c) + ETA.dzienEta({ eta_dni: Math.floor((minuty(c) || 0) / 1440) });
+  const godzina = c => samaGodzina(c);                                  // liczba kafelka = sama godzina (16.12)
+  const dni = c => Math.floor((minuty(c) || 0) / 1440);                 // „następnego dnia” idzie do podpisu kafelka
   const od = minuty(start), doK = minuty(koniec);
   const trwa = od != null && doK != null ? Math.max(0, doK - od) : null;
   const plan = t.szacunek && Number.isFinite(Number(t.szacunek.minuty)) ? Number(t.szacunek.minuty) : null;
-  return { wyjazd: godzina(start), wyjazdZPunktu: !t.start_o, ostatnia: ostatnia ? godzina(ostatnia.czas) : '',
-    koniec: godzina(koniec), koniecKlik: !!(t.koniec_o && t.koniec_klik), trwa, plan,
+  return { wyjazd: godzina(start), wyjazdDni: dni(start), wyjazdZPunktu: !t.start_o, ostatnia: ostatnia ? godzina(ostatnia.czas) : '',
+    ostatniaDni: ostatnia ? dni(ostatnia.czas) : 0, koniec: godzina(koniec), koniecDni: dni(koniec), koniecKlik: !!(t.koniec_o && t.koniec_klik), trwa, plan,
     roznica: trwa != null && plan != null ? trwa - plan : null };
 }
 
@@ -2823,9 +2832,9 @@ function kartaPrzebiegu(t, pr) {
         <div class="karta-gora"><h2 style="margin:0">Rzeczywisty przebieg</h2>
           <span class="plakietka ${r != null && r >= 5 ? 'p-oczekuje' : 'p-dostarczone'}">${escHtml(pr.trwa == null ? '—' : godzinyMinuty(pr.trwa))}</span></div>
         <div class="gk-kafelki bez-karty kafelki-czasu">
-          <div class="gk-kafelek"><span class="etykieta">Wyjazd</span><b>${escHtml(pr.wyjazd)}</b></div>
-          <div class="gk-kafelek"><span class="etykieta">Ostatnia dostawa</span><b>${escHtml(pr.ostatnia || '—')}</b></div>
-          <div class="gk-kafelek"><span class="etykieta">Koniec</span><b>${escHtml(pr.koniec)}</b></div>
+          <div class="gk-kafelek"><span class="etykieta">${escHtml(ETA.podpisZDniem('Wyjazd', pr.wyjazdDni))}</span><b>${escHtml(pr.wyjazd)}</b></div>
+          <div class="gk-kafelek"><span class="etykieta">${escHtml(ETA.podpisZDniem('Ostatnia dostawa', pr.ostatniaDni))}</span><b>${escHtml(pr.ostatnia || '—')}</b></div>
+          <div class="gk-kafelek"><span class="etykieta">${escHtml(ETA.podpisZDniem('Koniec', pr.koniecDni))}</span><b>${escHtml(pr.koniec)}</b></div>
           <div class="gk-kafelek"><span class="etykieta">Czas trasy</span><b>${escHtml(pr.trwa == null ? '—' : godzinyMinuty(pr.trwa))}</b></div>
         </div>
         <p class="male slaby" style="margin-top:10px">
@@ -2843,8 +2852,9 @@ function kartaPrzebiegu(t, pr) {
       </div>`;
 }
 
-function wierszPrzystanku(p, indeks, ile, admin, statusTrasy) {
-  const status = p.status === 'dostarczone' ? ('<span class="plakietka p-dostarczone">' + ikonka('haczyk') + (p.nasze ? 'Odwiedzone' : 'Dostarczone') + '</span>')
+function wierszPrzystanku(p, indeks, ile, admin, statusTrasy, dataTrasy) {
+  // Słownik kolorów 16.12: zielone dopiero po zatwierdzeniu przez biuro; dostarczone, które czeka na biuro — żółte.
+  const status = p.status === 'dostarczone' ? ('<span class="plakietka ' + (p.do_przyjecia ? 'p-uwaga' : 'p-dostarczone') + '">' + ikonka('haczyk') + (p.nasze ? 'Odwiedzone' : 'Dostarczone') + '</span>')
     : p.status === 'nieudane' ? `<span class="plakietka p-nieudane">${ikonka('zamknij')}${escHtml(p.powod)}</span>`
     : p.status === 'odwolany' ? '<span class="plakietka p-odwolany">Zdjęte z trasy</span>' : '';
   const dopiski = [];
@@ -2854,7 +2864,7 @@ function wierszPrzystanku(p, indeks, ile, admin, statusTrasy) {
   // ostrzezenie o niezgodnym numerze byloby tu falszywym alarmem.
   const nasze = !!p.nasze;
   if (p.z_dnia) dopiski.push(('<span style="color:var(--czerwony)">' + ikonka('zegar') + 'zaległe z ')
-    + escHtml(polskaData(p.z_dnia)) + '</span>');
+    + escHtml(dzienNaEkranie(p.z_dnia)) + '</span>');
   if (p.zaladowano_o && !nasze) {
     // Niezgodny numer to najwazniejsza informacja na tym ekranie — znaczy,
     // ze kierowca wzial spod rampy cos innego, niz mowi zamowienie.
@@ -2885,13 +2895,15 @@ function wierszPrzystanku(p, indeks, ile, admin, statusTrasy) {
     if (p.notatka) dopiski.push(ikonka('notatka') + escHtml(String(p.notatka).length > 90 ? String(p.notatka).slice(0, 90) + '…' : p.notatka));
     if (p.ile_zalacznikow) dopiski.push(ikonka('spinacz') + p.ile_zalacznikow);
     const bezDow = bezDowoduPowod(p);
-    const wymaganeBezZal = String(p.wymogi || '').split(',').filter(w => w === 'zdjecie' || w === 'podpis');
+    // Zasady 16.12 (trasa z WZ): podpisu na telefonie nie ma — nie jest brakiem (brakiDowodow tak samo).
+    const zasadyWz = !!dataTrasy && typeof wzTrasyBiura === 'function' && wzTrasyBiura({ data: dataTrasy });
+    const wymaganeBezZal = String(p.wymogi || '').split(',').filter(w => w === 'zdjecie' || (w === 'podpis' && !zasadyWz));
     if (bezDow) dopiski.push(('<span style="color:var(--czerwony)">' + ikonka('ostrzezenie') + 'bez dowodu — powód: ' + escHtml(bezDow) + '</span>'));
     else if (p.status === 'dostarczone' && !p.ile_zalacznikow && wymaganeBezZal.length) {
       // Punkt wymagał zdjęcia i/lub podpisu, a nie ma żadnego załącznika (od 26.11 u klienta zdjęcie i podpis) — czerwony znacznik.
       dopiski.push(('<span style="color:var(--czerwony)">' + ikonka('ostrzezenie') + 'brak dowodu: '
         + wymaganeBezZal.map(w => WYMOGI_ETYKIETY[w]).join(', ') + '</span>'));
-    } else if (p.status === 'dostarczone' && !p.ile_zalacznikow && !nasze) dopiski.push(('<span style="color:var(--zolty)">' + ikonka('ostrzezenie') + 'bez podpisu i zdjęcia</span>'));
+    } else if (p.status === 'dostarczone' && !p.ile_zalacznikow && !nasze) dopiski.push(('<span style="color:var(--zolty)">' + ikonka('ostrzezenie') + (zasadyWz ? 'bez zdjęć' : 'bez podpisu i zdjęcia') + '</span>'));
   }
   if (p.eta) dopiski.push(`<span data-eta-trasa="${escHtml(p.trasa)}" data-eta-punkt="${escHtml(p.id)}">${ETA.opis(p)}</span>`);
   if (p.mapa_lat == null) dopiski.push(('<span style="color:var(--zolty)">' + ikonka('ostrzezenie') + 'brak adresu na mapie</span>'));
@@ -2925,7 +2937,7 @@ function wierszPrzystanku(p, indeks, ile, admin, statusTrasy) {
    układa się tak, jak ją ustawiono. */
 function opcjeKolejnosci(t, kolejnosc) {
   return {
-    opis: 'kolejność punktów ' + (t.nazwa || polskaData(t.data)),
+    opis: 'kolejność punktów ' + (t.nazwa || dzienNaEkranie(t.data)),
     zrodla: ['/api/trasy/' + t.id],
     popraw: (sciezka, d) => {
       if (sciezka !== '/api/trasy/' + t.id || !d || !Array.isArray(d.przystanki)) return;
@@ -3165,7 +3177,7 @@ function oknoKopiowania(t) {
         // Bez programu kopia czeka w tym komputerze (numer nowej trasy nada program), więc po zapisie wracamy do planu
         // tego dnia zamiast otwierać trasę, której jeszcze nie ma.
         const nowa = await sprobuj(() => zapisBiura('POST', `/api/trasy/${t.id}/kopiuj`, { data: dzien }, {
-          opis: 'kopia trasy na ' + polskaData(dzien),
+          opis: 'kopia trasy na ' + dzienNaEkranie(dzien),
         }), 'Skopiowano');
         if (!nowa) return;
         z();
@@ -3196,7 +3208,7 @@ function stanPunktu(t, p) {
   }
   if (p.zaladowano_o) return ['paczka', 'Załadowane, czeka na wyjazd'];
   if (p.zaladuje_pozniej_o && !p.nasze) return ['klepsydra', 'Kierowca załaduje później — ruszy bez tego towaru'];
-  return ['zegar', 'Zaplanowane' + (t.data ? ' na ' + polskaData(t.data) : '')];
+  return ['zegar', 'Zaplanowane' + (t.data ? ' na ' + dzienNaEkranie(t.data) : '')];
 }
 
 /* Rodzaj czynności i wymogi dla kierowcy w NASZYCH punktach. Puste = jak dotąd (zwykły postój/doładunek).
@@ -3240,11 +3252,11 @@ function naglowekPunktu(t, p) {
   // i nieudanych. Jedno i drugie to punkt, ktorego kierowca juz nie ma na glowie.
   const zrobione = (l.dostarczone || 0) + (l.nieudane || 0);
   const proc = wszystkie ? Math.round(zrobione / wszystkie * 100) : 0;
-  return `<div class="karta scisla" style="margin:0 0 14px">
+  return `<div class="karta scisla okno-sekcja">
     <div class="male slaby">Punkt ${nr} z ${t.przystanki.length}${
       t.kierowca_imie ? ' · ' + escHtml(t.kierowca_imie) : ''}${
       t.pojazd_nazwa ? ' · ' + escHtml(t.pojazd_nazwa) : ''}${
-      t.data ? ' · ' + escHtml(polskaData(t.data)) : ''}</div>
+      t.data ? ' · ' + escHtml(dzienNaEkranie(t.data)) : ''}</div>
     <div style="font-weight:700;margin:5px 0 2px">${(([ik, tx]) => (ik ? ikonka(ik) : '') + escHtml(tx))(stanPunktu(t, p))}${
       p.nasze && p.rodzaj ? ' · ' + escHtml(napisRodzaju(p.rodzaj)) : ''}</div>
     ${wszystkie ? `<div class="postep"><i class="ok" style="width:${proc}%"></i></div>
@@ -3265,7 +3277,7 @@ function osCzasuPunktu(t, p, d) {
       czas: kiedy(zrodlo.utworzono || p.utworzono) });
   }
   if (p.z_dnia) {
-    zdarzenia.push({ klasa: 'nie', tekst: 'Nadrobienie zaległości z ' + escHtml(polskaData(p.z_dnia)), czas: '' });
+    zdarzenia.push({ klasa: 'nie', tekst: 'Nadrobienie zaległości z ' + escHtml(dzienNaEkranie(p.z_dnia)), czas: '' });
   }
   if (p.zaladowano_o) {
     zdarzenia.push({
@@ -3385,7 +3397,7 @@ function panelPostepu(t, p, d) {
   if (!wiersze.length && !poz) {
     wiersze.push('<span class="slaby">Telefon kierowcy jeszcze się dziś nie odezwał.</span>');
   }
-  return `<div class="karta scisla" style="margin:0 0 14px">
+  return `<div class="karta scisla okno-sekcja">
     ${wiersze.map(w => `<div class="male">${w}</div>`).join('')}
   </div>`;
 }
@@ -3493,7 +3505,7 @@ function oknoSzczegolowPunktu(t, id) {
     tytul: p.klient_nazwa, ikona: p.nasze ? 'fabryka' : '',
     tresc: `
       ${naglowekPunktu(t, p)}
-      <div class="karta scisla" style="margin:0 0 14px">
+      <div class="karta scisla okno-sekcja">
         <div>${escHtml(adresJednymCiagiem(p)) || '<i>brak adresu</i>'}</div>
         ${p.telefon ? `<div class="male">${ikonka('telefon-sluchawka')}${escHtml(p.telefon)}</div>` : ''}
         ${p.osoba ? `<div class="male slaby">${ikonka('osoba')}${escHtml(p.osoba)}</div>` : ''}
@@ -3626,7 +3638,7 @@ function oknoSzczegolowPunktu(t, id) {
         Promise.all([API.get('/api/przystanki/' + p.id + '/zalaczniki'), tokenDoPlikow()]).then(([zal, token]) => {
           const cel = pole.querySelector('#sp-dowody');
           if (!cel) return;
-          cel.innerHTML = htmlDowodow({ ...p, zalaczniki: zal, status_trasy: t.status }, token, true, true);
+          cel.innerHTML = htmlDowodow({ ...p, zalaczniki: zal, status_trasy: t.status, data_trasy: t.data }, token, true, true);
           podepnijPowiekszenia(cel);
           const licznik = pole.querySelector('#sp-licznik');
           if (licznik) licznik.hidden = true;
@@ -3693,7 +3705,8 @@ function kartaNaZywo(t, data) {
   const proc = l.wszystkie ? Math.round(zrobione / l.wszystkie * 100) : 0;
   const zostalo = (l.wszystkie || 0) - zrobione;
   const b = t.biezacy;
-  const kolor = { pilne: 'var(--czerwony)', uwaga: 'var(--zolty)', info: 'var(--tekst-slaby)' };
+  // Słownik kolorów 16.12: alert trasy jak wstęga stanu (blade tło + napis), żółty „uwaga” zamiast samego koloru tekstu.
+  const KLASA_ALERTU = { pilne: 'blad', uwaga: 'uwaga', info: 'info' };
 
   const dokad = b ? `
     <div style="margin:10px 0 2px"><b>${b.nasze ? (ikonka('fabryka') + (t.status === 'planowana' ? 'pojedzie po towar do:' : 'jedzie po towar do:'))
@@ -3736,7 +3749,7 @@ function kartaNaZywo(t, data) {
   // jak telefon, który odezwał się przed chwilą.
   const kontakt = String(t.ostatni_kontakt || '');
   slady.push(t.ostatni_kontakt
-    ? `${ikonka('zaproszenie')}telefon ${kontakt.slice(0, 10) === dzisiaj() ? '' : escHtml(polskaData(kontakt)) + ' '}${
+    ? `${ikonka('zaproszenie')}telefon ${kontakt.slice(0, 10) === dzisiaj() ? '' : escHtml(dzienNaEkranie(kontakt)) + ' '}${
       escHtml(kontakt.slice(11, 16))}`
     : ('<span class="slaby">' + ikonka('zaproszenie') + 'telefon jeszcze się dziś nie odezwał</span>'));
 
@@ -3760,9 +3773,8 @@ function kartaNaZywo(t, data) {
     <div class="postep"><i class="ok" style="width:${proc}%"></i></div>
     ${dokad}
     <div class="male slaby" style="margin-top:8px">${slady.join(' &nbsp;·&nbsp; ')}</div>
-    ${(t.alerty || []).map(a => `<div class="male" style="margin-top:6px;color:${
-      kolor[a.waga] || 'inherit'}"><b>${a.waga === 'pilne' ? ikonka('stop') : a.waga === 'uwaga' ? ikonka('ostrzezenie') : 'ℹ'}</b>
-      ${escHtml(a.tekst)}</div>`).join('')}
+    ${(t.alerty || []).map(a => `<div class="wstega zywo-alert ${escHtml(KLASA_ALERTU[a.waga] || 'info')}">${
+      ikonka(a.waga === 'pilne' ? 'stop' : a.waga === 'uwaga' ? 'ostrzezenie' : 'info')}${escHtml(a.tekst)}</div>`).join('')}
     <details class="zaawansowane zywo-punkty" data-zywo-punkty="${t.id}">
       <summary><span class="znak-zwiniecia">${ikonka('szewron-prawo')}</span> Punkty trasy (${l.wszystkie || 0})</summary>
       <div class="zywo-punkty-tresc male slaby">Wczytuję…</div>
@@ -3788,7 +3800,7 @@ async function rysujZywo(cel, data) {
   if (fz && fz.klient) await wczytajKlientowTras(wszystkieTrasy);
   dane.trasy = fz ? filtrujPulpit(wszystkieTrasy, fz, AKCESORIA_PULPITU.zywo) : wszystkieTrasy;
   cel.innerHTML = `
-    <h2 style="margin-top:20px">${data && data !== dzisiaj() ? 'Trasy ' + escHtml(polskaData(data)) : 'Trasy dziś'}${dane.trasy.length < wszystkieTrasy.length
+    <h2 style="margin-top:20px">${data && data !== dzisiaj() ? 'Trasy ' + escHtml(dzienNaEkranie(data)) : 'Trasy dziś'}${dane.trasy.length < wszystkieTrasy.length
       ? ` <span class="plakietka p-oczekuje" style="margin-left:6px">${dane.trasy.length} z ${wszystkieTrasy.length}</span>` : ''}
       <span class="liczby-sekcji" data-liczby="zywo"></span>
       <span class="male slaby" style="font-weight:400">— stan na ${escHtml(dane.teraz)},
@@ -3941,11 +3953,11 @@ function zapiszRozwinieteZywo(zbior) { Pamiec.zapisz(kluczRozwinietychZywo(), JS
 function htmlPunktuZywo(x, token, podglad) {
   const zamkniety = x.status === 'dostarczone' || x.status === 'nieudane';
   const czeka = !!x.do_przyjecia && zamkniety;
-  const status = x.status === 'dostarczone' ? ('<span class="plakietka p-dostarczone">' + ikonka('haczyk') + 'dostarczone</span>')
+  const status = x.status === 'dostarczone' ? ('<span class="plakietka ' + (czeka ? 'p-uwaga' : 'p-dostarczone') + '">' + ikonka('haczyk') + 'dostarczone</span>')
     : x.status === 'nieudane' ? `<span class="plakietka p-nieudane">${ikonka('zamknij')}${escHtml(x.powod || 'nieudane')}</span>`
     : x.status === 'odwolany' ? '<span class="plakietka p-oczekuje">odwołany</span>'
     : '<span class="plakietka p-oczekuje">do zrobienia</span>';
-  const zatw = czeka ? '<span class="plakietka p-oczekuje">czeka na zatwierdzenie</span>'
+  const zatw = czeka ? '<span class="plakietka p-uwaga">czeka na zatwierdzenie</span>'
     : (zamkniety && x.przyjeto_o ? `<span class="plakietka p-oczekuje">${x.przyjete_auto ? 'zatwierdzone automatycznie' : 'zatwierdzone przez biuro'}</span>` : '')
     + (x.zamkniete_auto ? ' <span class="plakietka p-oczekuje">zamknięte automatycznie</span>' : '');
   return `<div class="zywo-punkt" data-zywo-punkt="${x.id}">
@@ -3977,6 +3989,7 @@ async function wypelnijPunktyZywo(det, data) {
           try { dowodyZywo.set(x.id, await API.get(`/api/przystanki/${x.id}/zalaczniki`)); } catch (e) { dowodyZywo.set(x.id, []); }
         }
         x.zalaczniki = dowodyZywo.get(x.id);
+        x.data_trasy = t.data;            // zasady WZ (brakiDowodow) liczą się po dniu trasy
       }
     }
     cel.classList.remove('male', 'slaby');
@@ -4195,7 +4208,7 @@ const NAZWY_POL_SPRZEDAZY = { opiekun: 'Opiekun', status: 'Status klienta', zrod
   zwolniony_transport: 'Zwolniony z transportu', warunki: 'Warunki handlowe' };
 function stanWierszaImportu(s) {
   const [n, k] = ({ nowy: ['nowy', 'p-planowana'], polaczony: ['połączony', 'p-dostarczone'], bez_zmian: ['bez zmian', 'p-oczekuje'],
-    konflikt: ['konflikt', 'p-w_toku'] })[s] || [s || '', 'p-oczekuje'];
+    konflikt: ['konflikt', 'p-uwaga'] })[s] || [s || '', 'p-oczekuje'];
   return n ? `<span class="plakietka ${k}">${escHtml(n)}</span>` : '';
 }
 function oknoImportuPliku() {
@@ -4592,7 +4605,7 @@ function wierszRaportuPracy(d, nr) {
   // trasą, a tabela pokazuje też dni zaplanowane; dopisek tłumaczy różnicę. Liczby bez zmian.
   // Puste komórki są naprawdę puste (bez spacji) — na telefonie karta je chowa (.tabela-karty td:empty).
   return `<tr class="rb-wiersz">
-      <td class="rb-nw rb-dzien">${polskaData(d.data)}${d.bez_startu ? '<br><span class="male slaby rb-nw">nie rozpoczęta</span>' : ''}</td>
+      <td class="rb-nw rb-dzien">${dzienNaEkranie(d.data)}${d.bez_startu ? '<br><span class="male slaby rb-nw">nie rozpoczęta</span>' : ''}</td>
       <td class="rb-nw rb-kierowca"><b>${escHtml(d.kierowca_imie)}</b></td>
       <td data-etykieta="Auto">${auta}</td>
       <td data-etykieta="Trasy">${d.tras ? `<span class="rb-nw">${d.tras} ${odmiana(d.tras, 'trasa', 'trasy', 'tras')} · ${d.punkty} ${
@@ -4669,7 +4682,7 @@ async function pobierzZestawienie(nazwa, format, od, doDnia, dodatki) {
   if (tekst == null) return;
   const tabela = GKPliki.tabelaZCsv(tekst, { nazwa: NAZWY_ZESTAWIEN[nazwa] || nazwa });
   tabela.pusto = 'Brak pozycji w tym okresie.';
-  const okres = od ? ` — ${polskaData(od)}${doDnia && doDnia !== od ? '–' + polskaData(doDnia) : ''}` : '';
+  const okres = od ? ` — ${dzienNaEkranie(od)}${doDnia && doDnia !== od ? '–' + dzienNaEkranie(doDnia) : ''}` : '';
   const dok = { tytul: (NAZWY_ZESTAWIEN[nazwa] || nazwa) + okres, podtytul: GKPliki.podpis(document.title || 'Panel Zarządczy SP'),
                 poziomo: tabela.kolumny.length > 6, bloki: [tabela] };
   try {
@@ -4737,7 +4750,7 @@ async function rysujPraceKierowcow(pole, param) {
 
     <!-- T-39 (7.12): JEDNA informacja o tym, skąd jest raport (dotąd to samo mówiły trzy miejsca: wstęga zakresu,
          wstęga „N dni nie ma raportu” i dopisek pod tabelą). Liczba dni bez raportu kierowcy stoi na kafelku. -->
-    <div class="wstega info" id="rb-info" style="margin-bottom:12px">Zakres: <b>${polskaData(od)} – ${polskaData(doDnia)}</b>
+    <div class="wstega info" id="rb-info" style="margin-bottom:12px">Zakres: <b>${dzienNaEkranie(od)} – ${dzienNaEkranie(doDnia)}</b>
       (${dlugosc} ${odmiana(dlugosc, 'dzień', 'dni', 'dni')}). Raport pracy tworzy się sam z tras, zamknięć punktów i śladu GPS;
       własny raport kierowcy ma pierwszeństwo.</div>
 
@@ -4858,7 +4871,7 @@ function kartaDniTygodniaUst(ustawienia) {
         const wpis = plan[nr] || {};
         const praca = typeof wpis.praca === 'boolean' ? wpis.praca : nr < 6;
         return `<tr><th scope="row">${nazwa}</th>
-          <td><input type="checkbox" id="u-dt-praca-${nr}" aria-label="${nazwa}: pracujemy"${praca ? ' checked' : ''}></td>
+          <td><label class="zaznacz-cel"><input type="checkbox" id="u-dt-praca-${nr}" aria-label="${nazwa}: pracujemy"${praca ? ' checked' : ''}></label></td>
           <td><input type="time" id="u-dt-wyjazd-${nr}" aria-label="${nazwa}: godzina wyjazdu" value="${escHtml(wpis.wyjazd || '')}"></td>
           <td><input type="time" id="u-dt-koniec-${nr}" aria-label="${nazwa}: koniec zmiany" value="${escHtml(wpis.koniec || '')}"></td></tr>`;
       }).join('')}
@@ -6135,7 +6148,7 @@ function kartaKopii(u) {
   const plakietka = !k.folder ? '<span class="plakietka p-oczekuje">tylko na tym dysku</span>'
     : (k.blad ? ('<span class="plakietka p-nieudane">' + ikonka('zamknij') + 'błąd</span>')
       : k.ostatnia_udana ? ('<span class="plakietka p-dostarczone">' + ikonka('haczyk') + 'działa</span>')
-        : '<span class="plakietka p-w_toku">czeka na pierwszą kopię</span>');
+        : '<span class="plakietka p-uwaga">czeka na pierwszą kopię</span>');
   const stare = l.stare_archiwum || {};
   return zwin('Kopie zapasowe', plakietka, `
     ${k.blad ? `<div class="wstega blad">Ostatnia kopia poza komputerem (${kiedy(k.blad_kiedy)})
@@ -6235,7 +6248,7 @@ function podepnijCzyszczenieTras(pole) {
 
 function oknoCzyszczeniaTras(trasy, ucieto) {
   const wiersz = t => `<label class="plaska" style="display:flex;gap:8px;align-items:flex-start;padding:4px 0">
-      <input type="checkbox" data-trasa="${t.id}"> <span>${escHtml(napisNrTrasy(t))} · ${escHtml(polskaData(t.data))} · ${escHtml(t.nazwa || 'bez nazwy')}
+      <input type="checkbox" data-trasa="${t.id}"> <span>${escHtml(napisNrTrasy(t))} · ${escHtml(dzienNaEkranie(t.data))} · ${escHtml(t.nazwa || 'bez nazwy')}
       <span class="slaby">· ${escHtml(t.kierowca_imie || 'bez kierowcy')} · ${t.ile_punktow} pkt · ${escHtml(etykietaStatusuTrasy(t.status))}</span></span></label>`;
   // Opis skutków (dawniej na karcie w Administracji) — teraz na górze okna, bo okno otwiera się prosto z ekranu Trasy.
   const opis = `<p class="male slaby" style="margin-top:0">Usuwa wybrane trasy <b>na stałe</b> — razem z punktami, zdjęciami i podpisami.</p>
@@ -6461,7 +6474,7 @@ function kartaIkol(u) {
   const stanPlakietka = !wlaczony ? '<span class="plakietka p-oczekuje">wyłączona</span>'
     : s.stan === 'dziala' ? ('<span class="plakietka p-dostarczone">' + ikonka('haczyk') + 'pobiera pozycje</span>')
     : s.stan === 'blad' ? ('<span class="plakietka p-nieudane">' + ikonka('zamknij') + 'błąd</span>')
-    : '<span class="plakietka p-w_toku">czeka na pierwsze pobranie</span>';
+    : '<span class="plakietka p-uwaga">czeka na pierwsze pobranie</span>';
 
   return zwin('Lokalizatory w autach (IKOL)', stanPlakietka, `
     ${s.blad ? `<div class="wstega uwaga">${escHtml(s.blad)}</div>` : ''}
@@ -6636,12 +6649,12 @@ function kartaFlotexu(u) {
       ${(kolejka.problemy || []).length ? `<div class="tabela-przewijana" style="margin-top:8px"><table>
         <thead><tr><th>Raport</th><th>Stan</th><th>Powód</th></tr></thead>
         <tbody>${kolejka.problemy.map(p => `<tr>
-          <td>${escHtml(p.imie || '')} ${p.data ? escHtml(polskaData(p.data)) : escHtml(p.klucz)}</td>
+          <td>${escHtml(p.imie || '')} ${p.data ? escHtml(dzienNaEkranie(p.data)) : escHtml(p.klucz)}</td>
           <td>${p.wyslany ? '<span class="plakietka p-planowana">wysłany z uwagą</span>'
             : p.odrzucone ? '<span class="plakietka p-nieudane">odrzucony</span>'
             : [401, 403, 409].includes(p.kod_http)
               ? '<span class="plakietka p-oczekuje">czeka na połączenie</span>'
-            : '<span class="plakietka p-w_toku">ponawiam</span>'}</td>
+            : '<span class="plakietka p-uwaga">ponawiam</span>'}</td>
           <td class="male">${escHtml(p.blad)}</td></tr>`).join('')}</tbody>
       </table></div>
       <p class="male slaby">Odrzucony raport nie wraca sam — popraw przyczynę (np. dopisz
@@ -7092,7 +7105,7 @@ async function rysujBraki(pole, od, doDnia) {
             <span style="flex:1">
               <span class="male">${escHtml(b.opis)}</span>
               ${b.data ? `<span class="male slaby" style="display:block">${
-                escHtml(polskaData(b.data))}${b.kto ? ' · ' + escHtml(b.kto) : ''}</span>` : ''}
+                escHtml(dzienNaEkranie(b.data))}${b.kto ? ' · ' + escHtml(b.kto) : ''}</span>` : ''}
             </span>
             ${b.trasa ? `<button class="maly" data-trasa-brak="${b.trasa}">Trasa</button>` : ''}
             ${b.klient ? `<button class="maly" data-klient-brak="${b.klient}">Klient</button>` : ''}
@@ -7103,7 +7116,7 @@ async function rysujBraki(pole, od, doDnia) {
       ${(w.usterki || []).length ? `<h3 style="margin:18px 0 4px">Usterki w raportach kierowców (${w.usterki.length})</h3>
         ${w.usterki.slice(0, 25).map(u => `<div class="brak"><span class="znak uwaga">${ikonka('ostrzezenie')}</span>
           <span style="flex:1"><span class="male">${escHtml(u.opis)}</span>
-            <span class="male slaby" style="display:block">${escHtml(polskaData(u.data))} · ${escHtml(u.kto)}${u.auto ? ' · ' + escHtml(u.auto) : ''}</span></span>
+            <span class="male slaby" style="display:block">${escHtml(dzienNaEkranie(u.data))} · ${escHtml(u.kto)}${u.auto ? ' · ' + escHtml(u.auto) : ''}</span></span>
           ${u.trasa ? `<button class="maly" data-trasa-brak="${u.trasa}">Trasa</button>` : ''}</div>`).join('')}` : ''}
       ${w.spalanie.length ? `<h3 style="margin:18px 0 4px">Spalanie</h3>
         <div class="male">${w.spalanie.map(s =>

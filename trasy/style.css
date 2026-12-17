@@ -13,7 +13,7 @@
 
 :root{
   color-scheme:light;
-  --wersja-arkusza:'trasex-8eb90fd49f5b';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
+  --wersja-arkusza:'trasex-9d4abbd25d8d';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
 
   /* ---- A) BARWY MARKI -------------------------------------------------
      Wzięte wprost z firmowych znaków — próbkowane z plików logo, nie dobrane
@@ -53,7 +53,9 @@
   /* ---- B) POWIERZCHNIE, od najniższej do najwyższej -------------------- */
   --tlo:#f5f5f6; --karta:#ffffff; --tlo-podniesione:#ffffff;
   --marka-tlo:var(--grafit); --pole-tlo:#ffffff;
-  --tlo-neutralne:#eef1f5; --info-tlo:#e7eefb; --nasze-tlo:#FDF2E3; --nasze-tekst:#8F5A0E;   /* napis „nasze” na --nasze-tlo: 5,2:1 (pomarańcz --akcent dawał 3,0:1) */
+  --tlo-neutralne:#eef1f5; --info-tlo:#e7eefb;
+  /* Słownik kolorów GK 16.12 (właściciel): „nasze / moje” = FIOLET (brąz był za blisko pomarańczu akcji). Napis 7,6:1 na tle. */
+  --nasze-tlo:#EFEAF8; --nasze-tekst:#5B3F90; --nasze-znak:#6B4FA0;
   --karta-ok:#fbfefc; --karta-nie:#fffbfb;
   --toast-tlo:#3B3B3B; --toast-tekst:#ffffff;   /* grafit, nie granat — jak hala.css (2026-10-16) */
   --hover-tlo:rgba(9,20,32,.035); --hover-jasnosc:.97;
@@ -85,8 +87,11 @@
   /* ---- B) STANY ------------------------------------------------------- */
   --zielony:#1d7a45; --zielony-tlo:#e4f4ea;
   --czerwony:#BA212D; --czerwony-tlo:#fbeaec;
-  --zolty:#946010; --zolty-tlo:#fdf2e3;   /* 4,8:1 na --zolty-tlo (było 4,47:1 — plakietki, pasek dźwięku) */
-  --niebieski:#2f5f9e;        /* reakcja „wkoncu” (jak hala.css i GK Flota) */
+  /* Słownik kolorów GK 16.12: „uwaga / czeka na decyzję / termin blisko” = czysty ŻÓŁTY (bursztyn był za blisko pomarańczu akcji).
+     --zolty = napis (6,1:1 na --zolty-tlo), --zolty-znak = kreska, pasek, kropka (nie napis). */
+  --zolty:#6E5A00; --zolty-tlo:#FFF4BF; --zolty-znak:#B08F00;
+  --niebieski:#2f5f9e;        /* „w toku” (słownik 16.12) i reakcja „wkoncu” — jak hala.css i GK Flota */
+  --szary:#6d6d72;            /* „zaplanowane / neutralne” (słownik 16.12) — jak hala.css */
   --stan-ok:#4ade80; --stan-czeka:#f59e0b; --stan-blad:#ef4444;
 
   /* ---- B) GŁĘBIA ------------------------------------------------------ */
@@ -144,7 +149,7 @@
   --karta:#2A2928;
   --tlo-podniesione:#333230;  /* okno modalne i pasek dolny stoją nad kartą */
 
-  --tlo-neutralne:#403F3D; --info-tlo:#36404B; --nasze-tlo:#40331D; --nasze-tekst:#E0922E;
+  --tlo-neutralne:#403F3D; --info-tlo:#36404B; --nasze-tlo:#2F2840; --nasze-tekst:#C4B0EC; --nasze-znak:#6B4FA0;
   --karta-ok:#242A25; --karta-nie:#2E2526;
   --toast-tlo:#403E3C;        /* JAŚNIEJSZY od strony — inaczej toast zapada się w tło */
   --toast-tekst:#ECEBE9;
@@ -166,8 +171,8 @@
 
   --zielony:#4CC47D; --zielony-tlo:#1E3A26;
   --czerwony:#F0757C; --czerwony-tlo:#43242A;
-  --zolty:#EBB55A; --zolty-tlo:#43371C;
-  --niebieski:#8FB3E6;
+  --zolty:#F2D04B; --zolty-tlo:#3B3512; --zolty-znak:#F2D04B;
+  --niebieski:#8FB3E6; --szary:#ADABA8;
 
   --cien:0 1px 2px rgba(0,0,0,.55), 0 6px 20px rgba(0,0,0,.45);
   --cien-mocny:0 18px 50px rgba(0,0,0,.6);
@@ -195,10 +200,10 @@ body.rola-podglad #tr-przebieg, body.rola-podglad #sp-dowod, body.rola-podglad #
 body.rola-podglad [data-nowa-na]{display:none !important}
 body.rola-podglad .etykieta-podgladu{display:inline-block}
 body.rola-podglad.podglad-w-sprzedazy .etykieta-podgladu{display:none}   /* 16.12: Podgląd Spedycji w swojej Sprzedaży */
-.etykieta-podgladu{display:none; margin-right:8px; padding:3px 8px; border-radius:var(--promien-6); font-size:var(--pismo-12); font-weight:700;
+.etykieta-podgladu{display:none; margin-right:8px; padding:3px 8px; border-radius:var(--promien-6); font-size:var(--pismo-13); font-weight:700;
   background:rgba(255,255,255,.22); color:#fff; align-self:center; white-space:nowrap}
 h1,h2,h3{margin:0 0 8px; line-height:1.25}
-h2{font-size:var(--pismo-18)} h3{font-size:var(--pismo-16)}   /* h2 18 px jak w Panelu GK i Flocie (spójność 12.12; było 22) */
+h2{font-size:var(--pismo-18)} h3{font-size:var(--pismo-18)}   /* h2 18 px jak w Panelu GK i Flocie (spójność 12.12; było 22) */
 a{color:var(--akcent-tekst)}
 
 /* ----------------------------------------------------------- logowanie */
@@ -232,12 +237,12 @@ a{color:var(--akcent-tekst)}
   box-shadow:var(--cien-mocny); text-align:center;
 }
 .karta-logowania .znak{font-size:44px; line-height:1}
-.karta-logowania h1{font-size:22px; margin:8px 0 4px; color:var(--grafit)}
-.karta-logowania .pod{margin:0 0 20px; color:var(--tekst-slaby); font-size:13px}
+.karta-logowania h1{font-size:var(--pismo-22); margin:8px 0 4px; color:var(--grafit)}
+.karta-logowania .pod{margin:0 0 20px; color:var(--tekst-slaby); font-size:var(--pismo-13)}
 /* „PIN-em” nie łamie się na dywizie (STYL-GK §2) — jak .bez-lamania w hali. */
 .karta-logowania .bez-lamania{white-space:nowrap}
 .karta-logowania label{display:block; text-align:left; margin-bottom:14px;
-                       font-weight:600; font-size:13px}
+                       font-weight:600; font-size:var(--pismo-13)}
 /* Na telefonie pola logowania mają 52 px, jak w hali (D29) — było 48. */
 @media (max-width:820px){ .karta-logowania input{min-height:52px} }
 /* Podpowiedź „np. Jan Kowalski” w szarym tekstu karty (#6d6d72), jak w hali —
@@ -246,16 +251,16 @@ a{color:var(--akcent-tekst)}
 .karta-logowania .info-kont{margin:14px 0 0; color:var(--tekst-slaby); font-size:12px; line-height:1.4}
 /* Pusty wiersz błędu nie zajmuje miejsca — bez dziury nad „Zaloguj”, dopóki
    nie ma czego pokazać (STYL-GK §2). */
-.blad-logowania{color:var(--czerwony); font-size:13px; margin-top:10px; font-weight:600}
+.blad-logowania{color:var(--czerwony); font-size:var(--pismo-13); margin-top:10px; font-weight:600}
 .blad-logowania:empty{display:none}
 /* „Zaloguj hasłem” / „Zaloguj PIN-em” (D43, STYL-GK §2): maly szary podkreslony
    link pod polem sekretu, nie przycisk. */
 .link-sekretu{display:block; margin:-8px 0 12px auto; padding:2px 0; min-height:auto; border:0;
-              background:none; color:var(--tekst-slaby); font-size:13px; font-weight:400;
+              background:none; color:var(--tekst-slaby); font-size:var(--pismo-13); font-weight:400;
               text-decoration:underline; cursor:pointer; box-shadow:none}
 .link-sekretu[hidden]{display:none}
 /* Okno „Ustaw hasło i PIN” (D43 §7.4) i formularze zmiany w Moim koncie. */
-.blad-ustawienia{color:var(--czerwony); font-size:13px; font-weight:600}
+.blad-ustawienia{color:var(--czerwony); font-size:var(--pismo-13); font-weight:600}
 .blad-ustawienia:empty{display:none}
 .przyciski-konta{display:flex; flex-wrap:wrap; gap:8px}
 /* 140 px jak w hali (hala.css → .hala-moje-konto [data-pin]): „Zmień hasło” i „Zmień PIN”
@@ -281,7 +286,11 @@ label.plaska input{width:auto; margin:0}
 label.plaska input[type="checkbox"],label.plaska input[type="radio"]{width:22px; height:22px; min-height:0; padding:0; flex:none}
 /* Zaznaczanie zaległych dostaw (przegląd 5.12): pole 24 px w kolorze akcentu GK zamiast natywnego niebieskiego. */
 .zaznacz-gk{width:24px; height:24px; min-height:0; padding:0; flex:none; margin:4px 4px 0 0; accent-color:var(--akcent); cursor:pointer}
-@media (max-width:820px){ label.plaska{min-height:44px} }
+/* T-33 (audyt 12.12, 16.12): sam znak pola wyboru zostaje mały, ale cały podpis jest polem dotyku z tokenu — 44 px na komputerze,
+   52 px na telefonie (--dotyk). Pole wyboru w komórce tabeli siedzi w .zaznacz-cel (kwadrat --dotyk). */
+label.plaska{min-height:var(--dotyk)}
+label.rcp-wybor:has(>input[type=checkbox]){display:flex; align-items:center; gap:8px; min-height:var(--dotyk)}
+.zaznacz-cel{display:inline-flex; align-items:center; justify-content:center; min-width:var(--dotyk); min-height:var(--dotyk); margin:0; cursor:pointer}
 /* „Ustawienia firmy” biura tylko do odczytu (2026-11-26): wyłączone pola mają wyglądać na wyłączone. */
 #u-ustawienia-firmy input:disabled,#u-ustawienia-firmy textarea:disabled,#u-ustawienia-firmy select:disabled{opacity:.7; cursor:not-allowed}
 /* Przegląd ról 15.12: to samo w oknach (karta szansy, zadania, klienta u Prezesa i przy cudzym kliencie) — pole tylko do odczytu
@@ -320,7 +329,7 @@ button.ikona-btn{border:0; background:none; font-size:20px; padding:0 8px; line-
   height:calc(var(--gora-wys) + env(safe-area-inset-top));
 }
 .gora .ikona-btn{color:var(--na-marce)}
-.tytul{font-weight:700; font-size:var(--pismo-16); flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.tytul{font-weight:700; font-size:var(--pismo-18); flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 
 /* Jedno pole „Szukaj” w nagłówku biura (ocena UX 2026-11-17, D4). Komputer: pole stale widoczne obok tytułu, lupa ukryta.
    Telefon: lupa rozwija pole na cały nagłówek (klasa .szuka). Wyniki: lista pod polem, grupy Trasy / Dostawy / Klienci. */
@@ -332,7 +341,7 @@ button.ikona-btn{border:0; background:none; font-size:20px; padding:0 8px; line-
   background:var(--tlo-podniesione); color:var(--tekst); border:1px solid var(--ramka); border-radius:var(--promien-12);
   box-shadow:0 8px 28px rgba(0,0,0,.35); padding:8px; z-index:1050; min-width:100%}
 .gora-szukaj-wyniki[hidden]{display:none}
-.wyniki-grupa{font-size:var(--pismo-12); text-transform:uppercase; letter-spacing:.4px; font-weight:700; color:var(--tekst-slaby); padding:8px 8px 2px}
+.wyniki-grupa{font-size:var(--pismo-13); text-transform:uppercase; letter-spacing:.4px; font-weight:700; color:var(--tekst-slaby); padding:8px 8px 2px}
 .wynik-szukania{display:flex; flex-direction:column; align-items:flex-start; gap:1px; width:100%; text-align:left;
   border:0; background:none; color:var(--tekst); min-height:44px; padding:8px 8px; border-radius:var(--promien-8); font-weight:400}
 .wynik-szukania:hover,.wynik-szukania:focus-visible{background:var(--tlo)}
@@ -351,7 +360,8 @@ button.ikona-btn{border:0; background:none; font-size:20px; padding:0 8px; line-
   .gora-szukaj-wyniki{position:fixed; left:8px; right:8px; width:auto; top:calc(var(--gora-wys) + env(safe-area-inset-top) + 4px); min-width:0}
   /* Audyt 7/8.12 (jak GK Flota): na 375 px tytułowi zostaje ~120 px obok czterech ikon — „Zaległe dost…”, „Ustawienia fi…”,
      „Zaproś kier…”, „Kalisz — Ostró…” były ucinane. Na telefonie tytuł łamie się na najwyżej dwa wiersze (16 px). */
-  .tytul{font-size:16px; line-height:1.15; white-space:normal; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2;
+  /* §1d.10 wyjątek: tytuł w pasku nagłówka telefonu zostaje 16 px — 18 px ucinał długie tytuły na 320–375 px */
+  .tytul{font-size:var(--pismo-16); line-height:1.15; white-space:normal; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2;
     overflow-wrap:anywhere}
 }
 /* Pulpit: mapa bez znaczników (nikt nie udostępnia położenia) nie zajmuje ekranu — zmniejszona, z podpowiedzią i przyciskiem. */
@@ -395,12 +405,12 @@ button.ikona-btn{border:0; background:none; font-size:20px; padding:0 8px; line-
 }
 .menu.otwarte{transform:none}
 .menu-naglowek{padding:20px 16px 12px; border-bottom:1px solid var(--menu-kreska)}
-.menu-imie{font-weight:700; font-size:16px}
-.menu-rola{font-size:12px; opacity:.65; text-transform:uppercase; letter-spacing:.6px}
+.menu-imie{font-weight:700; font-size:var(--pismo-14)}
+.menu-rola{font-size:var(--pismo-13); opacity:.65}   /* §1d.2 (16.12): bez wersalików */
 .menu button{
   display:flex; align-items:center; gap:12px; width:100%; text-align:left;
   background:none; border:0; color:var(--na-marce); padding:12px 16px; border-radius:0;
-  font-size:14px; font-weight:600; min-height:52px;
+  font-size:var(--pismo-14); font-weight:600; min-height:52px;
 }
 /* A3 (decyzja 8.12): pozycje menu 14 px / 600, odstęp 12 × 16 — skala R-3 (STYL-GK §1a), jak menu hali. */
 .menu button:hover{background:var(--menu-hover)}
@@ -420,6 +430,8 @@ button.ikona-btn{border:0; background:none; font-size:20px; padding:0 8px; line-
 /* Ikony liniowe GKIkony (gk-ikony.js, STYL-GK §8) w menu bocznym: 20 px, currentColor — biel menu; tak samo jak „Wyloguj”. */
 .menu .ikona-menu{display:inline-flex; justify-content:center}
 .menu .ikona-menu svg{display:block}
+/* 17.12: pozycje menu bocznego do lewej, jak w hali — wyśrodkowanie przycisków (:where(button) w bloku §1b) ich nie dotyczy. */
+.menu button{justify-content:flex-start}
 /* 2026-11-23: linia z nazwą roli pod imieniem (nazwa programu pod nią zostaje jak była). Poza blokiem wspólnym z GK Flota. */
 .menu-rola.menu-rola-osoby{font-size:var(--pismo-13); opacity:.85; text-transform:none; letter-spacing:0; margin:1px 0 3px}
 /* Menu dłuższe niż okno (10–11 pozycji, 2026-11-18): przewijane cienkim paskiem, a „Wyloguj” przylepione na dole.
@@ -448,7 +460,7 @@ main{padding:16px; max-width:1180px; margin:0 auto; padding-bottom:calc(var(--do
 }
 .pasek-dolny button{
   flex:1; border:0; border-radius:0; background:none; display:flex; flex-direction:column;
-  align-items:center; justify-content:center; gap:2px; font-size:var(--pismo-12); font-weight:600;
+  align-items:center; justify-content:center; gap:2px; font-size:var(--pismo-13); font-weight:600;
   color:var(--tekst-slaby); padding:8px 2px; min-height:auto;
 }
 .pasek-dolny button .i{font-size:20px; line-height:1}
@@ -470,7 +482,8 @@ main{padding:16px; max-width:1180px; margin:0 auto; padding-bottom:calc(var(--do
   display:block; width:100%; min-height:0; padding:4px 12px; border:0; border-radius:0; font-size:var(--pismo-13);
   font-weight:600; text-align:center; color:var(--na-marce); background:var(--grafit-jasny)}
 .pasek-polaczenia.offline{background:var(--grafit)}
-.pasek-polaczenia.odrzucone,.pasek-polaczenia.brak-serwera{background:var(--strefa)}
+.pasek-polaczenia.brak-serwera{background:var(--strefa)}
+.pasek-polaczenia.odrzucone{background:var(--czerwony); color:var(--na-barwie)}   /* słownik 16.12: nie udało się = czerwony */
 .pasek-polaczenia[hidden]{display:none}
 /* D65: „📱 Kody QR aplikacji” w Moim koncie i okno z kodami (hala: .hala-aplikacja). */
 .konto-aplikacje{width:100%; font-weight:700}
@@ -489,6 +502,10 @@ main{padding:16px; max-width:1180px; margin:0 auto; padding-bottom:calc(var(--do
 .karta{background:var(--karta); border:1px solid var(--ramka); border-radius:var(--promien);
        box-shadow:var(--obrys-gorny), var(--cien); padding:16px; margin-bottom:12px}
 .karta.scisla{padding:12px}
+/* S-06 (audyt 13.12, decyzja „Popraw wg STYL-GK”): w oknie punktu nagłówek, adres i „telefon kierowcy” były osobnymi kartami
+   z ramką i cieniem wewnątrz ramki okna — podwójne ramki. Okno ma jedną ramkę jak okna Administracji; sekcje to zwykłe
+   bloki tekstu z odstępem ze skali (16 = padding okna). Wstęgi (Dostarczone, Czeka na zatwierdzenie) zostają kolorowe. */
+.okno-tresc .karta.okno-sekcja{background:none; border:0; box-shadow:none; border-radius:0; padding:0; margin:0 0 var(--odstep-16)}
 .karta-gora{display:flex; align-items:flex-start; justify-content:space-between; gap:8px; margin-bottom:12px}
 /* Plakietka stanu nie oddaje miejsca — sciska sie lewa strona (imie, bus),
    ktora umie zawinac sie po slowach. Inaczej na telefonie 390 px plakietka
@@ -518,21 +535,27 @@ main{padding:16px; max-width:1180px; margin:0 auto; padding-bottom:calc(var(--do
 .pusto{text-align:center; padding:36px 16px; color:var(--tekst-slaby)}
 .pusto .duza-ikona{font-size:38px; display:block; margin-bottom:8px; opacity:.55}
 
-.plakietka{display:inline-flex; align-items:center; gap:4px; padding:4px 8px; border-radius:var(--promien-pelny);
-           font-size:var(--pismo-13); font-weight:700; white-space:normal; text-align:right;
+/* Wyśrodkowanie (właściciel 16.12, STYL-GK §1b): napis i ikona na środku plakietki w poziomie i w pionie, także w dwóch wierszach. */
+.plakietka{display:inline-flex; align-items:center; justify-content:center; gap:4px; padding:4px 8px; border-radius:var(--promien-pelny);
+           font-size:var(--pismo-13); font-weight:700; white-space:normal; text-align:center;
            max-width:100%;
            /* Lamiemy tylko miedzy slowami („wysłany z uwagą"), nigdy w srodku
               slowa — dawne overflow-wrap:anywhere ciachalo „planowana". */
            overflow-wrap:normal; word-break:keep-all}
-.p-oczekuje{background:var(--tlo-neutralne); color:var(--tekst-slaby)}
+/* Słownik kolorów GK 16.12 (jeden kolor = jedno znaczenie; pomarańcz to TYLKO akcja, nigdy stan):
+   p-nieudane czerwony = pilne / po terminie / nie udało się; p-uwaga żółty = czeka na decyzję / termin blisko / bez kroku;
+   p-w_toku niebieski = w toku / w trasie / na miejscu; p-dostarczone zielony = TYLKO koniec pracy (zatwierdzone przez biuro);
+   p-oczekuje i p-planowana szary = zaplanowane / neutralne; p-nasze fiolet = nasze miejsce / moje. */
+.p-oczekuje{background:var(--tlo-neutralne); color:var(--szary)}
+.p-uwaga{background:var(--zolty-tlo); color:var(--zolty)}
 /* Punkt, do ktorego kierowca jedzie teraz — ma byc widoczny z odleglosci reki. */
 .p-nastepny{background:var(--pomarancz); color:var(--na-pomarancz)}
 .przystanek.nastepny{border-color:var(--pomarancz); box-shadow:0 0 0 2px var(--pomarancz)}
 .p-dostarczone{background:var(--zielony-tlo); color:var(--zielony)}
 .p-nasze{background:var(--nasze-tlo); color:var(--nasze-tekst)}
 .p-nieudane{background:var(--czerwony-tlo); color:var(--czerwony)}
-.p-w_toku{background:var(--zolty-tlo); color:var(--zolty)}
-.p-planowana{background:var(--info-tlo); color:var(--granat-jasny)}
+.p-w_toku{background:var(--info-tlo); color:var(--niebieski)}
+.p-planowana{background:var(--tlo-neutralne); color:var(--szary)}
 .p-odwolany{background:var(--tlo-neutralne); color:var(--tekst-slaby); text-decoration:line-through}
 .p-zakonczona{background:var(--zielony-tlo); color:var(--zielony)}
 .p-odwolana{background:var(--tlo-neutralne); color:var(--tekst-slaby); text-decoration:line-through}
@@ -553,7 +576,7 @@ main{padding:16px; max-width:1180px; margin:0 auto; padding-bottom:calc(var(--do
 
 table{width:100%; border-collapse:collapse; font-size:var(--pismo-14)}
 th,td{text-align:left; padding:8px 8px; border-bottom:1px solid var(--ramka); vertical-align:top}
-th{font-size:var(--pismo-12); text-transform:uppercase; letter-spacing:.4px; color:var(--tekst-slaby); font-weight:700}
+th{font-size:var(--pismo-13); text-transform:uppercase; letter-spacing:.4px; color:var(--tekst-slaby); font-weight:700}
 tbody tr:hover{background:var(--hover-tlo)}
 .tabela-przewijana{overflow-x:auto; -webkit-overflow-scrolling:touch}
 /* T-39 (7.12) Raport pracy: kafelki GK jak na Pulpicie (blok GK-KAFELKI, rozbicie pod liczbą w <small>); w tabeli dzień, kierowca,
@@ -590,7 +613,7 @@ button.rb-pokaz{background:none; border:0; box-shadow:none; padding:0 2px; min-h
   .raport-pracy.tabela-karty tr.rb-wiersz{display:flex; flex-wrap:wrap; align-items:baseline}
   .raport-pracy.tabela-karty tr.rb-wiersz>td{order:2}
   .raport-pracy.tabela-karty tr.rb-wiersz>td.rb-dzien{order:0; width:auto; padding:0 8px 0 0}
-  .raport-pracy.tabela-karty tr.rb-wiersz>td.rb-kierowca{order:1; padding:0 0 4px; font-size:var(--pismo-16)}
+  .raport-pracy.tabela-karty tr.rb-wiersz>td.rb-kierowca{order:1; padding:0 0 4px; font-size:var(--pismo-14)}
   .raport-pracy.tabela-karty td.rb-dzien br{display:none}
   .raport-pracy.tabela-karty td.rb-dzien .male{margin-left:4px}
   .raport-pracy.tabela-karty tr.rb-wiersz>td.rb-znaki{order:0; width:auto; margin-left:auto; padding:0}
@@ -608,14 +631,14 @@ button.rb-pokaz{background:none; border:0; box-shadow:none; padding:0 2px; min-h
 .dni-tygodnia{border:1px solid var(--ramka); border-radius:var(--promien); padding:8px 12px 12px; margin:8px 0}
 .tabela-dni{border-collapse:collapse; width:100%}
 .tabela-dni th,.tabela-dni td{padding:4px 8px; text-align:left; font-weight:400}
-.tabela-dni thead th{font-size:var(--pismo-12); color:var(--tekst-slaby)}
+.tabela-dni thead th{font-size:var(--pismo-13); color:var(--tekst-slaby)}
 .tabela-dni tbody th{font-weight:600; white-space:nowrap}
 .tabela-dni input[type=time]{min-height:var(--dotyk); width:100%; min-width:92px}
 .trasa-z-przydzialem{margin-bottom:8px}
 .trasa-z-przydzialem>.przystanek{margin-bottom:0}
 .przydzial{display:flex; flex-wrap:wrap; gap:8px 12px; padding:8px 12px 8px; background:var(--tlo-neutralne);
   border:1px solid var(--ramka); border-top:0; border-radius:0 0 var(--promien) var(--promien)}
-.przydzial label{display:flex; flex-direction:column; gap:2px; font-size:var(--pismo-12); color:var(--tekst-slaby); flex:1 1 160px; min-width:0}
+.przydzial label{display:flex; flex-direction:column; gap:2px; font-size:var(--pismo-13); color:var(--tekst-slaby); flex:1 1 160px; min-width:0}
 .przydzial select{min-height:var(--dotyk); width:100%}
 /* Wybory właściciela 7.12 (T-21): trasa z kierowcą i autem ma pola przydziału schowane pod małym przyciskiem „Zmień przydział”
    (prawy górny róg karty, obok plakietki statusu; na telefonie pod treścią karty, 44 px). Przycisk leży NA karcie, nie w niej —
@@ -638,7 +661,7 @@ button.rb-pokaz{background:none; border:0; box-shadow:none; padding:0 2px; min-h
 }
 .przystanek.s-dostarczone{border-left-color:var(--zielony); background:var(--karta-ok)}
 .przystanek.s-nieudane{border-left-color:var(--czerwony); background:var(--karta-nie)}
-.przystanek.s-oczekuje{border-left-color:var(--akcent)}
+.przystanek.s-oczekuje{border-left-color:var(--szary)}   /* słownik 16.12: czeka = szary, pomarańcz to akcja */
 .przystanek.s-odwolany{border-left-color:var(--ramka-mocna); opacity:.55}
 .przystanek.s-odwolany .numer{background:var(--tlo-neutralne); color:var(--tekst-slaby)}
 .przystanek .numer{
@@ -646,6 +669,9 @@ button.rb-pokaz{background:none; border:0; box-shadow:none; padding:0 2px; min-h
   display:flex; align-items:center; justify-content:center; font-weight:800; font-size:var(--pismo-14);
 }
 .przystanek.s-dostarczone .numer{background:var(--zielony); color:var(--na-barwie)}
+/* 17.12: zamknięta w telefonie, ale niezatwierdzona przez biuro — żółta, jak u biura (§1b: zielony dopiero po zatwierdzeniu) */
+.przystanek.s-dostarczone.do-zatwierdzenia{border-left-color:var(--zolty); background:var(--karta)}
+.przystanek.s-dostarczone.do-zatwierdzenia .numer{background:var(--zolty); color:var(--na-barwie)}
 .przystanek.s-nieudane .numer{background:var(--czerwony); color:var(--na-barwie)}
 /* Wybory właściciela 7.12 (T-27): kartoteka (Klienci, Miejsca wyjazdu) — znak firmy na spokojnym tle zamiast pierwszej litery
    w ciemnym kwadracie i szary pasek zamiast pomarańczowego, który tu nic nie znaczył. Zielony pasek i kwadrat domyślnego
@@ -664,7 +690,7 @@ button.rb-pokaz{background:none; border:0; box-shadow:none; padding:0 2px; min-h
 .przystanek .prawo{flex:0 1 auto; min-width:0; max-width:45%;
                    display:flex; flex-direction:column; align-items:flex-end; gap:8px}
 .uchwyty{display:flex; flex-direction:column; gap:2px}
-.uchwyty button{min-height:32px; min-width:32px; padding:0 8px; font-size:var(--pismo-12); line-height:1}
+.uchwyty button{min-height:32px; min-width:32px; padding:0 8px; font-size:var(--pismo-13); line-height:1}
 /* Telefon (≤ 480 px, przegląd 5.12): przyciski wiersza punktu POD nazwą klienta — prawa kolumna ściskała nazwę
    do trzech linii. Na komputerze układ bez zmian. */
 @media (max-width:480px){
@@ -713,11 +739,11 @@ button.rb-pokaz{background:none; border:0; box-shadow:none; padding:0 2px; min-h
 .pytanie-tlo{z-index:1100; align-items:center}
 .okno.pytanie{max-width:440px; border-radius:var(--promien-12); margin:16px}
 .okno{background:var(--tlo-podniesione); border:1px solid var(--ramka);
-      width:100%; max-width:620px; max-height:94vh; max-height:calc(94dvh / var(--gk-zoom, 1)); display:flex;
+      width:100%; max-width:560px; max-height:94vh; max-height:calc(94dvh / var(--gk-zoom, 1)); display:flex;
       flex-direction:column; border-radius:var(--promien-12) var(--promien-12) 0 0; overflow:hidden}
 .okno-gora{display:flex; align-items:center; gap:8px; padding:12px 16px;
            border-bottom:1px solid var(--ramka); background:var(--tlo-podniesione)}
-.okno-tytul{font-weight:700; font-size:var(--pismo-16); flex:1}
+.okno-tytul{font-weight:700; font-size:var(--pismo-18); flex:1}
 .okno-tresc{padding:16px; overflow-y:auto; -webkit-overflow-scrolling:touch; flex:1}
 .okno-stopka{padding:12px 16px calc(12px + env(safe-area-inset-bottom));
              border-top:1px solid var(--ramka); display:flex; gap:8px; background:var(--tlo-podniesione)}
@@ -731,7 +757,7 @@ button.rb-pokaz{background:none; border:0; box-shadow:none; padding:0 2px; min-h
 /* Wybory właściciela 7.12 (T-36): sekcja „Inne” na końcu treści okna — rzadkie czynności (Historia, Przenieś, Usuń) wyjęte
    ze stopki, w której zostają tylko „Anuluj” i „Zapisz”. Małe przyciski w jednym zawijanym rzędzie, na telefonie 44 px. */
 .okno-inne{margin-top:16px; padding-top:12px; border-top:1px solid var(--ramka)}
-.okno-inne-tytul{font-size:var(--pismo-12); font-weight:700; text-transform:uppercase; letter-spacing:.4px; color:var(--tekst-slaby); margin-bottom:8px}
+.okno-inne-tytul{font-size:var(--pismo-13); font-weight:700; text-transform:uppercase; letter-spacing:.4px; color:var(--tekst-slaby); margin-bottom:8px}
 .okno-inne .przyciski{display:flex; flex-wrap:wrap; gap:8px}
 @media (max-width:820px){ .okno-inne .przyciski button{min-height:44px} }
 /* Niszczący i zarazem główny (potwierdz({groznie}), „Odrzuć przegląd”) — wypełniony
@@ -763,7 +789,7 @@ button.glowny.niszczacy,
                   background:var(--karta);
                   max-height:calc(100vh - 38px); max-height:calc(100dvh - 38px)}
 .okno-konta .okno-gora{border-bottom:0; padding:18px 20px 6px; background:none}
-.okno-konta .okno-tytul{font-size:18px}   /* A3 (8.12): róg 12, tytuł 18, ramka sekcji 8 — skala R-3 */
+.okno-konta .okno-tytul{font-size:var(--pismo-18)}   /* A3 (8.12): róg 12, tytuł 18, ramka sekcji 8 — skala R-3 */
 .okno-konta #okno-zamknij{display:none}
 .okno-konta .okno-tresc{padding:6px 20px 4px; display:grid; gap:12px}
 .okno-konta .okno-stopka{border-top:0; justify-content:flex-end; background:none;
@@ -778,22 +804,22 @@ button.glowny.niszczacy,
 .okno-konta fieldset > div:empty{display:none}
 .okno-konta .wstega{margin-bottom:0}
 .okno-konta .wersja-stopka{margin:0; text-align:left}
-.konto-wersja{font-size:12px; color:var(--tekst-slaby)}
+.konto-wersja{font-size:var(--pismo-12); color:var(--tekst-slaby)}
 .konto-wersja summary{cursor:pointer; width:max-content}
 .konto-kto{display:grid; gap:2px}
-.konto-kto b{font-size:16px; font-weight:600}
-.konto-kto span{font-size:14px; color:var(--tekst-slaby)}
-.konto-drobne{font-size:12px; color:var(--tekst-slaby)}
-.konto-uwaga{font-size:14px; color:var(--zolty)}
-.konto-ok{font-size:14px; font-weight:600; color:var(--zielony)}
+.konto-kto b{font-size:var(--pismo-16); font-weight:600}
+.konto-kto span{font-size:var(--pismo-14); color:var(--tekst-slaby)}
+.konto-drobne{font-size:var(--pismo-12); color:var(--tekst-slaby)}
+.konto-uwaga{font-size:var(--pismo-14); color:var(--zolty)}
+.konto-ok{font-size:var(--pismo-14); font-weight:600; color:var(--zielony)}
 .konto-push > * + *{margin-top:8px}
 /* Przegląd UI 2026-11-27 (jak hala.css): „Włącz powiadomienia” na pełną szerokość, jak „Sprawdź dźwięki” pod nim;
    na telefonie trzy pigułki Wyglądu w jednym rzędzie (węższe dopełnienie; przy bardzo wąskim ekranie dalej się łamią);
    trzecia linia nad oknem Moje konto — stała nazwa programu, jak w menu. */
 .konto-push > button{width:100%}
-.konto-kto .konto-program{font-size:12px; text-transform:uppercase; letter-spacing:.6px; opacity:.8}
+.konto-kto .konto-program{font-size:var(--pismo-12); opacity:.8}   /* §1d.2 (16.12): bez wersalików */
 .wybor-wygladu{display:flex; flex-wrap:wrap; gap:8px}
-.wybor-wygladu button{min-height:44px; padding:0 14px; font-size:14px; border-radius:999px}
+.wybor-wygladu button{min-height:44px; padding:0 14px; font-size:var(--pismo-14); border-radius:999px}
 .wybor-wygladu button[aria-pressed="true"]{background:var(--granat); border-color:var(--granat);
                                            color:var(--na-marce)}
 /* Przegląd UI 2026-11-27: na telefonie trzy pigułki Wyglądu w jednym rzędzie (375 px: 267 z 271 px; węższy ekran — łamie się). */
@@ -847,7 +873,7 @@ label.przycisk-aparatu:active{transform:translateY(1px)}
 body.okno-otwarte .mapa{visibility:hidden}
 .mapa.wysoka{height:min(58vh,560px)}
 .znacznik-nr{background:var(--znacznik-tlo); color:var(--znacznik-tekst); border-radius:50%; width:26px; height:26px;
-             display:flex; align-items:center; justify-content:center; font-weight:800; font-size:var(--pismo-12);
+             display:flex; align-items:center; justify-content:center; font-weight:800; font-size:var(--pismo-13);
              box-shadow:0 1px 5px rgba(0,0,0,.4); border:2px solid var(--znacznik-obwodka)}
 .znacznik-nr.ok{background:var(--znacznik-ok)} .znacznik-nr.nie{background:var(--znacznik-nie)}
 .znacznik-nr.baza{background:var(--znacznik-baza); border-radius:var(--promien-8)}
@@ -928,8 +954,8 @@ body.okno-otwarte .mapa{visibility:hidden}
 .gk-kafelek { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 4px;
               box-sizing: border-box; min-width: 0; min-height: 80px; margin: 0; padding: 12px 8px; border: 0; border-radius: 8px;
               background: var(--tlo); box-shadow: none; color: var(--tekst); font: inherit; text-align: center; text-decoration: none; cursor: default; }
-.gk-kafelek .etykieta { display: block; max-width: 100%; font-size: 13px; font-weight: 600; line-height: 1.25; text-transform: uppercase;
-                        letter-spacing: .4px; color: var(--tekst-slaby); overflow-wrap: break-word; }
+.gk-kafelek .etykieta { display: block; max-width: 100%; font-size: 13px; font-weight: 600; line-height: 1.25;
+                        color: var(--tekst-slaby); overflow-wrap: break-word; }
 .gk-kafelek b { display: block; font-size: 28px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--tekst); }
 .gk-kafelek small { display: block; font-size: 12px; font-weight: 600; line-height: 1.3; color: var(--tekst-slaby); }
 .gk-kafelek.pilne b { color: var(--czerwony); }
@@ -1072,14 +1098,17 @@ a.gk-kafelek-cel { text-decoration: none; }
   .menu{transform:none; width:224px}
   .zaslona{display:none !important}
   .gora{padding-left:236px}
-  main{margin-left:224px; padding:24px 24px 40px; max-width:none}
+  /* 16.12 (audyt 13.12, „Popraw wg STYL-GK”): margines treści 12 px jak w Panelu Zarządczym GK (.na-zywo, .zlecenia-widok,
+     .administracja-widok: padding 12) i jak tytuł w pasku u góry (.gora 224 + 12 = 236) — było 24, więc treść stała 12 px
+     na prawo od tytułu ekranu. Telefon bez zmian (12). */
+  main{margin-left:224px; padding:12px 12px 40px; max-width:none}
   .okno-tlo{align-items:center}
   .okno{border-radius:var(--promien-12); max-height:88vh; max-height:calc(88vh / var(--gk-zoom, 1))}
   .pasek-dolny{display:none}
   .komunikaty{bottom:18px}
   .pasek-polaczenia{margin-left:224px; width:calc(100% - 224px)}
   /* Wstęgi „Bez połączenia z programem” i zapisów biura wstawiają się przed <main>: bez tego zaczynały się pod menu. */
-  #wstega-bez-programu,#wstega-zapisy-biura{margin:12px 24px 0 250px}
+  #wstega-bez-programu,#wstega-zapisy-biura{margin:12px 12px 0 236px}
 }
 @media (max-width:820px){ #wstega-bez-programu,#wstega-zapisy-biura{margin:8px 12px 0} }
 
@@ -1087,7 +1116,7 @@ a.gk-kafelek-cel { text-decoration: none; }
    Na co dzien otwiera sie jedna, reszta ma nie zajmowac ekranu.            */
 .karta-zwijana{padding:0; overflow:hidden}
 .karta-zwijana>summary{
-  list-style:none; cursor:pointer; padding:16px 16px; font-weight:700; font-size:var(--pismo-16);
+  list-style:none; cursor:pointer; padding:16px 16px; font-weight:700; font-size:var(--pismo-18);
   display:flex; align-items:center; gap:8px; user-select:none; min-height:54px;
 }
 .karta-zwijana>summary::-webkit-details-marker{display:none}
@@ -1119,25 +1148,25 @@ a.gk-kafelek-cel { text-decoration: none; }
 .zaawansowane>summary .slaby{font-weight:400; font-size:var(--pismo-13)}
 /* „▸ Więcej” w edytorze trasy (UI etap 3) — ten sam wzór co „Zaawansowane”,
    tylko mniejszy: siedzi w karcie, nad listą punktów, i nie może jej spychać. */
-.pasek-narzedzi label.filtr-aktywny select{border-color:var(--akcent); box-shadow:0 0 0 2px var(--pomarancz-tlo)}
+.pasek-narzedzi label.filtr-aktywny select{border-color:var(--wybrany-tlo, var(--granat)); box-shadow:0 0 0 1px var(--wybrany-tlo, var(--granat))}   /* 16.12: aktywny filtr = zaznaczenie (grafit), nie pomarańcz akcji */
 .zaawansowane.wiecej-trasy{margin-top:12px}
 /* Filtry list (2026-11-17, na wierzchu od 2026-11-18): blok ZAWSZE widoczny nad listą tras, zapisanych tras i zaległych dostaw.
    Komputer: górny wiersz (licznik, plakietka włączonych, podsumowanie, „Wyczyść”) i zwarte pola w wierszach.
    Telefon (≤ 820 px): pola w jednym, poziomo przewijanym rzędzie — lista zaczyna się tuż pod nim. */
 .filtry-listy{background:var(--karta); border:1px solid var(--ramka); border-radius:var(--promien); margin:0 0 12px; padding:8px 12px 8px}
-.filtry-listy.aktywne{border-color:var(--akcent)}
+.filtry-listy.aktywne{border-color:var(--wybrany-tlo, var(--granat))}
 .filtry-gora{display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; margin-bottom:8px}
 .filtry-licznik{font-weight:700; font-size:var(--pismo-14); padding:1px 8px; border-radius:var(--promien-pelny); border:1px solid var(--ramka-mocna)}
-.filtry-plakietka{font-weight:700; font-size:var(--pismo-13); padding:1px 8px; border-radius:var(--promien-pelny); background:var(--pomarancz-tlo); color:var(--na-pomarancz); border:1px solid var(--akcent)}
+.filtry-plakietka{font-weight:700; font-size:var(--pismo-13); padding:1px 8px; border-radius:var(--promien-pelny); background:var(--wybrany-tlo, var(--granat)); color:var(--wybrany-tekst, var(--na-marce)); border:1px solid var(--wybrany-tlo, var(--granat))}
 .filtry-podsumowanie{font-weight:400; font-size:var(--pismo-13); flex:1 1 200px; min-width:0}
 .filtry-wyczysc{margin-left:auto}
 .filtry-pasek{display:flex; flex-wrap:wrap; gap:8px 8px}
 .filtry-pasek label{margin:0; flex:1 1 124px; min-width:0; max-width:230px; font-size:var(--pismo-13); font-weight:700; color:var(--tekst-slaby)}      /* 124 px: pięć filtrów (Trasy) mieści się w jednym rzędzie na 1280 px, jak w Panelu */
 .filtry-pasek input,.filtry-pasek select{width:100%; min-width:0; display:block; font-size:var(--pismo-14)}
 .filtry-pasek label:first-child{flex-basis:190px; max-width:240px}      /* Sortowanie: etykieta „Domyślnie (najstarsze pierwsze)” jest dłuższa */
-.filtry-pasek label.filtr-aktywny select,.filtry-pasek label.filtr-aktywny input{border-color:var(--akcent); box-shadow:0 0 0 2px var(--pomarancz-tlo)}
+.filtry-pasek label.filtr-aktywny select,.filtry-pasek label.filtr-aktywny input{border-color:var(--wybrany-tlo, var(--granat)); box-shadow:0 0 0 1px var(--wybrany-tlo, var(--granat))}
 /* Unifikacja E3 (2026-11-23): na komputerze JEDEN zwarty rząd — pola po lewej, „N z M”, plakietka i „Wyczyść” po prawej w tej samej linii;
-   aktywne pola mają pomarańczową obwódkę, więc podsumowanie tekstem jest zbędne. Telefon: bez zmian (jeden przewijany rząd). */
+   aktywne pola mają grafitową obwódkę zaznaczenia (od 16.12; wcześniej pomarańczową), więc podsumowanie tekstem jest zbędne. Telefon: bez zmian (jeden przewijany rząd). */
 @media (min-width:821px){
   .filtry-listy{display:flex; flex-wrap:wrap; align-items:flex-end; gap:8px 12px}
   .filtry-pasek{order:1; flex:1 1 0; min-width:0}
@@ -1168,7 +1197,7 @@ a.gk-kafelek-cel { text-decoration: none; }
   .filtry-wyczysc[disabled]{display:none}
 }
 
-.zaawansowane.wiecej-trasy>summary{font-size:var(--pismo-16); padding:8px 2px}
+.zaawansowane.wiecej-trasy>summary{font-size:var(--pismo-14); padding:8px 2px}
 .zaawansowane.wiecej-trasy[open]>summary{margin-bottom:8px}
 
 
@@ -1182,7 +1211,7 @@ a.gk-kafelek-cel { text-decoration: none; }
 .dowod img{width:150px; height:150px; object-fit:contain; background:var(--mata-zdjecia); display:block}
 .dowod:hover{border-color:var(--akcent)}
 /* 16.12: napis „WZ 1 (246/12/26)” pod miniaturą zdjęcia WZ (dowody.js) */
-.dowod .podpis-wz{display:block; line-height:1.3; padding:var(--odstep-4) var(--odstep-8); font-size:var(--pismo-12); font-weight:600;
+.dowod .podpis-wz{display:block; line-height:1.3; padding:var(--odstep-4) var(--odstep-8); font-size:var(--pismo-13); font-weight:600;
        color:var(--tekst); text-align:center; max-width:150px; overflow-wrap:anywhere}
 @media (max-width:820px){ .dowod img{width:44vw; height:44vw} .dowod .podpis-wz{max-width:44vw} }
 
@@ -1208,10 +1237,10 @@ a.gk-kafelek-cel { text-decoration: none; }
 /* Adres czyta się z ekranu i porównuje znak po znaku, gdy coś nie działa —
    stąd czcionka o stałej szerokości i łamanie w dowolnym miejscu. */
 .zaproszenie-adres{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-                   font-size:var(--pismo-16); font-weight:700; overflow-wrap:anywhere;
+                   font-size:var(--pismo-14); font-weight:700; overflow-wrap:anywhere;
                    background:var(--tlo-neutralne); padding:8px 12px;
                    border-radius:var(--promien-12); margin:0 0 8px}
-.kroki{margin:8px 0 0; padding-left:24px; font-size:var(--pismo-16); line-height:1.6}
+.kroki{margin:8px 0 0; padding-left:24px; font-size:var(--pismo-14); line-height:1.6}
 .kroki li{margin-bottom:4px}
 
 /* Wydruk: na kartkę idzie sam kod, adres i instrukcja. Menu, przyciski
@@ -1338,6 +1367,8 @@ a.gk-kafelek-cel { text-decoration: none; }
   .nawigacja-krotka .strzalka{min-width:46px; padding-left:0; padding-right:0; justify-content:center}
   .nawigacja-krotka .strzalka .ik{margin:0}
 }
+/* 17.12: na telefonie słowo i strzałka („Następny →”) z odstępem — dotąd strzałka kleiła się do słowa. */
+@media (max-width:820px){ .strzalka>.napis+.ik{margin-left:var(--odstep-4)} }
 .menu-wiecej{position:relative; display:inline-flex}
 .menu-wiecej-lista{position:absolute; top:calc(100% + 6px); right:0; z-index:60; display:flex; flex-direction:column; gap:8px;
   min-width:230px; padding:8px; background:var(--tlo-podniesione); border:1px solid var(--ramka); border-radius:var(--promien-12);
@@ -1386,7 +1417,7 @@ a.gk-kafelek-cel { text-decoration: none; }
 .trasa-z-przydzialem>.karta-tygodnia{margin-bottom:0}
 .kolumna-dnia .przydzial{padding:8px 8px 8px}
 .kolumna-dnia .przydzial label{flex-basis:100%}
-.karta-tygodnia.kt-w_drodze{border-left-color:var(--pomarancz)}
+.karta-tygodnia.kt-w_drodze{border-left-color:var(--niebieski)}   /* słownik 16.12: w trasie = niebieski */
 .karta-tygodnia.kt-zakonczona{border-left-color:var(--zielony)}
 .karta-tygodnia.kt-problem{border-left-color:var(--czerwony)}   /* bez czerwonego tła: przy kilku nieudanych w dniu kolumna krzyczała; zostaje pasek i napis */
 .karta-tygodnia.kt-odwolana{border-left-color:var(--ramka-mocna); opacity:.6}
@@ -1404,7 +1435,7 @@ a.gk-kafelek-cel { text-decoration: none; }
 .kt-czeka::before{content:""; width:6px; height:6px; border-radius:50%; background:var(--ramka-mocna)}
 .kt-ok{color:var(--zielony)}
 .kt-nie, .kt-nie-tekst{color:var(--czerwony)}
-.kt-wiecej{font-size:var(--pismo-12); color:var(--tekst-slaby); padding-left:16px; display:inline-flex; align-items:center}
+.kt-wiecej{font-size:var(--pismo-13); color:var(--tekst-slaby); padding-left:16px; display:inline-flex; align-items:center}
 /* Długa karta (2026-12-02): rozwijana pełna lista klientów i przyciski pod kartą. */
 .kt-opak{margin-bottom:8px}
 .kt-opak>.karta-tygodnia{margin-bottom:0}
@@ -1418,19 +1449,19 @@ a.gk-kafelek-cel { text-decoration: none; }
 .kt-opak.rozwiniety .karta-tygodnia{box-shadow:var(--cien)}
 .kt-uwaga{color:var(--zolty); display:inline-flex; align-items:center}
 .kt-stopka{display:flex; flex-direction:column; align-items:flex-start; gap:2px; margin-top:4px;
-  padding-top:8px; border-top:1px solid var(--ramka); font-size:var(--pismo-12); color:var(--tekst-slaby)}
+  padding-top:8px; border-top:1px solid var(--ramka); font-size:var(--pismo-13); color:var(--tekst-slaby)}
 @media (max-width:820px){
   .tydzien-kolumny{display:block; overflow:visible}
   .kolumna-dnia{margin-bottom:12px; scroll-margin-top:calc(var(--gora-wys) + env(safe-area-inset-top) + 12px)}
-  .tydzien-zakres{font-size:var(--pismo-16)}
+  .tydzien-zakres{font-size:var(--pismo-14)}
 }
 .grupa-rozmiaru{margin-bottom:8px}
-.grupa-rozmiaru-tytul{font-size:var(--pismo-12); font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:var(--tekst-slaby); margin:8px 0 8px}
+.grupa-rozmiaru-tytul{font-size:var(--pismo-13); font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:var(--tekst-slaby); margin:8px 0 8px}
 
 /* ------------------------------------------- „Do zatwierdzenia”: dowody od kierowcy (jak w Panelu) */
 .dp-pole{font-size:var(--pismo-14); margin-top:3px}
 .zywo-punkty{margin-top:8px}
-.zywo-punkty>summary{font-size:var(--pismo-16); padding:8px 0; min-height:44px; display:flex; align-items:center; gap:8px}
+.zywo-punkty>summary{font-size:var(--pismo-18); padding:8px 0; min-height:44px; display:flex; align-items:center; gap:8px}
 .zywo-punkt{padding:8px 0; border-top:1px solid var(--ramka)}
 .zywo-punkt .plakietka{margin-left:4px}
 .dp-brak{color:var(--czerwony); font-weight:600}
@@ -1456,7 +1487,7 @@ a.gk-kafelek-cel { text-decoration: none; }
 .dp-wiersz>.dp-wiecej[hidden]{display:none}
 .dp-wiecej>.dp-pole:first-child{margin-top:0}
 .dp-bok .dp-zal{gap:2px}
-.dp-bok .dp-zal>.slaby{font-size:var(--pismo-12)}
+.dp-bok .dp-zal>.slaby{font-size:var(--pismo-13)}
 .dp-bok .dp-miniatura img{width:56px; height:56px}
 .dp-bok .dp-miniatura.dp-podpis img{width:84px}
 @media (max-width:820px){
@@ -1518,7 +1549,7 @@ dialog.dp-lightbox:not([open]){display:none}
 .rcp-czytnik-wynik{display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 10px; font-size:20px; border-left:6px solid var(--ramka-mocna, var(--ramka))}
 .rcp-czytnik-wynik.ok{border-left-color:var(--zielony)}
 .rcp-czytnik-wynik.blad{border-left-color:var(--czerwony)}
-.rcp-czytnik-wynik .slaby{font-size:15px}
+.rcp-czytnik-wynik .slaby{font-size:var(--pismo-14)}
 .rcp-trasy .tabela-wsk{border-collapse:collapse; min-width:720px; width:100%}
 .rcp-trasy .tabela-wsk th,.rcp-trasy .tabela-wsk td{padding:4px 8px; border-bottom:1px solid var(--ramka); text-align:center; font-size:var(--pismo-13)}
 .rcp-trasy .tabela-wsk tbody th{text-align:left; white-space:nowrap}
@@ -1537,15 +1568,15 @@ dialog.dp-lightbox:not([open]){display:none}
 .rcp-zestawienie tr.rcp-razem th,.rcp-zestawienie tr.rcp-razem td{border-top:2px solid var(--ramka-mocna); border-bottom:0; font-weight:700}
 /* 13.12 (właściciel): nagłówki kolumn jak w Panelu GK — zwykłe litery (wielkie z odstępami łamały „Ponad 8 h” na dwa wiersze). */
 .rcp-zestawienie th{text-transform:none; letter-spacing:0}
-.rcp-zestawienie thead th{font-size:13px; line-height:1.25; vertical-align:bottom}
+.rcp-zestawienie thead th{font-size:var(--pismo-13); line-height:1.25; vertical-align:bottom}
 @media (max-width:700px){
   /* telefon: każda osoba jako karta z podpisanymi liczbami — strona nie przewija się w bok */
   .rcp-zestawienie .tabela-wsk{min-width:0; display:block}
   .rcp-zestawienie thead{display:none}
   .rcp-zestawienie tbody{display:block}
   .rcp-zestawienie tr{display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 16px; padding:10px 0; border-bottom:1px solid var(--ramka)}
-  .rcp-zestawienie .tabela-wsk th,.rcp-zestawienie .tabela-wsk td{border:0; padding:0; font-size:var(--pismo-14, 14px)}
-  .rcp-zestawienie tbody th{flex:1 0 100%; font-size:var(--pismo-16, 16px)}
+  .rcp-zestawienie .tabela-wsk th,.rcp-zestawienie .tabela-wsk td{border:0; padding:0; font-size:var(--pismo-14)}
+  .rcp-zestawienie tbody th{flex:1 0 100%; font-size:var(--pismo-16)}
   .rcp-zestawienie td[data-et]::before{content:attr(data-et) " "; color:var(--tekst-slaby); font-weight:400}
   .rcp-zestawienie td.zero{display:none}
   .rcp-zestawienie tr.rcp-razem th,.rcp-zestawienie tr.rcp-razem td{border-top:0}
@@ -1596,7 +1627,7 @@ dialog.dp-lightbox:not([open]){display:none}
    pod kreską dopiero po „Zmień dane trasy”. Karta bez wstęg ma wtedy wysokość jednego–dwóch wierszy tekstu. */
 .trasa-skrot{display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px 16px}
 .trasa-skrot-opis{flex:1 1 300px; min-width:0}
-.trasa-skrot-glowne{font-size:var(--pismo-16); line-height:1.5}
+.trasa-skrot-glowne{font-size:var(--pismo-14); line-height:1.5}
 .trasa-skrot-glowne .plakietka{margin-left:8px; vertical-align:1px}
 .trasa-skrot-brak{color:var(--czerwony)}
 .trasa-skrot-uwagi{margin-top:2px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis}
@@ -1664,7 +1695,7 @@ label.plaska.pole-plyt input{width:26px; height:26px; margin-top:1px; accent-col
 label.plaska.pole-plyt:has(input:checked){border-color:var(--zielony); background:var(--zielony-tlo)}
 label.plaska.pole-plyt.brak,.wybor-plyt.brak label.plaska.pole-plyt{border-color:var(--czerwony)}
 .wybor-plyt{margin-top:4px}
-.do-zabrania{margin-top:12px; padding:12px 12px; border:1px solid var(--zolty); border-radius:var(--promien-12); background:var(--zolty-tlo); color:var(--tekst)}
+.do-zabrania{margin-top:12px; padding:12px 12px; border:1px solid var(--zolty-znak); border-radius:var(--promien-12); background:var(--zolty-tlo); color:var(--tekst)}
 .do-zabrania-tytul{display:flex; align-items:center; gap:8px; font-weight:700}
 .do-zabrania-tytul .ik{margin-right:0}
 .do-zabrania-opis{margin-top:8px; white-space:pre-wrap; overflow-wrap:anywhere}
@@ -1725,6 +1756,8 @@ details.dla-serwisu>div{padding:4px 0 0 12px; border-left:2px solid var(--ramka)
   /* Spójność 10.12: przycisk musi być flexem — inaczej ::before (kropki) jest w linii, bez szerokości, i zostaje pusty kwadrat. */
   .pasek-narzedzi>.menu-wiecej>#t-wiecej{display:inline-flex; align-items:center; width:44px; min-width:44px; padding:0; justify-content:center; gap:0}
   .pasek-narzedzi>.menu-wiecej>#t-wiecej .ik{display:none}
+  /* §1d.3 (17.12): na telefonie „+ Nowa trasa” na całą szerokość, ostatni w pasku (przycisk „Więcej” zostaje w rzędzie nad nim). */
+  .pasek-narzedzi>#t-nowa,.pasek-narzedzi>#p-planuj{flex:1 1 100%; order:2}
   .pasek-narzedzi>.menu-wiecej>#t-wiecej .napis-wiecej{position:absolute; width:1px; height:1px; margin:-1px; padding:0; border:0;
     overflow:hidden; clip:rect(0 0 0 0); clip-path:inset(50%); white-space:nowrap}
   .pasek-narzedzi>.menu-wiecej>#t-wiecej::before{content:""; width:24px; height:4px;
@@ -1795,17 +1828,18 @@ details.dla-serwisu>div{padding:4px 0 0 12px; border-left:2px solid var(--ramka)
 
 /* T-05  Kierowca: karta „Następny punkt” na górze Mojej trasy — duże przyciski Nawiguj, Zadzwoń, Dostarczone. */
 .nastepny-punkt{border-color:var(--pomarancz); box-shadow:0 0 0 2px var(--pomarancz)}
-.np-naglowek{font-size:var(--pismo-12); font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:var(--tekst-slaby)}
+.np-naglowek{font-size:var(--pismo-13); font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:var(--tekst-slaby)}
 .np-nazwa{display:block; width:100%; min-height:var(--dotyk); margin:0; padding:4px 0 0; border:0; background:none; box-shadow:none;
   text-align:left; font-size:var(--pismo-20, 20px); font-weight:800; line-height:1.25; color:var(--tekst)}
 .np-adres{font-weight:600; margin-top:2px}
 .np-dopiski{margin-top:6px; font-size:var(--pismo-14); color:var(--tekst-slaby)}
 .np-przyciski{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px}
 .np-przyciski.np-bez-telefonu{grid-template-columns:1fr}
-main .nastepny-punkt .np-przyciski>button.zielony:not(.maly){grid-column:1 / -1; min-height:56px; font-size:var(--pismo-16)}
+main .nastepny-punkt .np-przyciski>button.glowny:not(.maly){grid-column:1 / -1; min-height:56px; font-size:var(--pismo-16)}
 .np-odnosnik{display:flex; align-items:center; justify-content:center; min-height:52px; padding:8px 12px;
   border:1px solid var(--ramka-mocna); border-radius:var(--promien-8); background:var(--pole-tlo); color:var(--tekst);
   font-weight:600; text-decoration:none}
+.np-odnosnik > .ik{display:none}   /* §1d.7 (17.12): ikona tylko przy głównym „Dostarczone”, nie przy Nawiguj/Zadzwoń */
 
 /* ZWARTE LISTY NA KOMPUTERZE (od 821 px; telefon i ekrany kierowcy bez zmian): karty tras, punktów trasy i zaległych dostaw —
    nazwa i druga linia obok siebie, mniejsze odstępy, przyciski karty w jednym rzędzie. Od decyzji 12.12 także kartoteka
@@ -1835,7 +1869,7 @@ main .nastepny-punkt .np-przyciski>button.zielony:not(.maly){grid-column:1 / -1;
 }
 /* Wybrany widok w przełączniku (Dzień / Tydzień / Lista…) jest grafitowy jak wybrana pigułka filtra (.chip.wybrany) — nie pomarańczowy:
    pomarańcz w pasku zostaje dla jednej głównej czynności („+ Nowa trasa”), jak zakładki i pigułki w Panelu GK. */
-.przelacznik-widoku button.glowny{background:var(--wybrany-tlo, var(--granat)); border-color:var(--wybrany-tlo, var(--granat)); color:var(--wybrany-tekst, var(--na-marce))}
+.przelacznik-widoku button.glowny,.przelacznik-widoku button[aria-pressed="true"]{background:var(--wybrany-tlo, var(--granat)); border-color:var(--wybrany-tlo, var(--granat)); color:var(--wybrany-tekst, var(--na-marce))}
 /* Dolny pasek (telefon): wybrany ekran pogrubiony na jasnej płytce w kolorze marki — jak w Panelu GK i Flocie (D6, 25.11); dotąd sama kreska. */
 .pasek-dolny button.wybrany{font-weight:700; background:color-mix(in srgb, var(--pomarancz) 14%, transparent)}
 /* Ikona przed zwykłym tekstem w wierszu okna (telefon klienta w oknie punktu): .ik:only-child zerował odstęp i słuchawka kleiła się do numeru. */
@@ -1871,7 +1905,7 @@ button.plakietka.liczba-sekcji:hover{filter:brightness(.96)}
 .sp-odhacz{white-space:nowrap; flex:none}
 /* 16.12 „Zakończ i zarejestruj wynik” na karcie zadania (jak w CRM): zielona ramka, wynik KPI, notatka, następny krok */
 .sp-wynik-zadania{margin-top:var(--odstep-16); padding:var(--odstep-12) var(--odstep-16); border:1px solid var(--zielony); border-radius:var(--promien-12); background:var(--zielony-tlo)}
-.sp-wynik-zadania h3{display:flex; align-items:center; gap:var(--odstep-8); margin:0 0 var(--odstep-8); font-size:var(--pismo-16); color:var(--zielony)}
+.sp-wynik-zadania h3{display:flex; align-items:center; gap:var(--odstep-8); margin:0 0 var(--odstep-8); font-size:var(--pismo-18); color:var(--zielony)}
 .sp-wynik-zadania > button.duzy{margin-top:var(--odstep-12)}
 .sp-wynik-kpi{margin-bottom:var(--odstep-8)}
 .sp-nastepny-krok{padding-left:var(--odstep-12); border-left:3px solid var(--ramka); margin-bottom:var(--odstep-8)}
@@ -1931,7 +1965,7 @@ div.sp-wiersz > .sp-srodek:hover{filter:none}
 .sp-etap{flex:1 1 120px; min-height:var(--dotyk-maly, 40px); padding:var(--odstep-4) var(--odstep-8); border:1px solid var(--ramka-mocna);
   border-radius:var(--promien-8); background:var(--karta); color:var(--tekst-slaby); font-size:var(--pismo-13); font-weight:600}
 .sp-etap.zrobiony{background:var(--tlo-neutralne); color:var(--tekst)}
-.sp-etap.biezacy{border-color:var(--akcent); box-shadow:inset 0 -3px 0 var(--akcent); color:var(--tekst); font-weight:700}
+.sp-etap.biezacy{border-color:var(--niebieski); box-shadow:inset 0 -3px 0 var(--niebieski); color:var(--tekst); font-weight:700}   /* słownik 16.12: bieżący etap = w toku (niebieski) */
 .sp-etap:disabled{cursor:default; opacity:1}
 .sp-lista-kontrolna{display:grid; gap:var(--odstep-4); margin:0 0 var(--odstep-12)}
 .sp-historia{display:grid; gap:var(--odstep-8); margin-top:var(--odstep-8)}
@@ -1940,7 +1974,7 @@ div.sp-wiersz > .sp-srodek:hover{filter:none}
 .sp-dyktuj{display:inline-flex; width:auto; margin:0 0 var(--odstep-8)}
 .sp-dyktuj[aria-pressed="true"]{border-color:var(--czerwony); color:var(--czerwony)}
 .sp-karta{margin-top:var(--odstep-16); border-top:1px solid var(--ramka); padding-top:var(--odstep-8)}
-.sp-sekcja{display:flex; align-items:center; gap:6px; margin:var(--odstep-16) 0 var(--odstep-8); font-size:var(--pismo-16)}
+.sp-sekcja{display:flex; align-items:center; gap:6px; margin:var(--odstep-16) 0 var(--odstep-8); font-size:var(--pismo-18)}
 .sp-zwolniony{align-self:end}
 /* 15.12 karta i lista klientów jak w CRM: kto/kiedy, zamknięte szanse, pary duplikatów, kontakt w wierszu listy */
 .sp-kto-kiedy{margin:calc(-1 * var(--odstep-4)) 0 var(--odstep-8)}
@@ -1960,12 +1994,12 @@ div.sp-wiersz > .sp-srodek:hover{filter:none}
 .sp-rytm-wiersz{display:flex; flex-wrap:wrap; align-items:center; gap:var(--odstep-4) var(--odstep-8)}
 .sp-rytm-osoba{flex:1 1 140px; font-weight:700}
 .sp-rytm-tygodnie{display:flex; gap:var(--odstep-4); flex:3 1 240px}
-.sp-tydzien{flex:1 1 0; display:grid; gap:2px; font-size:var(--pismo-12); color:var(--tekst-slaby)}
+.sp-tydzien{flex:1 1 0; display:grid; gap:2px; font-size:var(--pismo-13); color:var(--tekst-slaby)}
 
 .sp-tydzien .sp-postep{display:block; height:8px; border-radius:var(--promien-pelny); background:var(--tlo-neutralne); overflow:hidden}
 .sp-tydzien .sp-postep i{display:block; height:100%; background:var(--grafit)}
 .sp-tydzien .sp-postep i.w-rytmie{background:var(--zielony)}
-.sp-tydzien .sp-postep i.za-tempem{background:var(--zolty)}
+.sp-tydzien .sp-postep i.za-tempem{background:var(--zolty-znak)}
 .sp-tydzien .sp-postep i.poza-rytmem{background:var(--czerwony)}
 .sp-rytm-tempo{font-weight:700; min-width:56px; text-align:right}
 .sp-stan-rytmu{font-size:var(--pismo-13); font-weight:700}
@@ -1973,7 +2007,7 @@ div.sp-wiersz > .sp-srodek:hover{filter:none}
 .sp-stan-rytmu.za-tempem,.sp-tabela td.za-tempem{color:var(--zolty)}
 .sp-stan-rytmu.poza-rytmem,.sp-tabela td.poza-rytmem{color:var(--czerwony)}
 .sp-macierz{display:grid; grid-template-columns:auto 1fr 1fr; gap:var(--odstep-8); margin:0 0 var(--odstep-12)}
-.sp-os{font-size:var(--pismo-12); color:var(--tekst-slaby); display:flex; justify-content:space-between; gap:var(--odstep-8)}
+.sp-os{font-size:var(--pismo-13); color:var(--tekst-slaby); display:flex; justify-content:space-between; gap:var(--odstep-8)}
 .sp-os > span{display:inline-flex; align-items:center; gap:2px}
 .sp-os-pion{grid-column:1; grid-row:1 / 3; flex-direction:column; writing-mode:horizontal-tb; max-width:64px; text-align:center}
 .sp-os-pion > span{flex-direction:column}
@@ -1984,7 +2018,7 @@ div.sp-wiersz > .sp-srodek:hover{filter:none}
 .sp-grupa.wybrana{border-color:var(--akcent); box-shadow:inset 0 3px 0 var(--akcent)}
 .sp-grupa-liczba{font-size:var(--pismo-22); font-weight:800}
 .sp-wykres{display:flex; align-items:flex-end; gap:var(--odstep-8); height:120px}
-.sp-wykres-kol{flex:1 1 0; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; height:100%; gap:var(--odstep-4); font-size:var(--pismo-12)}
+.sp-wykres-kol{flex:1 1 0; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; height:100%; gap:var(--odstep-4); font-size:var(--pismo-13)}
 .sp-wykres-kol i{display:block; width:100%; background:var(--grafit); border-radius:var(--promien-6) var(--promien-6) 0 0}
 .sp-ust-lista,.sp-ust-lejek,.sp-ust-etap{display:grid; gap:var(--odstep-8)}
 .sp-ust-lejek{padding:var(--odstep-8) 0; border-bottom:1px solid var(--ramka); margin-bottom:var(--odstep-8)}
@@ -2016,7 +2050,7 @@ div.sp-wiersz > .sp-srodek:hover{filter:none}
 }
 /* Wyrównanie do CRM (15.12): suma lejka i grupy etapów (na komputerze kolumny jak w CRM), karta szansy (fakty, kolejny etap),
    pasek tygodnia zadań, szybkie terminy, „Trasa w Mapach”, liczby do kliknięcia w Statystykach, rytm zespołu z inicjałami. */
-.sp-meta{font-size:var(--pismo-12)}
+.sp-meta{font-size:var(--pismo-13)}
 .sp-suma-lejka{margin:0 0 var(--odstep-8); font-size:var(--pismo-14)}
 .sp-etapy-kolumny{display:grid; gap:var(--odstep-12); align-items:start}
 .sp-etap-grupa{display:grid; gap:var(--odstep-8); min-width:0; padding:var(--odstep-8); border:1px solid var(--ramka); border-radius:var(--promien-12);
@@ -2045,9 +2079,9 @@ div.sp-wiersz > .sp-srodek:hover{filter:none}
 .sp-dzien-tyg{display:grid; justify-items:center; gap:2px; padding:var(--odstep-8) var(--odstep-4); min-height:0; min-width:0}
 .sp-dzien-tyg.wybrany{background:var(--granat); border-color:var(--granat); color:var(--na-marce)}
 .sp-dzien-tyg.dzisiaj{box-shadow:inset 0 -3px 0 var(--akcent)}
-.sp-dzien-nazwa{font-size:var(--pismo-12); text-transform:uppercase}
+.sp-dzien-nazwa{font-size:var(--pismo-13); text-transform:uppercase}
 .sp-dzien-nr{font-size:var(--pismo-18); font-weight:800; line-height:1.1}
-.sp-dzien-ile{font-size:var(--pismo-12); min-width:24px; padding:0 var(--odstep-4); border-radius:var(--promien-pelny); background:var(--karta); color:var(--tekst)}
+.sp-dzien-ile{font-size:var(--pismo-13); min-width:24px; padding:0 var(--odstep-4); border-radius:var(--promien-pelny); background:var(--karta); color:var(--tekst)}
 .sp-dzien-ile.zero{color:var(--tekst-slaby)}
 .sp-trasa-map{display:inline-flex; align-items:center; justify-content:center; gap:var(--odstep-4); min-height:var(--dotyk); padding:var(--odstep-8) var(--odstep-16);
   border:1px solid var(--ramka-mocna); border-radius:var(--promien-8); background:var(--pole-tlo); color:var(--tekst); font-weight:600; text-decoration:none;
@@ -2089,12 +2123,12 @@ div.sp-wiersz > .sp-srodek:hover{filter:none}
    Wiersz: pasek 4 px z lewej jak .karta-tygodnia.kt-problem i .powiadomienie.pilne — bez kolorowego tła (tło krzyczało przy kilku
    naraz); napis stanu w plakietce p-nieudane / p-w_toku. Kreska grubsza niż ramka przesuwa tekst — padding liczony od stopnia (§1a). */
 .sp-wiersz.pilne{border-left:4px solid var(--czerwony); padding-left:calc(var(--odstep-8) + 1px - 4px)}
-.sp-wiersz.uwaga{border-left:4px solid var(--zolty); padding-left:calc(var(--odstep-8) + 1px - 4px)}
+.sp-wiersz.uwaga{border-left:4px solid var(--zolty-znak); padding-left:calc(var(--odstep-8) + 1px - 4px)}
 /* Czerwona liczba (menu, dolny pasek, pigułki „Pilne” / „Zaległe”, nagłówki sekcji) — ten sam znak co plakietka liczby w menu
    hali (`.plakietka` w hala.css: czerwone pole 20 px, cyfra 12 px / 800 w kolorze napisu na barwie; 6,3:1 w obu motywach; plakietki p-nieudane 5,4 / 4,9:1, p-w_toku 4,8 / 6,3:1).
    Zero nie ma liczby (decyzja 7.12). Na telefonie w dolnym pasku przy prawej krawędzi ikony (P-28 hali). */
-.liczba-alarm{display:inline-block; min-width:20px; height:20px; padding:0 var(--odstep-8); box-sizing:border-box; border-radius:var(--promien-8);
-  background:var(--czerwony); color:var(--na-barwie); font-size:var(--pismo-12); font-weight:800; line-height:20px; text-align:center;
+.liczba-alarm{display:inline-flex; align-items:center; justify-content:center; min-width:20px; height:20px; padding:0 var(--odstep-8); box-sizing:border-box; border-radius:var(--promien-8);
+  background:var(--czerwony); color:var(--na-barwie); font-size:var(--pismo-13); font-weight:800; line-height:20px; text-align:center;
   vertical-align:middle; letter-spacing:0; white-space:nowrap}
 .menu button .liczba-alarm{margin-left:auto}
 .pasek-dolny button .liczba-alarm{position:absolute; top:2px; left:calc(50% + 12px); margin:0}
@@ -2112,10 +2146,10 @@ div.sp-wiersz > .sp-srodek:hover{filter:none}
 .sp-progi-pasek{position:relative; display:block; height:10px; border-radius:var(--promien-pelny); background:var(--tlo-neutralne)}
 .sp-progi-pasek i{display:block; height:100%; border-radius:var(--promien-pelny); background:var(--grafit)}
 .sp-progi-pasek i.dobrze{background:var(--zielony)}
-.sp-progi-pasek i.uwaga{background:var(--zolty)}
+.sp-progi-pasek i.uwaga{background:var(--zolty-znak)}
 .sp-progi-pasek i.pilne{background:var(--czerwony)}
 .sp-prog{position:absolute; top:calc(-1 * var(--odstep-4)); bottom:calc(-1 * var(--odstep-4)); width:2px; margin-left:-1px; background:var(--tekst)}
-.sp-progi-opis{position:relative; display:block; height:18px; margin-top:var(--odstep-4); font-size:var(--pismo-12); color:var(--tekst-slaby)}
+.sp-progi-opis{position:relative; display:block; height:18px; margin-top:var(--odstep-4); font-size:var(--pismo-13); color:var(--tekst-slaby)}
 .sp-progi-opis span{position:absolute; top:0; transform:translateX(-50%); white-space:nowrap}
 .sp-progi-opis span:first-child{transform:none}
 .sp-prog.sp-prog-tydzien{background:var(--tekst-slaby)}
@@ -2136,7 +2170,7 @@ div.sp-wiersz > .sp-srodek:hover{filter:none}
    jeden dla wszystkich ról (app.js → odswiezPasekPolaczenia). Stany „Wysyłanie”, „Brak połączenia z serwerem”
    i „Nie wysłane” bez zmian. */
 .pasek-polaczenia.offline{min-height:36px; padding:2px 12px; background:var(--zolty-tlo); color:var(--tekst);
-  border-bottom:2px solid var(--zolty); font-size:var(--pismo-14); font-weight:700; line-height:1.2}
+  border-bottom:2px solid var(--zolty-znak); font-size:var(--pismo-14); font-weight:700; line-height:1.2}
 .pasek-polaczenia.offline:not([hidden]){display:flex; align-items:center; justify-content:center; gap:8px}
 .pasek-polaczenia.offline .ik{flex:none; margin-right:0}
 .pasek-polaczenia.offline .ik svg{width:20px; height:20px}
@@ -2198,7 +2232,7 @@ div.sp-wiersz > .sp-srodek:hover{filter:none}
 /* ---- żółty pasek „N zapisów czeka na wysłanie” + „Wyślij” (przy zerze go nie ma) ---- */
 .pasek-czeka{position:sticky; top:calc(var(--gora-wys) + env(safe-area-inset-top)); z-index:1039;
   display:flex; align-items:center; justify-content:center; gap:12px; flex-wrap:wrap; min-height:40px; padding:4px 12px;
-  background:var(--zolty-tlo); color:var(--tekst); border-bottom:2px solid var(--zolty)}
+  background:var(--zolty-tlo); color:var(--tekst); border-bottom:2px solid var(--zolty-znak)}
 .pasek-czeka[hidden]{display:none}
 .pasek-czeka-tekst{border:0; background:none; color:inherit; padding:4px 0; min-height:36px; font-size:var(--pismo-14);
   font-weight:700; display:inline-flex; align-items:center; gap:8px; text-align:left}
@@ -2209,7 +2243,7 @@ div.sp-wiersz > .sp-srodek:hover{filter:none}
 @media (min-width:821px){ .pasek-czeka{margin-left:224px; width:calc(100% - 224px)} }
 
 /* ---- menu: wersja na samym dole ---- */
-.menu-wersja{padding:4px 16px 8px; font-size:var(--pismo-12); color:var(--na-marce); opacity:.6; user-select:text}
+.menu-wersja{padding:4px 16px 8px; font-size:var(--pismo-13); color:var(--na-marce); opacity:.6; user-select:text}
 .menu-wersja:empty{display:none}
 
 /* ---- okno „Powiadomienia” ---- */
@@ -2225,7 +2259,7 @@ div.sp-wiersz > .sp-srodek:hover{filter:none}
 .powiadomienie-tresc{display:grid; gap:2px; min-width:0}
 .powiadomienie-tresc b{font-size:var(--pismo-14)}
 .powiadomienie-tresc span{font-size:var(--pismo-13); color:var(--tekst); overflow-wrap:anywhere}
-.powiadomienie-tresc .powiadomienie-czas{font-size:var(--pismo-12); color:var(--tekst-slaby)}
+.powiadomienie-tresc .powiadomienie-czas{font-size:var(--pismo-13); color:var(--tekst-slaby)}
 
 /* ---- okno konta: personalizacja ---- */
 .okno-konta .konto-podtytul{font-size:var(--pismo-13); font-weight:700; color:var(--tekst-slaby); margin:4px 0 0}
@@ -2259,13 +2293,13 @@ div.sp-wiersz > .sp-srodek:hover{filter:none}
   .gora .stan-sieci-btn{min-width:32px; padding:0}
 }
 @media (max-width:360px){
-  .gora .ikona-btn.z-podpisem .podpis-ikony{font-size:12px; letter-spacing:-.4px}   /* najmniejsze pismo skali R-3 */
+  .gora .ikona-btn.z-podpisem .podpis-ikony{font-size:var(--pismo-12); letter-spacing:-.4px}   /* najmniejsze pismo skali R-3 */
 }
 @media (max-width:340px){
   /* Wyjątek opisany wyżej: tylko podpis Personalizacji, tylko poniżej 341 px; ukryty wizualnie, nie usunięty. */
   .gora #btn-konto .podpis-ikony{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap}
   /* Długi tytuł na 320 px: 13 px (skala R-3), do trzech krótkich wierszy — nadal w wysokości nagłówka. */
-  .tytul.dlugi{font-size:13px; line-height:1.1; -webkit-line-clamp:3}
+  .tytul.dlugi{font-size:var(--pismo-13); line-height:1.1; -webkit-line-clamp:3}
 }
 /* Części Statystyk: zakładki z podkreśleniem (ten sam wzór co Statystyki i zakładki zadań Panelu Zarządczego GK) — wybraną znaczy
    kreska w kolorze akcentu i mocniejszy napis, reszta to zwykły tekst. Grupy Ustawień zostają chipami (jak w Panelu). */
@@ -2288,8 +2322,8 @@ div.sp-wiersz > .sp-srodek:hover{filter:none}
    (szary, mały) i pigułki jej części; na telefonie lista z nagłówkami grup. */
 .grupy-ustawien{display:flex; flex-wrap:wrap; align-items:center; gap:8px 20px}
 .grupa-ustawien{display:flex; flex-wrap:wrap; align-items:center; gap:8px}
-.grupa-ustawien-nazwa{font-size:13px; font-weight:600; color:var(--tekst-slaby)}
-.lista-ustawien-grupa{margin:12px 0 0; font-size:13px; font-weight:700; text-transform:uppercase; letter-spacing:.4px; color:var(--tekst-slaby)}
+.grupa-ustawien-nazwa{font-size:var(--pismo-13); font-weight:600; color:var(--tekst-slaby)}
+.lista-ustawien-grupa{margin:12px 0 0; font-size:var(--pismo-13); font-weight:700; text-transform:uppercase; letter-spacing:.4px; color:var(--tekst-slaby)}
 .lista-ustawien,.powrot-ustawien{display:none}
 .lista-ustawien-przycisk{display:flex; align-items:center; gap:12px; width:100%; min-height:52px; padding:0 16px; text-align:left;
   font-weight:600}
@@ -2303,7 +2337,7 @@ div.sp-wiersz > .sp-srodek:hover{filter:none}
   .ustawienia-ekran.z-lista.na-liscie #ust-tresc{display:none}
   .ustawienia-ekran.z-lista:not(.na-liscie) .powrot-ustawien{display:flex; align-items:center; gap:12px; margin:0 0 12px}
   .powrot-ustawien button{display:inline-flex; align-items:center; gap:4px; flex:none; min-height:44px; padding-left:8px}
-  .powrot-ustawien b{font-size:18px; min-width:0}
+  .powrot-ustawien b{font-size:var(--pismo-18); min-width:0}
 }
 .moje-konto{display:grid; gap:12px; max-width:560px}
 /* Moje konto jak karta hali (runda ujednolicenia 11.12, STYL-GK): pozycje (Dane w tym urządzeniu, Kody QR, Moje uprawnienia)
@@ -2328,7 +2362,7 @@ div.sp-wiersz > .sp-srodek:hover{filter:none}
 .okno-konta .okno{max-height:calc((100dvh - 38px) / var(--gk-zoom, 1))}
 /* B4 (audyt 11.12.2026): „Ukryj” / „Pokaż” przy sekcjach Pulpitu jak w Panelu Zarządczym GK (biuro.js: zastosujUkryciaPulpitu).
    Ukryta sekcja zostawia nagłówek, treść znika; „Ostatnio zatwierdzone” to zwijana sekcja — przycisk ją otwiera i zamyka. */
-.przelacz-sekcje{float:right; margin-left:8px; font-size:14px; font-weight:600; letter-spacing:0; text-transform:none}
+.przelacz-sekcje{float:right; margin-left:8px; font-size:var(--pismo-14); font-weight:600; letter-spacing:0; text-transform:none}
 summary .przelacz-sekcje{float:none; margin-left:auto}
 /* 15.12 (właściciel, zrzut „Gdzie są auta [Pokaż]”): przycisk przy nagłówku nie stał na środku wysokości tekstu
    (float w h2) i przy zwiniętej sekcji kleił się do tytułu. Nagłówek z przyciskiem = rząd: tytuł i przycisk na jednej
@@ -2395,7 +2429,8 @@ h2 > .przelacz-sekcje{float:none; margin-left:auto}
    Numer trasy = stały numer z programu (trasy.id). Plakietka „Nr 413” ma kształt i pismo plakietki stanu (.plakietka:
    padding 4/8, --pismo-13, pełne zaokrąglenie) i kolor GK (pomarańcz z napisem --na-pomarancz, kontrast jak .p-nastepny).
    Nie łamie się w środku i nie kurczy — kurczy się nazwa obok (zawija po słowach), więc na 375 px karta się nie rozpycha. */
-.p-nr{background:var(--pomarancz); color:var(--na-pomarancz); white-space:nowrap; flex:none}
+/* Słownik 16.12: numer trasy to identyfikator, nie stan ani akcja — grafitowy obrys zamiast pomarańczowej plamy. */
+.p-nr{background:none; color:var(--tekst); box-shadow:inset 0 0 0 1px var(--granat); white-space:nowrap; flex:none}
 .p-nr-czeka{background:var(--tlo-neutralne); color:var(--tekst-slaby)}
 .nazwa-trasy,.przystanek .nazwa-trasy,.kt-tytul.nazwa-trasy{display:flex; flex-wrap:wrap; align-items:center;
   gap:var(--odstep-4) var(--odstep-8); min-width:0}
@@ -2421,3 +2456,47 @@ h2 > .przelacz-sekcje{float:none; margin-left:auto}
 .drogi-warianty .wstega{margin:0}
 .drogi-wariant{display:flex; align-items:center; gap:var(--odstep-8); margin:0}
 /* ==================================== koniec NUMER TRASY I EKSPORT === */
+
+/* ==================================== STANDARD GK §1b/§1d (właściciel 16.12: „Dbajmy o estetykę i układ i standard GK”) ===
+   Jedno miejsce na zasady wspólne dla całej aplikacji (STYL-GK §1b i §1d). Wartości tylko z tokenów.
+   §1b wyśrodkowanie: tekst w każdej ramce (plakietka, pigułka, chip, przycisk, kółko z liczbą) na środku w poziomie i pionie,
+       także w dwóch wierszach; wiersze list, karty i akapity zostają do lewej (one mają własne text-align:left).
+   §1d.2 nagłówki tabel i grup: wielka litera tylko na początku — bez wersalików (podpisy kafelków GK są w bloku z huba).
+   §1d.5 liczby: cyfry jednakowej szerokości; kolumna .liczba do prawej.
+   §1d.12 okna: zwykłe 560 px, szerokie 880 px (app.js), w stopce główny przycisk zawsze po prawej, Anuluj po lewej. */
+.chip,.liczba-alarm{text-align:center}
+:where(button){justify-content:center}   /* :where = waga 0: przycisk z własnym układem (dzień kalendarza, wiersz listy) go nie traci */
+th,.wyniki-grupa,.okno-inne-tytul,.grupa-rozmiaru-tytul,.np-naglowek,.sp-dzien-nazwa,.lista-ustawien-grupa,.naglowek-kal{text-transform:none; letter-spacing:0}
+table,.plakietka,.liczba-alarm,.chip{font-variant-numeric:tabular-nums}
+td.liczba,th.liczba{text-align:right; white-space:nowrap}
+.okno-stopka>button.glowny{order:2}
+/* §1d.8 pusty stan: szara ikona (słownik §1b: szary = neutralne), jedno zdanie, przycisk „+ Nowe…” pod spodem na środku. */
+.pusto .duza-ikona{color:var(--szary); opacity:1}
+.pusto .przyciski{justify-content:center}
+/* §1d.10 trzy poziomy pisma (właściciel 16.12): TYTUŁ --pismo-18 (tytuł ekranu i okna, nagłówki sekcji i kart),
+   TREŚĆ --pismo-14, OPIS --pismo-13 szary (.slaby). Wartości w arkuszu idą tylko z tych trzech tokenów; celowe wyjątki:
+   pola formularzy i przyciski na telefonie 16 px (iOS nie powiększa strony, palec trafia), kierowca na telefonie treść 16 px
+   (czyta w aucie i w słońcu — tak jak dotąd), liczby kafelków (§1c), znaczniki mapy, logowanie i okno „Moje konto”
+   (wspólne wzory huba), ikony i znaki (to rysunki, nie tekst), wynik czytnika RCP (czytany z odległości). */
+:root{--pismo-tytul:var(--pismo-18); --pismo-tresc:var(--pismo-14); --pismo-opis:var(--pismo-13)}
+@media (max-width:820px){
+  body{font-size:var(--pismo-tresc)}
+  body.rola-kierowca{font-size:var(--pismo-16)}
+  input,select,textarea,button{font-size:var(--pismo-16)}
+}
+/* §1d.3 przyciski na telefonie: jeden na całą szerokość, dwa i więcej jako równe kolumny (po dwa w rzędzie), główny po prawej
+   (na końcu). Bez wagi (:where), więc dotychczasowe układy konkretnych rzędów (karta trasy kierowcy, Sprzedaż, okna) wygrywają.
+   Zostają małe: przyciski z samą ikoną (strzałki kolejności, kosz) i małe przyciski w wierszach list (.maly). */
+@media (max-width:820px){
+  :where(.przyciski) > :where(button, a.przycisk):where(:not(.ikona-btn):not([aria-label]):not(.maly)){flex:1 1 calc(50% - var(--odstep-8)); min-width:0}
+  :where(.przyciski) > :where(button, a.przycisk):where(:not(.ikona-btn):not([aria-label]):not(.maly)):only-child{flex-basis:100%}
+  :where(.przyciski) > :where(button.glowny){order:2}
+}
+/* §1d.7 ikony: ikona tylko przy przycisku głównym, w menu i na dolnym pasku. W treści i w oknach zwykły przycisk z napisem
+   pokazuje sam napis. Zostają: przyciski z samą ikoną (aria-label, .ikona-btn), strzałki przewijania dni (.strzalka), znak kierunku po napisie (.ik-po: „Więcej ˅”, „Dalej →”),
+   strzałki nawigacji (Poprzedni/Następny dnia i tygodnia, „Wróć”, powrót do listy — strzałka to kierunek, nie ozdoba),
+   listy części Ustawień (.lista-ustawien-przycisk — to menu) i okno „Moje konto” (wspólny wzór huba). Znaczniki w kodzie zostają, więc
+   powrót to usunięcie tej jednej reguły. */
+:is(#tresc, #okno-tlo:not(.okno-konta)) button:not(.glowny):not(.ikona-btn):not([aria-label]):not(.strzalka):not(:is(.pasek-wstecz button, .nawigacja-dnia button, #tydzien-wstecz, #tydzien-dalej, #p-wroc, #pr-wroc, [data-powrot])):not(.lista-ustawien-przycisk) > .ik:not(.ik-po){display:none}
+.wstega.zywo-alert{margin:var(--odstep-8) 0 0; padding:var(--odstep-8) var(--odstep-12)}   /* alert trasy na karcie „Trasy dziś” */
+/* ==================================== koniec STANDARD GK §1b/§1d === */

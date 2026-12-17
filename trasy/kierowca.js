@@ -243,7 +243,7 @@ function kartaNastepnegoPunktu(trasa) {
         <div class="np-przyciski${tel ? '' : ' np-bez-telefonu'}">
           <a class="np-odnosnik" id="np-nawiguj" href="${linkNawigacji(p)}" target="_blank" rel="noopener">${ikonka('mapa')}Nawiguj</a>
           ${tel ? `<a class="np-odnosnik" id="np-zadzwon" href="tel:${escHtml(tel)}">${ikonka('telefon-sluchawka')}Zadzwoń</a>` : ''}
-          <button type="button" class="zielony" id="np-dostarczone">${ikonka('haczyk')}${p.nasze ? 'Załatwione' : 'Dostarczone'}</button>
+          <button type="button" class="glowny" id="np-dostarczone">${ikonka('haczyk')}${p.nasze ? 'Załatwione' : 'Dostarczone'}</button>
         </div>
       </div>`;
 }
@@ -255,8 +255,13 @@ function kartaPrzystanku(p, numer, klikalny, nastepny) {
   // musi to poznać z odległości ramienia, więc dostaje trzy sygnały naraz:
   // inny pasek, plakietkę „NASZE" i inne słowa statusu.
   const nasze = !!p.nasze;
+  // Słownik kolorów 16.12 (§1b): zielony dopiero po zatwierdzeniu przez biuro. Dostawa zamknięta w telefonie, ale jeszcze
+  // niewysłana albo czekająca na biuro, jest żółta — tak samo, jak biuro widzi ją u siebie („do zatwierdzenia”).
+  const czekaNaBiuro = p.status === 'dostarczone' && !!(p.do_przyjecia || p.czeka_na_wyslanie);
   const plakietka = nastepny
-    ? ('<span class="plakietka p-nastepny">' + ikonka('strzalka-prawo') + 'NASTĘPNY</span>')
+    ? ('<span class="plakietka p-nastepny">' + ikonka('strzalka-prawo') + 'Następny</span>')   // §1d.2 (16.12): bez wersalików
+    : p.status === 'dostarczone' && czekaNaBiuro
+    ? `<span class="plakietka p-uwaga">${nasze ? 'Załatwione' : 'Dostarczone'}</span>`
     : p.status === 'dostarczone'
     ? `<span class="plakietka p-dostarczone">${ikonka('haczyk')}${nasze ? 'Załatwione' : 'Dostarczone'}</span>`
     : p.status === 'nieudane'
@@ -296,7 +301,7 @@ function kartaPrzystanku(p, numer, klikalny, nastepny) {
   }
   if (p.status === 'odwolany') dopiski.push('biuro zdjęło ten punkt — nie jedź');
 
-  return `<button class="przystanek s-${p.status}${nasze ? ' nasze' : ''}${
+  return `<button class="przystanek s-${p.status}${czekaNaBiuro ? ' do-zatwierdzenia' : ''}${nasze ? ' nasze' : ''}${
       nastepny ? ' nastepny' : ''}"
       ${klikalny ? `data-przystanek="${p.id}"` : 'disabled'}>
       <span class="numer">${numer}</span>
@@ -379,7 +384,7 @@ EKRANY.moja = {
             <h2 class="nazwa-trasy" style="margin:0">${plakietkaNrTrasy(mojaTrasa)}${mojaTrasa.nazwa ? `<span>${escHtml(mojaTrasa.nazwa)}</span>` : ''}</h2>
             <div class="male slaby">
               ${opisTrasyHtml(mojaTrasa, { kierowca: mojaTrasa.kierowca_imie || (stan.uz && stan.uz.imie) })}
-              ${mojaTrasa.rejestracja ? '· ' + escHtml(mojaTrasa.rejestracja) : ''}
+              ${mojaTrasa.rejestracja ? '· <span style="white-space:nowrap">' + escHtml(mojaTrasa.rejestracja) + '</span>' : ''}
               ${mojaTrasa.start_o && mojaTrasa.status !== 'planowana' ? '· start ' + samaGodzina(mojaTrasa.start_o) : ''}
             </div>
           </div>
@@ -676,7 +681,7 @@ function oknoPrzystanku(id) {
         + (ikonka('pinezka') + 'Dopisz uwagę o dojeździe</button>')}`,
     przyciski: zamkniety ? [{ napis: 'Zamknij', klik: z => z() }] : [
       { napis: 'Nie udało się', ikona: 'zamknij', klasa: 'czerwony', klik: z => { z(); oknoNieudanej(p); } },
-      { napis: p.nasze ? 'Załatwione' : 'Dostarczone', ikona: 'haczyk', klasa: 'zielony',
+      { napis: p.nasze ? 'Załatwione' : 'Dostarczone', klasa: 'glowny',   // 17.12: akcja = główny; bez ikony, bo w oknie jest też „Nawiguj”
         klik: z => { z(); zacznijDostarczone(p); } },
     ],
     poOtwarciu: pole => {
@@ -871,12 +876,12 @@ function opisZaladowanegoWczesniej(pp, dataTrasy) {
     d.setDate(d.getDate() - 1);
     wczoraj = dataLokalna(d) === dzien;
   }
-  const kiedy = wczoraj ? 'Wczoraj' : polskaData(dzien).slice(0, 5);
+  const kiedy = wczoraj ? 'Wczoraj' : dzienNaEkranie(dzien);
   const ile = Number(pp.zdjec) || 0;
   return {
     tekst: `${kiedy}${godzina ? ' o ' + godzina : ''} zapisano tu postój ze zdjęciem${ile > 1 ? ` (${ile})` : ''}. `
       + 'Jeśli ładunek jest ten sam, nie rób zdjęcia drugi raz.',
-    przycisk: 'Załadowane ' + (wczoraj ? 'wczoraj' : polskaData(dzien).slice(0, 5)) + ' — zapisz postój',
+    przycisk: 'Załadowane ' + (wczoraj ? 'wczoraj' : dzienNaEkranie(dzien)) + ' — zapisz postój',
   };
 }
 
@@ -1255,7 +1260,7 @@ async function dodajZdjecia(pliki, zbior, pojemnik, wejscie) {
   }
   if (wejscie) wejscie.value = '';
   pojemnik.innerHTML = zbior.map((z, i) =>
-    `<div class="miniatura"><img src="${z}" alt=""><button type="button" data-usun="${i}">${ikonka('zamknij')}</button></div>`).join('');
+    `<div class="miniatura"><img src="${z}" alt=""><button type="button" data-usun="${i}" aria-label="Usuń zdjęcie">${ikonka('zamknij')}</button></div>`).join('');
   pojemnik.querySelectorAll('[data-usun]').forEach(b => b.onclick = async () => {
     // Zdjęcie zrobione w aplikacji nie trafia do galerii telefonu — skasowane
     // znaczy: wróć pod rampę. Dlatego pytamy, mimo że to jedno dotknięcie.

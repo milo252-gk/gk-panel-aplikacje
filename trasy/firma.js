@@ -44,7 +44,7 @@ EKRANY.lokalizacje = {
           </span>
         </button>`).join('')
         : `<div class="karta"><div class="pusto"><span class="duza-ikona">${ikonka('fabryka')}</span>
-             Nie ma jeszcze żadnego miejsca wyjazdu. Dodaj magazyn, z którego wyjeżdżają auta.</div></div>`}
+             Nie ma jeszcze miejsca wyjazdu — magazynu, z którego wyjeżdżają auta.</div></div>`}
 
       ${lista.some(l => l.lat != null) ? `<div class="karta">
         <div class="karta-gora"><h2>Na mapie</h2></div>
@@ -210,7 +210,7 @@ EKRANY.zalegle = {
             <span class="srodek">
               <span class="nazwa">${escHtml(z.klient_nazwa)}</span>
               <span class="adres">${escHtml(adresJednymCiagiem(z)) || 'brak adresu'}</span>
-              <span class="dopisek">${polskaData(z.data)} · ${escHtml(z.kierowca_imie || 'bez kierowcy')}
+              <span class="dopisek">${dzienNaEkranie(z.data)} · ${escHtml(z.kierowca_imie || 'bez kierowcy')}
                 · ${z.ile_dni ? `${z.ile_dni} ${odmiana(z.ile_dni, 'dzień', 'dni', 'dni')} temu` : 'dziś'}</span>
               ${z.status === 'nieudane' && z.powod
                 ? `<span class="dopisek">${ikonka('zamknij')}${escHtml(z.powod)}</span>`
@@ -249,11 +249,11 @@ EKRANY.zalegle = {
         if (!data) return komunikat('Wskaż dzień', 'blad');
         if (!await potwierdz('Przenieść na nowy dzień?',
           `${punkty.length} ${odmiana(punkty.length, 'punkt', 'punkty', 'punktów')} trafi na `
-          + `trasę ${polskaData(data)}.`)) return;
+          + `trasę ${dzienNaEkranie(data)}.`)) return;
         const w = await zRyzykiemKolejki(
           { punkty, data, kierowca: kierowca ? Number(kierowca) : null },
           d => zapisBiura('POST', '/api/zalegle/przenies', d, {
-            opis: `przeniesienie zaległych dostaw (${punkty.length}) na ${polskaData(data)}`,
+            opis: `przeniesienie zaległych dostaw (${punkty.length}) na ${dzienNaEkranie(data)}`,
             zrodla: ['/api/zalegle'],
             popraw: (sciezka, dt) => {
               if (sciezka !== '/api/zalegle' || !dt || !Array.isArray(dt.zalegle)) return;
@@ -296,7 +296,7 @@ EKRANY.odrzucone = {
       karta.hidden = !karta.querySelector('#odrzucone-zapisy').innerHTML.trim() && !karta.querySelector('#odrzucone-biuro').innerHTML.trim();
     };
     if (!lista.length) {
-      pole.innerHTML = `<div class="karta"><div class="pusto">Brak odrzuconych zapisów.</div></div>${naUrzadzeniu}`;
+      pole.innerHTML = `<div class="karta"><div class="pusto"><span class="duza-ikona">${ikonka('haczyk')}</span>Brak odrzuconych zapisów.</div></div>${naUrzadzeniu}`;
       rysujUrzadzenie();
       return;
     }
@@ -315,7 +315,7 @@ EKRANY.odrzucone = {
             · odrzucone ${escHtml(czasNaEkran(o.odrzucono || ''))}</div>
           <div class="male"><b>Powód:</b> ${escHtml(o.powod || (o.uszkodzony ? 'plik uszkodzony' : 'brak podanego powodu'))}</div>
           ${o.data_trasy ? `<div class="male slaby">punkt jest teraz na trasie
-            ${escHtml(polskaData(o.data_trasy))} (${escHtml(o.status_punktu)})</div>` : ''}
+            ${escHtml(dzienNaEkranie(o.data_trasy))} (${escHtml(o.status_punktu)})</div>` : ''}
           <div class="male slaby">${o.podpis ? 'podpis' : 'bez podpisu'}${o.zdjec
             ? ' · ' + o.zdjec + ' ' + odmiana(o.zdjec, 'zdjęcie', 'zdjęcia', 'zdjęć') : ''}${
             o.odebral ? ' · odebrał: ' + escHtml(o.odebral) : ''}</div>

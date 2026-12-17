@@ -58,8 +58,8 @@ EKRANY.miesiac = {
       if (klucz === dzis) klasy.push('dzis');
       if (d) klasy.push('ma-trasy');
       const opis = d
-        ? `${polskaData(klucz)}: ${d.tras} ${odmiana(d.tras, 'trasa', 'trasy', 'tras')}, ${d.punktow} ${odmiana(d.punktow, 'punkt', 'punkty', 'punktów')}${d.nieudane ? `, nieudane: ${d.nieudane}` : ''}`
-        : `${polskaData(klucz)}: bez tras`;
+        ? `${dzienNaEkranie(klucz)}: ${d.tras} ${odmiana(d.tras, 'trasa', 'trasy', 'tras')}, ${d.punktow} ${odmiana(d.punktow, 'punkt', 'punkty', 'punktów')}${d.nieudane ? `, nieudane: ${d.nieudane}` : ''}`
+        : `${dzienNaEkranie(klucz)}: bez tras`;
       komorki.push(`<button type="button" class="${klasy.join(' ')}" data-dzien="${klucz}" aria-label="${escHtml(opis)}" title="${escHtml(opis)}"${klucz === dzis ? ' aria-current="date"' : ''}>
         <span class="nr">${dzien.getUTCDate()}</span>
         ${d ? `<span class="liczby"><b>${d.tras}</b><i>${odmiana(d.tras, 'trasa', 'trasy', 'tras')}</i></span><span class="liczby"><b>${d.punktow}</b><i>pkt</i></span>
