@@ -12,7 +12,7 @@
    Konta kierowców — biuro bez administratora; Zaproś kierowcę — biuro i administrator; kierowca — tylko swoje konto.
    „Moje uprawnienia” biura (bez administratora) — pozycja karty Moje konto, jak w GK Trasy (recenzja końcowa 11.12, D3); stare
    wejścia do części „role” (czesc / zakladka) prowadzą biuro do Moje konto.
-   Komputer: chipy części w grupach z małym nagłówkiem grupy. Telefon (≤ 820 px, wzór K-P11 Panelu GK): lista dużych przycisków
+   Komputer (od 17.12, jak GK Strefa Płyt): spis grup w lewej kolumnie, treść części obok. Telefon (≤ 820 px, wzór K-P11 Panelu GK): lista dużych przycisków
    pod nagłówkami grup, po wyborze część z „‹ Ustawienia” (powrót do listy). Osoba z jedną częścią (kierowca) — od razu ona.
    Treść części rysują dotychczasowe ekrany: konta.js (EKRANY.konta, EKRANY.kierowcy), zaproszenie.js, ustawienia.js
    (EKRANY.ustawienia z param.czesc); „Moje konto” — app.js → sekcjaMojegoKonta. Czyszczenie (POST /api/czyszczenie) mieszka
@@ -118,7 +118,9 @@ EKRANY.administracja = {
 
     const chip = c => `<button type="button" class="chip ${c.id === wybrana ? 'wybrany' : ''}" data-czesc="${c.id}"
         ${c.drzwi ? 'aria-haspopup="dialog"' : `aria-pressed="${c.id === wybrana}"`}>${ikonka(c.ikona)}${escHtml(c.napis)}</button>`;
-    const przycisk = c => `<button type="button" class="ustawienia-pozycja" data-czesc="${c.id}">${ikonka(c.ikona, 20)}${escHtml(c.napis)}</button>`;
+    // Pozycja listy (telefon) jak w GK Strefa Płyt: ikona, napis do lewej, „›” na prawym brzegu (17.12).
+    const przycisk = c => `<button type="button" class="ustawienia-pozycja" data-czesc="${c.id}">${ikonka(c.ikona)}<span>${
+      escHtml(c.napis)}</span>${ikonka('szewron-prawo')}</button>`;
     const wGrupach = (rysuj, naglowek) => GRUPY_USTAWIEN.map(g => {
       const w = czesci.filter(c => c.grupa === g);
       // Grupa z jedną częścią o tej samej nazwie (Moje konto) — bez nagłówka, żeby nie pisać dwa razy tego samego.
