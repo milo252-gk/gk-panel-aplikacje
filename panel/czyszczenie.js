@@ -80,7 +80,7 @@
     const ids = zaznaczone();
     if (!ids.length) return;
     const wToku = stan.pozycje.filter(z => ids.includes(z.id) && !KONCOWE.has(z.status)).length;
-    const opis = `${ids.length} zadań zniknie z Panelu i telefonów, razem z historią. Serwer najpierw robi pełną kopię bazy i zostawia ją na swoim dysku w folderze Odlozone (5 ostatnich, najwyżej 90 dni) — to cała baza, także klucze i skróty haseł, więc nie wysyłaj jej nikomu.`
+    const opis = `${ids.length} zadań zniknie z GK Produkcja i telefonów, razem z historią. Serwer najpierw robi pełną kopię bazy i zostawia ją na swoim dysku w folderze Odlozone (5 ostatnich, najwyżej 90 dni) — to cała baza, także klucze i skróty haseł, więc nie wysyłaj jej nikomu.`
       + (wToku ? ` Uwaga: ${wToku} z nich dział jeszcze robi.` : '');
     if (!(await P.potwierdz('Usunąć zaznaczone zadania?', opis, 'Usuń'))) return;
     try {

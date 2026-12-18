@@ -4,10 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#4E4E4E">
+<!-- Jedna aplikacja GK Produkcja (17.12): strażnik powłoki — pierwszy skrypt; bez ?sam=1 i trybu bezpośredniego przenosi do powloka.html. -->
+<script src="../wspolne/powloka-wejscie.js"></script>
 <!-- Motyw przed arkuszami — inaczej wybrany ciemny motyw mignie bielą przy każdym otwarciu. -->
 <script src="../wspolne/gk-motywy.js"></script>
 <script src="../wspolne/motyw.js" data-personalizacja="panel"></script>
-<title>Panel Zarządczy GK</title>
+<title>GK Produkcja</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="ikona.svg" type="image/svg+xml">
 <!-- iPhone: ikona PNG (SVG nie bierze), pełny ekran z ekranu początkowego, krótka nazwa pod ikoną.
@@ -16,7 +18,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Panel">
+<meta name="apple-mobile-web-app-title" content="Produkcja">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="stylesheet" href="../wspolne/hala.css">
 <link rel="stylesheet" href="panel.css">
@@ -29,7 +31,7 @@
 <main id="logowanie" class="hala-logowanie" hidden>
   <div class="hala-karta-logowania">
     <img src="../wspolne/logo-gkf.png" alt="GK Factory" class="hala-logo">
-    <h1>Panel Zarządczy GK</h1>
+    <h1>GK Produkcja</h1>
     <p class="pod">Zaloguj się imieniem i nazwiskiem i&nbsp;hasłem</p>
     <form id="formularz-logowania" autocomplete="off">
       <label>Imię i nazwisko
@@ -41,7 +43,7 @@
       <button class="glowny" type="submit">Zaloguj</button>
     </form>
     <p id="blad-logowania" class="blad" role="alert" hidden></p>
-    <p class="hala-konto-skad">Konto zakłada Menedżer w Panelu Zarządczym GK&nbsp;→ Ustawienia&nbsp;→ Pracownicy.</p>
+    <p class="hala-konto-skad">Konto zakłada Menedżer w GK&nbsp;Produkcja&nbsp;→ Ustawienia&nbsp;→ Pracownicy.</p>
   </div>
 </main>
 
@@ -54,7 +56,7 @@
       <img src="../wspolne/logo-gkf.png" alt="GK Factory" class="hala-menu-logo">
       <div class="hala-menu-nazwa" id="menu-kto"></div>
       <div class="hala-menu-rola" id="menu-rola"></div>
-      <div class="hala-menu-kto" id="menu-aplikacja">Panel Zarządczy GK</div>
+      <div class="hala-menu-kto" id="menu-aplikacja">GK Produkcja</div>
     </div>
     <button type="button" role="tab" data-widok="na-zywo" aria-selected="true"><span class="ikona" data-ikona="pulpit" aria-hidden="true"></span><span>Pulpit</span><span id="plakietka-zlecen" class="plakietka" hidden title="Zadania do odbioru"></span></button>
     <button type="button" role="tab" data-widok="zlecenia" aria-selected="false"><span class="ikona" data-ikona="zlecenia" aria-hidden="true"></span><span>Zadania</span></button>
@@ -366,6 +368,11 @@
            (.admin-uklad: spis | treść, panel.css), telefon bez zmian. -->
       <div class="admin-uklad">
       <div class="chipy" id="admin-chipy" role="group" aria-label="Część ustawień">
+        <!-- Wydanie 5 (właściciel 17.12): „Serwer GK” — pierwsza pozycja Ustawień, tylko Menedżer (wersja serwera i „Zaktualizuj teraz”;
+             karta z wspolne/klient/gk-serwer.js, ta sama w GK Strefa Płyt). -->
+        <div class="admin-grupa" data-grupa="serwer_gk" role="group" aria-label="Serwer GK">
+        <button type="button" class="chip" data-czesc="serwer_gk" aria-pressed="false"><span class="ik" data-ikona="pobierz" data-rozmiar="16"></span>Serwer GK</button>
+        </div>
         <div class="admin-grupa" data-grupa="konto" role="group" aria-label="Moje konto">
         <button type="button" class="chip" data-czesc="konto" aria-pressed="true"><span class="ik" data-ikona="osoba" data-rozmiar="16"></span>Moje konto</button>
         </div>
@@ -980,6 +987,7 @@
 <script src="panel.js"></script>
 <script src="rcp.js"></script>
 <script src="../wspolne/gk-kamery.js"></script>
+<script src="../wspolne/gk-serwer.js"></script>
 <script src="kamery.js"></script>
 <script src="kamery-admin.js"></script>
 <script src="etykiety.js"></script>

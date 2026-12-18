@@ -275,7 +275,7 @@
         <article class="karta otwarcie">
           <h2>${esc(nazwaMiejsca)}</h2>
           ${mag ? '' : `<p>${esc(k.zmiana.nazwa)} ${esc(W.godzina(k.zmiana.od))}–${esc(W.godzina(k.zmiana.do))}</p>`}
-          <p class="slaby">Na tę zmianę nie ma zadania cyklicznego. Kierownik zakładu układa je w Panelu → Zadania → „+ Nowe” → „Zadanie cykliczne”
+          <p class="slaby">Na tę zmianę nie ma zadania cyklicznego. Kierownik zakładu układa je w Zadaniach → „+ Nowe” → „Zadanie cykliczne”
             (${esc(opisDzialuListy(hala.pracownik))}) — pojawi się tu samo na początku zmiany.</p>
         </article>
         ${przyciskiZmiany([])}

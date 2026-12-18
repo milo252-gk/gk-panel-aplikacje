@@ -278,6 +278,8 @@
              kody: kierownikLubAdmin, analityka: kierownikLubAdmin, rcp: kierownikLubAdmin,
              // 14.12 (właściciel): cicha karta „Odrzucone zapisy” — Prezes, Menedżer, Kierownik zakładu (hub: 403 dla reszty).
              odrzucone: role.some(r => r === 'kierownik' || r === 'admin' || r === 'prezes'),
+             // Wydanie 6 (właściciel 17.12): pełna tabela „Role i uprawnienia” — Menedżer, Kierownik zakładu i Prezes (hub: /api/v1/role/macierz).
+             tabelaRol: role.some(r => r === 'kierownik' || r === 'admin' || r === 'prezes'),
              // Ustawienia → Moje konto (2026-12-10): każdy zalogowany oprócz konta ekranu (monitor tylko czyta — decyzja 8).
              konto: !!hala.pracownik && !(role.length === 1 && role[0] === 'ekran') };
   };

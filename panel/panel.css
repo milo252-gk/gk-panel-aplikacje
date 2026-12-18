@@ -37,6 +37,9 @@
   .zakladki > button.menu-akcja { margin-top: 8px; color: var(--na-marce); }
   .zakladki > button.menu-akcja .ikona { color: var(--menu-akcent); }
 }
+/* Jedna aplikacja GK Produkcja (17.12): w ramce powłoki z menu (html.gk-powloka-menu, ramka ?w=menu) menu i dolny pasek rysuje
+   powłoka, a menu Panelu jest ukryte (hala.css) — treść nie trzyma zapasu na własny dolny pasek. Monitor (body.tryb-ekran) bez zmian. */
+@media (max-width: 820px) { html.gk-powloka-menu .aplikacja { padding-bottom: 0; } }
 
 /* Przyklejony u góry jak w Liderze, UR i KJ (wcześniej przewijał się ze stroną, a menu komputera zasłaniało jego początek). */
 .hala-polaczenie { position: sticky; top: 0; z-index: 50; width: 100%; font-size: 13px; padding: 8px 8px; font-weight: 600; } @media (max-width: 820px) { .hala-polaczenie { font-size: 16px; } }
@@ -1498,6 +1501,48 @@ dialog.okno .mies-tryb label.zaznacz input[type="radio"] { flex: 0 0 auto; }
   .role-opisy dl { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .role-opisy dd { margin-bottom: 8px; }
 }
+/* Wydanie 6 (właściciel 17.12: „Role — kto ma do czego dostęp”): komórka = plakietka (kształt .plakietka, kolory słownika GK:
+   zielony = wolno, żółty = tylko swój dział / ograniczenie, szary = nie). Komputer: samo słowo „Tak / Dział / Nie” (kolumny 62 px),
+   od 1700 px z ikoną; telefon: ikona i słowo „tak / swój dział / nie” (jedna kolumna). Nazwa roli to przycisk — opis roli nad tabelą.
+   Przełącznik aplikacji (GK Produkcja / GK Strefa Płyt / GK Flota) — chipy jak filtry; tabela programu przewija się w poziomie
+   na telefonie, a kolumna „Funkcja” stoi w miejscu. */
+.role-tabela .rola-plak { display: inline-flex; align-items: center; justify-content: center; gap: 4px; width: auto; height: auto; min-height: 24px;
+  padding: 2px 8px; font-size: 12px; font-weight: 700; line-height: 1.2; white-space: normal; }
+.rola-plak-tak { background: var(--zielony-tlo); color: var(--zielony); }
+.rola-plak-dzial, .rola-plak-czesc { background: var(--zolty-tlo); color: var(--zolty); }
+.rola-plak-nie { background: var(--tlo-neutralne); color: var(--tekst-slaby-mocny); font-weight: 600; }
+.role-legenda .rola-plak { display: inline-flex; align-items: center; gap: 4px; height: auto; min-height: 24px; padding: 2px 8px; font-size: 12px; line-height: 1.2; }
+.role-tabela td .rola-plak .rola-znak, .role-tabela td.rola-nie .rola-znak { opacity: 1; margin: 0; }
+.role-tabela .rola-znak .ik, .role-legenda .rola-plak .ik { vertical-align: 0; }
+.role-tabela td .rola-znak { display: none; }
+@media (min-width: 1700px) { .role-tabela td .rola-znak { display: inline-flex; } }
+.role-tabela .rola-przycisk { display: inline-flex; align-items: center; justify-content: center; min-height: var(--dotyk); width: 100%; padding: 2px;
+  border: 0; border-radius: var(--promien-6); background: none; color: inherit; font: inherit; font-weight: inherit; cursor: pointer; }
+.role-tabela .rola-przycisk:hover, .role-tabela .rola-przycisk[aria-expanded="true"] { background: var(--info-tlo); }
+.role-opis-wybranej { display: grid; gap: 4px; margin: 0 0 8px; padding: 8px 12px; border: 1px solid var(--ramka); border-radius: var(--promien-8); }
+.role-opis-wybranej[hidden] { display: none; }
+.role-opis-wybranej p { margin: 0; }
+.role-opis-apl { display: flex; align-items: center; gap: 4px; font-size: 13px; color: var(--tekst-slaby); }
+.role-aplikacje-wybor { margin: 0 0 8px; }
+#role-tabela-miejsce, #role-aplikacje-miejsce { min-width: 0; }   /* element siatki karty: bez tego tabela rozpychała kartę na 320 px */
+.role-czesc .role-tabela-prog { table-layout: auto; min-width: 0; }
+.role-tabela-prog :is(thead th, td) { min-width: 76px; }
+.role-tabela-prog thead th { position: static; }
+.role-tabela-prog :is(thead th:first-child, tbody th[scope="row"]) { position: sticky; left: 0; z-index: 1; background: var(--karta); min-width: 200px; box-shadow: 1px 0 0 var(--ramka); }
+.role-tabela-prog .role-grupa th { position: sticky; left: 0; }
+.role-tabela-programu { overflow-x: auto; }
+.role-legenda-prog { margin: 0 0 8px; }
+.role-tabela-programu + .role-zasady { margin-top: 12px; }
+@media (max-width: 820px) {
+  .role-tabela td .rola-znak { display: inline-flex; vertical-align: middle; }
+  .role-tabela td .rola-krotkie { display: none; }
+  .role-tabela td[data-rola] { white-space: normal; padding-left: 4px; padding-right: 4px; }   /* plakietka „Swój dział” łamie się w 104 px (320 px ekranu) */
+  .role-tabela .rola-slowo { display: inline-block; }
+  .role-tabela .rola-slowo::first-letter { text-transform: uppercase; }
+  .role-tabela-prog :is(thead th:first-child, tbody th[scope="row"]) { min-width: 132px; max-width: 150px; }
+  .role-aplikacje-wybor { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .role-aplikacje-wybor > .chip { flex: none; white-space: nowrap; }
+}
 
 /* Okno osoby: role w działach (właściciel 2026-12-09) — mały nagłówek działu nad polami, odstęp między działami. */
 #osoba-role .dzial-rol + .dzial-rol { margin-top: 10px; }
@@ -1689,7 +1734,12 @@ dialog.okno .sobota-lista { grid-template-columns: 1fr; }
 @media (max-width: 600px) { .stale-wiersz-dnia { grid-template-columns: 1fr; } .stale-suma { flex-basis: 100%; } }
 .rcp-brak { border-left: 4px solid var(--zolty-znak); padding: 8px 12px; margin: 0 0 12px; background: var(--zolty-tlo); }
 .rcp-brak p { margin: 4px 0 0; }
-.rcp-pula-formularz .akcje { display: flex; gap: 8px; align-items: flex-end; }
+/* Pula urlopu (przegląd W6): „Dni” nad polem jak w innych formularzach RCP, „Zapisz” obok pola, w rzędzie i bez wąskiej
+   kolumny przycisków listy (128 px) i bez rzędu od prawej (.zlecenie > .akcje, row-reverse) — wcześniej „Zapisz” stał przed „Dni”, a podpis przyklejał się do pola. */
+.zlecenie.rcp-pula-formularz > .akcje:not(.akcje-siatka) { display: flex; flex-direction: row; flex-wrap: nowrap; gap: 8px; align-items: flex-end; width: auto; }
+.rcp-pula-formularz .akcje label { display: grid; gap: 4px; font-size: 13px; font-weight: 700; color: var(--tekst-slaby); }
+.rcp-pula-formularz .akcje label input { font-weight: 400; }
+.rcp-pula-formularz .akcje > button { flex: none; min-height: var(--dotyk); }
 .rcp-pula-formularz input[name=dni] { width: 5em; }
 /* RCP → „Dziś” (właściciel 2026-12-10): grupy W pracy / Brakuje / Wyszli obok siebie na komputerze, jedna pod drugą na telefonie. */
 .rcp-dzis { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin: 0 0 12px; }

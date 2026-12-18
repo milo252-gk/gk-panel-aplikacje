@@ -16,10 +16,12 @@
   'use strict';
   const LIMIT_SIECI_MS = 4000;
 
-  /* Kopia pliku: z cache bieżącej wersji, potem z jakiejkolwiek; dla nawigacji — strona główna aplikacji. null = brak. */
+  /* Kopia pliku: z cache bieżącej wersji, potem z jakiejkolwiek; potem ten sam plik bez ?v=… (wydanie 5: ikony w manifeście mają
+     ?v=<stempel>, a lista ZASOBY workera — goły adres); dla nawigacji — strona główna aplikacji. null = brak. */
   function kopia(zadanie, wersja) {
     return caches.open(wersja).then(c => c.match(zadanie))
       .then(k => k || caches.match(zadanie))
+      .then(k => k || (/\?(?:[^#]*&)?v=/.test(String(zadanie.url || '')) ? caches.open(wersja).then(c => c.match(zadanie, { ignoreSearch: true })) : null))
       .then(k => k || (zadanie.mode === 'navigate' ? caches.match('./index.html') : null));
   }
 

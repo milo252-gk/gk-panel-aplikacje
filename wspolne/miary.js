@@ -72,7 +72,7 @@
       tekst: 'Stan na dziś: zadania ze śladem zwrotu („Zwróć” kierownika albo Menedżera). Zadanie zwrócone kilka razy liczy się raz, a po zwrocie należy do osoby, która pracuje nad nim teraz. Pod spodem pozycje zadań cyklicznych zwrócone osobno.' },
     // Decyzja właściciela 10.12 — „Moje wyniki” pracownika (GK Produkcja, GK Magazyn, UR, KJ): kafelek na pierwszym ekranie i porównanie z działem.
     wyniki_moje: { nazwa: 'Moje zadania w terminie',
-      tekst: 'Twoje „Zadania w terminie” w bieżącym miesiącu — ta sama reguła co w Panelu → Wyniki (zadania z TERMINEM w miesiącu, procent wykonanych do terminu). Dotknij, żeby zobaczyć Moje wyniki: kafelki, listę zadań i średnią działu. Widzisz tylko swoje wyniki.' },
+      tekst: 'Twoje „Zadania w terminie” w bieżącym miesiącu — ta sama reguła co na ekranie Wyniki (zadania z TERMINEM w miesiącu, procent wykonanych do terminu). Dotknij, żeby zobaczyć Moje wyniki: kafelki, listę zadań i średnią działu. Widzisz tylko swoje wyniki.' },
     wyniki_dzial: { nazwa: 'Średnia działu',
       tekst: '„Zadania w terminie” całego Twojego działu w wybranym okresie — liczy serwer tą samą regułą co Panel → Wyniki. Sam procent: bez nazwisk i bez wyników innych osób.' },
     plan_przegladow: { nazwa: 'Plan przeglądów',

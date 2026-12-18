@@ -213,7 +213,7 @@
     if (!f.linia) {
       box.innerHTML = `<h2>Miejsce kontroli</h2>
         <button type="button" class="glowny szeroki duzy wlasny-skan" data-akcja="skanuj-stanowisko">${KJ.ik('skan', 22)}${esc(W.napisSkanu(sl))}</button>
-        ${lista || '<p class="pusto">Brak linii w systemie — Menedżer zakłada je w Panelu (Ustawienia → Maszyny i urządzenia).</p>'}`;
+        ${lista || '<p class="pusto">Brak linii w systemie — Menedżer zakłada je w Ustawieniach (Maszyny i urządzenia).</p>'}`;
       return;
     }
     const miejsce = W.nazwaMiejsca(sl, f), linia = W.nazwaLinii(sl, f.linia);
@@ -430,7 +430,7 @@
   async function zaproponujPartie(idProby, proba, podpowiedz) {
     const w = await KJ.okno({
       tytul: podpowiedz ? `Braki ${W.procent(podpowiedz.proc)} % — oznaczyć partię jako brakową?` : 'Oznaczyć partię jako brakową?',
-      tresc: `${podpowiedz ? `<p>Próg to ${esc(W.procent(podpowiedz.prog))} %. Partia pojawi się na Panelu Zarządczym GK.</p>` : ''}
+      tresc: `${podpowiedz ? `<p>Próg to ${esc(W.procent(podpowiedz.prog))} %. Partia pojawi się na Pulpicie Kierownika zakładu.</p>` : ''}
         <label>Powód<textarea name="powod" rows="3" maxlength="2000">${esc(W.powodPartii(proba, hala.slowniki))}</textarea></label>
         <label>Numer partii <span class="slaby">(opcjonalnie)</span><input name="partia"></label>
         <label>Ilość w partii, szt. <span class="slaby">(opcjonalnie)</span><input name="ilosc" inputmode="numeric" autocomplete="off"></label>`,

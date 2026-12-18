@@ -1,7 +1,23 @@
 {
   "aplikacja": "panel",
-  "opis": "Co nowego w Panelu Zarządczym GK. Okno pokazuje raz najnowszy wpis (3–5 punktów dla ról osoby); historia jest w Instrukcji. dla = role (puste = wszyscy). Konto ekranu (monitor) okna nie dostaje — punkty mają jawne role.",
+  "opis": "Co nowego w GK Produkcja (ekrany zakładu). Okno pokazuje raz najnowszy wpis (3–5 punktów dla ról osoby); historia jest w Instrukcji. dla = role (puste = wszyscy). Konto ekranu (monitor) okna nie dostaje — punkty mają jawne role.",
   "wpisy": [
+    {
+      "id": "2026.12.18",
+      "data": "2026-12-18",
+      "tytul": "Jedna aplikacja GK Produkcja",
+      "okno": false,
+      "punkty": [
+        { "tekst": "Ekrany zakładu, Produkcji, Utrzymania Ruchu i Kontroli Jakości są teraz w jednej aplikacji: GK Produkcja. Jedna ikona i jedno logowanie; dotychczasowe ikony i adresy dalej działają.",
+          "dla": ["kierownik", "admin", "prezes", "kierownik_ur", "kierownik_kj", "kierownik_mag"] },
+        { "tekst": "Ekrany, kolory i przyciski zostały takie same. Zapisy czekające na wysłanie, powiadomienia i zalogowanie zostają — nie trzeba logować się od nowa.",
+          "dla": ["kierownik", "admin", "prezes", "kierownik_ur", "kierownik_kj", "kierownik_mag"] },
+        { "tekst": "Masz kilka działów? Wszystkie Twoje ekrany są w jednym menu, pogrupowane: Produkcja, Utrzymanie Ruchu, Kontrola Jakości, Zakład.",
+          "dla": ["kierownik", "admin", "kierownik_ur", "kierownik_kj", "kierownik_mag"] },
+        { "tekst": "Instrukcja (menu → Instrukcja) opisuje ekrany Twojej roli.",
+          "dla": ["kierownik", "admin", "prezes", "kierownik_ur", "kierownik_kj", "kierownik_mag"] }
+      ]
+    },
     {
       "id": "2026.12.16",
       "data": "2026-12-16",

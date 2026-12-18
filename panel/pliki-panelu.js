@@ -29,7 +29,7 @@
         wiersze: zadaniaOsob.flatMap(o => (o.zadania || []).map(z => [o.osoba, o.dzial || '', z.numer || '', z.tytul || '', czas(z.termin), czas(z.wykonano),
           z.ocena === true ? 'tak' : z.ocena === false ? 'nie' : '', STAN_ZADANIA[z.stan] || z.stan])) });
     }
-    return { tytul: `Wyniki — ${(okno && okno.nazwa) || ''}`.replace(/ — $/, ''), podtytul: P().podpis('Panel Zarządczy GK', kiedy), bloki };
+    return { tytul: `Wyniki — ${(okno && okno.nazwa) || ''}`.replace(/ — $/, ''), podtytul: P().podpis('GK Produkcja', kiedy), bloki };
   }
 
   // ------------------------------------------------------------ RCP: dni z serwera (godziny jako liczby — płace liczą w arkuszu)
@@ -56,7 +56,7 @@
       { nazwa: 'Godziny nocne (h)', typ: 'liczba' }, { nazwa: 'Stan' }, { nazwa: 'Uwagi' }];
     const okres = opcje.od && opcje.do ? `${P().dataPl(opcje.od)}–${P().dataPl(opcje.do)}` : '';
     return { tytul: `RCP — godziny pracy${okres ? ' · ' + okres : ''}`,
-             podtytul: P().podpis(['Panel Zarządczy GK', opcje.filtr ? `filtr: ${opcje.filtr}` : '', opcje.szukaj ? `szukaj: ${opcje.szukaj}` : ''].filter(Boolean).join(' · '), opcje.kiedy),
+             podtytul: P().podpis(['GK Produkcja', opcje.filtr ? `filtr: ${opcje.filtr}` : '', opcje.szukaj ? `szukaj: ${opcje.szukaj}` : ''].filter(Boolean).join(' · '), opcje.kiedy),
              bloki: [{ typ: 'tabela', nazwa: 'RCP', kolumny: kol, wiersze, pusto: 'Brak dni w tym filtrze.' }] };
   }
 
@@ -76,7 +76,7 @@
       { nazwa: 'w tym z uwagami', typ: 'liczba' }, { nazwa: 'Brak odbić w grafiku', typ: 'liczba' }];
     const okres = opcje.od && opcje.do ? `${P().dataPl(opcje.od)}–${P().dataPl(opcje.do)}` : '';
     return { tytul: `RCP — zestawienie godzin${okres ? ' · ' + okres : ''}`, poziomo: true,
-             podtytul: P().podpis(['Panel Zarządczy GK', opcje.szukaj ? `szukaj: ${opcje.szukaj}` : ''].filter(Boolean).join(' · '), opcje.kiedy),
+             podtytul: P().podpis(['GK Produkcja', opcje.szukaj ? `szukaj: ${opcje.szukaj}` : ''].filter(Boolean).join(' · '), opcje.kiedy),
              bloki: [{ typ: 'tabela', nazwa: 'RCP zestawienie', kolumny: kol, wiersze, pusto: 'Brak odbić w tym okresie.' }] };
   }
 
@@ -111,7 +111,7 @@
         : { typ: 'akapit', tekst: 'Awarie: brak' });
       if (x.uwagi) bloki.push({ typ: 'akapit', tekst: `Uwagi lidera: ${x.uwagi}` });
     }
-    return { tytul: 'Raporty zmian', podtytul: P().podpis(`Panel Zarządczy GK · ${okres || 'ostatnie dwa dni'}`, kiedy), poziomo: true, bloki };
+    return { tytul: 'Raporty zmian', podtytul: P().podpis(`GK Produkcja · ${okres || 'ostatnie dwa dni'}`, kiedy), poziomo: true, bloki };
   }
 
   const PanelPliki = { dzienZakladu, dokumentWynikow, dokumentRcpDni, dokumentRcpZestawienia, dokumentRaportow };

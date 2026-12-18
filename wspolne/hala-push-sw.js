@@ -43,12 +43,12 @@ async function halaPushHub() {
   return self.location.origin;
 }
 
-/* Tytuł powiadomienia, gdy hub nie podał własnego (albo nie odpowiedział): nazwa APLIKACJI po zakresie workera — GK Produkcja (/lider/),
-   GK Utrzymanie Ruchu (/ur/), GK Kontrola Jakości (/kj/), Panel Zarządczy GK (/panel/ i każdy inny). Tylko napis; payload i endpointy bez zmian. */
-const HALA_PUSH_NAZWY = { lider: 'GK Produkcja', ur: 'GK Utrzymanie Ruchu', kj: 'GK Kontrola Jakości', panel: 'Panel Zarządczy GK' };
+/* Tytuł powiadomienia, gdy hub nie podał własnego (albo nie odpowiedział): nazwa APLIKACJI po zakresie workera. Od W5 (właściciel 17.12)
+   cztery wejścia (/lider/, /ur/, /kj/, /panel/) to jedna aplikacja „GK Produkcja”. Tylko napis; payload i endpointy bez zmian. */
+const HALA_PUSH_NAZWY = { lider: 'GK Produkcja', ur: 'GK Produkcja', kj: 'GK Produkcja', panel: 'GK Produkcja' };
 function halaPushNazwaAplikacji() {
   const czesci = new URL(self.registration.scope).pathname.split('/').filter(Boolean);
-  return HALA_PUSH_NAZWY[czesci[czesci.length - 1]] || 'Panel Zarządczy GK';
+  return HALA_PUSH_NAZWY[czesci[czesci.length - 1]] || 'GK Produkcja';
 }
 
 self.addEventListener('push', e => {
@@ -71,9 +71,11 @@ self.addEventListener('push', e => {
     // Aplikacja na ekranie sama zadzwoniła i pokazała komunikat (strumień) — drugie powiadomienie tylko by dublowało.
     // matchAll z includeUncontrolled zwraca WSZYSTKIE okna z tego adresu (np. Panel otwarty na tym samym
     // komputerze) — liczą się tylko okna tej aplikacji.
+    // W5: ramka modułu w powłoce (frameType 'nested') bywa ukryta, choć dokument powłoki jest widoczny — wtedy powiadomienie zostaje
+    // (lepiej dwa razy niż przegapiona awaria). Okno bez frameType (stara przeglądarka) liczy się jak dotąd.
     const zakres = new URL(self.registration.scope).pathname;
     const okna = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    if (okna.some(o => o.visibilityState === 'visible' && new URL(o.url).pathname.startsWith(zakres))) return;
+    if (okna.some(o => o.visibilityState === 'visible' && o.frameType !== 'nested' && new URL(o.url).pathname.startsWith(zakres))) return;
 
     if (!wiadomosci.length) wiadomosci = [{ tytul: halaPushNazwaAplikacji(), tresc: 'Nowe zdarzenie na hali — otwórz aplikację.', tag: 'hala', adres: '' }];
     // Ikona PNG: SVG w powiadomieniu nie każda przeglądarka rysuje (Android), PNG — każda.
@@ -87,15 +89,35 @@ self.addEventListener('push', e => {
 });
 
 /* E2 (kontrakt 1.50.0, „push po osobie”): hub może przysłać tej ikonie powiadomienie innego wejścia GK Produkcja z kotwicą
-   z przedrostkiem modułu ('#ur/awaria/7', '#panel'). Własny przedrostek zdejmujemy ('#lider/awarie' w /lider/ → '#awarie');
-   cudzego modułu ta ikona jeszcze nie pokazuje (wspólna powłoka — E4), więc otwieramy to, co ma każde wejście: Zadania
-   ('#zlecenia') albo ekran startowy (''), gdzie osoba zobaczy też podpowiedź właściwej ikony. Kotwice bez przedrostka — bez zmian. */
+   z przedrostkiem modułu ('#ur/awaria/7', '#panel'). Własny przedrostek zdejmujemy ('#lider/awarie' w /lider/ → '#awarie').
+   W5 (powłoka GK Produkcja): kotwica CUDZEGO modułu zostaje z przedrostkiem ('#ur/awaria/7') — powłoka (powloka.html#ur/awaria/7,
+   wiadomość {typ:'otworz'}) otwiera ją w ramce modułu ur; strażnik wejścia przenosi kotwicę do powłoki. Kotwice bez przedrostka — bez zmian. */
 function halaPushAdresWejscia(adres) {
   const m = /^#(lider|ur|kj|panel)(?:\/(.*))?$/.exec(adres || '');
   if (!m) return adres || '';
   const czesci = new URL(self.registration.scope).pathname.split('/').filter(Boolean);
   if (m[1] === czesci[czesci.length - 1]) return m[2] ? '#' + m[2] : '';
-  return /^zlecenia(\/|$)/.test(m[2] || '') ? '#zlecenia' : '';
+  return adres;
+}
+
+/* Dotknięcie powiadomienia (W5): najpierw okno NA WIERZCHU z zakresu tego workera (moduł otwarty sam albo powloka.html tego wejścia);
+   bez niego okno powłoki innego wejścia na tym samym źródle (ramka tego modułu siedzi w nim) — dostaje kotwicę z przedrostkiem modułu;
+   na końcu ramka modułu (stara przeglądarka bez frameType) i nowe okno. Wiadomość {typ:'otworz', adres} jak dotąd. */
+function halaPushOknoDoKlikniecia(okna, adres) {
+  const zakres = new URL(self.registration.scope).pathname;
+  const czesci = zakres.split('/').filter(Boolean);
+  const modul = czesci[czesci.length - 1];
+  const baza = '/' + czesci.slice(0, -1).map(c => c + '/').join('');
+  const wZakresie = okna.filter(o => new URL(o.url).pathname.startsWith(zakres));
+  const naWierzchu = wZakresie.find(o => o.frameType === 'top-level');
+  if (naWierzchu) return { okno: naWierzchu, adres };
+  const powloka = okna.find(o => o.frameType === 'top-level'
+    && new RegExp('^' + baza.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(lider|ur|kj|panel)/powloka\\.html$').test(new URL(o.url).pathname));
+  if (powloka) {
+    const zPrzedrostkiem = /^#(lider|ur|kj|panel)(\/|$)/.test(adres) ? adres : '#' + modul + (adres ? '/' + adres.replace(/^#/, '') : '');
+    return { okno: powloka, adres: zPrzedrostkiem };
+  }
+  return { okno: wZakresie[0] || null, adres };
 }
 
 if (self.HALA_PUSH_OBSLUZ_KLIK === true) {
@@ -103,8 +125,11 @@ if (self.HALA_PUSH_OBSLUZ_KLIK === true) {
     e.notification.close();
     const adres = halaPushAdresWejscia((e.notification.data && e.notification.data.adres) || '');
     e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(okna => {
-      const moje = okna.find(o => new URL(o.url).pathname.startsWith(new URL(self.registration.scope).pathname));
-      if (moje) { if (adres) moje.postMessage({ typ: 'otworz', adres }); return moje.focus(); }
+      const cel = halaPushOknoDoKlikniecia(okna, adres);
+      if (cel.okno) {
+        if (cel.adres) cel.okno.postMessage({ typ: 'otworz', adres: cel.adres });
+        return Promise.resolve(cel.okno.focus ? cel.okno.focus() : null).catch(() => null);
+      }
       return self.clients.openWindow(new URL('./' + adres, self.registration.scope).href);
     }));
   });

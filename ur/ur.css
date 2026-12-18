@@ -53,6 +53,10 @@ h2 { font-size: inherit; margin: 16px 0 8px; }
   .ekran { max-width: none; padding: 12px 12px 40px; }   /* margines treści 12 px wszędzie, jak Panel GK (właściciel 16.12; było 24 px) */
   .wstecz.z-wiecej { display: none; }   /* KPI i Plan mają na komputerze własną pozycję w menu — powrót do „Więcej” tylko na telefonie */
 }
+/* Jedna aplikacja GK Produkcja (17.12): w ramce powłoki z menu (html.gk-powloka-menu) dolny pasek rysuje powłoka, a menu modułu
+   jest ukryte (hala.css) — na telefonie ten sam zapas pod treścią co na komputerze. :where — pływające „Skanuj” (hala.css,
+   body.hala-ma-skan) dalej dokłada swój zapas. */
+@media (max-width: 820px) { :where(html.gk-powloka-menu) .ekran { padding-bottom: 40px; } }
 
 /* ---------------------------------------------------------------- klocki */
 

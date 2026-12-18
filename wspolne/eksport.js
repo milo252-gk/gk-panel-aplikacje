@@ -141,7 +141,7 @@
     const nazwa = (RODZAJE[rodzaj] || { nazwa: rodzaj }).nazwa;
     const t = P.tabelaZCsv(tekstCsv, { nazwa });
     t.pusto = 'Brak pozycji w tym okresie.';
-    return { tytul: `${nazwa} — ${P.dataPl(od)}–${P.dataPl(do_)}`, podtytul: P.podpis('Panel Zarządczy GK', kiedy), bloki: [t] };
+    return { tytul: `${nazwa} — ${P.dataPl(od)}–${P.dataPl(do_)}`, podtytul: P.podpis('GK Produkcja', kiedy), bloki: [t] };
   }
 
   global.HalaEksport = { RODZAJE, POBIERAJA, mozePobierac, dlaRol, okres, wybor, adres, rysuj, tekstBledu, dokument, pobierzZestawienie };

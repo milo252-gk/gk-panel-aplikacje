@@ -137,6 +137,7 @@
      false — anulowano. Błąd „brak dostępu” (konto bez roli tej aplikacji) — odrzucenie z tekstem huba. */
   function ustawKonto(hala, opcje) {
     const o = Object.assign({ komunikat: null }, opcje || {});
+    const schowek = o._schowek && typeof o._schowek === 'object' ? o._schowek : null;   // W5: tylko zaloguj → powłoka (zmienna, nie pamięć)
     const u = hala.ustawienieKonta ? hala.ustawienieKonta() : null;
     if (!u) return Promise.resolve(false);
     const d = okno('hala-okno-ustaw');
@@ -148,6 +149,7 @@
       wyslij: async f => {
         try {
           wynik = await hala.ustawKonto({ haslo: f.haslo.value.trim() });
+          if (schowek) schowek.haslo = f.haslo.value.trim();
         } catch (e) {
           if (e && e.ustawione) { bladDostepu = e; return; }     // hasło zapisane — tylko ta aplikacja nie dla tej osoby
           throw e;
@@ -164,16 +166,30 @@
   }
 
   /* Logowanie z oknem pierwszego logowania (D43): jak hala.zaloguj, ale hasło startowe otwiera okno „Ustaw hasło”;
-     po zapisie osoba jest zalogowana. Anulowane okno → błąd „Ustaw nowe hasło, żeby wejść.” */
+     po zapisie osoba jest zalogowana. Anulowane okno → błąd „Ustaw nowe hasło, żeby wejść.”
+     W5 (jedna aplikacja „GK Produkcja”): w ramce powłoki po udanym logowaniu powłoka dostaje dane do zalogowania tej osoby
+     w pozostałych jej modułach — GKPowloka.poZalogowaniu({ identyfikator, haslo, pracownik, aplikacja }); po pierwszym logowaniu
+     haslo = nowe hasło z okna „Ustaw nowe hasło”. Hasło idzie tylko jako argument (nigdy do localStorage, sessionStorage ani
+     logów). opcje.bezPowloki === true — logowanie zlecone przez samą powłokę (rozesłanie): bez ponownego zgłoszenia. */
   async function zaloguj(hala, dane, opcje) {
+    const schowek = { haslo: null };
+    let p;
     try {
-      return await hala.zaloguj(dane);
+      p = await hala.zaloguj(dane);
     } catch (e) {
       if (!e || e.kod !== 'do_ustawienia') throw e;
-      const p = await ustawKonto(hala, opcje);
+      p = await ustawKonto(hala, Object.assign({}, opcje || {}, { _schowek: schowek }));
       if (!p) { const b = new Error('Ustaw nowe hasło, żeby wejść.'); b.kod = 400; throw b; }
-      return p;
     }
+    zglosPowloce(hala, dane, schowek.haslo, opcje);
+    return p;
+  }
+  function zglosPowloce(hala, dane, noweHaslo, opcje) {
+    if ((opcje && opcje.bezPowloki === true) || !global.Hala || typeof global.Hala.wPowloce !== 'function' || !global.Hala.wPowloce()) return;
+    try {
+      global.parent.GKPowloka.poZalogowaniu({ identyfikator: (dane && dane.identyfikator) || '', haslo: noweHaslo || (dane && dane.pin) || '',
+                                              pracownik: hala.pracownik, aplikacja: hala.aplikacja });
+    } catch (e) { /* powłoka bez rozesłania — pozostałe moduły pokażą swoje logowanie */ }
   }
 
   /* Pole sekretu na ekranie logowania (D43, STYL-GK §2). Od 2026-11-26 zawsze „Hasło” z pełną klawiaturą (do 128 znaków) —
@@ -209,6 +225,8 @@
   function pilnujWejscia(hala) {
     if (!hala || typeof hala.na !== 'function' || typeof hala.zalogowany !== 'function' || hala._pilnujWejscia
         || typeof document === 'undefined' || !document.body) return;
+    // W5: w ramce powłoki moduły osoby wybiera powłoka (menu z grupami) — okno „Otwórz …” tylko poza nią (zapas: powłoka wyłączona).
+    if (global.Hala && typeof global.Hala.wPowloce === 'function' && global.Hala.wPowloce()) return;
     hala._pilnujWejscia = true;
     const sprawdz = () => {
       const istnieje = document.getElementById('hala-okno-wejscia');
@@ -293,7 +311,8 @@
     return typeof global.matchMedia === 'function' && global.matchMedia('(min-width:821px)').matches;
   }
   // Imię i nazwisko / rola / nazwa aplikacji — te same trzy linie co w nagłówku menu na komputerze (2026-11-24; stała nazwa programu).
-  const NAZWY_PROGRAMOW = { panel: 'Panel Zarządczy GK', lider: 'GK Produkcja', ur: 'GK Utrzymanie Ruchu', kj: 'GK Kontrola Jakości' };
+  // W5 (właściciel 17.12): cztery wejścia to jedna aplikacja „GK Produkcja” — ta sama nazwa programu w każdym module.
+  const NAZWY_PROGRAMOW = { panel: 'GK Produkcja', lider: 'GK Produkcja', ur: 'GK Produkcja', kj: 'GK Produkcja' };
   // Tryb urządzenia (bez personalizacji): jedna etykieta „Jak w systemie” na telefonie i na komputerze (audyt 2026-11-21).
   const WYGLADY = [['auto', 'Jak w systemie'], ['jasny', 'Jasny'], ['ciemny', 'Ciemny']];
   const motywy = () => global.GKMotywy || { MOTYWY: [], TRYBY: [], TEKSTY: [] };
@@ -549,6 +568,29 @@
      żółty pasek) → dodatki pełnej szerokości z ikoną (`tylkoKomputer` znika na telefonie, `kod` → data-kod, `odrzucone` = „Nie wysłane”,
      ukryte, dopóki nic nie odrzucono) → „Wygląd” (dane.wyglad — gotowy HTML z trescWygladu; pusty = bez tej części) → [Zmień hasło |
      Wyloguj], równe, na ≤ 340 px jeden pod drugim. */
+  /* Wydanie 6 (właściciel 17.12: „Role — kto ma do czego dostęp”): „Moja rola” w karcie Moje konto — każda rola osoby z jednym
+     zdaniem, kto to i co robi, i z aplikacjami GK, w których pracuje. role: [{nazwa, opis, aplikacje}] (hub: GET /api/v1/role/moja;
+     bez huba — opisy z kontraktu, bez aplikacji). Pełna tabela ról jest tylko dla Menedżera, Prezesa i Kierownika zakładu. */
+  function trescRoliKonta(role) {
+    const r = (role || []).filter(x => x && x.nazwa);
+    if (!r.length) return '';
+    return `<h3>${r.length > 1 ? 'Moje role' : 'Moja rola'}</h3>${r.map(x => `<div class="hala-konto-rola-poz"><b>${esc(x.nazwa)}</b>${
+      x.opis ? `<span>${esc(x.opis)}</span>` : ''}${(x.aplikacje || []).length ? `<span class="hala-konto-drobne">Aplikacje: ${esc(x.aplikacje.join(', '))}</span>` : ''}</div>`).join('')}`;
+  }
+
+  // Opisy ról z kontraktu („Nazwa: opis”) — zapas, gdy hub nie odpowiada na /api/v1/role/moja (stara wersja huba, brak sieci).
+  function roleKontaZKontraktu(kontrakt, role) {
+    const st = (kontrakt && kontrakt.stale) || {};
+    const opisy = (st.uprawnienia && st.uprawnienia.opisy_rol) || {}, nazwy = st.role || {};
+    return (role || []).map(kod => {
+      const nazwa = String(nazwy[kod] || kod).split(' (')[0];
+      let opis = String(opisy[kod] || '');
+      if (opis.startsWith(nazwa + ':')) opis = opis.slice(nazwa.length + 1).trim();
+      opis = opis.charAt(0).toUpperCase() + opis.slice(1);
+      return { kod, nazwa, opis, aplikacje: [] };
+    });
+  }
+
   function trescSekcjiKonta(dane) {
     const d = dane || {};
     const dodatki = (d.dodatki || []).map((x, i) => `<button type="button" class="hala-konto-dodatek${x.tylkoKomputer ? ' tylko-komputer' : ''}" data-dodatek="${i}"${
@@ -557,6 +599,7 @@
       x.odrzucone || x.plakietka ? `<span class="hala-konto-plakietka">${x.plakietka ? esc(String(x.plakietka)) : ''}</span>` : ''}</button>`).join('');
     return `<p class="hala-konto-kto"><b>${esc(d.nazwa || '—')}</b>${(d.role || []).length ? `<span>${esc(d.role.join(', '))}</span>` : ''}${d.program ? `<span class="hala-konto-program">${esc(d.program)}</span>` : ''}</p>
       <div class="hala-konto-czeka" data-czeka role="status" hidden></div>
+      ${d.zRola ? `<section class="hala-konto-rola" data-rola-konta aria-live="polite">${trescRoliKonta(d.rola)}</section>` : ''}
       ${dodatki ? `<div class="hala-konto-dodatki">${dodatki}</div>` : ''}
       ${d.wyglad ? `<section class="hala-konto-wyglad hala-konto-wyglad-karta" data-wyglad-konta aria-labelledby="hala-konto-wyglad-tytul"><h3 id="hala-konto-wyglad-tytul">Wygląd</h3>${d.wyglad}</section>` : ''}
       <div class="hala-konto-akcje"><button type="button" class="hala-zmien-haslo">Zmień hasło</button><button type="button" data-wyloguj>${ikonaKonta('wyloguj', 18)}Wyloguj</button></div>`;   // 12.12 (P3): zwykły, jak „Zmień hasło” — wylogowanie nie jest główną czynnością
@@ -585,9 +628,15 @@
     const zWygladem = !!(motyw && motyw.personalizacja && motyw.personalizacja());
     el.innerHTML = trescSekcjiKonta({ nazwa: p.nazwa, program: NAZWY_PROGRAMOW[o.aplikacja] || '', dodatki,
                                       role: (p.role || []).map(r => String(nazwyRol[r] || r).split(' (')[0]),   /* H29 (27.11): bez nawiasu z kontraktu, jak menu */
+                                      zRola: true, rola: roleKontaZKontraktu(hala.kontrakt, p.role),
                                       wyglad: zWygladem ? trescWygladu({ personalizacja: motyw.wyglad(), telefon: !naKomputerze(), id: 'hala-konto-wyglad' }) : '' });
     const wyglad = el.querySelector('[data-wyglad-konta]');
     if (wyglad) podlaczWyglad(wyglad, hala, o);
+    // „Moja rola”: od razu opis z kontraktu, a gdy hub odpowie — jego opis z aplikacjami GK (jedno źródło ról, wydanie 6).
+    const rolaKonta = el.querySelector('[data-rola-konta]');
+    if (rolaKonta && typeof hala.rolaMoja === 'function') {
+      hala.rolaMoja().then(r => { if (rolaKonta.isConnected && r && r.length) rolaKonta.innerHTML = trescRoliKonta(r); }).catch(() => {});
+    }
     el.querySelector('.hala-zmien-haslo').addEventListener('click', () => zmienHaslo(hala, { komunikat: o.komunikat }));
     el.querySelector('[data-wyloguj]').addEventListener('click', () => { if (o.wyloguj) o.wyloguj(); });
     for (const b of el.querySelectorAll('[data-dodatek]')) b.addEventListener('click', () => dodatki[Number(b.dataset.dodatek)].akcja());
@@ -1166,7 +1215,7 @@
   }
 
   global.HalaKonto = { pilnujWejscia, aplikacjeNaTelefon, wierszeAplikacji, arkuszKodow, bezKodu, drukujKodyAplikacji, drukujKody, drukujArkusz, wczytajZXing, svgQR, zmienHaslo, ustawKonto, zaloguj, poleLogowania, przycisk, bledyHasla, trescUstawienia,
-                       bezSieci, mojeKonto, personalizacja, trescPersonalizacji, trescWygladu, przyciskPersonalizacji, sekcjaKonta, trescSekcjiKonta, ekranUstawien,
+                       bezSieci, mojeKonto, personalizacja, trescPersonalizacji, trescWygladu, przyciskPersonalizacji, sekcjaKonta, trescSekcjiKonta, trescRoliKonta, roleKontaZKontraktu, ekranUstawien,
                        opisSynchronizacji, trescCudzych, IKONA_KONTA, powiadomienia, trescPowiadomien, ETYKIETY,
                        synchronizujWyglad, wyslijWyglad, pilnujWygladu,
                        oknoPowiadomien, dzwonek, dodajPowiadomienie, oznaczPrzeczytane, dopiszPowiadomienie, nowychPowiadomien, trescListyPowiadomien,

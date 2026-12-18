@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<!-- GK Produkcja — powłoka (spec W5): moduły Panel GK, Produkcja, UR i KJ w ramkach. Plik IDENTYCZNY w panel/, lider/, ur/ i kj/
+     (pilnuje .github/spojnosc.py) — wejście (E) powłoka bierze z adresu. Bez skryptów w treści (CSP script-src 'self'). -->
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#4E4E4E">
+<script src="../wspolne/gk-motywy.js"></script>
+<script src="../wspolne/motyw.js"></script>
+<title>GK Produkcja</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="ikona.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Produkcja">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="stylesheet" href="../wspolne/hala.css">
+<link rel="stylesheet" href="../wspolne/gk-motywy.css">
+<link rel="stylesheet" href="../wspolne/powloka.css">
+</head>
+<body class="gk-powloka">
+<button id="pasek" class="hala-polaczenie ok" type="button" aria-live="polite" hidden></button>
+
+<div id="powloka" class="hala-uklad gk-powloka-uklad">
+  <!-- Menu jak w modułach (hala.css → .hala-menu): po lewej na komputerze, dolny pasek na telefonie. Pozycje dokłada powloka.js. -->
+  <nav id="menu-powloki" class="hala-menu" aria-label="Ekrany">
+    <div class="hala-menu-naglowek">
+      <img src="../wspolne/logo-gkf.png" alt="GK Factory" class="hala-menu-logo">
+      <div class="hala-menu-nazwa" id="powloka-kto"></div>
+      <div class="hala-menu-rola" id="powloka-rola"></div>
+      <div class="hala-menu-kto">GK Produkcja</div>
+    </div>
+    <div class="hala-menu-stopka"><button type="button" id="powloka-wyloguj"><span class="ikona" data-ikona="wyloguj" aria-hidden="true"></span><span>Wyloguj</span></button></div>
+  </nav>
+</div>
+
+<main id="ramki" class="gk-powloka-ramki"></main>
+
+<section id="wiecej-powloki" class="gk-powloka-wiecej" aria-label="Więcej" hidden>
+  <div class="gk-powloka-wiecej-glowa">
+    <h1>Więcej</h1>
+    <button type="button" id="wiecej-zamknij" class="zamknij" aria-label="Zamknij"><span data-ikona="zamknij" data-rozmiar="20"></span></button>
+  </div>
+  <div data-lista></div>
+</section>
+
+<div id="komunikaty" class="komunikaty" popover="manual" role="status" aria-live="polite"></div>
+
+<script src="../wspolne/aktualizacja.js"></script>
+<script src="../wspolne/gk-ikony.js"></script>
+<script src="../wspolne/okna-x.js"></script>
+<script src="../wspolne/hala.js"></script>
+<script src="../wspolne/powloka.js"></script>
+</body>
+</html>

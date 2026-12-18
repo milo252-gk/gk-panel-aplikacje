@@ -1080,11 +1080,88 @@
      (/<repo>/ur/ → /<repo>/panel/, /ur/ → /panel/). Urlopy zespołu (lider UR, kierownik KJ) są od 26.11 ekranem w samej aplikacji
      (wspolne/klient/urlopy.js, Hala.mozeUrlopyZespolu), więc nie prowadzą już do Panelu.
      Od 2026-12-11 (Administracja → Ustawienia, decyzja właściciela 10.12): pozycja stoi w Ustawienia → Zakład i nazywa się „Ustawienia
-     w Panelu Zarządczym GK”; adres #administracja zostaje (Panel przekierowuje go do Ustawień). */
+     w Panelu Zarządczym GK”; adres #administracja zostaje (Panel przekierowuje go do Ustawień).
+     W5 (właściciel 17.12, jedna aplikacja „GK Produkcja”): napis „Ustawienia zakładu”; pola modul/kotwica (dodane, adres bez zmian) —
+     w powłoce link otwiera moduł panel w jej ramce (Hala.otworzModul; linki ../<moduł>/ przechwytuje też pilnujLinkowModulow). */
   function skrotyDoPanelu(pracownik) {
     const role = (pracownik && pracownik.role) || [];
-    if (role.includes('admin')) return [{ tekst: 'Ustawienia w Panelu Zarządczym GK', adres: '../panel/#administracja' }];
+    if (role.includes('admin')) return [{ tekst: 'Ustawienia zakładu', adres: '../panel/#administracja', modul: 'panel', kotwica: '#administracja' }];
     return [];
+  }
+
+  /* W5 (właściciel 17.12): jedna aplikacja „GK Produkcja” = powłoka (powloka.html, wspolne/klient/powloka.js — window.GKPowloka) i cztery
+     dotychczasowe aplikacje jako moduły w jej ramkach (to samo źródło). Moduł działa jak dziś (własny Hala.utworz, baza hala-<moduł>,
+     worker, push); tu tylko umowa z powłoką:
+     - Hala.wPowloce() — strona jest ramką powłoki (top !== self i rodzic ma GKPowloka);
+     - Hala.trybBezposredni(aplikacja) — moduł otwarty sam na wierzchu (?sam=1 albo zapamiętane hala.<moduł>.powloka = {"sam":true});
+     - Hala.ostatnia — ostatni obiekt z Hala.utworz; w ramce utworz woła parent.GKPowloka.zglosModul(aplikacja, hala, window);
+     - haczyk sesji (haczykPowloki) — tylko strona wejścia na wierzchu, bez ?sam=1, gdy window.GK_POWLOKA_WLACZONA === true
+       (strażnik powloka-wejscie.js ustawia ją zawsze: true albo false — wyłącznik, plan B): osoba z jednym modułem (tym) → {"sam":true} (tryb bezpośredni, dzisiejsza aplikacja);
+       z kilkoma → klucz usunięty i powloka.html (logowanie, menu z grupami); wylogowanie → powloka.html (logowanie zawsze przez powłokę).
+     Hasło nigdy nie trafia do pamięci przeglądarki — rozesłanie logowania to konto.js → GKPowloka.poZalogowaniu (tylko zmienna). */
+  const MODULY_POWLOKI = ['panel', 'lider', 'ur', 'kj'];
+  const SKOK_POWLOKI_MS = 3000;            // jak strażnik powloka-wejscie.js: drugi skok do powłoki w 3 s = brak pętli bez sieci
+  function wPowloce() {
+    try { return !!(global.top && global.top !== global.self && global.parent && global.parent.GKPowloka); } catch (e) { return false; }
+  }
+  // Moduł ze ścieżki strony: przedostatni człon ('/repo/lider/index.html' → 'lider', '/ur/' → 'ur'), tylko panel|lider|ur|kj.
+  function modulZeSciezki(sciezka) {
+    const c = String(sciezka || '').split('/');
+    c.pop();
+    const m = c.pop();
+    return MODULY_POWLOKI.includes(m) ? m : null;
+  }
+  function parametrSam() {
+    try { return new URLSearchParams(global.location.search || '').get('sam') === '1'; } catch (e) { return false; }
+  }
+  function trybBezposredni(aplikacja) {
+    if (wPowloce()) return false;
+    try {
+      if (global.top !== global.self) return false;
+      const app = aplikacja || modulZeSciezki(global.location.pathname);
+      if (!MODULY_POWLOKI.includes(app)) return false;
+      if (parametrSam()) return true;
+      const w = JSON.parse(global.localStorage.getItem('hala.' + app + '.powloka') || 'null');
+      return !!(w && w.sam === true);
+    } catch (e) { return false; }
+  }
+  /* Czysta (testy: klient-testy.js): co zrobić po zdarzeniu 'start'/'sesja' modułu otwartego samodzielnie.
+     → { klucz: '{"sam":true}' (zapisz) | null (usuń) | undefined (bez zmian), przejdz: adres powłoki | null }.
+     Bez kontraktu w pamięci nie zgadujemy (zostaje jak jest). Wylogowanie z powodem D78 (polaczenie_wrocilo, koniec_zaufania —
+     ekran logowania ma podpowiedź osoby z pamięci strony) i inne_konto (okno „Zaloguj się na swoje konto”) zostaje na miejscu. */
+  const ZOSTAN_PRZY_WYLOGOWANIU = ['polaczenie_wrocilo', 'koniec_zaufania', 'inne_konto'];
+  function decyzjaSesjiPowloki(s, pracownik, aplikacja, kontrakt, hash) {
+    if (s && s.zalogowany) {
+      if (!kontrakt || !kontrakt.aplikacje || !pracownik) return { klucz: undefined, przejdz: null };
+      const m = modulyOsoby(pracownik, aplikacja, kontrakt);
+      if (m.length === 1 && m[0] === aplikacja) return { klucz: JSON.stringify({ sam: true }), przejdz: null };
+      return { klucz: null, przejdz: 'powloka.html' + (hash || '') };
+    }
+    if (s && ZOSTAN_PRZY_WYLOGOWANIU.includes(s.powod)) return { klucz: undefined, przejdz: null };
+    return { klucz: null, przejdz: 'powloka.html' };
+  }
+  // Otwiera ekran innego modułu: w powłoce jej ramka, poza nią zwykłe przejście (adres względny, jak skrotyDoPanelu).
+  function otworzModul(modul, kotwica) {
+    const k = kotwica ? (String(kotwica).startsWith('#') ? String(kotwica) : '#' + kotwica) : '';
+    if (wPowloce()) { try { global.parent.GKPowloka.otworz(modul, k); return; } catch (e) { /* niżej: zwykłe przejście */ } }
+    global.location.href = `../${modul}/${k}`;
+  }
+  /* W ramce powłoki link do innego modułu (../panel/#administracja z dowolnego ekranu) nie może przeładować ramki na cudzy moduł —
+     otwiera go powłoka. Jeden nasłuch w fazie przechwytywania na dokument; tylko adresy katalogu modułu (…/<m>/ albo …/<m>/index.html). */
+  function pilnujLinkowModulow(aplikacja) {
+    if (typeof document === 'undefined' || !document.addEventListener || global.__halaLinkiModulow) return;
+    global.__halaLinkiModulow = true;
+    document.addEventListener('click', ev => {
+      const a = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
+      if (!a || ev.defaultPrevented || a.target === '_blank' || a.hasAttribute('download') || !wPowloce()) return;
+      let u;
+      try { u = new URL(a.getAttribute('href'), global.location.href); } catch (e) { return; }
+      if (u.origin !== global.location.origin || !/\/(index\.html)?$/.test(u.pathname)) return;
+      const m = modulZeSciezki(u.pathname);
+      if (!m || m === aplikacja) return;
+      ev.preventDefault();
+      otworzModul(m, u.hash);
+    }, true);
   }
 
   /* E2 (kontrakt 1.50.0, właściciel 2026-12-17): cztery ikony GK Produkcja (lider, ur, kj, panel) to wejścia jednej aplikacji —
@@ -2059,6 +2136,11 @@
     h.wynikiDzialu = (od, do_) => api('GET', `/api/v1/ja/wyniki-dzialu?od=${encodeURIComponent(od)}&do=${encodeURIComponent(do_)}`);
     /* D57: aplikacje osoby z adresami do kodów QR (Moje konto → 📱 Aplikacje na telefon). */
     h.aplikacje = () => api('GET', '/api/v1/aplikacje');
+    /* Wydanie 6 (właściciel 17.12: „Role — kto ma do czego dostęp”): role z JEDNEGO źródła w hubie. rolaMoja — każdy zalogowany,
+       tylko swoje role (opis, aplikacje GK) do „Moje konto”; macierzRol — Menedżer, Prezes, Kierownik zakładu (inni: 403) — opisy
+       wszystkich ról i tabele GK Strefa Płyt i GK Flota do Ustawienia → Role i uprawnienia. Tylko odczyt. */
+    h.rolaMoja = async () => (await api('GET', '/api/v1/role/moja')).role || [];
+    h.macierzRol = () => api('GET', '/api/v1/role/macierz');
     /* Personalizacja (2026-12-10; od 11.12 cztery aplikacje hali): wygląd zapisany na koncie zalogowanej osoby — {motyw, tryb, tekst}
        albo null (konto jeszcze nic nie zapisało). Serwer zawsze bierze konto z sesji, więc cudzego wyglądu nie da się ruszyć. */
     h.wygladKonta = async () => (await api('GET', '/api/v1/konto/wyglad')).wyglad || null;
@@ -2539,7 +2621,7 @@
          (h.wyloguj — jak przycisk Wyloguj: kolejki i danych offline innych osób nie rusza). */
       if (inneKonto && !innaOsoba()) {
         emituj('inne_konto', { komunikat: TEKST_INNEJ_ZMIANY, kod: KOD_INNEJ_ZMIANY, pracownik: h.pracownik });
-        await h.wyloguj();
+        await h.wyloguj({ powod: 'inne_konto' });
       }
       return { wyslane, odrzucone, inneKonto };
     }
@@ -3048,14 +3130,21 @@
       }
       return h.pracownik;
     }
-    h.wyloguj = async () => {
+    /* W5: 'sesja' po wylogowaniu ma powod (pole dodane): 'wyloguj' — człowiek wyszedł (powłoka wylogowuje wtedy pozostałe moduły),
+       'inne_konto' — wylogowanie po odrzuceniu innej zmiany (nie rusza reszty). Argument tylko {powod: '…'} — klik przycisku
+       podpiętego wprost (zdarzenie DOM) daje zwykłe 'wyloguj'. h.poWylogowaniu() — obietnica wypisania push i wylogowania w hubie
+       w tle (powłoka i haczyk powłoki czekają na nią przed przejściem strony, bo przejście przerwałoby te zapytania). */
+    let wylogowanieWTle = Promise.resolve();
+    h.poWylogowaniu = () => wylogowanieWTle;
+    h.wyloguj = async opcje => {
+      const powod = opcje && typeof opcje.powod === 'string' ? opcje.powod : 'wyloguj';
       const stary = token;
       token = null;
       if (trybOffline) { trybOffline = null; sekretOffline = null; h.polaczenie.trybOffline = false; await pamiec.usun('sesja-offline'); }
       przerwijBiezacyStrumien();
       await pamiec.usun('token');
       // Kolejka ZOSTAJE: zapisy tej osoby poczekają, aż zaloguje się ponownie.
-      emituj('sesja', { zalogowany: false, pracownik: h.pracownik });
+      emituj('sesja', { zalogowany: false, pracownik: h.pracownik, powod });
       // Podglądy zdjęć tej osoby (adresy blob:) zwalniamy — następna osoba ma swoje ekrany, a pamięć strony nie rośnie.
       for (const u of adresyLokalne.values()) { try { URL.revokeObjectURL(u); } catch (e) { /* stara przeglądarka */ } }
       adresyLokalne.clear();
@@ -3080,10 +3169,11 @@
           try { await sub.unsubscribe(); } catch (e2) { /* i tak próbowaliśmy */ }
         }
       };
-      wypiszPush()
+      wylogowanieWTle = wypiszPush()
         .catch(() => {})
         .then(() => (navigator.onLine ? fetch(hub + '/api/v1/wyloguj', { method: 'POST', cache: 'no-store', body: '{}', headers: naglowki }) : null))
-        .catch(() => {});
+        .catch(() => {})
+        .then(() => {});
     };
 
     // --- powiadomienia push przy zamkniętej aplikacji (O4 → D28)
@@ -3302,7 +3392,51 @@
     };
 
     h._wewn = { api, get hub() { return hub; } };   // dla narzędzi i testów
+    haczykPowloki(h, o, nazwaPamieci, ls);
+    Hala.ostatnia = h;
+    if (wPowloce()) {
+      pilnujLinkowModulow(o.aplikacja);
+      try { global.parent.GKPowloka.zglosModul(o.aplikacja, h, global); } catch (e) { console.error(e); }
+    }
     return h;
+  }
+
+  /* W5: strona wejścia otwarta sama (na wierzchu, nie w ramce) — po starcie i każdej zmianie sesji decyduje, czy zostać w trybie
+     bezpośrednim, czy przejść do powłoki (decyzjaSesjiPowloki). Nie działa: w ramce, z ?sam=1 (testy, awaryjnie), gdy powłoka
+     wyłączona (GK_POWLOKA_WLACZONA === false — plan B) albo strażnika na stronie nie ma (zmienna nieustawiona: stara kopia strony,
+     strony testów — bez strażnika powloka.html może nie istnieć), dla narzędzi z własną pamięcią (podgląd zdarzeń), poza katalogiem modułu
+     i na samej powloka.html (zapas workera bez sieci podaje tam index.html — przejście nic by nie dało). Drugi skok w 3 s — nie
+     (ten sam klucz sessionStorage co strażnik: bez pętli, gdy powłoki nie ma w pamięci telefonu). */
+  function haczykPowloki(h, o, nazwaPamieci, ls) {
+    try {
+      if (typeof global.location === 'undefined' || !global.location || typeof global.location.replace !== 'function') return;
+      if (wPowloce() || global.top !== global.self || parametrSam() || global.GK_POWLOKA_WLACZONA !== true) return;
+      if (nazwaPamieci !== o.aplikacja || !MODULY_POWLOKI.includes(o.aplikacja)) return;
+      if (modulZeSciezki(global.location.pathname) !== o.aplikacja || /powloka\.html$/.test(global.location.pathname)) return;
+    } catch (e) { return; }
+    const reaguj = s => {
+      const d = decyzjaSesjiPowloki(s, h.pracownik, o.aplikacja, h.kontrakt, global.location.hash || '');
+      try {
+        if (ls && d.klucz === null) ls.removeItem('hala.' + o.aplikacja + '.powloka');
+        else if (ls && typeof d.klucz === 'string') ls.setItem('hala.' + o.aplikacja + '.powloka', d.klucz);
+      } catch (e) { /* pełna albo zablokowana pamięć — zostaje tryb jak był */ }
+      if (!d.przejdz) return;
+      try {
+        const ss = global.sessionStorage;
+        const ostatni = Number(ss.getItem('hala.' + o.aplikacja + '.powloka-skok')) || 0;
+        if (Math.abs(Date.now() - ostatni) < SKOK_POWLOKI_MS) return;
+        ss.setItem('hala.' + o.aplikacja + '.powloka-skok', String(Date.now()));
+      } catch (e) { /* bez sessionStorage — przejście i tak (strażnik ma własną ochronę) */ }
+      const adres = d.przejdz;
+      // Po wylogowaniu najpierw wypisanie push i koniec sesji w hubie (najwyżej 4 s) — przejście strony przerwałoby te zapytania.
+      setTimeout(() => {
+        Promise.race([Promise.resolve(h.poWylogowaniu && !(s && s.zalogowany) ? h.poWylogowaniu() : null),
+                      new Promise(ok => setTimeout(ok, 4000))])
+          .then(() => { global.location.replace(adres); });
+      }, 0);
+    };
+    h.na('start', reaguj);
+    h.na('sesja', reaguj);
   }
 
   /* Globalny handler błędów (etap 3). Bez niego wyjątek w starcie aplikacji (IndexedDB zablokowana, błąd w ekranie) kończył się
@@ -3385,7 +3519,7 @@
     szablonDla, pozycjeZSzablonu, kolorChecklisty, checklistaZmiany, wykonawcyListy, pozycjeWystapienia, maszynyPozycji, skanyPozycji, postepPozycji, odbiorPozycji, mozeOdbieracPozycje, STATUSY_ODBIORU_POZYCJI, koniecOdbioru, koniecZwrotu, karencjaOdbioru, minutyPytaniaZamkniecia, pozycjeBezWykonania, oknoZamknieciaZmiany, przestojMs, czasNaprawyMs, czasReakcjiMs, formatCzasu, formatLicznika,
     odczytajKod, kodZeSkanu, zmniejszZdjecie, pasekPolaczenia, sciezkaUstawien, ustawieniaPodWiecej, czekaNaWyslanie, nieWyslane, ZAPIS_NIE_WSZEDL, pusteNieWyslane, zdjeciaCzekaja, zdjeciaNieWyslane, wystapieniaStale, zmianyPlanowe, zmianyDnia, planDnia, dzienHarmonogramu, swietaPL, celeStalego, opisTerminu, jestKonflikt, UWAGA_CZASU, UWAGA_PO_PRZERWIE,
     RODZAJE_URLOPU, nazwaRodzajuUrlopu,
-    kpiAwarii, OPIS_MTBF, przestojWOknieMs, alertAktywny, loginZNazwy, moznaAnulowacZlecenie, moznaAnulowacAwarie, skrotyDoPanelu, modulyOsoby, wejscieOsoby, wierszeMoichZgloszen, mozeCofnac, skrotOsoby, otwartaAwariaMaszyny, podpowiedzODuplikacie, mozeDopisacDoAwarii, dzialyOsoby, nazwaRoliMenu, NAJWYZSZA_ROLA, mozeOdebracZlecenie, jestPrezesem, zlecilPrezes, mozeUrlopOsoby, naUrlopie, wskaznikiOkresu, terminowoscZlecenia, ktoPracowal, dzienZakladu, mozeUrlopyZespolu, urlopyLista, osobyDoUrlopow, urlopZFormularza,
+    kpiAwarii, OPIS_MTBF, przestojWOknieMs, alertAktywny, loginZNazwy, moznaAnulowacZlecenie, moznaAnulowacAwarie, skrotyDoPanelu, modulyOsoby, wejscieOsoby, wPowloce, trybBezposredni, modulZeSciezki, decyzjaSesjiPowloki, otworzModul, ostatnia: null, wierszeMoichZgloszen, mozeCofnac, skrotOsoby, otwartaAwariaMaszyny, podpowiedzODuplikacie, mozeDopisacDoAwarii, dzialyOsoby, nazwaRoliMenu, NAJWYZSZA_ROLA, mozeOdebracZlecenie, jestPrezesem, zlecilPrezes, mozeUrlopOsoby, naUrlopie, wskaznikiOkresu, terminowoscZlecenia, ktoPracowal, dzienZakladu, mozeUrlopyZespolu, urlopyLista, osobyDoUrlopow, urlopZFormularza,
     dzialyKierownika, czesciRozdzialu, postepRozdzialu, mozeRozdzielic, doKierownika, widziRozdzial, szczegolyRozdzialu,
     mozePrzekazac, liczWeryfikator, poprosOTrwalaPamiec, limitZapytania, pilnujBledow, opisBledu, NIE_ZAPISANO,
     codzienneZadanie, plakietkiCodzienne, dataGodzina, dataDnia, zegarWidoku: () => Date.now(), bladWzPozycji, numerWz,

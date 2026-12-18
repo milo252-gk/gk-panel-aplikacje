@@ -162,6 +162,7 @@
     const el = $('admin-tresc');
     // D60: checklisty lidera przeniesione do Zlecenia → Zapisane (checklisty.js rysuje je tam).
     if (czesc === 'konto') rysujKonto(el);
+    else if (czesc === 'serwer_gk') rysujSerwerGK(el);
     else if (czesc === 'pracownicy') rysujPracownikow(el);
     else if (czesc === 'urlopy') { if (P.widoki.urlopy) P.widoki.urlopy.rysuj(el); }
     else if (czesc === 'maszyny') rysujMaszyny(el);
@@ -240,6 +241,27 @@
   });
   // Pozycja „Ustawienia” (menu, lista „Więcej”) zawsze prowadzi do listy części (także z otwartej części — jak „do początku”).
   $('menu-administracja').addEventListener('click', () => { naLiscie = true; if (!$('administracja').hidden) rysuj(); });
+
+  /* Serwer GK (wydanie 5, właściciel 17.12): pierwsza pozycja Ustawień, tylko Menedżer — wersja zainstalowana i najnowsza, „Zaktualizuj
+     teraz” (to samo potwierdzenie co dawny przycisk w Dostępie z telefonów), stan prośby i ostatnia aktualizacja. Karta z gk-serwer.js
+     (ta sama w GK Strefa Płyt); hub: GET /api/v1/admin/serwer, POST /api/v1/admin/serwer/aktualizuj (403 dla innych ról). Karta sama
+     odświeża się co 15 s (w trakcie aktualizacji co 5 s) i zatrzymuje, gdy zniknie z ekranu. */
+  let serwerGK = null;
+  function rysujSerwerGK(el) {
+    if (el.dataset.odcisk === 'serwer_gk' && el.querySelector('.gk-serwer-pole')) return;
+    if (serwerGK) serwerGK.zatrzymaj();
+    el.dataset.odcisk = 'serwer_gk';
+    el.innerHTML = '<div class="gk-serwer-pole"></div>';
+    if (!window.GKSerwer) { el.firstChild.innerHTML = '<p class="pusto">Odśwież stronę — brakuje pliku karty serwera.</p>'; return; }
+    serwerGK = window.GKSerwer.karta(el.firstChild, {
+      pobierz: () => hala.admin('GET', '/api/v1/admin/serwer'),
+      aktualizuj: async () => { await hala.admin('POST', '/api/v1/admin/serwer/aktualizuj', {}); dostepCzas = 0; return hala.admin('GET', '/api/v1/admin/serwer'); },
+      potwierdz: (t, tresc, tak) => P.potwierdz(t, tresc, tak),
+      komunikat: (t, r) => P.komunikat(t, r),
+      komunikatBledu: e => P.komunikatBledu(e),
+      klasy: { karta: 'admin-linia admin-karta', naglowek: 'h3', plakietka: k => `znacznik ${k}`, tekst: 'slaby', alarm: 'tekst-alarm', przycisk: 'glowny' },
+    });
+  }
 
   /* Moje konto (właściciel 2026-12-10; standard rodziny 11.12, STYL-GK §3): wspólna karta HalaKonto.sekcjaKonta (konto.js — ta sama
      w GK Produkcja, UR i KJ): kto, dodatki („Kody QR aplikacji” — tylko komputer, telefon ma je na dole „Więcej”; „Nie wysłane”, gdy hub coś
@@ -928,7 +950,7 @@
     el.insertAdjacentHTML('beforeend', `
       <form id="formularz-zmian" class="admin-ustawienia admin-karta">
         <h3>Godziny zmian zakładu</h3>
-        <p class="slaby">Obchody, raporty i „ta zmiana” w Panelu liczą się od tych godzin; nocna kończy się następnego dnia (np. 22:00–06:00).</p>
+        <p class="slaby">Obchody, raporty i „ta zmiana” w GK Produkcja liczą się od tych godzin; nocna kończy się następnego dnia (np. 22:00–06:00).</p>
         <div class="naglowek-zmian" aria-hidden="true"><span>Nr</span><span>Nazwa</span><span>Od</span><span>Do</span><span></span></div>
         <div id="wiersze-zmian"></div>
         <button type="button" id="dodaj-zmiane">+ Dodaj zmianę</button>
@@ -1174,6 +1196,14 @@
             i kody QR — w karcie „Dostęp z telefonów”. Token GitHub robi się raz — Instrukcja biura, punkt 2.</p></details>
         <p class="blad" role="alert" hidden></p>
         <div class="przyciski"><button type="submit">Zapisz tunel i GitHub</button></div>
+      </form>
+      <form id="formularz-stalego" class="admin-ustawienia" autocomplete="off">
+        <h4>Stały adres (Cloudflare)</h4>
+        <p class="slaby">Z tokenem i adresem z panelu Cloudflare telefony łączą się zawsze pod tym samym adresem, także zaraz po aktualizacji serwera — a gdy stały adres nie odpowie, serwer sam wróci do adresu losowego.</p>
+        <div id="pola-stalego" class="admin-ustawienia"><p class="slaby">Wczytuję…</p></div>
+        <p class="blad" role="alert" hidden></p>
+        <div class="przyciski"><button type="button" data-akcja="wylacz-staly" hidden>Wyłącz stały adres</button>
+          <button type="submit">Zapisz</button></div>
       </form>`,
   };
 
@@ -1196,20 +1226,14 @@
         alarmyCzas = 0;
       } catch (e) { blad.hidden = false; blad.className = 'blad'; blad.textContent = P.komunikatBledu(e); }
     });
-    $('formularz-dostepu').addEventListener('change', ev => {
-      if (ev.target.name === 'tunel_tryb') {
-        $('pola-stalego').hidden = ev.target.value !== 'staly';
-        if (ev.target.value === 'staly') $('dla-serwisu').open = true;   // adres i token tunelu stałego czekają w „Dla serwisu”
-      }
-    });
     $('formularz-dostepu').addEventListener('submit', async ev => {
       ev.preventDefault();
       const f = ev.target, blad = f.querySelector('.blad');
-      const w = W.dostepZFormularza({ tunel_tryb: f.tunel_tryb.value, tunel_adres: f.tunel_adres.value, tunel_token: f.tunel_token.value,
+      // Adres i token tunelu stałego zmienia tylko karta „Stały adres (Cloudflare)” niżej — tu idzie zapisany adres, token bez zmian.
+      const u = (dostepStan || {}).ustawienia || {};
+      const w = W.dostepZFormularza({ tunel_tryb: f.tunel_tryb.value, tunel_adres: u.tunel_adres || '', tunel_token: '',
                                       github_repo: f.github_repo.value, github_token: f.github_token.value,
-                                      usun_tunel_token: !!(f.usun_tunel_token && f.usun_tunel_token.checked),
-                                      usun_github_token: !!(f.usun_github_token && f.usun_github_token.checked) },
-                                    (dostepStan || {}).ustawienia);
+                                      usun_github_token: !!(f.usun_github_token && f.usun_github_token.checked) }, u);
       if (w.bledy.length) { blad.hidden = false; blad.className = 'blad'; blad.textContent = w.bledy.join(' '); otworzDlaSerwisu(); return; }
       try {
         dostepStan = await hala.admin('POST', '/api/v1/admin/dostep', w.dane); dostepCzas = Date.now();
@@ -1218,6 +1242,29 @@
         b2.hidden = false; b2.className = 'ok';
         b2.textContent = P.sciezka('Zapisane. Stan tunelu: Ustawienia → Serwer → Dostęp z telefonów.');
       } catch (e) { blad.hidden = false; blad.className = 'blad'; blad.textContent = P.komunikatBledu(e); }
+    });
+    // Wydanie 5: stały adres Cloudflare — zapis włącza tunel stały, „Wyłącz” wraca do adresu losowego i usuwa token.
+    const zapiszStaly = async (w, komunikat) => {
+      const blad = $('formularz-stalego').querySelector('.blad');
+      if (w.bledy.length) { blad.hidden = false; blad.className = 'blad'; blad.textContent = w.bledy.join(' '); return; }
+      try {
+        dostepStan = await hala.admin('POST', '/api/v1/admin/dostep', w.dane); dostepCzas = Date.now();
+        wypelnijDostep(true);
+        const b2 = $('formularz-stalego').querySelector('.blad');
+        b2.hidden = false; b2.className = 'ok'; b2.textContent = P.sciezka(komunikat);
+      } catch (e) { blad.hidden = false; blad.className = 'blad'; blad.textContent = P.komunikatBledu(e); }
+    };
+    $('formularz-stalego').addEventListener('submit', ev => {
+      ev.preventDefault();
+      const f = ev.target;
+      zapiszStaly(W.stalyAdresZFormularza({ tunel_adres: f.tunel_adres.value, tunel_token: f.tunel_token.value }, (dostepStan || {}).ustawienia),
+        'Zapisane. Serwer łączy się stałym adresem — stan: Ustawienia → Serwer → Dostęp z telefonów.');
+    });
+    $('formularz-stalego').addEventListener('click', async ev => {
+      if (!ev.target.closest('[data-akcja="wylacz-staly"]')) return;
+      if (!(await P.potwierdz('Wyłączyć stały adres?', 'Telefony wrócą do adresu losowego, który zmienia się po każdym uruchomieniu serwera. '
+        + 'Zapisany token tunelu zostanie usunięty z serwera.', 'Wyłącz'))) return;
+      zapiszStaly(W.stalyAdresZFormularza({}, null, true), 'Wyłączone. Serwer łączy się adresem losowym.');
     });
   }
 
@@ -1276,7 +1323,7 @@
 
   /* Stan z huba (GET /api/v1/admin/dostep): ustawienia bez wartości tokenów, tunel, wersja na Pages. Odświeżany przy
      wejściu w część i co ~15 s, gdy jest otwarta (tunel łączy się kilka sekund, wysyłka trwa minutę). */
-  let dostepStan = null, dostepCzas = 0, bladDostepu = '', bladDostepuCzas = 0, wczytujeDostep = null, wysyla = false, aktualizuje = false;
+  let dostepStan = null, dostepCzas = 0, bladDostepu = '', bladDostepuCzas = 0, wczytujeDostep = null, wysyla = false;
 
   function wczytajDostep() {
     if (wczytujeDostep) return wczytujeDostep;
@@ -1397,22 +1444,29 @@
     const u = dostepStan.ustawienia;
     const opcja = (w, t) => `<option value="${w}" ${u.tunel_tryb === w ? 'selected' : ''}>${t}</option>`;
     const zapisany = (k, co) => (u[k + '_ustawiony'] ? `<label class="zaznacz"><input type="checkbox" name="usun_${k}"> Usuń zapisany ${co}</label>` : '');
+    // Tryb „Stały” w liście tylko, gdy jest czym go uruchomić (adres i token z karty „Stały adres (Cloudflare)”) albo już jest wybrany.
+    const stalyGotowy = u.tunel_tryb === 'staly' || (u.tunel_adres && u.tunel_token_ustawiony);
     el.dataset.gotowe = '1';
     el.innerHTML = `
       <label>Tunel
-        <select name="tunel_tryb">${opcja('brak', 'Wyłączony — tylko sieć firmowa')}${opcja('szybki', 'Szybki — adres losowy, zmienia się sam (zalecany)')}${opcja('staly', 'Stały — własna domena w Cloudflare')}</select></label>
+        <select name="tunel_tryb">${opcja('brak', 'Wyłączony — tylko sieć firmowa')}${opcja('szybki', 'Szybki — adres losowy, zmienia się sam (zalecany)')}${stalyGotowy ? opcja('staly', 'Stały — adres z karty „Stały adres (Cloudflare)”') : ''}</select></label>
       <details class="wiecej-opcji dla-serwisu" id="dla-serwisu"${dlaSerwisuOtwarte ? ' open' : ''}><summary>Dla serwisu</summary><div class="admin-ustawienia">
-      <div id="pola-stalego" class="admin-ustawienia" ${u.tunel_tryb === 'staly' ? '' : 'hidden'}>
-        <label>Adres tunelu stałego<input name="tunel_adres" value="${esc(u.tunel_adres || '')}" placeholder="https://serwer.twojafirma.pl" autocapitalize="none"></label>
-        <label>Token tunelu stałego (panel Cloudflare)
-          <input name="tunel_token" type="password" autocomplete="off" placeholder="${u.tunel_token_ustawiony ? 'zapisany — zostaw puste, żeby nie zmieniać' : 'wklej token albo całe polecenie z panelu Cloudflare'}"></label>
-        ${zapisany('tunel_token', 'token tunelu')}
-      </div>
       <label>Repozytorium GitHub Pages<input name="github_repo" value="${esc(u.github_repo || '')}" placeholder="milo252-gk/gk-panel-aplikacje" autocapitalize="none"></label>
       <label>Token GitHub
         <input name="github_token" type="password" autocomplete="off" placeholder="${u.github_token_ustawiony ? 'zapisany — zostaw puste, żeby nie zmieniać' : 'wklej token z GitHuba (github_pat_…)'}">
         <span class="slaby">Fine-grained, „Contents: Read and write” tylko do tego repozytorium.</span></label>
       ${zapisany('github_token', 'token GitHub')}</div></details>`;
+    const st = $('pola-stalego');
+    if (st) {
+      const wlaczony = u.tunel_tryb === 'staly';
+      st.innerHTML = `
+        ${wlaczony && u.tunel_adres ? `<p>Włączony: <b>${esc(u.tunel_adres)}</b></p>` : ''}
+        <label>Stały adres<input name="tunel_adres" value="${esc(u.tunel_adres || '')}" placeholder="https://gk.twojadomena.pl" autocapitalize="none" spellcheck="false"></label>
+        <label>Token tunelu
+          <input name="tunel_token" type="password" autocomplete="off" spellcheck="false" placeholder="${u.tunel_token_ustawiony ? 'zapisany — zostaw puste, żeby nie zmieniać' : 'wklej token albo całe polecenie z panelu Cloudflare'}"></label>`;
+      const wyl = $('formularz-stalego').querySelector('[data-akcja="wylacz-staly"]');
+      if (wyl) wyl.hidden = !(wlaczony || u.tunel_token_ustawiony || u.tunel_adres);
+    }
   }
 
   function rysujDostep(el) {
@@ -1433,7 +1487,7 @@
     // Odcisk: przerysowanie co 20 s (P.narysuj) nie może migać kodami QR ani kasować zaznaczenia adresu. Godzina
     // sprawdzenia przez strażnika (co 2 min) zmienia tylko swój akapit — bez niej w odcisku.
     const straznik = s.tunel.straznik;
-    const odcisk = JSON.stringify([s, lz, wysyla, aktualizuje, programy], (k, w) => (k === 'straznik' && w ? w.kolor : w));
+    const odcisk = JSON.stringify([s, lz, wysyla, programy], (k, w) => (k === 'straznik' && w ? w.kolor : w));
     if (el.dataset.odcisk === odcisk) {
       const p = el.querySelector('[data-straznik]');
       if (p && straznik) p.textContent = straznik.tekst;
@@ -1481,12 +1535,8 @@
       </section>
       ${s.serwer ? `<section class="admin-linia">
         <h3><span>Aktualizacja serwera <span class="znacznik ${s.serwer.kolor}">${esc(s.serwer.stan)}</span></span>
-          <button type="button" class="maly glowny" data-akcja="aktualizuj-serwer" ${s.serwer.mozna && !aktualizuje ? '' : 'disabled'}>${aktualizuje ? 'Wysyłam…' : 'Zaktualizuj serwer teraz'}</button></h3>
-        <p class="${s.serwer.kolor === 'alarm' ? 'tekst-alarm' : 'slaby'}">${esc(s.serwer.opis)}</p>
-        <p class="slaby">Serwer sam sprawdza GitHub co noc o 3:00.</p>
-        <details class="wiecej-opcji jak-dziala"><summary>Jak to działa</summary>
-          <p class="slaby">Przycisk robi to od razu: pobiera najnowsze wydanie, instaluje je i uruchamia programy od nowa (kilka minut przerwy).
-            Aplikacje na telefony serwer wyśle potem sam.</p></details>
+          <button type="button" class="maly" data-akcja="do-serwera-gk">Otwórz „Serwer GK”</button></h3>
+        <p class="slaby">Wersja serwera i przycisk „Zaktualizuj teraz” są w pierwszej pozycji Ustawień — „Serwer GK”.</p>
       </section>` : ''}
       <section class="admin-linia">
         <h3><span>GK Strefa Płyt i GK Flota</span></h3>
@@ -1526,19 +1576,6 @@
     await hala.zapisz('slownik.zapisany', 'ustawienia/siec_zakladu', { slownik: 'ustawienia', klucz: 'siec_zakladu', wartosc: { wartosc } });
     P.komunikat(`Sieć zakładu: ${wartosc}`, 'ok');
     setTimeout(() => { wczytajDostep(); }, 1500);
-  }
-
-  async function aktualizujSerwer() {
-    if (!(await P.potwierdz('Zaktualizować serwer teraz?', 'Serwer pobierze najnowsze wydanie z GitHuba i zainstaluje je w ciągu kilku minut. '
-      + 'Programy w biurze (hala, GK Strefa Płyt, GK Flota, Szkolenia) wyłączą się na chwilę — najlepiej poza godzinami pracy.', 'Zaktualizuj'))) return;
-    aktualizuje = true; rysuj();
-    try {
-      dostepStan = await hala.admin('POST', '/api/v1/admin/serwer/aktualizuj', {}); dostepCzas = Date.now();
-      P.komunikat('Prośba wysłana — serwer zacznie w ciągu 5 minut.', 'ok');
-    } catch (e) {
-      P.komunikat(P.komunikatBledu(e), 'blad');
-      await wczytajDostep();
-    } finally { aktualizuje = false; rysuj(); }
   }
 
   async function wyslijNaPages() {
@@ -1750,7 +1787,7 @@
       if (akcja === 'odswiez-zegary') await wczytajZegary();
       if (akcja === 'odswiez-dostep') await wczytajDostep();
       if (akcja === 'wyslij-pages') await wyslijNaPages();
-      if (akcja === 'aktualizuj-serwer') await aktualizujSerwer();
+      if (akcja === 'do-serwera-gk') { przejdz('serwer_gk'); naGore(); }
       if (akcja === 'drukuj-qr-aplikacji') drukujKodyAplikacji(b.dataset.app);
       if (akcja === 'identyfikator' || akcja === 'identyfikatory') {
         const osoby = identyfikatoryListy(akcja === 'identyfikator' ? id : null);

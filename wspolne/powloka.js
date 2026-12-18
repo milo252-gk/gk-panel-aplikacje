@@ -1,0 +1,697 @@
+/* GK Produkcja — powłoka (spec W5 „jedna aplikacja”, właściciel 2026-12-17).
+
+   Jedna ikona i nazwa „GK Produkcja” dla Panelu GK, Produkcji, Utrzymania Ruchu i Kontroli Jakości. Istniejące aplikacje NIE są
+   przerabiane: każda działa jak dziś w ramce (iframe, to samo źródło) — własny Hala.utworz, baza hala-<moduł>, worker /<moduł>/sw.js,
+   kolejka offline i push. Powłoka tylko:
+     - ustala moduły osoby po rolach (modulyRol) i moduł główny (modulGlowny);
+     - osoba z jednym modułem → tryb bezpośredni (index.html bez ramek, klucz hala.<E>.powloka = {"sam":true}) albo jedna ramka;
+     - osoba z kilkoma → menu powłoki: pozycje czytane z menu modułów (scalMenu, bez duplikatów), dolny pasek telefonu (podzialTelefon);
+     - jedno logowanie: moduł, w którym osoba się zalogowała, woła poZalogowaniu; powłoka loguje tę osobę w pozostałych modułach.
+       Hasło jest TYLKO w zmiennej (najwyżej 30 s) — nigdy w localStorage/sessionStorage/IndexedDB ani w logach;
+     - wylogowanie w powłoce albo w module (sesja z powod:'wyloguj') wylogowuje wszystkie moduły — kolejki zapisów zostają.
+   Umowa z hala.js/konto.js (agent C): Hala.wPowloce(), parent.GKPowloka.zglosModul(app, hala, okno) na końcu Hala.utworz,
+   parent.GKPowloka.poZalogowaniu({identyfikator, haslo, pracownik, aplikacja}), h.wyloguj emituje 'sesja' z powod:'wyloguj'.
+   Żywa produkcja: powłoka nie kasuje żadnych danych (bez unregister, caches.delete, localStorage.clear, indexedDB.open).
+   Czyste funkcje (testy: wspolne/testy/powloka-testy.js): modulyRol, modulGlowny, scalMenu, podzialTelefon, modulZKotwicy, decyzjaStartu, decyzja. */
+(function (global) {
+  'use strict';
+
+  const MODULY = ['lider', 'ur', 'kj', 'panel'];             // kolejność grupy produkcja (stale.grupy_aplikacji.produkcja.kolejnosc)
+  const KOLEJNOSC_GRUP = ['panel', 'ur', 'kj', 'lider'];     // kolejność grup w menu powłoki (po module głównym)
+  const NAGLOWKI = { lider: 'Produkcja', ur: 'Utrzymanie Ruchu', kj: 'Kontrola Jakości', panel: 'Zakład' };
+  const DZIALY = { lider: 'Produkcji', ur: 'Utrzymania Ruchu', kj: 'Kontroli Jakości', panel: 'Zakładu' };
+  /* Bez kontraktu (pierwszy start bez sieci) — role wejść jak aplikacje.<app>.role w zdarzenia.json 1.51.0. */
+  const ROLE_MODULOW = {
+    lider: ['lider', 'mistrz', 'brygadzista_sp', 'kierownik', 'admin', 'kierownik_mag', 'pracownik_mag'],
+    ur: ['mechanik', 'kierownik_ur', 'kierownik', 'admin'],
+    kj: ['kontroler', 'kierownik_kj', 'kierownik', 'admin'],
+    panel: ['kierownik', 'kierownik_ur', 'kierownik_kj', 'admin', 'ekran', 'kierownik_mag', 'prezes'],
+  };
+  /* W modułach niegłównych tych pozycji nie powtarzamy: Zadania (wspólna lista), Więcej, Ustawienia (Panel → administracja). */
+  const POMIJANE_W_NIEGLOWNYCH = ['zlecenia', 'wiecej', 'administracja'];
+  const LIMIT_HASLA_MS = 30000;
+  const LIMIT_MODULU_MS = 15000;
+  const NA_PASKU = 4;                                        // STYL-GK §8: najwyżej 4 ekrany + „Więcej”
+
+  // ------------------------------------------------------------------ czyste funkcje
+
+  function modulGlowny(role, moduly) {
+    const r = [].concat(role || []);
+    const lista = moduly && moduly.length ? moduly : MODULY.filter(m => ROLE_MODULOW[m].some(x => r.includes(x)));
+    const kandydaci = [];
+    if (['kierownik', 'admin', 'prezes', 'ekran'].some(x => r.includes(x))) kandydaci.push('panel');
+    if (r.includes('kierownik_ur')) kandydaci.push('ur');
+    if (r.includes('kierownik_kj')) kandydaci.push('kj');
+    if (r.includes('kierownik_mag')) kandydaci.push('lider');
+    const k = kandydaci.find(m => lista.includes(m));
+    if (k) return k;
+    return MODULY.find(m => lista.includes(m)) || null;
+  }
+
+  /* Moduły osoby: wejścia grupy produkcja, w których ma rolę (kontrakt aplikacje.<app>.role; bez kontraktu ROLE_MODULOW).
+     Główny pierwszy, potem panel, ur, kj, lider. Pusta lista — osoba bez ról produkcji. */
+  function modulyRol(role, kontrakt) {
+    const r = [].concat(role || []);
+    const apl = (kontrakt && kontrakt.aplikacje) || {};
+    const zKontraktu = MODULY.every(m => apl[m] && Array.isArray(apl[m].role));
+    const lista = MODULY.filter(m => ((zKontraktu ? apl[m].role : ROLE_MODULOW[m]) || []).some(x => r.includes(x)));
+    if (!lista.length) return [];
+    const g = modulGlowny(r, lista);
+    return [g].concat(KOLEJNOSC_GRUP.filter(m => m !== g && lista.includes(m)));
+  }
+
+  /* Tryb po ustaleniu modułów osoby wchodzącej przez wejście E:
+     'bezposredni' — tylko E (index.html bez powłoki), 'jedna' — jeden inny moduł w ramce na cały ekran, 'menu' — kilka modułów. */
+  function decyzja(moduly, E) {
+    const m = (moduly || []).filter(x => MODULY.includes(x));
+    if (!m.length) return { tryb: 'jedna', moduly: [E], glowny: E };
+    if (m.length === 1) return { tryb: m[0] === E ? 'bezposredni' : 'jedna', moduly: m, glowny: m[0] };
+    return { tryb: 'menu', moduly: m, glowny: m[0] };
+  }
+
+  /* Start powłoki z pamięci telefonu (hala.<E>.powloka): zapamiętane moduły → od razu ich układ; brak — 'czekaj' (ramka E, logowanie
+     albo odtworzenie sesji, decyzja po 'start'/'sesja'). Zapamiętane [E] w powłoce znaczy, że strażnik wpuścił nas mimo to — czekamy. */
+  function decyzjaStartu(zapis, E) {
+    const z = zapis && typeof zapis === 'object' ? zapis : {};
+    const m = Array.isArray(z.moduly) ? z.moduly.filter(x => MODULY.includes(x)) : [];
+    if (!m.length || (m.length === 1 && m[0] === E)) return { tryb: 'czekaj', moduly: [E], glowny: E };
+    return decyzja(m, E);
+  }
+
+  /* Pozycje menu bez duplikatów. pozycje: { <moduł>: [{ klucz, podpis, … }] } z DOM modułów. Wynik: grupy w kolejności — główny
+     (bez nagłówka), potem panel, ur, kj, lider z nagłówkami. W niegłównych bez Zadań, Więcej i Ustawień; Awarie Produkcji odpadają,
+     gdy osoba ma Utrzymanie Ruchu (ta sama lista awarii). Puste grupy znikają. */
+  function scalMenu(moduly, pozycje, glowny) {
+    const lista = (moduly || []).filter(m => MODULY.includes(m));
+    const g = glowny && lista.includes(glowny) ? glowny : lista[0];
+    if (!g) return [];
+    const maUr = lista.includes('ur');
+    return [g].concat(KOLEJNOSC_GRUP.filter(m => m !== g && lista.includes(m))).map(m => ({
+      modul: m,
+      naglowek: m === g ? null : NAGLOWKI[m],
+      pozycje: ((pozycje && pozycje[m]) || []).filter(p => p && (m === g
+        || !(POMIJANE_W_NIEGLOWNYCH.includes(p.klucz) || (m === 'lider' && p.klucz === 'awarie' && maUr)))),
+    })).filter(gr => gr.pozycje.length);
+  }
+
+  /* Telefon: dolny pasek = pozycje modułu głównego bez .w-wiecej (najwyżej 4) + „Więcej” powłoki. W „Więcej”: reszta głównego
+     razem z jego ekranem Więcej (Ustawienia, Instrukcja…) podpisanym „Pozostałe — <moduł>”, potem grupy pozostałych modułów.
+     Przegląd W6 (18.12): ekran Więcej głównego stał na końcu bez nagłówka — u Lidera UR wyglądał jak „Więcej” grupy „Zakład”
+     („Więcej” w „Więcej”). Klucz zostaje 'wiecej' (nawigacja data-powloka bez zmian), zmienia się tylko podpis i ikona. */
+  function podzialTelefon(grupy, max) {
+    const n = max || NA_PASKU;
+    const gl = (grupy || [])[0];
+    const pasek = [], reszta = [];
+    let wiecejModulu = null;
+    for (const p of (gl ? gl.pozycje : [])) {
+      if (p.klucz === 'wiecej') { wiecejModulu = p; continue; }
+      if (!p.wWiecej && pasek.length < n) pasek.push(p); else reszta.push(p);
+    }
+    if (wiecejModulu) {
+      const podpis = 'Pozostałe — ' + (NAGLOWKI[gl.modul] || gl.modul);
+      reszta.push(Object.assign({}, wiecejModulu, { podpis, krotki: podpis, ikona: 'lista' }));
+    }
+    const wiecej = [];
+    if (reszta.length) wiecej.push({ modul: gl.modul, naglowek: null, pozycje: reszta });
+    for (const g of (grupy || []).slice(1)) wiecej.push(g);
+    return { pasek, wiecej };
+  }
+
+  /* Kotwica powłoki: '#ur/awaria/7' → moduł ur, '#awaria/7'. Bez przedrostka → moduł E (gdy osoba go ma), inaczej główny.
+     Moduł spoza modułów osoby → główny z kotwicą bez zmian (nic nie otwieramy „na siłę”). */
+  function modulZKotwicy(kotwica, moduly, E, glowny) {
+    const lista = (moduly || []).filter(m => MODULY.includes(m));
+    const g = glowny || lista[0] || E;
+    let h = String(kotwica || '');
+    const i = h.indexOf('#');
+    h = i >= 0 ? h.slice(i + 1) : (h.includes('/') || h.includes('.') ? '' : h);
+    const [pierwszy, ...dalej] = h.split('/');
+    if (MODULY.includes(pierwszy)) {
+      if (lista.includes(pierwszy)) return { modul: pierwszy, kotwica: dalej.length ? '#' + dalej.join('/') : '' };
+      return { modul: g, kotwica: '' };
+    }
+    return { modul: lista.includes(E) ? E : g, kotwica: h ? '#' + h : '' };
+  }
+
+  /* Pozycja menu modułu z elementu jego <nav class="hala-menu">. Napis: część „komputer” (pełna), krótka z .tylko-telefon. */
+  function klucz(el) {
+    const d = el.dataset || {};
+    return d.ekran || d.widok || String(el.id || '').replace(/^menu-/, '') || '';
+  }
+
+  const POZYCJE_MENU = '.hala-menu > a[data-ekran], .hala-menu > button[data-ekran], .hala-menu > button[data-widok], .hala-menu > button.menu-akcja';
+
+  const Czyste = { modulyRol, modulGlowny, decyzja, decyzjaStartu, scalMenu, podzialTelefon, modulZKotwicy, klucz,
+    MODULY, KOLEJNOSC_GRUP, NAGLOWKI, POMIJANE_W_NIEGLOWNYCH, LIMIT_HASLA_MS, NA_PASKU };
+
+  // Powłoka rusza tylko w powloka.html (<body class="gk-powloka">); w Node i na stronie testów zostają same czyste funkcje.
+  if (typeof document === 'undefined' || typeof global.location === 'undefined' || !global.document.querySelector
+      || !global.document.querySelector('body.gk-powloka')) {
+    global.GKPowloka = Czyste;
+    if (typeof module !== 'undefined' && module.exports) module.exports = Czyste;
+    return;
+  }
+
+  // ------------------------------------------------------------------ powłoka w przeglądarce
+
+  const doc = global.document;
+  const E = (function () { const cz = global.location.pathname.split('/'); const e = cz[cz.length - 2]; return MODULY.includes(e) ? e : 'lider'; })();
+  const KLUCZ = 'hala.' + E + '.powloka';
+
+  const stan = {
+    tryb: 'czekaj', moduly: [E], glowny: E, widoczny: null,
+    osoba: null, kontrakt: null,
+    moduly_: {},            // <moduł> → { ramka, hala, okno, gotowy: Promise, zglos: fn, obserwator }
+    haslo: null, identyfikator: null, zegarHasla: null,
+    rozsylam: false, wylogowuje: false, ustalam: null, wiecejOtwarte: false, podpisMenu: '',
+  };
+
+  function czytajZapis() {
+    try { return JSON.parse(global.localStorage.getItem(KLUCZ) || '{}') || {}; } catch (e) { return {}; }
+  }
+  function zapisz(o) {
+    try { global.localStorage.setItem(KLUCZ, JSON.stringify(o)); } catch (e) { /* brak pamięci — następny start ustali od nowa */ }
+  }
+
+  function komunikat(tekst, rodzaj) {
+    const pudlo = doc.getElementById('komunikaty');
+    if (!pudlo) return;
+    const el = doc.createElement('div');
+    el.className = 'komunikat' + (rodzaj ? ' ' + rodzaj : '');
+    el.textContent = tekst;
+    pudlo.appendChild(el);
+    try { if (pudlo.showPopover && !pudlo.matches(':popover-open')) pudlo.showPopover(); } catch (e) { /* bez popover */ }
+    setTimeout(() => { el.classList.add('znika'); setTimeout(() => el.remove(), 300); }, rodzaj === 'blad' ? 7000 : 4000);
+  }
+
+  function ikona(nazwa, rozmiar) {
+    const s = doc.createElement('span');
+    s.className = 'ikona';
+    s.setAttribute('aria-hidden', 'true');
+    if (global.GKIkony && nazwa) s.innerHTML = global.GKIkony.html(nazwa, rozmiar || 20);
+    return s;
+  }
+
+  // ---------------------------------------------- hasło (tylko w zmiennej, najwyżej 30 s)
+
+  function zapamietajHaslo(identyfikator, haslo) {
+    stan.identyfikator = identyfikator || null;
+    stan.haslo = haslo || null;
+    clearTimeout(stan.zegarHasla);
+    stan.zegarHasla = setTimeout(zapomnijHaslo, LIMIT_HASLA_MS);
+  }
+  function zapomnijHaslo() {
+    stan.haslo = null; stan.identyfikator = null;
+    clearTimeout(stan.zegarHasla); stan.zegarHasla = null;
+  }
+
+  // ---------------------------------------------- ramki modułów
+
+  function adresModulu(m, w) { return '../' + m + '/index.html?w=' + w; }
+
+  function zapewnijRamke(m) {
+    let mod = stan.moduly_[m];
+    if (mod && mod.ramka && mod.ramka.isConnected) return mod;
+    mod = stan.moduly_[m] = { ramka: null, hala: null, okno: null, zglos: null };
+    mod.gotowy = new Promise(ok => { mod.zglos = ok; });
+    const r = doc.createElement('iframe');
+    r.className = 'gk-powloka-ramka ukryta';
+    r.dataset.modul = m;
+    r.title = 'GK ' + (NAGLOWKI[m] || m);
+    r.setAttribute('allow', 'camera; microphone; fullscreen; screen-wake-lock; clipboard-read; clipboard-write; geolocation; autoplay');
+    r.setAttribute('aria-hidden', 'true');
+    r.src = adresModulu(m, stan.tryb === 'menu' ? 'menu' : 'sam');
+    mod.ramka = r;
+    doc.getElementById('ramki').appendChild(r);
+    return mod;
+  }
+
+  /* Czeka, aż moduł w ramce zgłosi się (zglosModul) — najwyżej 15 s. null = nie wstał (np. bez sieci i bez jego workera). */
+  function czekajNaModul(m, limit) {
+    const mod = zapewnijRamke(m);
+    if (mod.hala) return Promise.resolve(mod);
+    return Promise.race([mod.gotowy.then(() => mod), new Promise(ok => setTimeout(() => ok(null), limit || LIMIT_MODULU_MS))]);
+  }
+
+  async function usunRamke(m) {
+    const mod = stan.moduly_[m];
+    if (!mod) return;
+    // Wylogowanie modułu kończy się w tle (wypisanie push, koniec sesji w hubie) — ramkę zamykamy dopiero po nim.
+    try { if (mod.hala && typeof mod.hala.poWylogowaniu === 'function') await Promise.race([mod.hala.poWylogowaniu(), new Promise(ok => setTimeout(ok, 5000))]); } catch (e) { /* i tak zamykamy */ }
+    if (stan.moduly_[m] !== mod) return;
+    try { if (mod.obserwator) mod.obserwator.disconnect(); } catch (e) { /* ramka już zamknięta */ }
+    if (mod.ramka) mod.ramka.remove();
+    if (stan.moduly_[m] === mod) delete stan.moduly_[m];
+  }
+
+  function trybMenuRamki(m, wlacz) {
+    const mod = stan.moduly_[m];
+    try {
+      const d = mod && mod.ramka && mod.ramka.contentDocument;
+      if (d && d.documentElement) d.documentElement.classList.toggle('gk-powloka-menu', !!wlacz);
+    } catch (e) { /* ramka w trakcie wczytywania — klasę da strażnik z ?w=menu */ }
+  }
+
+  function pokazModul(m) {
+    const mod = zapewnijRamke(m);
+    stan.widoczny = m;
+    for (const [k, x] of Object.entries(stan.moduly_)) {
+      if (!x.ramka) continue;
+      const ten = k === m;
+      x.ramka.classList.toggle('ukryta', !ten);
+      if (ten) x.ramka.removeAttribute('aria-hidden'); else x.ramka.setAttribute('aria-hidden', 'true');
+    }
+    zamknijWiecej();
+    if (!mod.hala && stan.tryb === 'menu' && global.navigator && global.navigator.onLine === false) {
+      komunikat('Ekrany ' + (DZIALY[m] || m) + ' wczytają się po połączeniu', 'uwaga');
+    }
+    try { mod.ramka.contentWindow.focus(); } catch (e) { /* bez fokusu */ }
+    zaplanujPrzelicz();
+  }
+
+  // ---------------------------------------------- zgłoszenie modułu (woła je hala.js na końcu Hala.utworz w ramce)
+
+  function zglosModul(app, hala, okno) {
+    if (!MODULY.includes(app) || !hala) return;
+    const mod = stan.moduly_[app] || zapewnijRamke(app);
+    if (!mod.ramka || mod.ramka.contentWindow !== okno) {
+      // Zgłosiła się inna ramka niż nasza (np. stara po przeładowaniu) — bierzemy tę z oknem, które jest w powłoce.
+      const r = Array.from(doc.querySelectorAll('iframe.gk-powloka-ramka')).find(x => x.contentWindow === okno);
+      if (r) mod.ramka = r;
+    }
+    mod.hala = hala; mod.okno = okno;
+    // Dźwięki grają tylko moduł widoczny i główny — cztery ramki nie dzwonią czterokrotnie (gk-dzwieki.js bez zmian).
+    try {
+      const D = okno.GKDzwieki;
+      if (D && typeof D.zagraj === 'function' && !D.__powloka) {
+        const oryginal = D.zagraj;
+        D.zagraj = function () { return (app === stan.widoczny || app === stan.glowny) ? oryginal.apply(this, arguments) : false; };
+        D.__powloka = true;
+      }
+    } catch (e) { /* bez dźwięków */ }
+    if (typeof hala.na === 'function') {
+      hala.na('start', s => naSesje(app, hala, Object.assign({ start: true }, s || {})));
+      hala.na('sesja', s => naSesje(app, hala, s || {}));
+    }
+    if (stan.tryb === 'menu') trybMenuRamki(app, true);
+    obserwujMenu(app);
+    // Motyw osoby (data-motyw, kontrast, tekst) z modułu głównego także na menu powłoki.
+    if (app === stan.glowny) kopiujWyglad(okno);
+    if (mod.zglos) mod.zglos(mod);
+    zaplanujPrzelicz();
+  }
+
+  function kopiujWyglad(okno) {
+    try {
+      const z = okno.document.documentElement, do_ = doc.documentElement;
+      const kopiuj = () => {
+        for (const a of Array.from(do_.attributes)) if (a.name.startsWith('data-') && !z.hasAttribute(a.name)) do_.removeAttribute(a.name);
+        for (const a of Array.from(z.attributes)) if (a.name.startsWith('data-')) do_.setAttribute(a.name, a.value);
+      };
+      kopiuj();
+      new okno.MutationObserver(kopiuj).observe(z, { attributes: true });
+    } catch (e) { /* inny wygląd — nic groźnego */ }
+  }
+
+  /* Logowanie w module (konto.js po sukcesie, w powłoce). Hasło zostaje tylko w zmiennej do rozesłania, najwyżej 30 s. */
+  function poZalogowaniu(dane) {
+    const d = dane || {};
+    if (stan.rozsylam) return;                                 // to nasze własne rozsyłanie loguje moduł
+    if (d.haslo) zapamietajHaslo(d.identyfikator, d.haslo);
+    const mod = stan.moduly_[d.aplikacja];
+    if (mod && mod.hala) zaplanujUstal(d.aplikacja, mod.hala);
+  }
+
+  function naSesje(app, hala, s) {
+    if (stan.wylogowuje || stan.rozsylam) return;
+    if (s.zalogowany && hala.pracownik) {
+      const nowaOsoba = !stan.osoba || stan.osoba.id !== hala.pracownik.id;
+      // Po logowaniu formularzem konto.js woła poZalogowaniu tuż po tym zdarzeniu — setTimeout daje mu pierwszeństwo (hasło do rozesłania).
+      if (nowaOsoba || app === stan.glowny || stan.tryb === 'czekaj') setTimeout(() => zaplanujUstal(app, hala), 0);
+      else zaplanujPrzelicz();
+      return;
+    }
+    if (s.zalogowany === false) {
+      if (s.powod === 'wyloguj') { wylogujWszystkie(app); return; }
+      if (app === stan.glowny && !s.start) pokazLogowanie();
+      if (app === stan.glowny && s.start && stan.tryb !== 'czekaj') pokazLogowanie();
+    }
+  }
+
+  function zaplanujUstal(app, hala) {
+    const poprzednie = stan.ustalam || Promise.resolve();
+    stan.ustalam = poprzednie.then(() => ustal(app, hala)).catch(e => {
+      if (global.console) global.console.error('[GK] powłoka:', e && e.message);
+    });
+    return stan.ustalam;
+  }
+
+  async function ustal(app, hala) {
+    if (!hala.zalogowany || !hala.zalogowany() || !hala.pracownik) return;
+    const p = hala.pracownik;
+    const kontrakt = hala.kontrakt || stan.kontrakt;
+    const d = decyzja(modulyRol(p.role, kontrakt), E);
+    const ta = stan.osoba && stan.osoba.id === p.id && stan.tryb === d.tryb && stan.moduly.join() === d.moduly.join();
+    stan.osoba = { id: p.id, nazwa: p.nazwa, role: [].concat(p.role || []) };
+    stan.kontrakt = kontrakt;
+    stan.moduly = d.moduly; stan.glowny = d.glowny; stan.tryb = d.tryb;
+
+    if (d.tryb === 'bezposredni') {
+      // Ta osoba ma tylko moduł tego wejścia: dzisiejsza aplikacja (index.html) — ta sama baza, sesja odtworzy się bez logowania.
+      if (app !== E && stan.haslo) await rozeslij(p, app, [E]);
+      await wylogujObce([E]);
+      zapomnijHaslo();
+      zapisz({ sam: true });
+      global.location.replace('index.html' + global.location.hash);
+      return;
+    }
+    zapisz({ moduly: d.moduly });
+    if (d.tryb === 'jedna') {
+      doc.body.classList.remove('gk-powloka-z-menu');
+      if (stan.haslo) await rozeslij(p, app, d.moduly);
+      await wylogujObce(d.moduly);
+      for (const m of Object.keys(stan.moduly_)) if (!d.moduly.includes(m)) await usunRamke(m);
+      trybMenuRamki(d.glowny, false);
+      kotwicaStartu();
+      pokazModul(d.glowny);
+      zapomnijHaslo();
+      return;
+    }
+    // Menu: najpierw główny, potem pozostałe po kolei (telefon kierownika nie wczytuje czterech aplikacji naraz).
+    for (const m of d.moduly) { zapewnijRamke(m); trybMenuRamki(m, true); }
+    doc.body.classList.add('gk-powloka-z-menu');
+    wpiszOsobe();
+    if (!ta || !stan.widoczny || !d.moduly.includes(stan.widoczny)) pokazModul(kotwicaStartu() || d.glowny);
+    if (stan.haslo) await rozeslij(p, app, d.moduly);
+    await wylogujObce(d.moduly);
+    for (const m of Object.keys(stan.moduly_)) if (!d.moduly.includes(m)) await usunRamke(m);
+    zapomnijHaslo();
+    zaplanujPrzelicz();
+  }
+
+  let kotwicaPoStarcie = null;
+  function kotwicaStartu() {
+    if (kotwicaPoStarcie === null) return null;
+    const k = modulZKotwicy(kotwicaPoStarcie, stan.moduly, E, stan.glowny);
+    kotwicaPoStarcie = null;
+    // Kotwica powłoki zużyta — to samo powiadomienie drugi raz (ten sam adres) znów da hashchange.
+    try { global.history.replaceState(null, '', global.location.pathname + global.location.search); } catch (e) { /* stara przeglądarka */ }
+    otworzWModule(k.modul, k.kotwica);
+    return k.modul;
+  }
+
+  /* Rozesłanie logowania: każdy moduł osoby poza źródłem — ramka, czekamy na moduł, zalogowany na tę osobę → nic; na inną → wyloguj
+     (jego kolejka zostaje), potem HalaKonto.zaloguj tym samym identyfikatorem i hasłem. Błąd → moduł pokaże swój ekran logowania. */
+  async function rozeslij(osoba, zrodlo, moduly) {
+    const cele = moduly.filter(m => m !== zrodlo);
+    const gotowe = cele.map(m => czekajNaModul(m));
+    stan.rozsylam = true;
+    try {
+      for (let i = 0; i < cele.length; i++) {
+        const mod = await gotowe[i];
+        if (!mod || !mod.hala) continue;
+        const h = mod.hala;
+        if (h.zalogowany() && h.pracownik && h.pracownik.id === osoba.id) continue;
+        if (!stan.haslo) break;                                   // minęło 30 s — reszta zaloguje się sama na ekranie modułu
+        try {
+          if (h.zalogowany()) await h.wyloguj();
+          const K = mod.okno && mod.okno.HalaKonto;
+          const dane = { identyfikator: stan.identyfikator, pin: stan.haslo };
+          // bezPowloki: konto.js nie zgłasza tego logowania z powrotem (poZalogowaniu) — bez pętli.
+          if (K && K.zaloguj) await K.zaloguj(h, dane, { bezPowloki: true }); else await h.zaloguj(dane);
+        } catch (e) { /* moduł pokaże swoje logowanie (np. bez sieci) */ }
+      }
+    } finally {
+      stan.rozsylam = false;
+    }
+  }
+
+  /* Ramki, których osoba nie ma (np. wejście E u mechanika): wylogowanie — kolejka zapisów zostaje w bazie modułu. */
+  async function wylogujObce(moduly) {
+    stan.wylogowuje = true;
+    try {
+      for (const [m, mod] of Object.entries(stan.moduly_)) {
+        if (moduly.includes(m) || !mod.hala) continue;
+        try { if (mod.hala.zalogowany()) await mod.hala.wyloguj(); } catch (e) { /* i tak usuwamy ramkę */ }
+      }
+    } finally { stan.wylogowuje = false; }
+  }
+
+  async function wylogujWszystkie(zrodlo) {
+    if (stan.wylogowuje) return;
+    stan.wylogowuje = true;
+    zapomnijHaslo();
+    try {
+      for (const [m, mod] of Object.entries(stan.moduly_)) {
+        if (m === zrodlo || !mod.hala) continue;
+        try { if (mod.hala.zalogowany()) await mod.hala.wyloguj(); } catch (e) { /* ramka zamknięta */ }
+      }
+    } finally { stan.wylogowuje = false; }
+    stan.osoba = null;
+    pokazLogowanie();
+  }
+
+  function pokazLogowanie() {
+    doc.body.classList.remove('gk-powloka-z-menu');
+    stan.podpisMenu = '';
+    for (const m of Object.keys(stan.moduly_)) trybMenuRamki(m, false);
+    pokazModul(stan.glowny);
+  }
+
+  function wyloguj() {
+    const gl = stan.moduly_[stan.glowny];
+    return wylogujWszystkie(null).then(() => {
+      if (gl && gl.hala && gl.hala.zalogowany()) return gl.hala.wyloguj();
+    });
+  }
+
+  // ---------------------------------------------- otwieranie (menu, kotwice, powiadomienia)
+
+  function otworzWModule(m, kotwica) {
+    const mod = zapewnijRamke(m);
+    if (kotwica) {
+      const ustaw = () => { try { mod.ramka.contentWindow.location.hash = kotwica; } catch (e) { /* ramka w drodze */ } };
+      if (mod.hala) ustaw(); else mod.gotowy.then(ustaw);
+    }
+  }
+
+  /* GKPowloka.otworz('panel', '#administracja') albo otworz('#ur/awaria/7') (kotwica powłoki, powiadomienie). */
+  function otworz(modulLubKotwica, kotwica) {
+    let m = modulLubKotwica, k = kotwica || '';
+    if (!MODULY.includes(m)) { const z = modulZKotwicy(modulLubKotwica, stan.moduly, E, stan.glowny); m = z.modul; k = z.kotwica; }
+    if (!stan.moduly.includes(m)) m = stan.glowny;
+    otworzWModule(m, k);
+    pokazModul(m);
+  }
+
+  // ---------------------------------------------- menu powłoki
+
+  function widoczny(el, okno) {
+    if (!el || el.hidden) return false;
+    // .w-wiecej na telefonie ma display:none z hala.css (dolny pasek) — o widoczności „rolą” decyduje reszta klas.
+    const wiecej = el.classList.contains('w-wiecej');
+    if (wiecej) el.classList.remove('w-wiecej');
+    let ok = true;
+    try { ok = okno.getComputedStyle(el).display !== 'none'; } catch (e) { ok = true; }
+    if (wiecej) el.classList.add('w-wiecej');
+    return ok;
+  }
+
+  function napis(el, wybor) {
+    const k = el.cloneNode(true);
+    k.querySelectorAll('.plakietka, .ikona, .ik, ' + (wybor === 'telefon' ? '.tylko-komputer' : '.tylko-telefon')).forEach(x => x.remove());
+    return k.textContent.replace(/\s+/g, ' ').trim();
+  }
+
+  function pozycjeModulu(m) {
+    const mod = stan.moduly_[m];
+    if (!mod || !mod.okno || !mod.hala || !mod.hala.zalogowany()) return [];
+    let d;
+    try { d = mod.ramka.contentDocument; } catch (e) { return []; }
+    if (!d) return [];
+    return Array.from(d.querySelectorAll(POZYCJE_MENU)).filter(el => widoczny(el, mod.okno)).map(el => {
+      const ik = el.querySelector('[data-ikona]');
+      const pl = el.querySelector('.plakietka');
+      return {
+        modul: m, klucz: klucz(el), podpis: napis(el, 'komputer'), krotki: napis(el, 'telefon'),
+        ikona: ik ? ik.getAttribute('data-ikona') : 'wiecej',
+        plakietka: pl && !pl.hidden ? pl.textContent.trim() : '',
+        wWiecej: el.classList.contains('w-wiecej'),
+        wybrana: el.getAttribute('aria-current') === 'page' || el.getAttribute('aria-current') === 'true' || el.getAttribute('aria-selected') === 'true',
+        akcja: el.classList.contains('menu-akcja'), awaria: el.classList.contains('awaria'),
+      };
+    });
+  }
+
+  function obserwujMenu(m) {
+    const mod = stan.moduly_[m];
+    try {
+      if (mod.obserwator) mod.obserwator.disconnect();
+      const d = mod.ramka.contentDocument;
+      const o = new mod.okno.MutationObserver(zaplanujPrzelicz);
+      const nav = d.querySelector('.hala-menu');
+      if (nav) o.observe(nav, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'aria-current', 'aria-selected'] });
+      if (d.body) o.observe(d.body, { attributes: true, attributeFilter: ['class'] });
+      const apl = d.getElementById('aplikacja');
+      if (apl) o.observe(apl, { attributes: true, attributeFilter: ['hidden'] });
+      mod.obserwator = o;
+    } catch (e) { /* ramka bez menu */ }
+  }
+
+  let zegarPrzeliczenia = null;
+  function zaplanujPrzelicz() {
+    if (zegarPrzeliczenia) return;
+    zegarPrzeliczenia = setTimeout(() => { zegarPrzeliczenia = null; przelicz(); }, 40);
+  }
+
+  function przelicz() {
+    if (stan.tryb !== 'menu' || !stan.osoba) return;
+    const pozycje = {};
+    for (const m of stan.moduly) pozycje[m] = pozycjeModulu(m);
+    const grupy = scalMenu(stan.moduly, pozycje, stan.glowny);
+    const tel = podzialTelefon(grupy);
+    const podpis = JSON.stringify([grupy, stan.widoczny, stan.wiecejOtwarte]);
+    if (podpis === stan.podpisMenu) return;
+    stan.podpisMenu = podpis;
+    rysujMenu(grupy, tel);
+    rysujWiecej(tel.wiecej);
+  }
+
+  function przyciskPozycji(p, naPasku, wiecejArkusz) {
+    const b = doc.createElement('button');
+    b.type = 'button';
+    b.dataset.powloka = p.modul + ':' + p.klucz;
+    if (wiecejArkusz) b.className = 'przycisk';
+    else if (!naPasku) b.className = 'w-wiecej';
+    if (p.awaria && !wiecejArkusz) b.classList.add('awaria');
+    if (p.akcja && !wiecejArkusz) b.classList.add('gk-powloka-akcja');   // „Zgłoś awarię” Panelu — wygląd jak .menu-akcja w panel.css
+    b.appendChild(ikona(p.ikona, 20));
+    if (!wiecejArkusz && p.krotki && p.krotki !== p.podpis) {
+      const a = doc.createElement('span'); a.className = 'tylko-komputer'; a.textContent = p.podpis; b.appendChild(a);
+      const t = doc.createElement('span'); t.className = 'tylko-telefon'; t.textContent = p.krotki; b.appendChild(t);
+    } else {
+      const s = doc.createElement('span'); s.textContent = p.podpis; b.appendChild(s);
+    }
+    if (p.plakietka) { const pl = doc.createElement('span'); pl.className = 'plakietka'; pl.textContent = p.plakietka; b.appendChild(pl); }
+    if (!wiecejArkusz && p.wybrana && p.modul === stan.widoczny && !stan.wiecejOtwarte) b.setAttribute('aria-current', 'page');
+    b.addEventListener('click', () => kliknij(p));
+    return b;
+  }
+
+  function rysujMenu(grupy, tel) {
+    const nav = doc.getElementById('menu-powloki');
+    const stopka = nav.querySelector('.hala-menu-stopka');
+    nav.querySelectorAll('[data-powloka], .gk-powloka-grupa, [data-powloka-wiecej]').forEach(x => x.remove());
+    const naPasku = new Set(tel.pasek.map(p => p.modul + ':' + p.klucz));
+    for (const g of grupy) {
+      if (g.naglowek) {
+        const h = doc.createElement('div');
+        h.className = 'gk-powloka-grupa tylko-komputer';
+        h.textContent = g.naglowek;
+        nav.insertBefore(h, stopka);
+      }
+      for (const p of g.pozycje) nav.insertBefore(przyciskPozycji(p, naPasku.has(p.modul + ':' + p.klucz)), stopka);
+    }
+    const w = doc.createElement('button');
+    w.type = 'button';
+    w.className = 'tylko-telefon';
+    w.dataset.ekran = 'wiecej';
+    w.dataset.powlokaWiecej = '1';
+    w.appendChild(ikona('wiecej', 24));
+    const s = doc.createElement('span'); s.textContent = 'Więcej'; w.appendChild(s);
+    if (stan.wiecejOtwarte) w.setAttribute('aria-current', 'page');
+    w.addEventListener('click', () => (stan.wiecejOtwarte ? zamknijWiecej() : otworzWiecej()));
+    nav.insertBefore(w, stopka);
+  }
+
+  function rysujWiecej(sekcje) {
+    const el = doc.getElementById('wiecej-powloki');
+    const lista = el.querySelector('[data-lista]');
+    lista.textContent = '';
+    for (const s of sekcje) {
+      if (s.naglowek) { const h = doc.createElement('h2'); h.className = 'gk-powloka-wiecej-grupa'; h.textContent = s.naglowek; lista.appendChild(h); }
+      const nav = doc.createElement('nav'); nav.className = 'menu';
+      for (const p of s.pozycje) nav.appendChild(przyciskPozycji(p, false, true));
+      lista.appendChild(nav);
+    }
+  }
+
+  function otworzWiecej() {
+    stan.wiecejOtwarte = true;
+    doc.getElementById('wiecej-powloki').hidden = false;
+    stan.podpisMenu = '';
+    przelicz();
+  }
+  function zamknijWiecej() {
+    if (!stan.wiecejOtwarte) return;
+    stan.wiecejOtwarte = false;
+    doc.getElementById('wiecej-powloki').hidden = true;
+    stan.podpisMenu = '';
+    zaplanujPrzelicz();
+  }
+
+  function kliknij(p) {
+    pokazModul(p.modul);
+    const mod = stan.moduly_[p.modul];
+    try {
+      const d = mod.ramka.contentDocument;
+      const el = Array.from(d.querySelectorAll(POZYCJE_MENU)).find(x => klucz(x) === p.klucz);
+      if (el) el.click();
+    } catch (e) { /* moduł się wczytuje */ }
+    stan.podpisMenu = '';
+    zaplanujPrzelicz();
+  }
+
+  function wpiszOsobe() {
+    const p = stan.osoba || {};
+    const kto = doc.getElementById('powloka-kto'), rola = doc.getElementById('powloka-rola');
+    if (kto) kto.textContent = p.nazwa || '';
+    if (rola) rola.textContent = global.Hala && global.Hala.nazwaRoliMenu ? global.Hala.nazwaRoliMenu(p, stan.kontrakt, stan.glowny) : '';
+  }
+
+  // ---------------------------------------------- start
+
+  function start() {
+    const zapis = czytajZapis();
+    const d = decyzjaStartu(zapis, E);
+    stan.tryb = d.tryb; stan.moduly = d.moduly; stan.glowny = d.glowny;
+    kotwicaPoStarcie = global.location.hash || null;
+    if (global.HalaAktualizacja) {
+      global.HalaAktualizacja.pilnuj({
+        komunikat,
+        zajety: () => Object.values(stan.moduly_).some(x => {
+          try { return !!(x.okno && x.okno.HalaAktualizacja && x.okno.HalaAktualizacja.zajetyWspolnie()); } catch (e) { return false; }
+        }),
+      });
+    }
+    const wyl = doc.getElementById('powloka-wyloguj');
+    if (wyl) wyl.addEventListener('click', () => { wyloguj(); });
+    const zam = doc.getElementById('wiecej-zamknij');
+    if (zam) zam.addEventListener('click', zamknijWiecej);
+    // Główny pierwszy; pozostałe dopiero, gdy główny się zgłosi (zaplanowane w ustal po odtworzeniu sesji).
+    pokazModul(d.glowny);
+    if (d.tryb === 'menu') {
+      const gl = stan.moduly_[d.glowny];
+      gl.gotowy.then(() => { for (const m of d.moduly) if (m !== d.glowny) zapewnijRamke(m); });
+    }
+    global.addEventListener('hashchange', () => {
+      const h = global.location.hash;
+      if (!h || !stan.osoba) return;
+      otworz(h);
+    });
+    global.addEventListener('resize', () => { stan.podpisMenu = ''; zaplanujPrzelicz(); });
+    try {
+      if (global.navigator.serviceWorker) global.navigator.serviceWorker.addEventListener('message', ev => {
+        const x = ev && ev.data;
+        if (x && x.typ === 'otworz' && x.adres) otworz(String(x.adres));
+      });
+    } catch (e) { /* bez workera */ }
+  }
+
+  global.GKPowloka = Object.assign({}, Czyste, {
+    E, start, zglosModul, poZalogowaniu, otworz, wyloguj,
+    _stan: () => ({ tryb: stan.tryb, moduly: stan.moduly.slice(), glowny: stan.glowny, widoczny: stan.widoczny,
+      osoba: stan.osoba && stan.osoba.id, maHaslo: !!stan.haslo, ramki: Object.keys(stan.moduly_) }),
+  });
+  if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', start); else start();
+})(typeof window !== 'undefined' ? window : globalThis);

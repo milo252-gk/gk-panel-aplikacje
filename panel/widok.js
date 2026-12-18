@@ -820,7 +820,7 @@
   /* Kafelki na górze „Na żywo” (jak pulpit GK Flota): liczba i kolor — co wymaga uwagi kierownika. */
   /* D78: „Urządzenia z niewysłanymi zapisami” (GET /api/v1/panel/urzadzenia — telefony meldują swoją kolejkę): jedna linia
      na urządzenie, po ludzku. lista: [{urzadzenie, aplikacja, oczekuje, zglosil, najstarszy, czas, osoby: [{nazwa, ile}]}]. */
-  const NAZWY_APLIKACJI = { lider: 'GK Produkcja', ur: 'GK Utrzymanie Ruchu', kj: 'GK Kontrola Jakości', panel: 'Panel Zarządczy GK' };
+  const NAZWY_APLIKACJI = { lider: 'GK Produkcja', ur: 'GK Utrzymanie Ruchu', kj: 'GK Kontrola Jakości', panel: 'GK Produkcja (Zakład)' };
   function opisUrzadzen(lista, teraz) {
     const t = teraz === undefined ? Date.now() : teraz;
     // §1d pkt 6: jeden zapis daty „16.12.2026 21:53”.
@@ -2257,6 +2257,9 @@
     if (t.wstrzymany) tunel = { stan: 'Wstrzymany', kolor: 'neutral', opis: t.wstrzymany };
     else if ((t.ustawiony || t.tryb) === 'brak') tunel = { stan: 'Wyłączony', kolor: 'neutral',
       opis: 'Telefony spoza sieci firmowej nie połączą się z serwerem. Włącz tunel: Ustawienia → Serwer → Tunel i GitHub.' };
+    else if (t.stan === 'dziala' && t.zapasowy) tunel = { stan: 'Adres zapasowy', kolor: 'uwaga',
+      opis: 'Stały adres (Cloudflare) nie połączył się, więc telefony łączą się adresem losowym — działają normalnie. '
+        + (t.blad_stalego ? `Powód: ${t.blad_stalego} ` : '') + 'Serwer spróbuje stałego adresu przy następnym uruchomieniu albo po ponownym zapisie.' };
     else if (t.stan === 'dziala') tunel = { stan: 'Działa', kolor: 'ok', opis: t.tryb === 'staly' ? 'Tunel stały — adres się nie zmienia.'
       : 'Adres zmienia się po każdym uruchomieniu serwera — serwer wpisuje go na GitHub, a telefony znajdują go same.' };
     else if (t.stan === 'blad') tunel = { stan: 'Błąd', kolor: 'alarm', opis: t.blad || 'Tunel nie działa.' };
@@ -2336,7 +2339,7 @@
     let alarm = null;
     if (l.alarm === 'lokalny') alarm = { wpis: '', opis: `Sieć zakładu nie jest ustawiona, a telefony łączą się przez internet. `
       + `Ten komputer łączy się z sieci lokalnej (${l.twoj_adres || '?'}), więc serwer nie widzi stąd adresu internetu biura. `
-      + 'Otwórz Panel z adresu na GitHub Pages (kod QR niżej) na komputerze w biurze i tam naciśnij „Wpisz mój adres”.' };
+      + 'Otwórz GK Produkcja z adresu na GitHub Pages (kod QR niżej) na komputerze w biurze i tam naciśnij „Wpisz mój adres”.' };
     else if (l.alarm === 'pusta') alarm = { wpis, opis: 'Sieć zakładu nie jest ustawiona, a telefony łączą się przez internet — '
       + `złe hasła obcych mogą zablokować logowanie telefonom w firmie. Jesteś teraz w firmowej sieci? Wpisz jej adres: ${wpis}.` };
     else if (l.alarm === 'inny_adres') alarm = { wpis, opis: `Łączysz się z adresu ${wpis}, którego nie ma w sieci zakładu `
@@ -2387,6 +2390,7 @@
   const GDZIE_ALARMU = {
     pages: { czesc: 'serwis', sekcja: 'dostep' }, tunel: { czesc: 'serwis', sekcja: 'dostep' },
     token: { czesc: 'serwis', sekcja: 'formularz-dostepu' }, kopia: { czesc: 'serwis', sekcja: 'formularz-kopii' },
+    aktualizacja: { czesc: 'serwer_gk' },   // wydanie 5: wersja serwera i „Zaktualizuj teraz” — karta „Serwer GK”
   };
   const gdzieAlarmu = kod => GDZIE_ALARMU[kod] || (/^pages_/.test(String(kod || '')) ? GDZIE_ALARMU.pages : null);
 
@@ -2419,7 +2423,7 @@
   };
   const ZRODLA_LOGOWAN = { zaklad: 'sieć zakładu', internet: 'internet', lokalny: 'ten komputer' };
   // Przegląd UI 2026-11-27: pełne, stałe nazwy programów (STYL-GK §5), nie „Lider”/„Trasy”.
-  const PROGRAMY_LOGOWAN = { panel: 'Panel Zarządczy GK', lider: 'GK Produkcja', ur: 'GK Utrzymanie Ruchu', kj: 'GK Kontrola Jakości', trasy: 'GK Strefa Płyt', flota: 'GK Flota',
+  const PROGRAMY_LOGOWAN = { panel: 'GK Produkcja (Zakład)', lider: 'GK Produkcja', ur: 'GK Utrzymanie Ruchu', kj: 'GK Kontrola Jakości', trasy: 'GK Strefa Płyt', flota: 'GK Flota',
                              szkolenia: 'GK Szkolenia', wycena: 'GK Wycena', foto: 'GK Foto', czytnik: 'GK Czytnik' };
   // Nazwy funkcji (D92, 2026-11-19 — tylko napisy; kody ról bez zmian). Kody bez słownika kontraktu (biuro, kierowca, kierownik-ur…)
   // przychodzą z dziennika logowań programów.
@@ -2487,6 +2491,24 @@
     if (f.usun_github_token && !tokenGh) wyczysc.push('github_token');
     if (f.usun_tunel_token && !tokenCf) wyczysc.push('tunel_token');
     if (wyczysc.length) dane.wyczysc = wyczysc;
+    return { bledy, dane };
+  }
+
+  /* Wydanie 5 — karta „Stały adres (Cloudflare)”: adres i token tunelu nazwanego → { bledy, dane } dla POST /api/v1/admin/dostep.
+     Zapis włącza tryb stały (hub sam wraca do adresu losowego, gdy stały nie wstanie). wylacz: z powrotem tunel szybki, adres
+     i token usunięte. Puste pole tokenu przy zapisanym tokenie = bez zmian (token nigdy nie wraca do przeglądarki). */
+  function stalyAdresZFormularza(f, ustawienia, wylacz) {
+    if (wylacz) return { bledy: [], dane: { tunel_tryb: 'szybki', tunel_adres: '', wyczysc: ['tunel_token'] } };
+    const bledy = [], u = ustawienia || {};
+    const adres = String(f.tunel_adres || '').trim().replace(/\/+$/, '').toLowerCase();
+    if (!adres) bledy.push('Wpisz stały adres, np. https://gk.twojadomena.pl.');
+    else if (!/^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(:\d{2,5})?$/.test(adres)) bledy.push('Stały adres: https://nazwa.domena.pl (bez ścieżki).');
+    let token = String(f.tunel_token || '').trim();
+    if (/\s/.test(token)) token = token.split(/\s+/).pop();        // wklejone całe polecenie „cloudflared service install eyJ…”
+    if (!token && !u.tunel_token_ustawiony) bledy.push('Wklej token tunelu z panelu Cloudflare.');
+    else if (token && !/^[\x21-\x7e]{20,4000}$/.test(token)) bledy.push('Token tunelu wygląda na źle wklejony — skopiuj go jeszcze raz w całości.');
+    const dane = { tunel_tryb: 'staly', tunel_adres: adres };
+    if (token) dane.tunel_token = token;
     return { bledy, dane };
   }
 
@@ -2967,7 +2989,7 @@
     if (!zmiana) return 'Teraz nie trwa żadna zmiana.';
     // Przegląd UI 2026-11-27: linie są, ale kart nie ma (np. lider UR z filtrem „mój dział i moje”, dział bez checklisty) — „Brak linii
     // w słowniku” było nieprawdą i żargonem.
-    return brakMaszyn(slowniki) || (Object.keys((slowniki && slowniki.linie) || {}).length ? 'Brak zadań cyklicznych na tej zmianie.' : 'Brak linii — Menedżer zakłada je w Panelu (Ustawienia → Maszyny i urządzenia).');
+    return brakMaszyn(slowniki) || (Object.keys((slowniki && slowniki.linie) || {}).length ? 'Brak zadań cyklicznych na tej zmianie.' : 'Brak linii — Menedżer zakłada je w Ustawieniach (Maszyny i urządzenia).');
   }
 
   /* Błąd → zdanie dla kierownika. fetch bez sieci rzuca TypeError (angielski tekst przeglądarki), przerwane zapytanie
@@ -3006,12 +3028,15 @@
      i Kierownik zakładu). Statystyki i RCP nie są już częściami (do 10.12 chipy na telefonie) — są w menu i w „Więcej”. Szablony checklist
      są w Zadania → Zapisane (D60). Prezes i kierownik działu bez innych praw: tylko Moje konto
      (+ Urlopy, jeśli kontrakt pozwala mu je zapisywać). */
-  function czesciAdministracji({ konto, admin, zespol, urlopy, maszyny, kody, analityka, plan, odrzucone, rcp } = {}) {
+  function czesciAdministracji({ konto, admin, zespol, urlopy, maszyny, kody, analityka, plan, odrzucone, rcp, tabelaRol } = {}) {
     const c = [];
     if (konto || admin) c.push('konto');
+    // Wydanie 5 (właściciel 17.12): „Serwer GK” (wersja serwera, „Zaktualizuj teraz”) — tylko Menedżer. Na ekranie pierwsza pozycja
+    // (kolejność rysują chipy w index.html); w tej liście za „Moje konto”, bo pierwsza z listy to część, w którą wchodzi się domyślnie.
+    if (admin) c.push('serwer_gk');
     if (admin || zespol) c.push('pracownicy');
     if (admin || urlopy) c.push('urlopy');
-    if (admin || analityka) c.push('role');
+    if (admin || analityka || tabelaRol) c.push('role');   // tabelaRol: także Prezes (wydanie 6, 18.12)
     if (admin) c.push('logowania');
     // Właściciel 2026-12-14: cicha karta „Odrzucone zapisy” — Prezes, Menedżer, Kierownik zakładu (bez liczników i powiadomień).
     if (admin || odrzucone) c.push('odrzucone');
@@ -3027,6 +3052,7 @@
      tytuł (nazwa z menu po lewej) i jedno zdanie, co tu jest. Zdanie z tej tablicy (kod części → zdanie); kodów części nie zmieniamy.
      Urlopy: kierownik działu dostaje dopisek, że wpisuje tylko swoich (dawniej zdanie wspólnego ekranu urlopów). */
   const OPISY_CZESCI_USTAWIEN = {
+    serwer_gk: 'Wersja serwera w biurze i aktualizacja od razu, bez czekania do nocy.',
     konto: 'Twoje dane, wygląd aplikacji i hasło.',
     pracownicy: 'Konta osób we wszystkich aplikacjach GK: funkcje, hasła startowe i identyfikatory.',
     urlopy: 'W czasie urlopu serwer nie zleca osobie zapisanych zadań, a jej statystyki pomijają te dni.',
@@ -3047,7 +3073,7 @@
   /* Cicha karta „Odrzucone zapisy” (właściciel 2026-12-14: „Nie chcę widzieć odrzuconych zapisów z telefonów nigdzie i nie informować o tym.
      Do sprawdzenia niech zostanie”). Odpowiedź GET /api/v1/panel/zapisy-odrzucone → wiersze: kiedy, osoba, aplikacja (nazwa programu),
      rodzaj zapisu (nazwaTypu z Panelu), powód. Bez liczby w nagłówku i bez plakietek — tylko lista, najnowsze na górze (kolejność huba). */
-  const NAZWY_APLIKACJI_ZAPISOW = { panel: 'Panel Zarządczy GK', lider: 'GK Produkcja', ur: 'GK Utrzymanie Ruchu', kj: 'GK Kontrola Jakości',
+  const NAZWY_APLIKACJI_ZAPISOW = { panel: 'GK Produkcja (Zakład)', lider: 'GK Produkcja', ur: 'GK Utrzymanie Ruchu', kj: 'GK Kontrola Jakości',
                                     trasy: 'GK Strefa Płyt', flota: 'GK Flota' };
   function odrzuconeZapisy(odp, nazwaTypu) {
     const o = odp || {};
@@ -4378,7 +4404,7 @@
                        dlaKogoPoLudzku, adresaciPoLudzku, kierownicyStalego, czasZPola, uprawnienia, DZIALY_ROL, roleWDzialach, agendaZlecen, automatDlaStalego, ekranDoPamieci, ekranZPamieci, filtrujZapisane, godzinyZmianOpis, maWynikLogowania, BEZ_LINII_AWARII, liniePolaAwarii, maszynaPasujeDoLinii, opisNieZleca, juzZleconeNaZmianie, pytanieZlecTeraz, bezMinionychPozycji, zlecenieEdytowane, zdjeciaEdycji, pozycjeDlaInstancji, wzorzecZInstancji, instancjeWzorca, pozycjeZFormularza, siatkaMiesiaca, podgladKalendarza, przelaczDzien, najblizszeWystapienia,
                        zmianyDniZMacierzy, obslugujeZmianyWgDni, obslugujeWymogRcp, pozycjeZTekstu, pominDzisiajAkcja, doDodaniaSoboty, duplikatStalego, kalendarzZlecen, slowoZlecen, stanPostepuKarty, opisDniaKalendarza, sasiedniDzien, tydzienZlecen, poczatekTygodnia, zakresDniPoLudzku, powodPominiecia, ktoryDzienPoLudzku, MIESIACE, komunikatUciecia, logowania,
                        zlecenia, odbiorObchodu, pozycjeObchodu, pozycjaPasujeDoFiltru, FILTRY_POZYCJI, zmianaWKarencji, zmianaKarty, czyZamknacPoOdbiorze, kafelki, DNI_NAZWY, dniPoLudzku, harmonogramPoLudzku, nastepneWystapienie, zleceniaStale, stalyZFormularza, ZESTAW_STARTOWY, brakujaceZestawu, LINIA_KAZDA,
-                       stalyDoFormularza, stalyZZlecenia, terminTeraz, wczytacPonownie, raz, przyWysylce, PONOW_PO_BLEDZIE_MS, zlecenieZeStalego, poleCzasu, loginZNazwy, pracownicyAdmin, nazwaRoliKrotka, pracownikZFormularza, stanHasla, bladHasla, pozycjaZFormularza, RODZAJE_URZADZEN, rodzajUrzadzenia, nazwaRodzajuUrzadzenia, miejsceAwarii, LINIA_HALI, wieleLinii, liniaDomyslna, grupyRol, biuroTransportu, polaczenieGK, programyNaPages, dostepZTelefonow, aktualizacjaSerwera, logowanieZInternetu, dostepZFormularza, kopieZFormularza, stanKopii, alarmyAdmina, chipyZlecen, wiecejOpcjiZlecenia,
+                       stalyDoFormularza, stalyZZlecenia, terminTeraz, wczytacPonownie, raz, przyWysylce, PONOW_PO_BLEDZIE_MS, zlecenieZeStalego, poleCzasu, loginZNazwy, pracownicyAdmin, nazwaRoliKrotka, pracownikZFormularza, stanHasla, bladHasla, pozycjaZFormularza, RODZAJE_URZADZEN, rodzajUrzadzenia, nazwaRodzajuUrzadzenia, miejsceAwarii, LINIA_HALI, wieleLinii, liniaDomyslna, grupyRol, biuroTransportu, polaczenieGK, programyNaPages, dostepZTelefonow, aktualizacjaSerwera, logowanieZInternetu, dostepZFormularza, stalyAdresZFormularza, kopieZFormularza, stanKopii, alarmyAdmina, chipyZlecen, wiecejOpcjiZlecenia,
                        planDoFormularza, planZeStanu, planZmianZapisy, skutkiPlanu, zmianyZFormularza, oknoWskaznikow, wskazniki, zakresZPamieci, planZFormularza, terminPoZFormularza, terminAktywacji, opisTerminuPlanu, dataDluga, startPierwszejZmiany, minutyZTekstu, godzinaPozycji,
                        brakMaszyn, pustyObchod, tekstBledu, kafelkiDoPokazania, liczbyPulpitu, czekaNaCiebie, zleceniaOdPrezesaDlaMnie, plakietkaZlecen, nazwaPriorytetu, priorytetyDoWyboru, MASZYNA_STOI,
                        bezCzesci, rozdzialZlecenia, MOJE_DZIALY, opcjeDzialu, dzialFiltra, bezUwagDoOdbioru, szukaj, NAZWY_WYNIKOW, maszynyAdmin, maszynyDoPliku, POLA_MASZYN_PLIKU, MAKS_MASZYN_Z_PLIKU, rodzajZTekstu, maszynyZPliku, pracownicyDoPliku, dzialyDoZlecania, opisDlaKogo, podsumowanieDlaKogo, objasnienieDlaKogo, zleceniaDzialow, pustaListaZlecen };

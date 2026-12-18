@@ -4,10 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#4E4E4E">
+<!-- Jedna aplikacja GK Produkcja (17.12): strażnik powłoki — pierwszy skrypt; bez ?sam=1 i trybu bezpośredniego przenosi do powloka.html. -->
+<script src="../wspolne/powloka-wejscie.js"></script>
 <!-- Motyw przed arkuszami — inaczej wybrany ciemny motyw mignie bielą przy każdym otwarciu. -->
 <script src="../wspolne/gk-motywy.js"></script>
 <script src="../wspolne/motyw.js" data-personalizacja="kj"></script>
-<title>GK Kontrola Jakości</title>
+<title>GK Produkcja</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="ikona.svg" type="image/svg+xml">
 <!-- iPhone: ikona PNG (SVG nie bierze), pełny ekran z ekranu początkowego, krótka nazwa pod ikoną.
@@ -16,7 +18,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="KJ">
+<meta name="apple-mobile-web-app-title" content="Produkcja">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="stylesheet" href="../wspolne/hala.css">
 <link rel="stylesheet" href="kj.css">
@@ -28,7 +30,7 @@
 <main id="logowanie" class="hala-logowanie" hidden>
   <div class="hala-karta-logowania">
     <img src="../wspolne/logo-gkf.png" alt="GK Factory" class="hala-logo">
-    <h1>GK Kontrola Jakości</h1>
+    <h1>GK Produkcja</h1>
     <p class="pod">Zaloguj się imieniem i nazwiskiem i&nbsp;hasłem</p>
     <form id="formularz-logowania" autocomplete="off">
       <label>Imię i nazwisko (albo karta)
@@ -43,7 +45,7 @@
       <button class="glowny" type="submit">Zaloguj</button>
     </form>
     <p id="blad-logowania" class="blad" role="alert" hidden></p>
-    <p class="hala-konto-skad">Konto zakłada Menedżer w Panelu Zarządczym GK&nbsp;→ Ustawienia&nbsp;→ Pracownicy.</p>
+    <p class="hala-konto-skad">Konto zakłada Menedżer w GK&nbsp;Produkcja&nbsp;→ Ustawienia&nbsp;→ Pracownicy.</p>
   </div>
 </main>
 
@@ -62,7 +64,7 @@
       <img src="../wspolne/logo-gkf.png" alt="GK Factory" class="hala-menu-logo">
       <div class="hala-menu-nazwa" id="menu-kto"></div>
       <div class="hala-menu-rola" id="menu-rola"></div>
-      <div class="hala-menu-kto">GK Kontrola Jakości</div>
+      <div class="hala-menu-kto">GK Produkcja</div>
     </div>
     <!-- UI etap 2: zlecenia do zrobienia stoją też na górze Planu. D64 (właściciel 2026-10-14, „elementy UI w tych samych
          miejscach”): stała zakładka Zlecenia jak w Liderze i UR — z „Zgłoś nieprawidłowość” i „Moje zgłoszenia” także

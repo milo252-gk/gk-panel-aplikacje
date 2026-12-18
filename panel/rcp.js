@@ -411,7 +411,7 @@
     const p = S.pule;
     if (!p) return '';
     return `<h3>Pula urlopu na ${esc(String(p.rok))}</h3>
-      <p class="slaby">Ile dni urlopu przysługuje osobie w roku. Wykorzystane liczymy z wpisów w Urlopach (dni robocze, bez świąt).</p>
+      <p class="slaby opis-widoku">Ile dni urlopu przysługuje osobie w roku. Wykorzystane liczymy z wpisów w Urlopach (dni robocze, bez świąt).</p>
       <div class="lista">${p.osoby.map(o => `<form class="zlecenie rcp-pula-formularz" data-pracownik="${esc(o.id)}" autocomplete="off">
         <div class="opis"><div class="tytul"><b>${esc(o.nazwa)}</b></div>
           <div class="szczegoly"><span>${o.pula === null ? 'pula nie ustawiona' : `wykorzystano ${o.wykorzystano}, zostało ${o.zostalo}`}</span></div></div>
@@ -900,7 +900,7 @@
       </form>
       <div class="lista">${spolki.map(s => wiersz(s.nazwa, '', '<button type="button" class="maly" data-sl="spolka-usun">Usuń</button>', ` data-kod="${esc(s.kod)}"`)).join('')}</div></section>
       <section class="admin-karta"><h3>Numer w WAPRO i spółka</h3>
-      <p class="slaby">Numer pracownika z WAPRO (do 6 znaków). Osoba bez numeru nie trafi do pliku dla płac — Panel powie, kogo pominął.</p>
+      <p class="slaby">Numer pracownika z WAPRO (do 6 znaków). Osoba bez numeru nie trafi do pliku dla płac — GK Produkcja powie, kogo pominęła.</p>
       <div class="tabela-przewijana"><table class="tabela-osob rcp-place"><thead><tr><th>Osoba</th><th>Numer w WAPRO</th><th>Spółka</th><th></th></tr></thead>
         <tbody>${osoby.map(o => { const pl = (SL.place || {})[o.id] || {}; return `<tr data-pracownik="${esc(o.id)}"><th scope="row">${esc(o.nazwa)}</th>
           <td><input name="numer" maxlength="6" inputmode="numeric" value="${esc(pl.numer_wapro || '')}" aria-label="Numer w WAPRO: ${esc(o.nazwa)}" data-pole="${esc('nr|' + o.id)}"></td>

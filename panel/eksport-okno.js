@@ -87,7 +87,7 @@
   }
 
   /* Nazwa pliku jak w hubie (hala_eksport.nazwa_pliku) — do opisu i testów; samo pobranie bierze nazwę z nagłówka huba. */
-  const nazwaPliku = (obszar, od, do_, format) => `Panel GK - ${OBSZARY[obszar].nazwa} ${dataPl(od)}-${dataPl(do_)}.${format}`;
+  const nazwaPliku = (obszar, od, do_, format) => `GK Produkcja - ${OBSZARY[obszar].nazwa} ${dataPl(od)}-${dataPl(do_)}.${format}`;
 
   function opis(obszar, format, od, do_) {
     const t = (OPISY[obszar] || {})[format];
