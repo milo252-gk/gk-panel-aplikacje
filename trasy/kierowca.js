@@ -5,6 +5,12 @@ let mapaKierowcy = null;
 
 /* ------------------------------------------------------ pobranie trasy */
 
+/* Którą trasę dnia pokazać na „Moja trasa”: najpierw tę W TOKU (przegląd 18.12 #16: kierowca jechał Nr 3, a ekran pokazywał
+   planowaną Nr 1, bo brana była pierwsza niezakończona z listy), potem pierwszą niezakończoną, na końcu pierwszą. Czysta funkcja. */
+function czynnaTrasaDnia(moje) {
+  return moje.find(x => x.status === 'w_toku') || moje.find(x => x.status !== 'zakonczona') || moje[0];
+}
+
 async function wczytajMojaTrase(data, zPamieci) {
   const klucz = 'moja-trasa-' + data;
   // Po wlasnym zapisie nie pytamy serwera. Zapis dopiero leci w tle, wiec
@@ -18,7 +24,7 @@ async function wczytajMojaTrase(data, zPamieci) {
     // Kierowca moze miec tego dnia wiecej niz jedna trase — biuro dopisuje
     // nadrobienia zaleglosci. Wczesniej brana byla zawsze PIERWSZA, wiec druga
     // trasa byla dla kierowcy niewidoczna. Bierzemy pierwsza niezakonczona.
-    const czynna = moje.find(x => x.status !== 'zakonczona') || moje[0];
+    const czynna = czynnaTrasaDnia(moje);
     const pelna = await API.get('/api/trasy/' + czynna.id);
     // Pusta trasa (0 punktów) nie jest „kolejną trasą do zrobienia” — nie pokazujemy jej (recenzja 2026-11-25, D4).
     pelna.inne_trasy_dnia = moje.filter(x => x.id !== czynna.id && (x.ile || 0) > 0)
@@ -79,7 +85,7 @@ async function pobierzTraseNaJutro(wymus) {
     const trasy = (await API.get('/api/trasy?data=' + data)).filter(t => String(t.kierowca) === String(stan.uz.id));
     const klucz = 'moja-trasa-' + data;
     if (!trasy.length) { await Kolejka.zapamietaj(klucz, null); return null; }
-    const czynna = trasy.find(x => x.status !== 'zakonczona') || trasy[0];
+    const czynna = czynnaTrasaDnia(trasy);           // ta sama reguła co dziś (#16) — kopia jutra pasuje do ekranu
     const pelna = await API.get('/api/trasy/' + czynna.id);
     pelna.inne_trasy_dnia = trasy.filter(x => x.id !== czynna.id && (x.ile || 0) > 0).map(x => ({ id: x.id, nazwa: x.nazwa, status: x.status, ile: x.ile }));
     await Kolejka.zapamietaj(klucz, pelna);

@@ -274,7 +274,7 @@ if (typeof NAZWY_ZESTAWIEN !== 'undefined') {     // biuro.js (bez niego, np. w 
    Szefa Sprzedaży i Menedżera (403 dla reszty); tu część „Eksport” i tak widzi tylko administrator. */
 const EKSPORTY_TRAS = [
   { co: 'zdjecia', ikona: 'galeria', nazwa: 'Zdjęcia z tras (ZIP)',
-    opis: z => `Folder na każdą trasę (Nr, data, kierowca, auto) ze zdjęciami dostaw i ładunku z okresu ${z} oraz spisem plików; bez podpisów klientów.` },
+    opis: z => `Folder na każdą trasę (Nr, data, kierowca, auto) ze zdjęciami dostaw i ładunku, WZ (także od magazynu) z okresu ${z} oraz spisem plików; bez podpisów klientów.` },
   { co: 'raport', ikona: 'raporty', nazwa: 'Raport PDF',
     opis: z => `Strona tytułowa z filtrami, potem każda trasa z okresu ${z}: nagłówek, tabela dostaw i miniatury zdjęć.` },
   { co: 'excel', ikona: 'arkusz', nazwa: 'Excel (.xlsx)',
@@ -329,7 +329,11 @@ async function rysujPlikiStatystyk(pole, param) {
       <h2>Trasy z okresu ${escHtml(okres)}</h2>
       <p class="male slaby eksport-podsumowanie">${podsumowanie.blad ? escHtml(podsumowanie.blad)
         : `${podsumowanie.trasy} ${odmiana(podsumowanie.trasy, 'trasa', 'trasy', 'tras')} · ${podsumowanie.dostawy} ${odmiana(podsumowanie.dostawy, 'dostawa', 'dostawy', 'dostaw')} · `
-          + `${podsumowanie.zdjecia + podsumowanie.ladunek} ${odmiana(podsumowanie.zdjecia + podsumowanie.ladunek, 'zdjęcie', 'zdjęcia', 'zdjęć')} · kierowca: ${escHtml(podsumowanie.kierowca)} · auto: ${escHtml(podsumowanie.auto)}`}</p>
+          // 18.12 (przegląd #4): `pliki` — wszystkie pliki ZIP-a (zdjęcia, WZ, ładunek, WZ i zdjęcia od magazynu); starszy serwer — jak dotąd.
+          + (typeof podsumowanie.pliki === 'number'
+            ? `${podsumowanie.pliki} ${odmiana(podsumowanie.pliki, 'plik', 'pliki', 'plików')} w ZIP`
+            : `${podsumowanie.zdjecia + podsumowanie.ladunek} ${odmiana(podsumowanie.zdjecia + podsumowanie.ladunek, 'zdjęcie', 'zdjęcia', 'zdjęć')}`)
+          + ` · kierowca: ${escHtml(podsumowanie.kierowca)} · auto: ${escHtml(podsumowanie.auto)}`}</p>
       ${EKSPORTY_TRAS.map(x => {
         const zablokuj = podsumowanie.blad || (zaDlugo && x.co !== 'excel');
         return `<div class="plik-statystyk">

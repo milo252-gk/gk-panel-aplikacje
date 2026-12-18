@@ -13,7 +13,7 @@
 
 :root{
   color-scheme:light;
-  --wersja-arkusza:'trasex-1335c2d07694';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
+  --wersja-arkusza:'trasex-307f87b1b4ef';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
 
   /* ---- A) BARWY MARKI -------------------------------------------------
      Wzięte wprost z firmowych znaków — próbkowane z plików logo, nie dobrane
@@ -1285,6 +1285,9 @@ a.gk-kafelek-cel { text-decoration: none; }
    Ustawieniach, odnośnik „zdjęcie”): ikona stała tuż przy pierwszej literze (przegląd 2026-12-05). */
 :where(span[style], .dopisek, .wstega, a:not([aria-label]), p.z-ikona) > .ik:only-child{margin-right:6px}
 .miniatura button > .ik:only-child, .znak-zwiniecia > .ik:only-child{margin-right:0}
+/* „Wyłącz” przy „WZ — transport wewnętrzny” ma aria-label (pełna nazwa dla czytnika), więc reguła wyżej zerowała odstęp — ikona X
+   stała przy literze. Ten sam odstęp 6 px co „+ WZ” obok (przegląd 18.12 #6). */
+button[data-wz-wewnetrzny] > .ik:only-child{margin-right:6px}
 .duza-ikona .ik svg{width:38px; height:38px}
 .plakietka .ik{margin-right:4px}
 .plakietka .ik svg{width:16px; height:16px}
@@ -1506,7 +1509,9 @@ a.gk-kafelek-cel { text-decoration: none; }
 .pulpit-sp > .karta > h2 > button{margin-left:auto}
 .pulpit-rytm-lista{display:grid; gap:var(--odstep-8)}
 .pulpit-rytm-wiersz{display:grid; grid-template-columns:minmax(96px, 200px) minmax(0, 1fr) 64px; align-items:center; gap:var(--odstep-12)}
-.pulpit-rytm-osoba{font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+/* 18.12: długie imię i nazwisko („Zbigniew Spedytor-Handlowiec”) nie mieściło się o kilka pikseli w 200 px — łamie się
+   w drugi wiersz zamiast ucinać (komputer 1280–1366). */
+.pulpit-rytm-osoba{font-weight:700; min-width:0; overflow-wrap:anywhere}
 .pulpit-rytm-pasek{position:relative; display:block; height:8px; border-radius:var(--promien-pelny); background:var(--tlo-neutralne)}
 .pulpit-rytm-pasek > i{display:block; height:100%; border-radius:var(--promien-pelny); background:var(--grafit)}
 .pulpit-rytm-pasek > i.w-rytmie{background:var(--zielony)}
@@ -1520,6 +1525,13 @@ a.gk-kafelek-cel { text-decoration: none; }
   .pulpit-sp .gk-kafelki{display:flex; overflow-x:auto; scroll-snap-type:x proximity; overscroll-behavior-x:contain}
   .pulpit-sp .gk-kafelki > .gk-kafelek{flex:0 0 160px; scroll-snap-align:start}
   .pulpit-rytm-wiersz{grid-template-columns:minmax(72px, 112px) minmax(0, 1fr) 56px; gap:var(--odstep-8)}
+}
+/* Przegląd telefonu 18.12: na 375 px kolumna imienia miała 112 px i ucinała „Henryk Handlo…” — na telefonie imię stoi
+   w całym wierszu nad paskiem i procentem (łamie się, nie ucina). Reguła stoi PO bloku 820 px — wcześniej tamten ją
+   nadpisywał i pasek na telefonie miał tylko 112 px. */
+@media (max-width:600px){
+  .pulpit-rytm-wiersz{grid-template-columns:minmax(0, 1fr) 64px; gap:var(--odstep-4) var(--odstep-12)}
+  .pulpit-rytm-osoba{grid-column:1/-1}
 }
 .dp-brak{color:var(--czerwony); font-weight:600}
 .dp-media{display:flex; flex-wrap:wrap; gap:8px 16px; margin-top:8px}
@@ -2005,6 +2017,8 @@ div.sp-wiersz > .sp-srodek:hover{filter:none}
 .sp-tabela th.liczba,.sp-tabela td.liczba{text-align:right; white-space:nowrap}
 .sp-tabela td{vertical-align:middle}
 .sp-tabela-kpi td.liczba .male{color:inherit; opacity:.8}
+/* 18.12: „cel …” w kratce KPI to plan, nie stan — zawsze szary, bez barwy rytmu kratki. */
+.sp-tabela-kpi td.liczba .male.slaby{color:var(--tekst-slaby); opacity:1}
 .sp-status{--sp-kolor:var(--tekst-slaby); color:var(--sp-kolor); background:color-mix(in srgb, var(--sp-kolor) 14%, transparent)}
 /* .przystanek .dopisek{display:block} jest silniejsze — bez .przystanek odstęp plakietki od opiekuna znikał (przegląd 15.12). */
 .sp-dopisek-klienta,.przystanek .dopisek.sp-dopisek-klienta{display:flex; flex-wrap:wrap; align-items:center; gap:var(--odstep-4) var(--odstep-8)}
@@ -2103,6 +2117,19 @@ div.sp-wiersz > .sp-srodek:hover{filter:none}
 /* Import z CRM (15.12): pasek czytania pliku na całą szerokość karty. */
 .sp-postep-importu{width:100%}
 .sp-tabela details.jak-dziala{margin:0}
+/* KPI na telefonie (18.12, ekran „KPI” dla całego zespołu): wiersz celu to karta (.tabela-karty), a tygodnie T1–T5 i Miesiąc
+   stoją w niej siatką po 3 kafelki (podpis nad wynikiem) zamiast jednej długiej kolumny — karta osoby mieści się na 1–2 ekranach. */
+@media (max-width:820px){
+  .sp-tabela-kpi tr{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--odstep-4)}
+  .sp-tabela-kpi td{width:auto}
+  .sp-tabela-kpi td.tekst{grid-column:1/-1}
+  .sp-tabela-kpi td.tekst[data-etykieta="Cel"]{font-weight:700}
+  .sp-tabela-kpi td.tekst[data-etykieta="Cel"]::before{content:none}
+  .sp-tabela-kpi td.tekst .male{font-weight:400}
+  .sp-tabela.sp-tabela-kpi td.liczba{text-align:center; white-space:normal; background:var(--tlo-neutralne); border-radius:var(--promien-8);
+                           padding:var(--odstep-4)}
+  .sp-tabela-kpi td.liczba[data-etykieta]::before{content:attr(data-etykieta); display:block}
+}
 /* KPI (przegląd 15.12): te same szerokości kolumn w kartach wszystkich osób — T1–T5 i Miesiąc pod sobą. */
 @media (min-width:821px){
   .sp-tabela-kpi{table-layout:fixed; width:100%}

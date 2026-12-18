@@ -41,6 +41,12 @@
   <h1>GK Strefa Płyt — instrukcja</h1>
   <p class="gki-opis" data-dopisek-rol></p>
 
+  <section class="gki-sekcja gki-co-nowego" id="co-nowego">
+    <h2>Co nowego</h2>
+    <p class="gki-opis">Każda aktualizacja, najnowsza na górze. Niżej instrukcja ekranów Twojej roli.</p>
+    <div data-co-nowego="co-nowego.json"></div>
+  </section>
+
   <section class="gki-sekcja gki-legenda" id="legenda">
     <h2>Legenda</h2>
     <h3>Kolory</h3>
@@ -57,6 +63,7 @@
       <li data-dla="sprzedaz"><span data-ikona="trend"></span>Sprzedaż, Szanse</li>
       <li data-dla="handlowiec przedstawiciel"><span data-ikona="dom"></span>Dziś — mój dzień</li>
       <li data-dla="sprzedaz"><span data-ikona="zlecenia"></span>Zadania sprzedaży</li>
+      <li data-dla="biuro admin prezes podglad_spedytora sprzedaz"><span data-ikona="licznik"></span>KPI — realizacja celów zespołu</li>
       <li data-dla="biuro admin prezes podglad_spedytora"><span data-ikona="wskazniki"></span>Statystyki</li>
       <li data-dla="admin"><span data-ikona="zegar"></span>RCP — czas pracy</li>
       <li data-dla="admin"><span data-ikona="kamera"></span>Kamery</li>
@@ -190,6 +197,11 @@
     <figure data-zrzut="trasy-moj-dzien"><figcaption>Mój dzień</figcaption></figure>
   </section>
 
+  <section class="gki-sekcja" id="kpi" data-dla="biuro admin prezes podglad_spedytora sprzedaz">
+    <h2><span data-ikona="licznik"></span>KPI</h2>
+    <p>Tygodniowa realizacja celów KPI każdej osoby (Ten / Poprzedni / Inny miesiąc): w kratce <b>wynik z celu</b> (np. „21 z 25”), pod nim procent realizacji; przy celu w procentach — „x z y” i cel. Twoja karta jest pierwsza („Ty”), z tempem i stanem rytmu. Własne cele ręczne uzupełniasz przyciskiem <b>Wpisz tydzień</b>.</p>
+  </section>
+
   <section class="gki-sekcja" id="zadania-sprzedazy" data-dla="sprzedaz">
     <h2><span data-ikona="zlecenia"></span>Zadania</h2>
     <p>Telefony, zadania i wyjazdy (Tydzień, Dziś, Jutro, Zaległe, Do zaplanowania, Bez oferty, Wszystkie).</p>
@@ -244,10 +256,6 @@
     <p class="gki-opis">Coś nie działa? Zrób zrzut ekranu z wersją (dół menu) i pokaż go w biurze.</p>
   </section>
 
-  <section class="gki-sekcja" id="co-nowego">
-    <h2>Co nowego</h2>
-    <div data-co-nowego="co-nowego.json"></div>
-  </section>
 </main>
 <script src="gk-ikony.js"></script>
 <script src="gk-instrukcja.js"></script>

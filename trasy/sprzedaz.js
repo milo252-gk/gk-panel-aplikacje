@@ -191,11 +191,24 @@ function spNazwaMiesiaca(rm) {
   const m = /^(\d{4})-(\d{2})/.exec(String(rm || ''));
   return m ? `${SP_MIESIACE[Number(m[2]) - 1]} ${m[1]}` : String(rm || '');
 }
-/* Kratka KPI: wynik (liczba albo dla celu procentowego „x z y”) i pod nim realizacja celu. */
+/* Liczba w kratce KPI: najwyżej jedno miejsce po przecinku, tysiące ze spacją („1 250”, „5,6”). */
+function spKpiLiczba(x) {
+  const r = Math.round(Number(x) * 10) / 10;
+  if (!Number.isFinite(r)) return '—';
+  const [calk, ulamek] = String(Math.abs(r)).split('.');
+  return (r < 0 ? '-' : '') + spTysiace(Number(calk)) + (ulamek ? ',' + ulamek : '');
+}
+/* Kratka KPI (18.12, Szef Sprzedaży: „każdy ma wiedzieć swój plan”): WYNIK z CELU („21 z 25”; cel tygodnia albo miesiąca z serwera
+   — pole `cel` w tygodniu i w `razem`), pod nim realizacja celu w procentach. Cel w procentach: zostaje „x z y” wyniku (ile udanych
+   z ilu), a cel stoi w osobnym wierszu („cel 80 %”). Bez wyniku (tydzień przed nami, cel ręczny bez wpisu) — „—” i sam cel. */
 function spKpiKratka(c, t) {
-  if (!t || t.wartosc == null) return '<span class="sp-blok">—</span>';
-  const wynik = c.format === 'procent' && t.z_ilu != null ? `${spTysiace(t.wartosc)} z ${spTysiace(t.z_ilu)}` : String(t.wartosc).replace('.', ',');
-  return `<span class="sp-blok">${escHtml(wynik)}</span>${t.proc != null ? `<span class="sp-blok male">${escHtml(spProc(t.proc))}</span>` : ''}`;
+  const procentowy = c.format === 'procent';
+  const cel = t && t.cel != null && t.cel !== '' ? Number(t.cel) : null;
+  const napisCelu = cel != null ? `<span class="sp-blok male slaby">cel ${escHtml(procentowy ? spProc(cel) : spKpiLiczba(cel))}</span>` : '';
+  if (!t || t.wartosc == null) return `<span class="sp-blok">—</span>${napisCelu}`;
+  const wynik = procentowy ? (t.z_ilu != null ? `${spKpiLiczba(t.wartosc)} z ${spKpiLiczba(t.z_ilu)}` : spKpiLiczba(t.wartosc))
+    : cel != null ? `${spKpiLiczba(t.wartosc)} z ${spKpiLiczba(cel)}` : spKpiLiczba(t.wartosc);
+  return `<span class="sp-blok">${escHtml(wynik)}</span>${procentowy ? napisCelu : ''}${t.proc != null ? `<span class="sp-blok male">${escHtml(spProc(t.proc))}</span>` : ''}`;
 }
 /* Procenty w zdaniach z serwera („80%”, „(54%)”) zapisane jak w reszcie Tras: „80 %”, z jednym miejscem po przecinku. */
 function spProcWTekscie(s) {
@@ -557,7 +570,11 @@ async function rysujMojDzien(pole, p) {
   if (pil) pil.onclick = () => (stan.ekran === 'sprzedaz' ? pokazEkran('sprzedaz', { czesc: 'szanse', filtr: { stan: 'pilne' } })
     : pokazEkran('szanse', { filtr: { stan: 'pilne' } }));
   const szcz = pole.querySelector('[data-sp-szczegoly-kpi]');
-  if (szcz && !spWidziZespol()) szcz.remove();          // Statystyki firmy ma Szef, Menedżer i Prezes — reszta widzi sam rytm
+  // Statystyki firmy ma Szef, Menedżer i Prezes; reszta (18.12) — szczegóły na ekranie „KPI” (ta sama tabela).
+  if (szcz && !spWidziZespol() && typeof widziKpi === 'function' && widziKpi()) {
+    szcz.textContent = 'Szczegóły w KPI';
+    szcz.onclick = () => pokazEkran('kpi');
+  } else if (szcz && !spWidziZespol()) szcz.remove();
   else if (szcz) szcz.onclick = () => pokazEkran('statystyki', { czesc: 'sprzedaz', sp: { czesc: 'kpi' } });
   spPodepnijListy(pole);
   spPodlaczInfo(pole);
@@ -2112,6 +2129,10 @@ async function spDolaczDoKarty(k) {
   const archiwum = kl.aktywny === 0 || kl.aktywny === false;
   // Dawny opis warunków (jedno pole) zostaje widoczny, gdy ma treść — nowe teksty to „Standardowe” i „Specjalne”.
   const staryOpis = !!(kl.warunki_opis || '').trim();
+  // 18.12 (właściciel): data startu prospectingu do wpisania ręcznie — import z CRM bez daty jej nie nadaje. Pole pokazuje 10 znaków;
+  // zbierz wysyła ją tylko po zmianie (dawna data z godziną z importu zostaje w bazie bez zmian).
+  const prospOd = String(kl.prospecting_od || '').slice(0, 10);
+  const disOd = mozna && kl.prospecting ? '' : 'disabled';
   miejsce.innerHTML = `
     <h3 class="sp-sekcja">${ikonka('trend')}Sprzedaż</h3>
     ${spKtoKiedyHtml(kl)}
@@ -2123,7 +2144,11 @@ async function spDolaczDoKarty(k) {
     <div class="dwie">
       <label>Źródło<select id="sk-zrodlo" ${dis}>${spOpcje(SP_ZRODLA, kl.zrodlo, '—')}</select></label>
       <label class="plaska sp-zwolniony"><input type="checkbox" id="sk-prospecting" ${kl.prospecting ? 'checked' : ''} ${dis}>
-        Klient z prospectingu${kl.prospecting && kl.prospecting_od ? ` <span class="slaby">(od ${escHtml(spData(kl.prospecting_od))})</span>` : ''}</label>
+        Klient z prospectingu</label>
+    </div>
+    <div class="dwie">
+      <label>Prospecting od<input type="date" id="sk-prospecting-od" value="${escHtml(prospOd)}" max="${escHtml(dzisiaj())}"
+        ${disOd}></label>
     </div>
 
     <h3 class="sp-sekcja">${ikonka('ciezarowka')}Transport${tylkoSzef}</h3>
@@ -2171,6 +2196,8 @@ async function spDolaczDoKarty(k) {
     const zbierz = () => {
       const dane = { status_sprz: val('sk-status'), zrodlo: val('sk-zrodlo'),
                      prospecting: document.getElementById('sk-prospecting').checked ? 1 : 0 };
+      const od = val('sk-prospecting-od');
+      if (dane.prospecting && od !== prospOd) dane.prospecting_od = od;   // pusta = bez daty; nowy prospecting bez daty — serwer da dziś
       // Luki CRM 15.12: karta handlowca / przedstawiciela (bez okna kartoteki biura) ma u swojego klienta pola kontaktu
       // (biuro.js, id kh-*) — idą tym samym zapisem; serwer przyjmuje je tylko u klienta, którego osoba jest opiekunem.
       if (document.getElementById('kh-osoba')) {
@@ -2190,6 +2217,8 @@ async function spDolaczDoKarty(k) {
       return dane;
     };
     spKarta = { id: k.id, miejsce, zbierz, poczatek: JSON.stringify(zbierz()) };
+    const prosp = document.getElementById('sk-prospecting'), polaOd = document.getElementById('sk-prospecting-od');
+    if (prosp && polaOd) prosp.addEventListener('change', () => { polaOd.disabled = !prosp.checked; });
     if (szef) spPodepnijTransport(miejsce);
   }
   const przy = (sel, f) => { const b = miejsce.querySelector(sel); if (b) b.onclick = f; };
@@ -2910,39 +2939,10 @@ function spBlokiStatystyk(czesc, d) {
     dodaj(spTabela('Źródła klientów', [{ nazwa: 'Źródło' }, { nazwa: 'Klienci', typ: 'liczba' }, { nazwa: 'Szanse', typ: 'liczba' }, { nazwa: 'Wygrane', typ: 'liczba' }],
       spLista(st, 'zrodla').map(x => [spNazwaZrodla(x.zrodlo), x.klienci, x.szanse, x.wygrane])));
   } else if (czesc === 'kpi') {
-    const k = d.kpi || {};
-    const tyg = spLista(k, 'tygodnie');
-    const nr = tyg.map(t => t.nr);
-    const osoby = spLista(k, 'osoby');
-    gora = osoby.length ? osoby.map(o => {
-      const [napis, klasa] = spStanRytmu(o.tempo_proc, o.stan);
-      return `<section class="karta"><div class="karta-gora"><h3>${escHtml(o.imie || spImie(o.osoba))}</h3>
-        <span>realizacja celów ${escHtml(spProc(o.wynik_proc))} · tempo ${escHtml(spProc(o.tempo_proc))} ${napis ? `<span class="sp-stan-rytmu ${klasa}">${escHtml(napis)}</span>` : ''}</span></div>
-        <div class="tabela-przewijana"><table class="tabela-wsk tabela-karty sp-tabela sp-tabela-kpi"><colgroup><col class="sp-kpi-cel">${nr.map(() => '<col>').join('')}<col><col class="sp-kpi-wpis"></colgroup><thead><tr><th class="tekst">Cel</th>${nr.map(n => `<th class="liczba">T${escHtml(n)}</th>`).join('')}<th class="liczba">Miesiąc</th><th class="tekst">Wpis</th></tr></thead><tbody>
-        ${spLista(o, 'cele').map(c => {
-          // B4: przycisk z serwera (moge_wpisac); starszy serwer — cel ręczny, Szef albo osoba wpisująca.
-          const moze = spMozeZmieniac() && (c.moge_wpisac != null ? !!c.moge_wpisac
-            : c.zrodlo === 'reczne' && (spSzef() || String(c.kto_wpisuje) === String(spJa())));
-          return `<tr><td class="tekst" data-etykieta="Cel">${escHtml(c.nazwa)}${c.zrodlo === 'reczne'
-            ? `<span class="male slaby sp-blok">wpisuje ręcznie${c.kto_wpisuje_imie ? ': ' + escHtml(c.kto_wpisuje_imie) : ''}</span>` : ''}</td>${nr.map(n => {
-          const t = spLista(c, 'tygodnie').find(x => Number(x.nr) === Number(n));
-          const [, kl] = spStanRytmu(t ? t.proc : null);
-          // W5 + przegląd 15.12: w kratce WYNIK (liczba albo „x z y”), pod nim REALIZACJA CELU — tak samo w tygodniach i w miesiącu.
-          return `<td data-etykieta="T${escHtml(n)}" class="liczba ${kl}">${spKpiKratka(c, t)}</td>`;
-        }).join('')}<td class="liczba ${spStanRytmu(c.razem ? c.razem.proc : null)[1]}" data-etykieta="Miesiąc">${spKpiKratka(c, c.razem)}</td>
-          <td class="tekst" data-etykieta="Wpis">${moze ? `<button type="button" class="maly" data-sps-wpis="${escHtml(c.id)}" data-sps-format="${escHtml(c.format || 'liczba')}">Wpisz tydzień</button>` : c.zrodlo === 'reczne' ? '' : '<span class="male slaby">z modułu</span>'}</td></tr>`;
-        }).join('')}
-        </tbody></table></div></section>`;
-    }).join('') : `<div class="karta">${spPusto('Brak celów KPI — ustawia je Szef Sprzedaży w Ustawienia → Sprzedaż.')}</div>`;
-    if (osoby.length) gora = '<p class="male slaby">W każdej kratce: wynik, a pod nim realizacja celu (w procentach).</p>' + gora;
-    const sygnaly = spLista(k, 'sygnaly');
-    if (sygnaly.length) gora += `<section class="karta"><h3>Sygnały rytmu</h3><ul>${sygnaly.map(s => `<li>${escHtml(spProcWTekscie(typeof s === 'string' ? s : (s.opis || '')))}</li>`).join('')}</ul></section>`;
-    const wiersze = [];
-    osoby.forEach(o => spLista(o, 'cele').forEach(c => wiersze.push([o.imie, c.nazwa].concat(nr.map(n => {
-      const t = spLista(c, 'tygodnie').find(x => Number(x.nr) === Number(n)); return t ? t.proc : null;
-    })).concat([c.razem ? c.razem.proc : null]))));
-    czesci.push({ html: '', dok: [{ typ: 'tabela', nazwa: 'Tygodniowa realizacja KPI', kolumny: [{ nazwa: 'Osoba' }, { nazwa: 'Cel' }]
-      .concat(nr.map(n => ({ nazwa: 'T' + n, typ: 'procent' }))).concat([{ nazwa: 'Miesiąc', typ: 'procent' }]), wiersze }] });
+    // 18.12: ta sama tabela co ekran „KPI” (spTabelaKpi) — jeden kod rysowania dla Statystyk Szefa i dla całego zespołu.
+    const kpi = spTabelaKpi(d.kpi || {});
+    gora = kpi.html;
+    czesci.push({ html: '', dok: kpi.dok });
   } else if (czesc === 'faktury') {
     const fk = d.faktury || {};
     gora = spRaportFakturHtml(fk.kafelki || {});
@@ -3001,6 +3001,83 @@ function spBlokiStatystyk(czesc, d) {
       (r, i) => (kluczeKolumn[i] && osobyTab[r] ? `${kluczeKolumn[i]}:${osobyTab[r].osoba}` : kluczeKolumn[i] && r === osobyTab.length ? kluczeKolumn[i] : '')));
   }
   return { html: gora + czesci.map(c => c.html).join(''), dok: czesci.reduce((a, c) => a.concat(c.dok), []) };
+}
+
+/* Tygodniowa realizacja KPI (18.12, zgłoszenie Szefa Sprzedaży: „wszyscy mają wiedzieć swój plan realizacji i widzieć innych”):
+   karta na osobę — realizacja, tempo i stan rytmu, tabela celów T1–T5 i Miesiąc (kratka: spKpiKratka), „Wpisz tydzień” przy
+   własnych celach ręcznych (moge_wpisac z serwera). Kolejność: najpierw zalogowana osoba (plakietka „Ty”), potem reszta
+   alfabetycznie. Jedna funkcja dla ekranu „KPI” i Statystyk → Sprzedaż → Tygodniowa realizacja KPI. Zwraca { html, dok }. */
+function spKolejnoscKpi(osoby) {
+  const ja = String(spJa());
+  const imie = o => String(o.imie || spImie(o.osoba) || '');
+  return osoby.slice().sort((a, b) => (String(b.osoba) === ja) - (String(a.osoba) === ja)
+    || imie(a).localeCompare(imie(b), 'pl', { sensitivity: 'base' }));
+}
+function spTabelaKpi(k) {
+  const tyg = spLista(k, 'tygodnie');
+  const nr = tyg.map(t => t.nr);
+  const osoby = spKolejnoscKpi(spLista(k, 'osoby'));
+  const ja = String(spJa());
+  let html = osoby.length ? osoby.map(o => {
+    const [napis, klasa] = spStanRytmu(o.tempo_proc, o.stan);
+    const moja = String(o.osoba) === ja;
+    return `<section class="karta sp-karta-kpi${moja ? ' sp-kpi-moja' : ''}"><div class="karta-gora"><h3>${escHtml(o.imie || spImie(o.osoba))}${moja ? ' <span class="plakietka p-nasze">Ty</span>' : ''}</h3>
+      <span>realizacja celów ${escHtml(spProc(o.wynik_proc))} · tempo ${escHtml(spProc(o.tempo_proc))} ${napis ? `<span class="sp-stan-rytmu ${klasa}">${escHtml(napis)}</span>` : ''}</span></div>
+      <div class="tabela-przewijana"><table class="tabela-wsk tabela-karty sp-tabela sp-tabela-kpi"><colgroup><col class="sp-kpi-cel">${nr.map(() => '<col>').join('')}<col><col class="sp-kpi-wpis"></colgroup><thead><tr><th class="tekst">Cel</th>${nr.map(n => `<th class="liczba">T${escHtml(n)}</th>`).join('')}<th class="liczba">Miesiąc</th><th class="tekst">Wpis</th></tr></thead><tbody>
+      ${spLista(o, 'cele').map(c => {
+        // B4: przycisk z serwera (moge_wpisac); starszy serwer — cel ręczny, Szef albo osoba wpisująca.
+        const moze = spMozeZmieniac() && (c.moge_wpisac != null ? !!c.moge_wpisac
+          : c.zrodlo === 'reczne' && (spSzef() || String(c.kto_wpisuje) === String(spJa())));
+        return `<tr><td class="tekst" data-etykieta="Cel">${escHtml(c.nazwa)}${c.zrodlo === 'reczne'
+          ? `<span class="male slaby sp-blok">wpisuje ręcznie${c.kto_wpisuje_imie ? ': ' + escHtml(c.kto_wpisuje_imie) : ''}</span>` : ''}</td>${nr.map(n => {
+        const t = spLista(c, 'tygodnie').find(x => Number(x.nr) === Number(n));
+        const [, kl] = spStanRytmu(t ? t.proc : null);
+        // W5 + przegląd 15.12 + 18.12: w kratce WYNIK z CELU, pod nim REALIZACJA CELU — tak samo w tygodniach i w miesiącu.
+        return `<td data-etykieta="T${escHtml(n)}" class="liczba ${kl}">${spKpiKratka(c, t)}</td>`;
+      }).join('')}<td class="liczba ${spStanRytmu(c.razem ? c.razem.proc : null)[1]}" data-etykieta="Miesiąc">${spKpiKratka(c, c.razem)}</td>
+        <td class="tekst" data-etykieta="Wpis">${moze ? `<button type="button" class="maly" data-sps-wpis="${escHtml(c.id)}" data-sps-format="${escHtml(c.format || 'liczba')}">Wpisz tydzień</button>` : c.zrodlo === 'reczne' ? '' : '<span class="male slaby">z modułu</span>'}</td></tr>`;
+      }).join('')}
+      </tbody></table></div></section>`;
+  }).join('') : `<div class="karta">${spPusto('Brak celów KPI — ustawia je Szef Sprzedaży w Ustawienia → Sprzedaż.')}</div>`;
+  if (osoby.length) html = '<p class="male slaby">W każdej kratce: wynik z celu (tygodnia albo miesiąca), a pod nim realizacja celu w procentach. Przy celu w procentach: „x z y” to wynik, niżej cel.</p>' + html;
+  const sygnaly = spLista(k, 'sygnaly');
+  if (sygnaly.length) html += `<section class="karta"><h3>Sygnały rytmu</h3><ul>${sygnaly.map(s => `<li>${escHtml(spProcWTekscie(typeof s === 'string' ? s : (s.opis || '')))}</li>`).join('')}</ul></section>`;
+  const wiersze = [];
+  osoby.forEach(o => spLista(o, 'cele').forEach(c => wiersze.push([o.imie, c.nazwa].concat(nr.map(n => {
+    const t = spLista(c, 'tygodnie').find(x => Number(x.nr) === Number(n)); return t ? t.proc : null;
+  })).concat([c.razem ? c.razem.proc : null]))));
+  return { html, dok: [{ typ: 'tabela', nazwa: 'Tygodniowa realizacja KPI', kolumny: [{ nazwa: 'Osoba' }, { nazwa: 'Cel' }]
+    .concat(nr.map(n => ({ nazwa: 'T' + n, typ: 'procent' }))).concat([{ nazwa: 'Miesiąc', typ: 'procent' }]), wiersze }] };
+}
+
+/* ================================================================== EKRAN „KPI” (18.12, cały zespół sprzedaży i biuro) */
+
+/* Ekran tylko do odczytu (plus „Wpisz tydzień” przy własnych celach ręcznych): handlowcy, przedstawiciele, Szef Sprzedaży,
+   Menedżer, Prezes i Spedytor (także bez funkcji sprzedaży). Kto — widziKpi() w app.js; egzekwuje serwer (a_sprz_kpi). */
+EKRANY.kpi = {
+  tytul: 'KPI',
+  widac: () => typeof widziKpi === 'function' && widziKpi(),
+  async rysuj(pole, p) { return rysujKpi(pole, p || {}); },
+};
+
+async function rysujKpi(pole, p) {
+  const f = Object.assign({ mOkres: 'ten', miesiac: '' }, stan._spFiltrKpi || {}, p.kpi || {});
+  if (!SP_OKRESY_MIESIECY.some(o => o[0] === f.mOkres)) f.mOkres = 'ten';
+  stan._spFiltrKpi = f;
+  const miesiac = spMiesiacWyboru(f);
+  pole.innerHTML = `
+    <div class="sp-przewijane">${spChipy(SP_OKRESY_MIESIECY, f.mOkres, 'data-kpi-mokres', 'Miesiąc')}</div>
+    ${f.mOkres === 'inny' ? `<div class="filtry-listy"><div class="filtry-pasek"><label>Miesiąc<input type="month" data-kpi="miesiac" value="${escHtml(miesiac)}"></label></div></div>` : ''}
+    <div class="okres-i-pobierz"><p class="slaby okres-opis">Miesiąc: ${escHtml(spNazwaMiesiaca(miesiac))}</p></div>
+    <div id="kpi-tresc"><div class="pusto">Liczę…</div></div>`;
+  const ustaw = zm => pokazEkran('kpi', { kpi: Object.assign(f, zm) });
+  pole.querySelectorAll('[data-kpi-mokres]').forEach(b => b.onclick = () => ustaw({ mOkres: b.dataset.kpiMokres, miesiac: f.miesiac || miesiac }));
+  pole.querySelectorAll('[data-kpi]').forEach(el => el.onchange = () => { if (el.value) ustaw({ [el.dataset.kpi]: el.value }); });
+  const tresc = pole.querySelector('#kpi-tresc');
+  let k;
+  try { k = await SP.get('/kpi?' + new URLSearchParams({ miesiac })); } catch (e) { tresc.innerHTML = spBladHtml(e, 'Nie udało się wczytać KPI'); return; }
+  tresc.innerHTML = spTabelaKpi(k || {}).html;
+  spPodepnijStatystyki(tresc, miesiac, () => ustaw({}));
 }
 
 /* Okno z pozycjami za liczbą (CRM „Kliknij liczbę, aby zobaczyć listę”): klucz „sp|tel:rodzaj[:osoba]”, pozycje z /statystyki
@@ -3450,7 +3527,8 @@ async function oknoNowegoKlientaSprzedazy(poZapisie) {
    zadania i szanse → ten sam ekran w widoku osoby (sprzedawca) albo pigułka ekranu Sprzedaż; szansa z numerem — od razu jej karta. */
 function spOtworzAdres(co, id) {
   const sprzedawca = tylkoSprzedaz();
-  if (co === 'zamowienia') pokazEkran(sprzedawca ? 'zamowienia' : jestBiuro() ? 'pulpit' : 'dzis');
+  // 18.12: kierowca nie ma ekranu „Dziś” — false, a wołający pokazuje ekran domyślny roli.
+  if (co === 'zamowienia') { if (sprzedawca) pokazEkran('zamowienia'); else if (jestBiuro()) pokazEkran('pulpit'); else return false; }
   else if (co === 'zadania' || co === 'szanse' || co === 'wizyty') {
     if (sprzedawca) pokazEkran(co);
     else if (maEkranSprzedazy()) pokazEkran('sprzedaz', { czesc: co });

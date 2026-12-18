@@ -2188,7 +2188,9 @@ function plakietkaZaladowane(t, tryb) {
   const z = t && t.zaladowane;
   if (!z || typeof z !== 'object') return '';
   const opis = 'Magazyn załadował auto' + (z.kiedy ? ' ' + chwilaNaEkranie(z.kiedy) : '') + (z.kto ? ' · ' + z.kto : '');
-  const napis = tryb === 'krotko' ? napisZaladowane({ kiedy: z.kiedy }) : napisZaladowane(z, tryb === 'ekran');
+  // 'magazyn' (przegląd 18.12 #11, ekran Załadunek kierowcy): „Załadowane przez magazyn HH:MM · imię” zamiast licznika pozycji.
+  const napis = tryb === 'krotko' ? napisZaladowane({ kiedy: z.kiedy })
+    : tryb === 'magazyn' ? napisZaladowane(z).replace(/^Załadowane/, 'Załadowane przez magazyn') : napisZaladowane(z, tryb === 'ekran');
   return `<span class="plakietka p-dostarczone" data-zaladowane-znak title="${escHtml(opis)}">${ikonka('paczka')}${escHtml(napis)}</span>${
     tryb === 'ekran' && (z.zdjecia || []).length
       ? ` <a href="#" class="zaladowane-zdjecie" data-zaladowane="${escHtml(t.id)}" title="Zobacz zdjęcie załadunku">${ikonka('aparat')}zdjęcie</a>` : ''}`;
@@ -3757,7 +3759,7 @@ function oknoSzczegolowPunktu(t, id) {
       ${!zamkniety && stanPlytBiura(p, true) ? `<div class="male" id="sp-plyty" style="margin:0 0 10px">${(pl => kolorStanu(pl,
           escHtml(pl.pelny + (pl.kto ? ' — ' + pl.kto : ''))))(stanPlytBiura(p, true))}</div>` : ''}
       ${htmlZaladunkuPozniej(p, true)}
-      ${typeof htmlWzMagazynu === 'function' ? htmlWzMagazynu(p) : ''}
+      ${typeof htmlWzMagazynu === 'function' ? htmlWzMagazynu(p, t) : ''}
       <div id="sp-os">${osCzasuPunktu(t, p, null)}</div>
       <div id="sp-postep"></div>
       <div class="przyciski" style="margin:0 0 14px">

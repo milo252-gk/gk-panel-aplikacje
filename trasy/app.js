@@ -1,7 +1,7 @@
 /* Rdzen aplikacji: logowanie, przelaczanie ekranow, rozmowa z serwerem
    i wysylanie kolejki offline.                                              */
 
-const WERSJA_SKRYPTU = 'trasex-1335c2d07694';   // stempluje zbuduj.py
+const WERSJA_SKRYPTU = 'trasex-307f87b1b4ef';   // stempluje zbuduj.py
 
 /* Pamięć przeglądarki (localStorage) — wyłącznie przez Pamiec i ZAWSZE
    z przedrostkiem „gk-trasy.”.
@@ -1623,9 +1623,22 @@ function otworzAdres(adres) {
   // Push alarmu („#ustawienia”: kopie, tunel, stały adres) prowadził administratora do technicznych ustawień, a biuro do
   // „Ustawień firmy” — po zmianie nazw to Ustawienia → Serwer i Ustawienia → Firma.
   const bezNumeru = m[1] === 'ustawienia' ? { grupa: jestAdministratorem() ? 'serwer' : 'firma' } : {};
-  pokazEkran(m[1], m[2] ? { id: Number(m[2]) } : bezNumeru);
+  const parametry = m[2] ? { id: Number(m[2]) } : bezNumeru;
+  // 18.12: ekran spoza zestawu roli — false, a wołający pokazuje ekran domyślny roli (bez zapytań do serwera).
+  const cel = STARE_EKRANY[m[1]] ? STARE_EKRANY[m[1]](parametry)[0] : m[1];
+  if (!ekranDozwolony(cel)) return false;
+  pokazEkran(m[1], parametry);
   return true;
 }
+
+/* 18.12: adres zmieniony ręcznie w otwartej aplikacji (albo przez dotknięcie powiadomienia) — ta sama zasada co przy starcie:
+   ekran z zestawu roli albo ekran domyślny; adres czyścimy, żeby odświeżenie nie wracało tam. */
+addEventListener('hashchange', () => {
+  const adres = location.hash;
+  if (!adres || !stan.uz) return;
+  try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* trudno */ }
+  if (!otworzAdres(adres)) pokazEkran(ekranDomyslny());
+});
 
 /* Opakowanie na akcje uzytkownika: pokazuje kolo, lapie blad, wypisuje go. */
 async function sprobuj(praca, komunikatSukcesu) {
@@ -2378,7 +2391,11 @@ function maEkranSprzedazy() {
   return jestAdministratorem() || jestPrezesem() || (!!stan.uz && stan.uz.rola === 'biuro' && funkcjeSprzedazy().includes('handlowiec'))
     || (jestPodglademSpedytora() && funkcjeSprzedazy().some(f => f === 'handlowiec' || f === 'przedstawiciel'));
 }
-const EKRANY_SPRZEDAWCY = ['dzis', 'zadania', 'szanse', 'wizyty', 'klienci', 'ustawienia', 'dostawyklientow', 'zamowienia'];
+const EKRANY_SPRZEDAWCY = ['dzis', 'zadania', 'szanse', 'wizyty', 'klienci', 'ustawienia', 'dostawyklientow', 'zamowienia', 'kpi'];
+/* Ekran „KPI” (18.12, zgłoszenie Szefa Sprzedaży): realizację KPI całego zespołu widzą handlowcy, przedstawiciele, Szef Sprzedaży,
+   Menedżer, Prezes i Spedytor (biuro, także bez funkcji sprzedaży; Podgląd Spedycji jak Spedytor). Podgląd tras i kierowca — nie.
+   Serwer egzekwuje to samo (trasex.py: a_sprz_kpi, _sp_kpi_bez_funkcji). */
+function widziKpi() { return tylkoSprzedaz() || (jestBiuro() && !!stan.uz && stan.uz.rola !== 'podglad'); }
 function jestAdministratorem() { return stan.uz && stan.uz.rola === 'admin'; }
 // Wydanie 5 (17.12): Menedżer (rola admin w Panelu GK) — ta sama rola programu co Szef Sprzedaży, plus flaga z huba. Karta „Serwer GK”.
 function jestMenedzerem() { return !!(jestAdministratorem() && stan.uz.menedzer); }
@@ -2405,11 +2422,60 @@ function kontoBiura() { return jestBiuro() && !jestPodgladem(); }
 const EKRANY_PODGLADU = ['pulpit', 'trasy', 'trasa', 'ustawienia'];
 const EKRANY_PREZESA = EKRANY_PODGLADU.concat(['statystyki']);
 // Sprzedaż (15.12): Prezes ogląda całą sprzedaż (do odczytu) — ekran Sprzedaż i Klienci (karta z historią kontaktów).
-const EKRANY_PODGLADU_SPEDYTORA = EKRANY_PODGLADU.concat(['zalegle', 'klienci', 'statystyki', 'raporty', 'zamowienia', 'sprzedaz']);
+const EKRANY_PODGLADU_SPEDYTORA = EKRANY_PODGLADU.concat(['zalegle', 'klienci', 'statystyki', 'raporty', 'zamowienia', 'sprzedaz', 'kpi']);
 function ekranyPodgladu() {
   if (jestPodglademSpedytora()) return maEkranSprzedazy() ? EKRANY_PODGLADU_SPEDYTORA      // bez funkcji sprzedaży — bez Sprzedaży i Zamówień
     : EKRANY_PODGLADU_SPEDYTORA.filter(e => e !== 'sprzedaz' && e !== 'zamowienia');
-  return jestPrezesem() ? EKRANY_PREZESA.concat(['sprzedaz', 'klienci']) : EKRANY_PODGLADU;
+  return jestPrezesem() ? EKRANY_PREZESA.concat(['sprzedaz', 'klienci', 'kpi']) : EKRANY_PODGLADU;   // 18.12: + KPI
+}
+
+/* 18.12 (przegląd po wydaniu): adres wpisany ręcznie („#moja”, „#dzis”, „#pulpit”…) otwiera tylko ekran z zestawu roli.
+   Dawniej Spedytor z „#moja” widział trasę pierwszego kierowcy, a „#dzis” sypało 403 w konsoli. Ekrany kierowcy są tylko
+   dla kierowcy, ekrany Handlowca/Przedstawiciela tylko dla nich (Podgląd Spedycji z funkcją sprzedaży ma też „Zamówienia”).
+   Jedno źródło bramek dla pokazEkran i otworzAdres; nazwa już po STARE_EKRANY. */
+const EKRANY_KIEROWCY = ['moja', 'zaladunek', 'raporty', 'mojeauto'];
+const EKRANY_TYLKO_SPRZEDAWCY = ['dzis', 'zadania', 'szanse', 'wizyty', 'dostawyklientow', 'zamowienia'];
+function ekranDozwolony(nazwa) {
+  const ekran = EKRANY[nazwa];
+  if (!ekran || !stan.uz) return false;
+  if (jestPodgladem() && !ekranyPodgladu().includes(nazwa)) return false;
+  if (tylkoSprzedaz() && !EKRANY_SPRZEDAWCY.includes(nazwa)) return false;
+  if (EKRANY_KIEROWCY.includes(nazwa) && (jestBiuro() || tylkoSprzedaz())) return false;
+  if (EKRANY_TYLKO_SPRZEDAWCY.includes(nazwa) && !tylkoSprzedaz()
+      && !(nazwa === 'zamowienia' && jestPodglademSpedytora() && maEkranSprzedazy())) return false;
+  if (ekran.tylkoSprzedaz && !maEkranSprzedazy()) return false;
+  if (ekran.widac && !ekran.widac()) return false;
+  if (ekran.tylkoBiuro && !jestBiuro()) return false;
+  if (ekran.tylkoAdministrator && !jestAdministratorem()) return false;
+  return true;
+}
+// Ekran startowy roli — ten sam, który pokazuje wejście do aplikacji bez adresu.
+function ekranDomyslny() { return tylkoSprzedaz() ? 'dzis' : jestBiuro() ? 'pulpit' : 'moja'; }
+
+/* Dolny pasek telefonu: [ekran, ikona, napis] — osobna funkcja (18.12), żeby test w Node sprawdził pasek każdej roli. */
+function pozycjeDolnegoPaska(mojeAuto) {
+  // D65: najwyżej cztery ekrany + „☰ Więcej” (jak w hali). Kierowca z GK Flota
+  // ma „Moje auto” zamiast „Klientów” — Klienci są w menu „Więcej”.
+  // Ikony liniowe GKIkony (24 px, currentColor) zamiast emoji — STYL-GK §8.
+  // Sprzedaż (projekt 15.12, §4): kierownictwo i konto biura z funkcją handlowca — Pulpit · Trasy · Sprzedaż · KPI
+  // (Prezes miał dotąd Statystyki na pasku — są w „Więcej”; Zaległe dostawy Szefa też w „Więcej”). Handlowiec i Przedstawiciel —
+  // własny pasek jak kierowca. 18.12 (właściciel): czwarte miejsce każdej z tych ról i Spedytora to „KPI”; Klienci są w „Więcej”.
+  // Prezes ma ten sam pasek co Szef (maEkranSprzedazy() obejmuje Prezesa), Statystyki w „Więcej”.
+  const KPI = ['kpi', 'licznik', 'KPI'];
+  const biuro = jestBiuro();
+  return jestPrzedstawicielem()
+    ? [['dzis', 'dom', 'Dziś'], ['wizyty', 'kalendarz', 'Wizyty'], ['szanse', 'trend', 'Szanse'], KPI]
+    : jestHandlowcem()
+    ? [['dzis', 'dom', 'Dziś'], ['zadania', 'zlecenia', 'Zadania'], ['szanse', 'trend', 'Szanse'], KPI]
+    : maEkranSprzedazy()
+    ? [['pulpit', 'pulpit', 'Pulpit'], ['trasy', 'mapa', 'Trasy'], ['sprzedaz', 'trend', 'Sprzedaż'], KPI]
+    : jestPodgladem()
+    ? [['pulpit', 'pulpit', 'Pulpit'], ['trasy', 'mapa', 'Trasy']]
+    : biuro
+    ? [['pulpit', 'pulpit', 'Pulpit'], ['trasy', 'mapa', 'Trasy'], ['zalegle', 'klepsydra', 'Zaległe'], KPI]
+    : [['moja', 'ciezarowka', 'Moja trasa'], ['zaladunek', 'paczka', 'Załadunek'],
+       mojeAuto ? ['mojeauto', 'pojazd', 'Moje auto'] : ['klienci', 'firma', 'Klienci'],
+       ['raporty', 'raporty', 'Raport']];     // krótko: „Raport pracy” zawijało się w dwa wiersze (ocena UX 2026-11-17)
 }
 
 function menuDlaRoli() {
@@ -2422,7 +2488,7 @@ function menuDlaRoli() {
   // „handlowiec”, „przedstawiciel”. Handlowiec i przedstawiciel nie widzą Tras ani pozycji kierowcy.
   document.querySelectorAll('.menu [data-sprzedaz]').forEach(e => {
     const dla = e.dataset.sprzedaz;
-    const widac = dla === 'panel' ? maEkranSprzedazy() : dla === 'sprzedawca' ? sprzedawca
+    const widac = dla === 'panel' ? maEkranSprzedazy() : dla === 'sprzedawca' ? sprzedawca : dla === 'kpi' ? widziKpi()
       : dla === 'handlowiec' ? jestHandlowcem() : dla === 'przedstawiciel' ? jestPrzedstawicielem() : false;
     e.classList.toggle('ukryty', !widac);
   });
@@ -2451,28 +2517,7 @@ function menuDlaRoli() {
   if (przyciskAuta) przyciskAuta.classList.toggle('ukryty', !mojeAuto);
   wpiszWersjeWMenu();
 
-  // D65: najwyżej cztery ekrany + „☰ Więcej” (jak w hali). Kierowca z GK Flota
-  // ma „Moje auto” zamiast „Klientów” — Klienci są w menu „Więcej”.
-  // Ikony liniowe GKIkony (24 px, currentColor) zamiast emoji — STYL-GK §8.
-  // Sprzedaż (projekt 15.12, §4): kierownictwo i konto biura z funkcją handlowca — Pulpit · Trasy · Sprzedaż · Klienci
-  // (Prezes miał dotąd Statystyki na pasku — są w „Więcej”; Zaległe dostawy Szefa też w „Więcej”). Handlowiec i Przedstawiciel —
-  // własny pasek jak kierowca. Spedytor (biuro) bez zmian.
-  const dolne = jestPrzedstawicielem()
-    ? [['dzis', 'dom', 'Dziś'], ['wizyty', 'kalendarz', 'Wizyty'], ['klienci', 'firma', 'Klienci'], ['szanse', 'trend', 'Szanse']]
-    : jestHandlowcem()
-    ? [['dzis', 'dom', 'Dziś'], ['zadania', 'zlecenia', 'Zadania'], ['szanse', 'trend', 'Szanse'], ['klienci', 'firma', 'Klienci']]
-    : maEkranSprzedazy()
-    ? [['pulpit', 'pulpit', 'Pulpit'], ['trasy', 'mapa', 'Trasy'], ['sprzedaz', 'trend', 'Sprzedaż'], ['klienci', 'firma', 'Klienci']]
-    : jestPrezesem()
-    ? [['pulpit', 'pulpit', 'Pulpit'], ['trasy', 'mapa', 'Trasy'], ['statystyki', 'wskazniki', 'Statystyki']]
-    : jestPodgladem()
-    ? [['pulpit', 'pulpit', 'Pulpit'], ['trasy', 'mapa', 'Trasy']]
-    : biuro
-    ? [['pulpit', 'pulpit', 'Pulpit'], ['trasy', 'mapa', 'Trasy'],
-       ['zalegle', 'klepsydra', 'Zaległe'], ['klienci', 'firma', 'Klienci']]
-    : [['moja', 'ciezarowka', 'Moja trasa'], ['zaladunek', 'paczka', 'Załadunek'],
-       mojeAuto ? ['mojeauto', 'pojazd', 'Moje auto'] : ['klienci', 'firma', 'Klienci'],
-       ['raporty', 'raporty', 'Raport']];     // krótko: „Raport pracy” zawijało się w dwa wiersze (ocena UX 2026-11-17)
+  const dolne = pozycjeDolnegoPaska(mojeAuto);
   const pasek = document.getElementById('pasek-dolny');
   pasek.innerHTML = dolne.map(([e, i, n]) =>
     `<button data-ekran="${e}"><span class="i">${GKIkony.html(i, 24)}</span><span>${n}</span></button>`).join('');
@@ -2535,8 +2580,10 @@ async function pokazEkran(nazwa, parametry) {
   if (jestPodgladem() && !ekranyPodgladu().includes(nazwa)) return;     // podgląd: tylko Pulpit i Trasy (Prezes: + Statystyki)
   if (tylkoSprzedaz() && !EKRANY_SPRZEDAWCY.includes(nazwa)) return;   // handlowiec i przedstawiciel: tylko swoje ekrany
   if (ekran.tylkoSprzedaz && !maEkranSprzedazy()) return;
+  if (ekran.widac && !ekran.widac()) return;                          // 18.12: ekran „KPI” (widziKpi)
   if (ekran.tylkoBiuro && !jestBiuro()) return;
   if (ekran.tylkoAdministrator && !jestAdministratorem()) return;
+  if (!ekranDozwolony(nazwa)) return;                                 // 18.12: ekrany kierowcy i sprzedawcy tylko dla nich
   // Wyjście z Ustawień przez menu, pasek albo powiadomienie — to samo pytanie o niezapisane zmiany co między częściami.
   if (stan.uz && stan.ekran === 'ustawienia' && nazwa !== 'ustawienia' && typeof moznaOpuscicGrupe === 'function'
       && document.querySelector('#tresc .ustawienia-ekran')) {
@@ -3771,7 +3818,7 @@ async function wejdzDoAplikacji() {
   if (zPowiadomienia) {
     try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* trudno */ }
   }
-  if (!otworzAdres(zPowiadomienia)) pokazEkran(tylkoSprzedaz() ? 'dzis' : jestBiuro() ? 'pulpit' : 'moja');
+  if (!otworzAdres(zPowiadomienia)) pokazEkran(ekranDomyslny());
   if (stan.uz.haslo_startowe && jestBiuro()) oknoStartowegoHasla();
   if (typeof pokazNoweZasady === 'function') pokazNoweZasady();     // 15.12.2026: raz na osobę (web/wz.js)
   // 16.12.2026: okno „Co nowego” raz po wydaniu + role dla Instrukcji (gk-instrukcja.js): rola, funkcje sprzedaży, „sprzedaz” = ekran Sprzedaży.

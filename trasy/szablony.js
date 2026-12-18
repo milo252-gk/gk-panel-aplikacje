@@ -256,16 +256,20 @@ EKRANY.zaladunek = {
       const bezPlyt = pozycje.filter(p => brakiZaladunku(p, wymPlyt).includes('płyty')).length;
       const niezgodne = pozycje.filter(p => p.zaladowano_o && p.zaladunek_zgodny === 0
                                             && p.dokument_podany).length;
+      const zMagazynu = !!trasa.zaladowane && typeof plakietkaZaladowane === 'function' && gotowe < pozycje.length;   // #11
       pole.innerHTML = `
         <div class="karta scisla">
           <div class="karta-gora"><h2 style="margin:0">Do załadowania<button type="button" class="miara-i gk-i" id="z-info"
               aria-label="Jak potwierdzać załadunek" aria-expanded="${instrukcjaOtwarta}" aria-controls="z-instrukcja">i</button></h2>
-            <span class="plakietka ${gotowe === pozycje.length ? 'p-dostarczone' : 'p-w_toku'}">
-              ${gotowe} z ${pozycje.length}</span></div>
-          ${/* Decyzja właściciela 18.12: „Załadowane HH:MM · imię” — magazyn załadował auto w GK Produkcja; własne odhaczanie kierowcy bez zmian. */
-            trasa.zaladowane && typeof plakietkaZaladowane === 'function' ? `<div class="zaladunek-magazynu">${plakietkaZaladowane(trasa)}</div>` : ''}
-          <div class="postep"><i class="ok" style="width:${
-            pozycje.length ? gotowe / pozycje.length * 100 : 0}%"></i></div>
+            ${zMagazynu ? '' : `<span class="plakietka ${gotowe === pozycje.length ? 'p-dostarczone' : 'p-w_toku'}">
+              ${gotowe} z ${pozycje.length}</span>`}</div>
+          ${/* Decyzja właściciela 18.12: „Załadowane HH:MM · imię” — magazyn załadował auto w GK Produkcja; własne odhaczanie kierowcy bez zmian.
+               Przegląd 18.12 #11: gdy magazyn załadował, a kierowca nie odhaczył wszystkiego, licznik „0 z N” i pasek postępu ustępują
+               „Załadowane przez magazyn HH:MM · imię” (sprzeczne obok siebie); kierowca może dalej odhaczać pozycje. */
+            zMagazynu ? `<div class="zaladunek-magazynu">${plakietkaZaladowane(trasa, 'magazyn')}</div>`
+            : trasa.zaladowane && typeof plakietkaZaladowane === 'function' ? `<div class="zaladunek-magazynu">${plakietkaZaladowane(trasa)}</div>` : ''}
+          ${zMagazynu ? '' : `<div class="postep"><i class="ok" style="width:${
+            pozycje.length ? gotowe / pozycje.length * 100 : 0}%"></i></div>`}
           ${trasa.status === 'planowana' && trasa.start_o && gotowe < pozycje.length && (bezNumeru || bezZabrane || bezPlyt) ? `
             <div class="male zaladunek-stan${bezNumeru && bezZabrane ? ' dwa-braki' : ''}" id="z-stan"><span>${ikonka('zegar')}Pracuję od <b>${escHtml(samaGodzina(trasa.start_o))}</b></span>
               ${htmlBrakowZaladunku(bezNumeru, bezZabrane, bezPlyt)}</div>` : ''}
@@ -542,7 +546,20 @@ function wzNaTrasieZal(trasa) {
 /* To samo bez czekania — do rysowania ekranu Załadunku. */
 function ileDoZaladunku(trasa) {
   if (!trasa || !Array.isArray(trasa.przystanki)) return 0;
-  return trasa.przystanki.filter(p => brakiPozycji(p, !!trasa.plyty_wymagane, !!(trasa.wz_wymagane && trasa.status === 'planowana')).length > 0).length;
+  return trasa.przystanki.filter(p => brakiPozycjiTrasy(p, trasa).length > 0).length;
+}
+/* Decyzja właściciela 18.12 (przegląd #11): „Załadowane” przez magazyn w GK Produkcja (`trasa.zaladowane`) = wszystko załadowane —
+   kierowca nie musi odhaczać pozycji (numer zamówienia, „Sprawdzone — brak widocznych uszkodzeń”), może. Zostają: WZ od biura,
+   „Zabrane” przy rzeczy do zabrania dodatkowo i niezgodny numer (to nie jest brak odhaczenia). Bliźniak: zaladowane_przez_magazyn() w trasex.py. */
+function brakiPozycjiTrasy(p, trasa) {
+  const b = brakiPozycji(p, !!(trasa && trasa.plyty_wymagane), !!(trasa && trasa.wz_wymagane && trasa.status === 'planowana'));
+  return trasa && trasa.zaladowane && !dopisanyPoZaladunku(p, trasa) ? b.filter(x => x !== 'numer zamówienia' && x !== 'płyty') : b;
+}
+/* Recenzja 18.12: punkt dopisany przez biuro po „Załadowane” (utworzono > zaladowane.zapisano, oba czasem lokalnym programu) kierowca
+   potwierdza sam. Starszy program bez `zapisano` — jak dotąd (cały ładunek z magazynu). */
+function dopisanyPoZaladunku(p, trasa) {
+  const z = trasa && trasa.zaladowane && trasa.zaladowane.zapisano;
+  return !!(z && p && p.utworzono && String(p.utworzono) > String(z));
 }
 
 /* ====================== sprawdzanie płyt i „Do zabrania dodatkowo” (2026-12-07) ======================
@@ -622,7 +639,7 @@ function brakiDoWyjazdu(trasa) {
   // WZ trzymają tylko PRZED wyjazdem (właściciel 14.12) — w trasie żadnych blokad z powodu WZ
   const wz = !!(trasa && trasa.wz_wymagane && trasa.status === 'planowana');
   ((trasa && Array.isArray(trasa.przystanki)) ? trasa.przystanki : []).forEach(p => {
-    const b = brakiPozycji(p, wymagane, wz);
+    const b = trasa.zaladowane ? brakiPozycjiTrasy(p, trasa) : brakiPozycji(p, wymagane, wz);
     if (b.includes('WZ od biura')) w.wz_biura = (w.wz_biura || 0) + 1;
     if (wz) w.wz = true;
     if (b.includes('numer zamówienia')) w.numer++;
