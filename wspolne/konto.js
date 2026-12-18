@@ -196,8 +196,67 @@
       if (p && !ident.value) { ident.value = p; rysuj(); }
     };
     if (hala.na) hala.na('sesja', s => { if (s && !s.zalogowany && s.powod) setTimeout(wpiszPodpowiedz, 0); });
+    pilnujWejscia(hala);
     rysuj();
     return { tryb: () => sekret.dataset.tryb, odswiez: rysuj, haslo: rysuj };
+  }
+
+  /* E2 (kontrakt 1.50.0, właściciel 2026-12-17): każda z czterech ikon GK Produkcja (/lider/, /ur/, /kj/, /panel/) wpuszcza role
+     całej grupy, ale do wspólnej powłoki (E4) każda pokazuje tylko ekrany swojego działu. Osoba bez roli tej ikony (np. mechanik
+     zalogowany przez /lider/) zamiast ekranów, które i tak by jej odmówiły, widzi jedno okno: gdzie są jej ekrany (Hala.wejscieOsoby)
+     i przycisk do tej aplikacji albo „Wyloguj”. Okna nie da się zamknąć klawiszem Esc. Rejestruje je poleLogowania — wołają je
+     wszystkie cztery aplikacje; sprawdzenie po starcie (z pamięci telefonu) i po każdym logowaniu. */
+  function pilnujWejscia(hala) {
+    if (!hala || typeof hala.na !== 'function' || typeof hala.zalogowany !== 'function' || hala._pilnujWejscia
+        || typeof document === 'undefined' || !document.body) return;
+    hala._pilnujWejscia = true;
+    const sprawdz = () => {
+      const istnieje = document.getElementById('hala-okno-wejscia');
+      const w = hala.zalogowany() && global.Hala && global.Hala.wejscieOsoby
+        ? global.Hala.wejscieOsoby(hala.pracownik, hala.aplikacja, hala.kontrakt) : { wlasne: true };
+      if (w.wlasne) { if (istnieje && istnieje.open) istnieje.close(); return; }
+      const d = okno('hala-okno-wejscia');
+      const apl = (hala.kontrakt && hala.kontrakt.aplikacje) || {};
+      const tu = (apl[hala.aplikacja] || {}).nazwa || 'Ta aplikacja';
+      d.innerHTML = `
+        <form method="dialog">
+          <h2 id="hala-okno-wejscia-tytul">${w.cel ? `Otwórz ${esc(w.cel.nazwa)}` : 'Brak ekranów dla Twojej funkcji'}</h2>
+          <p class="hala-okno-opis">${esc((hala.pracownik || {}).nazwa || '')} · ${w.cel
+            ? `Twoje ekrany są w aplikacji ${esc(w.cel.nazwa)}. ${esc(tu)} pokazuje na razie tylko ekrany swojego działu.`
+            : `${esc(tu)} nie ma ekranów dla Twojej funkcji. Zaloguj się w swojej aplikacji GK.`}</p>
+          <div class="hala-okno-przyciski"><button type="button" data-wyloguj>Wyloguj</button>${w.cel
+            ? `<button class="glowny" type="button" data-otworz>Otwórz ${esc(w.cel.nazwa)}</button>` : ''}</div>
+        </form>`;
+      d.querySelector('[data-wyloguj]').addEventListener('click', () => { d.close(); hala.wyloguj(); });
+      const otworz = d.querySelector('[data-otworz]');
+      // Adres względny jak skrotyDoPanelu: na Pages i na hubie wejścia leżą obok siebie (/<repo>/lider/ → /<repo>/ur/).
+      if (otworz) otworz.addEventListener('click', () => { global.location.href = `../${w.cel.kod}/`; });
+      d.classList.add('hala-okno-bez-x');                // okna-x.js nie dokłada X — wybór tylko przyciskami
+      if (!d.dataset.bezEsc) {
+        d.dataset.bezEsc = '1';
+        d.addEventListener('cancel', ev => ev.preventDefault());
+        // Przeglądarka, która mimo to zamknie okno (stara, bez blokady Esc): wraca, dopóki osoba jest zalogowana w cudzej ikonie.
+        d.addEventListener('close', () => setTimeout(sprawdz, 0));
+      }
+      if (!d.open) d.showModal();
+    };
+    hala.na('start', () => setTimeout(sprawdz, 0));
+    hala.na('sesja', () => setTimeout(sprawdz, 0));
+    hala.na('inne_konto', komunikatInnegoKonta);
+  }
+
+  /* 1.50.0 (dopisek, właściciel 17.12): hub odrzucił zadanie zmianowe innej zmiany na tym koncie (kod inna_zmiana_to_samo_konto) —
+     hala.js wylogowuje, a tu jedno okno z komunikatem „Zaloguj się na swoje konto.” (zostaje nad ekranem logowania). */
+  function komunikatInnegoKonta(e) {
+    const d = okno('hala-okno-inne-konto');
+    const tekst = (e && e.komunikat) || 'Zaloguj się na swoje konto.';
+    d.innerHTML = `
+      <form method="dialog">
+        <h2 id="hala-okno-inne-konto-tytul">${esc(tekst)}</h2>
+        <p class="hala-okno-opis">${esc(((e && e.pracownik) || {}).nazwa || 'To konto')} ma już dziś zadania cykliczne innej zmiany. Zapis nie wszedł — jest w „Odrzuconych”.</p>
+        <div class="hala-okno-przyciski"><button class="glowny" type="submit">OK</button></div>
+      </form>`;
+    if (!d.open) d.showModal();
   }
 
   /* Przycisk „Zmień hasło” (D43 §4) do wstawienia w dowolnym miejscu (Moje konto rysuje własny — sekcjaKonta). Konto ekranu go nie dostaje — hasło monitora zmienia
@@ -1106,7 +1165,7 @@
     if (global.HalaAktualizacja) global.HalaAktualizacja.wpiszWersje(el.querySelector('[data-wersja]'), o.aplikacja);
   }
 
-  global.HalaKonto = { aplikacjeNaTelefon, wierszeAplikacji, arkuszKodow, bezKodu, drukujKodyAplikacji, drukujKody, drukujArkusz, wczytajZXing, svgQR, zmienHaslo, ustawKonto, zaloguj, poleLogowania, przycisk, bledyHasla, trescUstawienia,
+  global.HalaKonto = { pilnujWejscia, aplikacjeNaTelefon, wierszeAplikacji, arkuszKodow, bezKodu, drukujKodyAplikacji, drukujKody, drukujArkusz, wczytajZXing, svgQR, zmienHaslo, ustawKonto, zaloguj, poleLogowania, przycisk, bledyHasla, trescUstawienia,
                        bezSieci, mojeKonto, personalizacja, trescPersonalizacji, trescWygladu, przyciskPersonalizacji, sekcjaKonta, trescSekcjiKonta, ekranUstawien,
                        opisSynchronizacji, trescCudzych, IKONA_KONTA, powiadomienia, trescPowiadomien, ETYKIETY,
                        synchronizujWyglad, wyslijWyglad, pilnujWygladu,

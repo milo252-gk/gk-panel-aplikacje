@@ -331,6 +331,13 @@
           <label>Kto<select name="zrodlo"><option value="">Lider i Kontrola Jakości</option><option value="lider">Lider</option><option value="kj">Kontrola Jakości</option></select></label>
         </form>
         <div id="lista-prob" class="lista"></div>
+        <!-- 1.51.0 (właściciel 17.12): „Nie mogę” za miesiąc — kto, ile razy, rodzaje, lista z opisami i numerami zadań (wyniki-widok.js). -->
+        <h3 id="t-nie-moge" class="sekcja-prob">„Nie mogę” w miesiącu</h3>
+        <form class="filtry-zlecen" id="nie-moge-filtr" autocomplete="off">
+          <label>Miesiąc<select name="miesiac"></select></label>
+          <span data-nie-moge-pobierz></span>
+        </form>
+        <div id="nie-moge-tresc"></div>
       </div>
       <!-- Eksport (właściciel 2026-12-14; zakładka `pliki`, dawniej „Pliki”): u góry okno Eksport (eksport-okno.js — Zadania, RCP, KJ i UR
            jako ZIP / PDF / Excel z huba), pod nim „Zestawienia” (D32, pliki HalaEksport; od 14.12 wieczór wiersze jak Panel SP rysuje
@@ -796,6 +803,9 @@
     </div>
     <label class="zaznacz" id="osoba-usun-karte" hidden><input type="checkbox" name="usun_karte"> Karta zgubiona — usuń (stary kod przestanie działać)</label>
     <label class="zaznacz"><input type="checkbox" name="aktywny" checked> Konto aktywne (odznacz, gdy osoba odchodzi)</label>
+    <!-- 1.50.0 (właściciel 17.12): blokada zadań zmianowych innej zmiany — tylko dla kont jednej osoby (konta wspólne bez niej). -->
+    <label class="zaznacz"><input type="checkbox" name="jedna_zmiana"> Jedna zmiana dziennie</label>
+    <p class="slaby konto-drobne">Konto jednej osoby na jednej zmianie — nie przyjmie zadań zmianowych z innej zmiany tego samego dnia.</p>
     <!-- D43: działania na koncie istniejącej osoby — od razu w hubie, bez „Zapisz”. -->
     <fieldset id="osoba-konto" hidden><legend>Hasło i dostęp</legend>
       <p class="slaby konto-drobne" id="osoba-stan-hasla"></p>

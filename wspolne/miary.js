@@ -67,7 +67,7 @@
     wyniki_miesiac: { nazwa: 'W tym miesiącu',
       tekst: 'Wszystkie zadania z terminem w bieżącym miesiącu kalendarzowym — niezależnie od wybranego okresu.' },
     wyniki_wziete: { nazwa: 'Wzięte bez przypisania',
-      tekst: 'Zadania dla działu bez wskazanej osoby, które ta osoba wzięła na siebie („Przyjmuję”) albo od razu zrobiła.' },
+      tekst: 'Zadania dla działu bez wskazanej osoby, które ta osoba zrobiła (albo, w starszych zadaniach, wzięła na siebie „Przyjmuję”).' },
     wyniki_odrzucone: { nazwa: 'Zwrócone',
       tekst: 'Stan na dziś: zadania ze śladem zwrotu („Zwróć” kierownika albo Menedżera). Zadanie zwrócone kilka razy liczy się raz, a po zwrocie należy do osoby, która pracuje nad nim teraz. Pod spodem pozycje zadań cyklicznych zwrócone osobno.' },
     // Decyzja właściciela 10.12 — „Moje wyniki” pracownika (GK Produkcja, GK Magazyn, UR, KJ): kafelek na pierwszym ekranie i porównanie z działem.

@@ -86,10 +86,22 @@ self.addEventListener('push', e => {
   })());
 });
 
+/* E2 (kontrakt 1.50.0, „push po osobie”): hub może przysłać tej ikonie powiadomienie innego wejścia GK Produkcja z kotwicą
+   z przedrostkiem modułu ('#ur/awaria/7', '#panel'). Własny przedrostek zdejmujemy ('#lider/awarie' w /lider/ → '#awarie');
+   cudzego modułu ta ikona jeszcze nie pokazuje (wspólna powłoka — E4), więc otwieramy to, co ma każde wejście: Zadania
+   ('#zlecenia') albo ekran startowy (''), gdzie osoba zobaczy też podpowiedź właściwej ikony. Kotwice bez przedrostka — bez zmian. */
+function halaPushAdresWejscia(adres) {
+  const m = /^#(lider|ur|kj|panel)(?:\/(.*))?$/.exec(adres || '');
+  if (!m) return adres || '';
+  const czesci = new URL(self.registration.scope).pathname.split('/').filter(Boolean);
+  if (m[1] === czesci[czesci.length - 1]) return m[2] ? '#' + m[2] : '';
+  return /^zlecenia(\/|$)/.test(m[2] || '') ? '#zlecenia' : '';
+}
+
 if (self.HALA_PUSH_OBSLUZ_KLIK === true) {
   self.addEventListener('notificationclick', e => {
     e.notification.close();
-    const adres = (e.notification.data && e.notification.data.adres) || '';
+    const adres = halaPushAdresWejscia((e.notification.data && e.notification.data.adres) || '');
     e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(okna => {
       const moje = okna.find(o => new URL(o.url).pathname.startsWith(new URL(self.registration.scope).pathname));
       if (moje) { if (adres) moje.postMessage({ typ: 'otworz', adres }); return moje.focus(); }

@@ -593,6 +593,7 @@
     $('osoba-usun-karte').hidden = !(u.karta && osoba && osoba.ma_karte);
     $('osoba-karta-pole').hidden = !u.karta;
     fp.aktywny.checked = !osoba || osoba.aktywny !== false;
+    fp.jedna_zmiana.checked = !!(osoba && osoba.jedna_zmiana);
     fp.querySelector('.blad').hidden = true;
     // D43: działania na koncie istniejącej osoby (hasło startowe, wyloguj wszędzie, usuń) — nie dla siebie samego.
     $('osoba-konto').hidden = !osoba;
@@ -730,7 +731,8 @@
     const w = W.pracownikZFormularza({ nazwa: fp.nazwa.value, role: wybrane('role'), linie: wybrane('linie'),
                                        pin: u.pin ? fp.pin.value : '', haslo: edytowany || !u.haslo ? '' : fp.haslo.value,
                                        karta: u.karta ? fp.karta.value : '', usun_karte: u.karta && fp.usun_karte.checked,
-                                       aktywny: fp.aktywny.checked, telefon: fp.telefon.value }, edytowany, lista);
+                                       aktywny: fp.aktywny.checked, telefon: fp.telefon.value,
+                                       jedna_zmiana: fp.jedna_zmiana.checked }, edytowany, lista);
     const blad = fp.querySelector('.blad');
     if (w.bledy.length) { pokazBladOkna(blad, w.bledy.join(' ')); return; }
     // D49: zarządzający widzi tylko swój zespół, więc login techniczny z imienia mógłby trafić na osobę spoza listy

@@ -1152,7 +1152,7 @@
 
   /* D55: filtry listy zleceń. Okres dłuższy niż 2 dni (Zamknięte) — dociągamy zlecenia z serwera (GET /stan/zlecenie?od=),
      telefon/Panel trzyma w pamięci tylko dwie doby. */
-  const filtry = { dzial: '', osoba: '', okres: 2, spoznione: false, rodzaj: '', status: '', linia: '', maszyna: '', od: '', doDnia: '', sort: '', pulpitSort: '' };
+  const filtry = { dzial: '', osoba: '', okres: 2, spoznione: false, rodzaj: '', status: '', linia: '', maszyna: '', od: '', doDnia: '', sort: W.SORT_DOMYSLNY, pulpitSort: '' };
   let starsze = { od: null, lista: [], wczytuje: false };
   /* ------------------------------------------------------------ Unifikacja E4 (właściciel 2026-11-23): „Aktualna zmiana” na Pulpicie
      Dawny „W toku” i „Do odbioru” z ekranu Zlecenia, z tymi samymi wierszami i akcjami (wierszZlecenia, obsluzKlikZlecenia, zgloszenia.js),
@@ -1247,7 +1247,7 @@
     // Klucz jako literał „hala.panel.filtry.” + id (to samo co W.KLUCZ_FILTROW): test t_dostep pilnuje przedrostka „hala.” w kodzie.
     const zapis = W.filtryZPamieci(pamiec.czytaj('hala.panel.filtry.' + ja));
     Object.assign(filtry, { dzial: dzialDomyslny(), osoba: '', rodzaj: '', status: '', linia: '', maszyna: '', od: '', doDnia: '', spoznione: false,
-                            sort: '', okres: 2, pulpitSort: '' }, zapis || {});
+                            sort: W.SORT_DOMYSLNY, okres: 2, pulpitSort: '' }, zapis || {});
     if (zapis && !zapis.dzial) filtry.dzial = '';                         // zapisane „wszystkie” zostaje „wszystkie” (kierownik działu: niżej)
     if (filtry.dzial === W.MOJE_DZIALY && !mojeDzialy()) filtry.dzial = '';
     filtry.dzial = W.dzialFiltra(filtry.dzial, mojeDzialy(), pelnyWgladZadan());
@@ -1387,7 +1387,7 @@
   // „Wyczyść filtry” wraca do stanu wyjściowego (dział lidera UR i kierownika KJ — „mój dział i moje”, jak po pierwszym zalogowaniu); kolejność
   // Pulpitu to osobny wybór i zostaje.
   $('filtry-czysc').addEventListener('click', () => {
-    Object.assign(filtry, { dzial: dzialDomyslny(), osoba: '', rodzaj: '', status: '', linia: '', maszyna: '', od: '', doDnia: '', spoznione: false, sort: '', okres: 2 });
+    Object.assign(filtry, { dzial: dzialDomyslny(), osoba: '', rodzaj: '', status: '', linia: '', maszyna: '', od: '', doDnia: '', spoznione: false, sort: W.SORT_DOMYSLNY, okres: 2 });
     zapiszFiltry();
     narysuj();
   });
@@ -1498,7 +1498,7 @@
     // Zgłoszenia, narzędzia i BHP czekające na kierownika są w „W toku” i w „Do odbioru”; Przepadło ich nie dotyczy.
     const inne = !ZG ? [] : filtrZlecen === 'otwarte' || filtrZlecen === 'do-zamkniecia' ? ZG.wiersze(d, 'do-zamkniecia') : filtrZlecen === 'zamkniete' ? ZG.wiersze(d, 'zamkniete') : [];
     const fm = Object.assign({}, filtry, { mojeDzialy: mojeDzialy() || [], ja: hala.pracownik && hala.pracownik.id });
-    // „Więcej filtrów”: sortowanie wybrane przez osobę zastępuje kolejność domyślną całej listy; M = wszystko w tej zakładce.
+    // Kolejność (właściciel 2026-12-17): zawsze po dacie zlecenia — „Od najnowszych” (domyślnie) albo „Od najstarszych”; M = wszystko w tej zakładce.
     const nazwyFiltrow = rysujFiltryDodatkowe(d, zlecenia);
     const wiersze = W.sortujWgDaty(W.polaczZadania(W.filtrujZlecenia(zlecenia, fm), W.filtrujZlecenia(inne, fm)), filtry.sort);
     rysujStanFiltrow(nazwyFiltrow, wiersze.length, zlecenia.length + inne.length);

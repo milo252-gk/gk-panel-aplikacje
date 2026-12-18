@@ -134,7 +134,7 @@
   function rysuj(d) {
     ustawZakladke();
     if (st.zakladka === 'pliki') odswiezPliki(false);
-    if (st.zakladka === 'raporty') { P.rysujRaporty(d); return; }
+    if (st.zakladka === 'raporty') { P.rysujRaporty(d); rysujNieMoge(); return; }
     if (st.zakladka === 'wyniki') rysujWyniki(d);
   }
 
@@ -368,6 +368,67 @@
       rap.od = ''; rap.do = ''; rap.blad = '';
       P.narysuj();
     });
+  }
+
+  /* 1.51.0 (właściciel 17.12): Raporty → „Nie mogę” za miesiąc. Dane z huba (GET /api/v1/panel/nie-moge — każde naciśnięcie „Nie mogę”),
+     wczytane przy pierwszym otwarciu i po zmianie miesiąca (nie przy każdym zdarzeniu z hali). Pobierz: Excel/PDF/Word/CSV jak zestawienia
+     (HalaEksport rodzaj „nie_moge” — ten sam wybór wpisów w hubie). Bez sieci — zdanie zamiast tabeli. */
+  const nm = { miesiac: '', dane: null, blad: '', wczytuje: false, dla: '', kiedy: 0 };
+  const tdNm = (et, v) => `<td data-et="${esc(et)}">${esc(v)}</td>`;
+  function htmlNieMoge() {
+    if (nm.blad) return `<p class="slaby">${esc(nm.blad)}</p>`;
+    if (!nm.dane) return '<p class="slaby">Wczytuję…</p>';
+    const w = W.nieMogeWidok(nm.dane);
+    if (w.pusto) return '<p class="slaby">W tym miesiącu nikt nie użył „Nie mogę”.</p>';
+    return `<p class="slaby okres-opis">${esc(w.podsumowanie)}</p>
+      <div class="tabela-przewijana"><table class="tabela-osob tabela-wynikow bez-dzialu nie-moge-osoby">
+        <thead><tr><th>Osoba</th><th>Ile razy</th><th>Rodzaje</th></tr></thead>
+        <tbody>${w.osoby.map(o => `<tr><td class="osoba">${esc(o.nazwa)}</td>${tdNm('Ile razy', o.ile)}${tdNm('Rodzaje', o.rodzaje)}</tr>`).join('')}</tbody></table></div>
+      <div class="tabela-przewijana"><table class="tabela-osob tabela-wynikow nie-moge-lista">
+        <thead><tr><th>Zadanie</th><th>Kiedy</th><th>Osoba</th><th>Dział</th><th>Rodzaj</th><th>Opis</th></tr></thead>
+        <tbody>${w.lista.map(x => `<tr><td class="osoba">${esc(x.zadanie)}</td>${tdNm('Kiedy', x.kiedy)}${tdNm('Osoba', x.osoba)}${tdNm('Dział', x.dzial)}${tdNm('Rodzaj', x.rodzaj)}${tdNm('Opis', x.opis)}</tr>`).join('')}</tbody></table></div>`;
+  }
+  async function wczytajNieMoge(m) {
+    nm.wczytuje = true; nm.blad = ''; nm.dla = m.kod; nm.kiedy = Date.now();
+    try {
+      const r = await hala.zapytaj('GET', `/api/v1/panel/nie-moge?od=${m.od}&do=${m.do}`);
+      if (nm.dla === m.kod) nm.dane = r || {};
+    } catch (e) {
+      if (nm.dla === m.kod) nm.blad = (e && e.kod) ? (e.message || 'Nie udało się wczytać.') : 'Raport wymaga połączenia z serwerem. Sprawdź sieć i otwórz Raporty jeszcze raz.';
+    }
+    if (nm.dla === m.kod) nm.wczytuje = false;
+    if ($('nie-moge-tresc')) $('nie-moge-tresc').innerHTML = htmlNieMoge();
+  }
+  function rysujNieMoge() {
+    const f = $('nie-moge-filtr'), el = $('nie-moge-tresc');
+    if (!f || !el || !W.miesiaceNieMoge) return;
+    const miesiace = W.miesiaceNieMoge(hala.teraz());
+    if (!miesiace.some(m => m.kod === nm.miesiac)) nm.miesiac = miesiace[0].kod;
+    const opcje = miesiace.map(m => `<option value="${esc(m.kod)}">${esc(m.nazwa)}</option>`).join('');
+    if (f.miesiac.dataset.html !== opcje) { f.miesiac.innerHTML = opcje; f.miesiac.dataset.html = opcje; }
+    f.miesiac.value = nm.miesiac;
+    const pob = f.querySelector('[data-nie-moge-pobierz]');
+    if (pob && !pob.dataset.gotowe && window.GKPliki && window.HalaEksport) {
+      pob.dataset.gotowe = '1';
+      pob.innerHTML = window.GKPliki.menu({ grupy: [{ co: 'zestawienie', formaty: ['xlsx', 'pdf', 'docx', 'csv'] }] });
+      window.GKPliki.podepnij(pob, x => {
+        const m = W.miesiaceNieMoge(hala.teraz()).find(y => y.kod === nm.miesiac);
+        return m && window.HalaEksport.pobierzZestawienie(hala, 'nie_moge', m.od, m.do, x.format, (t, r) => P.komunikat(t, r));
+      });
+    }
+    const m = miesiace.find(x => x.kod === nm.miesiac);
+    // Inny miesiąc — wczytaj; po błędzie (bez sieci) ponów najwyżej co 30 s, nie przy każdym zdarzeniu z hali.
+    if (nm.dla !== m.kod || (nm.blad && !nm.wczytuje && Date.now() - nm.kiedy > 30000)) { nm.dane = null; wczytajNieMoge(m); }
+    const html = htmlNieMoge();
+    if (el.innerHTML !== html) el.innerHTML = html;
+  }
+  if ($('nie-moge-filtr')) {
+    $('nie-moge-filtr').addEventListener('change', ev => {
+      if (!ev.target || ev.target.name !== 'miesiac') return;
+      nm.miesiac = ev.target.value; nm.dla = ''; nm.dane = null;
+      rysujNieMoge();
+    });
+    $('nie-moge-filtr').addEventListener('submit', ev => ev.preventDefault());
   }
 
   $('statystyki-zakladki').addEventListener('click', ev => {

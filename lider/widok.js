@@ -941,7 +941,9 @@
       ? `Ładuj od końca: najpierw towar na punkt ${punkty.length} (ostatni), na koniec na punkt 1 — ma stać najbliżej drzwi.` : '';
     const auto = [t.auto, t.rejestracja].filter(Boolean).join(' ');
     // Godzina „7:05” z Panelu SP → „07:05”, żeby kolejność tras dnia liczyła się po tekście.
-    const godz = t.wyjazd ? String(t.wyjazd).padStart(5, '0') : '';
+    // 17.12 (w4): bez godziny wpisanej na trasie — domyślna z planu GK Strefa Płyt (`wyjazd_plan`; starszy program pola nie wysyła).
+    const wyj = t.wyjazd || t.wyjazd_plan;
+    const godz = wyj ? String(wyj).padStart(5, '0') : '';
     return { nr: t.nr || '', nazwa: t.nazwa || '', dzien: t.data, godz, kierowca: t.kierowca || 'Bez kierowcy', auto: auto || 'Bez auta',
              wyjazd: godz ? `Wyjazd ${godz}` : 'Bez godziny wyjazdu', stan: STAN_TRASY[t.status] || STAN_TRASY.planowana,
              punkty, zaladunek, ilePunktow: liczebnik(punkty.length, 'punkt', 'punkty', 'punktów'),
@@ -981,8 +983,20 @@
     };
   }
 
+  /* 17.12 (Załaduj auto → „Otwórz Spedycję”): zakładka, na której leży trasa z danego dnia — dziś (i dawniej) Dziś, jutro Jutro, dalej Tydzień. */
+  function zakladkaSpedycji(dzien, teraz) {
+    const dzis = H().dzienZakladu(teraz), jutro = dzienPo(dzis, 1);
+    return !dzien || dzien <= dzis ? 'dzis' : dzien === jutro ? 'jutro' : 'tydzien';
+  }
+  /* Adres powiadomienia „#spedycja/<data>/<nr>” (hub: adres_spedycji) → { data, nr }; null — sam ekran Spedycji. */
+  function celSpedycji(adres) {
+    const m = /^#?spedycja\/(\d{4}-\d{2}-\d{2})\/([^/]+)$/.exec(String(adres || ''));
+    if (!m) return null;
+    try { return { data: m[1], nr: decodeURIComponent(m[2]) }; } catch (e) { return null; }
+  }
+
   global.LiderWidok = {
-    kafelekMaszyny, bezOdrzuconych,
+    kafelekMaszyny, bezOdrzuconych, zakladkaSpedycji, celSpedycji,
     mozeSpedycje, spedycjaNaPasku, spedycja, naglowekDnia, trasaSpedycji, SPEDYCJA_NIEAKTUALNA_MS, NAPIS_WZ_BEZ_NUMERU,
     wieleLinii, nazwaPriorytetu, coStoi, ruszyl, rodzajeZdarzenObsady, skanProby, punktyAudytuBhp, kluczBrudnopisu, zmianaFormularza, czekaNaWyslanie,
     opisCzekajacych, zakonczonaNaZmianie, przyciskiZmiany, zgloszenieZaczete, przebudowacZgloszenie, zgloszenieRozwiniete, napisZgloszenia, awarieNaEkranie, liczbyProby,

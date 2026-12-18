@@ -25,6 +25,8 @@
     proby: { nazwa: 'Próby KJ', role: POBIERAJA, opis: 'Próby Kontroli Jakości: wyrób, kto kontrolował, sprawdzone, braki i wady.' },
     partie: { nazwa: 'Partie brakowe', role: POBIERAJA, opis: 'Partie oznaczone jako brakowe: wyrób, ilość, powód, kto oznaczył i decyzja.' },
     bhp: { nazwa: 'Zgłoszenia BHP', role: POBIERAJA, opis: 'Zgłoszenia BHP: kiedy, gdzie, opis, kto zgłosił, stan i działania.' },      // D59
+    // 1.51.0 (właściciel 17.12): każde naciśnięcie „Nie mogę” w okresie (hala.py → _eksport_nie_moge / raport_nie_moge).
+    nie_moge: { nazwa: '„Nie mogę”', role: POBIERAJA, opis: 'Każde „Nie mogę” z okresu: kiedy, kto, numer i tytuł zadania, dział, rodzaj z listy i opis.' },
   };
 
   /* Czy osoba pobiera pliki ze Statystyk (zestawienia CSV, Excel/PDF Wyników, Raporty zmian PDF/Word)? */

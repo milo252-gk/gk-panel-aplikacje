@@ -302,6 +302,36 @@
   const TEKST_BRAK_WZ = 'Dodaj zdjęcie dokumentu WZ albo wpisz numer WZ';
   const TEKST_BEZ_POMINIECIA = 'Tej pozycji nie pomija się — zadanie zamyka się samo, bez odbioru. Dodaj zdjęcie albo numer WZ; gdy się nie da — „Nie mogę” z powodem.';
   const numerWz = v => (typeof v === 'string' ? v.split(/\s+/).filter(Boolean).join(' ').slice(0, 40) : '');
+  /* 1.50.0 (dopisek, właściciel 17.12): hub odrzuca zadanie zmianowe INNEJ zmiany tego samego dnia na tym samym koncie (ktoś
+     pracuje na cudzym koncie, bo telefon zostaje zalogowany 16 h). Bliźniak: hala.py → KOD_INNEJ_ZMIANY, TEKST_INNEJ_ZMIANY.
+     Klient pokazuje komunikat (zdarzenie 'inne_konto', okno w konto.js) i wylogowuje. */
+  const KOD_INNEJ_ZMIANY = 'inna_zmiana_to_samo_konto';
+
+  /* 1.51.0 (właściciel 17.12 ~20:45): „Nie mogę” — najpierw rodzaj z listy (stale.powody_nie_moge; bez kontraktu lista niżej), potem opis.
+     Niezbyt restrykcyjnie: odrzucamy tylko oczywiste śmieci — mniej niż 10 liter, mniej niż 2 różne słowa, same „ok”/„nie wiem”/„brak”,
+     ten sam znak w kółko, przepisana nazwa rodzaju. „brak folii na magazynie” przechodzi. Bliźniak: hala.py → blad_powodu_nie_moge
+     (wektory wektory-reduktora.json → powod_nie_moge). Hub odrzuca śmieci z kodem KOD_POWODU_NIE_MOGE tylko w zapisach z rodzajem. */
+  const POWODY_NIE_MOGE = [
+    { kod: 'brak_materialu', nazwa: 'Brak materiału' }, { kod: 'awaria', nazwa: 'Awaria maszyny lub narzędzia' },
+    { kod: 'pilniejsze', nazwa: 'Pilniejsze zadanie od przełożonego' }, { kod: 'brak_ludzi', nazwa: 'Brak ludzi na zmianie' },
+    { kod: 'inny', nazwa: 'Inny powód' }];
+  const KOD_POWODU_NIE_MOGE = 'powod_nie_moge';
+  const PODPOWIEDZ_NIE_MOGE = 'Napisz krótko, co przeszkodziło — np. „brak folii stretch, czekam na dostawę”.';
+  const BRAK_RODZAJU_NIE_MOGE = 'Wybierz z listy, co przeszkodziło.';
+  const SLOWA_PUSTE_NIE_MOGE = new Set(['ok', 'okej', 'oki', 'nie', 'tak', 'brak', 'wiem', 'x', 'xx', 'xxx', 'nic', 'bo', 'jest', 'no', 'to']);
+  const slowaPowodu = t => (String(t || '').toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).filter(x => /\p{L}/u.test(x));
+  function bladPowoduNieMoge(rodzaj, opis, powody) {
+    const lista = Array.isArray(powody) && powody.length ? powody : POWODY_NIE_MOGE;
+    const r = lista.find(p => p && p.kod === rodzaj);
+    if (!r) return BRAK_RODZAJU_NIE_MOGE;
+    const slowa = slowaPowodu(opis), litery = String(opis || '').toLowerCase().match(/\p{L}/gu) || [];
+    const rozne = new Set(slowa), nazwy = new Set(lista.map(p => slowaPowodu(p && p.nazwa).join(' ')));
+    if (litery.length < 10 || rozne.size < 2 || new Set(litery).size < 3 || [...rozne].every(x => SLOWA_PUSTE_NIE_MOGE.has(x))
+        || nazwy.has(slowa.join(' '))) return PODPOWIEDZ_NIE_MOGE;
+    return null;
+  }
+  const nazwaPowoduNieMoge = (kod, powody) => ((Array.isArray(powody) && powody.length ? powody : POWODY_NIE_MOGE).find(p => p && p.kod === kod) || {}).nazwa || '';
+  const TEKST_INNEJ_ZMIANY = 'Zaloguj się na swoje konto.';
   function bladWzPozycji(p, typ, dane, bezOdbioru) {
     const q = p || {}, d = dane || {};
     if (typ === 'zlecenie.pozycja_pominieta' && (bezOdbioru === true || q.wymagaj_wz === true)) return TEKST_BEZ_POMINIECIA;
@@ -829,7 +859,7 @@
        * zlecenia — zlecone w oknie (`czas_zlecenia`; zaplanowane, jeszcze nie zlecone — D47 — go nie mają): liczba,
          wykonane (wykonane + zamknięte), terminowość z tych, które mają termin: w terminie = wykonane do terminu; po terminie
          = wykonane później, otwarte po minionym terminie albo przepadłe (D35); otwarte przed terminem, anulowane i „nie może”
-         się nie liczą. Ogółem, na dział i na wskazaną osobę (`wykonawca`), listy po kodzie. D76 (właściciel 2026-10-19:
+         się nie liczą. Ogółem, na dział i na osobę (1.51.0: ktoPracowal — kto zrobił, potem przydzielona, potem przyjęła), listy po kodzie. D76 (właściciel 2026-10-19:
          „licz tylko całość”): części rozdzielonego zlecenia (`nadrzedne`) nie liczą się nigdzie — liczy się całość, a całość
          „rozdzielona” po terminie jest po terminie jak otwarta.
      Nazwy (linie, działy, osoby) i procenty dokłada ekran.                                                              */
@@ -851,7 +881,8 @@
 
   /* Kto faktycznie pracował nad zleceniem (właściciel 2026-11-20): przy checkliście to osoba, która odhaczyła NAJWIĘCEJ pozycji
      (wykonane + pominięte, pole `autor` wpisu) — nie ten, kto kliknął na końcu („Nie mogę”, „Zrobione” po zmianie, auto-zatwierdzenie).
-     Bez odhaczonych pozycji: wykonał → przyjął → wykonawca → odrzucił. Remis rozstrzyga pierwsza osoba w kolejności zapisu.
+     Bez odhaczonych pozycji: wykonał → wykonawca → przyjął → odrzucił (1.51.0, właściciel 17.12: zwykłe zadania nie mają już „Przyjmuję” —
+     zadanie działu liczy się temu, kto je zrobił, potem osobie przydzielonej; `przyjal` zostaje dla starych zadań). Remis rozstrzyga pierwsza osoba w kolejności zapisu.
      Bliźniak: kto_pracowal w hala.py. Panel → „Zlecenia na osobę” i „Wyniki” liczą po tej samej osobie. */
   function ktoPracowal(d) {
     d = d || {};
@@ -862,7 +893,7 @@
     }
     let kto = null, ile = 0;
     for (const [id, n] of licz) if (n > ile) { kto = id; ile = n; }
-    return kto || d.wykonal || d.przyjal || d.wykonawca || d.odrzucil || null;
+    return kto || d.wykonal || d.wykonawca || d.przyjal || d.odrzucil || null;
   }
 
   function wskaznikiOkresu(dane, opcje) {
@@ -892,7 +923,7 @@
       if (wynik === null) continue;
       if (wynik) ogolem.wTerminie++; else ogolem.poTerminie++;
       dolicz(dzialy, d.dzial, wynik);
-      dolicz(osoby, d.wykonawca, wynik);
+      dolicz(osoby, ktoPracowal(d), wynik);     // 1.51.0: osoba jak w Wynikach (zrobił → przydzielona → przyjęła), bliźniak hala_kpi
     }
     return {
       awarie,
@@ -1054,6 +1085,35 @@
     const role = (pracownik && pracownik.role) || [];
     if (role.includes('admin')) return [{ tekst: 'Ustawienia w Panelu Zarządczym GK', adres: '../panel/#administracja' }];
     return [];
+  }
+
+  /* E2 (kontrakt 1.50.0, właściciel 2026-12-17): cztery ikony GK Produkcja (lider, ur, kj, panel) to wejścia jednej aplikacji —
+     hub wpuszcza przez każde role całej grupy (`aplikacje.<app>.grupa`), a uprawnienia dalej liczy po rolach osoby.
+     Czyste funkcje (testy: klient-testy.js):
+     - modulyOsoby → wejścia grupy, w których osoba ma rolę (`aplikacje.<app>.role`), zawsze z bieżącym wejściem na początku —
+       z tych przedrostków hala.zapytaj i hala.kamera przyjmują trasy (/api/v1/<moduł>/…); serwer i tak sprawdza role.
+     - wejscieOsoby → { wlasne, cel }: czy bieżące wejście pokazuje ekrany osoby (ma rolę tej aplikacji), a gdy nie — które
+       wejście jej podpowiedzieć ({ kod, nazwa }, pierwsze z `stale.grupy_aplikacji.<grupa>.kolejnosc`). Bez kontraktu: wlasne. */
+  function modulyOsoby(pracownik, aplikacja, kontrakt) {
+    const apl = (kontrakt && kontrakt.aplikacje) || {};
+    const grupa = (apl[aplikacja] || {}).grupa;
+    const role = (pracownik && pracownik.role) || [];
+    const wynik = [aplikacja];
+    if (!grupa) return wynik;
+    for (const [kod, a] of Object.entries(apl)) {
+      if (kod !== aplikacja && a && a.grupa === grupa && (a.role || []).some(r => role.includes(r))) wynik.push(kod);
+    }
+    return wynik;
+  }
+  function wejscieOsoby(pracownik, aplikacja, kontrakt) {
+    const apl = (kontrakt && kontrakt.aplikacje) || {};
+    const a = apl[aplikacja];
+    const role = (pracownik && pracownik.role) || [];
+    if (!a || !pracownik || (a.role || []).some(r => role.includes(r))) return { wlasne: true, cel: null };
+    const grupy = (kontrakt.stale && kontrakt.stale.grupy_aplikacji) || {};
+    const kolejnosc = ((grupy[a.grupa] || {}).kolejnosc || []).concat(Object.keys(apl));
+    const kod = kolejnosc.find(k => apl[k] && apl[k].grupa === a.grupa && (apl[k].role || []).some(r => role.includes(r)));
+    return { wlasne: false, cel: kod ? { kod, nazwa: apl[kod].nazwa || kod } : null };
   }
 
   /* Etap 6a (2026-11-10): „Moje zgłoszenia” w Liderze, UR i KJ — awarie i zgłoszenia nieprawidłowości zgłoszone przez zalogowaną
@@ -1970,10 +2030,13 @@
     /* Zapytanie do trasy rozszerzenia własnej aplikacji (<app>/serwer/rozszerzenie.py, KONTRAKT §7.1),
        np. hala.zapytaj('GET', '/api/v1/ur/kpi?od=…'). Tylko z siecią, bez kolejki — to odczyt albo
        polecenie, a nie fakt z hali (fakty idą przez hala.zapisz). Błąd huba rzuca Error z .kod jak reszta. */
+    /* E2 (1.50.0): przedrostki tras modułów dostępnych roli osoby (modulyOsoby) — własna aplikacja zawsze, np. kierownik UR
+       w Panelu także /api/v1/ur/…; uprawnienie i tak sprawdza hub (role trasy rozszerzenia). */
+    const przedrostkiModulow = () => modulyOsoby(h.pracownik, o.aplikacja, h.kontrakt).map(m => `/api/v1/${m}/`);
     h.zapytaj = (metoda, sciezka, cialo) => {
       const wlasna = `/api/v1/${o.aplikacja}/`;
       // „..” przeglądarka rozwija przed wysłaniem — /api/v1/ur/../admin/… trafiłoby poza rozszerzenie.
-      if (typeof sciezka !== 'string' || !sciezka.startsWith(wlasna) || /\/\.\.?(\/|$|\?)|\/\//.test(sciezka))
+      if (typeof sciezka !== 'string' || !przedrostkiModulow().some(p => sciezka.startsWith(p)) || /\/\.\.?(\/|$|\?)|\/\//.test(sciezka))
         return Promise.reject(new Error(`hala.zapytaj: tylko trasy rozszerzenia tej aplikacji (${wlasna}…)`));
       return api(metoda, sciezka, cialo);
     };
@@ -2026,10 +2089,11 @@
        w nagłówku (nigdy w adresie). Tylko /api/v1/<aplikacja>/kamery/<id>/(klatka|na-zywo). Błąd huba rzuca Error z .kod jak api();
        opcje.signal przerywa strumień (zamknięte okno podglądu). Bez limitu czasu: strumień trwa, dopóki ktoś ogląda. */
     h.kamera = async (sciezka, opcje) => {
-      const wlasna = `/api/v1/${o.aplikacja}/kamery/`;
+      // E2 (1.50.0): kamery modułu dostępnego roli (dziś tylko /api/v1/panel/kamery/ — Kierownik zakładu i zarząd), z każdego wejścia.
+      const wlasne = przedrostkiModulow().map(p => p + 'kamery/');
       // Wyjątek: klatka z Ustawień → Kamery (podgląd kanału przed włączeniem; hub wpuszcza tylko administratora).
       const zUstawien = typeof sciezka === 'string' && /^\/api\/v1\/admin\/kamery\/[0-9a-f]{8,32}\/klatka$/.test(sciezka);
-      if (!zUstawien && (typeof sciezka !== 'string' || !sciezka.startsWith(wlasna) || !/^\/api\/v1\/[a-z]+\/kamery\/[0-9a-f]{8,32}\/(klatka|na-zywo)(\?jakosc=hd)?$/.test(sciezka)))
+      if (!zUstawien && (typeof sciezka !== 'string' || !wlasne.some(p => sciezka.startsWith(p)) || !/^\/api\/v1\/[a-z]+\/kamery\/[0-9a-f]{8,32}\/(klatka|na-zywo)(\?jakosc=hd)?$/.test(sciezka)))
         throw new Error('hala.kamera: tylko obraz kamery własnej aplikacji');
       const nag = { 'X-Hala-Urzadzenie': urzadzenie() };
       const tokenZapytania = token;
@@ -2428,7 +2492,7 @@
        `autor`, hub sprawdza uprawnienie i zapisuje „przekazał”. Zwraca { wyslane, odrzucone }. */
     async function wyslijZdarzenia(autor, innaOsoba, przekaz) {
       let lista = kolejkaCache.filter(w => w.autor === autor);
-      let rozmiar = PACZKA, wyslane = 0, odrzucone = 0;
+      let rozmiar = PACZKA, wyslane = 0, odrzucone = 0, inneKonto = false;
       while (lista.length && !innaOsoba()) {
         const paczka = lista.slice(0, rozmiar);
         let r;
@@ -2464,12 +2528,20 @@
           const x = wyniki.get(w.zd.id);
           if (!x) continue;
           if (x.status === 'odrzucone') { odrzucone++; emituj('odrzucone', { zdarzenie: w.zd, powod: x.powod, autor: w.autor, przekaz: !!przekaz }); } else wyslane++;
+          if (x.status === 'odrzucone' && x.kod === KOD_INNEJ_ZMIANY && !przekaz) inneKonto = true;
         }
         await odswiezKolejke();
         lista = kolejkaCache.filter(w => w.autor === autor);
         if (paczka.every(w => !wyniki.has(w.zd.id))) break;       // hub nic nie rozpoznał — nie kręcimy się w kółko
       }
-      return { wyslane, odrzucone };
+      /* 1.50.0: cudze konto na innej zmianie — najpierw cała kolejka tej osoby (odrzucone idą na półkę „Odrzucone”, nic nie
+         wraca do kolejki, więc bez pętli i bez kolejnych wylogowań przy następnym logowaniu), potem JEDEN komunikat i wylogowanie
+         (h.wyloguj — jak przycisk Wyloguj: kolejki i danych offline innych osób nie rusza). */
+      if (inneKonto && !innaOsoba()) {
+        emituj('inne_konto', { komunikat: TEKST_INNEJ_ZMIANY, kod: KOD_INNEJ_ZMIANY, pracownik: h.pracownik });
+        await h.wyloguj();
+      }
+      return { wyslane, odrzucone, inneKonto };
     }
 
     h.synchronizuj = async zaswiezoMs => {      // zaswiezoMs (liczba, tylko z logowania): pomiń dociąganie tuż po dociągnięciu przez strumień
@@ -3028,6 +3100,13 @@
     }
     const zB64u = t => { const b = atob(t.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - t.length % 4) % 4));
       return Uint8Array.from(b, c => c.charCodeAt(0)); };
+    /* E2 (1.50.0, „push po osobie”): `front` = grupa wejścia (GK Produkcja) — hub może przysłać tu powiadomienie innego wejścia
+       tej grupy (kotwica z przedrostkiem modułu, np. #ur/awaria/…; hala-push-sw.js otwiera z niej to, co ta ikona umie pokazać),
+       gdy osoba nie ma powiadomień w tamtej ikonie. Bez kontraktu (pierwsze uruchomienie bez sieci) pola nie ma = jak dotąd. */
+    const cialoPush = sub => {
+      const grupa = ((h.kontrakt && h.kontrakt.aplikacje && h.kontrakt.aplikacje[o.aplikacja]) || {}).grupa;
+      return Object.assign({ subskrypcja: sub.toJSON() }, grupa ? { front: grupa } : {});
+    };
 
     // Worker pyta hub o treść powiadomienia sam — musi znać jego adres (hub bywa pod innym adresem niż aplikacja):
     // podajHubWorkerowi (wyżej, przy adresie huba) po włączeniu, po logowaniu i po zmianie adresu.
@@ -3046,7 +3125,7 @@
         const { klucz } = await api('GET', '/api/v1/push/klucz');
         let sub = await rej.pushManager.getSubscription();
         if (!sub) sub = await rej.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: zB64u(klucz) });
-        await api('POST', '/api/v1/push/zapisz', { subskrypcja: sub.toJSON() });
+        await api('POST', '/api/v1/push/zapisz', cialoPush(sub));
         podajHubWorkerowi(rej);
         await pamiec.zapisz('push', true);
         await pamiec.zapisz('push-klucz', klucz);
@@ -3076,7 +3155,7 @@
         if (sub && kluczSub && kluczSub !== klucz) { try { await sub.unsubscribe(); } catch (e) { /* i tak zrobimy nową */ } sub = null; }
         const rej = await navigator.serviceWorker.ready;
         if (!sub) sub = await rej.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: zB64u(klucz) });
-        await api('POST', '/api/v1/push/zapisz', { subskrypcja: sub.toJSON() });
+        await api('POST', '/api/v1/push/zapisz', cialoPush(sub));
         await pamiec.zapisz('push-klucz', klucz);
         podajHubWorkerowi(rej);
       } catch (e) { /* spróbujemy przy następnym logowaniu */ }
@@ -3216,6 +3295,9 @@
           .catch(() => {})
           .finally(() => { if (token) { h.synchronizuj(); strumien(); } });
       }
+      // E2: koniec startu (osoba z pamięci telefonu jest już znana) — HalaKonto sprawdza wtedy wejście (wejscieOsoby). Aplikacje
+      // tego zdarzenia nie słuchają; logowanie i wylogowanie dalej ogłasza 'sesja'.
+      emituj('start', { zalogowany: h.zalogowany() });
       return h;
     };
 
@@ -3303,10 +3385,12 @@
     szablonDla, pozycjeZSzablonu, kolorChecklisty, checklistaZmiany, wykonawcyListy, pozycjeWystapienia, maszynyPozycji, skanyPozycji, postepPozycji, odbiorPozycji, mozeOdbieracPozycje, STATUSY_ODBIORU_POZYCJI, koniecOdbioru, koniecZwrotu, karencjaOdbioru, minutyPytaniaZamkniecia, pozycjeBezWykonania, oknoZamknieciaZmiany, przestojMs, czasNaprawyMs, czasReakcjiMs, formatCzasu, formatLicznika,
     odczytajKod, kodZeSkanu, zmniejszZdjecie, pasekPolaczenia, sciezkaUstawien, ustawieniaPodWiecej, czekaNaWyslanie, nieWyslane, ZAPIS_NIE_WSZEDL, pusteNieWyslane, zdjeciaCzekaja, zdjeciaNieWyslane, wystapieniaStale, zmianyPlanowe, zmianyDnia, planDnia, dzienHarmonogramu, swietaPL, celeStalego, opisTerminu, jestKonflikt, UWAGA_CZASU, UWAGA_PO_PRZERWIE,
     RODZAJE_URLOPU, nazwaRodzajuUrlopu,
-    kpiAwarii, OPIS_MTBF, przestojWOknieMs, alertAktywny, loginZNazwy, moznaAnulowacZlecenie, moznaAnulowacAwarie, skrotyDoPanelu, wierszeMoichZgloszen, mozeCofnac, skrotOsoby, otwartaAwariaMaszyny, podpowiedzODuplikacie, mozeDopisacDoAwarii, dzialyOsoby, nazwaRoliMenu, NAJWYZSZA_ROLA, mozeOdebracZlecenie, jestPrezesem, zlecilPrezes, mozeUrlopOsoby, naUrlopie, wskaznikiOkresu, terminowoscZlecenia, ktoPracowal, dzienZakladu, mozeUrlopyZespolu, urlopyLista, osobyDoUrlopow, urlopZFormularza,
+    kpiAwarii, OPIS_MTBF, przestojWOknieMs, alertAktywny, loginZNazwy, moznaAnulowacZlecenie, moznaAnulowacAwarie, skrotyDoPanelu, modulyOsoby, wejscieOsoby, wierszeMoichZgloszen, mozeCofnac, skrotOsoby, otwartaAwariaMaszyny, podpowiedzODuplikacie, mozeDopisacDoAwarii, dzialyOsoby, nazwaRoliMenu, NAJWYZSZA_ROLA, mozeOdebracZlecenie, jestPrezesem, zlecilPrezes, mozeUrlopOsoby, naUrlopie, wskaznikiOkresu, terminowoscZlecenia, ktoPracowal, dzienZakladu, mozeUrlopyZespolu, urlopyLista, osobyDoUrlopow, urlopZFormularza,
     dzialyKierownika, czesciRozdzialu, postepRozdzialu, mozeRozdzielic, doKierownika, widziRozdzial, szczegolyRozdzialu,
     mozePrzekazac, liczWeryfikator, poprosOTrwalaPamiec, limitZapytania, pilnujBledow, opisBledu, NIE_ZAPISANO,
     codzienneZadanie, plakietkiCodzienne, dataGodzina, dataDnia, zegarWidoku: () => Date.now(), bladWzPozycji, numerWz,
+    KOD_INNEJ_ZMIANY, TEKST_INNEJ_ZMIANY,
+    POWODY_NIE_MOGE, KOD_POWODU_NIE_MOGE, PODPOWIEDZ_NIE_MOGE, bladPowoduNieMoge, nazwaPowoduNieMoge,
   };
   global.Hala = Hala;
   if (typeof module !== 'undefined' && module.exports) module.exports = Hala;

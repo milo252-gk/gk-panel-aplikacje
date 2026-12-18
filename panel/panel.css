@@ -732,10 +732,13 @@ body.tryb-ekran .zakladki button { min-height: 44px; }
    przewijany w bok na telefonie). Ustawienia: ostrzeżenia chroniące dane jako krótka wstęga, techniczne pola w zwiniętym „Dla serwisu”. */
 #admin-chipy { gap: 8px 24px; align-items: center; }
 .admin-grupa { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.admin-grupa-nazwa { display: none; font-size: 13px; font-weight: 700; color: var(--tekst-slaby); }
+.admin-grupa-nazwa { display: none; font-size: var(--pismo-13); font-weight: 700; color: var(--tekst); }
 #administracja.z-grupami #admin-chipy .admin-grupa-nazwa { display: inline; }
-#admin-wybor h3.admin-grupa-nazwa { display: block; margin: 8px 0 0; font-size: 14px; }
-#admin-wybor h3.admin-grupa-nazwa:first-child { margin-top: 0; }
+/* Wydanie 4 (właściciel 17.12: nagłówki grup „ledwo widoczne”, nie odróżniały się od pozycji): nagłówek grupy to nagłówek sekcji —
+   pełny kolor tekstu, pogrubiony, nad nim cienka linia i odstęp (pozycje zostają zwykłe 400). Te same zasady w GK Strefa Płyt i GK Flota. */
+#admin-wybor h3.admin-grupa-nazwa { display: block; margin: var(--odstep-12) 0 0; padding-top: var(--odstep-12); border-top: 1px solid var(--ramka);
+  font-size: var(--pismo-14); }
+#admin-wybor h3.admin-grupa-nazwa:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
 /* P-8 (właściciel 2026-12-17): na komputerze spis części Ustawień w lewej kolumnie, treść obok — wymiary 1:1 z Ustawieniami Panelu SP (P-7,
    style.css Tras): karta 220 px z ramką i cieniem (zaokrąglenie 12, w środku 8), pozycje pionowo 36 px (--dotyk-maly), zaokrąglenie 8, bez ramki
    i bez ikon, nagłówki grup 13 px szare, wybrana grafitowa jak wybrany chip. Spis przyklejony u góry przewijanej sekcji i sam się przewija, gdy
@@ -748,7 +751,8 @@ body.tryb-ekran .zakladki button { min-height: 44px; }
                  background: var(--karta); border: 1px solid var(--ramka); border-radius: var(--promien-12); box-shadow: var(--obrys-gorny), var(--cien);
                  position: sticky; top: 0; z-index: 1; max-height: calc(100vh - var(--gora-wys, 56px) - 48px); overflow-y: auto; }
   #admin-chipy .admin-grupa { flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 4px; }
-  #administracja.z-grupami #admin-chipy .admin-grupa-nazwa { display: block; padding: 12px 12px 4px; line-height: 1.2; font-size: 13px; color: var(--tekst-slaby); }
+  #administracja.z-grupami #admin-chipy .admin-grupa-nazwa { display: block; margin-top: var(--odstep-8); padding: var(--odstep-12) var(--odstep-12) var(--odstep-4);
+    border-top: 1px solid var(--ramka); line-height: 1.2; font-size: var(--pismo-13); color: var(--tekst); }
   #admin-chipy .chip { justify-content: flex-start; width: 100%; padding: 0 12px; text-align: left; min-height: var(--dotyk-maly);
                        border-color: transparent; border-radius: var(--promien-8); background: none; color: var(--tekst); font-weight: 400; }
   #admin-chipy .chip:not([aria-pressed="true"]):hover { background: var(--tlo); }
@@ -1894,6 +1898,9 @@ body.tryb-ekran :is(.awaria.zwarta .licznik-przestoju) { font-size: 22px; }
 /* Tabela działów nie ma kolumny „Dział” — druga kolumna to już liczba (.tabela-osob wyrównuje dwie pierwsze do lewej). */
 .tabela-wynikow.bez-dzialu th:nth-child(2), .tabela-wynikow.bez-dzialu td:nth-child(2) { text-align: right; }
 .tabela-wynikow td.termin { text-align: right; font-weight: 700; }
+/* 1.51.0 Raporty → „Nie mogę”: kolumny tekstowe (rodzaje, rodzaj, opis) do lewej; liczba „Ile razy” zostaje do prawej. */
+.nie-moge-osoby :is(th, td):nth-child(3), .nie-moge-lista :is(th, td):nth-child(n+2) { text-align: left; }
+.nie-moge-lista td:last-child { white-space: normal; }
 .tabela-wynikow td.termin .wyniki-pasek { display: inline-block; width: 56px; height: 8px; margin-left: 8px; vertical-align: middle; }
 .tabela-wynikow td.zero { color: var(--tekst-slaby); }
 .tabela-wynikow tr.wybrana td { background: var(--info-tlo); }

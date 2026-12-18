@@ -430,7 +430,10 @@
      otwiera ./#adres — ten adres czyta start (niżej) i zaraz go czyści, żeby odświeżenie strony nie wracało na ten ekran. */
   function otworzZAdresu(adres) {
     const ekran = W.ekranZAdresu(adres, Object.keys(Lider.ekrany).filter(Lider.ekranDostepny));
-    if (ekran) Lider.pokazEkran(ekran);
+    // 17.12: powiadomienie „Auto czeka na załadunek” — „#spedycja/<data>/<nr>” otwiera Spedycję z rozwiniętą trasą.
+    const cel = ekran === 'spedycja' ? W.celSpedycji(adres) : null;
+    if (cel && Lider.otworzSpedycje) Lider.otworzSpedycje(cel);
+    else if (ekran) Lider.pokazEkran(ekran);
   }
   if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', ev => {
     if (ev.data && ev.data.typ === 'otworz') { window.focus(); otworzZAdresu(ev.data.adres); }
@@ -831,7 +834,10 @@
     const o = hala.obiekt('zlecenie', z.id), d = (o && o.dane) || {};
     return !!o && d.dzial === 'magazyn' && !d.przyjal && !(d.wykonawca && d.wykonawca !== (hala.pracownik || {}).id);
   };
-  Lider.opcjeZlecen = () => Object.assign({ komunikat: t => Lider.komunikat(t, 'ok'), czynnosc: Lider.czynnoscPozycji, najpierwPrzyjmij: Lider.najpierwPrzyjmij, przyjmijChecklisty: Lider.przyjmijChecklisteMagazynu }, Lider.dzialZlecen());
+  // 17.12: „Otwórz Spedycję” przy zadaniu „Załaduj auto” — tylko dla ról, które widzą Spedycję (serwer i tak odpowie innym 403).
+  Lider.otworzSpedycjeZadania = () => (W.mozeSpedycje(hala.pracownik) && Lider.otworzSpedycje ? Lider.otworzSpedycje : null);
+  Lider.opcjeZlecen = () => Object.assign({ komunikat: t => Lider.komunikat(t, 'ok'), czynnosc: Lider.czynnoscPozycji, najpierwPrzyjmij: Lider.najpierwPrzyjmij, przyjmijChecklisty: Lider.przyjmijChecklisteMagazynu,
+                                            otworzSpedycje: Lider.otworzSpedycjeZadania() }, Lider.dzialZlecen());
   Lider.ekrany.zlecenia = { rysuj: el => HalaZlecenia.rysuj(el, hala, Lider.opcjeZlecen()) };
   /* D74 „Więcej” — jak w UR i KJ: rzadziej używane rzeczy Lidera, na końcu „Ustawienia” (od 11.12: Moje konto, Mój zespół, skrót do Panelu),
      pod nimi Kody QR aplikacji, Instrukcja i wersja. */
@@ -900,6 +906,11 @@
     Lider.komunikat(tytul, 'info', 'zlecenie-' + z.id);
     Lider.powiadom(o && o.zwrot ? 'Zadanie wróciło od kierownika' : 'Nowe zadanie od kierownika', (z.dane || {}).tytul || '', { tag: 'zlecenie-' + z.id, adres: '#zlecenia' });
   });
+  // 17.12 (właściciel): „Auto czeka na załadunek” — okno dla działu Magazyn, osobno dla każdego auta, „Rozumiem” pamiętane dla osoby.
+  if (HalaZlecenia.pilnujZaladunku) {
+    HalaZlecenia.pilnujZaladunku(hala, { zlecenia: Lider.dzialZlecen, get otworzSpedycje() { return Lider.otworzSpedycjeZadania(); },
+                                         dzwiek: () => { if (window.HalaDzwieki) window.HalaDzwieki.zagraj('pilne'); } });
+  }
 
   Lider.plakietka = (nazwa, liczba) => {
     const el = document.querySelector(`[data-plakietka="${nazwa}"]`);

@@ -9,7 +9,8 @@
   if (typeof HTMLDialogElement === 'undefined' || !HTMLDialogElement.prototype || !HTMLDialogElement.prototype.showModal) return;
   if (HTMLDialogElement.prototype.showModal.__gkX) return;
   const IKONA = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
-  const POMIN = ['okno-zdjecia', 'hala-zamkniecie'];
+  // hala-okno-bez-x: okno, którego nie wolno zamknąć bez wyboru (E2: „Otwórz swoją aplikację” — HalaKonto.pilnujWejscia).
+  const POMIN = ['okno-zdjecia', 'hala-zamkniecie', 'hala-okno-bez-x'];
 
   function zamknij(d) {
     if (typeof d.requestClose === 'function') d.requestClose();

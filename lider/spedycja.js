@@ -98,6 +98,7 @@
     }
     korzen.querySelector('[data-stan]').textContent = v.stanZ;
     pilnujMiniatur();
+    pokazCel();
   }
 
   // ------------------------------------------------------------ zdjęcia WZ (1.49.0)
@@ -196,12 +197,34 @@
     korzen = null;
   });
 
+  /* 17.12 (Załaduj auto): przycisk „Otwórz Spedycję” na karcie zadania, w oknie „Auto czeka na załadunek” i dotknięte powiadomienie
+     otwierają ekran na zakładce dnia trasy z rozwiniętą tą trasą (Nr …) i przewijają do niej. Gdy danych jeszcze nie ma — po wczytaniu. */
+  function pokazCel() {
+    if (!S.cel || !korzen || !S.odp) return;
+    const d = Array.from(korzen.querySelectorAll('details[data-trasa]')).find(x => x.dataset.trasa === S.cel);
+    S.cel = null;
+    if (!d) return;
+    d.open = true;
+    if (d.scrollIntoView) d.scrollIntoView({ block: 'start' });
+  }
+  L.otworzSpedycje = cel => {
+    if (cel && cel.nr) {
+      const klucz = `${cel.data || ''}/${cel.nr}`;
+      S.zakladka = W.zakladkaSpedycji(cel.data, Date.now());
+      S.otwarte[klucz] = true;
+      S.cel = klucz;
+    }
+    if (L.stan.ekran === 'spedycja' && korzen) { rysujTresc(); pokazCel(); return; }
+    L.pokazEkran('spedycja');
+  };
+
   L.ekrany.spedycja = {
     rysuj(el) {
       if (!korzen || !el.contains(korzen)) {
         korzen = null; el.textContent = ''; ktoEkranu = (hala.pracownik || {}).id || null;
-        zbuduj(el); rysujTresc(); wczytaj(); return;
+        zbuduj(el); rysujTresc(); pokazCel(); wczytaj(); return;
       }
+      if (S.cel) { rysujTresc(); pokazCel(); }
       if (Date.now() - S.ostatnio > ODSWIEZ_MS) wczytaj();
     },
   };

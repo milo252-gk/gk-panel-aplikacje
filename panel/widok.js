@@ -526,7 +526,8 @@
             // D78: hub albo tunel nie działał w czasie zadania — telefon mógł go nie dostać; terminowość tego nie liczy.
             + (d.bez_lacznosci === true ? ' — brak łączności z serwerem, nie liczy się do terminowości' : '') : null,
         przepadlo,
-        odpowiedz: d.powod_odrzucenia ? `Nie może: ${d.powod_odrzucenia}` : null,
+        // 1.51.0: rodzaj „Nie mogę” z listy przed opisem (starsze zapisy bez rodzaju — jak dotąd).
+        odpowiedz: d.powod_odrzucenia ? `Nie może: ${d.rodzaj_odrzucenia && H().nazwaPowoduNieMoge ? `${H().nazwaPowoduNieMoge(d.rodzaj_odrzucenia)} — ` : ''}${d.powod_odrzucenia}` : null,
         // Test właściciela 2026-10-13: notatka dopisana krokiem (D56, „📝 Notatka” przed „Zrobione”) była tylko w historii —
         // na karcie kierownik widział „Od działu:” bez słowa. Teraz kroki + notatka z „Zrobione”, zdjęcia też z kroków.
         notatka: [...(postep ? postep.notatki : []), d.uwagi_wykonania].filter(Boolean).join(' · ') || null,
@@ -538,7 +539,7 @@
         odebranoKiedy: d.czas_zamkniecia ? `${H().dataGodzina(d.czas_zamkniecia)}` : null,
         // Historia powodów „Nie mogę” (hub 1.28: dane.odrzucenia = [{powod, autor, czas}], od najstarszego, max 10; starsze zlecenia bez pola).
         odrzucenia: (Array.isArray(d.odrzucenia) ? d.odrzucenia : []).filter(o => o && o.powod).map(o => ({
-          powod: String(o.powod), kto: nazwaPracownika(pracownicy, o.autor), kiedy: o.czas ? `${H().dataGodzina(o.czas)}` : '' })),
+          powod: (o.rodzaj_powodu && H().nazwaPowoduNieMoge ? `${H().nazwaPowoduNieMoge(o.rodzaj_powodu)} — ` : '') + String(o.powod), kto: nazwaPracownika(pracownicy, o.autor), kiedy: o.czas ? `${H().dataGodzina(o.czas)}` : '' })),
         zwrotKiedy: d.czas_zwrotu ? `${H().dataGodzina(d.czas_zwrotu)}` : null,
         wymagajZdjecia: d.wymagaj_zdjecia === true, wymagajNotatki: d.wymagaj_notatki === true,
         wymagajSkanu: d.wymagaj_skanu === true, zeskanowano: !!d.skan_maszyny,
@@ -2181,6 +2182,8 @@
     if (istniejacy && startowe) dane.haslo_startowe = true;
     const karta = String(f.karta || '').trim();
     if (karta) dane.karta = karta; else if (f.usun_karte) dane.usun_karte = true;
+    // 1.50.0: „Jedna zmiana dziennie” — tylko gdy formularz ma to pole (okno osoby w Panelu); inne wywołania wysyłają jak dotąd.
+    if (typeof f.jedna_zmiana === 'boolean') dane.jedna_zmiana = f.jedna_zmiana;
     return { bledy, dane };
   }
 
@@ -3269,14 +3272,14 @@
     return (zakres.odMs === null || t >= zakres.odMs) && (zakres.doMs === null || t < zakres.doMs);
   }
 
-  /* Kolejność wybrana przez użytkownika: 'najnowsze' (od najnowszych) albo 'najstarsze' po dacie wiersza (z.czas, jak zakres
-     dat). Inna wartość ('' = domyślna) zostawia kolejność bez zmian — spóźnione na górze, zaplanowane na dole (W.zlecenia,
-     W.polaczZadania). Sortowanie stabilne: równe daty zostają jak były, wiersze bez daty na końcu. */
+  /* Kolejność wybrana przez użytkownika po dacie wiersza (z.czas, jak zakres dat): 'najstarsze' (od najstarszych), każda inna
+     wartość — 'najnowsze' (od najnowszych). Właściciel 2026-12-17: dawnej kolejności „Domyślnie” (czeka na decyzję i spóźnione
+     na górze) na liście Zadań już nie ma — pusty albo nieznany zapis to „Od najnowszych”. Sortowanie stabilne: równe daty zostają
+     jak były, wiersze bez daty na końcu. */
   function sortujWgDaty(wiersze, kierunek) {
     const lista = (wiersze || []).slice();
-    if (kierunek !== 'najnowsze' && kierunek !== 'najstarsze') return lista;
     const ms = z => { const t = Date.parse(z.czas); return isNaN(t) ? null : t; };
-    const znak = kierunek === 'najnowsze' ? -1 : 1;
+    const znak = kierunek === 'najstarsze' ? 1 : -1;
     return lista.map((z, i) => [z, i, ms(z)]).sort((a, b) =>
       ((a[2] === null) - (b[2] === null)) || (a[2] !== null ? znak * (a[2] - b[2]) : 0) || a[1] - b[1]).map(x => x[0]);
   }
@@ -3285,11 +3288,13 @@
      telefon czy komputer nie miesza ustawień ludzi. Wszystko, co nie pasuje (stary zapis, ręczna edycja), wraca do wartości
      pustej, żeby jeden zły zapis nie ukrył listy. */
   const KLUCZ_FILTROW = 'hala.panel.filtry.';
-  // Przegląd 2026-12-05 (runda 2): wszystkie opcje wielką literą, jak „Domyślnie” (w opisie filtrów — małą, w środku zdania).
-  // Grafika 2026-12-06 (P-07): pierwsza opcja to samo „Domyślnie” (STYL-GK); co to znaczy — w podpowiedzi pola (title). Dawny dopisek
-  // „spóźnione na górze, potem najnowsze” nie zgadzał się z listą: na górze stoi to, co czeka na decyzję (polaczZadania), potem po terminie.
-  const SORTOWANIA = [['', 'Domyślnie'], ['najnowsze', 'Najnowsze → najstarsze'], ['najstarsze', 'Najstarsze → najnowsze']];
-  const OPIS_KOLEJNOSCI_DOMYSLNEJ = 'Domyślnie: na górze to, co czeka na decyzję (zgłoszenia), potem zadania po terminie, zaplanowane na końcu.';
+  // Właściciel 2026-12-17: dokładnie dwie opcje — „Od najnowszych” (domyślnie, pierwsza) i „Od najstarszych”; dawne „Domyślnie”
+  // (czeka na decyzję i po terminie na górze) znika. Zapisany pusty wybór (stare „Domyślnie”) czytamy jako „Od najnowszych” —
+  // klucz hala.panel.filtry.<id> bez zmian. Opcje wielką literą (przegląd 2026-12-05), w opisie filtrów — małą, w środku zdania.
+  const SORT_DOMYSLNY = 'najnowsze';
+  const SORTOWANIA = [['najnowsze', 'Od najnowszych'], ['najstarsze', 'Od najstarszych']];
+  const OPIS_KOLEJNOSCI_DOMYSLNEJ = 'Kolejność według daty zlecenia — tej, którą widać na karcie („zlecono …”).';
+  const sortZPamieci = v => (v === 'najstarsze' ? 'najstarsze' : SORT_DOMYSLNY);
   /* P-06: lista „Status” mówi tak jak plakietka w wierszu (etykietaZlecenia) i słownik GK — „Do odbioru” i „Odebrane”, nie nazwami
      z kontraktu („Wykonane”, „Zamknięte”). Kody statusów bez zmian. */
   const nazwyStatusowFiltra = nazwy => ({ ...(nazwy || {}), wykonane: 'Do odbioru', zamkniete: 'Odebrane' });
@@ -3306,7 +3311,7 @@
     const data = k => (/^\d{4}-\d{2}-\d{2}$/.test(t(k)) ? t(k) : '');
     const kolejnosc = k => (['najnowsze', 'najstarsze'].includes(x[k]) ? x[k] : '');
     return { dzial: t('dzial'), osoba: t('osoba'), rodzaj: t('rodzaj'), status: t('status'), linia: t('linia'), maszyna: t('maszyna'),
-             od: data('od'), doDnia: data('doDnia'), spoznione: x.spoznione === true, sort: kolejnosc('sort'),
+             od: data('od'), doDnia: data('doDnia'), spoznione: x.spoznione === true, sort: sortZPamieci(x.sort),
              okres: OKRESY_DNI.includes(+x.okres) ? +x.okres : 2, pulpitSort: kolejnosc('pulpitSort') };
   }
   const filtryDoPamieci = f => JSON.stringify(filtryZPamieci(JSON.stringify(f || {})));
@@ -3324,13 +3329,15 @@
     if (x.maszyna) wynik.push(`maszyna: ${nazwa('maszyna', x.maszyna)}`);
     if (x.od || x.doDnia) wynik.push(`daty: ${[x.od ? `od ${x.od}` : '', x.doDnia ? `do ${x.doDnia}` : ''].filter(Boolean).join(' ')}`);
     if (x.spoznione) wynik.push('tylko spóźnione');
-    if (x.sort) wynik.push(`kolejność: ${String((SORTOWANIA.find(([k]) => k === x.sort) || [0, x.sort])[1]).replace(/^./, z => z.toLowerCase())}`);
+    if (x.sort && sortZPamieci(x.sort) !== SORT_DOMYSLNY) {   // domyślna kolejność to nie filtr — opisujemy tylko „Od najstarszych”
+      wynik.push(`kolejność: ${String(SORTOWANIA.find(([k]) => k === sortZPamieci(x.sort))[1]).replace(/^./, z => z.toLowerCase())}`);
+    }
     return wynik;
   }
   /* Czy filtry różnią się od stanu wyjściowego (u lidera UR i kierownika KJ wyjściowy dział to „mój dział i moje”). Okres to nie
      filtr — mówi tylko, ile Zamkniętych dociągnąć z serwera. */
   const filtryAktywne = (f, domyslnyDzial) => { const x = f || {};
-    return (x.dzial || '') !== (domyslnyDzial || '') || !!(x.osoba || x.rodzaj || x.status || x.linia || x.maszyna || x.od || x.doDnia || x.spoznione || x.sort); };
+    return (x.dzial || '') !== (domyslnyDzial || '') || !!(x.osoba || x.rodzaj || x.status || x.linia || x.maszyna || x.od || x.doDnia || x.spoznione || (x.sort && sortZPamieci(x.sort) !== SORT_DOMYSLNY)); };
 
   /* D76: działy, którym ta osoba zleca (okno „Nowe zlecenie”, zapisane): kierownik zakładu i admin — wszystkie, kierownik
      UR/KJ — tylko swój (hub i tak odrzuca resztę, 403). [{kod, nazwa, …}] w kolejności kontraktu. */
@@ -4365,7 +4372,7 @@
     return (wiersze || []).filter(w => { const a = rcpAkcjeDnia(w, opcje); return a.zatwierdz === 'Zatwierdź' && a.glowny && !(w.spoznienie > 0); });
   }
 
-  const PanelWidok = { RODZAJE_URLOPU, nazwaRodzajuUrlopu, klasaWykonanych, opisBezNazwy, nazwyStatusowFiltra, OPIS_KOLEJNOSCI_DOMYSLNEJ, licznikListy, ktoPracowal, rcpCzas, rcpUwaga, RCP_FILTRY, rcpWiersze, rcpAkcjeDnia, RCP_WLASNY_CZAS, RCP_CZAS_KADRY, rcpCzytnikKrok, rcpCzytnikKoniec, RCP_CZYTNIK_CISZA_MS, rcpOdbicieOpis, rcpBiuroOpis, rcpDzis, rcpLiczby, rcpZNieobecnosciami, rcpRodzajNieobecnosci, rcpOkres, rcpOkresy, rcpPodsumowanie, rcpDoZatwierdzeniaHurtem, rcpWynikHurtu, rcpPrzedzialy, rcpGodzinyOpis, rcpGodzinyLista, CZYNNOSCI_POZYCJI, GOTOWE_CZYNNOSCI, podpowiedziCzynnosci, gotowaCzynnosc, checklistaDoFormularza, pozycjaZZapisanego, zmianyPowiazane, zastosujPowiazane, nazwaPorownawcza, checklistaTeraz, wieluAdresatow, zleceniaTeraz, RODZAJE_ZADAN, nazwaRodzaju, rodzajZlecenia, polaczZadania, listaProb, postepZlecenia, maszynyPostepZlecenia, maszynyPostepPozycji, szczegolyPozycji, zadaniaDoChecklisty, nazwaPracownika, filtrujZlecenia, zleceniaWedlugFiltrow, zakresDat, sortujWgDaty, kluczFiltrow, filtryZPamieci, filtryDoPamieci, opisFiltrow, filtryAktywne, SORTOWANIA, OKRESY_DNI, naZmiane, zleceniaNaZmiane, statystykiOsob, urlopyLista, urlopZFormularza, osobyDoUrlopow, zgloszeniaLista, zlecenieZeZgloszenia, bhpLista, zlecenieZBhp,
+  const PanelWidok = { RODZAJE_URLOPU, nazwaRodzajuUrlopu, klasaWykonanych, opisBezNazwy, nazwyStatusowFiltra, OPIS_KOLEJNOSCI_DOMYSLNEJ, licznikListy, ktoPracowal, rcpCzas, rcpUwaga, RCP_FILTRY, rcpWiersze, rcpAkcjeDnia, RCP_WLASNY_CZAS, RCP_CZAS_KADRY, rcpCzytnikKrok, rcpCzytnikKoniec, RCP_CZYTNIK_CISZA_MS, rcpOdbicieOpis, rcpBiuroOpis, rcpDzis, rcpLiczby, rcpZNieobecnosciami, rcpRodzajNieobecnosci, rcpOkres, rcpOkresy, rcpPodsumowanie, rcpDoZatwierdzeniaHurtem, rcpWynikHurtu, rcpPrzedzialy, rcpGodzinyOpis, rcpGodzinyLista, CZYNNOSCI_POZYCJI, GOTOWE_CZYNNOSCI, podpowiedziCzynnosci, gotowaCzynnosc, checklistaDoFormularza, pozycjaZZapisanego, zmianyPowiazane, zastosujPowiazane, nazwaPorownawcza, checklistaTeraz, wieluAdresatow, zleceniaTeraz, RODZAJE_ZADAN, nazwaRodzaju, rodzajZlecenia, polaczZadania, listaProb, postepZlecenia, maszynyPostepZlecenia, maszynyPostepPozycji, szczegolyPozycji, zadaniaDoChecklisty, nazwaPracownika, filtrujZlecenia, zleceniaWedlugFiltrow, zakresDat, sortujWgDaty, kluczFiltrow, filtryZPamieci, filtryDoPamieci, opisFiltrow, filtryAktywne, SORTOWANIA, SORT_DOMYSLNY, OKRESY_DNI, naZmiane, zleceniaNaZmiane, statystykiOsob, urlopyLista, urlopZFormularza, osobyDoUrlopow, zgloszeniaLista, zlecenieZeZgloszenia, bhpLista, zlecenieZBhp,
                        SEKCJE_PULPITU, sekcjaUkryta, wpisUkrycia, checklistaZFormularza, dzienZakladu, napisJeszcze, procent, czesciAdministracji, czescAdministracji, OPISY_CZESCI_USTAWIEN, opisCzesciUstawien, odrzuconeZapisy, roznicaZegarow, osobyDoZlecenia, zapisaneDlaOsoby, moznaZmieniacZapisane, obchody, obchodyMistrza, obchodyDzialow, obchodyKarty, DZIALY_OBCHODOW, bezKopiiLiniiMistrza, wykonanieListy, pilneOdZespolu, stanKafelkaCzerwony, DZIALY_NOWEJ_CHECKLISTY, awarie, incydenty, raporty, zmianyBezRaportu, pasekPolaczenia, opisUrzadzen, autorNieZleca, staleAutora, ostrzezenieAutora,
                        pokrycieDoby, uzyciaZmian, ZAKRESY_USTAWIEN, ustawieniaZFormularza, wynikZapisu, opisBiezacejZmiany, godzina, dataKrotka, opisZmiany, licznik, noweAlarmy,
                        dlaKogoPoLudzku, adresaciPoLudzku, kierownicyStalego, czasZPola, uprawnienia, DZIALY_ROL, roleWDzialach, agendaZlecen, automatDlaStalego, ekranDoPamieci, ekranZPamieci, filtrujZapisane, godzinyZmianOpis, maWynikLogowania, BEZ_LINII_AWARII, liniePolaAwarii, maszynaPasujeDoLinii, opisNieZleca, juzZleconeNaZmianie, pytanieZlecTeraz, bezMinionychPozycji, zlecenieEdytowane, zdjeciaEdycji, pozycjeDlaInstancji, wzorzecZInstancji, instancjeWzorca, pozycjeZFormularza, siatkaMiesiaca, podgladKalendarza, przelaczDzien, najblizszeWystapienia,
@@ -4434,6 +4441,37 @@
      ze zgłoszenia”, ręczne — „Zadanie zapisane ze zgłoszenia”; tytuł idzie za „Powtarzaj” w oknie. */
   const tytulZeZgloszenia = rodzaj => `${(rodzaj || 'reczny') === 'reczny' ? 'Zadanie zapisane' : 'Zadanie powtarzające się'} ze zgłoszenia`;
   Object.assign(PanelWidok, { WYBORY_NOWEGO, wyboryNowego, tytulOknaStalego, tytulZeZgloszenia });
+
+  /* 1.51.0 (właściciel 17.12 ~20:45): Statystyki → Raporty → „Nie mogę” za miesiąc. Wybór miesiąca: bieżący i 11 wcześniejszych (dni zakładu
+     RRRR-MM-DD, „do” włącznie — jak zestawienia CSV); bieżący miesiąc kończy się dziś. Dane z huba: GET /api/v1/panel/nie-moge (hala.py →
+     raport_nie_moge — każde naciśnięcie „Nie mogę” to wpis). Tu tylko „co pokazać”; HTML rysuje wyniki-widok.js. */
+  function miesiaceNieMoge(teraz) {
+    const l = H().lokalny(teraz), dwa = n => String(n).padStart(2, '0');
+    const wynik = [];
+    for (let i = 0; i < 12; i++) {
+      const m0 = l.miesiac - 1 - i, rok = l.rok + Math.floor(m0 / 12), mies = ((m0 % 12) + 12) % 12 + 1;
+      const ostatni = new Date(Date.UTC(rok, mies, 0)).getUTCDate();
+      wynik.push({ kod: `${rok}-${dwa(mies)}`, od: `${rok}-${dwa(mies)}-01`, do: `${rok}-${dwa(mies)}-${dwa(i === 0 ? l.dzien : ostatni)}`,
+                   nazwa: `${MIESIACE[mies - 1]} ${rok}` });
+    }
+    return wynik;
+  }
+  /* Odpowiedź huba → { pusto, podsumowanie, osoby: [{nazwa, ile, rodzaje: „Brak materiału 2, Inny powód 1”}], lista: [{kiedy, osoba,
+     zadanie: „ZL-…: tytuł”, dzial, rodzaj, opis}] }. Kolejność rodzajów jak lista w kontrakcie (wynik.rodzaje). */
+  function nieMogeWidok(w) {
+    const r = w || {}, rodzaje = Array.isArray(r.rodzaje) ? r.rodzaje : [], lista = Array.isArray(r.lista) ? r.lista : [];
+    const nazwy = new Map(rodzaje.map(x => [x.kod, x.nazwa]));
+    const ile = lista.length;
+    return {
+      pusto: !ile,
+      podsumowanie: ile ? `${ile} ${ile === 1 ? 'raz' : 'razy'} „Nie mogę” · ${rodzaje.map(x => `${x.nazwa}: ${x.ile}`).join(' · ')}` : '',
+      osoby: (Array.isArray(r.osoby) ? r.osoby : []).map(o => ({ nazwa: o.nazwa || o.osoba || '—', ile: o.ile || 0,
+        rodzaje: rodzaje.filter(x => (o.rodzaje || {})[x.kod]).map(x => `${nazwy.get(x.kod)} ${o.rodzaje[x.kod]}`).join(', ') })),
+      lista: lista.slice().reverse().map(x => ({ kiedy: x.czas ? H().dataGodzina(x.czas) : '', osoba: x.nazwa || x.osoba || '—',
+        zadanie: [x.numer, x.tytul].filter(Boolean).join(': ') || '—', dzial: x.dzial || '', rodzaj: x.rodzaj_nazwa || '', opis: x.opis || '' })),
+    };
+  }
+  Object.assign(PanelWidok, { miesiaceNieMoge, nieMogeWidok });
   Object.assign(PanelWidok, ADMINISTRACJA_CZYT2);   // czytelność 2 — administracja (funkcje przy roleWDzialach)
   global.PanelWidok = PanelWidok;
   if (typeof module !== 'undefined' && module.exports) module.exports = PanelWidok;
