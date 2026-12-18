@@ -367,3 +367,7 @@ button.karta { width: 100%; text-align: left; font-weight: 400; min-height: var(
 .awaria .numer-wiersz b { font-weight: 400; }
 /* §1d pkt 10: trzy poziomy tekstu na telefonie (18 licznik i nazwa / 16 / 14). */
 @media (max-width: 820px) { .awaria .przestoj small { font-size: 14px; } }
+
+/* 1.54.0: Prezes tylko ogląda (body.gk-tylko-podglad, hala.js → Hala.podgladPrezesa) — bez „Zgłoś awarię”, kroków naprawy i czynności
+   przeglądu (większość i tak chowa W.mozna z kontraktu); zapisy odrzuca hub. */
+body.gk-tylko-podglad :is(#zglos-awarie, .zglos-awarii, [data-krok], [data-wynik], #zakoncz, #anuluj, [data-dodaj-zdjecie]) { display: none !important; }

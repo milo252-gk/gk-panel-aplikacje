@@ -288,3 +288,8 @@ pre { white-space: pre-wrap; font-size: 13px; background: var(--tlo); padding: 8
 
 /* Pulpit (P2, 2026-11-27) — te same kafelki co Pulpit GK Utrzymanie Ruchu: wygląd, siatka i fokus z bloku GK-KAFELKI (hala.css, 2026-12-07). */
 .ekran-pulpit .spokoj { margin: 16px 0; font-weight: 700; }
+
+/* 1.54.0: Prezes tylko ogląda (body.gk-tylko-podglad, hala.js → Hala.podgladPrezesa) — bez czynności prób, partii, alertów i reklamacji
+   (formularze i tak chowa W.mozna z kontraktu); zapisy odrzuca hub. */
+body.gk-tylko-podglad :is([data-partia-proby], [data-pomin-probe], #nowa-wada, #nowy-wyrob, [data-zmien-wade], [data-wycofaj-wade],
+  [data-zmien-wyrob], [data-wycofaj-wyrob], .hala-dodaj-zdjecie, [data-akcja="skanuj-stanowisko"]) { display: none !important; }

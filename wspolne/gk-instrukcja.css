@@ -70,6 +70,10 @@ figure[data-zrzut] figcaption { font-size: var(--pismo-12, 12px); color: var(--t
 .gki-wpis { padding: var(--odstep-8, 8px) 0; border-top: 1px solid var(--ramka); }
 .gki-wpis:first-child { border-top: 0; padding-top: 0; }
 .gki-wpis h3 { margin-top: 0; }
+/* Starsze aktualizacje zwinięte: cały wiersz daty klika się; trójkąt to zwykły znacznik <summary> (bez własnej ikony). */
+details.gki-wpis > summary { cursor: pointer; display: list-item; padding: var(--odstep-8, 8px) 0; }
+details.gki-wpis > summary h3 { margin: 0; display: inline; }
+details.gki-wpis > summary::marker { color: var(--tekst-slaby); }
 
 [hidden] { display: none !important; }
 

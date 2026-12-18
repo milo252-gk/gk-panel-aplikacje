@@ -18,8 +18,8 @@
   function zaslona() {
     const el = L.$('blokada');
     const linia = L.linia();
-    // D92: Magazyn (GK Magazyn) nie potwierdza alertów jakości linii — bez zasłony.
-    const lista = hala.zalogowany() && linia && !L.magazyn() ? W.alertyDoPotwierdzenia(hala.obiekty('alert'), linia, hala.teraz()) : [];
+    // D92: Magazyn (GK Magazyn) nie potwierdza alertów jakości linii — bez zasłony. 1.54.0: Prezes (tylko podgląd) też nie — alert widzi w KJ.
+    const lista = hala.zalogowany() && linia && !L.magazyn() && !hala.tylkoPodglad() ? W.alertyDoPotwierdzenia(hala.obiekty('alert'), linia, hala.teraz()) : [];
     L.plakietka('jakosc', lista.length + W.reklamacje(hala.obiekty('reklamacja'), linia, hala.pracownik && hala.pracownik.id).filter(r => !r.przeczytana).length);
     if (!lista.length) {
       el.hidden = true;

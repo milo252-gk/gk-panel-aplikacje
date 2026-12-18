@@ -20,11 +20,12 @@
   const KOLEJNOSC_GRUP = ['panel', 'ur', 'kj', 'lider'];     // kolejność grup w menu powłoki (po module głównym)
   const NAGLOWKI = { lider: 'Produkcja', ur: 'Utrzymanie Ruchu', kj: 'Kontrola Jakości', panel: 'Zakład' };
   const DZIALY = { lider: 'Produkcji', ur: 'Utrzymania Ruchu', kj: 'Kontroli Jakości', panel: 'Zakładu' };
-  /* Bez kontraktu (pierwszy start bez sieci) — role wejść jak aplikacje.<app>.role w zdarzenia.json 1.51.0. */
+  /* Bez kontraktu (pierwszy start bez sieci) — role wejść jak aplikacje.<app>.role w zdarzenia.json 1.54.0 (Prezes we wszystkich czterech;
+     w Produkcji, UR i KJ tylko podgląd — Hala.podgladPrezesa, hub: podglad_prezesa). */
   const ROLE_MODULOW = {
-    lider: ['lider', 'mistrz', 'brygadzista_sp', 'kierownik', 'admin', 'kierownik_mag', 'pracownik_mag'],
-    ur: ['mechanik', 'kierownik_ur', 'kierownik', 'admin'],
-    kj: ['kontroler', 'kierownik_kj', 'kierownik', 'admin'],
+    lider: ['lider', 'mistrz', 'brygadzista_sp', 'kierownik', 'admin', 'kierownik_mag', 'pracownik_mag', 'prezes'],
+    ur: ['mechanik', 'kierownik_ur', 'kierownik', 'admin', 'prezes'],
+    kj: ['kontroler', 'kierownik_kj', 'kierownik', 'admin', 'prezes'],
     panel: ['kierownik', 'kierownik_ur', 'kierownik_kj', 'admin', 'ekran', 'kierownik_mag', 'prezes'],
   };
   /* W modułach niegłównych tych pozycji nie powtarzamy: Zadania (wspólna lista), Więcej, Ustawienia (Panel → administracja). */

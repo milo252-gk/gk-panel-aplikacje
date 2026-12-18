@@ -479,3 +479,12 @@ button.sped-plik > span:last-child { display: grid; gap: var(--odstep-4); min-wi
 .sped-plik [data-napis] { font-size: var(--pismo-12); line-height: 1.3; overflow-wrap: anywhere; }
 .sped-uwaga { background: var(--zolty-tlo); color: var(--zolty); border-radius: var(--promien); padding: 8px 12px; margin: 12px 0; }
 .sped-stan { margin-top: 12px; }
+
+/* 1.54.0: Prezes tylko ogląda (body.gk-tylko-podglad, hala.js → Hala.podgladPrezesa) — bez czynności Produkcji: pozycje zmiany (Zrób,
+   Pomiń, Cofnij), Obsada, Zdarzenie obsady, Audyt BHP, Raport i przekazanie zmiany, Przyjmuję zadania, Próba, BHP, AWARIA i decyzje
+   przy awarii, alert i reklamacja, RCP. Okno pozycji i listy zostają do wglądu; zapisy i tak odrzuca hub. */
+body.gk-tylko-podglad :is([data-a="wykonaj"], [data-a="pomin"], [data-a="cofnij"], [data-a="obsada"], [data-a="zdarzenie-obsady"],
+  [data-a="audyt-bhp"], [data-a="koniec"], button[data-a="raport"], [data-a="przekazanie"], [data-a="przyjmuje"], [data-a="bez-przyjecia"],
+  [data-a="proba"], [data-a="bhp"], [data-klik], [data-a="potwierdz"], [data-a="odrzuc"], [data-a="anuluj"], [data-a="komentarz"],
+  [data-a="sprawdz"], [data-awaria], [data-zamknij-bhp], [data-przeczytana], .zglos-pasek, #zgloszenie-awarii, .wezwania) { display: none !important; }
+body.gk-tylko-podglad li.pozycja[data-a="raport"] { pointer-events: none; }

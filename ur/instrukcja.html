@@ -23,6 +23,12 @@
   <h1>GK Produkcja: Utrzymanie Ruchu — instrukcja</h1>
   <p class="gki-opis" data-dopisek-rol></p>
 
+  <section class="gki-sekcja gki-co-nowego" id="co-nowego">
+    <h2>Co nowego</h2>
+    <p class="gki-opis">Każda aktualizacja, najnowsza na górze. Niżej instrukcja ekranów Twojej roli.</p>
+    <div data-co-nowego="co-nowego.json"></div>
+  </section>
+
   <section class="gki-sekcja gki-legenda" id="legenda">
     <h2>Legenda</h2>
     <h3>Kolory</h3>
@@ -33,8 +39,8 @@
       <li><span data-ikona="awaria"></span>Awarie</li>
       <li><span data-ikona="przeglady"></span>Przeglądy</li>
       <li><span data-ikona="zlecenia"></span>Zadania</li>
-      <li data-dla="kierownik_ur kierownik admin"><span data-ikona="wskazniki"></span>Statystyki</li>
-      <li data-dla="kierownik_ur admin"><span data-ikona="plan"></span>Przeglądy: plan</li>
+      <li data-dla="kierownik_ur kierownik admin prezes"><span data-ikona="wskazniki"></span>Statystyki</li>
+      <li data-dla="kierownik_ur admin prezes"><span data-ikona="plan"></span>Przeglądy: plan</li>
       <li><span data-ikona="licznik"></span>Liczniki maszyn</li>
       <li><span data-ikona="skan"></span>Skanuj QR</li>
       <li><span data-ikona="wiecej"></span>Więcej</li>
@@ -55,6 +61,7 @@
       <p data-dla="kierownik_ur"><b>Lider Utrzymania Ruchu</b> — to, co pracownik, plus plan przeglądów, Statystyki, rozdzielanie zadań i urlopy zespołu.</p>
       <p data-dla="kierownik"><b>Kierownik zakładu</b> — widzisz pracę Utrzymania Ruchu, Statystyki i urlopy zespołu.</p>
       <p data-dla="admin"><b>Menedżer</b> — to, co Lider Utrzymania Ruchu; ustawienia całego systemu są w Ustawieniach zakładu.</p>
+      <p data-dla="prezes"><b>Prezes</b> — tylko podgląd: widzisz to, co Menedżer w module Utrzymania Ruchu, bez przycisków zmian; zmiany robią osoby z działu, a zadania zlecasz w Zakładzie.</p>
     </div>
   </section>
 
@@ -79,7 +86,7 @@
     <figure data-zrzut="ur-przeglady"><figcaption>Lista przeglądów</figcaption></figure>
   </section>
 
-  <section class="gki-sekcja" id="plan" data-dla="kierownik_ur admin">
+  <section class="gki-sekcja" id="plan" data-dla="kierownik_ur admin prezes">
     <h2><span data-ikona="plan"></span>Przeglądy: plan</h2>
     <p>Układasz karty przeglądów i harmonogram maszyn (na telefonie w <b>Więcej</b>). Przy przeglądzie liczonym w motogodzinach albo cyklach odczyt licznika w dniu startu jest obowiązkowy.</p>
   </section>
@@ -88,10 +95,10 @@
     <h2><span data-ikona="zlecenia"></span>Zadania</h2>
     <p>Zadania od kierownika: od razu <b>Zrobione</b> (albo <b>Nie mogę</b>); „Przyjmuję” zostało tylko przy zadaniach na zmianę. <b>Nie mogę</b> — wybierz z listy, co przeszkodziło, i napisz krótko, np. „brak folii stretch, czekam na dostawę”. Zdjęcie, notatka i skan są pod <b>Więcej</b>. Pomyłka? Przez kilka sekund świeci pasek „Zrobione. Cofnij”.</p>
     <p>Przy zadaniu z „Codzienną notatką z postępu” na karcie jest <b>Dodaj postęp</b> — wpisz krótko, co dziś zrobione.</p>
-    <p data-dla="kierownik_ur admin">Zadania działu przekazujesz albo rozdzielasz między ludzi zespołu.</p>
+    <p data-dla="kierownik_ur admin prezes">Zadania działu przekazujesz albo rozdzielasz między ludzi zespołu.</p>
   </section>
 
-  <section class="gki-sekcja" id="statystyki" data-dla="kierownik_ur kierownik admin">
+  <section class="gki-sekcja" id="statystyki" data-dla="kierownik_ur kierownik admin prezes">
     <h2><span data-ikona="wskazniki"></span>Statystyki</h2>
     <p>Czas reakcji, przestoje, MTTR i MTBF dla wybranego okresu. „i” przy kafelku mówi, jak liczymy.</p>
   </section>
@@ -109,7 +116,7 @@
   <section class="gki-sekcja" id="ustawienia">
     <h2><span data-ikona="ustawienia"></span>Ustawienia i konto</h2>
     <p><b>Więcej → Ustawienia → Moje konto</b>: <b>Wygląd</b> (jasny, ciemny albo wysoki kontrast, wielkość tekstu), zmiana hasła i wyloguj. Hasło wpisujesz raz na 16 godzin na urządzeniu. Dzwonek u góry: powiadomienia i dźwięk.</p>
-    <p data-dla="kierownik_ur kierownik admin">Ustawienia → <b>Urlopy zespołu</b>: urlopy ludzi Utrzymania Ruchu — ten sam ekran co w Ustawieniach zakładu.</p>
+    <p data-dla="kierownik_ur kierownik admin prezes">Ustawienia → <b>Urlopy zespołu</b>: urlopy ludzi Utrzymania Ruchu — ten sam ekran co w Ustawieniach zakładu.</p>
     <p data-dla="admin">Ustawienia → Zakład → <b>Ustawienia zakładu</b> otwiera Ustawienia całego zakładu (pracownicy, maszyny, serwer).</p>
   </section>
 
@@ -119,10 +126,6 @@
     <p class="gki-opis">Dotknij miniatury zdjęcia, żeby je powiększyć; strzałki pokazują następne.</p>
   </section>
 
-  <section class="gki-sekcja" id="co-nowego">
-    <h2>Co nowego</h2>
-    <div data-co-nowego="co-nowego.json"></div>
-  </section>
 </main>
 <script src="../wspolne/gk-ikony.js"></script>
 <script src="../wspolne/gk-instrukcja.js"></script>

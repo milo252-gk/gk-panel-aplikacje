@@ -776,12 +776,12 @@ body.tryb-ekran .zakladki button { min-height: 44px; }
   #admin-chipy .chip[aria-pressed="true"] { background: var(--granat); border-color: var(--granat); color: var(--na-marce); font-weight: 600; }
   /* Role i uprawnienia: tabela 14 ról potrzebuje całej szerokości (K-P12: wszystkie role bez przewijania w bok na 1366 px) — tylko tu spis
      zwęża się do samych ikon (napis w title i dla czytnika ekranu: font-size 0 nie zabiera tekstu z drzewa dostępności), nagłówki grup znikają. */
-  #administracja[data-czesc="role"] .admin-uklad { grid-template-columns: 52px minmax(0, 1fr); gap: 0 12px; }
-  #administracja[data-czesc="role"] #admin-chipy { padding: 4px; gap: 4px; }
-  #administracja[data-czesc="role"] #admin-chipy .admin-grupa-nazwa { display: none; }
-  #administracja[data-czesc="role"] #admin-chipy .chip { font-size: 0; gap: 0; justify-content: center; padding: 0; }
-  #administracja[data-czesc="role"] #admin-chipy .chip > .ik { display: inline-flex; margin: 0; font-size: 16px; }   /* K-P5 chowa ikony chipów — w wąskim spisie to jedyny znak */
-  #administracja[data-czesc="role"] .role-tabela col.kol-rola { width: 58px; }   /* 14 × 4 px oddane kolumnie funkcji (≥ 180 px, dwa wiersze) */
+  #administracja[data-czesc="role"]:not(.role-dzialu) .admin-uklad { grid-template-columns: 52px minmax(0, 1fr); gap: 0 12px; }
+  #administracja[data-czesc="role"]:not(.role-dzialu) #admin-chipy { padding: 4px; gap: 4px; }
+  #administracja[data-czesc="role"]:not(.role-dzialu) #admin-chipy .admin-grupa-nazwa { display: none; }
+  #administracja[data-czesc="role"]:not(.role-dzialu) #admin-chipy .chip { font-size: 0; gap: 0; justify-content: center; padding: 0; }
+  #administracja[data-czesc="role"]:not(.role-dzialu) #admin-chipy .chip > .ik { display: inline-flex; margin: 0; font-size: 16px; }   /* K-P5 chowa ikony chipów — w wąskim spisie to jedyny znak */
+  #administracja[data-czesc="role"]:not(.role-dzialu) .role-tabela col.kol-rola { width: 58px; }   /* 14 × 4 px oddane kolumnie funkcji (≥ 180 px, dwa wiersze) */
 }
 #admin-dzialy { margin: 0 0 8px; }
 .wstega-alarm, .wstega-uwaga { display: block; margin: 0; padding: 8px 12px; border-radius: var(--promien); font-weight: 600; font-size: 14px; color: var(--tekst); }
@@ -1489,6 +1489,14 @@ dialog.okno .mies-tryb label.zaznacz input[type="radio"] { flex: 0 0 auto; }
 /* Stałe szerokości: całą resztę bierze kolumna „Funkcja”; poniżej 1100 px tabela przewija się w swojej ramce. */
 /* Szerokości z <colgroup> (przy table-layout: fixed liczy się pierwszy rząd, a to rząd działów z colspan). */
 @media (min-width: 821px) { .role-czesc .role-tabela { table-layout: fixed; min-width: 1000px; } .role-tabela col.kol-rola { width: 62px; } }
+/* Przegląd 18.12 #10 (R7): tabela jednego działu (2 kolumny ról) — na swoją szerokość: kolumna „Funkcja” bez rozciągania na całą kartę,
+   kolumny ról po 96 px (nagłówek „Pracownik” mieści się w karcie), spis części Ustawień zostaje z podpisami (reguły wyżej z :not(.role-dzialu)). */
+@media (min-width: 821px) {
+  .role-czesc-dzialu .role-tabela { table-layout: auto; min-width: 0; width: auto; max-width: 100%; }
+  .role-czesc-dzialu .role-tabela col.kol-rola { width: 96px; }
+  .role-czesc-dzialu .role-tabela tbody th[scope="row"] { min-width: 280px; max-width: 520px; }
+  .role-czesc-dzialu .role-tabela-opak { width: fit-content; max-width: 100%; }
+}
 @media (min-width: 1700px) { .role-tabela col.kol-rola { width: 80px; } }
 @media (min-width: 1100px) {
   #administracja > section:has(.role-czesc) { overflow: visible; }

@@ -600,6 +600,13 @@
       <span><b>${ikona('ostrzezenie', 16)} Pilne — powiadom kierownika</b><span class="slaby">Kierownik zakładu i Menedżer dostaną powiadomienie z Twoją notatką i zdjęciami.</span></span></label>`;
   }
 
+  /* Przegląd 18.12 #7: „Załaduj auto” — etykieta zdjęcia ładunku zachowuje się jak etykieta WZ obok (poleWzFormularza): ikona przed
+     napisem i „(jest)” po dodaniu zdjęcia, zamiast „(wymagane)” do końca. */
+  function etykietaZdjeciaLadunku(w, f, juz) {
+    const jest = !!((f.pliki || []).length || juz.zdjecia);
+    return `${ikona('aparat', 16)}Zdjęcie ładunku <span class="slaby" data-zdjecie-napis>(${jest ? 'jest' : w.wymagajZdjecia ? 'wymagane' : 'można pominąć'})</span>`;
+  }
+
   function formularz(f) {
     const zrobione = f.rodzaj === 'wykonane';
     const brak = brakuje(f.wymagania, f);
@@ -611,7 +618,7 @@
       ${zrobione && w.wymagajSkanu ? `<div class="hala-zlecenie-pole"><span class="hala-zlecenie-etykieta">${pole(!!doSkanu.length, 'Skan QR maszyny')}</span>
         <p class="hala-zlecenie-skan">${(w.maszyny || []).map(m => `<span class="hala-krok-wymogu ${zeskanowane.has(m) ? 'ok' : ''}">${zeskanowane.has(m) ? znakHtml('✓') : '○'} ${esc((w.nazwy || {})[m] || m)}</span>`).join(' ')}</p>
         ${doSkanu.length ? `<button type="button" class="hala-zlecenie-zdjecie brak" data-akcja="skanuj">${ikona('skan', 16)}Zeskanuj QR: ${esc(doSkanu.map(m => (w.nazwy || {})[m] || m).join(', '))}</button>` : ''}</div>` : ''}
-      ${zrobione ? `<div class="hala-zlecenie-pole"><span class="hala-zlecenie-etykieta">${pole(w.wymagajZdjecia && !juz.zdjecia, w.zaladunek ? 'Zdjęcie ładunku' : 'Zdjęcie')}${juz.zdjecia ? ` <span class="slaby">— już ${juz.zdjecia} w postępie</span>` : ''}</span>
+      ${zrobione ? `<div class="hala-zlecenie-pole"><span class="hala-zlecenie-etykieta">${w.zaladunek ? etykietaZdjeciaLadunku(w, f, juz) : pole(w.wymagajZdjecia && !juz.zdjecia, 'Zdjęcie')}${juz.zdjecia ? ` <span class="slaby">— już ${juz.zdjecia} w postępie</span>` : ''}</span>
         <div class="hala-zlecenie-miniatury">${f.pliki.map((p, i) => `<span class="hala-zlecenie-miniatura"><img src="${esc(p.url)}" alt="Zdjęcie ${i + 1}">
             <button type="button" data-akcja="usun-zdjecie" data-nr="${i}" aria-label="Usuń zdjęcie ${i + 1}">${ikona('zamknij', 16)}</button></span>`).join('')}
           ${f.pliki.length < MAKS_ZDJEC ? `<label class="hala-zlecenie-zdjecie ${w.wymagajZdjecia && !f.pliki.length && !juz.zdjecia ? 'brak' : ''}">${ikona('aparat')}${f.pliki.length ? 'Jeszcze jedno' : 'Dodaj zdjęcie'}
@@ -781,6 +788,15 @@
     }
   }
 
+  /* Nagłówek listy zadań (przegląd 18.12 #9). UR, KJ i Produkcja dostają zadania tylko od kierownika — „Zadania od kierownika” jak dotąd.
+     Magazyn dostaje też „Załaduj auto” zakładane automatycznie z GK Strefa Płyt — tam nagłówek neutralny „Zadania” (tak samo, gdy
+     na liście innego działu jest zadanie z GK Strefa Płyt). opcje.naglowek — ekran podał własny. Czysta funkcja. */
+  function naglowekListy(opcje, lista) {
+    if (opcje && opcje.naglowek) return opcje.naglowek;
+    const zeStrefy = (lista || []).some(z => z && z.spedycja);
+    return (opcje && opcje.dzial === 'magazyn') || zeStrefy ? 'Zadania' : 'Zadania od kierownika';
+  }
+
   function rysuj(el, hala, opcje) {
     const s = stan(el);
     s.opcje = opcje;
@@ -855,7 +871,7 @@
     // D60: opcje.tylko — jedno zlecenie (okno „▶ Wykonaj” w Panelu): bez nagłówka, filtra i zgłoszeń osoby.
     el.innerHTML = `<div class="hala-zlecenia">
       ${narzedziaGory}
-      ${opcje.tylko ? '' : `<div class="hala-zlecenia-naglowek"><h2>${esc(opcje.naglowek || 'Zadania od kierownika')}</h2>
+      ${opcje.tylko ? '' : `<div class="hala-zlecenia-naglowek"><h2>${esc(naglowekListy(opcje, lista))}</h2>
         <div class="hala-zlecenia-filtr" role="group" aria-label="Które zadania">
           <button type="button" data-filtr="wszystkie" aria-pressed="${!s.moje}">Wszystkie${liczbaFiltra('wszystkie')}</button>
           <button type="button" data-filtr="moje" aria-pressed="${s.moje}">Moje${liczbaFiltra('moje')}</button></div></div>`}
@@ -1667,20 +1683,56 @@
      auto w bazie — „wrócił do Rostarzewa”, bez IKOL-a — „zakończył poprzednią trasę”), zadanie z godziną i datą terminu, odesłanie do Spedycji.
      Audyt końcowy 18.12: bez IKOL-a i bez poprzedniej trasy tego auta (hub: zrodlo.po_trasie === false, pierwsza trasa auta) — „Auto … jest
      wolne — można ładować.”; zadania sprzed tego pola (po_trasie brak) — jak dotąd. */
-  function oknoZaladunku(z, H) {
+  /* Termin „Załaduj auto” do okna: „, do 08:00, 18.12”; z `teraz` (decyzja właściciela 18.12: trasa na jutro ładuje się dzień wcześniej,
+     termin = godzina wyjazdu) — „, do jutra 06:30” albo „, do 09:00” (dziś). Bez `teraz` — jak dotąd (data zawsze). Czysta funkcja. */
+  function terminZaladunku(termin, H, teraz) {
+    const ms = Date.parse(termin), l = !isNaN(ms) && H && H.lokalny ? H.lokalny(ms) : null;
+    if (!l) return '';
+    const dwa = n => String(n).padStart(2, '0');
+    const godz = `${dwa(l.godz)}:${dwa(l.min)}`;
+    if (typeof teraz === 'number' && !isNaN(teraz)) {
+      const t = H.lokalny(teraz), dzien = x => Date.UTC(x.rok, x.miesiac - 1, x.dzien);
+      const roznica = Math.round((dzien(l) - dzien(t)) / 86400000);
+      if (roznica === 0) return `, do ${godz}`;
+      if (roznica === 1) return `, do jutra ${godz}`;
+    }
+    return `, do ${godz}, ${dwa(l.dzien)}.${dwa(l.miesiac)}`;
+  }
+
+  function oknoZaladunku(z, H, teraz) {
     const s = zaladunekZadania((z && z.dane) || {});
     if (!s) return null;
     const auto = (s.auto || 'Auto') + (s.rejestracja ? ` (${s.rejestracja})` : '');
-    const ms = Date.parse((z.dane || {}).termin), l = !isNaN(ms) && H && H.lokalny ? H.lokalny(ms) : null;
-    const dwa = n => String(n).padStart(2, '0');
     // 1.53.0 (właściciel 18.12): szczegóły — Trasa nr, auto z rejestracją, kierowca, transport wewnętrzny i wymóg pliku WZ.
-    const szczegoly = [['Trasa', `nr ${s.nr}`], ['Auto', auto], s.kierowca ? ['Kierowca', s.kierowca] : null].filter(Boolean);
+    // Przegląd 18.12 #8: „Trasa | Nr 3” (plakietka jak w Spedycji), nie „Trasa | nr 3”.
+    const szczegoly = [['Trasa', `Nr ${s.nr}`], ['Auto', auto], s.kierowca ? ['Kierowca', s.kierowca] : null].filter(Boolean);
     return { tytul: 'Auto czeka na załadunek', spedycja: s,
              zdanie: s.wBazie ? `${auto} wrócił do Rostarzewa.` : s.poTrasie === false ? `${s.auto ? 'Auto ' + auto : auto} jest wolne — można ładować.`
                : `${auto} zakończył poprzednią trasę.`,
              zadanie: `Załaduj auto — Trasa nr ${s.nr}${s.wz ? ' · transport wewnętrzny' : ''}`,
-             termin: l ? `, do ${dwa(l.godz)}:${dwa(l.min)}, ${dwa(l.dzien)}.${dwa(l.miesiac)}` : '', szczegoly,
+             termin: terminZaladunku((z.dane || {}).termin, H, teraz), szczegoly,
              wz: s.wz ? `Transport wewnętrzny${s.wzMiejsca.length ? ` (${s.wzMiejsca.join(', ')})` : ''} — przy „Zrobione” dołącz zdjęcie albo plik WZ.` : '',
+             wskazowka: 'Co i w jakiej kolejności załadować, zdjęcia WZ — w zakładce Spedycja.' };
+  }
+
+  /* Przegląd 18.12 #8 (decyzja właściciela): kilka aut czeka naraz — JEDNO okno „Czekają N auta” z listą (Nr trasy, auto, kierowca,
+     termin, transport wewnętrzny), jedno „Rozumiem” potwierdza wszystkie z listy (każde id osobno, ten sam klucz pamięci co dotąd)
+     i „Otwórz Spedycję”. Jedno auto — okno jak dotąd (oknoZaladunku). Czysta funkcja. */
+  function liczbaAut(n) {
+    return `${n} ${n === 1 ? 'auto' : n % 10 >= 2 && n % 10 <= 4 && !(n % 100 >= 12 && n % 100 <= 14) ? 'auta' : 'aut'}`;
+  }
+  function oknoZaladunkow(lista, H, teraz) {
+    const wiersze = (lista || []).map(z => {
+      const s = zaladunekZadania((z && z.dane) || {});
+      if (!s) return null;
+      return { id: z.id, nr: `Nr ${s.nr}`, auto: (s.auto || 'Auto') + (s.rejestracja ? ` (${s.rejestracja})` : ''), kierowca: s.kierowca,
+               termin: terminZaladunku((z.dane || {}).termin, H, teraz).replace(/^, /, ''), wz: s.wz, spedycja: s };
+    }).filter(Boolean);
+    if (!wiersze.length) return null;
+    const n = wiersze.length;
+    return { tytul: `${n === 1 ? 'Czeka' : n % 10 >= 2 && n % 10 <= 4 && !(n % 100 >= 12 && n % 100 <= 14) ? 'Czekają' : 'Czeka'} ${liczbaAut(n)} na załadunek`,
+             zdanie: `Masz ${n === 1 ? 'nowe zadanie' : 'nowe zadania'} do zrobienia — ${n === 1 ? 'auto' : 'każde auto'} osobno, ze zdjęciem ładunku.`,
+             wiersze, spedycja: wiersze[0].spedycja,
              wskazowka: 'Co i w jakiej kolejności załadować, zdjęcia WZ — w zakładce Spedycja.' };
   }
 
@@ -1789,7 +1841,8 @@
   function pokazOknoZaladunku(hala, z, opcje, zm, rodzaj) {
     const zmKonca = zm && rodzaj !== 'start' ? zm : null, zmStartu = zm && rodzaj === 'start' ? zm : null;
     const doc = global.document;
-    const t = zmStartu ? oknoNaStart(z, hala.teraz ? hala.teraz() : Date.now(), global.Hala) : zmKonca ? oknoPrzedKoncem(z) : oknoZaladunku(z, global.Hala);
+    const t = zmStartu ? oknoNaStart(z, hala.teraz ? hala.teraz() : Date.now(), global.Hala) : zmKonca ? oknoPrzedKoncem(z)
+      : oknoZaladunku(z, global.Hala, hala.teraz ? hala.teraz() : Date.now());
     if (!doc || !t) return Promise.resolve(null);
     let d = doc.getElementById('hala-zaladunek-okno');
     if (!d) {
@@ -1805,8 +1858,9 @@
     d.innerHTML = `<form method="dialog">
       <h2 id="hala-zaladunek-tytul">${ikona('ciezarowka', 28)}<span>${esc(t.tytul)}</span></h2>
       <p class="hala-zaladunek-zdanie">${esc(t.zdanie)}</p>
-      ${zm ? '' : `<p class="hala-zaladunek-zdanie">Masz nowe zadanie do zaliczenia: <b>${esc(t.zadanie)}</b>${esc(t.termin)}.</p>
-      ${(t.szczegoly || []).length ? `<dl class="hala-zaladunek-szczegoly">${t.szczegoly.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''}
+      ${zm ? '' : `<p class="hala-zaladunek-zdanie">Masz nowe zadanie do zrobienia: <b>${esc(t.zadanie)}</b>${esc(t.termin)}.</p>
+      ${(t.szczegoly || []).length ? `<dl class="hala-zaladunek-szczegoly">${t.szczegoly.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${k === 'Trasa'
+        ? `<span class="znacznik nr">${esc(v)}</span>` : esc(v)}</dd>`).join('')}</dl>` : ''}
       ${t.wz ? `<p class="hala-zaladunek-wz">${ikona('dokument', 18)}<span>${esc(t.wz)}</span></p>` : ''}
       <p class="hala-okno-opis">${esc(t.wskazowka)}</p>`}
       <div class="hala-okno-przyciski hala-zaladunek-przyciski">
@@ -1828,6 +1882,55 @@
       if (sp) sp.addEventListener('click', () => { zamknij('spedycja'); opcje.otworzSpedycje(t.spedycja); });
       // X w nagłówku (okna-x.js, standard GK), Esc i gest wstecz zamykają okno jak „Rozumiem” — osoba okno widziała; inaczej obietnica
       // wisiałaby i następne auto nie dostałoby okna. Przypisanie (nie addEventListener): okno jest jedno, treść podmieniana.
+      d.onclose = () => zamknij('rozumiem');
+      d.showModal();
+      const pierwszy = d.querySelector('button'); if (pierwszy && pierwszy.focus) pierwszy.focus();
+    });
+  }
+
+  /* Okno zbiorcze (oknoZaladunkow) — ten sam dialog co pojedyncze, na cały ekran telefonu. „Rozumiem”, X, Esc i „Otwórz Spedycję”
+     potwierdzają KAŻDE zadanie z listy (potwierdzZaladunek(ja, id) — format pamięci bez zmian). Zwraca Promise<'spedycja'|'rozumiem'|null>. */
+  function pokazOknoZaladunkow(hala, lista, opcje) {
+    const doc = global.document;
+    const t = oknoZaladunkow(lista, global.Hala, hala.teraz ? hala.teraz() : Date.now());
+    if (!doc || !t) return Promise.resolve(null);
+    let d = doc.getElementById('hala-zaladunek-okno');
+    if (!d) {
+      d = doc.createElement('dialog');
+      d.id = 'hala-zaladunek-okno';
+      d.setAttribute('role', 'alertdialog');
+      d.setAttribute('aria-labelledby', 'hala-zaladunek-tytul');
+      doc.body.appendChild(d);
+    }
+    if (d.open) return Promise.resolve(null);
+    d.className = 'hala-okno hala-zaladunek-okno hala-zaladunek-wiele';
+    const moznaSpedycje = !!(opcje && opcje.otworzSpedycje);
+    d.innerHTML = `<form method="dialog">
+      <h2 id="hala-zaladunek-tytul">${ikona('ciezarowka', 28)}<span>${esc(t.tytul)}</span></h2>
+      <p class="hala-zaladunek-zdanie">${esc(t.zdanie)}</p>
+      <ul class="hala-zaladunek-lista">${t.wiersze.map(w => `<li data-id="${esc(w.id)}">
+        <span class="hala-zaladunek-lista-gora"><span class="znacznik nr">${esc(w.nr)}</span><b>${esc(w.auto)}</b></span>
+        ${w.kierowca ? `<span>Kierowca: ${esc(w.kierowca)}</span>` : ''}
+        ${w.termin ? `<span>Załaduj ${esc(w.termin)}</span>` : ''}
+        ${w.wz ? `<span class="hala-zaladunek-lista-wz">${ikona('dokument', 16)}Transport wewnętrzny — dołącz WZ</span>` : ''}</li>`).join('')}</ul>
+      <p class="hala-okno-opis">${esc(t.wskazowka)}</p>
+      <div class="hala-okno-przyciski hala-zaladunek-przyciski">
+        ${moznaSpedycje ? `<button type="button" class="glowny" data-spedycja>${ikona('ciezarowka', 20)}Otwórz Spedycję</button>` : ''}
+        <button type="button" data-rozumiem>Rozumiem</button></div></form>`;
+    return new Promise(gotowe => {
+      const ja = hala.pracownik && hala.pracownik.id;
+      let po = false;
+      const zamknij = wynik => {
+        if (po) return;
+        po = true; d.onclose = null;
+        if (ja) t.wiersze.forEach(w => potwierdzZaladunek(ja, w.id));
+        if (d.open) d.close();
+        d.className = 'hala-okno hala-zaladunek-okno';
+        gotowe(wynik);
+      };
+      d.querySelector('[data-rozumiem]').addEventListener('click', () => zamknij('rozumiem'));
+      const sp = d.querySelector('[data-spedycja]');
+      if (sp) sp.addEventListener('click', () => { zamknij('spedycja'); opcje.otworzSpedycje(t.spedycja); });
       d.onclose = () => zamknij('rozumiem');
       d.showModal();
       const pierwszy = d.querySelector('button'); if (pierwszy && pierwszy.focus) pierwszy.focus();
@@ -1868,6 +1971,7 @@
       try {
         if (opcje.dzwiek) { try { opcje.dzwiek(); } catch (e) { /* dźwięk nie może zablokować okna */ } }
         if (start.length) await pokazOknoZaladunku(hala, start[0], opcje, zm, 'start');
+        else if (lista.length > 1) await pokazOknoZaladunkow(hala, lista, opcje);      // #8: kilka aut naraz — jedno okno z listą
         else await pokazOknoZaladunku(hala, lista[0] || koniec[0], opcje, lista.length ? null : zm, 'koniec');
       } finally { zajete = false; }
       setTimeout(przejrzyj, 400);                                                // następne auto, jeśli czeka
@@ -1880,7 +1984,7 @@
     pozniej();
   }
 
-  const HalaZlecenia = { zaladunekZadania, oknoZaladunku, zaladunkiDoOkna, zaladunkiPrzedKoncem, oknoPrzedKoncem, zaladunkiNaStart, oknoNaStart, czasDoTerminu, zmianaMagazynu, potwierdzZaladunek, pokazOknoZaladunku, pilnujZaladunku, numerZaleglego, ileKart, pilnujInfo, etykietaStatusu, maszynyZlecenia, juzZrobione, wymaganiaZ, zaliczSkan, dopiszPostep, wiersze, wierszeDla, przepadlo, poCzasieDoZrobienia, widoczneDla, krokiStatusu, otworzFormularz, mojeZgloszenia,
+  const HalaZlecenia = { zaladunekZadania, oknoZaladunku, oknoZaladunkow, pokazOknoZaladunkow, terminZaladunku, naglowekListy, zaladunkiDoOkna, zaladunkiPrzedKoncem, oknoPrzedKoncem, zaladunkiNaStart, oknoNaStart, czasDoTerminu, zmianaMagazynu, potwierdzZaladunek, pokazOknoZaladunku, pilnujZaladunku, numerZaleglego, ileKart, pilnujInfo, etykietaStatusu, maszynyZlecenia, juzZrobione, wymaganiaZ, zaliczSkan, dopiszPostep, wiersze, wierszeDla, przepadlo, poCzasieDoZrobienia, widoczneDla, krokiStatusu, otworzFormularz, mojeZgloszenia,
                          brakuje, tekstBraku, skanMaszyny, doZrobienia, zalegle, rysujZalegle, rysuj, sledz, formularz, opisPowiadomienia,
                          pozycjeWiersza, odhaczPozycje, zakonczJesliGotowe, otworzPozycje, doZamkniecia, zapytajOZamknieciu, pilnujZamkniecia, odlozZamkniecie: odloz, odlozoneZamkniecie: odlozoneTeraz, daneRozdzialu, rozdzialWiersza, mozeOdlozycNarzedzia, akcjeKarty, LIMIT_ZDJECIA,
                          TEKST_POPRZEDNIEJ, poprzedniaNiepelna, ostrzezPoprzednia, potwierdzKonto,

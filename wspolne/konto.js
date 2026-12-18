@@ -151,7 +151,11 @@
           wynik = await hala.ustawKonto({ haslo: f.haslo.value.trim() });
           if (schowek) schowek.haslo = f.haslo.value.trim();
         } catch (e) {
-          if (e && e.ustawione) { bladDostepu = e; return; }     // hasło zapisane — tylko ta aplikacja nie dla tej osoby
+          if (e && e.ustawione) {                                 // hasło zapisane — tylko ta aplikacja nie dla tej osoby
+            // Akt. 3: hub wskazał wejście, które osobę wpuszcza — zaloguj przeniesie logowanie tam nowym hasłem (tylko zmienna).
+            if (schowek && e.powod === 'inne_wejscie') schowek.haslo = f.haslo.value.trim();
+            bladDostepu = e; return;
+          }
           throw e;
         }
       },
@@ -179,7 +183,18 @@
     } catch (e) {
       if (e && e.kod === 403 && e.powod === 'inne_wejscie') return przejdzDoWejscia(hala, dane, e);
       if (!e || e.kod !== 'do_ustawienia') throw e;
-      p = await ustawKonto(hala, Object.assign({}, opcje || {}, { _schowek: schowek }));
+      try {
+        p = await ustawKonto(hala, Object.assign({}, opcje || {}, { _schowek: schowek }));
+      } catch (x) {
+        // Akt. 3 (18.12): pierwsze logowanie Prezesa / konta Zakładu przez /lider/ — hasło już ustawione, a hub wskazał wejście,
+        // które osobę wpuszcza: to samo przejście co przy 403 „inne_wejscie”, z NOWYM hasłem (zmienna, nie pamięć — W5).
+        const haslo = schowek.haslo;
+        schowek.haslo = null;
+        if (x && x.ustawione && x.powod === 'inne_wejscie' && haslo) {
+          return przejdzDoWejscia(hala, { identyfikator: (dane && dane.identyfikator) || '', pin: haslo }, x);
+        }
+        throw x;
+      }
       if (!p) { const b = new Error('Ustaw nowe hasło, żeby wejść.'); b.kod = 400; throw b; }
     }
     zglosPowloce(hala, dane, schowek.haslo, opcje);
@@ -203,10 +218,56 @@
       try { ok = await P.przeniesLogowanie({ identyfikator: (dane && dane.identyfikator) || '', haslo: (dane && dane.pin) || '', wejscie: w }); }
       catch (x) { ok = false; }
       if (ok) throw blad('To konto pracuje w module ' + MODULY_WEJSC[w] + ' — otwieram go.');
+    } else {
+      const adres = await zalogujWRamce(w, dane);
+      if (adres) {
+        try { global.top.location.assign(adres); } catch (x) { /* zostaje zdanie niżej */ }
+        throw blad('To konto pracuje w module ' + MODULY_WEJSC[w] + ' — otwieram go.');
+      }
     }
     try { global.sessionStorage.setItem('hala.' + w + '.wejscie-komunikat', zdanieWejscia(w)); } catch (x) { /* bez pamięci — samo przejście */ }
     try { global.top.location.assign(new URL('../' + w + '/', global.location.href).href); } catch (x) { /* zostaje zdanie niżej */ }
     throw blad(zdanieWejscia(w));
+  }
+  /* Akt. 3 (18.12): wejście otwarte samo, bez powłoki (/lider/?sam=1 — jedna aplikacja na wspólnym telefonie, albo powłoka wyłączona).
+     Hasła nie da się przenieść na inny adres bez zapisu w pamięci przeglądarki (W5), więc nie przenosimy hasła, tylko logowanie:
+     moduł `w` wczytuje się w ukrytej ramce tej strony (to samo źródło, ta sama baza hala-<w> co jego strona), loguje tę osobę
+     wpisanym hasłem (tylko argument) i zapisuje SWOJĄ sesję jak przy zwykłym logowaniu na jego stronie. Dopiero potem przechodzimy
+     na adres modułu (z ?sam=1, gdy było) — jego strona odtwarza sesję z własnej pamięci, bez drugiego logowania. Role sprawdza hub
+     przy logowaniu w module, jak zawsze. Zwraca adres do przejścia albo null (nie wyszło — zostaje zdanie i drugie logowanie). */
+  const LIMIT_RAMKI_MS = 15000;
+  async function zalogujWRamce(w, dane) {
+    const ident = String((dane && dane.identyfikator) || '').trim(), haslo = String((dane && dane.pin) || '');
+    let ramka = null;
+    try {
+      if (!ident || !haslo || global.top !== global.self || !global.document || !global.document.body) return null;
+      const sam = new URLSearchParams(global.location.search || '').get('sam') === '1';
+      ramka = global.document.createElement('iframe');
+      ramka.hidden = true;
+      ramka.setAttribute('aria-hidden', 'true');
+      ramka.tabIndex = -1;
+      ramka.src = new URL('../' + w + '/index.html', global.location.href).href;
+      global.document.body.appendChild(ramka);
+      const h = await new Promise(ok => {
+        const koniec = Date.now() + LIMIT_RAMKI_MS;
+        const sprawdz = () => {
+          let x = null;
+          try { x = ramka.contentWindow && ramka.contentWindow.Hala && ramka.contentWindow.Hala.ostatnia; } catch (e) { x = null; }
+          if (x && x.wystartowal) return ok(x);
+          if (Date.now() > koniec) return ok(null);
+          setTimeout(sprawdz, 100);
+        };
+        sprawdz();
+      });
+      if (!h || typeof h.zaloguj !== 'function') { ramka.remove(); return null; }
+      if (h.zalogowany()) await h.wyloguj();   // moduł zalogowany na kogoś innego (wspólny telefon) — jak w powłoce; kolejka zostaje
+      await h.zaloguj({ identyfikator: ident, pin: haslo });
+      if (!h.zalogowany()) { ramka.remove(); return null; }
+      return new URL('../' + w + '/' + (sam ? '?sam=1' : ''), global.location.href).href;
+    } catch (e) {
+      try { if (ramka) ramka.remove(); } catch (x) { /* ramka już zamknięta */ }
+      return null;
+    }
   }
   /* Zdanie z przejścia (wyżej) dla ekranu logowania wejścia `app` — jednorazowe (odczyt je usuwa). */
   function komunikatWejscia(app) {
@@ -245,14 +306,25 @@
       if (p && !ident.value) { ident.value = p; rysuj(); }
     };
     if (hala.na) hala.na('sesja', s => { if (s && !s.zalogowany && s.powod) setTimeout(wpiszPodpowiedz, 0); });
+    /* D113: hub zakończył sesję z końcem zmiany Magazynu — ten sam tekst co przy odmowie logowania, na ekranie logowania (po przerysowaniu
+       ekranu przez aplikację, stąd setTimeout). Zapisy z kolejki zostają w telefonie. */
+    if (hala.na) hala.na('sesja', s => {
+      if (!s || s.zalogowany || !s.komunikat) return;
+      setTimeout(() => {
+        const pole = global.document && global.document.getElementById('blad-logowania');
+        if (!pole || (hala.zalogowany && hala.zalogowany())) return;
+        pole.classList.remove('hala-wskazowka-wejscia');
+        pole.textContent = s.komunikat; pole.hidden = false;
+      }, 0);
+    });
     pilnujWejscia(hala);
     rysuj();
     // Przejście z innego wejścia GK Produkcja (przejdzDoWejscia): zdanie nad formularzem tego wejścia, jednorazowo.
     const zWejscia = komunikatWejscia(hala && hala.aplikacja);
     const pole = zWejscia && global.document && global.document.getElementById('blad-logowania');
     // Audyt końcowy 18.12: to informacja (gdzie się zalogować), nie błąd — kolor informacji (.hala-wskazowka-wejscia, hala.css) do pierwszego
-    // wpisania hasła; prawdziwy błąd logowania pisze w to samo pole już na czerwono. Drugie wpisanie hasła zostaje: bez powłoki hasła
-    // nie da się przenieść na inny adres bez zapisu w pamięci przeglądarki (zasada W5 — hasło tylko w zmiennej).
+    // wpisania hasła; prawdziwy błąd logowania pisze w to samo pole już na czerwono. Zdanie widać tylko wtedy, gdy przeniesienie logowania
+    // się nie udało (zalogujWRamce: bez sieci, moduł nie wystartował) — hasła nie przenosimy na inny adres przez pamięć przeglądarki (W5).
     if (pole) {
       pole.textContent = zWejscia; pole.hidden = false;
       pole.classList.add('hala-wskazowka-wejscia');

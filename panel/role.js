@@ -142,7 +142,11 @@
       `<th scope="col" data-rola="${esc(r.kod)}" class="${kl(r)}"><button type="button" class="rola-przycisk" data-opis-roli="${esc(r.kod)}" aria-expanded="false" aria-controls="role-opis-wybranej" title="${esc(r.nazwa)} — kto to i co robi"><span class="rola-krotka">${esc(r.krotka)}</span><span class="rola-pelna">${esc(r.nazwa)}</span></button></th>`).join('')}</tr>`;
     const opcje = dzialy.map(d => `<optgroup label="${esc(d.nazwa)}">${d.role.map(r =>
       `<option value="${esc(r.kod)}" data-opis="${esc(r.opis)}"${r.kod === wybrana ? ' selected' : ''}>${esc(r.nazwa)}${moje.has(r.kod) ? ' (to Ty)' : ''}</option>`).join('')}</optgroup>`).join('');
-    el.innerHTML = `<div class="role-czesc" data-karta="role" id="role-tresc">
+    // Przegląd 18.12 #10: tabela jednego działu (Lider UR, Kierownik KJ — 2 kolumny) nie potrzebuje całej szerokości — klasa
+    // `role-dzialu` (panel.css): tabela na swoją szerokość zamiast min. 1000 px, a spis części Ustawień zostaje z podpisami.
+    const widokUst = document.getElementById('administracja');
+    if (widokUst) widokUst.classList.toggle('role-dzialu', !!tylkoDzial);
+    el.innerHTML = `<div class="role-czesc${tylkoDzial ? ' role-czesc-dzialu' : ''}" data-karta="role" id="role-tresc">
       <section class="admin-linia admin-karta role-uprawnienia"><h3>${tylkoDzial ? 'Co wolno w Twoim dziale' : 'Co wolno której roli'}</h3>
         <div id="role-aplikacje-miejsce">${tylkoDzial ? '' : przelacznikAplikacji()}</div>
         <div class="role-opis-wybranej" id="role-opis-wybranej" aria-live="polite" hidden></div>

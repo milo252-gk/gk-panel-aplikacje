@@ -35,6 +35,7 @@
      dzialyKierownika    <-> dzialy_kierownika (D76: zakres kierownika działu)
      dzialyOsoby         <-> dzialy_osoby (D82: działy osoby); mozeOdebracZlecenie <-> blad_odbioru_zlecenia (R2); mozeUrlopOsoby <-> blad_urlopu_osoby (R5)
      jestPrezesem, zlecilPrezes <-> tylko_prezes, Hub._blad_prezesa (1.44.0: Prezes — tylko własne zlecenia; jego zlecenia tylko on)
+     podgladPrezesa      <-> podglad_prezesa (1.54.0: Prezes w Produkcji, UR i KJ tylko ogląda)
      postepRozdzialu     <-> postep_rozdzialu  (D76: postęp rozdzielonego zlecenia)
      odbiorPozycji       <-> odbior_pozycji    (D87: odbiór checklisty pozycja po pozycji)
      koniecZwrotu        <-> koniec_zwrotu_zmianowego (D88: zwrot tylko do końca zmiany, bez karencji)
@@ -313,6 +314,10 @@
      pracuje na cudzym koncie, bo telefon zostaje zalogowany 16 h). Bliźniak: hala.py → KOD_INNEJ_ZMIANY, TEKST_INNEJ_ZMIANY.
      Klient pokazuje komunikat (zdarzenie 'inne_konto', okno w konto.js) i wylogowuje. */
   const KOD_INNEJ_ZMIANY = 'inna_zmiana_to_samo_konto';
+  /* D113 (właściciel 18.12): konto samego Magazynu pracuje tylko na swojej zmianie (Lider na I, konto magazynierów na II i III). Hub odmawia
+     logowania (403) i kończy sesję z końcem zmiany (401) z tym kodem i czytelnym tekstem — ekran logowania pokazuje tekst huba,
+     kolejka zapisów zostaje w telefonie. Bliźniak: hala.py → KOD_POZA_ZMIANA_MAGAZYNU. */
+  const KOD_POZA_ZMIANA_MAGAZYNU = 'poza_zmiana_magazynu';
 
   /* 1.51.0 (właściciel 17.12 ~20:45): „Nie mogę” — najpierw rodzaj z listy (stale.powody_nie_moge; bez kontraktu lista niżej), potem opis.
      Niezbyt restrykcyjnie: odrzucamy tylko oczywiste śmieci — mniej niż 10 liter, mniej niż 2 różne słowa, same „ok”/„nie wiem”/„brak”,
@@ -1194,6 +1199,37 @@
     }, true);
   }
 
+  /* 1.54.0 (właściciel 2026-12-18): Prezes ma w GK Produkcja wszystkie moduły jak Menedżer, ale w Produkcji (lider), Utrzymaniu Ruchu
+     (ur) i Kontroli Jakości (kj) TYLKO OGLĄDA — gdy nie ma innej roli, którą to wejście wpuszcza (role_wejscia huba bez `prezes`).
+     Bliźniak: hala.py → podglad_prezesa (hub odrzuca zdarzenia, pliki i zapisy tras rozszerzeń z kodem `podglad_prezesa`).
+     Klient: h.zapisz / h.dodajPlik odmawiają od razu (nic nie trafia do kolejki), a <body> dostaje klasę `gk-tylko-podglad`
+     (hala.css i arkusze modułów chowają przyciski zmian). Zakład (panel) — bez zmian (1.44.0). */
+  const WEJSCIA_PODGLADU_PREZESA = ['lider', 'ur', 'kj'];
+  const KOD_PODGLADU_PREZESA = 'podglad_prezesa';
+  const TEKST_PODGLADU_PREZESA = 'Prezes w modułach Produkcja, Utrzymanie Ruchu i Kontrola Jakości tylko ogląda — zmiany robią osoby z tych działów.';
+  /* Bez kontraktu (pierwszy start bez sieci): role grupy GK Produkcja bez ekranu i Prezesa (jak role_wejscia w 1.54.0). */
+  const ROLE_GRUPY_PRODUKCJA = ['lider', 'mistrz', 'brygadzista_sp', 'kierownik', 'admin', 'kierownik_mag', 'pracownik_mag', 'mechanik',
+    'kierownik_ur', 'kontroler', 'kierownik_kj'];
+  function roleWejscia(aplikacja, kontrakt) {
+    const apl = (kontrakt && kontrakt.aplikacje) || {};
+    const a = apl[aplikacja];
+    if (!a) return ROLE_GRUPY_PRODUKCJA.slice();
+    const wynik = new Set(a.role || []);
+    if (!a.grupa) return [...wynik];
+    const grupy = (kontrakt.stale && kontrakt.stale.grupy_aplikacji) || {};
+    const tylkoWlasne = (grupy[a.grupa] || {}).role_tylko_wlasnej_aplikacji || [];
+    for (const k of Object.keys(apl)) {
+      if (apl[k] && apl[k].grupa === a.grupa) for (const r of apl[k].role || []) if (!tylkoWlasne.includes(r)) wynik.add(r);
+    }
+    return [...wynik];
+  }
+  function podgladPrezesa(role, aplikacja, kontrakt) {
+    const r = [].concat(role || []);
+    if (!r.includes('prezes') || !WEJSCIA_PODGLADU_PREZESA.includes(aplikacja)) return false;
+    const wejscie = roleWejscia(aplikacja, kontrakt).filter(x => x !== 'prezes');
+    return !r.some(x => wejscie.includes(x));
+  }
+
   /* E2 (kontrakt 1.50.0, właściciel 2026-12-17): cztery ikony GK Produkcja (lider, ur, kj, panel) to wejścia jednej aplikacji —
      hub wpuszcza przez każde role całej grupy (`aplikacje.<app>.grupa`), a uprawnienia dalej liczy po rolach osoby.
      Czyste funkcje (testy: klient-testy.js):
@@ -1978,6 +2014,7 @@
     // --- zdarzenia dla aplikacji
     h.na = (nazwa, fn) => { (sluchacze[nazwa] = sluchacze[nazwa] || new Set()).add(fn); return () => sluchacze[nazwa].delete(fn); };
     function emituj(nazwa, szczegoly) {
+      if (nazwa === 'sesja' || nazwa === 'start') oznaczPodglad();
       for (const fn of sluchacze[nazwa] || []) { try { fn(szczegoly); } catch (e) { console.error(e); } }
     }
 
@@ -2100,7 +2137,7 @@
       if (dane && dane.czas_serwera) ustawZegar(Date.parse(dane.czas_serwera) - (t0 + Date.now()) / 2);
       // 401 dotyczy sesji, z którą zapytanie wyszło. Spóźniona odpowiedź na zapytanie osoby,
       // która już wyszła, nie może wylogować następnej osoby na tym samym telefonie.
-      if (r.status === 401 && tokenZapytania && token === tokenZapytania && !(extra && extra.bezSesji)) { await utracSesje(); }
+      if (r.status === 401 && tokenZapytania && token === tokenZapytania && !(extra && extra.bezSesji)) { await utracSesje(dane); }
       // odHuba: odpowiedź to JSON huba ({"blad": …}). 4xx BEZ niego to bramka po drodze (Cloudflare, proxy), nie decyzja
       // huba — wysyłka pliku traktuje to jak błąd sieci i ponawia, zamiast odrzucić plik na zawsze.
       // powod: pole „kod” huba (D43: wymagane_haslo, zly_pin, stara_wersja…) — e.kod zostaje kodem HTTP jak dotąd.
@@ -2111,10 +2148,27 @@
       return dane;
     }
 
-    async function utracSesje() {
+    /* dane — odpowiedź huba (JSON) przy 401: D113 „koniec zmiany Magazynu” niesie komunikat dla ekranu logowania (konto.js). */
+    let konczeZmiane = false;            // D113: trwa ostatnia wysyłka kolejki tokenem, który właśnie stracił prawo
+    async function utracSesje(dane) {
+      const komunikat = dane && dane.kod === KOD_POZA_ZMIANA_MAGAZYNU && typeof dane.blad === 'string' ? dane.blad : null;
+      if (konczeZmiane) return;          // 401 w trakcie ostatniej wysyłki — token zdejmie ta wysyłka, gdy skończy
+      if (komunikat && token && db && h.pracownik) {
+        /* D113: koniec zmiany Magazynu. Zanim token zniknie — ostatnia wysyłka kolejki TYM tokenem: hub przyjmuje zapisy sprzed granicy
+           (późniejsze pomija bez wyniku, więc zostają w kolejce) i ich zdjęcia. Inaczej zapis z 14:59 przy słabym zasięgu czekałby
+           do następnej zmiany tej osoby. */
+        konczeZmiane = true;
+        const mojToken = token, ja = h.pracownik.id;
+        const innaOsoba = () => token !== mojToken;
+        try { await wyslijZdarzenia(ja, innaOsoba, false); } catch (e) { /* 401: nic więcej sprzed granicy — reszta czeka w kolejce */ }
+        try { await wyslijPliki(ja, innaOsoba, false); } catch (e) { /* pliki czekają w telefonie */ }
+        konczeZmiane = false;
+        if (token !== mojToken) return;  // w międzyczasie zalogował się ktoś inny — jego sesji nie ruszamy
+      }
       token = null;
       await pamiec.usun('token');
-      emituj('sesja', { zalogowany: false, pracownik: h.pracownik });
+      emituj('sesja', komunikat ? { zalogowany: false, pracownik: h.pracownik, komunikat, kod: KOD_POZA_ZMIANA_MAGAZYNU }
+        : { zalogowany: false, pracownik: h.pracownik });
     }
 
     // --- widok = stan huba + zdarzenia z kolejki (optymistycznie)
@@ -2226,7 +2280,7 @@
         let dane = null;
         try { dane = await r.json(); } catch (e) { dane = null; }
         if (toNieHub(r.status, dane)) bladSieci();
-        if (r.status === 401 && tokenZapytania && token === tokenZapytania) await utracSesje();
+        if (r.status === 401 && tokenZapytania && token === tokenZapytania) await utracSesje(dane);
         const e = new Error(tekstHuba((dane && dane.blad) || `HTTP ${r.status}`)); e.kod = r.status; e.odHuba = !!(dane && typeof dane === 'object');
         throw e;
       }
@@ -2250,7 +2304,7 @@
           let dane = null;
           try { dane = await r.json(); } catch (e) { dane = null; }
           if (toNieHub(r.status, dane)) bladSieci();
-          if (r.status === 401 && tokenZapytania && token === tokenZapytania) await utracSesje();
+          if (r.status === 401 && tokenZapytania && token === tokenZapytania) await utracSesje(dane);
           const e = new Error(tekstHuba((dane && dane.blad) || `HTTP ${r.status}`)); e.kod = r.status; e.odHuba = !!(dane && typeof dane === 'object');
           e.powod = (dane && typeof dane.kod === 'string') ? dane.kod : null;
           throw e;
@@ -2275,7 +2329,7 @@
         let dane = null;
         try { dane = await r.json(); } catch (e) { dane = null; }
         if (toNieHub(r.status, dane)) bladSieci();
-        if (r.status === 401 && tokenZapytania && token === tokenZapytania) await utracSesje();
+        if (r.status === 401 && tokenZapytania && token === tokenZapytania) await utracSesje(dane);
         // odHuba jak w api(): „HTTP 530” od Cloudflare (zgaszony tunel) to brak połączenia, a nie odmowa huba —
         // pasek „Do Excela” mówi wtedy po polsku, że potrzebne jest połączenie, zamiast pokazać kod.
         const e = new Error(tekstHuba((dane && dane.blad) || `HTTP ${r.status}`)); e.kod = r.status; e.odHuba = !!(dane && typeof dane === 'object');
@@ -2424,10 +2478,18 @@
 
     h.nowyId = uuid;
 
+    /* 1.54.0: Prezes w Produkcji, UR i KJ tylko ogląda (podgladPrezesa) — klasa na <body> chowa przyciski zmian (hala.css, arkusze modułów),
+       a h.zapisz i h.dodajPlik odmawiają, zanim cokolwiek trafi do kolejki (hub i tak by odrzucił). */
+    h.tylkoPodglad = () => !!(h.pracownik && podgladPrezesa(h.pracownik.role, o.aplikacja, h.kontrakt));
+    function oznaczPodglad() {
+      try { if (global.document && global.document.body) global.document.body.classList.toggle('gk-tylko-podglad', h.tylkoPodglad()); } catch (e) { /* bez DOM (testy w Node) */ }
+    }
+
     /* Zapis zdarzenia. Wraca od razu — sieć jest sprawą kolejki.
        obiekt: uuid nowego obiektu (h.nowyId()) albo klucz istniejącego.     */
     h.zapisz = async (typ, obiekt, dane, opcjeZapisu) => {
       if (!h.pracownik) throw new Error('Nikt nie jest zalogowany');
+      if (h.tylkoPodglad()) { const e = new Error(TEKST_PODGLADU_PREZESA); e.kod = KOD_PODGLADU_PREZESA; throw e; }
       if (h.kontrakt && !h.kontrakt.zdarzenia[typ]) throw new Error(`Nieznany typ zdarzenia: ${typ}`);
       // Wymagane zdjęcie / notatka (D31): hub i tak by odrzucił — mówimy od razu, zanim zapis trafi do kolejki.
       if (h.kontrakt) {
@@ -2454,6 +2516,7 @@
        odczyta (np. HEIC), idzie w oryginale; pliki inne niż obraz NIGDY nie przechodzą przez płótno. Limit MAKS_PLIKU_B (jak hub).
        Wpis w IndexedDB dostaje nazwę pliku (pole `nazwa`, nowe i nieobowiązkowe — stare wpisy kolejki wysyłają się jak dotąd). */
     h.dodajPlik = async (plik, opcjePliku) => {
+      if (h.tylkoPodglad()) { const e = new Error(TEKST_PODGLADU_PREZESA); e.kod = KOD_PODGLADU_PREZESA; throw e; }
       const op = Object.assign({ maks: 1280, jakosc: 0.75 }, opcjePliku || {});     // D13 (2026-11-25): 1280 px / 0,75 — lżejsze zdjęcie dojdzie przy słabym zasięgu
       let blob = plik;
       const obraz = !!(plik.type && plik.type.startsWith('image/'));
@@ -2850,7 +2913,10 @@
               headers: { Authorization: 'Bearer ' + mojToken, 'X-Hala-Urzadzenie': urzadzenie() }, cache: 'no-store',
               signal: przerwij ? przerwij.signal : undefined });
           } catch (e) { if (!(przerwij && przerwij.signal.aborted)) bladSieci(); throw e; }
-          if (r.status === 401) { if (token === mojToken) { await utracSesje(); break; } continue; }
+          if (r.status === 401) {
+            if (token === mojToken) { let d401 = null; try { d401 = await r.json(); } catch (e) { d401 = null; } await utracSesje(d401); break; }
+            continue;
+          }
           // Strumienia nie czytamy jako JSON — o „to nie hub” mówią same kody bram Cloudflare i strona 404/405 Pages.
           if ([404, 405, 502, 504, 521, 522, 523, 524, 530].includes(r.status)) bladSieci();
           if (!r.ok || !r.body) throw new Error('HTTP ' + r.status);
@@ -2887,7 +2953,11 @@
                 if (innaEpoka(w.epoka)) { await wczytajWszystko(); odNowa = true; dalej = false; break; }
               }
               else if (nazwa === 'za_duzo') await wczytajWszystko();
-              else if (nazwa === 'wylogowany') { if (token === mojToken) await utracSesje(); dalej = false; break; }
+              else if (nazwa === 'wylogowany') {
+                let dw = null; try { dw = dane ? JSON.parse(dane) : null; } catch (e) { dw = null; }
+                if (token === mojToken) await utracSesje(dw);
+                dalej = false; break;
+              }
             }
           }
           try { czytnik.cancel(); } catch (e) { /* już zamknięty */ }
@@ -3154,7 +3224,12 @@
       ustawienie = null;
       if (r.znacznik) przepiszZnacznik(r, [u.ident, r.pracownik && r.pracownik.nazwa, r.pracownik && r.pracownik.id]);
       if (r.token) await zapamietajOffline(r, [u.ident, r.pracownik && r.pracownik.nazwa, r.pracownik && r.pracownik.id]);
-      if (!r.token) { const e = new Error(r.brak_dostepu || 'Brak dostępu do tej aplikacji'); e.kod = 403; e.ustawione = true; throw e; }
+      if (!r.token) {
+        const e = new Error(r.brak_dostepu || 'Brak dostępu do tej aplikacji'); e.kod = 403; e.ustawione = true;
+        // Akt. 3 (18.12): hub wskazał wejście GK Produkcja, które osobę wpuszcza (Prezes przez /lider/) — jak 403 „inne_wejscie” logowania.
+        if (typeof r.wejscie === 'string') { e.powod = 'inne_wejscie'; e.wejscie = r.wejscie; }
+        throw e;
+      }
       return zakonczLogowanie(r);
     };
     h.anulujUstawienie = () => { ustawienie = null; };
@@ -3437,6 +3512,7 @@
       }
       // E2: koniec startu (osoba z pamięci telefonu jest już znana) — HalaKonto sprawdza wtedy wejście (wejscieOsoby). Aplikacje
       // tego zdarzenia nie słuchają; logowanie i wylogowanie dalej ogłasza 'sesja'.
+      h.wystartowal = true;                              // konto.js (zalogujWRamce): start skończony, można logować
       emituj('start', { zalogowany: h.zalogowany() });
       return h;
     };
@@ -3573,7 +3649,8 @@
     dzialyKierownika, czesciRozdzialu, postepRozdzialu, mozeRozdzielic, doKierownika, widziRozdzial, szczegolyRozdzialu,
     mozePrzekazac, liczWeryfikator, poprosOTrwalaPamiec, limitZapytania, limitPliku, pilnujBledow, opisBledu, NIE_ZAPISANO,
     codzienneZadanie, plakietkiCodzienne, dataGodzina, dataDnia, zegarWidoku: () => Date.now(), bladWzPozycji, bladWzZadania, TEKST_BRAK_WZ_ZADANIA, numerWz, MAKS_PLIKU_B, TEKST_ZA_DUZY_PLIK, jestObrazem,
-    KOD_INNEJ_ZMIANY, TEKST_INNEJ_ZMIANY,
+    KOD_INNEJ_ZMIANY, TEKST_INNEJ_ZMIANY, KOD_POZA_ZMIANA_MAGAZYNU,
+    podgladPrezesa, WEJSCIA_PODGLADU_PREZESA, KOD_PODGLADU_PREZESA, TEKST_PODGLADU_PREZESA,
     POWODY_NIE_MOGE, KOD_POWODU_NIE_MOGE, PODPOWIEDZ_NIE_MOGE, bladPowoduNieMoge, nazwaPowoduNieMoge,
   };
   global.Hala = Hala;

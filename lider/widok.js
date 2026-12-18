@@ -722,7 +722,8 @@
   /* Ekran „Ludzie ze zmiany” mają Lider, Mistrz, Lider Produkcji SP, Lider Magazynu (zespół działu), kierownik i administrator (serwer: te same
      role, inne dostają 403). Pracownik Magazynu nie (przegląd 5.12, decyzja właściciela: kolegów sprawdza Lider Magazynu). To tylko
      potwierdzanie obecności — pełne RCP (godziny, zatwierdzanie, korekty) jest w Panelu: kierownik i administrator. */
-  const ROLE_RCP = ['lider', 'mistrz', 'brygadzista_sp', 'kierownik_mag', 'kierownik', 'admin'];
+  // 1.54.0 (właściciel 2026-12-18): Prezes ogląda ekran jak Kierownik zakładu (serwer: tylko GET), bez „Sprawdzone” i „Potwierdzam zmianę”.
+  const ROLE_RCP = ['lider', 'mistrz', 'brygadzista_sp', 'kierownik_mag', 'kierownik', 'admin', 'prezes'];
   const mozeRcp = pracownik => ((pracownik && pracownik.role) || []).some(r => ROLE_RCP.includes(r));
 
   /* Osoba ze zmiany → wiersz ekranu: znaczniki odbić (wszedł, spóźnienie, wyszedł, w pracy, braki) i czy trzeba dopisać uwagę. */

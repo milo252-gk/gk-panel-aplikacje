@@ -153,11 +153,16 @@
     return ukryte;
   }
 
+  /* 18.12 (właściciel): „Co nowego” jest na samej górze Instrukcji i opisuje każdą aktualizację. Najnowsza rozwinięta,
+     starsze zwinięte (klik rozwija) — strona nie rośnie z każdym wydaniem, a w PDF idą tytuły starszych. */
   function rysujHistorie(el, dane, role) {
     const h = historia(dane, role);
+    const naglowek = w => `${esc(dataPL(w.data))}${w.tytul ? ' — ' + esc(w.tytul) : ''}`;
+    const punkty = w => `<ul>${w.punkty.map(p => `<li>${esc(p.tekst)}</li>`).join('')}</ul>`;
     el.innerHTML = h.length
-      ? h.map(w => `<article class="gki-wpis" data-wpis="${esc(w.id)}"><h3>${esc(dataPL(w.data))}${w.tytul ? ' — ' + esc(w.tytul) : ''}</h3>`
-        + `<ul>${w.punkty.map(p => `<li>${esc(p.tekst)}</li>`).join('')}</ul></article>`).join('')
+      ? h.map((w, i) => i === 0
+        ? `<article class="gki-wpis" data-wpis="${esc(w.id)}"><h3>${naglowek(w)}</h3>${punkty(w)}</article>`
+        : `<details class="gki-wpis" data-wpis="${esc(w.id)}"><summary><h3>${naglowek(w)}</h3></summary>${punkty(w)}</details>`).join('')
       : '<p class="gki-opis">Na razie nic nowego dla Twojej roli.</p>';
   }
 

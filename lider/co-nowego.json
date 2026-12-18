@@ -3,19 +3,110 @@
   "opis": "Co nowego w GK Produkcja. Okno pokazuje raz najnowszy wpis (3–5 punktów dla ról osoby); historia jest w Instrukcji. dla = role (puste = wszyscy).",
   "wpisy": [
     {
+      "id": "2026.12.18-2",
+      "data": "2026-12-18",
+      "tytul": "Prezes we wszystkich modułach, magazyn według zmian, termin załadunku",
+      "okno": false,
+      "punkty": [
+        {
+          "tekst": "Prezes widzi wszystkie moduły — Produkcja, Utrzymanie Ruchu, Kontrola Jakości i Zakład — tylko do podglądu.",
+          "dla": [
+            "prezes"
+          ]
+        },
+        {
+          "tekst": "Magazyn: na I zmianie loguje się Lider Magazynu, na II i III konto magazynierów; z końcem zmiany konto samo się wylogowuje. Wyjątki: urlop Lidera albo „Zastępstwo w magazynie dziś” (Kierownik zakładu, Menedżer: Ustawienia → Ludzie → Urlopy).",
+          "dla": [
+            "kierownik_mag",
+            "pracownik_mag",
+            "kierownik",
+            "admin"
+          ]
+        },
+        {
+          "tekst": "Załaduj auto: trasa na jutro — termin do godziny jej wyjazdu, trasa na dziś — najwyżej godzina. Gdy czeka kilka aut, pokaże się jedno okno z listą.",
+          "dla": [
+            "kierownik_mag",
+            "pracownik_mag",
+            "kierownik",
+            "admin"
+          ]
+        },
+        {
+          "tekst": "Po „Załadowane” od magazynu kierowca nie musi odhaczać pozycji — trasa może ruszać.",
+          "dla": [
+            "kierownik_mag",
+            "pracownik_mag",
+            "kierownik",
+            "admin"
+          ]
+        },
+        {
+          "tekst": "Poprawki po przeglądzie: zadania z GK Strefa Płyt są na liście „Zadania”, czytelniejsze napisy w formularzach.",
+          "dla": []
+        }
+      ]
+    },
+    {
+      "id": "2026.12.18-1323",
+      "data": "2026-12-18",
+      "tytul": "Załaduj auto, WZ z dowolnym plikiem",
+      "okno": false,
+      "punkty": [
+        {
+          "tekst": "Instrukcja: na samej górze jest teraz „Co nowego” — opis każdej aktualizacji, najnowsza pierwsza. Niżej instrukcja ekranów Twojej roli.",
+          "dla": []
+        },
+        {
+          "tekst": "Załadunek auta to jedno zadanie „Załaduj auto — Trasa nr …” z terminem najwyżej godzina. Zwykła trasa: samo zdjęcie ładunku. „Transport wewnętrzny”: także WZ. Gdy auto czeka, pokaże się okno na cały ekran; po wyjeździe trasy zadanie zamyka się samo.",
+          "dla": [
+            "kierownik_mag",
+            "pracownik_mag",
+            "kierownik",
+            "admin"
+          ]
+        },
+        {
+          "tekst": "WZ dodasz jako zdjęcie albo dowolny plik do 15 MB (np. PDF, skan). Sam numer WZ nie wystarczy.",
+          "dla": [
+            "kierownik_mag",
+            "pracownik_mag",
+            "kierownik",
+            "admin"
+          ]
+        },
+        {
+          "tekst": "Odświeżenie strony (F5) zostawia Cię na tym samym ekranie, a „Wstecz” wraca tam, skąd przyszedłeś.",
+          "dla": []
+        }
+      ]
+    },
+    {
       "id": "2026.12.18",
       "data": "2026-12-18",
       "tytul": "Jedna aplikacja GK Produkcja",
       "okno": false,
       "punkty": [
-        { "tekst": "Ekrany zakładu, Produkcji, Utrzymania Ruchu i Kontroli Jakości są teraz w jednej aplikacji: GK Produkcja. Jedna ikona i jedno logowanie; dotychczasowe ikony i adresy dalej działają.",
-          "dla": [] },
-        { "tekst": "Ekrany, kolory i przyciski zostały takie same. Zapisy czekające na wysłanie, powiadomienia i zalogowanie zostają — nie trzeba logować się od nowa.",
-          "dla": [] },
-        { "tekst": "Masz kilka działów? Wszystkie Twoje ekrany są w jednym menu, pogrupowane: Produkcja, Utrzymanie Ruchu, Kontrola Jakości, Zakład.",
-          "dla": ["kierownik", "admin", "kierownik_mag"] },
-        { "tekst": "Instrukcja (Więcej → Instrukcja) opisuje ekrany Twojej roli.",
-          "dla": [] }
+        {
+          "tekst": "Ekrany zakładu, Produkcji, Utrzymania Ruchu i Kontroli Jakości są teraz w jednej aplikacji: GK Produkcja. Jedna ikona i jedno logowanie; dotychczasowe ikony i adresy dalej działają.",
+          "dla": []
+        },
+        {
+          "tekst": "Ekrany, kolory i przyciski zostały takie same. Zapisy czekające na wysłanie, powiadomienia i zalogowanie zostają — nie trzeba logować się od nowa.",
+          "dla": []
+        },
+        {
+          "tekst": "Masz kilka działów? Wszystkie Twoje ekrany są w jednym menu, pogrupowane: Produkcja, Utrzymanie Ruchu, Kontrola Jakości, Zakład.",
+          "dla": [
+            "kierownik",
+            "admin",
+            "kierownik_mag"
+          ]
+        },
+        {
+          "tekst": "Instrukcja (Więcej → Instrukcja) opisuje ekrany Twojej roli.",
+          "dla": []
+        }
       ]
     },
     {

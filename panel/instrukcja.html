@@ -22,6 +22,12 @@
   <h1>GK Produkcja: Zakład — instrukcja</h1>
   <p class="gki-opis" data-dopisek-rol></p>
 
+  <section class="gki-sekcja gki-co-nowego" id="co-nowego">
+    <h2>Co nowego</h2>
+    <p class="gki-opis">Każda aktualizacja, najnowsza na górze. Niżej instrukcja ekranów Twojej roli.</p>
+    <div data-co-nowego="co-nowego.json"></div>
+  </section>
+
   <section class="gki-sekcja gki-legenda" id="legenda">
     <h2>Legenda</h2>
     <h3>Kolory</h3>
@@ -125,6 +131,7 @@
     <h2><span data-ikona="ustawienia"></span>Ustawienia</h2>
     <p>Na górze <b>Moje konto</b> (Wygląd, Zmień hasło, Wyloguj). Dalej grupy <b>Ludzie</b>, <b>Zakład</b> i <b>Serwer</b> — każdy widzi tylko swoje części.</p>
     <p data-dla="kierownik_ur kierownik_kj kierownik_mag">Ludzie → <b>Urlopy</b>: urlopy swojego działu.</p>
+    <p data-dla="kierownik admin">Ludzie → Urlopy → <b>Zastępstwo w magazynie dziś</b>: na I zmianie Magazynu loguje się tylko Lider Magazynu, na II i III — konto magazynierów; zastępstwo wpuszcza obie strony do końca dnia.</p>
     <p data-dla="kierownik admin">Ludzie: <b>Pracownicy</b>, <b>Urlopy</b>, <b>Role i uprawnienia</b>, <b>Logowania</b>. Zakład: <b>Maszyny i urządzenia</b>, <b>Kody QR</b>, <b>Plan zmian</b> (które zmiany pracują w który dzień), <b>Progi alarmów</b>.</p>
     <p data-dla="kierownik admin prezes">Pracownicy i Maszyny mają <b>Pobierz</b> — lista, którą widzisz, do Excela, PDF albo CSV (bez haseł).</p>
     <p data-dla="kierownik admin">Maszyny → <b>Wczytaj z pliku</b> (Excel albo CSV z kolumnami Nazwa i Kod): najpierw podgląd, dodają się tylko nowe kody — istniejących maszyn nic nie zmienia.</p>
@@ -145,10 +152,6 @@
     <p>Zapisy czekają na tym urządzeniu i wyślą się same, gdy wróci połączenie. Gdy serwer nie przyjmie zapisu, raz zobaczysz „Ten zapis nie wszedł — zrób go jeszcze raz”.</p>
   </section>
 
-  <section class="gki-sekcja" id="co-nowego">
-    <h2>Co nowego</h2>
-    <div data-co-nowego="co-nowego.json"></div>
-  </section>
 </main>
 <script src="../wspolne/gk-ikony.js"></script>
 <script src="../wspolne/gk-instrukcja.js"></script>

@@ -23,6 +23,12 @@
   <h1>GK Produkcja — instrukcja</h1>
   <p class="gki-opis" data-dopisek-rol></p>
 
+  <section class="gki-sekcja gki-co-nowego" id="co-nowego">
+    <h2>Co nowego</h2>
+    <p class="gki-opis">Każda aktualizacja, najnowsza na górze. Niżej instrukcja ekranów Twojej roli.</p>
+    <div data-co-nowego="co-nowego.json"></div>
+  </section>
+
   <section class="gki-sekcja gki-legenda" id="legenda">
     <h2>Legenda</h2>
     <h3>Kolory</h3>
@@ -30,7 +36,7 @@
     <h3>Ikony</h3>
     <ul class="gki-ikony">
       <li><span data-ikona="zmiana"></span>Moja zmiana</li>
-      <li data-dla="lider mistrz brygadzista_sp kierownik admin"><span data-ikona="proba"></span>Jakość — próby, alerty, BHP</li>
+      <li data-dla="lider mistrz brygadzista_sp kierownik admin prezes"><span data-ikona="proba"></span>Jakość — próby, alerty, BHP</li>
       <li><span data-ikona="awaria"></span>Awarie</li>
       <li><span data-ikona="zlecenia"></span>Zadania</li>
       <li><span data-ikona="skan"></span>Skanuj QR</li>
@@ -46,8 +52,8 @@
       <dt>Do odbioru</dt><dd>praca zgłoszona jako zrobiona — czeka, aż kierownik sprawdzi i odbierze.</dd>
       <dt>Odebrane</dt><dd>kierownik sprawdził i zamknął.</dd>
       <dt>Awaria</dt><dd>maszyna stoi albo działa źle — zgłoszenie idzie do Utrzymania Ruchu.</dd>
-      <dt data-dla="lider mistrz brygadzista_sp kierownik admin">Próba</dt><dd data-dla="lider mistrz brygadzista_sp kierownik admin">sprawdzenie sztuk z linii, z wadami i zdjęciami.</dd>
-      <dt data-dla="lider mistrz brygadzista_sp kierownik admin">Alert jakości</dt><dd data-dla="lider mistrz brygadzista_sp kierownik admin">ostrzeżenie od Kontroli Jakości — trzeba je potwierdzić.</dd>
+      <dt data-dla="lider mistrz brygadzista_sp kierownik admin prezes">Próba</dt><dd data-dla="lider mistrz brygadzista_sp kierownik admin prezes">sprawdzenie sztuk z linii, z wadami i zdjęciami.</dd>
+      <dt data-dla="lider mistrz brygadzista_sp kierownik admin prezes">Alert jakości</dt><dd data-dla="lider mistrz brygadzista_sp kierownik admin prezes">ostrzeżenie od Kontroli Jakości — trzeba je potwierdzić.</dd>
     </dl>
     <h3>Twoja rola</h3>
     <div class="gki-role">
@@ -58,6 +64,7 @@
       <p data-dla="pracownik_mag"><b>Pracownik Magazynu</b> — robisz zadania Magazynu i zgłaszasz awarie wózków.</p>
       <p data-dla="kierownik"><b>Kierownik zakładu</b> — widzisz to, co liderzy, i prowadzisz swój zespół (Mój zespół).</p>
       <p data-dla="admin"><b>Menedżer</b> — widzisz to, co liderzy; ustawienia całego systemu są w Ustawieniach zakładu.</p>
+      <p data-dla="prezes"><b>Prezes</b> — tylko podgląd: widzisz to, co Menedżer w module Produkcji, bez przycisków zmian; zmiany robią osoby z działu, a zadania zlecasz w Zakładzie.</p>
     </div>
   </section>
 
@@ -68,15 +75,16 @@
     <p>Na początku zmiany dotknij <b>Przyjmuję zadania</b> — bierzesz na siebie zadanie cykliczne swojego działu. Potem odhaczasz pozycje; pozycję z kodem QR zaliczasz skanem maszyny.</p>
     <p>Kolor karty mówi, czy zmiana idzie na czas. <b>Po terminie</b> przy pozycji znaczy, że godzina minęła — pozycję nadal można zrobić. Pomyłka? Przez kilka sekund świeci pasek „Zrobione. Cofnij”.</p>
     <p data-dla="kierownik_mag pracownik_mag" class="gki-opis">Magazyn pracuje bez wyboru linii — zadania są dla całego działu.</p>
+    <p data-dla="kierownik_mag pracownik_mag" class="gki-opis">Na I zmianie Magazynu loguje się tylko Lider Magazynu, na II i III — konto magazynierów. Z końcem zmiany telefon wraca do logowania; zapisy zrobione wcześniej i tak dojdą. Wyjątki: urlop Lidera Magazynu albo „Zastępstwo w magazynie dziś” od Kierownika zakładu.</p>
     <figure data-zrzut="lider-zmiana"><figcaption>Moja zmiana z zadaniem cyklicznym</figcaption></figure>
   </section>
 
-  <section class="gki-sekcja" id="raport-zmiany" data-dla="lider mistrz brygadzista_sp kierownik admin">
+  <section class="gki-sekcja" id="raport-zmiany" data-dla="lider mistrz brygadzista_sp kierownik admin prezes">
     <h2><span data-ikona="raporty"></span>Raport zmiany</h2>
     <p>Na koniec zmiany: <b>Więcej → Raport zmiany</b>, napisz notatkę dla następnej zmiany i wyślij. Raport widzi Kierownik zakładu na swoim Pulpicie.</p>
   </section>
 
-  <section class="gki-sekcja" id="rcp" data-dla="lider mistrz brygadzista_sp kierownik_mag kierownik admin">
+  <section class="gki-sekcja" id="rcp" data-dla="lider mistrz brygadzista_sp kierownik_mag kierownik admin prezes">
     <h2><span data-ikona="konta"></span>Ludzie ze zmiany (RCP)</h2>
     <p><b>Więcej → Ludzie ze zmiany (RCP)</b>: kto z Twojej zmiany wszedł, o której, czy się spóźnił. Przy każdej osobie dotknij <b>Sprawdzone</b>, na końcu napisz notatkę i <b>Potwierdzam zmianę</b>.</p>
     <p class="gki-opis">To tylko potwierdzenie — dzień zatwierdza Kierownik zakładu. Ekran działa tylko z internetem.</p>
@@ -96,7 +104,7 @@
     <p>Przy zadaniu z „Codzienną notatką z postępu” na karcie jest <b>Dodaj postęp</b> — wpisz krótko, co dziś zrobione. Zadanie innego działu serwer odrzuci — poproś kierownika o „Przekaż”.</p>
   </section>
 
-  <section class="gki-sekcja" id="jakosc" data-dla="lider mistrz brygadzista_sp kierownik admin">
+  <section class="gki-sekcja" id="jakosc" data-dla="lider mistrz brygadzista_sp kierownik admin prezes">
     <h2><span data-ikona="proba"></span>Jakość</h2>
     <p>Próby, alerty jakości i zgłoszenia BHP. Próba: skan maszyny, liczba sprawdzonych sztuk, wady i zdjęcia.</p>
     <p><b>Alert jakości</b> trzeba potwierdzić, zanim wrócisz do pracy. Reklamację od Kontroli Jakości tylko potwierdzasz odczyt.</p>
@@ -125,10 +133,6 @@
     <p class="gki-opis">Dotknij miniatury zdjęcia, żeby je powiększyć; strzałki pokazują następne.</p>
   </section>
 
-  <section class="gki-sekcja" id="co-nowego">
-    <h2>Co nowego</h2>
-    <div data-co-nowego="co-nowego.json"></div>
-  </section>
 </main>
 <script src="../wspolne/gk-ikony.js"></script>
 <script src="../wspolne/gk-instrukcja.js"></script>

@@ -22,6 +22,12 @@
   <h1>GK Produkcja: Kontrola Jakości — instrukcja</h1>
   <p class="gki-opis" data-dopisek-rol></p>
 
+  <section class="gki-sekcja gki-co-nowego" id="co-nowego">
+    <h2>Co nowego</h2>
+    <p class="gki-opis">Każda aktualizacja, najnowsza na górze. Niżej instrukcja ekranów Twojej roli.</p>
+    <div data-co-nowego="co-nowego.json"></div>
+  </section>
+
   <section class="gki-sekcja gki-legenda" id="legenda">
     <h2>Legenda</h2>
     <h3>Kolory</h3>
@@ -56,6 +62,7 @@
       <p data-dla="kierownik_kj"><b>Kierownik Kontroli Jakości</b> — to, co pracownik, plus katalog wad, wyroby, plan prób i urlopy zespołu.</p>
       <p data-dla="kierownik"><b>Kierownik zakładu</b> — widzisz pracę Kontroli Jakości i urlopy zespołu.</p>
       <p data-dla="admin"><b>Menedżer</b> — to, co Kierownik Kontroli Jakości; ustawienia całego systemu są w Ustawieniach zakładu.</p>
+      <p data-dla="prezes"><b>Prezes</b> — tylko podgląd: widzisz to, co Menedżer w module Kontroli Jakości, bez przycisków zmian; zmiany robią osoby z działu, a zadania zlecasz w Zakładzie.</p>
     </div>
   </section>
 
@@ -103,7 +110,7 @@
     <p>Przy zadaniu z „Codzienną notatką z postępu” na karcie jest <b>Dodaj postęp</b> — wpisz krótko, co dziś zrobione.</p>
   </section>
 
-  <section class="gki-sekcja" id="katalog" data-dla="kierownik_kj admin">
+  <section class="gki-sekcja" id="katalog" data-dla="kierownik_kj admin prezes">
     <h2><span data-ikona="dane"></span>Katalog, wyroby, plan</h2>
     <p><b>Więcej → Ustawienia → Katalog, wyroby, plan</b>: lista wad, wyroby linii i plan prób na zmianę. Pozostali mogą katalog wad tylko oglądać.</p>
   </section>
@@ -126,7 +133,7 @@
   <section class="gki-sekcja" id="ustawienia">
     <h2><span data-ikona="ustawienia"></span>Ustawienia i konto</h2>
     <p><b>Więcej → Ustawienia → Moje konto</b>: <b>Wygląd</b> (jasny, ciemny albo wysoki kontrast, wielkość tekstu), zmiana hasła i wyloguj. Hasło wpisujesz raz na 16 godzin na urządzeniu. Dzwonek u góry: powiadomienia i dźwięk.</p>
-    <p data-dla="kierownik_kj kierownik admin">Ustawienia → <b>Urlopy zespołu</b>: urlopy ludzi Kontroli Jakości — ten sam ekran co w Ustawieniach zakładu.</p>
+    <p data-dla="kierownik_kj kierownik admin prezes">Ustawienia → <b>Urlopy zespołu</b>: urlopy ludzi Kontroli Jakości — ten sam ekran co w Ustawieniach zakładu.</p>
     <p data-dla="admin">Ustawienia → Zakład → <b>Ustawienia zakładu</b> otwiera Ustawienia całego zakładu (pracownicy, maszyny, serwer).</p>
   </section>
 
@@ -136,10 +143,6 @@
     <p class="gki-opis">Dotknij miniatury zdjęcia, żeby je powiększyć; strzałki pokazują następne.</p>
   </section>
 
-  <section class="gki-sekcja" id="co-nowego">
-    <h2>Co nowego</h2>
-    <div data-co-nowego="co-nowego.json"></div>
-  </section>
 </main>
 <script src="../wspolne/gk-ikony.js"></script>
 <script src="../wspolne/gk-instrukcja.js"></script>

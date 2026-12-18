@@ -314,7 +314,8 @@
      i mechanik KPI nie widzą (wcześniej: lider UR; kierownik zakładu nie widział go w UR, choć hub mu pozwalał). Plan
      przeglądów zostaje przy liderze UR (kierownikUR). Serwer: tryb „tylko loguj” (HALA_KPI_CSV_TYLKO_KIEROWNIK=1 = odmowa). */
   // R3 po decyzji właściciela 2026-12-11 („tak, tylko swój dział”): Lider UR też — awarie to praca jego działu (serwer: ur/serwer, 200).
-  const mozeKpi = p => !!p && (p.role || []).some(r => r === 'kierownik' || r === 'admin' || r === 'kierownik_ur');
+  // 1.54.0 (właściciel 2026-12-18): Prezes ogląda statystyki jak Kierownik zakładu (serwer: ur/serwer, rola „prezes” w GET /api/v1/ur/kpi).
+  const mozeKpi = p => !!p && (p.role || []).some(r => r === 'kierownik' || r === 'admin' || r === 'kierownik_ur' || r === 'prezes');
 
   /* Gotowe opisy naprawy — mechanik w rękawicach dotyka, a nie pisze (instrukcja §7). */
   const GOTOWE_OPISY = ['Wymiana części', 'Regulacja', 'Czyszczenie', 'Dokręcenie połączeń', 'Smarowanie',
