@@ -820,7 +820,7 @@
   /* Kafelki na górze „Na żywo” (jak pulpit GK Flota): liczba i kolor — co wymaga uwagi kierownika. */
   /* D78: „Urządzenia z niewysłanymi zapisami” (GET /api/v1/panel/urzadzenia — telefony meldują swoją kolejkę): jedna linia
      na urządzenie, po ludzku. lista: [{urzadzenie, aplikacja, oczekuje, zglosil, najstarszy, czas, osoby: [{nazwa, ile}]}]. */
-  const NAZWY_APLIKACJI = { lider: 'GK Produkcja', ur: 'GK Utrzymanie Ruchu', kj: 'GK Kontrola Jakości', panel: 'GK Produkcja (Zakład)' };
+  const NAZWY_APLIKACJI = { lider: 'GK Produkcja', ur: 'GK Produkcja (Utrzymanie Ruchu)', kj: 'GK Produkcja (Kontrola Jakości)', panel: 'GK Produkcja (Zakład)' };
   function opisUrzadzen(lista, teraz) {
     const t = teraz === undefined ? Date.now() : teraz;
     // §1d pkt 6: jeden zapis daty „16.12.2026 21:53”.
@@ -2423,7 +2423,7 @@
   };
   const ZRODLA_LOGOWAN = { zaklad: 'sieć zakładu', internet: 'internet', lokalny: 'ten komputer' };
   // Przegląd UI 2026-11-27: pełne, stałe nazwy programów (STYL-GK §5), nie „Lider”/„Trasy”.
-  const PROGRAMY_LOGOWAN = { panel: 'GK Produkcja (Zakład)', lider: 'GK Produkcja', ur: 'GK Utrzymanie Ruchu', kj: 'GK Kontrola Jakości', trasy: 'GK Strefa Płyt', flota: 'GK Flota',
+  const PROGRAMY_LOGOWAN = { panel: 'GK Produkcja (Zakład)', lider: 'GK Produkcja', ur: 'GK Produkcja (Utrzymanie Ruchu)', kj: 'GK Produkcja (Kontrola Jakości)', trasy: 'GK Strefa Płyt', flota: 'GK Flota',
                              szkolenia: 'GK Szkolenia', wycena: 'GK Wycena', foto: 'GK Foto', czytnik: 'GK Czytnik' };
   // Nazwy funkcji (D92, 2026-11-19 — tylko napisy; kody ról bez zmian). Kody bez słownika kontraktu (biuro, kierowca, kierownik-ur…)
   // przychodzą z dziennika logowań programów.
@@ -3001,7 +3001,7 @@
     if (!e.kod) return e.name === 'Error' && e.message ? e.message : polaczenie;
     if (e.ustawione) return e.message;               // D43: hasło ustawione, ale rola nie otwiera Panelu
     if (e.kod === 403 && e.powod) return e.message;  // np. stara_wersja — tekst huba mówi, co zrobić
-    if (e.kod === 403) return 'To konto nie ma dostępu do Panelu. Zaloguj się kontem kierownika albo ekranu.';
+    if (e.kod === 403) return 'To konto nie ma dostępu do modułu Zakład (GK Produkcja). Zaloguj się kontem kierownika albo ekranu.';
     if (e.kod === 429) return e.message || 'Za dużo prób. Odczekaj 5 minut i spróbuj ponownie.';
     return e.message;
   }
@@ -3073,7 +3073,7 @@
   /* Cicha karta „Odrzucone zapisy” (właściciel 2026-12-14: „Nie chcę widzieć odrzuconych zapisów z telefonów nigdzie i nie informować o tym.
      Do sprawdzenia niech zostanie”). Odpowiedź GET /api/v1/panel/zapisy-odrzucone → wiersze: kiedy, osoba, aplikacja (nazwa programu),
      rodzaj zapisu (nazwaTypu z Panelu), powód. Bez liczby w nagłówku i bez plakietek — tylko lista, najnowsze na górze (kolejność huba). */
-  const NAZWY_APLIKACJI_ZAPISOW = { panel: 'GK Produkcja (Zakład)', lider: 'GK Produkcja', ur: 'GK Utrzymanie Ruchu', kj: 'GK Kontrola Jakości',
+  const NAZWY_APLIKACJI_ZAPISOW = { panel: 'GK Produkcja (Zakład)', lider: 'GK Produkcja', ur: 'GK Produkcja (Utrzymanie Ruchu)', kj: 'GK Produkcja (Kontrola Jakości)',
                                     trasy: 'GK Strefa Płyt', flota: 'GK Flota' };
   function odrzuconeZapisy(odp, nazwaTypu) {
     const o = odp || {};
@@ -4497,7 +4497,16 @@
         zadanie: [x.numer, x.tytul].filter(Boolean).join(': ') || '—', dzial: x.dzial || '', rodzaj: x.rodzaj_nazwa || '', opis: x.opis || '' })),
     };
   }
-  Object.assign(PanelWidok, { miesiaceNieMoge, nieMogeWidok });
+  /* Audyt końcowy 18.12: komunikat po zleceniu działowi „do rozdzielenia” — kto je rozdzieli: nazwa funkcji z kontraktu dla roli kierownika
+     działu (stale.dzialy[].rola_kierownika → stale.role; nazwaRoli — Hala.nazwaRoliMenu), a dla kilku działów naraz albo bez nazwy „lider działu”. */
+  function ktoRozdzieli(zlecenia, kontrakt, nazwaRoli) {
+    const dzialy = (((kontrakt || {}).stale || {}).dzialy) || [];
+    const role = [...new Set((zlecenia || []).filter(d => d && d.do_kierownika)
+      .map(d => (dzialy.find(x => x && x.kod === d.dzial) || {}).rola_kierownika).filter(Boolean))];
+    const nazwa = role.length === 1 && typeof nazwaRoli === 'function' ? nazwaRoli({ role }, kontrakt) : '';
+    return nazwa && nazwa !== role[0] ? nazwa : 'lider działu';
+  }
+  Object.assign(PanelWidok, { miesiaceNieMoge, nieMogeWidok, ktoRozdzieli });
   Object.assign(PanelWidok, ADMINISTRACJA_CZYT2);   // czytelność 2 — administracja (funkcje przy roleWDzialach)
   global.PanelWidok = PanelWidok;
   if (typeof module !== 'undefined' && module.exports) module.exports = PanelWidok;

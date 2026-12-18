@@ -22,8 +22,9 @@
   const TAG = 'hala-kolejka';
   const PACZKA = 50;
   /* Limity czasu (etap 3, jak w hala.js): fetch bez końca trzymałby worker do końca jego czasu życia, a przeglądarka i tak
-     ponowi sync. Wysyłka zdjęcia 60 s, zdarzeń 10 s, adres huba 5 s. Przerwanie = błąd sieci (wyjątek jak dotąd). */
+     ponowi sync. Wysyłka pliku 60 s – 5 min wg rozmiaru (jak limitPliku w hala.js), zdarzeń 10 s, adres huba 5 s. Przerwanie = błąd sieci (wyjątek jak dotąd). */
   const LIMIT_PLIKU_MS = 60000, LIMIT_ZDARZEN_MS = 10000, LIMIT_ADRESU_MS = 5000;
+  const limitPliku = rozmiar => Math.max(LIMIT_PLIKU_MS, Math.min(300000, 15000 + Math.ceil((Number(rozmiar) || 0) / 50000) * 1000));
   function zLimitem(adres, opcje, ms) {
     const stop = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const zegar = stop ? setTimeout(() => stop.abort(), ms) : null;
@@ -127,7 +128,7 @@
           let r, json = null;
           try {
             ({ r, j: json } = await zLimitem(`${hub}/api/v1/pliki/${encodeURIComponent(p.id)}`, { method: 'PUT', cache: 'no-store', body: p.blob,
-                            headers: Object.assign({ 'Content-Type': p.mime || 'image/jpeg' }, nag) }, LIMIT_PLIKU_MS));
+                            headers: Object.assign({ 'Content-Type': p.mime || 'image/jpeg' }, nag) }, limitPliku(p.blob && p.blob.size)));
           } catch (e) { break; }                      // zdjęcie poczeka do następnej próby (jak hala.js, etap 1)
           if (r.status === 401) { wynik.powod = 'sesja'; break; }
           if (r.ok) { p.wyslany = true; p.wyslanyKiedy = Date.now(); }

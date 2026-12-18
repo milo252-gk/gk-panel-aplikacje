@@ -295,7 +295,7 @@
     // fetch bez sieci rzuca TypeError z angielskim tekstem przeglądarki — zamieniamy na instrukcję.
     if (!e || e instanceof TypeError || !e.kod) return 'Brak połączenia z serwerem. Sprawdź sieć i spróbuj jeszcze raz.';
     if (e.ustawione || (e.kod === 403 && e.powod)) return e.message;   // D43: hasło ustawione / stara wersja — tekst huba
-    if (e.kod === 403) return 'To konto nie ma dostępu do GK Kontrola Jakości. Zaloguj się kontem Pracownika albo Kierownika Kontroli Jakości.';
+    if (e.kod === 403) return 'To konto nie ma dostępu do modułu Kontrola Jakości (GK Produkcja). Zaloguj się kontem Pracownika albo Kierownika Kontroli Jakości.';
     // 400/401/429: hub mówi po polsku i co zrobić („Złe imię i nazwisko albo hasło”, pauza po złych próbach) — wprost (D24).
     return e.message || 'Nie udało się zalogować. Spróbuj jeszcze raz.';
   }
@@ -427,7 +427,7 @@
         grupy: [
           { tytul: 'Ludzie', pozycje: global.Hala.mozeUrlopyZespolu(hala.pracownik) ? [{ tekst: 'Urlopy zespołu', ikona: 'urlop', adres: '#urlopy' }] : [] },
           { tytul: 'Zakład', pozycje: [...(KJ.kierownikKJ() ? [{ tekst: W.tytulKatalogu(true), ikona: 'dane', adres: '#katalog' }] : []),
-            ...global.Hala.skrotyDoPanelu(hala.pracownik).map(s => ({ tekst: s.tekst, ikona: 'ustawienia', adres: s.adres }))] },
+            ...global.Hala.skrotyDoPanelu(hala.pracownik).map(s => ({ tekst: s.tekst, ikona: s.ikona || 'ustawienia', adres: s.adres }))] },
         ] });
     },
   }));

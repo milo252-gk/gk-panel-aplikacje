@@ -40,7 +40,7 @@
      koniecZwrotu        <-> koniec_zwrotu_zmianowego (D88: zwrot tylko do końca zmiany, bez karencji)
      koniecOdbioru       <-> koniec_odbioru_zmianowego (D88: odbiór zlecenia zmianowego tylko do końca zmiany + karencji)
      oknoZamknieciaZmiany <-> okno_zamkniecia_zmiany (1.33.0: pytanie „Zamknąć zmianę?” przy niepełnej checkliście); pozycjeBezWykonania <-> pozycje_bez_wykonania
-     bladWzPozycji, numerWz <-> blad_wz_pozycji (1.48.0: pozycja „Dokument WZ” — zdjęcie ALBO numer; zadania bez odbioru bez „Pomiń”) */
+     bladWzPozycji, numerWz <-> blad_wz_pozycji (1.48.0: zadania bez odbioru bez „Pomiń”; 1.52.0: pozycja „Dokument WZ” — zdjęcie albo plik, sam numer nie wystarcza) */
 
 (function (global) {
   'use strict';
@@ -296,12 +296,19 @@
     return powody.join('; ') || null;
   }
 
-  /* 1.48.0 (WZ od magazynu, właściciel 2026-12-17): pozycja z `wymagaj_wz` przechodzi ze zdjęciem ALBO wpisanym numerem WZ; pozycji
-     zadania `bez_odbioru` (i samej pozycji WZ) nie pomija się — nikt go potem nie odbiera. Zwraca powód albo null.
-     Bliźniak: hala.py → blad_wz_pozycji (wektory „wymog_wz”). numerWz — numer tak, jak zapisze go hub: białe znaki sklejone, do 40 znaków. */
-  const TEKST_BRAK_WZ = 'Dodaj zdjęcie dokumentu WZ albo wpisz numer WZ';
-  const TEKST_BEZ_POMINIECIA = 'Tej pozycji nie pomija się — zadanie zamyka się samo, bez odbioru. Dodaj zdjęcie albo numer WZ; gdy się nie da — „Nie mogę” z powodem.';
+  /* 1.48.0 (WZ od magazynu, właściciel 2026-12-17): pozycji zadania `bez_odbioru` (i samej pozycji WZ) nie pomija się — nikt go potem
+     nie odbiera. 1.52.0 (właściciel 18.12: „Sam numer nie wystarczy nigdzie”): pozycja z `wymagaj_wz` wymaga zdjęcia (`zdjecia`) albo pliku
+     (`zalaczniki`: PDF, skan…); numer WZ jest dodatkiem. Zwraca powód albo null. samNumer — reguła 1.48.0 (przełącznik awaryjny huba
+     HALA_WZ_SAM_NUMER=1). Bliźniak: hala.py → blad_wz_pozycji (wektory „wymog_wz”). numerWz — numer tak, jak zapisze go hub: białe znaki
+     sklejone, do 40 znaków. */
+  const TEKST_BRAK_WZ = 'Dodaj zdjęcie albo plik WZ — sam numer nie wystarczy';
+  const TEKST_BEZ_POMINIECIA = 'Tej pozycji nie pomija się — zadanie zamyka się samo, bez odbioru. Dodaj zdjęcie albo plik WZ; gdy się nie da — „Nie mogę” z powodem.';
   const numerWz = v => (typeof v === 'string' ? v.split(/\s+/).filter(Boolean).join(' ').slice(0, 40) : '');
+  /* 1.52.0: plik WZ (zdjęcie, PDF, inny) — najwyżej tyle, co hub (hala.py MAKS_PLIK = 15 MB). Obraz rozpoznajemy po typie z przeglądarki
+     (tylko do podglądu; hub i tak oddaje plik po jego bajtach). */
+  const MAKS_PLIKU_B = 15 * 1024 * 1024;
+  const TEKST_ZA_DUZY_PLIK = 'Plik jest za duży — najwyżej 15 MB. Zmniejsz go albo zrób zdjęcie dokumentu.';
+  const jestObrazem = typ => /^image\/(jpeg|png|webp|gif)$/i.test(String(typ || ''));
   /* 1.50.0 (dopisek, właściciel 17.12): hub odrzuca zadanie zmianowe INNEJ zmiany tego samego dnia na tym samym koncie (ktoś
      pracuje na cudzym koncie, bo telefon zostaje zalogowany 16 h). Bliźniak: hala.py → KOD_INNEJ_ZMIANY, TEKST_INNEJ_ZMIANY.
      Klient pokazuje komunikat (zdarzenie 'inne_konto', okno w konto.js) i wylogowuje. */
@@ -332,10 +339,27 @@
   }
   const nazwaPowoduNieMoge = (kod, powody) => ((Array.isArray(powody) && powody.length ? powody : POWODY_NIE_MOGE).find(p => p && p.kod === kod) || {}).nazwa || '';
   const TEKST_INNEJ_ZMIANY = 'Zaloguj się na swoje konto.';
-  function bladWzPozycji(p, typ, dane, bezOdbioru) {
+  /* czas, granica (1.53.0, „przyjąć stare”): zapis zrobiony przed granicą (pierwszy start wersji huba z wymogiem pliku) przechodzi też
+     z samym numerem — reguła 1.48.0. Bliźniak: hala.py → blad_wz_pozycji(…, czas, granica). */
+  function bladWzPozycji(p, typ, dane, bezOdbioru, samNumer, czas, granica) {
     const q = p || {}, d = dane || {};
     if (typ === 'zlecenie.pozycja_pominieta' && (bezOdbioru === true || q.wymagaj_wz === true)) return TEKST_BEZ_POMINIECIA;
-    if (typ === 'zlecenie.pozycja_wykonana' && q.wymagaj_wz === true && puste(d.zdjecia) && puste(d.numer_wz)) return TEKST_BRAK_WZ;
+    let sam = samNumer;
+    if (sam === undefined || sam === null) {
+      const c = Date.parse(czas), g = Date.parse(granica);
+      sam = !isNaN(c) && !isNaN(g) && c < g;
+    }
+    if (typ === 'zlecenie.pozycja_wykonana' && q.wymagaj_wz === true && puste(d.zdjecia) && puste(d.zalaczniki)
+        && !(sam === true && !puste(d.numer_wz))) return TEKST_BRAK_WZ;
+    return null;
+  }
+  /* 1.53.0 (właściciel 18.12): „Zrobione” zadania z `wymagaj_wz` („Załaduj auto — Trasa nr … · transport wewnętrzny”) wymaga pliku WZ —
+     zdjęcia (`wz_zdjecia`) albo innego pliku (`zalaczniki`); numer nieobowiązkowy; zdjęcie ładunku (`zdjecia`) osobno. „Zamknij z tym,
+     co jest” (`niewykonane`) — bez wymogu. Bliźniak: hala.py → blad_wz_zadania (wektory „wymog_wz_zadania”). */
+  const TEKST_BRAK_WZ_ZADANIA = 'Dodaj zdjęcie albo plik WZ — to transport wewnętrzny, magazyn dołącza WZ';
+  function bladWzZadania(zadanie, typ, dane) {
+    const q = zadanie || {}, d = dane || {};
+    if (typ === 'zlecenie.wykonane' && q.wymagaj_wz === true && puste(d.niewykonane) && puste(d.wz_zdjecia) && puste(d.zalaczniki)) return TEKST_BRAK_WZ_ZADANIA;
     return null;
   }
 
@@ -362,10 +386,10 @@
           if (!puste(nowy.uwagi)) wynik.pilne_uwagi = nowy.uwagi;
         }
       }
-      else if (p === 'zdjecia') {
+      else if (p === 'zdjecia' || p === 'zalaczniki') {          // 1.52.0: pliki WZ (zalaczniki) — suma jak zdjęcia
         if (Array.isArray(v)) {
-          const obecne = Array.isArray(wynik.zdjecia) ? wynik.zdjecia : [];
-          wynik.zdjecia = obecne.concat(v.filter(x => !obecne.some(o => JSON.stringify(o) === JSON.stringify(x))));
+          const obecne = Array.isArray(wynik[p]) ? wynik[p] : [];
+          wynik[p] = obecne.concat(v.filter(x => !obecne.some(o => JSON.stringify(o) === JSON.stringify(x))));
         }
       } else if (puste(wynik[p]) && !puste(v)) wynik[p] = kopia(v);
     }
@@ -1086,6 +1110,12 @@
   function skrotyDoPanelu(pracownik) {
     const role = (pracownik && pracownik.role) || [];
     if (role.includes('admin')) return [{ tekst: 'Ustawienia zakładu', adres: '../panel/#administracja', modul: 'panel', kotwica: '#administracja' }];
+    /* Audyt końcowy 18.12 (R7): Lider UR i Kierownik KJ mają tabelę ról swojego działu w Ustawieniach Zakładu, ale ich Ustawienia (UR, KJ)
+       to tylko Moje konto, a powłoka nie powtarza Ustawień Zakładu w menu — stąd pozycja „Role i uprawnienia” (Zakład → część Role).
+       Kierownik zakładu i Prezes mają moduł Zakład jako główny (Role są w jego Ustawieniach). */
+    if (role.some(r => r === 'kierownik_ur' || r === 'kierownik_kj') && !role.some(r => r === 'kierownik' || r === 'prezes')) {
+      return [{ tekst: 'Role i uprawnienia', ikona: 'zamek', adres: '../panel/#role', modul: 'panel', kotwica: '#role' }];
+    }
     return [];
   }
 
@@ -1791,15 +1821,22 @@
      wiszą, a kolejka nie próbuje ponownie. Każde zapytanie do huba ma więc limit czasu — po nim to zwykły błąd sieci
      (TypeError z `limitCzasu: true`), czyli kolejka zostaje, a próba powtarza się za 20 s. Zapisy mają uuid i hub je
      deduplikuje, więc zapytanie, które hub zdążył przyjąć, a telefon już porzucił, nie zdubluje danych.
-     Logowanie 12 s, zwykłe 10 s, listy stanu (do 5000 obiektów) 20 s, wysyłka zdjęcia 60 s, pobranie pliku z /api/v1/eksport/ 10 min
+     Logowanie 12 s, zwykłe 10 s, listy stanu (do 5000 obiektów) 20 s, wysyłka pliku od 60 s w górę wg rozmiaru (limitPliku), pobranie pliku z /api/v1/eksport/ 10 min
      (2026-12-14: okno „Eksport” Panelu — hub odpowiada dopiero po zbudowaniu ZIP-a ze zdjęciami albo PDF-a, miesiąc zdjęć przez tunel
      potrafi przekroczyć minutę; przycisk mówi w tym czasie „Przygotowuję plik…”). */
   const LIMIT_ZAPYTANIA_MS = 10000, LIMIT_LOGOWANIA_MS = 12000, LIMIT_LISTY_MS = 20000, LIMIT_PLIKU_MS = 60000, LIMIT_EKSPORTU_MS = 600000;
-  function limitZapytania(metoda, sciezka, extra) {
+  /* Recenzja 18.12: plik do 15 MB (WZ jako PDF/skan) w stałe 60 s nie zdąży na słabym łączu hali i wraca w kolejce bez końca.
+     Limit jak w GK Strefa Płyt (limitCzasuZapytania): 15 s + 1 s na każde 50 KB, najwyżej 5 min; nigdy mniej niż dawne 60 s. */
+  const LIMIT_PLIKU_MAKS_MS = 300000;
+  function limitPliku(rozmiar) {
+    const b = Number(rozmiar) > 0 ? Number(rozmiar) : 0;
+    return Math.max(LIMIT_PLIKU_MS, Math.min(LIMIT_PLIKU_MAKS_MS, 15000 + Math.ceil(b / 50000) * 1000));
+  }
+  function limitZapytania(metoda, sciezka, extra, rozmiar) {
     if (extra && extra.limitMs > 0) return extra.limitMs;
     const m = String(metoda || 'GET').toUpperCase(), sc = String(sciezka || '');
     if (/^\/api\/v1\/(logowanie|ustaw-konto)(\?|$)/.test(sc)) return LIMIT_LOGOWANIA_MS;
-    if (m === 'PUT' && sc.startsWith('/api/v1/pliki/')) return LIMIT_PLIKU_MS;
+    if (m === 'PUT' && sc.startsWith('/api/v1/pliki/')) return limitPliku(rozmiar);
     if (m === 'GET' && sc.startsWith('/api/v1/eksport/')) return LIMIT_EKSPORTU_MS;
     if (m === 'GET' && /^\/api\/v1\/(stan|zdarzenia|slowniki|kontrakt)(\/|\?|$)/.test(sc)) return LIMIT_LISTY_MS;
     return LIMIT_ZAPYTANIA_MS;
@@ -2051,7 +2088,7 @@
       const t0 = Date.now();
       let r, dane = null;
       // Limit czasu (etap 3): AbortController przerywa też czytanie treści odpowiedzi, więc zegar zdejmujemy dopiero po r.json().
-      const limit = limitZapytania(metoda, sciezka, extra);
+      const limit = limitZapytania(metoda, sciezka, extra, typeof Blob !== 'undefined' && cialo instanceof Blob ? cialo.size : 0);
       const stop = typeof AbortController !== 'undefined' ? new AbortController() : null;
       const zegar = stop ? setTimeout(() => stop.abort(), limit) : null;
       try {
@@ -2068,7 +2105,9 @@
       // huba — wysyłka pliku traktuje to jak błąd sieci i ponawia, zamiast odrzucić plik na zawsze.
       // powod: pole „kod” huba (D43: wymagane_haslo, zly_pin, stara_wersja…) — e.kod zostaje kodem HTTP jak dotąd.
       if (!r.ok) { const e = new Error(tekstHuba((dane && dane.blad) || `HTTP ${r.status}`)); e.kod = r.status; e.odHuba = !!(dane && typeof dane === 'object');
-        e.powod = (dane && typeof dane.kod === 'string') ? dane.kod : null; throw e; }
+        e.powod = (dane && typeof dane.kod === 'string') ? dane.kod : null;
+        if (dane && typeof dane.wejscie === 'string') e.wejscie = dane.wejscie;   // 403 inne_wejscie: wejście GK Produkcja, które wpuszcza osobę
+        throw e; }
       return dane;
     }
 
@@ -2410,13 +2449,22 @@
       return zd;
     };
 
-    /* Zdjęcie (albo PDF) do kolejki. Zwraca id do wpisania w pole typu 'pliki'. */
+    /* Zdjęcie (albo PDF) do kolejki. Zwraca id do wpisania w pole typu 'pliki'.
+       1.52.0 (plik WZ): opcjePliku.dowolny — każdy plik (PDF, arkusz, skan): obraz zmniejszamy jak dotąd, a gdy przeglądarka go nie
+       odczyta (np. HEIC), idzie w oryginale; pliki inne niż obraz NIGDY nie przechodzą przez płótno. Limit MAKS_PLIKU_B (jak hub).
+       Wpis w IndexedDB dostaje nazwę pliku (pole `nazwa`, nowe i nieobowiązkowe — stare wpisy kolejki wysyłają się jak dotąd). */
     h.dodajPlik = async (plik, opcjePliku) => {
       const op = Object.assign({ maks: 1280, jakosc: 0.75 }, opcjePliku || {});     // D13 (2026-11-25): 1280 px / 0,75 — lżejsze zdjęcie dojdzie przy słabym zasięgu
       let blob = plik;
-      if (plik.type && plik.type.startsWith('image/') && op.maks) blob = await zmniejszZdjecie(plik, op.maks, op.jakosc);
+      const obraz = !!(plik.type && plik.type.startsWith('image/'));
+      if (obraz && op.maks) {
+        try { blob = await zmniejszZdjecie(plik, op.maks, op.jakosc); } catch (e) { if (!op.dowolny) throw e; blob = plik; }
+      }
+      if (op.dowolny && blob && blob.size > MAKS_PLIKU_B) throw new Error(TEKST_ZA_DUZY_PLIK);
       const id = uuid();
-      await zapisBezpiecznie(() => dzialanie(db, 'pliki', 'readwrite', s => s.put({ id, blob, mime: blob.type || plik.type, wyslany: false, autor: h.pracownik && h.pracownik.id })));
+      const wpis = { id, blob, mime: blob.type || plik.type || 'application/octet-stream', wyslany: false, autor: h.pracownik && h.pracownik.id };
+      if (op.dowolny && plik.name) wpis.nazwa = String(plik.name).slice(0, 120);
+      await zapisBezpiecznie(() => dzialanie(db, 'pliki', 'readwrite', s => s.put(wpis)));
       plikiBrudne = true;
       await odswiezKolejke();                       // „2 zdjęcia czekają” widać od razu, nie dopiero po wysyłce
       h.synchronizuj();
@@ -2528,7 +2576,9 @@
       await odswiezKolejke();
       const spec = h.kontrakt && h.kontrakt.zdarzenia[w.zd.typ];
       if (spec) emituj('zmiana', { typ: spec.obiekt, id: w.zd.obiekt, obiekt: h.obiekt(spec.obiekt, w.zd.obiekt) });
-      for (const plik of [].concat((w.zd.dane || {}).zdjecia || [])) { try { await h.usunPlik(plik); } catch (e) { /* zostaje — pójdzie jako zwykły plik */ } }
+      const dw = w.zd.dane || {};
+      const ids = [].concat(dw.zdjecia || [], dw.wz_zdjecia || [], [].concat(dw.zalaczniki || []).map(x => x && x.id).filter(Boolean));     // 1.52.0/1.53.0: pliki WZ też
+      for (const plik of ids) { try { await h.usunPlik(plik); } catch (e) { /* zostaje — pójdzie jako zwykły plik */ } }
       return true;
     };
     const mojeWKolejce = () => (h.pracownik ? kolejkaCache.filter(w => w.autor === h.pracownik.id).length : 0);
@@ -3521,8 +3571,8 @@
     RODZAJE_URLOPU, nazwaRodzajuUrlopu,
     kpiAwarii, OPIS_MTBF, przestojWOknieMs, alertAktywny, loginZNazwy, moznaAnulowacZlecenie, moznaAnulowacAwarie, skrotyDoPanelu, modulyOsoby, wejscieOsoby, wPowloce, trybBezposredni, modulZeSciezki, decyzjaSesjiPowloki, otworzModul, ostatnia: null, wierszeMoichZgloszen, mozeCofnac, skrotOsoby, otwartaAwariaMaszyny, podpowiedzODuplikacie, mozeDopisacDoAwarii, dzialyOsoby, nazwaRoliMenu, NAJWYZSZA_ROLA, mozeOdebracZlecenie, jestPrezesem, zlecilPrezes, mozeUrlopOsoby, naUrlopie, wskaznikiOkresu, terminowoscZlecenia, ktoPracowal, dzienZakladu, mozeUrlopyZespolu, urlopyLista, osobyDoUrlopow, urlopZFormularza,
     dzialyKierownika, czesciRozdzialu, postepRozdzialu, mozeRozdzielic, doKierownika, widziRozdzial, szczegolyRozdzialu,
-    mozePrzekazac, liczWeryfikator, poprosOTrwalaPamiec, limitZapytania, pilnujBledow, opisBledu, NIE_ZAPISANO,
-    codzienneZadanie, plakietkiCodzienne, dataGodzina, dataDnia, zegarWidoku: () => Date.now(), bladWzPozycji, numerWz,
+    mozePrzekazac, liczWeryfikator, poprosOTrwalaPamiec, limitZapytania, limitPliku, pilnujBledow, opisBledu, NIE_ZAPISANO,
+    codzienneZadanie, plakietkiCodzienne, dataGodzina, dataDnia, zegarWidoku: () => Date.now(), bladWzPozycji, bladWzZadania, TEKST_BRAK_WZ_ZADANIA, numerWz, MAKS_PLIKU_B, TEKST_ZA_DUZY_PLIK, jestObrazem,
     KOD_INNEJ_ZMIANY, TEKST_INNEJ_ZMIANY,
     POWODY_NIE_MOGE, KOD_POWODU_NIE_MOGE, PODPOWIEDZ_NIE_MOGE, bladPowoduNieMoge, nazwaPowoduNieMoge,
   };

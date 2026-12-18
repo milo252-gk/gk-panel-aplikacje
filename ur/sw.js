@@ -10,7 +10,7 @@
    TA LISTA MUSI WYMIENIAĆ KAŻDY PLIK Z web/ (pilnuje tego test). Pominięty plik
    działa przy sieci, a bez niej aplikacja nie wstaje wcale.                    */
 
-const WERSJA = 'ur-c068fd2ce0e6';
+const WERSJA = 'ur-c045c937b2a0';
 
 // Dotknięcie powiadomienia (np. awaria → #awaria/<id>) obsługuje wspólny hala-push-sw.js, jak w GK Produkcja i KJ — UR miało
 // własną kopię tej samej obsługi (audyt 2026-11-30).

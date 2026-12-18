@@ -177,12 +177,45 @@
     try {
       p = await hala.zaloguj(dane);
     } catch (e) {
+      if (e && e.kod === 403 && e.powod === 'inne_wejscie') return przejdzDoWejscia(hala, dane, e);
       if (!e || e.kod !== 'do_ustawienia') throw e;
       p = await ustawKonto(hala, Object.assign({}, opcje || {}, { _schowek: schowek }));
       if (!p) { const b = new Error('Ustaw nowe hasło, żeby wejść.'); b.kod = 400; throw b; }
     }
     zglosPowloce(hala, dane, schowek.haslo, opcje);
     return p;
+  }
+  /* Audyt 0529: Prezes i konto ekranu logują się do GK Produkcja tylko przez wejście Zakładu (/panel/), a /lider/ to ikona
+     GK Produkcja na stronie głównej i w kodach QR. Hub odmawia (403, kod „inne_wejscie”, pole „wejscie”) — zamiast „brak dostępu”:
+     w powłoce to samo logowanie przechodzi do modułu tego wejścia (hasło tylko w zmiennej powłoki, jak przy rozesłaniu);
+     bez powłoki przechodzimy na adres wejścia, a ono pokaże zdanie „Zaloguj się — to konto pracuje w module …”
+     (sessionStorage hala.<wejście>.wejscie-komunikat, tylko tekst, bez hasła). Zawsze kończy się błędem z tym zdaniem —
+     ekran logowania tego wejścia pokazuje je do chwili przejścia. */
+  const MODULY_WEJSC = { lider: 'Produkcja', ur: 'Utrzymanie Ruchu', kj: 'Kontrola Jakości', panel: 'Zakład' };
+  function zdanieWejscia(wejscie) { return 'Zaloguj się — to konto pracuje w module ' + MODULY_WEJSC[wejscie] + '.'; }
+  async function przejdzDoWejscia(hala, dane, e) {
+    const w = Object.prototype.hasOwnProperty.call(MODULY_WEJSC, e.wejscie) && e.wejscie !== hala.aplikacja ? e.wejscie : null;
+    if (!w) throw e;
+    const blad = tekst => { const b = new Error(tekst); b.kod = 403; b.powod = 'inne_wejscie'; b.wejscie = w; return b; };
+    const P = (global.Hala && typeof global.Hala.wPowloce === 'function' && global.Hala.wPowloce()) ? global.parent.GKPowloka : null;
+    if (P && typeof P.przeniesLogowanie === 'function') {
+      let ok = false;
+      try { ok = await P.przeniesLogowanie({ identyfikator: (dane && dane.identyfikator) || '', haslo: (dane && dane.pin) || '', wejscie: w }); }
+      catch (x) { ok = false; }
+      if (ok) throw blad('To konto pracuje w module ' + MODULY_WEJSC[w] + ' — otwieram go.');
+    }
+    try { global.sessionStorage.setItem('hala.' + w + '.wejscie-komunikat', zdanieWejscia(w)); } catch (x) { /* bez pamięci — samo przejście */ }
+    try { global.top.location.assign(new URL('../' + w + '/', global.location.href).href); } catch (x) { /* zostaje zdanie niżej */ }
+    throw blad(zdanieWejscia(w));
+  }
+  /* Zdanie z przejścia (wyżej) dla ekranu logowania wejścia `app` — jednorazowe (odczyt je usuwa). */
+  function komunikatWejscia(app) {
+    try {
+      // Klucz wpisany wprost (t_dostep: każdy klucz sessionStorage zaczyna się od „hala.”).
+      const t = global.sessionStorage.getItem('hala.' + app + '.wejscie-komunikat');
+      if (t) global.sessionStorage.removeItem('hala.' + app + '.wejscie-komunikat');
+      return t || '';
+    } catch (x) { return ''; }
   }
   function zglosPowloce(hala, dane, noweHaslo, opcje) {
     if ((opcje && opcje.bezPowloki === true) || !global.Hala || typeof global.Hala.wPowloce !== 'function' || !global.Hala.wPowloce()) return;
@@ -214,6 +247,18 @@
     if (hala.na) hala.na('sesja', s => { if (s && !s.zalogowany && s.powod) setTimeout(wpiszPodpowiedz, 0); });
     pilnujWejscia(hala);
     rysuj();
+    // Przejście z innego wejścia GK Produkcja (przejdzDoWejscia): zdanie nad formularzem tego wejścia, jednorazowo.
+    const zWejscia = komunikatWejscia(hala && hala.aplikacja);
+    const pole = zWejscia && global.document && global.document.getElementById('blad-logowania');
+    // Audyt końcowy 18.12: to informacja (gdzie się zalogować), nie błąd — kolor informacji (.hala-wskazowka-wejscia, hala.css) do pierwszego
+    // wpisania hasła; prawdziwy błąd logowania pisze w to samo pole już na czerwono. Drugie wpisanie hasła zostaje: bez powłoki hasła
+    // nie da się przenieść na inny adres bez zapisu w pamięci przeglądarki (zasada W5 — hasło tylko w zmiennej).
+    if (pole) {
+      pole.textContent = zWejscia; pole.hidden = false;
+      pole.classList.add('hala-wskazowka-wejscia');
+      const zwykly = () => pole.classList.remove('hala-wskazowka-wejscia');
+      if (sekret && sekret.addEventListener) sekret.addEventListener('input', zwykly, { once: true });
+    }
     return { tryb: () => sekret.dataset.tryb, odswiez: rysuj, haslo: rysuj };
   }
 
@@ -819,7 +864,7 @@
       document.body.appendChild(d);
     }
     d.innerHTML = `<form method="dialog"><h2 id="hala-okno-aplikacji-tytul">${ikonaKonta('telefon', 22)}Kody QR aplikacji</h2>
-      <p class="hala-okno-opis">Zeskanuj kod aparatem telefonu, otwórz stronę i dodaj ją do ekranu głównego. Aplikacje hali, GK Trasy
+      <p class="hala-okno-opis">Zeskanuj kod aparatem telefonu, otwórz stronę i dodaj ją do ekranu głównego. GK Produkcja, GK Strefa Płyt
         i GK Flota — konto GK (imię i nazwisko i hasło); inne logowanie jest opisane przy aplikacji.</p>
       <div class="hala-aplikacje-lista" data-lista><p class="hala-okno-opis">Wczytuję…</p></div>
       <div class="hala-okno-przyciski"><button type="button" data-drukuj-wszystkie hidden>${ikonaKonta('drukuj')}Drukuj wszystkie</button>
@@ -1214,7 +1259,7 @@
     if (global.HalaAktualizacja) global.HalaAktualizacja.wpiszWersje(el.querySelector('[data-wersja]'), o.aplikacja);
   }
 
-  global.HalaKonto = { pilnujWejscia, aplikacjeNaTelefon, wierszeAplikacji, arkuszKodow, bezKodu, drukujKodyAplikacji, drukujKody, drukujArkusz, wczytajZXing, svgQR, zmienHaslo, ustawKonto, zaloguj, poleLogowania, przycisk, bledyHasla, trescUstawienia,
+  global.HalaKonto = { komunikatWejscia, pilnujWejscia, aplikacjeNaTelefon, wierszeAplikacji, arkuszKodow, bezKodu, drukujKodyAplikacji, drukujKody, drukujArkusz, wczytajZXing, svgQR, zmienHaslo, ustawKonto, zaloguj, poleLogowania, przycisk, bledyHasla, trescUstawienia,
                        bezSieci, mojeKonto, personalizacja, trescPersonalizacji, trescWygladu, przyciskPersonalizacji, sekcjaKonta, trescSekcjiKonta, trescRoliKonta, roleKontaZKontraktu, ekranUstawien,
                        opisSynchronizacji, trescCudzych, IKONA_KONTA, powiadomienia, trescPowiadomien, ETYKIETY,
                        synchronizujWyglad, wyslijWyglad, pilnujWygladu,

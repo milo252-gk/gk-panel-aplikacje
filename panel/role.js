@@ -14,7 +14,7 @@
    (pełne „Tylko swój dział” w podpowiedzi i na telefonie); nazwa roli w nagłówku to przycisk — opis roli nad tabelą: kto to, co robi
    i w których aplikacjach GK pracuje (hub: GET /api/v1/role/macierz; bez huba — opis z kontraktu). Nad tabelą przełącznik aplikacji:
    GK Produkcja (z kontraktu, jak dotąd) oraz GK Strefa Płyt i GK Flota — ich tabele z JEDNEGO źródła w hubie (role-macierz.json,
-   liczone z reguł, które egzekwują ich serwery). Widzą: Menedżer, Prezes i Kierownik zakładu (hub odmawia innym 403). */
+   liczone z reguł, które egzekwują ich serwery). Widzą: Menedżer, Prezes i Kierownik zakładu; Lider UR i Kierownik KJ — same kolumny swojego działu (R7, 18.12; hub odmawia innym 403). */
 
 (() => {
   'use strict';
@@ -31,6 +31,17 @@
   let aplikacja = 'produkcja';   // przełącznik nad tabelą: produkcja | trasy | flota
   let zHuba = null;              // odpowiedź GET /api/v1/role/macierz (raz na zalogowanie); null = jeszcze nie ma albo hub odmówił
 
+  /* R7 (właściciel 18.12): Lider Utrzymania Ruchu i Kierownik Kontroli Jakości widzą tylko kolumny swojego działu (siebie i swoich
+     pracowników), bez przełącznika aplikacji; hub oddaje im tylko opisy tych ról (GET /api/v1/role/macierz → `dzial`). */
+  const ROLE_DZIALU = { kierownik_ur: ['kierownik_ur', 'mechanik'], kierownik_kj: ['kierownik_kj', 'kontroler'] };
+  const PELNA_TABELA = ['admin', 'prezes', 'kierownik'];
+  function kolumnyDzialu(moje) {
+    if (PELNA_TABELA.some(r => moje.has(r))) return null;
+    const kody = new Set();
+    for (const r of moje) for (const k of (ROLE_DZIALU[r] || [])) kody.add(k);
+    return kody.size ? kody : null;
+  }
+
   const wielka = s => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
   const plakietka = (klasa, ikona, napis) => `<span class="plakietka rola-plak rola-plak-${klasa}">${ikona}${napis}</span>`;
 
@@ -43,11 +54,21 @@
   }
 
   // Przycisk nazwy roli w nagłówku: klik → opis nad tabelą (drugi klik w tę samą — chowa).
+  // Audyt 0529 (telefon 375): gdy widać listę „Rola” (telefon, tabela GK Produkcja), opis roli ma jedno miejsce — pod listą. Klik w nazwę
+  // roli wybiera ją na liście (ta sama kolumna i opis), zamiast drugiego opisu nad tabelą obok opisu roli z listy.
+  const widacListe = el => { const w = el.querySelector('.role-wybor'); try { return !!w && getComputedStyle(w).display !== 'none'; } catch (e) { return false; } };
   function podepnijOpisy(el, szukaj) {
     const pole = el.querySelector('#role-opis-wybranej');
     el.querySelector('.role-tabela-opak').addEventListener('click', ev => {
       const b = ev.target.closest('[data-opis-roli]');
       if (!b || !pole) return;
+      const lista = el.querySelector('#role-wybor');
+      if (lista && widacListe(el) && [...lista.options].some(o => o.value === b.dataset.opisRoli)) {
+        pole.hidden = true;
+        lista.value = wybrana = b.dataset.opisRoli;
+        zaznacz(el);
+        return;
+      }
       const juz = b.getAttribute('aria-expanded') === 'true';
       for (const x of el.querySelectorAll('[data-opis-roli]')) x.setAttribute('aria-expanded', 'false');
       const r = juz ? null : szukaj(b.dataset.opisRoli);
@@ -107,9 +128,11 @@
   function rysuj(el) {
     if (!el || el.querySelector('[data-karta="role"]')) return;
     const u = W.uprawnienia(hala.kontrakt);
-    const dzialy = W.roleWDzialach(u.role);
-    const role = [].concat(...dzialy.map(d => d.role));
     const moje = new Set((hala.pracownik && hala.pracownik.role) || []);
+    const tylkoDzial = kolumnyDzialu(moje);
+    if (tylkoDzial) aplikacja = 'produkcja';
+    const dzialy = W.roleWDzialach(tylkoDzial ? u.role.filter(r => tylkoDzial.has(r.kod)) : u.role);
+    const role = [].concat(...dzialy.map(d => d.role));
     if (!role.some(r => r.kod === wybrana)) wybrana = (role.find(r => moje.has(r.kod)) || role[0] || {}).kod || '';
     const poczatek = new Set(dzialy.map(d => d.role[0].kod));       // pierwsza kolumna działu — kreska oddzielająca dział
     const kl = (r, ...inne) => [...inne, poczatek.has(r.kod) ? 'dzial-start' : '', moje.has(r.kod) ? 'moja-rola' : ''].filter(Boolean).join(' ');
@@ -120,8 +143,8 @@
     const opcje = dzialy.map(d => `<optgroup label="${esc(d.nazwa)}">${d.role.map(r =>
       `<option value="${esc(r.kod)}" data-opis="${esc(r.opis)}"${r.kod === wybrana ? ' selected' : ''}>${esc(r.nazwa)}${moje.has(r.kod) ? ' (to Ty)' : ''}</option>`).join('')}</optgroup>`).join('');
     el.innerHTML = `<div class="role-czesc" data-karta="role" id="role-tresc">
-      <section class="admin-linia admin-karta role-uprawnienia"><h3>Co wolno której roli</h3>
-        <div id="role-aplikacje-miejsce">${przelacznikAplikacji()}</div>
+      <section class="admin-linia admin-karta role-uprawnienia"><h3>${tylkoDzial ? 'Co wolno w Twoim dziale' : 'Co wolno której roli'}</h3>
+        <div id="role-aplikacje-miejsce">${tylkoDzial ? '' : przelacznikAplikacji()}</div>
         <div class="role-opis-wybranej" id="role-opis-wybranej" aria-live="polite" hidden></div>
         <div id="role-tabela-miejsce">
         <div class="role-wybor"><label>Rola <select id="role-wybor">${opcje}</select></label>
@@ -139,12 +162,18 @@
       <details class="admin-linia admin-karta wiecej-opcji role-opisy"><summary>Kto jest kim (${role.length})</summary><dl>${role.map(r => `<dt class="${moje.has(r.kod) ? 'moja-rola' : ''}">${esc(r.nazwa)}${moje.has(r.kod) ? ' <span class="znacznik ok">to Ty</span>' : ''}</dt><dd>${esc(r.opis)}</dd>`).join('')}</dl></details>
       <details class="admin-linia admin-karta wiecej-opcji role-zasady"><summary>Zasady (${u.zasady.length})</summary><ol>${u.zasady.map(z => `<li>${esc(z).replace(/\u25D0/g, P.ik('pol-kola', 16))}</li>`).join('')}</ol></details>
     </div>`;
-    el.querySelector('#role-wybor').addEventListener('change', ev => { wybrana = ev.target.value; zaznacz(el); });
+    el.querySelector('#role-wybor').addEventListener('change', ev => {
+      wybrana = ev.target.value;
+      const pole = el.querySelector('#role-opis-wybranej');
+      if (pole) pole.hidden = true;                      // jeden opis: ten pod listą (audyt 0529)
+      for (const x of el.querySelectorAll('[data-opis-roli]')) x.setAttribute('aria-expanded', 'false');
+      zaznacz(el);
+    });
     podepnijOpisy(el, kod => { const r = role.find(x => x.kod === kod); return r ? { rola: rolaHuba(kod, r), moja: moje.has(kod) } : null; });
     // Przełącznik aplikacji (gdy hub dał tabele GK Strefa Płyt i GK Flota). GK Produkcja — tabela jak wyżej (szkielet rysowany na nowo).
     const przelacz = () => {
       const m = el.querySelector('#role-aplikacje-miejsce');
-      if (!m) return;
+      if (!m || tylkoDzial) return;
       m.innerHTML = przelacznikAplikacji();
       for (const b of m.querySelectorAll('[data-aplikacja-rol]')) b.addEventListener('click', () => {
         if (b.dataset.aplikacjaRol === aplikacja) return;

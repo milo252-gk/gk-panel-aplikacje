@@ -275,7 +275,9 @@
       const co = z.typ === 'zlecenie.zatwierdzone_automatycznie' && d.przyczyna === 'wz_magazynu' ? 'Zamknięte automatycznie (bez odbioru)'
         : OPISY_ZDARZEN[z.typ] || z.typ.split('.').pop().replace(/_/g, ' ');
       return { kiedy: z.czas, kto: nazwa(z.autor), co,
-               teksty, zdjecia: [].concat(d.zdjecia || []), spoznienie, uwaga: z.uwaga || null, pozycja };
+               teksty, zdjecia: [].concat(d.zdjecia || []), spoznienie, uwaga: z.uwaga || null, pozycja,
+               // 1.52.0: pliki WZ inne niż zdjęcie (PDF, skan) — [{id, nazwa}]
+               pliki: [].concat(d.zalaczniki || []).filter(x => x && typeof x.id === 'string').map(x => ({ id: x.id, nazwa: String(x.nazwa || 'Plik') })) };
     });
   }
 
@@ -299,8 +301,14 @@
           ${w.teksty.map(t => `<p class="hala-historia-tekst">${esc(t)}</p>`).join('')}
           ${w.zdjecia.length ? `<div class="hala-zlecenie-zdjecia">${w.zdjecia.map((z, i) => { const podpis = `Zdjęcie ${i + 1}${w.pozycja ? ` — ${w.pozycja.nr ? `pozycja ${w.pozycja.nr}: ${w.pozycja.nazwa}` : w.pozycja.tekst}` : ''}`;
             return `<a data-plik="${esc(z)}" target="_blank" rel="noopener" title="${esc(podpis)}"><img class="hala-zlecenie-foto" data-plik="${esc(z)}" alt="${esc(podpis)}" loading="lazy"></a>`; }).join('')}</div>` : ''}
+          ${(w.pliki || []).length ? `<div class="hala-zlecenie-zdjecia">${w.pliki.map(z => `<a class="hala-zlecenie-plik" data-plik-nazwa="${esc(z.nazwa)}" data-plik="${esc(z.id)}" target="_blank" rel="noopener" title="Otwórz plik: ${esc(z.nazwa)}">${ikona('dokument', 18)}<span>${esc(z.nazwa)}</span></a>`).join('')}</div>` : ''}
         </div>`).join('') || '<p class="hala-okno-opis">Brak zdarzeń.</p>';
-      for (const el of lista.querySelectorAll('[data-plik]')) hala.adresPliku(el.dataset.plik).then(u => { if (el.tagName === 'IMG') el.src = u; else el.href = u; }).catch(() => {});
+      for (const el of lista.querySelectorAll('[data-plik]')) hala.adresPliku(el.dataset.plik).then(u => {
+        if (el.tagName === 'IMG') { el.src = u; return; }
+        // 1.52.0: plik WZ — blob z telefonu pobiera się pod nazwą, z huba nazwa jedzie w ?nazwa= (Content-Disposition)
+        if (el.dataset.plikNazwa && /^blob:/.test(u)) el.setAttribute('download', el.dataset.plikNazwa);
+        el.href = el.dataset.plikNazwa && !/^blob:/.test(u) ? u + (u.includes('?') ? '&' : '?') + 'nazwa=' + encodeURIComponent(el.dataset.plikNazwa) : u;
+      }).catch(() => {});
     } catch (e) {
       lista.innerHTML = `<p class="hala-okno-blad">${esc(bezSieci(e) ? 'Historia wymaga połączenia z serwerem.' : (e && e.message) || 'Nie udało się wczytać historii.')}</p>`;
     }
@@ -374,13 +382,15 @@
     const dz = ((hala.kontrakt && hala.kontrakt.stale && hala.kontrakt.stale.dzialy) || []).find(x => x && x.kod === kodDzialu) || {};
     const l = H() && H().lokalny ? H().lokalny(hala.teraz()) : null, dd = n => String(n).padStart(2, '0');
     const dzien = l ? `${l.rok}-${dd(l.miesiac)}-${dd(l.dzien)}` : null;
+    // Audyt końcowy 18.12: dopisek z nazwą funkcji z kontraktu („Lider Utrzymania Ruchu”, „Kierownik Kontroli Jakości”), nie „kierownik”.
+    const funkcja = dz.rola_kierownika && H() && H().nazwaRoliMenu ? H().nazwaRoliMenu({ role: [dz.rola_kierownika] }, hala.kontrakt) : '';
     return (hala.pracownicy || []).filter(p => p && p.aktywny !== false && (p.role || []).some(r => (dz.role || []).includes(r)))
-      .map(p => ({ id: p.id, nazwa: p.nazwa || p.id, kierownik: !!dz.rola_kierownika && (p.role || []).includes(dz.rola_kierownika),
+      .map(p => ({ id: p.id, nazwa: p.nazwa || p.id, kierownik: !!dz.rola_kierownika && (p.role || []).includes(dz.rola_kierownika), funkcja,
                    urlop: !!(dzien && H().naUrlopie && H().naUrlopie(hala.slowniki, p.id, dzien)) }))
       .sort((a, b) => (b.kierownik - a.kierownik) || String(a.nazwa).localeCompare(String(b.nazwa), 'pl'));
   }
   const cssEsc = v => (global.CSS && global.CSS.escape ? global.CSS.escape(v) : String(v));
-  const dopiskiOsoby = o => [o.kierownik ? 'kierownik' : '', o.urlop ? 'urlop' : ''].filter(Boolean).join(', ');
+  const dopiskiOsoby = o => [o.kierownik ? (o.funkcja || 'lider działu') : '', o.urlop ? 'urlop' : ''].filter(Boolean).join(', ');
 
   /* D91 (właściciel 2026-11-19: „daj możliwość dołączania zdjęć do zlecanych zadań”): przy przekazaniu można dołożyć
      zdjęcia. Pole zdjecia w zlecenie.przekazane = PEŁNA lista (istniejące + nowe) — hub zastępuje listę i odrzuca taką, która

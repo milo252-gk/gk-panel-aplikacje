@@ -279,7 +279,8 @@
              // 14.12 (właściciel): cicha karta „Odrzucone zapisy” — Prezes, Menedżer, Kierownik zakładu (hub: 403 dla reszty).
              odrzucone: role.some(r => r === 'kierownik' || r === 'admin' || r === 'prezes'),
              // Wydanie 6 (właściciel 17.12): pełna tabela „Role i uprawnienia” — Menedżer, Kierownik zakładu i Prezes (hub: /api/v1/role/macierz).
-             tabelaRol: role.some(r => r === 'kierownik' || r === 'admin' || r === 'prezes'),
+             // R7 (właściciel 18.12): Lider UR i Kierownik KJ — tabela swojego działu (role.js zawęża kolumny, hub — opisy).
+             tabelaRol: role.some(r => r === 'kierownik' || r === 'admin' || r === 'prezes' || r === 'kierownik_ur' || r === 'kierownik_kj'),
              // Ustawienia → Moje konto (2026-12-10): każdy zalogowany oprócz konta ekranu (monitor tylko czyta — decyzja 8).
              konto: !!hala.pracownik && !(role.length === 1 && role[0] === 'ekran') };
   };
@@ -545,7 +546,7 @@
       <article class="awaria zwarta ${w.zatrzymuje ? 'zatrzymanie' : ''} ${w.czeka && w.czeka.alarm ? 'alarm-potwierdzenia' : ''} ${swieze('awaria|' + w.id) ? 'nowy' : ''}">
         <div class="licznik-przestoju" data-od="${esc(Date.parse(w.czasZgloszenia) || '')}">${esc(W.licznik(w.przestojMs))}</div>
         <div class="opis">
-          <div class="maszyna"><b>${esc(w.maszynaNazwa)}</b> <span class="slaby">${esc(w.maszyna)}${w.liniaNazwa ? ` · ${esc(w.liniaNazwa)}` : ''}</span></div>
+          <div class="maszyna"><b>${esc(w.maszynaNazwa)}</b> <span class="slaby">${esc(w.maszyna)}${w.liniaNazwa ? ` · <span class="nazwa-linii">${esc(w.liniaNazwa)}</span>` : ''}</span></div>
           <div class="szczegoly">
             <span class="znacznik ${statusKlasa(w.status)}">${esc(w.etykieta)}</span>
             ${w.zatrzymuje ? '' : `<span class="znacznik neutral">${esc(w.priorytetNazwa)}</span>`}
@@ -909,8 +910,12 @@
      Panel pyta hub co minutę. Same liczby: kto i ile; wysyła ta osoba po zalogowaniu albo kierownik z tego telefonu
      (żółty pasek „Czeka na wysłanie” → „Zapisy innych osób… Wyślij”). Bez sieci — ostatnia znana lista. */
   let urzadzenia = [];
+  /* Audyt 0529: role trasy GET /api/v1/panel/urzadzenia (serwer/rozszerzenie.py; Menedżer zawsze). Osoba jednego modułu (Lider, Mechanik…)
+     logowana w ramce Panelu przez powłokę nie pyta — hub i tak odmawia (403 w konsoli). Zgodność list pilnuje testuj.py. */
+  const ROLE_URZADZEN = ['kierownik', 'kierownik_ur', 'kierownik_kj', 'kierownik_mag', 'ekran', 'prezes', 'admin'];
   async function wczytajUrzadzenia() {
     if (!hala.zalogowany() || (hala.trybOffline && hala.trybOffline())) return;
+    if (!((hala.pracownik && hala.pracownik.role) || []).some(r => ROLE_URZADZEN.includes(r))) { urzadzenia = []; return; }
     try {
       urzadzenia = ((await hala.zapytaj('GET', '/api/v1/panel/urzadzenia')) || {}).urzadzenia || [];
       narysuj();
@@ -963,7 +968,7 @@
     setTimeout(() => { const s = $('pulpit-czeka'); if (s && !s.hidden) s.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 50);
   }
   function obsluzAdres() {
-    if (!hala.zalogowany() || !['#zlecenia', '#administracja', '#ustawienia', '#urlopy', '#rcp', '#checklisty', '#bhp', '#pilne', '#pulpit', '#czeka', '#kamery'].includes(location.hash)) return;
+    if (!hala.zalogowany() || !['#zlecenia', '#administracja', '#ustawienia', '#urlopy', '#rcp', '#checklisty', '#bhp', '#pilne', '#pulpit', '#czeka', '#kamery', '#role'].includes(location.hash)) return;
     const adres = location.hash;
     try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* stary adres zostanie — bez szkody */ }
     // #administracja = dotknięty alarm huba (etap 2: kopia, adres na Pages, token, miejsce; adres w pushu huba bez zmian) — Ustawienia
@@ -974,6 +979,15 @@
       $('menu-administracja').click();
       // Push alarmu (#administracja) — od razu część z alarmem (np. Serwer → Kopie), nie domyślne Moje konto.
       if (adres === '#administracja' && Panel.widoki.administracja && Panel.widoki.administracja.pokazAlarm) Panel.widoki.administracja.pokazAlarm();
+      return;
+    }
+    // #role (audyt końcowy 18.12, R7): Lider UR i Kierownik KJ — Ustawienia → Zakład → „Role i uprawnienia” w UR/KJ (Hala.skrotyDoPanelu).
+    // Ustawienia od razu na części Role (tabela działu); bez tej części (inna rola) — samo Ustawienia, jak #ustawienia.
+    if (adres === '#role') {
+      if ($('menu-administracja').hidden) return;
+      $('menu-administracja').click();
+      const A = Panel.widoki.administracja;
+      if (A && A.przejdz && W.czesciAdministracji(Panel.dostepAdministracji()).includes('role')) A.przejdz('role');
       return;
     }
     // #rcp — dotknięte powiadomienie o wniosku urlopowym (D97, push huba rcp.wniosek): RCP → Wnioski urlopowe (kto ma RCP).
@@ -2379,9 +2393,12 @@
       }
       $('okno-zlecenia').close();
       const doKier = doZapisu.some(d => d.do_kierownika);
+      // Audyt końcowy 18.12: kto rozdzieli — nazwa funkcji z kontraktu (UR: Lider Utrzymania Ruchu, KJ: Kierownik Kontroli Jakości, Magazyn:
+      // Lider Magazynu); kilka działów naraz — „lider działu”.
+      const rozdzieli = W.ktoRozdzieli(doZapisu, hala.kontrakt, Hala.nazwaRoliMenu);
       komunikat(`${ids.length > 1 ? (tez.length ? `Zlecone ${ids.length} — każdy dział ma swoje` : `Zlecone ${ids.length} osobom`)
         : planNa ? `Zaplanowane — dział zobaczy je ${W.planZFormularza({ dzien: fz.plan_dzien.value, godzina: fz.plan_godzina.value, zmiany: hala.slowniki.zmiany, teraz: 0 }).opis || ''}`
-        : zm && !zm.biezaca ? `Zaplanowane — dział zobaczy je o ${W.godzina(zm.start)}` : doKier ? 'Zlecone — kierownik działu je rozdzieli' : 'Zlecone'}${zapisane ? ' i zapisane w „Zapisane”' : ''}`, 'ok');
+        : zm && !zm.biezaca ? `Zaplanowane — dział zobaczy je o ${W.godzina(zm.start)}` : doKier ? `Zlecone — ${rozdzieli} je rozdzieli` : 'Zlecone'}${zapisane ? ' i zapisane w „Zapisane”' : ''}`, 'ok');
       Panel.pokazZlecenia('otwarte', 'biezace');
     } catch (e) { blad(komunikatBledu(e)); }
   }));

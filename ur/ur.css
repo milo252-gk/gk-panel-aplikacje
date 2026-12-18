@@ -62,6 +62,10 @@ h2 { font-size: inherit; margin: 16px 0 8px; }
 
 .tytul-ekranu { display: flex; align-items: center; gap: 12px; justify-content: space-between; }
 .tytul-ekranu h1 { margin: 4px 0; }
+/* Audyt końcowy 18.12: „Zgłoś awarię” na liście Awarie — ten sam wzór co na liście Awarie w Produkcji (lider.css .zglos-pasek > button:
+   czerwony, na całą szerokość, ikona + napis), pod tytułem z odstępem jak między kartami — w wierszu tytułu dotykał filtrów (0–2 px). */
+.zglos-awarii { margin: var(--odstep-4) 0 var(--odstep-12); }
+.zglos-awarii > button { display: flex; align-items: center; justify-content: center; gap: var(--odstep-8); min-height: 60px; font-size: 18px; font-weight: 800; }
 .ekran-tresc { display: contents; }   /* środek podekranu „Więcej” rysowany kodem wspólnym (U7) — w układzie go nie ma */
 .wstecz { display: inline-flex; align-items: center; min-height: var(--dotyk); text-decoration: none; color: var(--tekst-slaby); font-weight: 600; }
 .wstecz .ik { margin-right: 2px; }   /* szewron-lewo z gk-ikony.js zamiast znaku tekstowego (przegląd 2026-12-05) */

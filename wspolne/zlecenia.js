@@ -138,6 +138,7 @@
           odMs: isNaN(odMs) ? null : odMs, odGodz: godz(d.od), przed: przedZl,
           wymagajZdjecia: d.wymagaj_zdjecia === true, wymagajNotatki: d.wymagaj_notatki === true, stale: !!d.stale,
           bezOdbioru: d.bez_odbioru === true,
+          wymagajWz: d.wymagaj_wz === true,    // 1.53.0: „Załaduj auto · transport wewnętrzny” — „Zrobione” z plikiem WZ (Hala.bladWzZadania)
           // 1.51.0 (właściciel 17.12): „Przyjmuję” zostaje tylko przy zadaniach zmianowych (koniec zmiany `wazne_do`: checklisty,
           // „Przyjmuję zadania”, wygasanie nieprzyjętych, „Zamknąć zmianę?”). Zwykłe zadanie: od razu „Zrobione” albo „Nie mogę”.
           zmianowe: !!d.wazne_do,          // 1.48.0: WZ od magazynu — serwer zamyka zadanie sam, pozycji się nie pomija
@@ -260,9 +261,11 @@
     }
     const juz = w.juz || {};
     const lista = [];
-    if (w.wymagajZdjecia && !pliki.length && !(juz.zdjecia > 0)) lista.push('zdjęcia');
-    // 1.48.0: dokument WZ — wystarczy zdjęcie ALBO wpisany numer (bliźniak serwera: Hala.bladWzPozycji / hala.py blad_wz_pozycji).
-    if (w.wymagajWz && !pliki.length && !numerWz(f && f.numerWz)) lista.push('zdjęcia WZ albo numeru WZ');
+    if (w.wymagajZdjecia && !pliki.length && !(juz.zdjecia > 0)) lista.push(w.zaladunek ? 'zdjęcia ładunku' : 'zdjęcia');
+    // 1.52.0 (właściciel 18.12): dokument WZ — zdjęcie albo plik (PDF, skan…); sam numer nie wystarcza (bliźniak serwera:
+    // Hala.bladWzPozycji / hala.py blad_wz_pozycji). Numer WZ zostaje polem nieobowiązkowym.
+    // 1.53.0: w „Zrobione” zadania („Załaduj auto · transport wewnętrzny”) WZ ma osobną listę f.plikiWz (zdjęcie ładunku to f.pliki).
+    if (w.wymagajWz && !((f && Array.isArray(f.plikiWz) ? f.plikiWz : pliki).length)) lista.push('zdjęcia albo pliku WZ');
     if (w.wymagajNotatki && !tekst && !juz.notatka) lista.push('notatki');
     if (w.wymagajSkanu) {
       const potrzebne = w.maszyny && w.maszyny.length ? w.maszyny : (w.maszyna ? [w.maszyna] : []);
@@ -430,6 +433,21 @@
   const znakHtml = (z, rozmiar) => (ZNAK_NA_IKONE[z] ? (ikona(ZNAK_NA_IKONE[z], rozmiar || 14) || esc(z)) : esc(z));
 
   const miniatury = ids => ids.map(id => `<img class="hala-zlecenie-foto" data-plik="${esc(id)}" alt="Zdjęcie" loading="lazy">`).join('');
+  /* 1.52.0 (właściciel 18.12): plik WZ inny niż zdjęcie (PDF, skan, arkusz) — ikona dokumentu i nazwa; dotknięcie otwiera plik w nowej
+     karcie (PDF) albo go pobiera (hub oddaje po bajtach pliku: obraz/PDF w karcie, reszta jako pobranie). Adres dostaje podpinajPliki. */
+  const kafelekPliku = z => `<a class="hala-zlecenie-plik" data-plik-link="${esc(z.id)}" data-nazwa="${esc(z.nazwa || 'Plik')}" target="_blank" rel="noopener"
+      title="Otwórz plik: ${esc(z.nazwa || 'Plik')}">${ikona('dokument', 18)}<span>${esc(z.nazwa || 'Plik')}</span></a>`;
+  const plikiWpisu = w => [].concat((w && w.zalaczniki) || []).filter(z => z && typeof z.id === 'string');
+  const zalacznikiFormularza = f => (f.pliki || []).filter(p => p.plik).map(p => ({ id: p.id, nazwa: p.nazwa || 'Plik', typ: p.typ || 'application/octet-stream' }));
+  function podepnijPliki(el, hala) {
+    for (const a of el.querySelectorAll('a[data-plik-link]')) {
+      hala.adresPliku(a.dataset.plikLink).then(u => {
+        if (!u) return;
+        if (/^blob:/.test(u)) { a.href = u; a.setAttribute('download', a.dataset.nazwa || 'plik'); }
+        else a.href = u + (u.includes('?') ? '&' : '?') + 'nazwa=' + encodeURIComponent(a.dataset.nazwa || 'plik');
+      }).catch(() => {});
+    }
+  }
 
   /* Zdjęcia w formularzach (Zrobione / Nie mogę / pozycja) zapisują się do IndexedDB OD RAZU przy wyborze (hala.dodajPlik — zmniejszone do
      1280 px, D13), a formularz pamięta tylko ich id i adres podglądu (hala.adresPliku, zwalniany przez hala.js). Dzięki temu po powrocie z tła
@@ -444,7 +462,7 @@
   function zwolnij(f, opcje) {
     if (!f) return;
     const hala = ostatniaHala;
-    for (const p of f.pliki || []) {
+    for (const p of [].concat(f.pliki || [], f.plikiWz || [])) {
       if (p && p.id && hala && hala.usunPlik) { try { Promise.resolve(hala.usunPlik(p.id)).catch(() => {}); } catch (e) { /* bez usuwania */ } }
     }
     if (hala && hala.brudnopis && !(opcje && opcje.szkic === false)) { try { hala.brudnopis.usun(KLUCZ_SZKICU[rodzajFormularza(f)]); } catch (e) { /* bez szkicu */ } }
@@ -453,9 +471,13 @@
     if (!hala || !hala.brudnopis || !f) return Promise.resolve();
     const klucz = KLUCZ_SZKICU[rodzajFormularza(f)];
     try {
-      if (!String(f.tekst || '').trim() && !(f.pliki || []).length && !((f.skany || []).length) && !String(f.numerWz || '').trim() && !f.powodRodzaj) return hala.brudnopis.usun(klucz);
-      const d = { id: f.id, tekst: f.tekst || '', zdjecia: (f.pliki || []).map(p => p.id), skan: f.skan || null, czas: Date.now() };
+      if (!String(f.tekst || '').trim() && !(f.pliki || []).length && !(f.plikiWz || []).length && !((f.skany || []).length) && !String(f.numerWz || '').trim() && !f.powodRodzaj) return hala.brudnopis.usun(klucz);
+      const d = { id: f.id, tekst: f.tekst || '', zdjecia: (f.pliki || []).filter(p => !p.plik).map(p => p.id), skan: f.skan || null, czas: Date.now() };
+      const zal = zalacznikiFormularza(f);
+      if (zal.length) d.zalaczniki = zal;                                     // 1.52.0: pliki WZ (nowy, nieobowiązkowy klucz szkicu)
       if (String(f.numerWz || '').trim()) d.numer_wz = f.numerWz;            // 1.48.0
+      // 1.53.0: WZ w „Zrobione” zadania (transport wewnętrzny) — osobno od zdjęć ładunku (nowy, nieobowiązkowy klucz szkicu `wz`).
+      if ((f.plikiWz || []).length) d.wz = { zdjecia: f.plikiWz.filter(p => !p.plik).map(p => p.id), zalaczniki: zalacznikiFormularza({ pliki: f.plikiWz }) };
       if (f.pilne) d.pilne = true;
       if (f.powodRodzaj) d.powod_rodzaj = f.powodRodzaj;                     // 1.51.0: rodzaj „Nie mogę”
       if (f.rodzaj !== undefined) { d.rodzaj = f.rodzaj; d.skany = f.skany || []; } else d.pozycja = f.pozycja;
@@ -464,13 +486,13 @@
   }
   /* Dodanie zdjęć wybranych w formularzu: po jednym (zmniejszanie jednego naraz — pamięć telefonu), każde od razu do IndexedDB i na listę
      podglądów. Limit MAKS_ZDJEC; nadmiar — komunikat. Błąd zapisu (brak miejsca, brak pamięci) — komunikat po polsku, dotychczasowe zostają. */
-  function dodajZdjeciaDoFormularza(el, hala, rodzaj, f, wybrane) {
+  function dodajZdjeciaDoFormularza(el, hala, rodzaj, f, wybrane, dowolny, pole) {
     // Wybory idą PO KOLEI (jeden łańcuch na formularz): drugi wybór w trakcie pierwszego liczył wolne miejsce od zera i przekraczał limit;
     // f.dodaje > 0 blokuje „Wyślij” — zdarzenie szło z tym, co już było (np. 1 z 3), a reszta po cichu znikała z telefonu
     // (zgłoszenie liderów 2026-11-25: zlecenie „wywala się” przy kończeniu z wieloma zdjęciami).
     f.dodaje = (f.dodaje || 0) + 1;
     rysuj(el, hala, stan(el).opcje);
-    const praca = () => dodajZdjeciaPoKolei(el, hala, rodzaj, f, wybrane).catch(() => {}).then(() => {
+    const praca = () => dodajZdjeciaPoKolei(el, hala, rodzaj, f, wybrane, dowolny, pole).catch(() => {}).then(() => {
       f.dodaje = Math.max(0, (f.dodaje || 1) - 1);
       if (stan(el)[rodzaj] === f) rysuj(el, hala, stan(el).opcje);
     });
@@ -481,8 +503,8 @@
      (patrz adresPliku w hala.js) — bez limitu przycisk „Wyślij” / „Odhacz” zostawał wyłączony na stałe (f.dodaje), a jedynym wyjściem
      było „Anuluj” z utratą tekstu. Po limicie: komunikat, przyciski wracają; plik, który dojdzie spóźniony, jest sprzątany. */
   const LIMIT_ZDJECIA = { ms: 30000 };
-  function dodajPlikZLimitem(hala, plik) {
-    const praca = (async () => { const id = await hala.dodajPlik(plik); const url = await hala.adresPliku(id); return { id, url }; })();
+  function dodajPlikZLimitem(hala, plik, opcjePliku) {
+    const praca = (async () => { const id = await hala.dodajPlik(plik, opcjePliku); const url = await hala.adresPliku(id); return { id, url }; })();
     let minal = false;
     return new Promise((ok, nie) => {
       const t = setTimeout(() => { minal = true; nie(new Error('Zdjęcie nie zapisało się. Spróbuj jeszcze raz.')); }, LIMIT_ZDJECIA.ms);
@@ -490,15 +512,23 @@
                  e => { clearTimeout(t); if (!minal) nie(e); });
     });
   }
-  async function dodajZdjeciaPoKolei(el, hala, rodzaj, f, wybrane) {
-    const wolne = Math.max(0, MAKS_ZDJEC - f.pliki.length);
+  // pole — lista formularza, do której trafia plik: 'pliki' (domyślnie) albo 'plikiWz' (1.53.0: WZ w „Zrobione” zadania z transportem wewnętrznym).
+  async function dodajZdjeciaPoKolei(el, hala, rodzaj, f, wybrane, dowolny, pole) {
+    const lista = f[pole || 'pliki'] || (f[pole] = []);
+    const wolne = Math.max(0, MAKS_ZDJEC - lista.length);
     const biore = wybrane.slice(0, wolne);
     f.blad = wybrane.length > biore.length ? `Limit to ${MAKS_ZDJEC} zdjęć — nadmiaru nie dodano.` : null;
+    const H = global.Hala || {};
     for (const plik of biore) {
       try {
-        const { id, url } = await dodajPlikZLimitem(hala, plik);
+        // 1.52.0: „Dodaj plik” (WZ) — każdy plik; obraz zmniejszany jak zdjęcie, inny idzie w oryginale (bez płótna), najwyżej 15 MB.
+        const obraz = !dowolny || (H.jestObrazem ? H.jestObrazem(plik.type) : /^image\//.test(plik.type || ''));
+        // Rozmiar przed zapisem tylko dla pliku innego niż obraz — zdjęcie z aparatu (choćby 20 MB) i tak zmniejsza się w dodajPlik
+        // (tam limit sprawdzany po zmniejszeniu), więc nie odrzucamy go tutaj (recenzja 18.12).
+        if (dowolny && !obraz && H.MAKS_PLIKU_B && plik.size > H.MAKS_PLIKU_B) throw new Error(H.TEKST_ZA_DUZY_PLIK || 'Plik jest za duży.');
+        const { id, url } = await dodajPlikZLimitem(hala, plik, dowolny ? { dowolny: true } : undefined);
         if (stan(el)[rodzaj] !== f) { if (hala.usunPlik) hala.usunPlik(id).catch(() => {}); return; }      // formularz zamknięty w trakcie
-        f.pliki.push({ id, url });
+        lista.push(obraz ? { id, url } : { id, url, plik: true, nazwa: String(plik.name || 'Plik').slice(0, 120), typ: plik.type || 'application/octet-stream' });
         await zapiszSzkic(hala, f, true);
       } catch (e) { f.blad = (e && e.message) || 'Nie udało się zapisać zdjęcia. Spróbuj jeszcze raz.'; break; }
       rysuj(el, hala, stan(el).opcje);
@@ -522,7 +552,9 @@
         && !s.poz.pliki.length && !s.poz.tekst && !s.poz.skan && !s.poz.numerWz && !s.poz.wysyla;
       if (!d || typeof d !== 'object' || (s[rodzaj] && !pustaTa())) continue;
       const ids = Array.isArray(d.zdjecia) ? d.zdjecia.filter(x => typeof x === 'string') : [];
-      const sprzatnij = () => { for (const id of ids) if (hala.usunPlik) hala.usunPlik(id).catch(() => {}); try { hala.brudnopis.usun(KLUCZ_SZKICU[rodzaj]); } catch (e) { /* bez szkicu */ } };
+      const idsPlikow = (Array.isArray(d.zalaczniki) ? d.zalaczniki.map(z => z && z.id).filter(x => typeof x === 'string') : [])
+        .concat(d.wz && typeof d.wz === 'object' ? [].concat(d.wz.zdjecia || [], [].concat(d.wz.zalaczniki || []).map(z => z && z.id)).filter(x => typeof x === 'string') : []);
+      const sprzatnij = () => { for (const id of ids.concat(idsPlikow)) if (hala.usunPlik) hala.usunPlik(id).catch(() => {}); try { hala.brudnopis.usun(KLUCZ_SZKICU[rodzaj]); } catch (e) { /* bez szkicu */ } };
       const opcje = s.opcje || {};
       const z = hala.obiekt('zlecenie', d.id);
       const w = z ? wiersze([z], kontekst(hala, Object.assign({}, opcje, { moje: null, zostaw: d.id })))[0] : null;
@@ -532,9 +564,26 @@
       for (const id of ids.slice(0, MAKS_ZDJEC)) {
         try { const url = await hala.adresPliku(id); if (url && !/\/api\/v1\/pliki\//.test(url)) pliki.push({ id, url }); } catch (e) { /* zdjęcia już nie ma na telefonie */ }
       }
+      // 1.52.0: pliki WZ ze szkicu (klucz `zalaczniki`, starszy szkic go nie ma).
+      for (const z of (Array.isArray(d.zalaczniki) ? d.zalaczniki : []).slice(0, Math.max(0, MAKS_ZDJEC - pliki.length))) {
+        if (!z || typeof z.id !== 'string') continue;
+        try { const url = await hala.adresPliku(z.id); if (url && !/\/api\/v1\/pliki\//.test(url)) pliki.push({ id: z.id, url, plik: true, nazwa: String(z.nazwa || 'Plik'), typ: String(z.typ || '') }); } catch (e) { /* pliku już nie ma */ }
+      }
+      // 1.53.0: WZ „Zrobione” zadania z transportem wewnętrznym (klucz `wz`, starszy szkic go nie ma).
+      const plikiWz = [];
+      if (rodzaj === 'formularz' && d.wz && typeof d.wz === 'object') {
+        for (const id of [].concat(d.wz.zdjecia || []).filter(x => typeof x === 'string').slice(0, MAKS_ZDJEC)) {
+          try { const url = await hala.adresPliku(id); if (url && !/\/api\/v1\/pliki\//.test(url)) plikiWz.push({ id, url }); } catch (e) { /* zdjęcia już nie ma */ }
+        }
+        for (const z of [].concat(d.wz.zalaczniki || []).slice(0, Math.max(0, MAKS_ZDJEC - plikiWz.length))) {
+          if (!z || typeof z.id !== 'string') continue;
+          try { const url = await hala.adresPliku(z.id); if (url && !/\/api\/v1\/pliki\//.test(url)) plikiWz.push({ id: z.id, url, plik: true, nazwa: String(z.nazwa || 'Plik'), typ: String(z.typ || '') }); } catch (e) { /* pliku już nie ma */ }
+        }
+      }
       if (s[rodzaj] && !pustaTa()) continue;
       s[rodzaj] = rodzaj === 'formularz'
-        ? { id: d.id, rodzaj: d.rodzaj === 'odrzucone' ? 'odrzucone' : 'wykonane', tekst: String(d.tekst || ''), pliki, blad: null, skan: d.skan || null,
+        ? { id: d.id, rodzaj: d.rodzaj === 'odrzucone' ? 'odrzucone' : 'wykonane', tekst: String(d.tekst || ''), pliki, plikiWz,
+            numerWz: typeof d.numer_wz === 'string' ? d.numer_wz : '', blad: null, skan: d.skan || null,
             powodRodzaj: typeof d.powod_rodzaj === 'string' ? d.powod_rodzaj : '', powody: powodyNieMoge(hala),
             pilne: !!d.pilne, skany: Array.isArray(d.skany) ? d.skany : [], wymagania: wymaganiaZ(w, hala), checklista: !!(w.pozycje && w.pozycje.length) }
         : { id: d.id, pozycja: d.pozycja, tekst: String(d.tekst || ''), pliki, skan: d.skan || null, pilne: !!d.pilne, blad: null, wysyla: false, pracownicy: hala.pracownicy,
@@ -562,11 +611,12 @@
       ${zrobione && w.wymagajSkanu ? `<div class="hala-zlecenie-pole"><span class="hala-zlecenie-etykieta">${pole(!!doSkanu.length, 'Skan QR maszyny')}</span>
         <p class="hala-zlecenie-skan">${(w.maszyny || []).map(m => `<span class="hala-krok-wymogu ${zeskanowane.has(m) ? 'ok' : ''}">${zeskanowane.has(m) ? znakHtml('✓') : '○'} ${esc((w.nazwy || {})[m] || m)}</span>`).join(' ')}</p>
         ${doSkanu.length ? `<button type="button" class="hala-zlecenie-zdjecie brak" data-akcja="skanuj">${ikona('skan', 16)}Zeskanuj QR: ${esc(doSkanu.map(m => (w.nazwy || {})[m] || m).join(', '))}</button>` : ''}</div>` : ''}
-      ${zrobione ? `<div class="hala-zlecenie-pole"><span class="hala-zlecenie-etykieta">${pole(w.wymagajZdjecia && !juz.zdjecia, 'Zdjęcie')}${juz.zdjecia ? ` <span class="slaby">— już ${juz.zdjecia} w postępie</span>` : ''}</span>
+      ${zrobione ? `<div class="hala-zlecenie-pole"><span class="hala-zlecenie-etykieta">${pole(w.wymagajZdjecia && !juz.zdjecia, w.zaladunek ? 'Zdjęcie ładunku' : 'Zdjęcie')}${juz.zdjecia ? ` <span class="slaby">— już ${juz.zdjecia} w postępie</span>` : ''}</span>
         <div class="hala-zlecenie-miniatury">${f.pliki.map((p, i) => `<span class="hala-zlecenie-miniatura"><img src="${esc(p.url)}" alt="Zdjęcie ${i + 1}">
             <button type="button" data-akcja="usun-zdjecie" data-nr="${i}" aria-label="Usuń zdjęcie ${i + 1}">${ikona('zamknij', 16)}</button></span>`).join('')}
           ${f.pliki.length < MAKS_ZDJEC ? `<label class="hala-zlecenie-zdjecie ${w.wymagajZdjecia && !f.pliki.length && !juz.zdjecia ? 'brak' : ''}">${ikona('aparat')}${f.pliki.length ? 'Jeszcze jedno' : 'Dodaj zdjęcie'}
             <input type="file" accept="image/*" capture="environment" multiple data-zdjecie hidden></label>` : ''}</div>${f.dodaje ? '<p class="slaby" role="status">Dodaję zdjęcia…</p>' : ''}</div>` : ''}
+      ${zrobione && w.wymagajWz ? poleWzFormularza(f) : ''}
       ${zrobione ? '' : `<label class="hala-zlecenie-pole"><span class="hala-zlecenie-etykieta">Co przeszkodziło?</span>
         <select data-powod-rodzaj><option value="" ${f.powodRodzaj ? '' : 'selected'}>— wybierz z listy —</option>${(f.powody || []).map(p =>
           `<option value="${esc(p.kod)}" ${p.kod === f.powodRodzaj ? 'selected' : ''}>${esc(p.nazwa)}</option>`).join('')}</select></label>`}
@@ -579,6 +629,25 @@
         <button type="button" data-akcja="anuluj-formularz">Anuluj</button>
         <button type="button" class="${zrobione ? 'zielony' : 'czerwony'}" data-akcja="wyslij" ${brak.length || f.wysyla || f.dodaje ? 'disabled' : ''}>${ikona('haczyk', 16)}${zrobione ? 'Wyślij: zrobione' : 'Wyślij: nie mogę'}</button>
       </div></div>`;
+  }
+
+  /* 1.53.0 (właściciel 18.12): „Załaduj auto — Trasa nr … · transport wewnętrzny” — w „Zrobione” obok zdjęcia ładunku osobne pole WZ:
+     zdjęcie albo plik (PDF, skan) obowiązkowo, numer nieobowiązkowy (jak pozycja „Dokument WZ” i „+ WZ” Spedytora). Zwykła trasa — bez
+     tego pola (wymagania.wymagajWz tylko przy zadaniu z `wymagaj_wz`). */
+  function poleWzFormularza(f) {
+    const lista = f.plikiWz || [];
+    const brakWz = !lista.length;
+    return `<div class="hala-zlecenie-pole" data-wz-formularz>
+        <span class="hala-zlecenie-etykieta">${ikona('dokument', 16)}WZ — zdjęcie lub plik <span class="slaby" data-wz-napis>(${brakWz ? 'wymagane' : 'jest'})</span></span>
+        <div class="hala-zlecenie-miniatury">${lista.map((p, i) => `<span class="hala-zlecenie-miniatura${p.plik ? ' plik' : ''}"${p.plik ? ` title="${esc(p.nazwa || 'Plik')}"` : ''}>${p.plik
+            ? `${ikona('dokument', 24)}<span>${esc(p.nazwa || 'Plik')}</span>` : `<img src="${esc(p.url)}" alt="WZ ${i + 1}">`}
+            <button type="button" data-akcja="usun-wz" data-nr="${i}" aria-label="Usuń WZ ${i + 1}">${ikona('zamknij', 16)}</button></span>`).join('')}
+          ${lista.length < MAKS_ZDJEC ? `<label class="hala-zlecenie-zdjecie ${brakWz ? 'brak' : ''}">${ikona('aparat')}Zdjęcie WZ
+            <input type="file" accept="image/*" capture="environment" multiple data-wz-zdjecie hidden></label>
+          <label class="hala-zlecenie-zdjecie ${brakWz ? 'brak' : ''}">${ikona('dokument')}Dodaj plik (PDF, skan)
+            <input type="file" data-wz-plik hidden></label>` : ''}</div></div>
+      <label class="hala-zlecenie-pole"><span class="hala-zlecenie-etykieta">Numer WZ <span class="slaby">(nieobowiązkowy)</span></span>
+        <input type="text" data-wz-numer maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="np. WZ 1531/12/2026" value="${esc(f.numerWz || '')}"></label>`;
   }
 
   /* Po wpisaniu znaku tylko przycisk i napis „Brakuje” — pełne przerysowanie zabrałoby kursor i klawiaturę. */
@@ -688,6 +757,17 @@
       t.value = '';
       return dodajZdjeciaDoFormularza(el, hala, 'poz', s.poz, wybrane);
     }
+    if (t.matches('[data-pozycja-plik]') && s.poz) {             // 1.52.0: plik WZ dowolnego typu (PDF, skan, arkusz…)
+      const wybrane = Array.from(t.files || []);
+      t.value = '';
+      return dodajZdjeciaDoFormularza(el, hala, 'poz', s.poz, wybrane, true);
+    }
+    if ((t.matches('[data-wz-zdjecie]') || t.matches('[data-wz-plik]')) && s.formularz) {      // 1.53.0: WZ w „Zrobione” (transport wewnętrzny)
+      const wybrane = Array.from(t.files || []);
+      const dowolny = t.matches('[data-wz-plik]');
+      t.value = '';
+      return dodajZdjeciaDoFormularza(el, hala, 'formularz', s.formularz, wybrane, dowolny, 'plikiWz');
+    }
     if (!t.matches('[data-zdjecie]') || !s.formularz) return null;
     // Zdjęcie od razu do IndexedDB (zmniejszone) — po powrocie z tła formularz je odtworzy (przywrocSzkice).
     const wybrane = Array.from(t.files || []);
@@ -696,7 +776,7 @@
   }
   function podepnijPolaPlikow(el, hala) {
     if (!el.querySelectorAll) return;
-    for (const inp of el.querySelectorAll('input[data-zdjecie], input[data-pozycja-zdjecie], input[data-postep-zdjecie]')) {
+    for (const inp of el.querySelectorAll('input[data-zdjecie], input[data-pozycja-zdjecie], input[data-pozycja-plik], input[data-postep-zdjecie], input[data-wz-zdjecie], input[data-wz-plik]')) {
       inp.addEventListener('change', ev => { ev.halaWybor = true; return wyborPlikow(ev, el, hala); });
     }
   }
@@ -791,6 +871,7 @@
     podepnijPolaPlikow(el, hala);
     pilnujInfo(el, s);
     for (const img of el.querySelectorAll('img[data-plik]')) hala.adresPliku(img.dataset.plik).then(u => { img.src = u; }).catch(() => {});
+    podepnijPliki(el, hala);
     if (wPolu) { const p = el.querySelector(poleZFocusem); if (p) { p.focus(); p.setSelectionRange(p.value.length, p.value.length); } }
     if (!el.dataset.halaZlecenia) {
       el.dataset.halaZlecenia = '1';
@@ -799,6 +880,7 @@
         if (zNaszejTresci(ev, el) && ev.target.matches('[data-pole]') && s.formularz) { s.formularz.tekst = ev.target.value; odswiezBlokade(el, s.formularz); zapiszSzkic(hala, s.formularz); }
         if (zNaszejTresci(ev, el) && ev.target.matches('[data-postep-pole]') && s.notatka) s.notatka.tekst = ev.target.value;
         if (zNaszejTresci(ev, el) && ev.target.matches('[data-pozycja-pole]') && s.poz) { s.poz.tekst = ev.target.value; s.poz.blad = null; odswiezPozycje(el, s.poz); zapiszSzkic(hala, s.poz); }
+        if (zNaszejTresci(ev, el) && ev.target.matches('[data-wz-numer]') && s.formularz) { s.formularz.numerWz = ev.target.value; zapiszSzkic(hala, s.formularz); }
         if (zNaszejTresci(ev, el) && ev.target.matches('[data-pozycja-wz]') && s.poz) { s.poz.numerWz = ev.target.value; s.poz.blad = null; odswiezPozycje(el, s.poz); zapiszSzkic(hala, s.poz); }
       });
       el.addEventListener('change', async ev => {
@@ -857,7 +939,7 @@
       if (b.dataset.akcja === 'zamknij-zmiane') return zapytajOZamknieciu(hala, id, { komunikat: t => info(t) });
       if (b.dataset.akcja === 'przyjmij') {
         const zp = hala.obiekt('zlecenie', id);
-        if (zp && ((zp.dane || {}).pozycje || []).length && !(await potwierdzKonto(hala))) return;   // checklista: najpierw „dobre konto?”
+        if (zp && ((zp.dane || {}).pozycje || []).length && !(await potwierdzKonto(hala, zp))) return;   // checklista: najpierw „dobre konto?”
         await zCofnieciem(hala, 'zlecenie.przyjete', id, {}, o); ostrzezPoprzednia(hala, [id]);
       }
       if (b.dataset.akcja === 'wykonane') {
@@ -914,6 +996,13 @@
         zapiszSzkic(hala, s.formularz, true);
         return rysuj(el, hala, s.opcje || opcje);
       }
+      if (b.dataset.akcja === 'usun-wz' && s.formularz) {                // 1.53.0: WZ w „Zrobione”
+        if (s.formularz.dodaje) { s.formularz.blad = 'Poczekaj chwilę — pliki jeszcze się dodają.'; return rysuj(el, hala, s.opcje || opcje); }
+        const [p] = (s.formularz.plikiWz || []).splice(+b.dataset.nr, 1);
+        if (p && p.id && hala.usunPlik) hala.usunPlik(p.id).catch(() => {});
+        zapiszSzkic(hala, s.formularz, true);
+        return rysuj(el, hala, s.opcje || opcje);
+      }
       if (b.dataset.akcja === 'anuluj-formularz') { zwolnij(s.formularz); s.formularz = null; return rysuj(el, hala, s.opcje || opcje); }
       if (b.dataset.akcja === 'wyslij' && s.formularz) {
         const f = s.formularz, tekst = f.tekst.trim();
@@ -934,6 +1023,13 @@
           const zdjecia = [];
           for (const p of f.pliki) zdjecia.push(p.id);               // zdjęcia już są w kolejce telefonu (dodajZdjeciaDoFormularza)
           if (zdjecia.length) dane.zdjecia = zdjecia;
+          if (f.wymagania.wymagajWz) {                                // 1.53.0: WZ (transport wewnętrzny) — też już w kolejce telefonu
+            const wzZdj = (f.plikiWz || []).filter(p => !p.plik).map(p => p.id);
+            if (wzZdj.length) dane.wz_zdjecia = wzZdj;
+            const zal = zalacznikiFormularza({ pliki: f.plikiWz || [] });
+            if (zal.length) dane.zalaczniki = zal;
+            if (numerWz(f.numerWz)) dane.numer_wz = numerWz(f.numerWz);
+          }
           // Kilka maszyn zeskanowanych w formularzu: wszystkie oprócz ostatniej idą krokiem postępu, ostatnia — z „Zrobione”.
           const skany = (f.skany || []).filter(m => !((f.wymagania.juz || {}).skany || []).includes(m));
           for (const m of skany.slice(0, -1)) await dopiszPostep(hala, id, { skan: m });
@@ -964,7 +1060,7 @@
     const z = wiersze([hala.obiekt('zlecenie', id)].filter(Boolean), kontekst(hala, Object.assign({}, opcje, { moje: null, zostaw: id })))[0] || {};
     zwolnij(s.formularz);
     const zgodny = skan && (z.maszyny || []).includes(skan) ? skan : null;
-    s.formularz = { id, rodzaj, tekst: '', pliki: [], blad: null, skan: zgodny, skany: zgodny ? [zgodny] : [], wymagania: wymaganiaZ(z, hala),
+    s.formularz = { id, rodzaj, tekst: '', pliki: [], plikiWz: [], numerWz: '', blad: null, skan: zgodny, skany: zgodny ? [zgodny] : [], wymagania: wymaganiaZ(z, hala),
                     checklista: !!(z.pozycje && z.pozycje.length), powodRodzaj: '', powody: powodyNieMoge(hala) };
     rysuj(el, hala, opcje);
     const art = el.querySelector(`[data-id="${CSS && CSS.escape ? CSS.escape(id) : id}"]`);
@@ -981,6 +1077,7 @@
     const nazwy = {};
     for (const m of z.maszyny || []) nazwy[m] = (sl[m] || {}).nazwa || m;
     return { wymagajZdjecia: !!z.wymagajZdjecia, wymagajNotatki: !!z.wymagajNotatki, wymagajSkanu: !!z.wymagajSkanu,
+             wymagajWz: !!z.wymagajWz, zaladunek: !!z.spedycja,       // 1.53.0: plik WZ osobno od zdjęcia ładunku
              maszyna: z.maszyna, maszyny: z.maszyny || [], nazwy, juz: z.juz || {},
              maszynaNazwa: (z.maszyny || []).map(m => nazwy[m]).join(', ') };
   }
@@ -996,7 +1093,8 @@
     const krok = (ok, tekst) => `<span class="hala-krok-wymogu ${ok ? 'ok' : ''}">${ok ? znakHtml('✓') : '○'} ${tekst}</span>`;
     const wymogi = [];
     if (z.wymagajSkanu) for (const m of z.maszyny) wymogi.push(krok(skany.has(m), `${ikona('skan', 14)}${esc(nazwa(m))}`));
-    if (z.wymagajZdjecia) wymogi.push(krok(z.juz.zdjecia > 0, `zdjęcie${z.juz.zdjecia > 1 ? ` (${z.juz.zdjecia})` : ''}`));
+    if (z.wymagajZdjecia) wymogi.push(krok(z.juz.zdjecia > 0, `${z.spedycja ? 'zdjęcie ładunku' : 'zdjęcie'}${z.juz.zdjecia > 1 ? ` (${z.juz.zdjecia})` : ''}`));
+    if (z.wymagajWz) wymogi.push(krok(false, `${ikona('dokument', 14)}plik WZ`));          // 1.53.0: dołącza się przy „Zrobione”
     if (z.wymagajNotatki) wymogi.push(krok(z.juz.notatka, 'notatka'));
     const CZYNNOSCI = { proba: ikona('proba', 16) + 'Zaliczy się samo, gdy zapiszesz próbę jakościową', przeglad: ikona('przeglady', 16) + 'Zaliczy się samo po przeglądzie UR' };
     const ostatnie = z.postep.slice(-3).map(e => `${esc(godzinaLok(e.czas))} ${e.skan ? `${ikona('skan', 14)}${esc(nazwa(e.skan))}` : ''}${[].concat(e.zdjecia || []).length ? ' ' + ikona('aparat', 14) : ''}${e.uwagi ? ` ${ikona('notatka', 14)}${esc(String(e.uwagi).slice(0, 60))}` : ''}`);
@@ -1054,7 +1152,7 @@
       return `<div class="hala-pozycja-panel"><p class="ok-tekst">Zrobione ${esc(godzinaLok(q.wpis.czas))}${kto ? ` · ${esc(kto)}` : ''}</p>
         ${q.wpis.numer_wz ? `<p>Numer WZ: <b>${esc(q.wpis.numer_wz)}</b></p>` : ''}
         ${q.wpis.uwagi ? `<p>${esc(q.wpis.uwagi)}</p>` : ''}${q.wpis.skan ? `<p class="slaby">${ikona('skan', 14)}${esc(nazwaM(q.wpis.skan))}</p>` : ''}
-        ${[].concat(q.wpis.zdjecia || []).length ? `<div class="hala-zlecenie-zdjecia">${miniatury([].concat(q.wpis.zdjecia))}</div>` : ''}
+        ${[].concat(q.wpis.zdjecia || []).length || plikiWpisu(q.wpis).length ? `<div class="hala-zlecenie-zdjecia">${miniatury([].concat(q.wpis.zdjecia || []))}${plikiWpisu(q.wpis).map(kafelekPliku).join('')}</div>` : ''}
         <div class="hala-zlecenie-akcje"><button type="button" data-akcja="pozycja-zamknij">Zamknij</button>
           <button type="button" data-akcja="pozycja-cofnij">Cofnij odhaczenie</button></div></div>`;
     }
@@ -1071,8 +1169,8 @@
     const wielo = q.czynnosc !== 'obchod' && q.maszyny.length > 0;          // 2026-10-26: skany liczą się od razu (postęp pozycji)
     const zesk = new Set([].concat(q.skany || [], (w.juz || {}).skany || []));
     const brak = brakuje(w, { rodzaj: 'wykonane', tekst: f.tekst, pliki: f.pliki, skan: f.skan, skany: [...zesk], numerWz: f.numerWz });
-    // 1.48.0: pozycja „Dokument WZ” — zdjęcie dokumentu ALBO sam numer; obie drogi obok siebie, „wymagane” znika po jednej z nich.
-    const brakWz = w.wymagajWz && !f.pliki.length && !numerWz(f.numerWz);
+    // 1.52.0 (właściciel 18.12): pozycja „Dokument WZ” — zdjęcie albo plik (PDF, skan…) obowiązkowo; numer WZ nieobowiązkowy, nie zdejmuje „wymagane”.
+    const brakWz = w.wymagajWz && !f.pliki.length;
     const pole = (wymagane, nazwa) => `${nazwa} <span class="slaby">(${wymagane ? 'wymagane' : 'można pominąć'})</span>`;
     const cz = q.czynnosc && opcje && opcje.czynnosc && (opcje.czynnosc.nazwy || {})[q.czynnosc];
     const samo = !cz && (q.czynnosc === 'proba' || q.czynnosc === 'przeglad')
@@ -1091,12 +1189,16 @@
       : w.wymagajSkanu ? `<div class="hala-zlecenie-pole"><span class="hala-zlecenie-etykieta">${pole(!f.skan, q.czynnosc === 'obchod' && !q.maszyna ? 'Skan QR maszyny na linii' : 'Skan QR maszyny')}</span>
         ${f.skan ? `<p class="hala-zlecenie-skan"><span class="hala-krok-wymogu ok">${znakHtml('✓')} ${esc(nazwaM(f.skan))}</span></p>`
                  : `<button type="button" class="hala-zlecenie-zdjecie brak" data-akcja="pozycja-skan">${ikona('skan', 16)}Zeskanuj QR${q.maszyna ? `: ${esc(nazwaM(q.maszyna))}` : ''}</button>`}</div>` : ''}
-      ${w.wymagajWz ? `<p class="hala-pozycja-wz" data-pozycja-wz-napis>${ikona('aparat', 16)}Zdjęcie WZ albo numer <span class="slaby">(${brakWz ? 'wymagane jedno z dwóch' : 'jest'})</span></p>` : ''}
-      <div class="hala-zlecenie-pole"><span class="hala-zlecenie-etykieta">${w.wymagajWz ? 'Zdjęcie WZ' : pole(w.wymagajZdjecia && !f.pliki.length, 'Zdjęcie')}</span>
-        <div class="hala-zlecenie-miniatury">${f.pliki.map((p, i) => `<span class="hala-zlecenie-miniatura"><img src="${esc(p.url)}" alt="Zdjęcie ${i + 1}"></span>`).join('')}
+      ${w.wymagajWz ? `<p class="hala-pozycja-wz" data-pozycja-wz-napis>${ikona('dokument', 16)}WZ (zdjęcie lub plik) <span class="slaby">(${brakWz ? 'wymagane — sam numer nie wystarczy' : 'jest'})</span></p>` : ''}
+      <div class="hala-zlecenie-pole"><span class="hala-zlecenie-etykieta">${w.wymagajWz ? 'Zdjęcie lub plik WZ' : pole(w.wymagajZdjecia && !f.pliki.length, 'Zdjęcie')}</span>
+        <div class="hala-zlecenie-miniatury">${f.pliki.map((p, i) => p.plik
+          ? `<span class="hala-zlecenie-miniatura plik" title="${esc(p.nazwa || 'Plik')}">${ikona('dokument', 24)}<span>${esc(p.nazwa || 'Plik')}</span></span>`
+          : `<span class="hala-zlecenie-miniatura"><img src="${esc(p.url)}" alt="Zdjęcie ${i + 1}"></span>`).join('')}
           ${f.pliki.length < MAKS_ZDJEC ? `<label class="hala-zlecenie-zdjecie ${(w.wymagajZdjecia && !f.pliki.length) || brakWz ? 'brak' : ''}" data-pozycja-zdjecie-przycisk>${ikona('aparat')}${f.pliki.length ? 'Jeszcze jedno' : 'Dodaj zdjęcie'}
-            <input type="file" accept="image/*" capture="environment" multiple data-pozycja-zdjecie hidden></label>` : ''}</div>${f.dodaje ? '<p class="slaby" role="status">Dodaję zdjęcia…</p>' : ''}</div>
-      ${w.wymagajWz ? `<label class="hala-zlecenie-pole"><span class="hala-zlecenie-etykieta">Numer WZ <span class="slaby">— gdy bez zdjęcia</span></span>
+            <input type="file" accept="image/*" capture="environment" multiple data-pozycja-zdjecie hidden></label>` : ''}
+          ${w.wymagajWz && f.pliki.length < MAKS_ZDJEC ? `<label class="hala-zlecenie-zdjecie ${brakWz ? 'brak' : ''}" data-pozycja-plik-przycisk>${ikona('dokument')}Dodaj plik (PDF, skan)
+            <input type="file" data-pozycja-plik hidden></label>` : ''}</div>${f.dodaje ? '<p class="slaby" role="status">Dodaję pliki…</p>' : ''}</div>
+      ${w.wymagajWz ? `<label class="hala-zlecenie-pole"><span class="hala-zlecenie-etykieta">Numer WZ <span class="slaby">(nieobowiązkowy)</span></span>
         <input type="text" data-pozycja-wz maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="np. WZ 1531/12/2026" value="${esc(f.numerWz || '')}"></label>` : ''}
       <label class="hala-zlecenie-pole"><span class="hala-zlecenie-etykieta">${pole(w.wymagajNotatki, 'Notatka')}${w.bezPominiecia ? '' : ' <span class="slaby">— przy „Pomiń” to powód</span>'}</span>
         <textarea data-pozycja-pole rows="2" maxlength="1000" placeholder="Co zrobione, co zauważone">${esc(f.tekst)}</textarea></label>
@@ -1115,13 +1217,12 @@
     const p = el.querySelector('.hala-pozycja-panel [data-pozycja-brakuje]');
     if (b) b.disabled = !!brak.length || !!f.wysyla || !!f.dodaje;
     if (p) { p.textContent = tekstBraku(brak); p.hidden = !brak.length; }
-    // 1.48.0: wpisany numer WZ zdejmuje czerwień z „Dodaj zdjęcie” bez przerysowania (kursor zostaje w polu numeru).
+    // 1.52.0: numer WZ nie zdejmuje już czerwieni — „wymagane” znika dopiero po zdjęciu albo pliku WZ (bez przerysowania, kursor zostaje).
     if (f.wymagania && f.wymagania.wymagajWz) {
-      const brakWz = !f.pliki.length && !numerWz(f.numerWz);
-      const z = el.querySelector('.hala-pozycja-panel [data-pozycja-zdjecie-przycisk]');
-      if (z) z.classList.toggle('brak', brakWz);
+      const brakWz = !f.pliki.length;
+      for (const z of el.querySelectorAll('.hala-pozycja-panel [data-pozycja-zdjecie-przycisk], .hala-pozycja-panel [data-pozycja-plik-przycisk]')) z.classList.toggle('brak', brakWz);
       const n = el.querySelector('.hala-pozycja-panel [data-pozycja-wz-napis] .slaby');
-      if (n) n.textContent = `(${brakWz ? 'wymagane jedno z dwóch' : 'jest'})`;
+      if (n) n.textContent = `(${brakWz ? 'wymagane — sam numer nie wystarczy' : 'jest'})`;
     }
   }
 
@@ -1242,8 +1343,10 @@
         if (f.tekst.trim()) dane.uwagi = f.tekst.trim();
         // Właściciel 2026-12-09: checklisty bez „Pilne” — pracownicy zaznaczali je przy zwykłym odhaczaniu („Ok”, „Bez uwag”).
         const zdjecia = [];
-        for (const p of f.pliki) zdjecia.push(p.id);               // zdjęcia już są w kolejce telefonu (dodajZdjeciaDoFormularza)
+        for (const p of f.pliki) if (!p.plik) zdjecia.push(p.id);  // zdjęcia już są w kolejce telefonu (dodajZdjeciaDoFormularza)
         if (zdjecia.length) dane.zdjecia = zdjecia;
+        const zal = zalacznikiFormularza(f);                       // 1.52.0: pliki WZ (PDF, skan…) — też już w kolejce telefonu
+        if (zal.length) dane.zalaczniki = zal;
         if (f.skan) dane.skan = f.skan;
         if (f.wymagania.wymagajWz && numerWz(f.numerWz)) dane.numer_wz = numerWz(f.numerWz);
         const w = await odhaczPozycje(hala, id, q.id, dane);
@@ -1510,7 +1613,13 @@
      (magazynierzy zapominali się przelogować i przyjmowali checklistę na koncie kolegi z innej zmiany). „Tak, to ja” — przyjmuje;
      „Nie — zmień konto” — nic nie przyjmuje i uruchamia zwykłe „Wyloguj” aplikacji (#menu-wyloguj: pyta o niewysłane zapisy jak zawsze).
      Esc / gest wstecz = „Nie”, bez wylogowania. Bez okna (stara przeglądarka, brak osoby) — przyjmuje jak dotąd. */
-  function potwierdzKonto(hala) {
+  /* Audyt końcowy 18.12: zadanie z pozycjami to nie zawsze zadanie cykliczne — „WZ — Nr …” (bez odbioru) i „Załaduj auto” robi automat
+     z GK Strefa Płyt; dla nich zdanie „Zadanie zostanie przyjęte…”. Bez zadania (Produkcja: przyjęcie checklisty zmiany) — cykliczne. */
+  function rodzajDoPotwierdzenia(z) {
+    const d = (z && z.dane) || {};
+    return z && (d.bez_odbioru === true || zaladunekZadania(d)) ? 'Zadanie' : 'Zadanie cykliczne';
+  }
+  function potwierdzKonto(hala, zadanie) {
     const ja = (hala && hala.pracownik) || {};
     const kto = ja.nazwa || ja.id;
     if (!kto || !global.document || !global.document.createElement('dialog').showModal) return Promise.resolve(true);
@@ -1525,7 +1634,7 @@
       }
       d.innerHTML = `<form method="dialog"><h2 id="hala-dobre-konto-tytul">Czy na pewno jesteś zalogowany na dobrym koncie?</h2>
         <p class="hala-dobre-konto-kto">${ikona('osoba', 28)}<span>${esc(kto)}</span></p>
-        <p class="hala-okno-opis">Zadanie cykliczne zostanie przyjęte na to konto. Jeśli to nie Ty — zmień konto.</p>
+        <p class="hala-okno-opis">${rodzajDoPotwierdzenia(zadanie)} zostanie przyjęte na to konto. Jeśli to nie Ty — zmień konto.</p>
         <div class="hala-okno-przyciski"><button type="submit" value="nie">Nie — zmień konto</button><button type="submit" class="glowny" value="tak">Tak, to ja</button></div></form>`;
       d.addEventListener('close', () => {
         const wynik = d.returnValue;
@@ -1548,20 +1657,30 @@
     const zr = d && d.zrodlo;
     if (!zr || typeof zr !== 'object' || zr.program !== 'trasy' || zr.zaladunek !== true || !zr.trasa) return null;
     return { nr: String(zr.trasa), data: typeof zr.data === 'string' ? zr.data : '', auto: zr.auto || '', rejestracja: zr.rejestracja || '',
-             wBazie: zr.w_bazie === true };
+             wBazie: zr.w_bazie === true, poTrasie: typeof zr.po_trasie === 'boolean' ? zr.po_trasie : null,
+             // 1.53.0: kierowca i transport wewnętrzny (zadanie wymaga pliku WZ; miejsca — nasze punkty z WZ od magazynu)
+             kierowca: typeof zr.kierowca === 'string' ? zr.kierowca : '', wz: d.wymagaj_wz === true,
+             wzMiejsca: Array.isArray(zr.wz_miejsca) ? zr.wz_miejsca.filter(x => typeof x === 'string' && x) : [] };
   }
 
   /* Treść okna „Auto czeka na załadunek” (tekst zaakceptowany przez właściciela 17.12): auto z rejestracją, co się stało (IKOL potwierdził
-     auto w bazie — „wrócił do Rostarzewa”, bez IKOL-a — „zakończył poprzednią trasę”), zadanie z godziną i datą terminu, odesłanie do Spedycji. */
+     auto w bazie — „wrócił do Rostarzewa”, bez IKOL-a — „zakończył poprzednią trasę”), zadanie z godziną i datą terminu, odesłanie do Spedycji.
+     Audyt końcowy 18.12: bez IKOL-a i bez poprzedniej trasy tego auta (hub: zrodlo.po_trasie === false, pierwsza trasa auta) — „Auto … jest
+     wolne — można ładować.”; zadania sprzed tego pola (po_trasie brak) — jak dotąd. */
   function oknoZaladunku(z, H) {
     const s = zaladunekZadania((z && z.dane) || {});
     if (!s) return null;
     const auto = (s.auto || 'Auto') + (s.rejestracja ? ` (${s.rejestracja})` : '');
     const ms = Date.parse((z.dane || {}).termin), l = !isNaN(ms) && H && H.lokalny ? H.lokalny(ms) : null;
     const dwa = n => String(n).padStart(2, '0');
+    // 1.53.0 (właściciel 18.12): szczegóły — Trasa nr, auto z rejestracją, kierowca, transport wewnętrzny i wymóg pliku WZ.
+    const szczegoly = [['Trasa', `nr ${s.nr}`], ['Auto', auto], s.kierowca ? ['Kierowca', s.kierowca] : null].filter(Boolean);
     return { tytul: 'Auto czeka na załadunek', spedycja: s,
-             zdanie: s.wBazie ? `${auto} wrócił do Rostarzewa.` : `${auto} zakończył poprzednią trasę.`,
-             zadanie: `Załaduj auto — trasa Nr ${s.nr}`, termin: l ? `, do ${dwa(l.godz)}:${dwa(l.min)}, ${dwa(l.dzien)}.${dwa(l.miesiac)}` : '',
+             zdanie: s.wBazie ? `${auto} wrócił do Rostarzewa.` : s.poTrasie === false ? `${s.auto ? 'Auto ' + auto : auto} jest wolne — można ładować.`
+               : `${auto} zakończył poprzednią trasę.`,
+             zadanie: `Załaduj auto — Trasa nr ${s.nr}${s.wz ? ' · transport wewnętrzny' : ''}`,
+             termin: l ? `, do ${dwa(l.godz)}:${dwa(l.min)}, ${dwa(l.dzien)}.${dwa(l.miesiac)}` : '', szczegoly,
+             wz: s.wz ? `Transport wewnętrzny${s.wzMiejsca.length ? ` (${s.wzMiejsca.join(', ')})` : ''} — przy „Zrobione” dołącz zdjęcie albo plik WZ.` : '',
              wskazowka: 'Co i w jakiej kolejności załadować, zdjęcia WZ — w zakładce Spedycja.' };
   }
 
@@ -1687,6 +1806,8 @@
       <h2 id="hala-zaladunek-tytul">${ikona('ciezarowka', 28)}<span>${esc(t.tytul)}</span></h2>
       <p class="hala-zaladunek-zdanie">${esc(t.zdanie)}</p>
       ${zm ? '' : `<p class="hala-zaladunek-zdanie">Masz nowe zadanie do zaliczenia: <b>${esc(t.zadanie)}</b>${esc(t.termin)}.</p>
+      ${(t.szczegoly || []).length ? `<dl class="hala-zaladunek-szczegoly">${t.szczegoly.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''}
+      ${t.wz ? `<p class="hala-zaladunek-wz">${ikona('dokument', 18)}<span>${esc(t.wz)}</span></p>` : ''}
       <p class="hala-okno-opis">${esc(t.wskazowka)}</p>`}
       <div class="hala-okno-przyciski hala-zaladunek-przyciski">
         ${moznaSpedycje ? `<button type="button" class="glowny" data-spedycja>${ikona('ciezarowka', 20)}Otwórz Spedycję</button>` : ''}
@@ -1716,6 +1837,11 @@
   /* Pilnuje okien „Auto czeka na załadunek”: przy starcie, po zmianie zadań i po powrocie do karty — jedno okno naraz, każde auto osobno.
      opcje: { zlecenia() — dział jak w sledz, otworzSpedycje({nr, data}), dzwiek() — opcjonalnie sygnał przy oknie }. */
   const pilnowaneZaladunki = new WeakSet();
+  /* Czy osoba właśnie coś wypełnia: formularz zadania (Zrobione / Nie mogę / notatka), otwarta pozycja listy albo inne okno. */
+  function formularzWToku(doc) {
+    if (!doc || typeof doc.querySelector !== 'function') return false;
+    return !!doc.querySelector('.hala-zlecenie-formularz, .hala-pozycja[aria-expanded="true"], dialog[open]');
+  }
   function pilnujZaladunku(hala, opcje) {
     if (!hala || pilnowaneZaladunki.has(hala) || !global.document || !opcje || !opcje.zlecenia) return;
     pilnowaneZaladunki.add(hala);
@@ -1725,6 +1851,9 @@
       const doc = global.document;
       if (doc.visibilityState && doc.visibilityState !== 'visible') return;
       if (!hala.zalogowany || !hala.zalogowany() || !hala.pracownik) return;
+      // Audyt końcowy 18.12: okno nie wyskakuje w trakcie robienia zadania (otwarty formularz zadania albo pozycji, inne okno) —
+      // zasłaniało formularz zdjęcia. Czeka, aż osoba skończy, i patrzy znowu za chwilę.
+      if (formularzWToku(doc)) { clearTimeout(zegar); zegar = setTimeout(przejrzyj, 5000); return; }
       const ctx = kontekst(hala, {});
       const wszystkie = hala.obiekty('zlecenie'), o = opcje.zlecenia(), pot = potwierdzoneTeraz(ctx.ja);
       // Kolejność: początek zmiany (auto z poprzednich zmian, termin na tej) → nowe auta → „Zdążysz jeszcze …?” w ostatniej godzinie.
@@ -1754,7 +1883,8 @@
   const HalaZlecenia = { zaladunekZadania, oknoZaladunku, zaladunkiDoOkna, zaladunkiPrzedKoncem, oknoPrzedKoncem, zaladunkiNaStart, oknoNaStart, czasDoTerminu, zmianaMagazynu, potwierdzZaladunek, pokazOknoZaladunku, pilnujZaladunku, numerZaleglego, ileKart, pilnujInfo, etykietaStatusu, maszynyZlecenia, juzZrobione, wymaganiaZ, zaliczSkan, dopiszPostep, wiersze, wierszeDla, przepadlo, poCzasieDoZrobienia, widoczneDla, krokiStatusu, otworzFormularz, mojeZgloszenia,
                          brakuje, tekstBraku, skanMaszyny, doZrobienia, zalegle, rysujZalegle, rysuj, sledz, formularz, opisPowiadomienia,
                          pozycjeWiersza, odhaczPozycje, zakonczJesliGotowe, otworzPozycje, doZamkniecia, zapytajOZamknieciu, pilnujZamkniecia, odlozZamkniecie: odloz, odlozoneZamkniecie: odlozoneTeraz, daneRozdzialu, rozdzialWiersza, mozeOdlozycNarzedzia, akcjeKarty, LIMIT_ZDJECIA,
-                         TEKST_POPRZEDNIEJ, poprzedniaNiepelna, ostrzezPoprzednia, potwierdzKonto };
+                         TEKST_POPRZEDNIEJ, poprzedniaNiepelna, ostrzezPoprzednia, potwierdzKonto,
+                         rodzajDoPotwierdzenia, formularzWToku };
   global.HalaZlecenia = HalaZlecenia;
   if (typeof module !== 'undefined' && module.exports) module.exports = HalaZlecenia;
 })(typeof window !== 'undefined' ? window : globalThis);

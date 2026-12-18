@@ -925,7 +925,8 @@
   /* Trasa z migawki → karta: plakietka „Nr …”, kierowca i auto (pogrubione — §1d pkt 9), wyjazd, stan; punkty w kolejności rozwozu.
      Właściciel 17.12 (po pierwszej wersji): magazynier ma widzieć kolejność rozładunku — numer 1, 2, 3…, przy ostatnim „ostatni” — i pod listą
      zdanie o załadunku (ładuje się od końca: towar ostatniego punktu w głąb auta, punktu 1 — przy drzwiach). Kolejność = kolejność punktów
-     w Panelu SP (migawka idzie według `kolejnosc`). 1.49.0: zdjęcia WZ Spedytora przy punkcie (`wz_zdjecia`; starszy Panel SP — bez pola, bez miniatur). */
+     w Panelu SP (migawka idzie według `kolejnosc`). 1.49.0: zdjęcia WZ Spedytora przy punkcie (`wz_zdjecia`; starszy Panel SP — bez pola, bez miniatur).
+     1.52.0: także pliki WZ (PDF, skan) — `plik: true` i `nazwa` (z `typ`/`nazwa` migawki; starszy Panel SP pól nie ma — jak zdjęcie). */
   function trasaSpedycji(t) {
     const wejscie = t.punkty || [];
     const punkty = wejscie.map((p, i) => ({
@@ -933,7 +934,10 @@
       klient: p.klient || '—', miasto: p.miasto || '', towar: p.towar || '', zamowienie: p.zamowienie || '',
       wz: (p.wz || []).join(', '), stan: STAN_PUNKTU[p.status] || null,
       zdjecia: (Array.isArray(p.wz_zdjecia) ? p.wz_zdjecia : []).filter(z => z && typeof z.id === 'string' && z.id)
-        .map(z => ({ id: z.id, jest: z.jest !== false, podpis: z.numer ? (/^WZ\b/i.test(z.numer) ? z.numer : `WZ ${z.numer}`) : NAPIS_WZ_BEZ_NUMERU })),
+        .map(z => ({ id: z.id, jest: z.jest !== false, podpis: z.numer ? (/^WZ\b/i.test(z.numer) ? z.numer : `WZ ${z.numer}`) : NAPIS_WZ_BEZ_NUMERU,
+          // 1.52.0: plik WZ inny niż zdjęcie (PDF, skan…) — `typ` spoza image/* z migawki; zamiast miniatury ikona i nazwa pliku.
+          plik: typeof z.typ === 'string' && !!z.typ && !/^image\//i.test(z.typ), nazwa: typeof z.nazwa === 'string' ? z.nazwa : '',
+          pdf: z.typ === 'application/pdf' })),
     }));
     // Właściciel 17.12: WZ bez numeru (Spedytor wgrał samo zdjęcie, program nie odczytał numeru) — zamiast numeru „Odczytaj numer na WZ”.
     punkty.forEach(p => { p.bezNumeru = p.zdjecia.some(z => z.podpis === NAPIS_WZ_BEZ_NUMERU); });

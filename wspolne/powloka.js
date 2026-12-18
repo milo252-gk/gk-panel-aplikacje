@@ -80,16 +80,23 @@
 
   /* Pozycje menu bez duplikatów. pozycje: { <moduł>: [{ klucz, podpis, … }] } z DOM modułów. Wynik: grupy w kolejności — główny
      (bez nagłówka), potem panel, ur, kj, lider z nagłówkami. W niegłównych bez Zadań, Więcej i Ustawień; Awarie Produkcji odpadają,
-     gdy osoba ma Utrzymanie Ruchu (ta sama lista awarii). Puste grupy znikają. */
+     gdy osoba ma Utrzymanie Ruchu (ta sama lista awarii). Puste grupy znikają.
+     D4 (właściciel 18.12): „Zgłoś awarię” Zakładu (panel:awaria) odpada, gdy w menu są „Awarie” UR — zgłoszenie jest przyciskiem
+     „+ Zgłoś awarię” na tej liście (ur/web/awarie.js → GKPowloka.akcja('panel', 'awaria'), to samo okno Panelu). */
   function scalMenu(moduly, pozycje, glowny) {
     const lista = (moduly || []).filter(m => MODULY.includes(m));
     const g = glowny && lista.includes(glowny) ? glowny : lista[0];
     if (!g) return [];
     const maUr = lista.includes('ur');
+    const maAwarieUr = maUr && ((pozycje && pozycje.ur) || []).some(p => p && p.klucz === 'awarie');
+    /* Audyt końcowy 18.12 (D4 dalej): „Awarie” Produkcji (Lider Magazynu, Lider Produkcji) mają na górze własny czerwony „Zgłoś awarię” —
+       wtedy pozycja Zakładu byłaby drugim wejściem do tej samej czynności. */
+    const maAwarieProdukcji = lista.includes('lider') && !maUr && ((pozycje && pozycje.lider) || []).some(p => p && p.klucz === 'awarie');
+    const bezZgloszeniaZakladu = maAwarieUr || maAwarieProdukcji;
     return [g].concat(KOLEJNOSC_GRUP.filter(m => m !== g && lista.includes(m))).map(m => ({
       modul: m,
       naglowek: m === g ? null : NAGLOWKI[m],
-      pozycje: ((pozycje && pozycje[m]) || []).filter(p => p && (m === g
+      pozycje: ((pozycje && pozycje[m]) || []).filter(p => p && !(m === 'panel' && p.klucz === 'awaria' && bezZgloszeniaZakladu) && (m === g
         || !(POMIJANE_W_NIEGLOWNYCH.includes(p.klucz) || (m === 'lider' && p.klucz === 'awarie' && maUr)))),
     })).filter(gr => gr.pozycje.length);
   }
@@ -98,6 +105,13 @@
      razem z jego ekranem Więcej (Ustawienia, Instrukcja…) podpisanym „Pozostałe — <moduł>”, potem grupy pozostałych modułów.
      Przegląd W6 (18.12): ekran Więcej głównego stał na końcu bez nagłówka — u Lidera UR wyglądał jak „Więcej” grupy „Zakład”
      („Więcej” w „Więcej”). Klucz zostaje 'wiecej' (nawigacja data-powloka bez zmian), zmienia się tylko podpis i ikona. */
+  /* Ekran Więcej modułu głównego pod podpisem „Pozostałe — <moduł>” (telefon: arkusz „Więcej”; komputer: menu po lewej — audyt 0529:
+     u Lidera UR, Kierownika KJ i Lidera Magazynu „Więcej” stało tuż nad nagłówkiem „Zakład”, a Ustawienia były tylko pod nim). */
+  function pozostaleModulu(p, modul) {
+    const podpis = 'Pozostałe — ' + (NAGLOWKI[modul] || modul);
+    return Object.assign({}, p, { podpis, krotki: podpis, ikona: 'lista' });
+  }
+
   function podzialTelefon(grupy, max) {
     const n = max || NA_PASKU;
     const gl = (grupy || [])[0];
@@ -107,10 +121,7 @@
       if (p.klucz === 'wiecej') { wiecejModulu = p; continue; }
       if (!p.wWiecej && pasek.length < n) pasek.push(p); else reszta.push(p);
     }
-    if (wiecejModulu) {
-      const podpis = 'Pozostałe — ' + (NAGLOWKI[gl.modul] || gl.modul);
-      reszta.push(Object.assign({}, wiecejModulu, { podpis, krotki: podpis, ikona: 'lista' }));
-    }
+    if (wiecejModulu) reszta.push(pozostaleModulu(wiecejModulu, gl.modul));
     const wiecej = [];
     if (reszta.length) wiecej.push({ modul: gl.modul, naglowek: null, pozycje: reszta });
     for (const g of (grupy || []).slice(1)) wiecej.push(g);
@@ -141,7 +152,7 @@
 
   const POZYCJE_MENU = '.hala-menu > a[data-ekran], .hala-menu > button[data-ekran], .hala-menu > button[data-widok], .hala-menu > button.menu-akcja';
 
-  const Czyste = { modulyRol, modulGlowny, decyzja, decyzjaStartu, scalMenu, podzialTelefon, modulZKotwicy, klucz,
+  const Czyste = { modulyRol, modulGlowny, decyzja, decyzjaStartu, scalMenu, podzialTelefon, pozostaleModulu, modulZKotwicy, klucz,
     MODULY, KOLEJNOSC_GRUP, NAGLOWKI, POMIJANE_W_NIEGLOWNYCH, LIMIT_HASLA_MS, NA_PASKU };
 
   // Powłoka rusza tylko w powloka.html (<body class="gk-powloka">); w Node i na stronie testów zostają same czyste funkcje.
@@ -252,9 +263,56 @@
     } catch (e) { /* ramka w trakcie wczytywania — klasę da strażnik z ?w=menu */ }
   }
 
-  function pokazModul(m) {
+  /* Audyt 0529: moduł w adresie i historii powłoki (tylko tryb menu). Moduł główny — adres bez kotwicy, inny — '#<moduł>' (ta sama kotwica
+     powłoki, którą czyta modulZKotwicy: F5 wraca do tego modułu). 'krok' — nowy wpis (klik w menu: „Wstecz” wraca do poprzedniego
+     modułu, a nie wychodzi z aplikacji), inaczej podmiana bieżącego. Stan wpisu: { gkModul } — po nim popstate i hashchange poznają
+     nasze wpisy. Klucze localStorage bez zmian. */
+  /* Audyt końcowy 18.12: F5 wracało na Pulpit modułu. Ekran ramki dopisujemy do kotwicy powłoki ('#ur/przeglady' — modulZKotwicy
+     i kotwicaStartu już ją rozumieją): UR i KJ chodzą po kotwicach (#przeglady), Produkcja po Lider.stan.ekran (jej start czyta
+     '#<ekran>' jak adres z powiadomienia). Zakład pamięta ekran sam (P29, sessionStorage), a jego kotwica to tylko chwilowy adres
+     z powiadomienia (#zlecenia, #czeka…), który panel.js po obsłużeniu zdejmuje (obsluzAdres) — zwykle pusto; dopóki wisi (np. przed
+     zalogowaniem), F5 zachowuje go jak u UR/KJ (recenzja 18.12: komentarz zgodny z kodem, działanie bez zmian). Bez nowych kluczy pamięci. */
+  function ekranModulu(m) {
+    const mod = stan.moduly_[m];
+    try {
+      const o = mod && mod.okno;
+      if (!o) return '';
+      const L = m === 'lider' ? o.Lider : null;
+      if (L) return L.stan && typeof L.stan.ekran === 'string' ? L.stan.ekran : '';
+      return String(o.location.hash || '').replace(/^#/, '');
+    } catch (e) { return ''; }
+  }
+
+  function adresPowloki(m) {
+    const ekran = ekranModulu(m);
+    return global.location.pathname + global.location.search + (ekran ? '#' + m + '/' + ekran : m === stan.glowny ? '' : '#' + m);
+  }
+  /* Ekran w module się zmienił (kotwica ramki, menu modułu) — podmiana adresu bieżącego wpisu modułu, bez nowego wpisu historii. */
+  function odswiezAdres() {
+    const h = global.history;
+    if (stan.tryb !== 'menu' || !stan.osoba || !stan.widoczny || !h || !h.state || h.state.gkModul !== stan.widoczny) return;
+    const adres = adresPowloki(stan.widoczny);
+    if (adres === global.location.pathname + global.location.search + global.location.hash) return;
+    try { h.replaceState(h.state, '', adres); } catch (e) { /* stara przeglądarka */ }
+  }
+
+  function wpiszModulDoAdresu(m, krok) {
+    if (stan.tryb !== 'menu' || !MODULY.includes(m)) return;
+    const h = global.history;
+    if (!h || typeof h.replaceState !== 'function') return;
+    const adres = adresPowloki(m);
+    const biezacy = (h.state && h.state.gkModul) || stan.glowny;       // wpis bez stanu = pierwszy wpis powłoki (moduł główny)
+    try {
+      if (krok && biezacy !== m) h.pushState({ gkModul: m }, '', adres);
+      else h.replaceState({ gkModul: m }, '', adres);
+    } catch (e) { /* stara przeglądarka — bez historii modułów */ }
+  }
+
+  function pokazModul(m, krok) {
     const mod = zapewnijRamke(m);
+    const zmiana = stan.widoczny !== m;
     stan.widoczny = m;
+    if (krok !== 'bez') wpiszModulDoAdresu(m, krok === 'krok' && zmiana);
     for (const [k, x] of Object.entries(stan.moduly_)) {
       if (!x.ramka) continue;
       const ten = k === m;
@@ -295,6 +353,17 @@
     }
     if (stan.tryb === 'menu') trybMenuRamki(app, true);
     obserwujMenu(app);
+    // Ekran modułu w adresie powłoki (F5 — odswiezAdres): kotwica (UR, KJ), wpis historii ramki (Produkcja: pushState, Wstecz w ramce).
+    try {
+      const poZmianie = () => { if (app === stan.widoczny) setTimeout(odswiezAdres, 0); };
+      okno.addEventListener('hashchange', poZmianie);
+      okno.addEventListener('popstate', poZmianie);
+      const hs = okno.history, push = hs.pushState;
+      if (!hs.__powloka) {
+        hs.pushState = function () { const w = push.apply(hs, arguments); poZmianie(); return w; };
+        hs.__powloka = true;
+      }
+    } catch (e) { /* ramka zamknięta */ }
     // Motyw osoby (data-motyw, kontrast, tekst) z modułu głównego także na menu powłoki.
     if (app === stan.glowny) kopiujWyglad(okno);
     if (mod.zglos) mod.zglos(mod);
@@ -320,6 +389,33 @@
     if (d.haslo) zapamietajHaslo(d.identyfikator, d.haslo);
     const mod = stan.moduly_[d.aplikacja];
     if (mod && mod.hala) zaplanujUstal(d.aplikacja, mod.hala);
+  }
+
+  /* Audyt 0529: hub nie wpuścił osoby przez moduł ramki (Prezes, ekran przez /lider/), a wskazał wejście, które ją wpuszcza
+     (403 „inne_wejscie”, konto.js → przejdzDoWejscia). To samo logowanie w ramce tego modułu — hasło tylko w zmiennej (30 s);
+     dalej jak zwykłe logowanie w module: poZalogowaniu → ustal (zwykle tryb „jedna”, ramka źródła znika). false — nie wyszło. */
+  async function przeniesLogowanie(dane) {
+    const d = dane || {};
+    const m = d.wejscie;
+    if (!MODULY.includes(m) || !d.identyfikator || !d.haslo || stan.rozsylam) return false;
+    zapamietajHaslo(d.identyfikator, d.haslo);
+    const mod = await czekajNaModul(m);
+    if (!mod || !mod.hala || !stan.haslo) return false;
+    try {
+      const K = mod.okno && mod.okno.HalaKonto;
+      const dl = { identyfikator: stan.identyfikator, pin: stan.haslo };
+      if (mod.hala.zalogowany()) {
+        // Ramka zalogowana na kogoś innego (wspólny telefon) — wylogowanie tylko tej ramki, jej kolejka zostaje.
+        stan.wylogowuje = true;
+        try { await mod.hala.wyloguj(); } finally { stan.wylogowuje = false; }
+      }
+      if (K && K.zaloguj) await K.zaloguj(mod.hala, dl);
+      else { await mod.hala.zaloguj(dl); poZalogowaniu({ aplikacja: m, identyfikator: dl.identyfikator, haslo: dl.pin }); }
+      return !!mod.hala.zalogowany();
+    } catch (e) {
+      zapomnijHaslo();
+      return false;
+    }
   }
 
   function naSesje(app, hala, s) {
@@ -396,7 +492,7 @@
     kotwicaPoStarcie = null;
     // Kotwica powłoki zużyta — to samo powiadomienie drugi raz (ten sam adres) znów da hashchange.
     try { global.history.replaceState(null, '', global.location.pathname + global.location.search); } catch (e) { /* stara przeglądarka */ }
-    otworzWModule(k.modul, k.kotwica);
+    otworzWModule(k.modul, k.kotwica, true);      // F5 na ekranie modułu: ekran wraca bez dodatkowego wpisu historii ramki
     return k.modul;
   }
 
@@ -467,21 +563,35 @@
 
   // ---------------------------------------------- otwieranie (menu, kotwice, powiadomienia)
 
-  function otworzWModule(m, kotwica) {
+  /* location.replace('#x') wołane z powłoki liczy adres względem strony POWŁOKI (dokument wołającego) — pełny adres ramki z nową kotwicą. */
+  function zamienKotwice(l, kotwica) { l.replace(String(l.href).split('#')[0] + kotwica); }
+
+  /* zamien — kotwica ramki podmienia jej bieżący wpis historii (start po F5, przejście z innego modułu: jedno „Wstecz” = poprzedni moduł). */
+  function otworzWModule(m, kotwica, zamien) {
     const mod = zapewnijRamke(m);
     if (kotwica) {
-      const ustaw = () => { try { mod.ramka.contentWindow.location.hash = kotwica; } catch (e) { /* ramka w drodze */ } };
+      const ustaw = () => {
+        try {
+          const l = mod.ramka.contentWindow.location;
+          if (zamien) zamienKotwice(l, kotwica); else l.hash = kotwica;
+          // Produkcja czyta kotwicę tylko przy starcie strony — gdy już wystartowała (moduł główny po F5), ekran otwieramy wprost.
+          const L = zamien && m === 'lider' ? mod.ramka.contentWindow.Lider : null, e = String(kotwica).replace(/^#/, '');
+          if (L && L.ekrany && L.ekrany[e] && typeof L.pokazEkran === 'function' && (!L.ekranDostepny || L.ekranDostepny(e))) L.pokazEkran(e, { bezHistorii: true });
+        } catch (e) { /* ramka w drodze */ }
+      };
       if (mod.hala) ustaw(); else mod.gotowy.then(ustaw);
     }
   }
 
-  /* GKPowloka.otworz('panel', '#administracja') albo otworz('#ur/awaria/7') (kotwica powłoki, powiadomienie). */
-  function otworz(modulLubKotwica, kotwica) {
+  /* GKPowloka.otworz('panel', '#administracja') albo otworz('#ur/awaria/7') (kotwica powłoki, powiadomienie, odnośnik do innego modułu).
+     Audyt końcowy 18.12: przejście do innego modułu to nowy wpis historii powłoki („Wstecz” wraca, np. z Ról Zakładu do Ustawień UR). */
+  function otworz(modulLubKotwica, kotwica, zAdresu) {
     let m = modulLubKotwica, k = kotwica || '';
     if (!MODULY.includes(m)) { const z = modulZKotwicy(modulLubKotwica, stan.moduly, E, stan.glowny); m = z.modul; k = z.kotwica; }
     if (!stan.moduly.includes(m)) m = stan.glowny;
-    otworzWModule(m, k);
-    pokazModul(m);
+    const zmiana = stan.widoczny !== m;
+    otworzWModule(m, k, zmiana);
+    pokazModul(m, zmiana && !zAdresu ? 'krok' : undefined);   // zAdresu: kotwica powłoki dała już swój wpis (hashchange)
   }
 
   // ---------------------------------------------- menu powłoki
@@ -546,6 +656,7 @@
 
   function przelicz() {
     if (stan.tryb !== 'menu' || !stan.osoba) return;
+    odswiezAdres();                       // Produkcja zmienia ekran bez kotwicy — widać to po aria-current jej menu (obserwator)
     const pozycje = {};
     for (const m of stan.moduly) pozycje[m] = pozycjeModulu(m);
     const grupy = scalMenu(stan.moduly, pozycje, stan.glowny);
@@ -590,7 +701,10 @@
         h.textContent = g.naglowek;
         nav.insertBefore(h, stopka);
       }
-      for (const p of g.pozycje) nav.insertBefore(przyciskPozycji(p, naPasku.has(p.modul + ':' + p.klucz)), stopka);
+      for (const p of g.pozycje) {
+        const poz = !g.naglowek && p.klucz === 'wiecej' ? pozostaleModulu(p, g.modul) : p;   // komputer jak telefon (audyt 0529)
+        nav.insertBefore(przyciskPozycji(poz, naPasku.has(p.modul + ':' + p.klucz)), stopka);
+      }
     }
     const w = doc.createElement('button');
     w.type = 'button';
@@ -630,16 +744,72 @@
     zaplanujPrzelicz();
   }
 
+  /* Audyt końcowy 18.12: klik pozycji INNEGO modułu dawał dwa wpisy historii — nasz (pushState powłoki) i przejście w ramce
+     (kotwica UR/KJ, pushState Produkcji) — więc „Wstecz” trzeba było dotknąć dwa razy. Przy zmianie modułu przejście w ramce
+     podmienia jej bieżący wpis (location.replace / replaceState): jedno „Wstecz” = poprzedni moduł. W tym samym module bez zmian. */
+  function bezNowegoWpisu(okno, fn) {
+    const hs = okno.history;
+    const wlasny = Object.prototype.hasOwnProperty.call(hs, 'pushState'), push = hs.pushState;
+    hs.pushState = function (s, t, u) { return hs.replaceState(s, t, u); };
+    try { fn(); } finally { if (wlasny) hs.pushState = push; else delete hs.pushState; }
+  }
+  function kliknijWRamce(mod, el, zmiana) {
+    if (!zmiana) { el.click(); return; }
+    const okno = mod.okno || mod.ramka.contentWindow;
+    const href = el.tagName === 'A' ? el.getAttribute('href') || '' : '';
+    if (href.charAt(0) === '#' && href.length > 1) {
+      if (okno.location.hash !== href) zamienKotwice(okno.location, href);   // ten sam ekran — moduł sam nic nie robi (jak klik w aktywną pozycję)
+      return;
+    }
+    bezNowegoWpisu(okno, () => el.click());
+  }
+
   function kliknij(p) {
-    pokazModul(p.modul);
+    const zmiana = stan.widoczny !== p.modul;
+    pokazModul(p.modul, 'krok');
     const mod = stan.moduly_[p.modul];
     try {
       const d = mod.ramka.contentDocument;
       const el = Array.from(d.querySelectorAll(POZYCJE_MENU)).find(x => klucz(x) === p.klucz);
-      if (el) el.click();
+      if (el) kliknijWRamce(mod, el, zmiana);
     } catch (e) { /* moduł się wczytuje */ }
     stan.podpisMenu = '';
     zaplanujPrzelicz();
+  }
+
+  /* D4 (18.12): czynność menu innego modułu wywołana z ramki (UR „+ Zgłoś awarię” → panel:awaria, to samo okno co w Zakładzie).
+     maAkcje — czy pozycja jest w module osoby i widoczna dla jej roli (moduł sam ją ukrywa, gdy kontrakt nie pozwala); akcja — pokazuje
+     moduł i klika pozycję; false, gdy jej nie ma (moduł jeszcze się wczytuje albo osoba go nie ma).
+     Audyt końcowy 18.12: opcje.powrot — po zamknięciu okna, które czynność otworzyła (wysłane albo Anuluj), wracamy do modułu, z którego
+     ją wywołano (Lider UR zostaje na liście Awarii UR, a nie na Pulpicie Zakładu). Czynność bez okna (np. komunikat „Brak maszyn”) — zostaje. */
+  function elementAkcji(modul, k) {
+    const mod = stan.moduly.includes(modul) && stan.moduly_[modul];
+    if (!mod || !mod.okno || !mod.hala || !mod.hala.zalogowany()) return null;
+    try {
+      const el = Array.from(mod.ramka.contentDocument.querySelectorAll(POZYCJE_MENU)).find(x => klucz(x) === k);
+      return el && !el.hidden ? el : null;
+    } catch (e) { return null; }
+  }
+  function maAkcje(modul, k) { return !!elementAkcji(modul, k); }
+  function akcja(modul, k, opcje) {
+    if (!elementAkcji(modul, k)) return false;
+    const skad = stan.widoczny;
+    const powrot = opcje && opcje.powrot ? (MODULY.includes(opcje.powrot) ? opcje.powrot : skad) : null;
+    kliknij({ modul, klucz: k });
+    if (powrot && powrot !== modul && stan.moduly.includes(powrot)) {
+      try {
+        const okno = stan.moduly_[modul].ramka.contentDocument.querySelector('dialog[open]');
+        if (okno) okno.addEventListener('close', () => wrocDoModulu(powrot, modul), { once: true });
+      } catch (e) { /* bez okna — zostajemy */ }
+    }
+    return true;
+  }
+  /* Powrót po czynności: nasz wpis modułu jest na wierzchu historii — „Wstecz” (historia bez dodatkowego wpisu), inaczej zwykłe przejście. */
+  function wrocDoModulu(m, z) {
+    if (stan.widoczny !== z) return;                                  // osoba sama przeszła gdzie indziej
+    const h = global.history;
+    if (h && h.state && h.state.gkModul === z && typeof h.back === 'function') { h.back(); return; }
+    pokazModul(m, 'krok');
   }
 
   function wpiszOsobe() {
@@ -677,7 +847,16 @@
     global.addEventListener('hashchange', () => {
       const h = global.location.hash;
       if (!h || !stan.osoba) return;
-      otworz(h);
+      if (global.history.state && global.history.state.gkModul) return;     // nasz wpis modułu (Wstecz/Dalej) — zrobił to popstate
+      otworz(h, '', true);
+    });
+    // Wstecz/Dalej między wpisami modułów (wpiszModulDoAdresu). Wpis bez stanu i bez kotwicy — pierwszy, moduł główny; wpis z obcą
+    // kotwicą (powiadomienie) obsłuży hashchange.
+    global.addEventListener('popstate', ev => {
+      if (stan.tryb !== 'menu' || !stan.osoba) return;
+      const z = ev && ev.state && ev.state.gkModul;
+      const m = z ? (stan.moduly.includes(z) ? z : stan.glowny) : (global.location.hash ? null : stan.glowny);
+      if (m && m !== stan.widoczny) pokazModul(m, 'bez');
     });
     global.addEventListener('resize', () => { stan.podpisMenu = ''; zaplanujPrzelicz(); });
     try {
@@ -689,7 +868,7 @@
   }
 
   global.GKPowloka = Object.assign({}, Czyste, {
-    E, start, zglosModul, poZalogowaniu, otworz, wyloguj,
+    E, start, zglosModul, poZalogowaniu, przeniesLogowanie, otworz, wyloguj, akcja, maAkcje,
     _stan: () => ({ tryb: stan.tryb, moduly: stan.moduly.slice(), glowny: stan.glowny, widoczny: stan.widoczny,
       osoba: stan.osoba && stan.osoba.id, maHaslo: !!stan.haslo, ramki: Object.keys(stan.moduly_) }),
   });

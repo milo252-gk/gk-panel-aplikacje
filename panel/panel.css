@@ -287,7 +287,10 @@ body.tryb-ekran .lista { gap: 8px; }   /* monitor: zwarte wiersze awarii (K-P2) 
 /* K-P1 (2026-12-07): karta linii, na której stoi maszyna, nie ma już czerwonej ramki dookoła (kłóciła się z zielonym „7/7”, w ciemnym motywie
    dominowała ekran) — czerwona zostaje sama plakietka „Stoi: N”; różowe tło karty ma tylko spóźniona checklista (.kolor-czerwony). */
 .kafelek header { display: flex; align-items: center; gap: 8px; min-height: 26px; }   /* P-22: karta z plakietką („Stoi: 1”) i bez niej trzymają jedną linię treści */
-.kafelek h3 { margin: 0; font-size: 16px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } @media (max-width: 820px) { .kafelek h3 { font-size: 18px; } }
+/* Audyt końcowy 18.12: tytuł karty najwyżej w 2 wierszach, łamany między słowami (jak D6) — „WZ — Nr 2 · GK Factory Szczecinek” ucinał
+   wielokropkiem numer trasy i miejsce, czyli najważniejszą część. */
+.kafelek h3 { margin: 0; font-size: 16px; flex: 1; min-width: 0; overflow: hidden; white-space: normal; overflow-wrap: break-word;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; } @media (max-width: 820px) { .kafelek h3 { font-size: 18px; } }
 .kafelek .stan-zmiany { font-size: 13px; color: var(--tekst-slaby); margin: 2px 0 4px; } @media (max-width: 820px) { .kafelek .stan-zmiany { font-size: 14px; } }
 .kafelek .stan-zmiany.nieotwarta { color: var(--czerwony); font-weight: 600; }
 .postep { height: 10px; border-radius: 6px; background: var(--ramka); overflow: hidden; }
@@ -342,6 +345,8 @@ body.tryb-ekran .lista { gap: 8px; }   /* monitor: zwarte wiersze awarii (K-P2) 
   min-width: 6.6em; white-space: nowrap; }
 .awaria.zatrzymanie .licznik-przestoju { color: var(--czerwony); }
 .awaria .maszyna { font-size: 14px; } @media (max-width: 820px) { .awaria .maszyna { font-size: 16px; } }
+/* Nazwa linii („Linia 1 — Wtrysk”) przechodzi do nowego wiersza cała — nie łamie się na „Linia / 1” (audyt końcowy 18.12; jak .nazwa-linii w UR). */
+.awaria .maszyna .nazwa-linii { display: inline-block; max-width: 100%; }
 .awaria .szczegoly { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; margin-top: 4px; font-size: 13px; } @media (max-width: 820px) { .awaria .szczegoly { font-size: 14px; } }
 .awaria .numer { text-align: right; font-size: 13px; } @media (max-width: 820px) { .awaria .numer { font-size: 14px; } }   /* §1d pkt 10: trzy poziomy tekstu */
 .awaria .akcje-awarii { margin-top: 8px; }
@@ -586,6 +591,15 @@ body.tryb-ekran :is(#licznik-awarii, #liczby-zmiany, #pulpit-uwagi) .znacznik { 
 body.tryb-ekran button.znacznik.liczba-sekcji { font-size: 24px; padding: 6px 16px; min-height: 44px; text-decoration: none; cursor: default; }
 body.tryb-ekran .pulpit-uwagi > .spokoj { font-size: 24px; }
 body.tryb-ekran .zakladki button { min-height: 44px; }
+/* D8 (właściciel 18.12): monitor na wąskim ekranie (≤ 600 px) — „Włącz dźwięk” i „Personalizacja” same ikony (nazwa w title i aria-label,
+   panel.js → rysujDzwiek, index.html → #konto), a nagłówek zmiany cały: „Zmiana I · do 14:00” i „zostało …” w najwyżej dwóch wierszach
+   pismem nagłówka telefonu (16/14 px jak w hala.css) zamiast uciętego „Zmiana I · do”. */
+@media (max-width: 600px) {
+  body.tryb-ekran .hala-uklad > .naglowek .kto > :is(#dzwiek, #konto) .nag-podpis { display: none; }
+  body.tryb-ekran .hala-uklad > .naglowek .kto > :is(#dzwiek, #konto) { padding: 0; }
+  body.tryb-ekran .hala-uklad > .naglowek .zmiana { font-size: var(--pismo-16); overflow: visible; white-space: normal; line-height: 1.15; }
+  body.tryb-ekran .hala-uklad > .naglowek .zmiana span { font-size: var(--pismo-14); }
+}
 
 /* ---------------------------------------------------------------- administracja (tylko admin) */
 
@@ -1672,7 +1686,14 @@ body.tryb-ekran .awarie #lista-awarii { max-height: 30vh; overflow-y: auto; }
    Na telefonie (≤ 600 px) przy nowym wzorcu ten sam formularz idzie krok po kroku (.kreator, data-krok) — stale.js. */
 /* P13 (audyt 10.12): „Następne 09:00 · nazwa” w jednym wierszu z wielokropkiem (pełna w title) — w dwóch wierszach „Próba jakościowa 1”
    łamała się na cyfrze i „1” wisiało samo. Zasada z 30.11 zostaje: gdy obok liczby nie ma 11em, napis schodzi pod nią (flex-basis). */
-.kafelek .liczby > span.najblizsza { display: block; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; -webkit-line-clamp: none; line-clamp: none; }
+/* D6 (właściciel 18.12): na komputerze „Następne HH:MM · zadanie” zawsze w osobnej linii pod licznikiem i bez ucinania — najwyżej 2 wiersze,
+   łamane między słowami (nie na cyfrze, jak przed P13); pełny napis dalej w title. Audyt końcowy 18.12: na telefonie tak samo najwyżej
+   2 wiersze między słowami (był jeden z wielokropkiem: „Obchód linii — poło…”), ale nadal obok liczby (jedna kolumna). */
+.kafelek .liczby > span.najblizsza { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+  white-space: normal; text-overflow: clip; overflow: hidden; overflow-wrap: break-word; }
+@media (min-width: 821px) {
+  .kafelek .liczby > span.najblizsza { flex: 0 0 100%; -webkit-line-clamp: 2; line-clamp: 2; }
+}
 /* P14 (audyt 10.12): telefon — odbiór zadania cyklicznego: „Zwróć całą / Odbierz całą” nad zwiniętymi pozycjami (te z kolumny
    przycisków chowamy, żeby nie było dwóch kompletów), w pozycji „Zrobiona przez …” nad jej przyciskami (kolejność w kolumnie). */
 .odbior-calej { display: none; }

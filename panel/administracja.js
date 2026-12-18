@@ -154,6 +154,12 @@
       // Telefon: chipy w jednym przewijanym rzędzie (panel.css) — wybrany ma być widać, nie schowany za krawędzią.
       if (b.dataset.czesc === czesc && b.scrollIntoView) { try { b.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e) { /* stara przeglądarka */ } }
     }
+    // Audyt 0529: „Odrzucone zapisy” pod nagłówkiem „Serwer” tylko u osoby z częściami serwera (Menedżer); u Prezesa i Kierownika
+    // zakładu sama ta karta pod „Serwer” myliła się z „Serwer GK” — wtedy stoi na końcu grupy „Ludzie” (ten sam chip i kod części).
+    const odrz = document.querySelector('#admin-chipy .chip[data-czesc="odrzucone"]');
+    const grupaOdrz = document.querySelector(`#admin-chipy .admin-grupa[data-grupa="${
+      ['serwer_gk', 'serwis', 'logowania'].some(c => dostepne.includes(c)) ? 'serwer' : 'ludzie'}"]`);
+    if (odrz && grupaOdrz && odrz.parentNode !== grupaOdrz) grupaOdrz.appendChild(odrz);
     // Czytelność 2 (pkt 13): grupa bez widocznych chipów znika razem z nagłówkiem (kierownik zakładu nie ma „Serwera”).
     for (const g of document.querySelectorAll('#admin-chipy .admin-grupa')) g.hidden = ![...g.querySelectorAll('.chip')].some(b => !b.hidden);
     rysujWybor();
@@ -1499,7 +1505,7 @@
        „Dostęp z telefonów” z pozycjami „Tunel” i „Stały adres (GitHub Pages)”. Stan (znaczniki, opisy z W.dostepZTelefonow) bez zmian. */
     el.innerHTML = `
       <details class="wiecej-opcji jak-dziala"><summary>Jak to działa</summary>
-        <p class="slaby">Na stałym adresie leży sam wygląd aplikacji, bez danych firmy: cztery aplikacje hali, GK Strefa Płyt, GK Flota
+        <p class="slaby">Na stałym adresie leży sam wygląd aplikacji, bez danych firmy: GK Produkcja (cztery wejścia), GK Strefa Płyt, GK Flota
           i GK Szkolenia. Kod QR pokaż albo wydrukuj — telefon zeskanuje go aparatem i doda aplikację do ekranu. Ustawienia tunelu i tokenu — karta „Tunel i GitHub” niżej.</p></details>
       <section class="admin-linia">
         <h3><span>Tunel <span class="znacznik ${s.tunel.kolor}">${esc(s.tunel.stan)}</span></span>
@@ -1579,7 +1585,7 @@
   }
 
   async function wyslijNaPages() {
-    if (!(await P.potwierdz('Wysłać aplikacje na GitHub?', 'Na publiczną stronę GitHub Pages trafia sam wygląd czterech aplikacji hali i adres '
+    if (!(await P.potwierdz('Wysłać aplikacje na GitHub?', 'Na publiczną stronę GitHub Pages trafia sam wygląd GK Produkcja (cztery wejścia) i adres '
       + 'tunelu — bez danych firmy. Telefony wezmą nową wersję same. GK Strefa Płyt i GK Flota serwer wysyła sam, bez tego przycisku.', 'Wyślij'))) return;
     wysyla = true; rysuj();
     try {
@@ -1636,9 +1642,7 @@
     el.innerHTML = `
       <details class="wiecej-opcji jak-dziala"><summary>Jak to działa</summary>
         <p class="slaby">Serwer robi dla programów klucz i podaje go przez plik w profilu Windows — nic nie trzeba wklejać. Klucz ręczny
-          („Utwórz klucz”) jest dla programu na innym komputerze: wpisz go tam razem z adresem serwera. Klucz widać tylko raz.</p>
-        <p class="slaby">GK Czytnik działa bez logowania — nie potrzebuje ani klucza, ani konta GK. Rola „Marketing”
-          na liście Pracowników zostaje tylko dla starszych instalacji tej aplikacji.</p></details>
+          („Utwórz klucz”) jest dla programu na innym komputerze: wpisz go tam razem z adresem serwera. Klucz widać tylko raz.</p></details>
       ${polaczenia.map(p => {
         const s = W.polaczenieGK(p, hala.teraz());
         const tutaj = polaczeniaLokalne && (!p.wlaczone || !p.lokalny);

@@ -47,6 +47,31 @@
 
   // ------------------------------------------------------------ lista
 
+  /* D4 (właściciel 18.12): „+ Zgłoś awarię” na liście Awarie — w GK Produkcja (powłoka z modułem Zakład) otwiera to samo okno zgłoszenia
+     co „Zgłoś awarię” Zakładu (GKPowloka.akcja('panel', 'awaria')), a pozycja Zakładu znika wtedy z menu powłoki (scalMenu). Przycisk tylko
+     dla ról, które kontrakt dopuszcza do awaria.zgloszona, i tylko gdy okno Zakładu jest dostępne; bez powłoki (sam UR) zgłasza się
+     jak dotąd skanem QR maszyny. */
+  function powloka() {
+    try { return global.Hala.wPowloce() ? global.parent.GKPowloka : null; } catch (e) { return null; }
+  }
+  const mozeZglosic = () => UR.mozna('awaria.zgloszona') && !!powloka() && typeof powloka().maAkcje === 'function' && powloka().maAkcje('panel', 'awaria');
+
+  /* Moduł Zakład wczytuje się w powłoce równolegle — gdy jego okna jeszcze nie ma, sprawdzamy samą gotowość (maAkcje, bez rysowania)
+     co 1,5 s, najwyżej ~30 s, i przerysowujemy listę RAZ, gdy przycisk faktycznie może się pojawić (recenzja 18.12: dawniej lista
+     przerysowywała się do 20 razy). Jedno czekanie naraz; wyjście z listy albo koniec prób je kończy, następne wejście zaczyna od nowa. */
+  let czekanieNaZglaszanie = null;
+  function czekajNaZglaszanie(gotowe, naLiscie, przerysuj, odstep = 1500, maksProb = 20) {
+    if (czekanieNaZglaszanie) return false;
+    let proby = 0;
+    const stop = () => { clearInterval(czekanieNaZglaszanie); czekanieNaZglaszanie = null; };
+    czekanieNaZglaszanie = setInterval(() => {
+      if (!naLiscie() || ++proby > maksProb) { stop(); return; }
+      if (gotowe()) { stop(); przerysuj(); }
+    }, odstep);
+    return true;
+  }
+  // koniec: czekajNaZglaszanie
+
   UR.ekran('awarie', {
     rysuj(el) {
       const k = UR.kontekst();
@@ -61,6 +86,7 @@
       el.innerHTML = `
         <div class="tytul-ekranu"><h1>Awarie</h1>
           <div class="wiersz">${ileStoi ? `<span class="znacznik alarm">Stoi: ${ileStoi}</span>` : ''}<span class="znacznik info">Aktywne: ${aktywne.length}</span></div></div>
+        ${mozeZglosic() ? `<div class="zglos-awarii"><button type="button" class="alarm szeroki duzy" id="zglos-awarie">${UR.ik('awaria', 22)}Zgłoś awarię</button></div>` : ''}
         <div class="wybor filtr z-liczbami" id="filtr-awarii">${[['wszystkie', 'Wszystkie'], ['wolne', 'Nieprzyjęte'], ['moje', 'Moje']].map(([kod, n]) =>
           `<button type="button" data-filtr="${kod}" aria-pressed="${f === kod}">${n} <span class="hala-filtr-ile">${ile(kod)}</span></button>`).join('')}</div>
         <div class="lista">${lista.map(kartaListy).join('') ||
@@ -72,6 +98,15 @@
       const miejsce = document.createElement('div');
       el.prepend(miejsce);
       global.HalaZlecenia.rysujZalegle(miejsce, hala, { dzial: 'ur' }, () => UR.idz('zlecenia'));
+      const zglos = el.querySelector('#zglos-awarie');
+      if (!zglos && UR.mozna('awaria.zgloszona') && powloka()) {
+        czekajNaZglaszanie(mozeZglosic, () => !!(UR.biezacy && UR.biezacy.nazwa === 'awarie'), () => UR.odswiez('wymus'));
+      }
+      if (zglos) zglos.addEventListener('click', () => {
+        const p = powloka();
+        // Audyt końcowy 18.12: po wysłaniu albo Anuluj powłoka wraca tutaj (lista Awarii UR), a nie na Pulpit Zakładu.
+        if (!(p && p.akcja('panel', 'awaria', { powrot: 'ur' }))) UR.komunikat('Okno zgłoszenia jeszcze się wczytuje — spróbuj za chwilę.', 'uwaga');
+      });
       el.querySelector('#filtr-awarii').addEventListener('click', ev => {
         const b = ev.target.closest('[data-filtr]');
         if (!b) return;

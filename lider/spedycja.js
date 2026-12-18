@@ -45,8 +45,13 @@
 
   const znacznik = z => (z ? `<span class="znacznik ${esc(z.klasa)}">${esc(z.tekst)}</span>` : '');
 
-  const miniatura = z => `<button type="button" class="sped-miniatura" data-zdjecie="${esc(z.id)}" data-jest="${z.jest ? 1 : 0}"
-      aria-label="${esc(z.podpis)} — powiększ" title="${esc(z.podpis)}"><img alt="${esc(z.podpis)}" hidden><span class="slaby" data-napis></span></button>`;
+  const miniatura = z => (z.plik ? plikWz(z) : `<button type="button" class="sped-miniatura" data-zdjecie="${esc(z.id)}" data-jest="${z.jest ? 1 : 0}"
+      aria-label="${esc(z.podpis)} — powiększ" title="${esc(z.podpis)}"><img alt="${esc(z.podpis)}" hidden><span class="slaby" data-napis></span></button>`);
+  /* 1.52.0 (właściciel 18.12): plik WZ (PDF, skan, arkusz) — ikona dokumentu, numer i nazwa pliku; dotknięcie pobiera plik (token w nagłówku,
+     jak zdjęcie) i otwiera go w nowej karcie (PDF) albo zapisuje pod jego nazwą (inne pliki). */
+  const plikWz = z => `<button type="button" class="sped-plik" data-plik-wz="${esc(z.id)}" data-jest="${z.jest ? 1 : 0}" data-nazwa="${esc(z.nazwa || 'Plik WZ')}" data-pdf="${z.pdf ? 1 : 0}"
+      title="${esc(z.podpis)} — otwórz plik"${z.jest ? '' : ' disabled'}>${L.ik('dokument', 20)}<span><b>${esc(z.podpis)}</b><span class="slaby" data-napis>${
+      esc(z.jest ? (z.nazwa || 'Plik WZ') : W_DRODZE)}</span></span></button>`;
 
   function punkt(p) {
     // Numery WZ z Panelu SP zwykle już zaczynają się od „WZ” — wtedy bez drugiego przedrostka.
@@ -58,7 +63,7 @@
       ${p.towar ? `<p class="sped-towar">${esc(p.towar)}</p>` : ''}
       ${opis || p.bezNumeru ? `<p class="slaby sped-dokumenty">${esc(opis)}${p.bezNumeru
         ? `${opis ? ' ' : ''}<span class="znacznik neutral">${esc(W.NAPIS_WZ_BEZ_NUMERU)}</span>` : ''}</p>` : ''}
-      ${p.zdjecia.length ? `<div class="sped-wz" role="group" aria-label="Zdjęcia WZ">${p.zdjecia.map(miniatura).join('')}</div>` : ''}
+      ${p.zdjecia.length ? `<div class="sped-wz" role="group" aria-label="WZ (zdjęcia i pliki)">${p.zdjecia.map(miniatura).join('')}</div>` : ''}
     </li>`;
   }
 
@@ -141,6 +146,25 @@
     doWczytania.forEach(b => obserwator.observe(b));
   }
 
+  async function otworzPlik(b) {
+    const id = b.dataset.plikWz, nazwa = b.dataset.nazwa || 'Plik WZ', napis = b.querySelector('[data-napis]');
+    // Nowa karta od razu (w geście dotknięcia) — po pobraniu przeglądarka zablokowałaby otwarcie jako wyskakujące okno.
+    const karta = b.dataset.pdf === '1' ? window.open('', '_blank') : null;
+    b.disabled = true;
+    if (napis) napis.textContent = 'Wczytuję…';
+    try {
+      const z = obrazy.get(id);
+      let adres = z && z.adres;
+      if (!adres) { adres = URL.createObjectURL(await hala.zdjecieSpedycji(id)); obrazy.set(id, { adres }); }
+      if (karta) karta.location.href = adres;
+      else { const a = document.createElement('a'); a.href = adres; a.download = nazwa; document.body.appendChild(a); a.click(); a.remove(); }
+      if (napis) napis.textContent = nazwa;
+    } catch (e) {
+      if (karta) karta.close();
+      if (napis) napis.textContent = e && e.kod === 404 ? W_DRODZE : e && e.kod === 403 ? 'Pliki WZ widzą Lider i Pracownicy Magazynu.' : BRAK_SIECI;
+    } finally { b.disabled = false; }
+  }
+
   function powiekszZdjecie(b) {
     const grupa = Array.from(b.closest('.sped-wz').querySelectorAll('[data-zdjecie]'));
     const lista = [];
@@ -173,6 +197,8 @@
     el.addEventListener('click', ev => {
       const m = ev.target.closest('[data-zdjecie]');
       if (m) { powiekszZdjecie(m); return; }
+      const f = ev.target.closest('[data-plik-wz]');
+      if (f) { otworzPlik(f); return; }
       const b = ev.target.closest('[data-zakladka]');
       if (!b) return;
       S.zakladka = b.dataset.zakladka;
