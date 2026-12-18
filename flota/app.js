@@ -6,7 +6,7 @@
    API, sprobuj). Pliki ekranow nic wlasnego w tych sprawach nie robia.
    Instrukcja "jak dodac ekran" stoi na samym koncu pliku.                   */
 
-const WERSJA_SKRYPTU = 'flotex-52ae060ff42f';   // stempluje zbuduj.py
+const WERSJA_SKRYPTU = 'flotex-ffb3fa8b5ed1';   // stempluje zbuduj.py
 
 /* localStorage tylko przez te trzy funkcje.
 
@@ -2496,7 +2496,7 @@ function stempelWersji() {
         arkusz w przeglądarce: <code>${escHtml(arkusz)}</code>
       </div>
       ${doPublikacji && osobno ? `<div class="male" style="margin-top:6px">
-        Aplikację na GitHub Pages wysyła Panel Zarządczy GK — sprawdź
+        Aplikację na GitHub Pages wysyła program GK Produkcja — sprawdź
         Ustawienia → <b>Dostęp z telefonów → Stały adres (GitHub Pages)</b>.</div>` : ''}
       ${naprawialne ? `<button class="maly" id="btn-odswiez-program" style="margin-top:8px">
         Odśwież program</button>` : ''}
@@ -2543,7 +2543,7 @@ async function sprawdzSpojnoscWersji() {
     // i dostałby ostrzeżenie, z którym nie ma co zrobić.
     if (osobneAdresy && znanyDysk && dysk !== skrypt && jestBiuro()) {
       komunikat('Kierowcy mają starszą wersję aplikacji niż program w biurze. '
-        + 'Aplikację na GitHub Pages wysyła Panel Zarządczy GK — sprawdź Ustawienia → Dostęp z telefonów → Stały adres (GitHub Pages).', 'blad');
+        + 'Aplikację na GitHub Pages wysyła program GK Produkcja — sprawdź Ustawienia → Dostęp z telefonów → Stały adres (GitHub Pages).', 'blad');
     }
     return;
   }
@@ -2849,8 +2849,8 @@ function podepnijPersonalizacje(pole) {
 
 /* Ustawienia → Moje konto (każda rola; kierowca ma w Ustawieniach tylko to) — karta jak w hali, Panelu i GK Trasy (STYL-GK §3):
    kto (imię, rola, aplikacja); pozycje pełnej szerokości z obrysem, ikoną i napisem do lewej, jedna pod drugą — Dane w tym
-   urządzeniu (czeka, nie wysłane, zapisy bez połączenia — to samo okno co z kropki połączenia), Moje uprawnienia (biuro bez
-   administratora — okno otworzRole, jak w Trasach), Kody QR aplikacji (konto z Panelu); NA DOLE rząd [Zmień hasło (obrys)]
+   urządzeniu (czeka, nie wysłane, zapisy bez połączenia — to samo okno co z kropki połączenia), Moje uprawnienia (biuro i od 18.12
+   kierowca — swoja rola i jej opis; okno otworzRole, jak w Trasach), Kody QR aplikacji (konto z Panelu); NA DOLE rząd [Zmień hasło (obrys)]
    [Wyloguj (ciemny)], równe, na ≤ 340 px jeden pod drugim (style.css → .mk-dol). Konto z Panelu SP — zdanie, gdzie zmienić hasło.
    Zapisów czekających karta nie powtarza — pokazuje je żółty pasek z „Wyślij” (recenzja końcowa 11.12, R2). */
 function sekcjaMojegoKonta(el) {
@@ -2859,7 +2859,7 @@ function sekcjaMojegoKonta(el) {
       <p class="konto-kto"><b>${escHtml(stan.uz.imie)}</b><span>${escHtml(etykietaRoli(stan.uz))}</span><span class="konto-program">GK Flota</span></p>
       <button type="button" class="mk-pozycja" id="mk-dane">${ikonka('dane')}Dane w tym urządzeniu</button>
       ${maKodyQR() ? `<button type="button" class="mk-pozycja" id="mk-kody">${ikonka('kody')}${napisKodowQR()}</button>` : ''}
-      ${jestBiuro() && !jestAdministratorem() ? `<button type="button" class="mk-pozycja" id="mk-role">${ikonka('zamek')}Moje uprawnienia</button>` : ''}
+      ${!jestAdministratorem() ? `<button type="button" class="mk-pozycja" id="mk-role">${ikonka('zamek')}Moje uprawnienia</button>` : ''}
       ${wyborPersonalizacji()}
       ${stan.uz.zrodlo === 'trasex'
         ? `<p class="konto-drobne">Twoje konto prowadzi GK Strefa Płyt — tam zmieniasz hasło.

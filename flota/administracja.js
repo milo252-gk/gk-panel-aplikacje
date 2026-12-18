@@ -304,46 +304,83 @@ function oknoCzyszczenia(dane) {
 }
 
 
-/* ------------------------------------------------------ Role i uprawnienia (P14, 2026-11-27)
+/* ------------------------------------------------------ Role i uprawnienia (P14, 2026-11-27; wydanie 6 — 18.12.2026)
 
-   Wzór: web/role.js w Panelu Zarządczym SP. Tylko odczyt; niczego nie zmienia. Tabela przychodzi z GET /api/role
-   (flotex.py → tabela_rol) i jest LICZONA z progów ról przy adresach programu (TRASY_API), a nie wpisana drugi raz — nie
-   rozjedzie się z kodem. Haczyk = wolno, pół koła = wolno w ograniczonym zakresie (opis w komórce), „—” = nie wolno.
-   Otwiera się z Ustawienia → Ludzie → „Role i uprawnienia” (administrator) i z Ustawienia → Moje konto → „Moje uprawnienia” (biuro). Rola zalogowanej osoby jest podświetlona;
-   Menedżer widzi przy Administratorze Floty „Menedżer to Ty” (te same uprawnienia, inna nazwa konta). */
-const ZNAKI_ROLI = { tak: [ikonka('haczyk', 18), 'Wolno'], czesc: [ikonka('pol-kola', 18), 'Wolno w ograniczonym zakresie'], nie: ['—', 'Nie wolno'] };
+   Wzór: web/role.js w GK Strefa Płyt. Tylko odczyt; niczego nie zmienia. Tabela przychodzi z GET /api/role (flotex.py → a_role):
+   od wydania 6 (właściciel 17.12: „Role — kto ma do czego dostęp”) z JEDNEGO źródła w hubie (role-macierz.json), a gdy hub milczy —
+   z tabela_rol() tego programu. Obie są LICZONE z progów ról przy adresach programu (TRASY_API), nie wpisane drugi raz.
+   Komórka to plakietka (kształt .plakietka): „Tak”, „Nie” albo ograniczenie słowami („Tylko własne”, „Tylko konta kierowców”).
+   Nazwa roli w nagłówku to przycisk: klik pokazuje nad tabelą opis roli — kto to, co robi i w których aplikacjach GK pracuje.
+   Otwiera się z Ustawienia → Ludzie → „Role i uprawnienia” (administrator, pełna tabela) i z Ustawienia → Moje konto → „Moje
+   uprawnienia” (biuro i od 18.12 kierowca — tylko swoja kolumna, odcina serwer). Telefon: tabela przewija się w poziomie, kolumna
+   „Funkcja” stoi. Menedżer widzi przy Administratorze Floty „Menedżer to Ty” (te same uprawnienia, inna nazwa konta). */
+// [ikona, słowo, opis dla czytnika]; „Nie” bez ikony.
+const ZNAKI_ROLI = { tak: ['haczyk', 'Tak', 'Wolno'], czesc: ['pol-kola', 'Częściowo', 'Wolno w ograniczonym zakresie'], nie: ['', 'Nie', 'Nie wolno'] };
+
+function plakietkaRoli(stanKomorki, uwaga) {
+  const [ik, slowo] = ZNAKI_ROLI[stanKomorki] || ZNAKI_ROLI.nie;
+  const napis = stanKomorki === 'czesc' && uwaga ? uwaga.charAt(0).toUpperCase() + uwaga.slice(1) : slowo;
+  return `<span class="plakietka rola-plak rola-plak-${escHtml(stanKomorki in ZNAKI_ROLI ? stanKomorki : 'nie')}">${ik ? ikonka(ik, 18) : ''}${escHtml(napis)}</span>`;
+}
+
+// Opis roli (nad tabelą po kliknięciu nazwy i w „Moje uprawnienia”): kto to i co robi, niżej aplikacje GK (z huba; bez huba — nic).
+function opisRoliHtml(r, toTyHtml) {
+  const apl = (r.aplikacje || []).filter(Boolean);
+  return `<p class="role-moja">${escHtml(r.nazwa)}${toTyHtml || ''}<span class="slaby">${escHtml(r.opis)}</span></p>
+    ${apl.length ? `<p class="role-aplikacje male">${ikonka('telefon')}Aplikacje: ${escHtml(apl.join(', '))}</p>` : ''}`;
+}
 
 async function otworzRole(wroc) {
   const d = await API.get('/api/role');
   const moja = d.moja_rola || (stan.uz && stan.uz.rola) || '';
   const mojaEtykieta = d.moja_etykieta || (stan.uz && stan.uz.etykieta_roli) || '';
   const toTy = r => (mojaEtykieta && mojaEtykieta !== r.nazwa ? `${escHtml(mojaEtykieta)} to Ty` : 'to Ty');
-  const wTytule = r => `${escHtml(r.nazwa)}${r.kod === moja ? ` <span class="plakietka p-zatwierdzony">${toTy(r)}</span>` : ''}`;
+  const znacznikTy = r => (r.kod === moja ? ` <span class="plakietka p-zatwierdzony">${toTy(r)}</span>` : '');
+  const wTytule = r => `${escHtml(r.nazwa)}${znacznikTy(r)}`;
   const komorka = (w, r) => {
-    const [znak, tekst] = ZNAKI_ROLI[w.komorki[r.kod]] || ZNAKI_ROLI.nie;
+    const stanK = w.komorki[r.kod] || 'nie';
     const uwaga = (w.uwagi || {})[r.kod];
-    const opis = uwaga ? `${tekst}: ${uwaga}` : tekst;
-    return `<td class="rola-${escHtml(w.komorki[r.kod])}${r.kod === moja ? ' moja-rola' : ''}" title="${escHtml(opis)}"
-      aria-label="${escHtml(r.nazwa)}: ${escHtml(opis)}">${znak}${uwaga ? `<span class="rola-uwaga">${escHtml(uwaga)}</span>` : ''}</td>`;
+    const opis = uwaga ? `${(ZNAKI_ROLI[stanK] || ZNAKI_ROLI.nie)[2]}: ${uwaga}` : (ZNAKI_ROLI[stanK] || ZNAKI_ROLI.nie)[2];
+    return `<td class="rola-${escHtml(stanK)}${r.kod === moja ? ' moja-rola' : ''}" title="${escHtml(opis)}"
+      aria-label="${escHtml(r.nazwa)}: ${escHtml(opis)}">${plakietkaRoli(stanK, uwaga)}</td>`;
   };
-  // Właściciel 2026-12-09: pracownik (biuro) widzi tylko SWOJE uprawnienia — serwer odcina cudze role (tylko_moja), a okno nazywa się
-  // „Moje uprawnienia”. Szef/Administrator i Menedżer widzą całą tabelę. Czytelność: tabela na wierzchu, „Kto jest kim” i „Zasady” zwinięte.
+  // Właściciel 2026-12-09: pracownik widzi tylko SWOJE uprawnienia — serwer odcina cudze role (tylko_moja), a okno nazywa się
+  // „Moje uprawnienia”. Administrator i Menedżer widzą całą tabelę. Czytelność: tabela na wierzchu, „Kto jest kim” i „Zasady” zwinięte.
   const sama = !!d.tylko_moja && d.role.length === 1;
+  const naglowek = r => (sama ? 'Ty'
+    : `<button type="button" class="rola-przycisk" data-opis-roli="${escHtml(r.kod)}" aria-controls="role-opis-wybranej" aria-expanded="false"
+        title="Kto to i co robi">${escHtml(r.nazwa)}<span class="ik ik-po">${GKIkony.html('info', 16)}</span></button>`);
   const tabela = d.grupy.map(g => `<tbody><tr class="role-grupa"><th colspan="${d.role.length + 1}" scope="colgroup">${escHtml(g.nazwa)}</th></tr>
       ${g.wiersze.map(w => `<tr><th scope="row">${escHtml(w.nazwa)}</th>${d.role.map(r => komorka(w, r)).join('')}</tr>`).join('')}</tbody>`).join('');
   okno({
     tytul: sama ? 'Moje uprawnienia' : 'Role i uprawnienia',
     szerokie: !sama,
     tresc: `
-      ${sama ? `<p class="role-moja">${wTytule(d.role[0])}<span class="slaby">${escHtml(d.role[0].opis)}</span></p>` : ''}
-      <p class="slaby male role-legenda"><span class="rola-tak">${ikonka('haczyk')}</span> wolno · <span class="rola-czesc">${ikonka('pol-kola')}</span> w ograniczonym zakresie (opis w komórce) · — nie wolno</p>
+      ${sama ? opisRoliHtml(d.role[0], znacznikTy(d.role[0])) : '<div class="role-opis-wybranej" id="role-opis-wybranej" aria-live="polite" hidden></div>'}
+      <p class="slaby male role-legenda"><span class="plakietka rola-plak rola-plak-tak">${ikonka('haczyk', 18)}Tak</span> wolno · <span class="plakietka rola-plak rola-plak-czesc">${ikonka('pol-kola', 18)}Częściowo</span> ograniczenie napisane w komórce · ${plakietkaRoli('nie')} nie wolno${sama ? '' : ' · nazwa roli — kto to i co robi'}</p>
       <div class="tabela-przewijana role-tabela-opak"><table class="role-tabela${sama ? ' sama' : ''}">
-        <thead><tr><th scope="col">Funkcja</th>${d.role.map(r => `<th scope="col" class="${r.kod === moja ? 'moja-rola' : ''}" title="${escHtml(r.opis)}">${sama ? 'Ty' : escHtml(r.nazwa)}</th>`).join('')}</tr></thead>
+        <thead><tr><th scope="col">Funkcja</th>${d.role.map(r => `<th scope="col" class="${r.kod === moja ? 'moja-rola' : ''}">${naglowek(r)}</th>`).join('')}</tr></thead>
         ${tabela}
       </table></div>
-      ${sama ? '' : `<details class="role-zwin role-opisy"><summary>Kto jest kim (${d.role.length})</summary><dl>${d.role.map(r => `<dt class="${r.kod === moja ? 'moja-rola' : ''}">${wTytule(r)}</dt><dd>${escHtml(r.opis)}</dd>`).join('')}</dl></details>`}
+      ${sama ? '' : `<details class="role-zwin role-opisy"><summary>Kto jest kim (${d.role.length})</summary><dl>${d.role.map(r => `<dt class="${r.kod === moja ? 'moja-rola' : ''}">${wTytule(r)}</dt><dd>${escHtml(r.opis)}${(r.aplikacje || []).length ? `<span class="role-aplikacje-krotko"> Aplikacje: ${escHtml(r.aplikacje.join(', '))}.</span>` : ''}</dd>`).join('')}</dl></details>`}
       <details class="role-zwin role-zasady"><summary>Zasady (${d.zasady.length})</summary><ol>${d.zasady.map(z => `<li>${escHtml(z)}</li>`).join('')}</ol></details>
       <p class="slaby male">To podgląd reguł, które i tak egzekwuje serwer — tu niczego nie zmienisz.</p>`,
+    // Klik w nazwę roli: opis nad tabelą; drugi klik w tę samą — chowa.
+    poOtwarciu: pole => {
+      const opis = pole.querySelector('#role-opis-wybranej');
+      if (!opis) return;
+      pole.addEventListener('click', ev => {
+        const b = ev.target.closest('[data-opis-roli]');
+        if (!b) return;
+        const r = d.role.find(x => x.kod === b.dataset.opisRoli);
+        const juz = b.getAttribute('aria-expanded') === 'true';
+        for (const x of pole.querySelectorAll('[data-opis-roli]')) x.setAttribute('aria-expanded', 'false');
+        opis.hidden = juz || !r;
+        if (juz || !r) return;
+        b.setAttribute('aria-expanded', 'true');
+        opis.innerHTML = opisRoliHtml(r, znacznikTy(r));
+      });
+    },
     przyciski: wroc
       ? [{ napis: 'Wróć', klik: z => { z(); wroc(); } }, { napis: 'Zamknij', klik: z => z() }]
       : [{ napis: 'Zamknij', klik: z => z() }],

@@ -54,8 +54,8 @@ EKRANY.zaproszenie = {
 
       ${tunelowy && !z.adres_trwaly ? `<div class="wstega uwaga wstega-zaproszenia">
         <b>Ten adres zmieni się po ponownym uruchomieniu programu albo gdy strażnik tunelu sam uruchomi nowy tunel.</b>
-        <details class="co-zrobic"><summary>Co zrobić?</summary>Nie drukuj tego kodu — stały adres wysyła sam Panel Zarządczy
-        GK, a telefony z aplikacją z GitHub Pages znajdą nowy adres tunelu same${admin ? `; stan: <b>${PAGES}</b>.`
+        <details class="co-zrobic"><summary>Co zrobić?</summary>Nie drukuj tego kodu — stały adres wysyła sam program GK
+        Produkcja, a telefony z aplikacją z GitHub Pages znajdą nowy adres tunelu same${admin ? `; stan: <b>${PAGES}</b>.`
           : '; jeśli to nie minie, powiedz Administratorowi Floty.'}${otworz('u-pages')}</details></div>` : ''}
 
       ${tunelowy && z.adres_trwaly ? `<div class="wstega ok wstega-zaproszenia">
@@ -113,7 +113,7 @@ EKRANY.zaproszenie = {
         <div class="wstega info">Kierowca loguje się imieniem i nazwiskiem
         (albo loginem) i swoim hasłem — tak samo jak w innych aplikacjach GK.
         Konto zakładasz w <b>Ustawienia → ${admin ? 'Pracownicy' : 'Konta kierowców'}</b>
-        albo w Panelu Zarządczym GK, gdy konta przychodzą z Panelu.</div>${naGithubie ? `
+        albo w GK Produkcja, gdy konta przychodzą z Panelu.</div>${naGithubie ? `
 
         <div class="wstega info"><b>Ten krok robi się raz na zawsze.</b>
         Ikona na ekranie telefonu prowadzi pod stały adres, więc kierowca nie

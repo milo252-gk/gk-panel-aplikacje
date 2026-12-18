@@ -27,7 +27,7 @@ function oknoKontaZPanelu(u) {
   okno({
     tytul: 'Konto ' + u.imie,
     tresc: `
-      <div class="wstega info">Konto prowadzi <b>Panel Zarządczy GK</b> — imię i nazwisko,
+      <div class="wstega info">Konto prowadzi <b>GK Produkcja</b> — imię i nazwisko,
         rolę, telefon i wyłączenie zmieniasz w Panelu → <b>Ustawienia → Pracownicy</b>${jestAdministratorem()
           ? '' : ' (albo prosisz o to administratora)'}. Hasło osoba
         zmienia sama w Ustawieniach → Moje konto. Auto przypisujesz tutaj: Flota → karta auta →
@@ -102,8 +102,8 @@ EKRANY.konta = {
     const nowyUkryty = stan.kontaZPanelu && lokalnyAdmin;
 
     pole.innerHTML = `
-      ${stan.kontaZPanelu ? `<div class="wstega info">Konta zakłada się w <b>Panelu
-        Zarządczym GK → Ustawienia → Pracownicy</b> — jedna osoba, jedno konto we wszystkich aplikacjach
+      ${stan.kontaZPanelu ? `<div class="wstega info">Konta zakłada się w <b>GK
+        Produkcja → Ustawienia → Pracownicy</b> — jedna osoba, jedno konto we wszystkich aplikacjach
         GK. GK Flota pobiera je sama co kilka minut (Ustawienia → Połączenia GK). ${stan.zespolGk
           ? `Konta <b>biura i kierowców</b> zakładasz też tutaj — „+ Dodaj konto” zapisuje
             je w Panelu.` : `Tutaj zostaje tylko awaryjny administrator.${zespol.powod
@@ -174,7 +174,7 @@ EKRANY.kierowcy = {
     const czynnych = konta.filter(u => u.aktywny).length;
     pole.innerHTML = `
       <div class="wstega info">Tu zakładasz konta <b>kierowców</b> i odblokowujesz im logowanie z internetu.
-        Konto powstaje w <b>Panelu Zarządczym GK</b> (jedna osoba, jedno konto we wszystkich aplikacjach GK; hasło
+        Konto powstaje w <b>GK Produkcja</b> (jedna osoba, jedno konto we wszystkich aplikacjach GK; hasło
         startowe <code>haslo123</code>). Konta biura i administratorów prowadzi administrator.
         ${zespol.mozna ? '' : `<br>${escHtml(zespol.powod || 'Konta kierowców można tu zakładać, gdy GK Flota jest połączona z Panelem.')}`}</div>
       <div class="pasek-narzedzi">
@@ -298,7 +298,7 @@ function oknoEdycjiKonta(u, adminow) {
         ${u.pojazdy ? `Auta <b>${escHtml(u.pojazdy)}</b> zostaną wtedy bez opiekuna —
         przypisz je komuś innemu.` : ''}</p>
         <fieldset><legend>Hasło i dostęp</legend>${u.zrodlo === 'gk' ? `
-          <p class="slaby male">Hasło tego konta prowadzi Panel Zarządczy GK — hasło startowe ustawia się
+          <p class="slaby male">Hasło tego konta prowadzi program GK Produkcja — hasło startowe ustawia się
             w Panelu → Ustawienia → Pracownicy.</p>` : `
           <p class="slaby male">Hasła nikt tu nie wpisuje — osoba ustawia je sama przy logowaniu.
             Działa od razu, bez „Zapisz”.</p>
@@ -387,7 +387,7 @@ function oknoKontaLokalnegoKierowcy(u) {
   okno({
     tytul: 'Konto ' + u.imie,
     tresc: `
-      <div class="wstega info">To konto prowadzi sam <b>GK Flota</b> (nie pochodzi z Panelu Zarządczego GK) — zmienia je
+      <div class="wstega info">To konto prowadzi sam <b>GK Flota</b> (nie pochodzi z GK Produkcja) — zmienia je
         administrator: Ustawienia → Pracownicy. Auto przypisujesz tutaj: Flota → karta auta → <b>Kierowca</b>.</div>
       <p class="slaby male">${escHtml(u.login)} · konto ${u.aktywny ? 'czynne' : 'wyłączone'}${u.pojazdy
         ? ` · auta: <b>${escHtml(u.pojazdy)}</b>` : ' · bez przypisanego auta'}.</p>`,
@@ -415,8 +415,8 @@ function oknoKontaZespolu(u) {
   okno({
     tytul: nowy ? 'Nowe konto' : 'Konto ' + u.imie,
     tresc: `
-      <div class="wstega info">${nowy ? 'Konto powstaje' : 'Konto jest'} w <b>Panelu
-        Zarządczym GK</b> — jedno konto we wszystkich aplikacjach GK.</div>
+      <div class="wstega info">${nowy ? 'Konto powstaje' : 'Konto jest'} w <b>GK
+        Produkcja</b> — jedno konto we wszystkich aplikacjach GK.</div>
       <div class="dwie-kolumny">
         <label>Imię i nazwisko *
           <input id="kz-imie" maxlength="120" autocomplete="off" placeholder="np. Jan Kowalski"

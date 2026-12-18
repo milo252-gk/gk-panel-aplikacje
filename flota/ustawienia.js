@@ -322,7 +322,7 @@ function sekcjaTunelu(u) {
       <p class="slaby male" id="u-tunel-adres-opis">Tylko w trybie stałym: ten sam adres, który jest wpisany w panelu Cloudflare
       przy tunelu (<i>Public hostname</i>). Token generuje się raz w panelu Cloudflare (Zero Trust → Networks → Tunnels).</p>`,
         'u-tunel-serwis')}
-      ${jakDziala(`<p>„Szybki” tunel ma adres losowy — Panel Zarządczy GK sam wpisuje go na stały adres i telefony znajdują go same; „Stały” wymaga własnej domeny w Cloudflare.</p>
+      ${jakDziala(`<p>„Szybki” tunel ma adres losowy — program GK Produkcja sam wpisuje go na stały adres i telefony znajdują go same; „Stały” wymaga własnej domeny w Cloudflare.</p>
         <p>Strażnik tunelu co 2 minuty sprawdza, czy adres prowadzi do programu, a gdy nie — sam uruchamia nowy tunel.
         Bez tunelu aplikacja działa tylko w firmowym wifi, a przeglądarka nie włącza pełnego trybu offline.</p>`)}
     </section>`;
@@ -400,7 +400,7 @@ function sekcjaKontGk(u) {
     <ul class="male">${pozycje.map(p => `<li>${escHtml(p)}</li>`).join('')}</ul>` : '';
   return `
     <div class="karta">
-      <div class="karta-gora" id="u-konta-gk"><h3>Konta GK (Panel Zarządczy GK)</h3>
+      <div class="karta-gora" id="u-konta-gk"><h3>Konta GK (GK Produkcja)</h3>
         <span class="plakietka ${klasa}">${escHtml(opis)}</span></div>
 
       ${lok.auto ? `<div class="wstega ok">Połączono samo z Panelem na tym komputerze
@@ -426,7 +426,7 @@ function sekcjaKontGk(u) {
         i logowanie działa dalej, gdy Panel chwilowo nie odpowiada.</p>
 
       ${dlaSerwisu(`<div class="dwie-kolumny">
-        <label class="pole">Adres Panelu Zarządczego GK
+        <label class="pole">Adres GK Produkcja
           <input id="u-hub-adres" maxlength="200" autocapitalize="none" spellcheck="false"
                  value="${escHtml(u.hub_adres || '')}"
                  placeholder="np. https://panel.twojafirma.pl"></label>
@@ -466,7 +466,7 @@ function podepnijKontaGk(pole) {
     const dane = { hub_adres: we('u-hub-adres').value.trim() };
     const klucz = we('u-hub-klucz').value.trim();
     if (klucz) dane.hub_klucz = klucz;
-    if (!dane.hub_adres) { komunikat('Wpisz adres Panelu Zarządczego GK', 'blad'); return; }
+    if (!dane.hub_adres) { komunikat('Wpisz adres GK Produkcja', 'blad'); return; }
     const w = await sprobuj(() => API.post('/api/panel/sprawdz', dane));
     if (!w) { odswiezEkran(); return; }
     await potwierdz('Połączenie działa', w.komunikat + ' Konta pobiorą się same w ciągu '
@@ -492,7 +492,7 @@ function podepnijKontaGk(pole) {
     odswiezEkran();
   };
   we('u-hub-import').onclick = async () => {
-    if (!await potwierdz('Przenieść konta do Panelu Zarządczego GK?',
+    if (!await potwierdz('Przenieść konta do GK Produkcja?',
       'Konta biura i kierowców założone w GK Flota trafią do Panelu razem z obecnymi hasłami '
       + '(hasło się nie zmienia; krótkie trzeba będzie zmienić przy pierwszym logowaniu). Osoba, która '
       + 'w Panelu już jest, dostanie tylko rolę GK Flota i swój stary login — jej hasło z Panelu wygrywa. '
@@ -515,7 +515,7 @@ function podepnijKontaGk(pole) {
     });
   };
   we('u-hub-odlacz').onclick = async () => {
-    if (!await potwierdz('Odłączyć GK Flota od Panelu Zarządczego GK?',
+    if (!await potwierdz('Odłączyć GK Flota od GK Produkcja?',
       'Konta z Panelu zostają i logowanie działa dalej, ale od teraz zmienia się je tutaj, '
       + 'a zmiany w Panelu przestaną tu docierać. Program nie połączy się sam od nowa.',
       { tak: 'Odłącz', groznie: true })) return;
@@ -647,7 +647,7 @@ function sekcjaGithub(u) {
       ${!tunelDziala ? `<div class="wstega uwaga">Najpierw musi działać tunel — bez adresu <code>https://</code> aplikacja
         na Pages nie ma się gdzie połączyć po dane.</div>` : ''}
 
-      <p class="male">Stały adres aplikacji dla telefonów — ten sam po każdym restarcie komputera. Wysyła go Panel Zarządczy GK.</p>
+      <p class="male">Stały adres aplikacji dla telefonów — ten sam po każdym restarcie komputera. Wysyła go program GK Produkcja.</p>
       ${p.adres ? `<div class="wstega info">Adres dla telefonów:<br>
         <a href="${escHtml(p.adres)}" target="_blank" rel="noopener"><b>${escHtml(p.adres)}</b></a></div>` : ''}
 
@@ -666,15 +666,15 @@ function stanPages(p, tunel) {
   if (!p || !p.adres) return '';
   if (!p.lokalne) return `<div class="wstega uwaga">Ta kopia programu nie zgłasza adresu Panelowi Zarządczemu GK
     (kopia testowa albo druga kopia na innym porcie).</div>`;
-  if (!p.hub_odpisal) return `<div class="wstega uwaga">Panel Zarządczy GK jeszcze się nie odezwał.
-    Sprawdź, czy Panel Zarządczy GK działa na tym komputerze (w nowej wersji).</div>`;
+  if (!p.hub_odpisal) return `<div class="wstega uwaga">Program GK Produkcja jeszcze się nie odezwał.
+    Sprawdź, czy program GK Produkcja działa na tym komputerze (w nowej wersji).</div>`;
   const bezUkosnika = a => String(a || '').replace(/\/+$/, '');
   const staryAdres = !!tunel && !!p.adres_api && bezUkosnika(p.adres_api) !== bezUkosnika(tunel);
   // Czytelność 2: na wierzchu tylko stany, które wymagają uwagi; daty i wersje są w „Dla serwisu” (sekcjaGithub).
   return `
     ${p.opublikowano ? (p.aktualna ? '' : '<div class="wstega uwaga"><b>Panel wysyła nową wersję aplikacji.</b></div>')
-      : '<div class="wstega uwaga">Panel Zarządczy GK jeszcze nie wysłał aplikacji na Pages.</div>'}
-    ${p.adres_blad ? `<div class="wstega blad">Panel Zarządczy GK nie wysłał adresu na GitHub:
+      : '<div class="wstega uwaga">Program GK Produkcja jeszcze nie wysłał aplikacji na Pages.</div>'}
+    ${p.adres_blad ? `<div class="wstega blad">Program GK Produkcja nie wysłał adresu na GitHub:
       ${escHtml(p.adres_blad)} Panel ponawia sam — szczegóły w Panelu → Ustawienia →
       Serwer → Dostęp z telefonów.</div>`
       : staryAdres ? `<div class="wstega uwaga">Na Pages jest jeszcze poprzedni adres
