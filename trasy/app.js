@@ -1,7 +1,7 @@
 /* Rdzen aplikacji: logowanie, przelaczanie ekranow, rozmowa z serwerem
    i wysylanie kolejki offline.                                              */
 
-const WERSJA_SKRYPTU = 'trasex-a037b07fdc32';   // stempluje zbuduj.py
+const WERSJA_SKRYPTU = 'trasex-4a5f2ad2e109';   // stempluje zbuduj.py
 
 /* Pamięć przeglądarki (localStorage) — wyłącznie przez Pamiec i ZAWSZE
    z przedrostkiem „gk-trasy.”.
@@ -2378,6 +2378,8 @@ function maEkranSprzedazy() {
 }
 const EKRANY_SPRZEDAWCY = ['dzis', 'zadania', 'szanse', 'wizyty', 'klienci', 'ustawienia', 'dostawyklientow', 'zamowienia'];
 function jestAdministratorem() { return stan.uz && stan.uz.rola === 'admin'; }
+// Wydanie 5 (17.12): Menedżer (rola admin w Panelu GK) — ta sama rola programu co Szef Sprzedaży, plus flaga z huba. Karta „Serwer GK”.
+function jestMenedzerem() { return !!(jestAdministratorem() && stan.uz.menedzer); }
 /* Rola „Podgląd tras” (2026-11-16): ogląda plan, niczego nie zmienia. jestBiuro() jest dla niej prawdą (te same ekrany
    do odczytu: Pulpit, Trasy), ale przyciski zmian znikają, a serwer i tak odmawia każdego zapisu (403). Okno
    „hasło biura krótsze niż 8 znaków” dotyczy tylko biura i admina — stąd osobne kontoBiura(). Od 2026-11-26
@@ -2720,7 +2722,7 @@ function stempelWersji() {
         warstwa okna: <code id="stempel-warstwa">…</code>
       </div>
       ${pagesStarsze ? `<div class="male" style="margin-top:6px">Na GitHub Pages jest inna wersja
-        aplikacji niż program w biurze. Nową wersję wysyła sam Panel Zarządczy GK — stan:
+        aplikacji niż program w biurze. Nową wersję wysyła sam program GK Produkcja — stan:
         Ustawienia → Serwer → Dostęp z telefonów → Stały adres (GitHub Pages).</div>` : ''}
       ${zgodne ? '' : `<button class="maly" id="btn-odswiez-program" style="margin-top:8px">
         Odśwież program</button>`}
@@ -2754,7 +2756,7 @@ async function sprawdzSpojnoscWersji() {
     // nie ma dostępu do Ustawień i dostałby ostrzeżenie bez wyjścia.
     if (osobneAdresy && dysk !== skrypt && jestAdministratorem()) {
       komunikat('Na GitHub Pages jest inna wersja aplikacji niż program w biurze. '
-        + 'Nową wersję wysyła sam Panel Zarządczy GK — stan: Ustawienia → Serwer → Dostęp z telefonów '
+        + 'Nową wersję wysyła sam program GK Produkcja — stan: Ustawienia → Serwer → Dostęp z telefonów '
         + '→ Stały adres (GitHub Pages).', 'blad');
     }
     return;
@@ -3002,8 +3004,8 @@ function otworzInstrukcje() {
 
 /* Ustawienia → Moje konto — karta jak w hali (STYL-GK §3): kto (imię, rola, program) → pozycje pełnej szerokości, ikona
    i napis do lewej: Dane w tym urządzeniu (plakietka „czeka N”; okno z „Zapisami bez połączenia”, odrzuconymi i wersją),
-   Kody QR aplikacji (konto z Panelu), Moje uprawnienia (biuro; Szef Sprzedaży i Menedżer mają „Role i uprawnienia” w grupie
-   Ludzie) → „Wygląd” (tryb i wielkość tekstu) → na dole [Zmień hasło] [Wyloguj] obok siebie (≤ 340 px jeden pod drugim).
+   Kody QR aplikacji (konto z Panelu), Moje uprawnienia (każda rola oprócz Szefa Sprzedaży, Menedżera i Prezesa — od 18.12 także kierowca,
+   Podgląd i sprzedaż: swoja rola i jej opis; Szef, Menedżer i Prezes mają „Role i uprawnienia” w grupie Ludzie) → „Wygląd” (tryb i wielkość tekstu) → na dole [Zmień hasło] [Wyloguj] obok siebie (≤ 340 px jeden pod drugim).
    Formularz hasła rozwija się pod tym rzędem; chowa się wtedy sam „Zmień hasło”. */
 function rysujMojeKonto(el) {
   // Zapisów czekających Moje konto nie powtarza — pokazuje je żółty pasek (STYL-GK §3, jak GK Flota).
@@ -3014,9 +3016,9 @@ function rysujMojeKonto(el) {
       <div class="moje-konto-pozycje" id="mk-przyciski">
         <button type="button" id="mk-dane">${ikonka('dane')}Dane w tym urządzeniu</button>
         ${maKodyQR() ? `<button type="button" id="mk-kody">${ikonka('kody')}${napisKodowQR()}</button>` : ''}
-        ${kontoBiura() && !jestAdministratorem() ? `<button type="button" id="mk-role">${ikonka('zamek')}Moje uprawnienia</button>` : ''}
+        ${!jestAdministratorem() && !jestPrezesem() ? `<button type="button" id="mk-role">${ikonka('zamek')}Moje uprawnienia</button>` : ''}
       </div>
-      ${!maKodyQR() && jestAdministratorem() ? `<p class="male slaby">Kody QR aplikacji są dla kont z Panelu Zarządczego GK.
+      ${!maKodyQR() && jestAdministratorem() ? `<p class="male slaby">Kody QR aplikacji są dla kont z GK Produkcja.
         Zalogowano kontem awaryjnym tego programu — zaloguj się swoim kontem z Panelu (imię i nazwisko), żeby je zobaczyć.</p>` : ''}
       ${wyborPersonalizacji()}
       ${trescZmianySekretu('Zmień hasło', wyloguj)}
@@ -3382,7 +3384,7 @@ function podepnijDzwiek(pole) {
 function trescZmianySekretu(zmien, obok) {
   const opis = stan.uz.d43
     ? 'To hasło działa we wszystkich aplikacjach GK. Inne urządzenia poproszą o nowe hasło.'
-    : (zPanelu() ? 'Konto z Panelu Zarządczego GK — nowe hasło działa we wszystkich aplikacjach GK. '
+    : (zPanelu() ? 'Konto z GK Produkcja — nowe hasło działa we wszystkich aplikacjach GK. '
                  : '') + 'Pozostałe urządzenia zostaną wylogowane.';
   return `<div class="przyciski-konta moje-konto-dol" id="zmiany-sekretu">
         <button type="button" id="btn-pokaz-haslo">${zmien}</button>${obok || ''}

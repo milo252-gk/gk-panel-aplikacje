@@ -4329,7 +4329,7 @@ EKRANY.klienci = {
 
     pole.innerHTML = `
       <div class="pasek-narzedzi">
-        <label style="flex:1">Szukaj<input id="k-szukaj" value="${escHtml(param.szukaj || '')}"
+        <label class="szukaj-klientow">Szukaj<input id="k-szukaj" value="${escHtml(param.szukaj || '')}"
           placeholder="${sprzedaz ? 'nazwa, NIP, telefon, e-mail' : 'nazwa, miasto, ulica, telefon'}" autocomplete="off"></label>
         ${admin ? `<button class="glowny" id="k-nowy">+ Nowy klient</button>
                    <button id="k-plik">${ikonka('raporty')}Wczytaj z pliku</button>
@@ -5202,7 +5202,7 @@ function kartaKontKierowcow(ustawienia, konta) {
     <div class="karta-gora"><h2>Konta kierowców</h2>
       ${mozna ? '<button class="maly glowny" id="u-nowy-kierowca">+ Dodaj kierowcę</button>' : ''}</div>
     <div class="wstega info">${mozna
-      ? 'Kierowcę zakładasz tutaj — konto powstaje w <b>Panelu Zarządczym GK</b>, jedno dla osoby we wszystkich aplikacjach GK. Hasło startowe: <b>haslo123</b>.'
+      ? 'Kierowcę zakładasz tutaj — konto powstaje w <b>GK Produkcja</b>, jedno dla osoby we wszystkich aplikacjach GK. Hasło startowe: <b>haslo123</b>.'
       : powod === 'awaryjny' ? 'Kierowców zakłada osoba z kontem z Panelu — zaloguj się swoim kontem z Panelu.'
         : 'Teraz kierowców zakłada się w <b>Panelu → Ustawienia → Pracownicy</b> (brak połączenia z Panelem).'}</div>
     ${blokKierowcowZablokowanych(konta)}
@@ -5329,6 +5329,8 @@ async function rysujUstawieniaBiura(pole, czesc) {
 // 17.12.2026 (karta P-7, właściciel): stała kolejność Moje konto · Ludzie · Zakład · Sprzedaż · Powiadomienia · Serwer — ta sama na
 // komputerze (spis w lewej kolumnie) i telefonie (lista). Grupa „Zakład” zostaje (nie „Firma”); kody grup bez zmian.
 const GRUPY_USTAWIEN = [
+  // Wydanie 5 (właściciel 17.12): „Serwer GK” — pierwsza pozycja Ustawień, tylko Menedżer (jak w Panelu GK).
+  { id: 'serwer_gk', napis: 'Serwer GK', ikona: 'pobierz' },
   { id: 'konto', napis: 'Moje konto', ikona: 'osoba' },
   { id: 'ludzie', napis: 'Ludzie', ikona: 'konta' },
   { id: 'firma', napis: 'Zakład', ikona: 'firma' },
@@ -5339,6 +5341,7 @@ const GRUPY_USTAWIEN = [
   { id: 'serwer', napis: 'Serwer', ikona: 'dane' },
 ];
 const CZESCI_USTAWIEN = [
+  { id: 'serwer_gk', grupa: 'serwer_gk', napis: 'Serwer GK', ikona: 'pobierz', dla: 'menedzer' },
   { id: 'konto', grupa: 'konto', napis: 'Moje konto', ikona: 'osoba', dla: 'wszyscy' },
   { id: 'poczta', grupa: 'powiadomienia', napis: 'E-mail do klientów', ikona: 'poczta', dla: 'admin' },
   // 14.12.2026 (właściciel): SMS widoczny już teraz, wyszarzony — czeka na wybór dostawcy; nic nie wysyła.
@@ -5370,7 +5373,9 @@ function czesciUstawien() {
   // „biuro” = każde konto biura (także Szef/Menedżer — część o tym samym id w wersji admina ma pierwszeństwo).
   // Prezes (14.12): oprócz Mojego konta karta „Odrzucone zapisy” (do odczytu; serwer: PREZES_ODCZYT) i od 17.12 „Wymogi dla kierowcy”.
   const moje = CZESCI_USTAWIEN.filter(c => c.dla === 'wszyscy' || (c.dla === 'admin' && admin) || (c.dla === 'biuro' && biuro)
-    || (['odrzucone', 'wymogi'].includes(c.id) && jestPrezesem()));
+    || (c.dla === 'menedzer' && jestMenedzerem())
+    // 18.12.2026 (wydanie 6, właściciel 17.12): Prezes widzi też pełną tabelę „Role i uprawnienia” (serwer: a_role).
+    || (['odrzucone', 'wymogi', 'role'].includes(c.id) && jestPrezesem()));
   return moje.filter((c, i) => moje.findIndex(x => x.id === c.id) === i);
 }
 function grupyUstawien() {
@@ -5450,6 +5455,7 @@ EKRANY.ustawienia = {
     tresc.addEventListener('input', zmieniono);
     tresc.addEventListener('change', zmieniono);
     if (czesc === 'konto') rysujMojeKonto(tresc);
+    else if (czesc === 'serwer_gk') rysujSerwerGK(tresc);
     // Miejsca wyjazdu i Zaproś kierowcę: te same ekrany (firma.js, zaproszenie.js) rysowane w części — ich adresy
     // (#lokalizacje, #zaproszenie, odświeżenie po zapisie) prowadzą tu przez STARE_EKRANY.
     else if (czesc === 'miejsca') await EKRANY.lokalizacje.rysuj(tresc, p);
@@ -5461,6 +5467,24 @@ EKRANY.ustawienia = {
     else await rysujUstawieniaBiura(tresc, czesc);
   },
 };
+
+/* Ustawienia → Serwer GK (wydanie 5, właściciel 17.12): ta sama karta co w Panelu GK (gk-serwer.js, kopia 1:1 huba) — wersja
+   zainstalowana i najnowsza, „Zaktualizuj teraz”, stan prośby i ostatnia aktualizacja. Tylko Menedżer; stan i prośbę trzyma hub
+   (/api/serwer-gk → /api/v1/gk/serwer), więc kliknięcie tu widać w Panelu i odwrotnie. Karta odświeża się sama i staje po wyjściu. */
+let _serwerGK = null;
+function rysujSerwerGK(pole) {
+  if (_serwerGK) _serwerGK.zatrzymaj();
+  if (!window.GKSerwer) { pole.innerHTML = '<div class="karta"><p class="male">Odśwież stronę — brakuje pliku karty serwera.</p></div>'; return; }
+  const kolory = { ok: 'p-dostarczone', uwaga: 'p-uwaga', alarm: 'p-nieudane' };
+  _serwerGK = window.GKSerwer.karta(pole, {
+    pobierz: () => API.get('/api/serwer-gk'),
+    aktualizuj: () => API.post('/api/serwer-gk/aktualizuj', {}),
+    potwierdz: (t, tresc, tak) => potwierdz(t, tresc, { tak, nie: 'Anuluj' }),
+    komunikat: (t, r) => komunikat(t, r),
+    komunikatBledu: e => poLudzku(e),
+    klasy: { karta: 'karta', naglowek: 'h2', plakietka: k => `plakietka ${kolory[k] || 'p-oczekuje'}`, tekst: 'male', alarm: 'male blad-ustawienia', przycisk: 'glowny' },
+  });
+}
 
 /* Ustawienia → Zakład → Wymogi dla kierowcy (właściciel 17.12): dwa stałe zestawy, wspólne dla wszystkich punktów, bez wyjątków
    przy pojedynczym punkcie. Zmieniają je Szef Sprzedaży, Menedżer i Prezes; Spedytor tej części nie ma (serwer: 403). Podpisu
@@ -5685,7 +5709,7 @@ async function rysujUstawieniaAdmina(pole, param, czesc) {
         skanuje kod QR aparatem telefonu.</p>
       ${jakDziala(`<p>Kod prowadzi na stały adres aplikacji
         (<code>${escHtml(((ustawienia.pages || {}).adres) || 'https://milo252-gk.github.io/gk-panel-aplikacje/trasy/')}</code>),
-        a gdy Panel Zarządczy GK jeszcze jej tam nie wysłał — na adres tunelu albo firmowego wifi. Kierowca loguje się
+        a gdy program GK Produkcja jeszcze jej tam nie wysłał — na adres tunelu albo firmowego wifi. Kierowca loguje się
         imieniem i nazwiskiem (albo loginem) i hasłem, a potem w przeglądarce wybiera <b>„Dodaj do ekranu głównego”</b> —
         aplikacja otwiera się z ikony i działa również bez zasięgu.</p>`)}`)}`,
     polaczenia: () => `
@@ -5974,7 +5998,7 @@ function kartaKontAdmina(ustawienia, u) {
             ? '<button class="maly glowny" id="u-nowe-konto">+ Dodaj osobę</button>'
             : kontaZespolu(ustawienia) ? '<button class="maly glowny" id="u-nowe-konto">+ Dodaj osobę</button>' : ''}</div>
         ${!ustawienia.konta_z_panelu ? '' : kontaZespolu(ustawienia) ? `<div class="wstega info">Kierowców
-          i biuro zakładasz tutaj — konto powstaje w <b>Panelu Zarządczym GK</b>, jedno dla osoby
+          i biuro zakładasz tutaj — konto powstaje w <b>GK Produkcja</b>, jedno dla osoby
           we wszystkich aplikacjach GK. Inne role zmienia się w <b>Panelu → Ustawienia → Pracownicy</b>.</div>`
           : `<div class="wstega info">Konta zakłada się
           w <b>Panelu → Ustawienia → Pracownicy</b> — jedno konto osoby we wszystkich
@@ -6097,7 +6121,7 @@ function oknoKonta_admin(k) {
   okno({
     tytul: nowe ? 'Dodaj osobę' : 'Konto: ' + k.imie,
     tresc: `
-      ${zPanelu ? `<div class="wstega info">Konto z Panelu Zarządczego GK. Imię, rolę,
+      ${zPanelu ? `<div class="wstega info">Konto z GK Produkcja. Imię, rolę,
         telefon, hasło i wyłączenie konta zmienia się w <b>Panelu → Ustawienia → Pracownicy</b>.${zespol
           ? ' Ta osoba ma też role spoza GK Strefa Płyt (np. kierownik albo Menedżer) — dlatego nie tutaj.' : ''}</div>` : ''}
       <label>Imię i nazwisko<input id="ko-imie" value="${escHtml(k.imie)}" autocapitalize="words" ${blok}></label>
@@ -6236,7 +6260,7 @@ function oknoKontaZespolu(k) {
     tytul: nowe ? 'Dodaj osobę' : 'Konto: ' + k.imie,
     tresc: `
       <div class="wstega info">${nowe
-        ? 'Konto powstaje w Panelu Zarządczym GK — to samo we wszystkich aplikacjach GK.'
+        ? 'Konto powstaje w GK Produkcja — to samo we wszystkich aplikacjach GK.'
         : 'Konto z Panelu — zmiana zapisuje się w Panelu i we wszystkich aplikacjach GK.'}</div>
       <div class="wstega blad" id="kz-blad" hidden></div>
       <label>Imię i nazwisko<input id="kz-imie" value="${imie}" autocapitalize="words"
@@ -6667,7 +6691,7 @@ function kartaTunelu(u) {
           <li>Zapisz ustawienia tutaj i uruchom program ponownie.</li>
         </ol>
       </details>`, 'u-tunel-serwis')}
-    ${jakDziala(`<p>„Szybki” tunel ma adres losowy — Panel Zarządczy GK sam wpisuje go na stały adres i telefony znajdują go same; „Stały” wymaga własnej domeny w Cloudflare.</p>
+    ${jakDziala(`<p>„Szybki” tunel ma adres losowy — program GK Produkcja sam wpisuje go na stały adres i telefony znajdują go same; „Stały” wymaga własnej domeny w Cloudflare.</p>
       <p>Strażnik tunelu co 2 minuty sprawdza, czy adres prowadzi do programu, a gdy nie — sam uruchamia nowy tunel.
       Bez tunelu aplikacja działa tylko w firmowym wifi, a przeglądarka nie włącza pełnego trybu offline.</p>`)}
     <button class="glowny zapisz-ustawienia">Zapisz ustawienia</button>
@@ -6703,11 +6727,11 @@ function kartaPages(u) {
     <div class="karta-gora"><h3>Stały adres (GitHub Pages)</h3>${plakietka}</div>
     ${!p.lokalne ? `<div class="wstega uwaga">Ta kopia programu nie zgłasza adresu Panelowi Zarządczemu GK (kopia
         testowa albo druga kopia na innym porcie).</div>` : ''}
-    ${p.lokalne && !p.hub_odpisal ? `<div class="wstega uwaga">Panel Zarządczy GK jeszcze się nie odezwał.
-        Sprawdź, czy Panel Zarządczy GK działa na tym komputerze (w nowej wersji).</div>` : ''}
-    ${p.blad ? `<div class="wstega uwaga">Panel Zarządczy GK nie wysłał adresu na GitHub:
+    ${p.lokalne && !p.hub_odpisal ? `<div class="wstega uwaga">Program GK Produkcja jeszcze się nie odezwał.
+        Sprawdź, czy program GK Produkcja działa na tym komputerze (w nowej wersji).</div>` : ''}
+    ${p.blad ? `<div class="wstega uwaga">Program GK Produkcja nie wysłał adresu na GitHub:
         ${escHtml(p.blad)} Panel ponawia sam; szczegóły w Panelu → Ustawienia → Serwer → Dostęp z telefonów.</div>` : ''}
-    <p class="male">Stały adres aplikacji dla telefonów — ten sam po każdym restarcie komputera. Wysyła go Panel Zarządczy GK.</p>
+    <p class="male">Stały adres aplikacji dla telefonów — ten sam po każdym restarcie komputera. Wysyła go program GK Produkcja.</p>
     ${p.adres ? `<div class="wstega info">Adres dla telefonów:<br>
         <a href="${escHtml(p.adres)}" target="_blank" rel="noopener"
            style="font-size:var(--pismo-16);word-break:break-all"><b>${escHtml(p.adres)}</b></a></div>` : ''}
@@ -6950,7 +6974,7 @@ function kartaKontGK(u) {
     : s.blad ? ('<span class="plakietka p-nieudane">' + ikonka('zamknij') + 'błąd</span>')
     : s.kiedy ? ('<span class="plakietka p-dostarczone">' + ikonka('haczyk') + 'połączony</span>')
     : '<span class="plakietka p-w_toku">łączy się</span>';
-  return zwin('Konta GK (Panel Zarządczy GK)', plakietka, `
+  return zwin('Konta GK (GK Produkcja)', plakietka, `
     ${lok.auto ? `<div class="wstega ok">${ikonka('haczyk')}Połączono samo z Panelem na tym komputerze (${escHtml(u.hub_adres || '')}).</div>`
       : lok.plik === 'wylaczone' ? `<div class="wstega uwaga">Połączenie jest wyłączone w Panelu → Ustawienia →
         Serwer → Połączenia GK — program nie łączy się sam, dopóki Menedżer w Panelu go nie włączy.</div>`
@@ -7073,7 +7097,7 @@ function podepnijKontaGK(pole, ustawienia) {
   };
   const odlacz = przycisk('u-hub-zapomnij');
   if (odlacz) odlacz.onclick = async () => {
-    if (!await potwierdz('Odłączyć GK Strefa Płyt od Panelu Zarządczego GK?',
+    if (!await potwierdz('Odłączyć GK Strefa Płyt od GK Produkcja?',
       'Program zapomni klucz Panelu i nie połączy się sam od nowa. Konta z Panelu zostają i działają, '
       + 'ale od teraz zmienia się je tutaj — Panel przestanie je aktualizować.')) return;
     const w = await sprobuj(() => API.post('/api/konta-gk/zapomnij'), 'Odłączono');

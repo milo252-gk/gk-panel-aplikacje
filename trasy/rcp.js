@@ -20,7 +20,7 @@ EKRANY.rcp = {
     // 10.12 (właściciel): pierwszy ekran „Dziś” — kto w pracy, kto wyszedł, kogo brakuje i dzisiejsze odbicia (jak Panel GK → RCP).
     // 12.12 (właściciel): „Zestawienie” — jeden wiersz na osobę za okres, jak w Panelu GK → RCP.
     const CZESCI = [['dzis', 'Dziś'], ['dni', 'Dni'], ['zestawienie', 'Zestawienie'], ['grafik', 'Grafik'], ['karty', 'Breloki'], ['plik', 'Plik dla płac']];
-    const WLASNY_CZAS = 'Twój czas zatwierdza Menedżer w Panelu Zarządczym GK.';
+    const WLASNY_CZAS = 'Twój czas zatwierdza Menedżer w GK Produkcja.';
     const CZAS_KADRY = 'Czas kadry zatwierdza Menedżer.';
     const krotko = t => String(t || '').replace(/^0(\d)/, '$1');
     // Osoby bez zmian (kierowcy, biuro, kadra): odniesienie do godzin biura — szara informacja, nie spóźnienie.
@@ -195,7 +195,7 @@ EKRANY.rcp = {
     async function wczytaj() {
       tresc.textContent = '';
       if (!stan.uz || stan.uz.zrodlo !== 'gk') {
-        S.blad = 'Czas pracy czytamy z Panelu Zarządczego GK, a to konto jest tylko w tym programie. Zaloguj się kontem z Panelu.';
+        S.blad = 'Czas pracy czytamy z GK Produkcja, a to konto jest tylko w tym programie. Zaloguj się kontem z Panelu.';
         S.brakDostepu = true;
         rysujTresc();
         return;

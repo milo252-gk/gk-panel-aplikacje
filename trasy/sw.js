@@ -2,7 +2,7 @@
    Trzyma kopie samego programu (HTML, style, skrypty, mapa). Danych nie
    buforuje tutaj — od tego jest IndexedDB w kolejka.js.                      */
 
-const WERSJA = 'trasex-a037b07fdc32';
+const WERSJA = 'trasex-4a5f2ad2e109';
 /* Zasoby wołamy ZE STEMPLEM wersji w adresie (?v=...). To jedyne, czego żadna
    pamięć podręczna nie obejdzie: po zmianie pliku zmienia się adres, więc stara
    kopia nie ma jak zostać podana. Poprzednio wystarczyło, że przeglądarka
@@ -12,7 +12,7 @@ const ZASOBY = [
   './style.css', './app.js', './kolejka.js', './mapa.js', './podpis.js', './skrot.js',
   './biuro.js', './kierowca.js', './import.js', './eta.js', './dowody.js', './gk-offline.js',
   './szablony.js', './wz.js', './firma.js', './zaproszenie.js', './miary.js', './wskazniki.js', './planowanie.js', './rcp.js', './miesiac.js', './role.js', './wskazniki.css', './instrukcja.html', './gk-dzwieki.js', './gk-ikony.js', './gk-reakcje.js', './reakcje-trasy.js', './ikona.svg', './logo-gkf.png', './logo-strefa.jpg', './gk-motywy.js', './gk-personalizacja.js', './gk-motywy.css', './logo-strefa.svg', './logo-grzeskowiak-sp.svg', './logo-grzeskowiak-gk.svg',
-  './gk-pliki.js', './sprzedaz.js', './gk-kamery.js', './kamery.js', './gk-instrukcja.js', './gk-instrukcja.css', './co-nowego.json',
+  './gk-pliki.js', './sprzedaz.js', './gk-kamery.js', './gk-serwer.js', './kamery.js', './gk-instrukcja.js', './gk-instrukcja.css', './co-nowego.json',
   './ikona-192.png', './ikona-512.png', './ikona-maskable-512.png', './apple-touch-icon.png',
   './ikona-sp.svg', './ikona-sp-192.png', './ikona-sp-512.png', './ikona-sp-maskable-512.png', './apple-touch-icon-sp.png',
   './manifest.webmanifest', './manifest-biuro.webmanifest', './vendor/leaflet.js', './vendor/leaflet.css',

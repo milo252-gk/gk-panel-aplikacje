@@ -13,7 +13,7 @@
 
 :root{
   color-scheme:light;
-  --wersja-arkusza:'trasex-a037b07fdc32';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
+  --wersja-arkusza:'trasex-4a5f2ad2e109';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
 
   /* ---- A) BARWY MARKI -------------------------------------------------
      Wzięte wprost z firmowych znaków — próbkowane z plików logo, nie dobrane
@@ -518,6 +518,8 @@ main{padding:16px; max-width:1180px; margin:0 auto; padding-bottom:calc(var(--do
 .trzy{display:grid; gap:12px; grid-template-columns:repeat(3,1fr)}
 .pasek-narzedzi{display:flex; gap:8px; flex-wrap:wrap; align-items:flex-end; margin-bottom:12px}
 .pasek-narzedzi label{margin:0}
+.pasek-narzedzi>label.szukaj-klientow{flex:1 1 0%}   /* na komputerze pole zajmuje resztę paska (dawne style="flex:1") */
+.pasek-narzedzi>label.szukaj-klientow>input{width:100%; max-width:360px}   /* W6: cała podpowiedź „nazwa, miasto, ulica, telefon” widoczna (było ucięte „telefor”) */
 .pasek-narzedzi input,.pasek-narzedzi select{min-width:150px; width:auto}
 /* Trasy na 1280 px: przełącznik widoku, data i pięć przycisków (w tym „Wczytaj z Excela”) mają się zmieścić w jednym rzędzie
    (audyt 2026-11-18) — data nie potrzebuje 150 px, odstępy o 2 px mniejsze. Telefon ma własny układ niżej. */
@@ -1093,6 +1095,8 @@ a.gk-kafelek-cel { text-decoration: none; }
   main{padding:12px 12px calc(var(--dol-wys) + 28px)}
   .pasek-narzedzi input,.pasek-narzedzi select{min-width:0; width:100%}
   .pasek-narzedzi label{flex:1 1 140px}
+  /* Przegląd W6: na telefonie „Szukaj” klientów w pełnym rzędzie — obok dwóch przycisków zostawało ~56 px i podpowiedź była ucięta. */
+  .pasek-narzedzi>label.szukaj-klientow{flex:1 1 100%}
 }
 @media (min-width:821px){
   .menu{transform:none; width:224px}

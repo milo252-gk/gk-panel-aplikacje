@@ -47,19 +47,19 @@ EKRANY.zaproszenie = {
         <b>${TUNEL}</b>.${otworz('u-tunel')}</details></div>` : ''}
 
       ${naGithubie && daneWSwiat && z.pages && !z.pages.adres_aktualny ? `<div class="wstega uwaga wstega-zaproszenia">
-        <b>Panel Zarządczy GK jeszcze nie wpisał nowego adresu tunelu na stały adres.</b>
+        <b>Program GK Produkcja jeszcze nie wpisał nowego adresu tunelu na stały adres.</b>
         <details class="co-zrobic"><summary>Co zrobić?</summary>Zwykle trwa to chwilę po starcie; jeśli nie minie, sprawdź
         <b>${PAGES}</b>.${otworz('u-pages')}</details></div>` : ''}
 
       ${naGithubie && z.pages && z.pages.starsza && admin ? `<div class="wstega uwaga wstega-zaproszenia">
         <b>Na stałym adresie jest jeszcze starsza wersja aplikacji niż program w biurze.</b>
-        <details class="co-zrobic"><summary>Co zrobić?</summary>Panel Zarządczy GK wysyła nową sam; jeśli to nie minie, sprawdź
+        <details class="co-zrobic"><summary>Co zrobić?</summary>Program GK Produkcja wysyła nową sam; jeśli to nie minie, sprawdź
         <b>${PAGES}</b>.${otworz('u-pages')}</details></div>` : ''}
 
       ${tunelowy && !z.adres_trwaly ? `<div class="wstega uwaga wstega-zaproszenia">
         <b>Ten adres zmieni się po ponownym uruchomieniu programu albo gdy strażnik tunelu sam uruchomi nowy tunel.</b>
-        <details class="co-zrobic"><summary>Co zrobić?</summary>Nie drukuj tego kodu — stały adres wysyła sam Panel Zarządczy
-        GK, a telefony z aplikacją z GitHub Pages znajdą nowy adres tunelu same${admin ? `; stan: <b>${PAGES}</b>.`
+        <details class="co-zrobic"><summary>Co zrobić?</summary>Nie drukuj tego kodu — stały adres wysyła sam program GK
+        Produkcja, a telefony z aplikacją z GitHub Pages znajdą nowy adres tunelu same${admin ? `; stan: <b>${PAGES}</b>.`
           : '; jeśli to nie minie, powiedz Szefowi Sprzedaży.'}${otworz('u-pages')}</details></div>` : ''}
 
       ${tunelowy && z.adres_trwaly ? `<div class="wstega ok wstega-zaproszenia">
