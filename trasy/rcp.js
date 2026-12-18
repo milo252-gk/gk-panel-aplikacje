@@ -195,7 +195,7 @@ EKRANY.rcp = {
     async function wczytaj() {
       tresc.textContent = '';
       if (!stan.uz || stan.uz.zrodlo !== 'gk') {
-        S.blad = 'Czas pracy czytamy z GK Produkcja, a to konto jest tylko w tym programie. Zaloguj się kontem z Panelu.';
+        S.blad = 'Czas pracy czytamy z GK Produkcja, a to konto jest tylko w tym programie. Zaloguj się kontem z GK Produkcja.';
         S.brakDostepu = true;
         rysujTresc();
         return;

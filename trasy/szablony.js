@@ -262,6 +262,8 @@ EKRANY.zaladunek = {
               aria-label="Jak potwierdzać załadunek" aria-expanded="${instrukcjaOtwarta}" aria-controls="z-instrukcja">i</button></h2>
             <span class="plakietka ${gotowe === pozycje.length ? 'p-dostarczone' : 'p-w_toku'}">
               ${gotowe} z ${pozycje.length}</span></div>
+          ${/* Decyzja właściciela 18.12: „Załadowane HH:MM · imię” — magazyn załadował auto w GK Produkcja; własne odhaczanie kierowcy bez zmian. */
+            trasa.zaladowane && typeof plakietkaZaladowane === 'function' ? `<div class="zaladunek-magazynu">${plakietkaZaladowane(trasa)}</div>` : ''}
           <div class="postep"><i class="ok" style="width:${
             pozycje.length ? gotowe / pozycje.length * 100 : 0}%"></i></div>
           ${trasa.status === 'planowana' && trasa.start_o && gotowe < pozycje.length && (bezNumeru || bezZabrane || bezPlyt) ? `

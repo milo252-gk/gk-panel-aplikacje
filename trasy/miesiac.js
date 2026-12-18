@@ -34,7 +34,9 @@ EKRANY.miesiac = {
     const koniec = new Date(start.getTime() + (tygodni * 7 - 1) * 86400000);
     const sasiedni = n => { const d = new Date(Date.UTC(rok, mies - 1 + n, 1)); return `${d.getUTCFullYear()}-${dwa(d.getUTCMonth() + 1)}`; };
 
+    const nr = numerRysowaniaEkranu;     // 18.12: szybka zmiana miesiąca — starsza odpowiedź nie nadpisuje nowszego ekranu
     const trasy = await API.get(`/api/trasy?od=${iso(start)}&do=${iso(koniec)}`);
+    if (nr !== numerRysowaniaEkranu) return;
     const dni = {};
     trasy.forEach(t => {
       const d = dni[t.data] || (dni[t.data] = { tras: 0, punktow: 0, nieudane: 0, ok: 0 });

@@ -398,7 +398,9 @@ EKRANY.moja = {
       <div class="karta scisla">
         <div class="karta-gora">
           <div>
-            <h2 class="nazwa-trasy" style="margin:0">${plakietkaNrTrasy(mojaTrasa)}${mojaTrasa.nazwa ? `<span>${escHtml(mojaTrasa.nazwa)}</span>` : ''}</h2>
+            <h2 class="nazwa-trasy" style="margin:0">${plakietkaNrTrasy(mojaTrasa)}${mojaTrasa.nazwa ? `<span>${escHtml(mojaTrasa.nazwa)}</span>` : ''}${
+              /* Decyzja właściciela 18.12: kierowca widzi „Załadowane HH:MM · imię” (magazyn w GK Produkcja) też tu, nie tylko w Historii tras. */
+              typeof plakietkaZaladowane === 'function' ? plakietkaZaladowane(mojaTrasa) : ''}</h2>
             <div class="male slaby">
               ${opisTrasyHtml(mojaTrasa, { kierowca: mojaTrasa.kierowca_imie || (stan.uz && stan.uz.imie) })}
               ${mojaTrasa.rejestracja ? '· <span style="white-space:nowrap">' + escHtml(mojaTrasa.rejestracja) + '</span>' : ''}

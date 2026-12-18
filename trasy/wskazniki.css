@@ -146,7 +146,10 @@ button.dzien-kal.dzis .nr{min-width:24px; padding:1px 8px; margin:-1px 0 -1px -4
 .role-tabela :is(thead th:first-child, tbody th[scope="row"]){position:sticky; left:0; z-index:1; background:var(--karta);
   min-width:168px; box-shadow:1px 0 0 var(--ramka)}
 .role-tabela thead th:first-child{z-index:2}
-.role-tabela .role-grupa th{position:sticky; left:0}
+/* Audyt 0529 (18.12): komórka grupy (colspan) jest szeroka jak cała tabela, więc „sticky” na niej nic nie daje — przy przewijaniu
+   w bok nazwa grupy uciekała i zostawał pusty pas. Stoi sama nazwa (jak kolumna „Funkcja”), tło pasa zostaje na całej szerokości. */
+.role-tabela .role-grupa th{position:static}
+.role-tabela .role-grupa-nazwa{position:sticky; left:var(--odstep-8); display:inline-block}
 .role-tabela .moja-rola{background:var(--nasze-tlo)}
 .rola-przycisk{display:inline-flex; align-items:center; justify-content:center; gap:4px; min-height:var(--dotyk); padding:4px 8px;
   border:0; background:none; color:inherit; font:inherit; font-weight:700; cursor:pointer; border-radius:var(--promien-6)}

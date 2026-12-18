@@ -322,23 +322,47 @@ function htmlNumeruWz(numer) {
   return n ? `WZ ${escHtml(n)}` : `<span class="plakietka">${escHtml(NAPIS_WZ_BEZ_NUMERU)}</span>`;
 }
 
+/* 18.12 (właściciel): WZ Spedytora to KAŻDY plik — zdjęcie, skan, PDF z naszego programu, arkusz. Zdjęcie (JPEG/PNG/WEBP/GIF) zmniejszamy
+   jak dotąd i program czyta z niego numer; inny plik (i zdjęcie, którego przeglądarka nie odczyta, np. HEIC) idzie w oryginale, bez
+   odczytu numeru, do MAKS_PLIKU_WZ (serwer: MAKS_PLIK_WZ). Czysta funkcja: czy plik z dysku to obraz do zmniejszenia. */
+const MAKS_PLIKU_WZ = 15 * 1024 * 1024;
+function plikWzToObraz(plik) {
+  return /^image\/(jpeg|png|webp|gif)$/i.test(String((plik && plik.type) || ''));
+}
+function plikNaDataUrl(plik) {
+  return new Promise((ok, zle) => {
+    const c = new FileReader();
+    c.onerror = () => zle(new Error('Nie udało się odczytać pliku — spróbuj jeszcze raz'));
+    c.onload = () => ok(String(c.result || ''));
+    c.readAsDataURL(plik);
+  });
+}
+/* Kafelek wybranego pliku WZ w oknie (przed zapisem): ikona dokumentu i nazwa — bez odnośnika (plik jeszcze nie jest w programie). */
+function kafelekPlikuWz(pojemnik, nazwa, adres) {
+  if (!pojemnik) return;
+  pojemnik.innerHTML = adres && typeof htmlPlikuWz === 'function' ? htmlPlikuWz(adres, nazwa)
+    : `<div class="dowod dowod-plik">${ikonka('dokument', 28)}<span class="nazwa-pliku">${escHtml(nazwa || 'Plik WZ')}</span></div>`;
+}
+
 /* Okno biura: jeden WZ punktu — dodanie (d brak) albo poprawka. Właściciel 17.12: „wgranie dokumentu WZ jest wymogiem”, numer nie —
    zdjęcie lub skan dokumentu jest wymagane przy nowym WZ; program czyta z niego numer i wpisuje go w pole (Spedytor może poprawić albo
    wpisać sam). Gdy odczyt się nie uda albo rozpoznawanie jest niedostępne, WZ zapisuje się ze zdjęciem i bez numeru — nic nie blokuje
    (w aplikacjach stoi wtedy „Odczytaj numer na WZ”). */
 function oknoWzBiura(t, p, d) {
-  let zdjecie = null;
+  let zdjecie = null;                  // data-URL: zdjęcie (zmniejszone) albo plik WZ w oryginale (18.12)
+  let nazwaPliku = '';                 // nazwa pliku WZ innego niż zdjęcie (idzie do programu jako `nazwa`)
   let odczyty = [];                    // [{numer, znak}] z ostatniego pewnego odczytu
   let wpisanyZOdczytu = '';            // numer, który wstawił program (gdy osoba go nie zmieniła, nowy odczyt go zastępuje)
   const ileJuz = listaWz(p).length;
   okno({
     tytul: (d ? 'Popraw WZ: ' : 'Dodaj WZ: ') + p.klient_nazwa,
     tresc: `
-      <p class="male slaby">${d ? 'Zrób nowe zdjęcie dokumentu albo popraw numer.' : `Wgraj zdjęcie lub skan WZ każdego zamówienia tego punktu (jeden lub kilka)${
-        ileJuz ? ` — przy punkcie ${ileJuz === 1 ? 'jest już 1 WZ' : `są już ${ileJuz} WZ`}` : ''}.`} Numer program odczyta ze zdjęcia —
-        możesz go poprawić albo zostawić pusty. Bez WZ trasa nie wyjedzie.</p>
-      <label class="przycisk-aparatu">${ikonka('aparat')}<span data-napis-aparatu>${escHtml(d ? 'Nowe zdjęcie WZ' : 'Zdjęcie lub skan WZ')}</span>
-        <input type="file" class="ukryty" id="wzb-plik" accept="image/*"></label>
+      <p class="male slaby">${d ? 'Dodaj nowe zdjęcie lub plik dokumentu albo popraw numer.' : `Wgraj zdjęcie, skan albo plik WZ (np. PDF z programu) każdego zamówienia tego punktu (jeden lub kilka)${
+        ileJuz ? ` — przy punkcie ${ileJuz === 1 ? 'jest już 1 WZ' : `są już ${ileJuz} WZ`}` : ''}.`} Wymagany jest sam dokument — numer możesz
+        wpisać, ale nie musisz (ze zdjęcia program odczyta go sam). Bez WZ trasa nie wyjedzie.</p>
+      <label class="przycisk-aparatu">${ikonka('dokument')}<span data-napis-aparatu>${escHtml(d ? 'Nowe zdjęcie lub plik WZ' : 'Zdjęcie, skan lub plik WZ')}</span>
+        <input type="file" class="ukryty" id="wzb-plik"></label>
+      <div class="male slaby" style="margin-top:4px">Zdjęcie, PDF albo inny plik — najwyżej 15 MB.</div>
       <div class="miniatury" id="wzb-miniatura"></div>
       <div id="wzb-stan" role="status" style="display:none;margin-top:8px"></div>
       <label style="margin-top:12px">Numer WZ <span class="slaby">(nieobowiązkowy)</span>
@@ -354,22 +378,39 @@ function oknoWzBiura(t, p, d) {
         s.style.display = '';
         s.textContent = tekst;
       };
-      // Poprawka WZ ze zdjęciem: pokaż zapisane zdjęcie dokumentu (nowe zdjęcie je zastąpi).
+      // Poprawka WZ ze zdjęciem albo plikiem: pokaż zapisany dokument (nowe zdjęcie lub plik go zastąpi).
       if (d && d.plik && typeof tokenDoPlikow === 'function') {
         tokenDoPlikow().then(tok => {
-          if (!zdjecie && tok) miniaturaJedna(pole.querySelector('#wzb-miniatura'), adresPliku(d.plik, tok));
+          if (zdjecie || !tok) return;
+          if (typeof plikJestObrazem === 'function' && !plikJestObrazem(d.plik)) kafelekPlikuWz(pole.querySelector('#wzb-miniatura'), d.plik_nazwa || 'Plik WZ', adresPliku(d.plik, tok));
+          else miniaturaJedna(pole.querySelector('#wzb-miniatura'), adresPliku(d.plik, tok));
         }).catch(() => { /* bez miniatury — numer i tak jest w polu */ });
       }
       wej.onchange = async () => {
         const plik = wej.files && wej.files[0];
         wej.value = '';
         if (!plik) return;
-        let obraz;
-        try { obraz = await zdjecieWz(plik); } catch (e) { komunikat(poLudzku(e), 'blad'); return; }
+        if (plik.size > MAKS_PLIKU_WZ) { komunikat('Plik WZ jest za duży — najwyżej 15 MB. Zmniejsz go albo zrób zdjęcie dokumentu.', 'blad'); return; }
+        const napis = wej.closest('label') && wej.closest('label').querySelector('[data-napis-aparatu]');
+        let obraz = null;
+        if (plikWzToObraz(plik)) { try { obraz = await zdjecieWz(plik); } catch (e) { obraz = null; } }
+        if (!obraz) {
+          // 18.12: PDF, skan, arkusz (albo zdjęcie, którego przeglądarka nie odczyta) — w oryginale, bez odczytu numeru.
+          let dane;
+          try { dane = await plikNaDataUrl(plik); } catch (e) { komunikat(poLudzku(e), 'blad'); return; }
+          zdjecie = dane;
+          nazwaPliku = String(plik.name || 'Plik WZ').slice(0, 120);
+          odczyty = [];
+          kafelekPlikuWz(pole.querySelector('#wzb-miniatura'), nazwaPliku);
+          if (napis) napis.textContent = 'Zmień plik';
+          if (pNumer.value.trim() && pNumer.value.trim() === wpisanyZOdczytu) { pNumer.value = ''; wpisanyZOdczytu = ''; }
+          stan('info', 'Plik WZ dodany. Numer program czyta tylko ze zdjęć — wpisz go, jeśli chcesz (nie musisz).');
+          return;
+        }
         zdjecie = obraz;
+        nazwaPliku = '';
         odczyty = [];
         miniaturaJedna(pole.querySelector('#wzb-miniatura'), obraz);
-        const napis = wej.closest('label') && wej.closest('label').querySelector('[data-napis-aparatu]');
         if (napis) napis.textContent = 'Zrób ponownie';
         stan('info', 'Odczytuję numer ze zdjęcia…');
         const w = await API.post(`/api/przystanki/${p.id}/wz/odczyt`, { zdjecie: obraz }).catch(() => null);
@@ -397,13 +438,14 @@ function oknoWzBiura(t, p, d) {
       } }] : []),
       { napis: 'Zapisz WZ', ikona: 'haczyk', klasa: 'glowny', klik: async z => {
         const numer = (document.getElementById('wzb-numer') || {}).value.trim();
-        if (!d && !zdjecie) { komunikat('Dodaj zdjęcie lub skan dokumentu WZ — numer program odczyta sam', 'blad'); return; }
-        if (d && !zdjecie && !d.plik && !numer) { komunikat('Dodaj zdjęcie lub skan WZ albo wpisz numer', 'blad'); return; }
+        if (!d && !zdjecie) { komunikat('Dodaj zdjęcie, skan albo plik WZ — sam numer nie wystarczy', 'blad'); return; }
+        if (d && !zdjecie && !d.plik && !numer) { komunikat('Dodaj zdjęcie, skan albo plik WZ', 'blad'); return; }
         if (numer && rdzenWz(numer).length < 4) { komunikat('Wpisz cały numer WZ z dokumentu (np. WZ 246/12/26) albo zostaw pole puste', 'blad'); return; }
         const dane = { numer };
         if (d) dane.wz = d.id;
         if (zdjecie) {
           dane.zdjecie = zdjecie;
+          if (nazwaPliku) dane.nazwa = nazwaPliku;               // 18.12: plik WZ (PDF, skan…) — nazwa do pokazania i pobrania
           // Numer z odczytu programu jedzie ze znakiem (oś czasu: „odczytany ze zdjęcia”); wpisany ręcznie — bez znaku.
           const odczyt = numer && odczyty.find(x => rdzenWz(x.numer) === rdzenWz(numer));
           if (odczyt) Object.assign(dane, { znak: odczyt.znak, numer: odczyt.numer });
@@ -429,18 +471,25 @@ function opisPotwierdzeniaWz(d, nasze) {
 /* ------------------------------------------------------------- WZ od magazynu (transport wewnętrzny, właściciel 17.12)
 
    Biuro przy NASZYM punkcie zaznacza „Transport wewnętrzny — WZ od magazynu”; magazyn dostaje w GK Produkcja zadanie i dodaje
-   WZ (numer albo zdjęcie). Program przynosi wynik z Panelu (`wz_magazyn_lista`: numer, kto, zdjęcie WZ i ładunku). Brak WZ
+   WZ (zdjęcie lub plik; numer nieobowiązkowy — 18.12). Program przynosi wynik z Panelu (`wz_magazyn_lista`: numer, kto, zdjęcie WZ i ładunku). Brak WZ
    NIE blokuje wyjazdu — biuro widzi żółte „Czeka na WZ od magazynu”, kierowca ma WZ do wglądu, nic nie potwierdza. */
 const NAPIS_CZEKA_WZ_MAGAZYNU = 'Czeka na WZ od magazynu';
 
-/* Lista WZ od magazynu z programu: [{id, numer, kto, kiedy, plik?, ladunek_plik?, odczyt?}]. Czysta funkcja. */
+/* Lista WZ od magazynu z programu: [{id, numer, kto, kiedy, plik?, plik_nazwa? (18.12: plik WZ), ladunek_plik?, odczyt?}]. Czysta funkcja. */
 function listaWzMagazynu(p) {
   return p && Array.isArray(p.wz_magazyn_lista) ? p.wz_magazyn_lista : [];
 }
 
-/* Punkt czeka na WZ od magazynu: nasz punkt z zaznaczoną opcją, bez WZ, nie zdjęty z trasy. Czysta funkcja. */
+/* 1.53.0 (właściciel 18.12): trasa pojechała, zanim magazyn dołączył WZ w „Załaduj auto” — WZ dodaje Spedytor („+ WZ” przy naszym
+   punkcie, także po zamknięciu punktu). Jego WZ z plikiem (zdjęcie, skan, PDF) zdejmuje żółte „Czeka na WZ od magazynu”. Czysta funkcja. */
+function wzSpedytoraZPlikiem(p) {
+  return listaWz(p).some(d => d && d.plik);
+}
+
+/* Punkt czeka na WZ od magazynu: nasz punkt z zaznaczoną opcją, bez WZ (od magazynu ani od Spedytora z plikiem), nie zdjęty z trasy.
+   Czysta funkcja. */
 function czekaNaWzMagazynu(p) {
-  return !!(p && p.nasze && p.wz_magazyn && p.status !== 'odwolany' && !listaWzMagazynu(p).length);
+  return !!(p && p.nasze && p.wz_magazyn && p.status !== 'odwolany' && !listaWzMagazynu(p).length && !wzSpedytoraZPlikiem(p));
 }
 
 /* „WZ 1531/12/2026 · od magazynu: Jan Kowalski” (numer krótko; bez numeru — „WZ bez numeru”). Czysta funkcja. */
@@ -453,6 +502,7 @@ function opisWzMagazynu(d) {
 function htmlWzMagazynuWiersza(p) {
   if (!p || !p.nasze || !p.wz_magazyn || p.status === 'odwolany') return '';
   const lista = listaWzMagazynu(p);
+  if (!lista.length && wzSpedytoraZPlikiem(p)) return '';          // 1.53.0: WZ dodał Spedytor — nie czeka
   if (!lista.length) return `<span class="plakietka p-uwaga" data-wz-magazyn-czeka="${escHtml(p.id)}">${ikonka('klepsydra')}${escHtml(NAPIS_CZEKA_WZ_MAGAZYNU)}</span>`;
   return lista.map(d => `<button type="button" class="maly" data-wz-magazyn="${escHtml(p.id)}" title="Zobacz WZ od magazynu">${
     ikonka('dokument')}${escHtml(opisWzMagazynu(d))}</button>`).join(' ');
@@ -465,10 +515,11 @@ function htmlWzMagazynu(p) {
   const lista = listaWzMagazynu(p);
   return `<div class="karta scisla okno-sekcja" id="wz-magazyn-blok">
       <div class="male slaby">${ikonka('dokument')}Transport wewnętrzny — WZ od magazynu</div>
-      ${lista.length ? lista.map(d => `<div data-galeria>
+      ${lista.length || wzSpedytoraZPlikiem(p) ? lista.map(d => `<div data-galeria>
         <div><b>${escHtml(opisWzMagazynu(d))}</b>${d.odczyt ? ' <span class="male slaby">(numer odczytany ze zdjęcia)</span>' : ''}</div>
         ${d.kiedy ? `<div class="male slaby">${escHtml(typeof czasNaEkran === 'function' ? czasNaEkran(d.kiedy) : d.kiedy)}</div>` : ''}
         <div class="galeria" data-wz-magazyn-zdjecia="${escHtml(d.id)}"></div></div>`).join('')
+          + (lista.length ? '' : '<div class="male slaby">WZ dodał Spedytor — jest na liście WZ punktu.</div>')
         : `<span class="plakietka p-uwaga">${ikonka('klepsydra')}${escHtml(NAPIS_CZEKA_WZ_MAGAZYNU)}</span>`}
     </div>`;
 }
@@ -484,6 +535,8 @@ async function wstawZdjeciaWzMagazynu(pole, p) {
     if (!miejsce) return;
     miejsce.innerHTML = [[d.plik, 'WZ od magazynu'], [d.ladunek_plik, 'Ładunek — zdjęcie magazynu']].filter(x => x[0]).map(([plik, rodzaj]) => {
       const adres = adresPliku(plik, tok);
+      // 18.12: magazyn dodał WZ jako plik (PDF, skan) — kafelek z nazwą zamiast miniatury, dotknięcie otwiera albo pobiera plik.
+      if (typeof plikJestObrazem === 'function' && !plikJestObrazem(plik)) return htmlPlikuWz(adres, d.plik_nazwa || 'Plik WZ od magazynu', rodzaj);
       return `<a class="dowod" href="${escHtml(adres)}" target="_blank" rel="noopener" data-powieksz="${escHtml(adres)}"
           data-rodzaj="${escHtml(rodzaj)}" title="${escHtml(rodzaj)}"><img src="${escHtml(adres)}" alt="${escHtml(rodzaj)}" loading="lazy"></a>`;
     }).join('');
@@ -502,7 +555,25 @@ function oknoWzMagazynu(p) {
 }
 
 /* Wiersz punktu w biurze (trasa od 15.12): każdy WZ jako plakietka (z kropką „kierowca potwierdził”), „+ WZ”. Czysta funkcja. */
-function htmlWzWiersza(p, admin) {
+/* 18.12 (właściciel): „Kiedy dodaję odbiór z jednej z naszych lokalizacji, nieważne z jakiej, pojawia się plus WZ i plus WZ transport
+   wewnętrzny.” Przy NASZYM punkcie (klient = nasza lokalizacja, p.nasze) obok „+ WZ” przycisk „+ WZ transport wewnętrzny” — jeden klik
+   ustawia to samo oznaczenie co pole w szczegółach punktu (przystanki.wz_magazyn: od 1.53.0 magazyn dołącza WZ w zadaniu
+   „Załaduj auto — Trasa nr … · transport wewnętrzny”). Po włączeniu plakietka „WZ — transport wewnętrzny” i „Wyłącz”. Tylko konto biura przy czekającym punkcie (jak pole
+   w szczegółach; serwer egzekwuje to samo w POST /api/przystanki/<id>). Czysta funkcja. */
+const NAPIS_WZ_WEWNETRZNY = 'WZ — transport wewnętrzny';
+function htmlWzWewnetrznego(p, edycjaPunktu) {
+  if (!p || !p.nasze || p.status === 'odwolany') return '';
+  const mozna = !!edycjaPunktu && p.status === 'oczekuje';
+  if (!p.wz_magazyn) {
+    return mozna ? `<button type="button" class="maly" data-wz-wewnetrzny="${escHtml(p.id)}" data-wlacz="1"
+      title="Magazyn dostanie w GK Produkcja zadanie i załączy WZ przy załadunku">${ikonka('plus')}WZ transport wewnętrzny</button>` : '';
+  }
+  return `<span class="plakietka p-nasze" data-wz-wewnetrzny-plakietka="${escHtml(p.id)}">${ikonka('fabryka')}${escHtml(NAPIS_WZ_WEWNETRZNY)}</span>`
+    + (mozna ? ` <button type="button" class="maly" data-wz-wewnetrzny="${escHtml(p.id)}" data-wlacz="0"
+      title="Wyłącz: magazyn nie będzie załączał WZ przy tym punkcie" aria-label="Wyłącz ${escHtml(NAPIS_WZ_WEWNETRZNY)}">${ikonka('zamknij')}Wyłącz</button>` : '');
+}
+
+function htmlWzWiersza(p, admin, edycjaPunktu) {
   if (p.status === 'odwolany') return '';
   const lista = listaWz(p);
   const edycja = admin && p.status === 'oczekuje';
@@ -518,12 +589,33 @@ function htmlWzWiersza(p, admin) {
   });
   if (edycja) {
     czesci.push(`<button type="button" class="maly${lista.length || p.nasze ? '' : ' czerwony'}" data-wz-biuro="${p.id}">${ikonka('plus')}WZ</button>`);
+  } else if (admin && czekaNaWzMagazynu(p)) {
+    // 1.53.0 (właściciel 18.12): trasa pojechała bez WZ od magazynu (zadanie „Załaduj auto” nieaktualne) — Spedytor dodaje WZ sam,
+    // także gdy punkt jest już zamknięty (serwer: a_wz_biuro_zapisz, tylko nowy WZ naszego punktu z transportem wewnętrznym).
+    czesci.push(`<button type="button" class="maly" data-wz-biuro="${p.id}" title="Trasa pojechała bez WZ od magazynu — dodaj WZ">${ikonka('plus')}WZ</button>`);
   } else if (!lista.length && p.status === 'oczekuje' && !p.nasze) {
     czesci.push(`<span class="dopis" style="color:var(--czerwony)">${ikonka('ostrzezenie')}brak WZ</span>`);
   }
+  const wewnetrzny = htmlWzWewnetrznego(p, edycjaPunktu);     // 18.12: „+ WZ transport wewnętrzny” / plakietka i „Wyłącz”
+  if (wewnetrzny) czesci.push(wewnetrzny);
   const magazyn = htmlWzMagazynuWiersza(p);         // 17.12: WZ od magazynu (nasz punkt) — nie blokuje wyjazdu
   if (magazyn) czesci.unshift(magazyn);
   return czesci.join(' ');
+}
+
+/* Zapis oznaczenia z wiersza punktu — ta sama droga co pole w szczegółach (zapisBiura → POST /api/przystanki/<id> z samym kluczem
+   wz_magazyn; pozostałe pola punktu serwer zostawia bez zmian). */
+async function ustawWzWewnetrzny(t, p, wlacz) {
+  const zmiany = { wz_magazyn: wlacz ? 1 : 0 };
+  const w = await sprobuj(() => zapisBiura('POST', '/api/przystanki/' + p.id, zmiany, {
+    opis: 'punkt ' + (p.klient_nazwa || ''),
+    zrodla: ['/api/trasy/' + t.id],
+    popraw: (sciezka, d) => {
+      if (sciezka !== '/api/trasy/' + t.id || !d || !Array.isArray(d.przystanki)) return;
+      wPamieci(d.przystanki, p.id, x => Object.assign(x, zmiany));
+    },
+  }), wlacz ? 'Magazyn dostanie zadanie WZ' : 'Wyłączono WZ — transport wewnętrzny');
+  if (w) pokazEkran('trasa', { id: t.id });
 }
 
 /* Konto „Podgląd” (rola podglad, nie Prezes) wpisuje WZ jak biuro (decyzja właściciela 15.12: „Numer i zdjęcie WZ”) — reszta
@@ -538,7 +630,7 @@ function podlaczWzBiura(pole, t, admin) {
   const edycjaWz = admin || podgladWpisujeWz();
   (t.przystanki || []).forEach(p => {
     const karta = pole.querySelector(`[data-punkt-karta="${p.id}"] .srodek`);
-    const html = htmlWzWiersza(p, edycjaWz);
+    const html = htmlWzWiersza(p, edycjaWz, admin);
     if (!karta || !html) return;
     const linia = document.createElement('span');
     linia.className = 'dopisek wz-wiersz';
@@ -549,6 +641,10 @@ function podlaczWzBiura(pole, t, admin) {
     const p = (t.przystanki || []).find(x => x.id === Number(b.dataset.wzBiuro));
     if (!p) return;
     oknoWzBiura(t, p, b.dataset.wz ? listaWz(p).find(d => d.id === Number(b.dataset.wz)) : null);
+  });
+  pole.querySelectorAll('[data-wz-wewnetrzny]').forEach(b => b.onclick = () => {
+    const p = (t.przystanki || []).find(x => x.id === Number(b.dataset.wzWewnetrzny));
+    if (p && admin) ustawWzWewnetrzny(t, p, b.dataset.wlacz === '1');
   });
   pole.querySelectorAll('[data-wz-magazyn]').forEach(b => b.onclick = () => {
     const p = (t.przystanki || []).find(x => x.id === Number(b.dataset.wzMagazyn));

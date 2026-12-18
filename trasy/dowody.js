@@ -32,6 +32,19 @@ function adresPliku(sciezka, token) {
     + '?t=' + encodeURIComponent(token);
 }
 
+/* 18.12 (właściciel: WZ także jako PDF i inny plik): plik inny niż zdjęcie — program nadaje mu rozszerzenie z BAJTÓW pliku (jpg, png,
+   pdf, „plik”…), więc po rozszerzeniu ścieżki wiemy, czy pokazać miniaturę. Czysta funkcja. */
+function plikJestObrazem(sciezka) {
+  return /\.(jpe?g|png|webp|gif)$/i.test(String(sciezka || ''));
+}
+
+/* Kafelek pliku WZ (PDF, skan, arkusz) w miejscu miniatury: ikona dokumentu, nazwa pliku i (opcjonalnie) napis „WZ 1 (246/12/26)”.
+   Dotknięcie otwiera plik w nowej karcie — PDF program pokazuje w karcie, inne pliki przeglądarka pobiera. Bez data-powieksz. */
+function htmlPlikuWz(adres, nazwa, napis) {
+  return `<a class="dowod dowod-plik" href="${escHtml(adres)}" target="_blank" rel="noopener" title="Otwórz plik: ${escHtml(nazwa || 'Plik WZ')}">
+      ${ikonka('dokument', 28)}<span class="nazwa-pliku">${escHtml(nazwa || 'Plik WZ')}</span>${napis ? `<span class="podpis-wz">${escHtml(napis)}</span>` : ''}</a>`;
+}
+
 /* Napis zdjęcia WZ (16.12): „WZ 1 (246/12/26)”, „WZ 1” albo '' — z pól wz_lp / wz_numer dopisanych przez serwer.
    Czysta funkcja (ta sama reguła co etykieta_zdjecia_wz w trasex.py). */
 function etykietaZdjeciaWz(z) {
@@ -75,6 +88,7 @@ async function oknoZalacznikow(przystanekId, tytul) {
   const galeria = (lista, rodzaj) => `<div class="galeria">${lista.map(z => {
     const wzNapis = etykietaZdjeciaWz(z);
     const alt = wzNapis ? (rodzaj === 'dokument WZ' ? wzNapis : rodzaj + ' · ' + wzNapis) : rodzaj;
+    if (!plikJestObrazem(z.plik)) return htmlPlikuWz(adresPliku(z.plik, token), z.wz_nazwa || 'Plik WZ', wzNapis);    // 18.12: PDF, skan…
     return `
           <a class="dowod" href="${escHtml(adresPliku(z.plik, token))}" target="_blank" rel="noopener" title="${escHtml(podpisZdjecia(z, alt))}"
              data-powieksz="${escHtml(adresPliku(z.plik, token))}" data-rodzaj="${escHtml(podpisZdjecia(z, alt))}">
@@ -90,7 +104,7 @@ async function oknoZalacznikow(przystanekId, tytul) {
       ${opisKontekstu ? `<p class="male slaby" style="margin:0 0 12px">${escHtml(opisKontekstu)}</p>` : ''}
       ${wz.length || wzBiura.length || wzZaladunku.length ? `<h3>Dokument WZ${wz.length > 1 ? ` (${wz.length})` : ''}</h3>${galeria(wz, 'dokument WZ')}${
         wzZaladunku.length ? `<div class="male slaby" style="margin-top:6px">Przy załadunku:</div>${galeria(wzZaladunku, 'WZ przy załadunku')}` : ''}${
-        wzBiura.length ? `<div class="male slaby" style="margin-top:6px">Zdjęcie WZ dodane przez biuro:</div>${galeria(wzBiura, 'WZ od biura')}` : ''}` : ''}
+        wzBiura.length ? `<div class="male slaby" style="margin-top:6px">WZ dodany przez biuro (zdjęcie lub plik):</div>${galeria(wzBiura, 'WZ od biura')}` : ''}` : ''}
       ${zdjecia.length ? `<h3 style="margin-top:16px">Zdjęcie ładunku${zdjecia.length > 1 ? ` (${zdjecia.length})` : ''}</h3>${galeria(zdjecia, 'zdjęcie')}` : ''}
       ${podpisy.length ? `<h3 style="margin-top:16px">Podpis odbierającego</h3>
         <div class="galeria">${podpisy.map(z => `

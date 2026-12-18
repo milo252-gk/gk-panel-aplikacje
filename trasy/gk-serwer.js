@@ -86,8 +86,8 @@
   }
 
   const POTWIERDZ_TYTUL = 'Zaktualizować serwer teraz?';
-  const POTWIERDZ_TRESC = 'Serwer pobierze najnowsze wydanie z GitHuba i zainstaluje je w ciągu kilku minut. Programy w biurze (hala, '
-    + 'GK Strefa Płyt, GK Flota, Szkolenia) wyłączą się na chwilę — najlepiej poza godzinami pracy. ' + ZAPISY_W_PRZERWIE;
+  const POTWIERDZ_TRESC = 'Serwer pobierze najnowsze wydanie z GitHuba i zainstaluje je w ciągu kilku minut. Programy w biurze (GK Produkcja, '
+    + 'GK Strefa Płyt, GK Flota i GK Szkolenia) wyłączą się na chwilę — najlepiej poza godzinami pracy. ' + ZAPISY_W_PRZERWIE;
 
   function html(m, k, wysyla) {
     const pl = `<span class="${esc(k.plakietka(m.plakietka.kolor))}">${esc(m.plakietka.tekst)}</span>`;

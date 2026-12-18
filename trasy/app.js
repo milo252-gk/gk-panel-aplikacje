@@ -1,7 +1,7 @@
 /* Rdzen aplikacji: logowanie, przelaczanie ekranow, rozmowa z serwerem
    i wysylanie kolejki offline.                                              */
 
-const WERSJA_SKRYPTU = 'trasex-4a5f2ad2e109';   // stempluje zbuduj.py
+const WERSJA_SKRYPTU = 'trasex-1335c2d07694';   // stempluje zbuduj.py
 
 /* Pamięć przeglądarki (localStorage) — wyłącznie przez Pamiec i ZAWSZE
    z przedrostkiem „gk-trasy.”.
@@ -1162,7 +1162,9 @@ const POLA_POSTEPU_TRASY = ['status', 'start_o', 'koniec_o', 'koniec_klik', 'zmi
   // a pominięte tu nie zmieniają odcisku zapisów biura czekających w kolejce od przed aktualizacji (brak fałszywych konfliktów)
   'drogi_platne', 'platne_km', 'droga_auta', 'drogi_do_sprawdzenia', 'drogi_odcisk', 'drogi_sprawdz',
   // wizyty IKOL (14.12.2026, G): liczy serwer z pozycji lokalizatora — to nie plan z formularza
-  'ikol_przebieg'];
+  'ikol_przebieg',
+  // „Załadowane” z magazynu (18.12.2026): przynosi program z Panelu — to nie plan z formularza
+  'zaladowane'];
 const POLA_POSTEPU_PUNKTU = ['status', 'powod', 'notatka', 'odebral', 'zamkniete_o', 'lat', 'lon', 'mapa_lat', 'mapa_lon',
   'ile_zalacznikow', 'zalaczniki', 'przyjete_auto', 'zamkniete_auto_o', 'zamkniete_auto', 'otwarto_o', 'numer_kierowcy',
   'zaladowano_o', 'zaladunek_zgodny', 'zaladunek_prob', 'zamknal', 'do_przyjecia', 'przyjal', 'przyjeto_o', 'zwrot_powod',
@@ -2884,7 +2886,7 @@ function oknoKodowAplikacji() {
     tytul: 'Kody QR aplikacji', ikona: 'telefon',
     konto: true,
     tresc: `<p class="konto-drobne">Zeskanuj kod aparatem telefonu, otwórz stronę i dodaj ją do ekranu
-        głównego. Aplikacje hali, GK Strefa Płyt i GK Flota — konto GK (imię i nazwisko oraz hasło);
+        głównego. GK Produkcja, GK Strefa Płyt i GK Flota — konto GK (imię i nazwisko oraz hasło);
         inne logowanie jest opisane przy aplikacji.</p>
       <div class="kody-aplikacji" id="kody-aplikacji"><p class="konto-drobne">Wczytuję…</p></div>`,
     // Jak w każdym oknie GK (2026-10-16): drugorzędny „Zamknij” obrysowany po lewej,
@@ -3019,7 +3021,7 @@ function rysujMojeKonto(el) {
         ${!jestAdministratorem() && !jestPrezesem() ? `<button type="button" id="mk-role">${ikonka('zamek')}Moje uprawnienia</button>` : ''}
       </div>
       ${!maKodyQR() && jestAdministratorem() ? `<p class="male slaby">Kody QR aplikacji są dla kont z GK Produkcja.
-        Zalogowano kontem awaryjnym tego programu — zaloguj się swoim kontem z Panelu (imię i nazwisko), żeby je zobaczyć.</p>` : ''}
+        Zalogowano kontem awaryjnym tego programu — zaloguj się swoim kontem z GK Produkcja (imię i nazwisko), żeby je zobaczyć.</p>` : ''}
       ${wyborPersonalizacji()}
       ${trescZmianySekretu('Zmień hasło', wyloguj)}
     </div>`;

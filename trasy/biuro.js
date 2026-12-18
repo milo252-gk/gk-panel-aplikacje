@@ -10,6 +10,9 @@ EKRANY.pulpit = {
   tylkoBiuro: true,
   async rysuj(pole, param) {
     const data = param.data || dzisiaj();
+    // 18.12: numer rysowania z pokazEkran (jak w EKRANY.trasa) — po „await” starsze rysowanie (szybka zmiana dnia) nie
+    // nadpisuje ekranu, który narysowało nowsze.
+    const nr = numerRysowaniaEkranu;
     // P-1 (właściciel 17.12): kafelki sprzedaży stoją na górze — ich dane idą razem z Pulpitem, żeby wstawić je od pierwszego
     // rysunku (dorysowane później spychałyby w dół wszystko, co już widać). Wolny serwer sprzedaży nie wstrzymuje Pulpitu
     // dłużej niż 3 s — wtedy kafelki dochodzą, gdy przyjdą.
@@ -27,6 +30,7 @@ EKRANY.pulpit = {
     // wrócą, nie piszemy „Wszystko w porządku”, bo to mogłoby być nieprawdą).
     const podglad = jestPodgladem();
     if (!podglad) await listaKierowcow().catch(() => []);       // lista do filtra „Kierowca”
+    if (nr !== numerRysowaniaEkranu) return;
     const nieudaneWidoczne = podglad ? p.nieudane
       : filtrujPulpit(p.nieudane, czytajFiltryPulpitu(), AKCESORIA_PULPITU.nieudane(p.trasy));
     pulpitSprawy = {
@@ -561,11 +565,15 @@ EKRANY.trasy = {
     const data = param.data || dzisiaj();
     const od = param.od || (admin ? data : przesunDate(dzisiaj(), -30));
     const doDnia = param.do || data;
+    // 18.12: numer rysowania z pokazEkran — szybka zmiana dnia (jutro, zaraz potem dziś) nie może zostawić na ekranie tras
+    // z wolniejszej, starszej odpowiedzi; po każdym „await” sprawdzamy, że nikt nie zaczął nowszego rysowania.
+    const nr = numerRysowaniaEkranu;
     // Biuro widzi też zlecenia odwołane (na końcu, wyszarzone) — zostały
     // w historii, bo miały dowody albo czekające zapisy telefonu.
     const trasy = admin
       ? await API.get('/api/trasy?odwolane=1&data=' + data)
       : await API.get(`/api/trasy?od=${od}&do=${doDnia}`);
+    if (nr !== numerRysowaniaEkranu) return;
     if (admin) trasy.sort((a, b) => (a.status === 'odwolana') - (b.status === 'odwolana'));
 
     if (!admin) {
@@ -589,12 +597,14 @@ EKRANY.trasy = {
     const kierowcy = await listaKierowcow();
     // ZAWSZE świeżo — inaczej po skasowaniu magazynu zostaje on na liście wyboru.
     await odswiezLokalizacje();
+    if (nr !== numerRysowaniaEkranu) return;
     // Widok „Tydzień” (właściciel 2026-11-16): pn–nd pod sobą; wybór pamiętany na tym urządzeniu.
     const zapisanyWidok = Pamiec.czytaj('widok_tras');
     const widok = param.widok || (zapisanyWidok === 'tydzien' || zapisanyWidok === 'lista' ? zapisanyWidok : 'dzien');
     if (widok === 'tydzien') { await rysujTydzienTras(pole, data, kierowcy); return; }
     if (widok === 'lista') { await rysujListeTras(pole, data, kierowcy); return; }
     const filtr = await filtrAutaTras(trasy);
+    if (nr !== numerRysowaniaEkranu) return;
     const f = czytajFiltry('trasy');
     if (param.filtrTymczasowy) Object.assign(f, { status: '', kierowca: '', auto: '', miejsce: '', od: '', do: '' }, param.filtrTymczasowy);
     const def = defFiltrowTras('dzien', trasy, kierowcy, filtr);
@@ -1043,9 +1053,11 @@ async function rysujListeTras(pole, data, kierowcy) {
   const MAKS_DNI = 366;
   const dni = Math.round((new Date(doDnia + 'T12:00:00') - new Date(od + 'T12:00:00')) / 86400000);
   if (dni > MAKS_DNI) od = przesunDate(doDnia, -MAKS_DNI);
+  const nr = numerRysowaniaEkranu;     // 18.12: jak w EKRANY.trasy — starsze rysowanie nie nadpisuje nowszego
   // Odwołane też (jak w widoku dnia); zakres dat po stronie serwera, reszta filtrów w przeglądarce.
   const trasy = await API.get(`/api/trasy?odwolane=1&od=${od}&do=${doDnia}`);
   const filtr = await filtrAutaTras(trasy);
+  if (nr !== numerRysowaniaEkranu) return;
   const def = defFiltrowTras('lista', trasy, kierowcy, filtr);
   const widoczne = zastosujFiltry(trasy, f, def.pola, AKCESORIA_TRAS);
   const wg = {};
@@ -1173,7 +1185,7 @@ function kartaTrasyTydzien(t, dzis) {
         ? `${t.ile_ok || 0} z ${t.ile || 0}` : `${t.ile || 0} ${odmiana(t.ile || 0, 'punkt', 'punkty', 'punktów')}`}${
         t.ile_nie ? `, <b class="kt-nie-tekst">${t.ile_nie} ${odmiana(t.ile_nie, 'nieudana', 'nieudane', 'nieudanych')}</b>` : ''}</span>${
         t.ile_do_przyjecia ? `<span class="plakietka p-uwaga kt-uwaga">${ikonka('klepsydra', 16)}${t.ile_do_przyjecia} do zatwierdzenia</span>` : ''}${
-        t.ile_uwag ? `<b class="kt-uwaga">${ikonka('ostrzezenie', 16)}uwagi: ${t.ile_uwag}</b>` : ''}</span>
+        t.ile_uwag ? `<b class="kt-uwaga">${ikonka('ostrzezenie', 16)}uwagi: ${t.ile_uwag}</b>` : ''}${plakietkaZaladowane(t, 'krotko')}</span>
     </button>`;
   if (!dluga) return karta;
   return `<div class="kt-opak">${karta}
@@ -1197,10 +1209,12 @@ function napisPustegoDnia(saTrasyPrzedFiltrami) {
 async function rysujTydzienTras(pole, data, kierowcy) {
   const pon = poczatekTygodnia(data);
   const niedz = przesunDate(pon, 6);
+  const nr = numerRysowaniaEkranu;     // 18.12: jak w EKRANY.trasy — szybka zmiana tygodnia nie zostawia starszego tygodnia
   // Biuro widzi też odwołane (na końcu dnia, wyszarzone) — jak w widoku dnia. klienci=1: nazwy klientów na kartach.
   const trasy = await API.get(`/api/trasy?odwolane=1&od=${pon}&do=${niedz}&klienci=1`);
   trasy.sort((a, b) => (a.status === 'odwolana') - (b.status === 'odwolana') || a.id - b.id);
   const filtr = await filtrAutaTras(trasy);
+  if (nr !== numerRysowaniaEkranu) return;
   const f = czytajFiltry('trasy');
   const def = defFiltrowTras('tydzien', trasy, kierowcy, filtr);
   const widoczne = zastosujFiltry(trasy, f, def.pola, AKCESORIA_TRAS);
@@ -2148,10 +2162,64 @@ function kartaTrasy(t) {
         <span class="adres">${opisTrasyHtml(t)}</span>
         <span class="dopisek">${t.ile_ok} ${odmiana(t.ile_ok, 'dostarczona', 'dostarczone', 'dostarczonych')}${
           t.ile_nie ? ', ' + t.ile_nie + ' ' + odmiana(t.ile_nie, 'nieudana', 'nieudane', 'nieudanych') : ''}
-          z ${t.ile}${t.ile_uwag ? ` · <span class="plakietka p-uwaga">${ikonka('ostrzezenie')}Uwagi w trasie: ${t.ile_uwag}</span>` : ''}${t.ile_do_przyjecia ? ` · <span class="plakietka p-uwaga">${ikonka('klepsydra')}${t.ile_do_przyjecia + ' do zatwierdzenia'}</span>` : ''}</span>
+          z ${t.ile}${t.ile_uwag ? ` · <span class="plakietka p-uwaga">${ikonka('ostrzezenie')}Uwagi w trasie: ${t.ile_uwag}</span>` : ''}${t.ile_do_przyjecia ? ` · <span class="plakietka p-uwaga">${ikonka('klepsydra')}${t.ile_do_przyjecia + ' do zatwierdzenia'}</span>` : ''}${
+          t.zaladowane ? ' · ' + plakietkaZaladowane(t) : ''}</span>
       </span>
       <span class="prawo"><span class="plakietka p-${t.status}">${escHtml(etykietaStatusuTrasy(t.status))}</span></span>
     </button>`;
+}
+
+/* ---- „Załadowane” (właściciel 18.12): magazyn zrobił w GK Produkcja zadanie „Załaduj auto” ze zdjęciem. Program przynosi z Panelu
+   godzinę, osobę i kopię zdjęć — pole `zaladowane: {kiedy, kto[, zdjecia]}` trasy jest tylko, gdy magazyn załadował (starszy
+   program albo starszy Panel — pola nie ma i nic się nie rysuje). Na listach plakietka, na ekranie trasy przycisk ze zdjęciem. */
+function godzinaZaladunku(z) {
+  const m = /[ T](\d{2}:\d{2})/.exec(String((z && z.kiedy) || ''));
+  return m ? m[1] : '';
+}
+function napisZaladowane(z, calaOsoba) {
+  if (!z) return '';
+  const kto = String(z.kto || '').trim();
+  const godz = godzinaZaladunku(z);
+  return ['Załadowane' + (godz ? ' ' + godz : ''), calaOsoba ? kto : kto.split(/\s+/)[0]].filter(Boolean).join(' · ');
+}
+/* `tryb`: '' — lista i Dzień (karta trasy to już przycisk, więc zwykła plakietka), 'krotko' — Tydzień (wąska kolumna: bez osoby,
+   pełny opis w podpowiedzi), 'ekran' — ekran trasy: pełna osoba i obok odnośnik „zdjęcie” (jak zdjęcie przy uwadze kierowcy). */
+function plakietkaZaladowane(t, tryb) {
+  const z = t && t.zaladowane;
+  if (!z || typeof z !== 'object') return '';
+  const opis = 'Magazyn załadował auto' + (z.kiedy ? ' ' + chwilaNaEkranie(z.kiedy) : '') + (z.kto ? ' · ' + z.kto : '');
+  const napis = tryb === 'krotko' ? napisZaladowane({ kiedy: z.kiedy }) : napisZaladowane(z, tryb === 'ekran');
+  return `<span class="plakietka p-dostarczone" data-zaladowane-znak title="${escHtml(opis)}">${ikonka('paczka')}${escHtml(napis)}</span>${
+    tryb === 'ekran' && (z.zdjecia || []).length
+      ? ` <a href="#" class="zaladowane-zdjecie" data-zaladowane="${escHtml(t.id)}" title="Zobacz zdjęcie załadunku">${ikonka('aparat')}zdjęcie</a>` : ''}`;
+}
+function oknoZdjeciaZaladowane(t) {
+  const z = (t && t.zaladowane) || {};
+  okno({
+    tytul: 'Załadunek auta · ' + napisNrTrasy(t), ikona: 'paczka',
+    tresc: `<div class="karta scisla okno-sekcja" id="zal-blok">
+        <div><b>${escHtml(napisZaladowane(z, true))}</b></div>
+        ${z.kiedy ? `<div class="male slaby">${escHtml(chwilaNaEkranie(z.kiedy))}</div>` : ''}
+        <div class="galeria" data-zaladunek-zdjecia></div>
+        <div class="male slaby">Zdjęcie zrobił magazyn w GK Produkcja (zadanie „Załaduj auto”).</div>
+      </div>`,
+    poOtwarciu: pole => { wstawZdjeciaZaladunku(pole, z); },
+    przyciski: [{ napis: 'Zamknij', klik: zamknij => zamknij() }],
+  });
+}
+async function wstawZdjeciaZaladunku(pole, z) {
+  const miejsce = pole && pole.querySelector('[data-zaladunek-zdjecia]');
+  const pliki = ((z && z.zdjecia) || []).filter(Boolean);
+  if (!miejsce || !pliki.length) return;
+  let tok;
+  try { tok = await tokenDoPlikow(); } catch (e) { miejsce.textContent = 'Zdjęcie nie wczytało się — spróbuj za chwilę.'; return; }
+  miejsce.innerHTML = pliki.map((plik, i) => {
+    const adres = adresPliku(plik, tok);
+    const rodzaj = 'Załadunek auta' + (pliki.length > 1 ? ' ' + (i + 1) : '');
+    return `<a class="dowod" href="${escHtml(adres)}" target="_blank" rel="noopener" data-powieksz="${escHtml(adres)}"
+        data-rodzaj="${escHtml(rodzaj)}" title="${escHtml(rodzaj)}"><img src="${escHtml(adres)}" alt="${escHtml(rodzaj)}" loading="lazy"></a>`;
+  }).join('');
+  if (typeof podepnijPowiekszenia === 'function') podepnijPowiekszenia(pole.querySelector('#zal-blok') || pole);
 }
 
 /* Biuro dopisuje uwagę za kierowcę (np. po telefonie): ten sam zapis co z telefonu kierowcy, ale od razu na serwerze. */
@@ -2372,6 +2440,7 @@ function naglowekTrasy(t) {
           <div class="trasa-skrot-opis">
             <div class="trasa-skrot-glowne">${plakietkaNrTrasy(t)}${t.nazwa ? `<b>${escHtml(t.nazwa)}</b>` : ''}
               <span class="plakietka p-${escHtml(t.status)}">${escHtml(etykietaStatusuTrasy(t.status))}</span>
+              ${plakietkaZaladowane(t, 'ekran')}
               <span class="male slaby trasa-postep">${postep}</span></div>
           </div>
           <div class="przyciski">
@@ -2572,8 +2641,12 @@ EKRANY.trasa = {
     if (param.nowa) return kontoBiura() ? rysujNowaTrase(pole, param) : pokazEkran('trasy', { data: param.nowa.data });
     const id = param.id || (trasaWEdycji && trasaWEdycji.id);
     if (!id) return pokazEkran('trasy');
-    trasaWEdycji = await API.get('/api/trasy/' + id);
-    const t = trasaWEdycji;
+    // 18.12: numer rysowania z pokazEkran — po każdym „await” sprawdzamy, że nikt nie zaczął w tym czasie nowszego rysowania
+    // (szybka zmiana dnia albo trasy); starsze rysowanie nie nadpisuje wtedy tytułu ani treści nowszego ekranu.
+    const nr = numerRysowaniaEkranu;
+    const t = await API.get('/api/trasy/' + id);
+    if (nr !== numerRysowaniaEkranu) return;
+    trasaWEdycji = t;
     const admin = kontoBiura();      // podgląd tras dostaje ten sam widok co kierowca: bez pól i przycisków zmian
     document.getElementById('tytul-ekranu').textContent =
       napisNrTrasy(t) + ' · ' + (t.nazwa || 'Trasa') + ' · ' + dzienNaEkranie(t.data);
@@ -2581,6 +2654,7 @@ EKRANY.trasa = {
     const kierowcy = await listaKierowcow();
     // Świeży stan aut: GK Flota mogła od rana uznać któreś za niesprawne.
     if (admin) stan.pojazdy = await API.get('/api/pojazdy').catch(() => stan.pojazdy);
+    if (nr !== numerRysowaniaEkranu) return;
     const busy = stan.pojazdy.filter(p => p.aktywny || p.id === t.pojazd);
     ETA.policz(t);
     ETA.pilnuj(t);                   // godziny punktów i koniec trasy idą z zegarem (co minutę)
@@ -2613,7 +2687,7 @@ EKRANY.trasa = {
           </div>
         </details>
       </div>` : `<div class="karta scisla">
-        <div class="nazwa-trasy">${plakietkaNrTrasy(t)}<span>${opisTrasyHtml(t)}</span></div>
+        <div class="nazwa-trasy">${plakietkaNrTrasy(t)}<span>${opisTrasyHtml(t)}</span>${plakietkaZaladowane(t, 'ekran')}</div>
         ${t.uwagi ? `<div class="wstega info" style="margin:10px 0 0">${ikonka('pinezka')}${escHtml(t.uwagi)}</div>` : ''}
       </div>`}
 
@@ -2711,6 +2785,7 @@ EKRANY.trasa = {
       </div>`;
 
     pole.querySelector('#tr-wroc').onclick = () => pokazEkran('trasy', { data: t.data });
+    pole.querySelectorAll('[data-zaladowane]').forEach(a => a.onclick = e => { e.preventDefault(); oknoZdjeciaZaladowane(t); });   // 18.12: zdjęcie załadunku
     pole.querySelectorAll('[data-uwaga-zdjecie]').forEach(a => a.onclick = async e => {
       e.preventDefault();
       window.open(adresPliku(a.dataset.uwagaZdjecie, await tokenDoPlikow()), '_blank', 'noopener');
@@ -2881,7 +2956,8 @@ EKRANY.trasa = {
 /* Tylko do odświeżania widoku (nie odcisk konfliktów kolejki biura — ten liczy app.js: odciskZrodla/planTrasy). Załadunek,
    „Sprawdzone — brak widocznych uszkodzeń” i „Zabrane” z telefonu też przerysowują ekran trasy (recenzja 7.12). */
 function odciskPostepuTrasy(t) {
-  return [t.status, t.start_o, t.koniec_o].concat((t.przystanki || []).map(p =>
+  // 18.12: „Załadowane” z magazynu też odświeża ekran (godzina zrobienia zadania).
+  return [t.status, t.start_o, t.koniec_o, (t.zaladowane && t.zaladowane.kiedy) || ''].concat((t.przystanki || []).map(p =>
     [p.id, p.status, p.zamkniete_o, p.do_przyjecia, p.przyjeto_o, p.zaladowano_o, p.plyty_sprawdzone, p.zabrane_o,
       p.zaladuje_pozniej_o, p.notatka_zaladunku].join('|'))).join(';');
 }
@@ -3505,6 +3581,8 @@ function osZDziennika(lista, opcje) {
       ? escHtml(z.kto_imie) + (z.rola && nazwaRoliKonta(z).toLowerCase() !== String(z.kto_imie).toLowerCase()
         ? ' (' + escHtml(nazwaRoliKonta(z)) + ')' : '')
         + (z.kto_przypuszczalnie ? ' — prawdopodobnie' : '')
+      // Audyt końcowy 18.12: WZ od magazynu zapisuje program (wynik z huba) — osoba jest już w opisie, tu skąd przyszło.
+      : z.typ === 'wz_magazyn_wynik' ? 'Magazyn — GK Produkcja'
       : 'wykonawca nieznany';
     return `<li class="${klasaZdarzenia(z)}">
       ${o.klient && z.klient ? '<b>' + escHtml(z.klient) + '</b> — ' : ''}${escHtml(z.opis)}
@@ -3705,7 +3783,7 @@ function oknoSzczegolowPunktu(t, id) {
             <select id="sp-rodzaj">${opcjeRodzajuNaszych(p.rodzaj)}</select></label>
           <label class="plaska"><input type="checkbox" id="sp-wz-magazyn"${p.wz_magazyn ? ' checked' : ''}>
             <span>Transport wewnętrzny — WZ od magazynu</span></label>
-          <div class="male slaby">Magazyn dostanie w GK Produkcja zadanie i doda WZ (numer albo zdjęcie) — wyjazdu to nie wstrzymuje.</div>` : ''}
+          <div class="male slaby">Magazyn dostanie w GK Produkcja zadanie i doda WZ (zdjęcie lub plik) — wyjazdu to nie wstrzymuje.</div>` : ''}
         ${htmlWymogowPunktu(p)}
         <div class="dwie">
           <label>Okno czasowe od<input type="time" id="sp-od" value="${escHtml(p.okno_od || '')}"></label>
@@ -4861,7 +4939,7 @@ async function pobierzCsv(nazwa, od, doDnia, kierowcaId, dodatki) {
 const NAZWY_ZESTAWIEN = { dostawy: 'Dostawy', trasy: 'Trasy', klienci: 'Klienci', raporty: 'Raporty kierowców', 'raport-pracy-pelny': 'Raport pracy' };
 /* Pliki ze Statystyk (Excel, PDF, CSV) pobiera tylko Szef Sprzedaży i Menedżer (decyzja właściciela 11.12) — biuro ogląda
    Statystyki bez „Pobierz”; serwer i tak odmawia (403). */
-function mozePobieracPliki() { return czytaJakSzef(); }      // + Prezes (14.12, jak w Panelu GK od 11.12)
+function mozePobieracPliki() { return czytaJakSzef(); }      // + Prezes (14.12, jak w GK Produkcja od 11.12)
 function menuPobierz(grupy, opcje) {
   if (typeof GKPliki === 'undefined' || (jestPodgladem() && !jestPrezesem()) || !mozePobieracPliki()) return '';
   return GKPliki.menu(Object.assign({ grupy: grupy.map(g => (typeof g === 'string'
@@ -5203,8 +5281,8 @@ function kartaKontKierowcow(ustawienia, konta) {
       ${mozna ? '<button class="maly glowny" id="u-nowy-kierowca">+ Dodaj kierowcę</button>' : ''}</div>
     <div class="wstega info">${mozna
       ? 'Kierowcę zakładasz tutaj — konto powstaje w <b>GK Produkcja</b>, jedno dla osoby we wszystkich aplikacjach GK. Hasło startowe: <b>haslo123</b>.'
-      : powod === 'awaryjny' ? 'Kierowców zakłada osoba z kontem z Panelu — zaloguj się swoim kontem z Panelu.'
-        : 'Teraz kierowców zakłada się w <b>Panelu → Ustawienia → Pracownicy</b> (brak połączenia z Panelem).'}</div>
+      : powod === 'awaryjny' ? 'Kierowców zakłada osoba z kontem z GK Produkcja — zaloguj się swoim kontem z GK Produkcja.'
+        : 'Teraz kierowców zakłada się w <b>GK Produkcja → Ustawienia → Pracownicy</b> (brak połączenia z GK Produkcja).'}</div>
     ${blokKierowcowZablokowanych(konta)}
     <div class="tabela-przewijana"><table>
       <thead><tr><th>Imię</th><th>Login</th><th>Telefon</th><th></th></tr></thead>
@@ -5999,19 +6077,19 @@ function kartaKontAdmina(ustawienia, u) {
             : kontaZespolu(ustawienia) ? '<button class="maly glowny" id="u-nowe-konto">+ Dodaj osobę</button>' : ''}</div>
         ${!ustawienia.konta_z_panelu ? '' : kontaZespolu(ustawienia) ? `<div class="wstega info">Kierowców
           i biuro zakładasz tutaj — konto powstaje w <b>GK Produkcja</b>, jedno dla osoby
-          we wszystkich aplikacjach GK. Inne role zmienia się w <b>Panelu → Ustawienia → Pracownicy</b>.</div>`
+          we wszystkich aplikacjach GK. Inne role zmienia się w <b>GK Produkcja → Ustawienia → Pracownicy</b>.</div>`
           : `<div class="wstega info">Konta zakłada się
-          w <b>Panelu → Ustawienia → Pracownicy</b> — jedno konto osoby we wszystkich
+          w <b>GK Produkcja → Ustawienia → Pracownicy</b> — jedno konto osoby we wszystkich
           aplikacjach GK; tutaj ustawisz tylko bazę wyjazdową.${(ustawienia.konta_zespolu || {}).powod === 'awaryjny'
-            ? ' Kierowców i biuro może tu zakładać Szef Sprzedaży z kontem z Panelu — zaloguj się nim.' : ''}</div>`}
+            ? ' Kierowców i biuro może tu zakładać Szef Sprzedaży z kontem z GK Produkcja — zaloguj się nim.' : ''}</div>`}
         ${wstegaLogowaniaZInternetu(ustawienia.logowanie_z_internetu)}
         <div class="tabela-przewijana"><table class="tabela-karty">
           <thead><tr><th>Imię</th><th>Login</th><th>Rola</th><th>Telefon</th><th></th></tr></thead>
           <tbody>${u.map(x => `<tr style="${x.aktywny ? '' : 'opacity:.5'}">
             <td><b>${escHtml(x.imie)}</b>${x.aktywny ? '' : ' <span class="male">(wyłączone)</span>'}
-              ${x.zrodlo === 'gk' ? ' <span class="plakietka p-planowana">z Panelu</span>' : ''}
+              ${x.zrodlo === 'gk' ? ' <span class="plakietka p-planowana">z GK Produkcja</span>' : ''}
               ${x.zrodlo === 'gk' && x.pin_w_panelu && x.aktywny
-                ? '<br><span class="male slaby">bez hasła — „Resetuj hasło” albo Panel</span>' : ''}
+                ? '<br><span class="male slaby">bez hasła — „Resetuj hasło” albo GK Produkcja</span>' : ''}
               ${x.zrodlo === 'gk' && x.aktywny && x.haslo_do_zmiany
                 ? '<br><span class="male slaby">hasło startowe — ustawi przy pierwszym logowaniu</span>' : ''}
               ${opisBlokadyZInternetu(x.z_internetu)}</td>
@@ -6122,7 +6200,7 @@ function oknoKonta_admin(k) {
     tytul: nowe ? 'Dodaj osobę' : 'Konto: ' + k.imie,
     tresc: `
       ${zPanelu ? `<div class="wstega info">Konto z GK Produkcja. Imię, rolę,
-        telefon, hasło i wyłączenie konta zmienia się w <b>Panelu → Ustawienia → Pracownicy</b>.${zespol
+        telefon, hasło i wyłączenie konta zmienia się w <b>GK Produkcja → Ustawienia → Pracownicy</b>.${zespol
           ? ' Ta osoba ma też role spoza GK Strefa Płyt (np. kierownik albo Menedżer) — dlatego nie tutaj.' : ''}</div>` : ''}
       <label>Imię i nazwisko<input id="ko-imie" value="${escHtml(k.imie)}" autocapitalize="words" ${blok}></label>
       <label>Login ${nowe ? '' : '<span class="slaby">(nie da się zmienić)</span>'}
@@ -6156,7 +6234,7 @@ function oknoKonta_admin(k) {
         Konto aktywne</label>`}
       ${zPanelu && zespol && menedzerKont() && k.aktywny && !k.sekrety_w_hali && k.rola !== 'prezes' && !(stan.uz && stan.uz.id === k.id) ? `
         <fieldset><legend>Hasło</legend>
-          <p class="male slaby" style="margin:0 0 10px">Jako Menedżer możesz zresetować hasło tej osoby — tak jak w Panelu
+          <p class="male slaby" style="margin:0 0 10px">Jako Menedżer możesz zresetować hasło tej osoby — tak jak w GK Produkcja
             → Ustawienia → Pracownicy. Osoba ustawi nowe przy logowaniu.</p>
           <div class="przyciski-konta">
             <button type="button" data-akcja-konta="resetuj_konto" title="Hasło haslo123 — osoba ustawi nowe przy logowaniu">Resetuj hasło</button>
@@ -6261,7 +6339,7 @@ function oknoKontaZespolu(k) {
     tresc: `
       <div class="wstega info">${nowe
         ? 'Konto powstaje w GK Produkcja — to samo we wszystkich aplikacjach GK.'
-        : 'Konto z Panelu — zmiana zapisuje się w Panelu i we wszystkich aplikacjach GK.'}</div>
+        : 'Konto z GK Produkcja — zmiana zapisuje się w GK Produkcja i we wszystkich aplikacjach GK.'}</div>
       <div class="wstega blad" id="kz-blad" hidden></div>
       <label>Imię i nazwisko<input id="kz-imie" value="${imie}" autocapitalize="words"
              autocomplete="off" placeholder="np. Jan Kowalski"></label>
@@ -6283,7 +6361,7 @@ function oknoKontaZespolu(k) {
           ustawi własne hasło.</p>`
         : `<label class="plaska"><input type="checkbox" id="kz-aktywny" ${k.aktywny ? 'checked' : ''}>
           Konto aktywne</label>
-        <p class="male slaby" style="margin:-4px 0 12px">Usuwa Menedżer w Panelu → Ustawienia → Pracownicy —
+        <p class="male slaby" style="margin:-4px 0 12px">Usuwa Menedżer w GK Produkcja → Ustawienia → Pracownicy —
           tu możesz wyłączyć konto.</p>
         <fieldset><legend>Hasło</legend>
           <p class="male slaby" style="margin:0 0 10px">Nikt nie zna niczyjego hasła — możesz tylko
@@ -6476,7 +6554,7 @@ function kartaKopii(u) {
       <button id="u-kopia-teraz">Zrób kopię teraz</button>
     </div>
     ${jakDziala(`<p>Razem ze zdjęciami idą podpisy, a kopia trafia też do folderu <code>kopie/</code> obok programu.
-      Kopie idą do podfolderu <code>GK-Trasy</code> (baza i pliki — tak samo jak w Panelu). Program trzyma
+      Kopie idą do podfolderu <code>GK-Trasy</code> (baza i pliki — tak samo jak w GK Produkcja). Program trzyma
       7 kopii dziennych, 4 tygodniowe i 12 miesięcznych. W kopii nie ma haseł ani kluczy (tokeny, klucze połączeń, hasła
       poczty i IKOL-a) — po przywróceniu wpisuje się je od nowa.</p>
       <p>Brak udanej kopii przez ponad dobę albo niedostępny folder włącza alarm: wstęgę na pulpicie i powiadomienie
@@ -6625,7 +6703,7 @@ function kartaDostepu(u) {
   const tunel = u.tunel || {};
   const p = u.pages || {};
   const stanTunelu = { dziala: 'działa', uruchamiam: 'łączy się', blad: 'błąd', wylaczony: 'wyłączony' }[tunel.stan] || '—';
-  const stanPages = !p.lokalne ? 'kopia testowa' : !p.hub_odpisal ? 'czeka na Panel' : p.blad ? 'błąd'
+  const stanPages = !p.lokalne ? 'kopia testowa' : !p.hub_odpisal ? 'czeka na GK Produkcja' : p.blad ? 'błąd'
     : !p.opublikowano ? 'nie wysłano' : p.starsza ? 'wysyła nową wersję' : 'aktualny';
   // Nagłówek mówi stan obu części jak w Panelu („Tunel: …”, „GitHub Pages: …”): zielony = działa, czerwony = błąd.
   const klasa = (dobrze, zle) => zle ? 'p-nieudane' : dobrze ? 'p-dostarczone' : 'p-oczekuje';
@@ -6717,7 +6795,7 @@ function zmienionoTunel(poprzednie) {
 function kartaPages(u) {
   const p = u.pages || {};
   const plakietka = !p.lokalne ? '<span class="plakietka p-oczekuje">kopia testowa</span>'
-    : !p.hub_odpisal ? '<span class="plakietka p-oczekuje">czeka na Panel</span>'
+    : !p.hub_odpisal ? '<span class="plakietka p-oczekuje">czeka na GK Produkcja</span>'
       : p.blad ? '<span class="plakietka p-nieudane">błąd</span>'
         : !p.opublikowano ? '<span class="plakietka p-oczekuje">nie wysłano</span>'
           : p.starsza ? '<span class="plakietka p-w_toku">wysyła nową wersję</span>'
@@ -6725,12 +6803,12 @@ function kartaPages(u) {
   const kiedy = t => escHtml(czasNaEkran(t));
   return `<section class="czesc-dostepu" id="u-pages">
     <div class="karta-gora"><h3>Stały adres (GitHub Pages)</h3>${plakietka}</div>
-    ${!p.lokalne ? `<div class="wstega uwaga">Ta kopia programu nie zgłasza adresu Panelowi Zarządczemu GK (kopia
+    ${!p.lokalne ? `<div class="wstega uwaga">Ta kopia programu nie zgłasza adresu GK Produkcja (kopia
         testowa albo druga kopia na innym porcie).</div>` : ''}
     ${p.lokalne && !p.hub_odpisal ? `<div class="wstega uwaga">Program GK Produkcja jeszcze się nie odezwał.
         Sprawdź, czy program GK Produkcja działa na tym komputerze (w nowej wersji).</div>` : ''}
     ${p.blad ? `<div class="wstega uwaga">Program GK Produkcja nie wysłał adresu na GitHub:
-        ${escHtml(p.blad)} Panel ponawia sam; szczegóły w Panelu → Ustawienia → Serwer → Dostęp z telefonów.</div>` : ''}
+        ${escHtml(p.blad)} GK Produkcja ponawia sama; szczegóły w GK Produkcja → Ustawienia → Serwer → Dostęp z telefonów.</div>` : ''}
     <p class="male">Stały adres aplikacji dla telefonów — ten sam po każdym restarcie komputera. Wysyła go program GK Produkcja.</p>
     ${p.adres ? `<div class="wstega info">Adres dla telefonów:<br>
         <a href="${escHtml(p.adres)}" target="_blank" rel="noopener"
@@ -6747,8 +6825,8 @@ function kartaPages(u) {
             ${p.adres_aktualny ? ikonka('haczyk') : '<span class="slaby">(inny niż bieżący tunel)</span>'}`
             : '—'}${p.adres_zmieniono ? ` <span class="slaby">· ${kiedy(p.adres_zmieniono)}</span>` : ''}</td></tr>
     </table>`, 'u-pages-serwis')}
-    ${jakDziala(`<p>Na GitHub Pages leży sam wygląd aplikacji, bez danych firmy. Program podaje Panelowi Zarządczemu GK
-      adres tunelu i swoją wersję, a Panel wysyła je na GitHub tym samym tokenem co aplikacje hali — zwykle w ciągu minuty
+    ${jakDziala(`<p>Na GitHub Pages leży sam wygląd aplikacji, bez danych firmy. Program podaje GK Produkcja
+      adres tunelu i swoją wersję, a GK Produkcja wysyła je na GitHub tym samym tokenem co własne strony — zwykle w ciągu minuty
       po uruchomieniu albo aktualizacji. Telefony dostają nowy adres same.</p>`)}
   </section>`;
 }
@@ -6975,34 +7053,34 @@ function kartaKontGK(u) {
     : s.kiedy ? ('<span class="plakietka p-dostarczone">' + ikonka('haczyk') + 'połączony</span>')
     : '<span class="plakietka p-w_toku">łączy się</span>';
   return zwin('Konta GK (GK Produkcja)', plakietka, `
-    ${lok.auto ? `<div class="wstega ok">${ikonka('haczyk')}Połączono samo z Panelem na tym komputerze (${escHtml(u.hub_adres || '')}).</div>`
-      : lok.plik === 'wylaczone' ? `<div class="wstega uwaga">Połączenie jest wyłączone w Panelu → Ustawienia →
-        Serwer → Połączenia GK — program nie łączy się sam, dopóki Menedżer w Panelu go nie włączy.</div>`
-      : lok.plik === 'reczny' && !s.kiedy ? `<div class="wstega uwaga">W Panelu utworzono klucz ręcznie — wklej go w „Dla serwisu”
-        albo w Panelu kliknij „Połącz na tym komputerze”.</div>`
+    ${lok.auto ? `<div class="wstega ok">${ikonka('haczyk')}Połączono samo z GK Produkcja na tym komputerze (${escHtml(u.hub_adres || '')}).</div>`
+      : lok.plik === 'wylaczone' ? `<div class="wstega uwaga">Połączenie jest wyłączone w GK Produkcja → Ustawienia →
+        Serwer → Połączenia GK — program nie łączy się sam, dopóki Menedżer w GK Produkcja go nie włączy.</div>`
+      : lok.plik === 'reczny' && !s.kiedy ? `<div class="wstega uwaga">W GK Produkcja utworzono klucz ręcznie — wklej go w „Dla serwisu”
+        albo w GK Produkcja kliknij „Połącz na tym komputerze”.</div>`
       : lok.odlaczony ? '<div class="male slaby">Odłączono ręcznie — program nie łączy się sam.</div>' : ''}
-    <p class="male">Konta wszystkich aplikacji GK zakłada się w <b>Panelu → Ustawienia → Pracownicy</b>; program pobiera je co 5 minut
-      i logowanie działa dalej, gdy Panel chwilowo nie odpowiada.</p>
+    <p class="male">Konta wszystkich aplikacji GK zakłada się w <b>GK Produkcja → Ustawienia → Pracownicy</b>; program pobiera je co 5 minut
+      i logowanie działa dalej, gdy GK Produkcja chwilowo nie odpowiada.</p>
     <div class="male ${u.hub_klucz_ustawiony ? '' : 'slaby'}">
       ${u.hub_klucz_ustawiony ? (ikonka('haczyk') + 'Klucz ustawiony') : 'Klucz nie jest ustawiony'}</div>
     ${dlaSerwisu(`<div class="dwie">
-      <label>Adres Panelu
+      <label>Adres GK Produkcja
         <input id="u-hub-adres" value="${escHtml(u.hub_adres || '')}"
                autocapitalize="none" placeholder="http://127.0.0.1:8790"></label>
-      <label>Klucz Panelu
+      <label>Klucz GK Produkcja
         <input id="u-hub-klucz" type="password" autocomplete="new-password"
                placeholder="${u.hub_klucz_ustawiony
                  ? 'klucz jest zapisany — wklej nowy, żeby zmienić'
-                 : 'z Panelu: Ustawienia → Serwer → Połączenia GK'}"></label>
+                 : 'z GK Produkcja: Ustawienia → Serwer → Połączenia GK'}"></label>
     </div>
-    <p class="male slaby">Panel na tym komputerze łączy się sam — nic nie trzeba wklejać. Ręcznie (Panel na innym komputerze):
-      adres <b>https://…</b> i klucz z Panelu → Ustawienia → Serwer → Połączenia GK.</p>`, 'u-konta-gk-serwis')}
+    <p class="male slaby">GK Produkcja na tym komputerze łączy się sama — nic nie trzeba wklejać. Ręcznie (GK Produkcja na innym komputerze):
+      adres <b>https://…</b> i klucz z GK Produkcja → Ustawienia → Serwer → Połączenia GK.</p>`, 'u-konta-gk-serwis')}
     <div class="przyciski" style="margin-top:10px">
       <button class="glowny zapisz-ustawienia">Zapisz ustawienia</button>
-      <button id="u-hub-sprawdz" aria-label="Sprawdź połączenie z Panelem">Sprawdź</button>
+      <button id="u-hub-sprawdz" aria-label="Sprawdź połączenie z GK Produkcja">Sprawdź</button>
       ${lok.mozna && (!u.hub_klucz_ustawiony || lok.odlaczony || s.uwaga)
-        ? '<button id="u-hub-lokalnie">Połącz z Panelem na tym komputerze</button>' : ''}
-      ${u.hub_klucz_ustawiony ? `<button id="u-hub-pobierz" aria-label="Pobierz teraz konta z Panelu">Pobierz teraz</button>
+        ? '<button id="u-hub-lokalnie">Połącz z GK Produkcja na tym komputerze</button>' : ''}
+      ${u.hub_klucz_ustawiony ? `<button id="u-hub-pobierz" aria-label="Pobierz teraz konta z GK Produkcja">Pobierz teraz</button>
         <button id="u-hub-zapomnij">Odłącz</button>` : ''}
     </div>
     ${u.hub_klucz_ustawiony ? `
@@ -7014,33 +7092,33 @@ function kartaKontGK(u) {
            (nowe ${w.dodane || 0}, połączone ${w.polaczone || 0}, zmienione ${w.zmienione || 0},
            wyłączone ${w.wylaczone || 0}).`
         : s.kiedy ? `Ostatnia próba ${escHtml(czasNaEkran(s.kiedy))}.` : 'Jeszcze nie pobrane — pójdą za chwilę.'}
-        Kont z Panelu tutaj: <b>${s.z_panelu || 0}</b> · tutejszych czynnych: ${s.tutejsze || 0}.</div>
+        Kont z GK Produkcja tutaj: <b>${s.z_panelu || 0}</b> · tutejszych czynnych: ${s.tutejsze || 0}.</div>
       <div class="male" style="margin-top:6px">${adm.z_panelu
-        ? `Login <b>admin</b> = konto z Panelu <b>${escHtml(adm.z_panelu)}</b> — tutejszy awaryjny „admin” teraz nie wpuszcza.`
+        ? `Login <b>admin</b> = konto z GK Produkcja <b>${escHtml(adm.z_panelu)}</b> — tutejszy awaryjny „admin” teraz nie wpuszcza.`
         : `Login <b>admin</b> = tutejsze konto awaryjne${adm.w_panelu && !adm.swiezy
-          ? ` — konta z Panelu nie pobrały się od ponad ${Number(adm.po_godz) || 24} h` : ''}.`}</div>
+          ? ` — konta z GK Produkcja nie pobrały się od ponad ${Number(adm.po_godz) || 24} h` : ''}.`}</div>
       ${(s.bez_pinu || []).length ? `<div class="wstega uwaga" style="margin-top:8px">
-        Bez hasła („Resetuj hasło” przy koncie albo w Panelu → Ustawienia → Pracownicy):
+        Bez hasła („Resetuj hasło” przy koncie albo w GK Produkcja → Ustawienia → Pracownicy):
         <b>${s.bez_pinu.map(escHtml).join(', ')}</b></div>` : ''}
       ${(w.ostrzezenia || []).length ? `<div class="wstega uwaga" style="margin-top:8px">
         ${w.ostrzezenia.map(x => `<div>${escHtml(x)}</div>`).join('')}</div>` : ''}
 
-      <h3 style="margin-top:16px">Przenieś konta do Panelu</h3>
-      <p class="male">Jednorazowo przenosi konta założone tutaj do Panelu — z obecnymi hasłami. Najpierw popraw w kontach
-        <b>pełne imię i nazwisko</b> — to w Panelu jest login.</p>
-      <button id="u-hub-przenies">Przenieś konta do Panelu</button>
+      <h3 style="margin-top:16px">Przenieś konta do GK Produkcja</h3>
+      <p class="male">Jednorazowo przenosi konta założone tutaj do GK Produkcja — z obecnymi hasłami. Najpierw popraw w kontach
+        <b>pełne imię i nazwisko</b> — to w GK Produkcja jest login.</p>
+      <button id="u-hub-przenies">Przenieś konta do GK Produkcja</button>
       ${imp ? `<div class="male" style="margin-top:8px">Przeniesiono ${escHtml(czasNaEkran(imp.kiedy))}:
         nowe ${imp.dodane || 0}, połączone ${imp.polaczone || 0},
         konflikty ${(imp.konflikty || []).length}.</div>
         ${(imp.konflikty || []).length ? `<div class="wstega uwaga" style="margin-top:8px">
           ${imp.konflikty.map(k => `<div><b>${escHtml(k.login)}</b>${k.powod
             ? ' — ' + escHtml(k.powod) : ''}</div>`).join('')}</div>` : ''}` : ''}` : ''}
-    ${jakDziala(`<p>Osoba loguje się wszędzie imieniem i nazwiskiem i tym samym hasłem; program trzyma kopię kont z Panelu.
-      Panel na tym komputerze robi klucz i podaje go programowi przez plik w profilu Windows.</p>
-      <p><b>Login „admin”</b> to konto Menedżera z Panelu — to samo hasło co w Panelu. Tutejszy awaryjny „admin” wpuszcza
-      tylko bez Panelu: gdy połączenie nie jest ustawione albo konta nie pobrały się od ponad
+    ${jakDziala(`<p>Osoba loguje się wszędzie imieniem i nazwiskiem i tym samym hasłem; program trzyma kopię kont z GK Produkcja.
+      GK Produkcja na tym komputerze robi klucz i podaje go programowi przez plik w profilu Windows.</p>
+      <p><b>Login „admin”</b> to konto Menedżera z GK Produkcja — to samo hasło co w GK Produkcja. Tutejszy awaryjny „admin” wpuszcza
+      tylko bez GK Produkcja: gdy połączenie nie jest ustawione albo konta nie pobrały się od ponad
       ${Number(adm.po_godz) || 24} godzin. Inni Menedżerowie logują się imieniem i nazwiskiem.</p>
-      <p>Przy przeniesieniu jadą tylko skróty haseł — nikt nie musi zmieniać hasła. Osoba, która już jest w Panelu pod tym
+      <p>Przy przeniesieniu jadą tylko skróty haseł — nikt nie musi zmieniać hasła. Osoba, która już jest w GK Produkcja pod tym
       samym imieniem i nazwiskiem, dostaje tylko rolę GK Strefa Płyt. Konto awaryjne „admin” zostaje tutaj.
       Powtórne przeniesienie niczego nie dubluje.</p>`)}`, 'u-konta-gk');
 }
@@ -7051,9 +7129,9 @@ function podepnijKontaGK(pole, ustawienia) {
   // Jak przy GK Flota: najpierw zapis tego, co wpisano obok, potem pytanie —
   // inaczej sprawdzalibyśmy stary klucz z bazy.
   if (sprawdz) sprawdz.onclick = async () => {
-    if (!val('u-hub-adres')) { komunikat('Wpisz adres Panelu', 'blad'); return; }
+    if (!val('u-hub-adres')) { komunikat('Wpisz adres GK Produkcja', 'blad'); return; }
     if (!val('u-hub-klucz') && !ustawienia.hub_klucz_ustawiony) {
-      komunikat('Wklej klucz z Panelu (Ustawienia → Serwer → Połączenia GK)', 'blad');
+      komunikat('Wklej klucz z GK Produkcja (Ustawienia → Serwer → Połączenia GK)', 'blad');
       return;
     }
     const zapisane = await sprobuj(() => API.post('/api/ustawienia', {
@@ -7068,9 +7146,9 @@ function podepnijKontaGK(pole, ustawienia) {
   if (lokalnie) lokalnie.onclick = async () => {
     const w = await sprobuj(() => API.post('/api/konta-gk/lokalnie'));
     if (!w) return;
-    komunikat(['polaczono', 'polaczony'].includes(w.wynik) ? 'Połączono z Panelem na tym komputerze — konta przyjdą za chwilę'
-      : w.wynik === 'wylaczone_w_panelu' ? 'Połączenie jest wyłączone w Panelu → Ustawienia → Serwer → Połączenia GK'
-        : 'Prośba o klucz poszła do Panelu — połączy się sam w ciągu minuty', w.wynik === 'wylaczone_w_panelu' ? 'blad' : 'ok');
+    komunikat(['polaczono', 'polaczony'].includes(w.wynik) ? 'Połączono z GK Produkcja na tym komputerze — konta przyjdą za chwilę'
+      : w.wynik === 'wylaczone_w_panelu' ? 'Połączenie jest wyłączone w GK Produkcja → Ustawienia → Serwer → Połączenia GK'
+        : 'Prośba o klucz poszła do GK Produkcja — połączy się sam w ciągu minuty', w.wynik === 'wylaczone_w_panelu' ? 'blad' : 'ok');
     setTimeout(() => { if (stan.ekran === 'ustawienia') wrocDoUstawien(); }, 1500);
   };
   const pobierz = przycisk('u-hub-pobierz');
@@ -7078,16 +7156,16 @@ function podepnijKontaGK(pole, ustawienia) {
     const w = await sprobuj(() => API.post('/api/konta-gk/pobierz'));
     if (w) {
       const x = w.wynik || {};
-      komunikat(`Pobrano ${x.konta || 0} ${odmiana(x.konta || 0, 'konto', 'konta', 'kont')} z Panelu`
+      komunikat(`Pobrano ${x.konta || 0} ${odmiana(x.konta || 0, 'konto', 'konta', 'kont')} z GK Produkcja`
         + ` (nowe ${x.dodane || 0}, połączone ${x.polaczone || 0}, wyłączone ${x.wylaczone || 0})`, 'ok');
       wrocDoUstawien();
     }
   };
   const przenies = przycisk('u-hub-przenies');
   if (przenies) przenies.onclick = async () => {
-    if (!await potwierdz('Przenieść konta do Panelu?',
-      'Konta założone tutaj (oprócz awaryjnego „admin”) trafią do Panelu → Ustawienia → Pracownicy '
-      + 'z obecnymi hasłami. Od tej chwili zmienia się je w Panelu.')) return;
+    if (!await potwierdz('Przenieść konta do GK Produkcja?',
+      'Konta założone tutaj (oprócz awaryjnego „admin”) trafią do GK Produkcja → Ustawienia → Pracownicy '
+      + 'z obecnymi hasłami. Od tej chwili zmienia się je w GK Produkcja.')) return;
     const w = await sprobuj(() => API.post('/api/konta-gk/przenies'));
     if (w) {
       komunikat(`Przeniesiono: nowe ${w.dodane}, połączone ${w.polaczone}, konflikty `
@@ -7098,8 +7176,8 @@ function podepnijKontaGK(pole, ustawienia) {
   const odlacz = przycisk('u-hub-zapomnij');
   if (odlacz) odlacz.onclick = async () => {
     if (!await potwierdz('Odłączyć GK Strefa Płyt od GK Produkcja?',
-      'Program zapomni klucz Panelu i nie połączy się sam od nowa. Konta z Panelu zostają i działają, '
-      + 'ale od teraz zmienia się je tutaj — Panel przestanie je aktualizować.')) return;
+      'Program zapomni klucz GK Produkcja i nie połączy się sam od nowa. Konta z GK Produkcja zostają i działają, '
+      + 'ale od teraz zmienia się je tutaj — GK Produkcja przestanie je aktualizować.')) return;
     const w = await sprobuj(() => API.post('/api/konta-gk/zapomnij'), 'Odłączono');
     if (w) wrocDoUstawien();
   };

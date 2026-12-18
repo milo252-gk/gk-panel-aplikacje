@@ -47,7 +47,7 @@ async function otworzRole(wroc) {
   const naglowek = r => (sama ? 'Ty'
     : `<button type="button" class="rola-przycisk" data-opis-roli="${escHtml(r.kod)}" aria-controls="role-opis-wybranej" aria-expanded="false"
         title="Kto to i co robi">${escHtml(r.nazwa)}${ikonka('info', 16, true)}</button>`);
-  const tabela = d.grupy.map(g => `<tbody><tr class="role-grupa"><th colspan="${d.role.length + 1}" scope="colgroup">${escHtml(g.nazwa)}</th></tr>
+  const tabela = d.grupy.map(g => `<tbody><tr class="role-grupa"><th colspan="${d.role.length + 1}" scope="colgroup"><span class="role-grupa-nazwa">${escHtml(g.nazwa)}</span></th></tr>
       ${g.wiersze.map(w => `<tr><th scope="row">${escHtml(w.nazwa)}</th>${d.role.map(r => komorka(w, r)).join('')}</tr>`).join('')}</tbody>`).join('');
   okno({
     tytul: sama ? 'Moje uprawnienia' : 'Role i uprawnienia',
