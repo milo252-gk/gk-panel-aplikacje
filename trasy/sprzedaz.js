@@ -2153,7 +2153,7 @@ async function spDolaczDoKarty(k) {
     <h3 class="sp-sekcja">${ikonka('kalendarz')}Otwarte zadania i wyjazdy${spLiczbaAlarmu(zadania.filter(spPoziomZadania).length
       + wizyty.filter(spPoziomWizyty).length, 'Po terminie')}</h3>
     ${moznaDodac ? `<div class="przyciski"><button type="button" class="maly" id="sk-zadanie">+ Nowe zadanie</button>
-      ${jestPrzedstawicielem() || szef ? '<button type="button" class="maly" id="sk-wizyta">+ Wizyta</button>' : ''}</div>` : ''}
+      <button type="button" class="maly" id="sk-wizyta">+ Wizyta</button></div>` : ''}
     ${zadania.length || wizyty.length ? `<div class="sp-lista">${spNajpierwPilne(zadania, spPoziomZadania).map(z => spWierszZadania(z)).join('')}${
       spNajpierwPilne(wizyty, spPoziomWizyty).map(v => spWierszWizyty(v)).join('')}</div>` : '<p class="male slaby">Brak otwartych zadań i wyjazdów.</p>'}
 
@@ -2556,8 +2556,8 @@ function spPulpitHtml(d, o) {
   const dnia = [
     spKafelPulpitu('dostawy', dzien === dzisiaj() ? 'Dostawy dziś / w drodze' : 'Dostawy dnia / w drodze', `${dd.wszystkie || 0} / ${dd.w_drodze || 0}`, '',
       'wszystkie / w drodze', 'Punkty dostaw dnia na wszystkich trasach i ile z nich jest teraz w drodze. Kliknij — trasy tego dnia.'),
-    spKafelPulpitu('wizyty', 'Wizyty przedstawiciela', `${wz.zrobione || 0} / ${wz.wszystkie || 0}`, '', 'zakończone / zaplanowane',
-      'Wizyty przedstawicieli zaplanowane na dziś (bez odwołanych) i ile z nich już zakończono. Kliknij — wizyty dnia.'),
+    spKafelPulpitu('wizyty', 'Wizyty w terenie', `${wz.zrobione || 0} / ${wz.wszystkie || 0}`, '', 'zakończone / zaplanowane',
+      'Wizyty handlowców i przedstawicieli zaplanowane na dziś (bez odwołanych) i ile z nich już zakończono. Kliknij — wizyty dnia.'),
     spKafelPulpitu('zamowienia', 'Nowe zamówienia i szanse', `${z.nowe_zamowienia || 0} / ${z.nowe_szanse_dzis || 0}`, z.nowe_zamowienia ? 'uwaga' : '',
       'zamówienia / szanse', 'Zamówienia od przedstawicieli czekające u Spedytora i szanse dodane dziś. Kliknij — „Do zaplanowania” albo Szanse.'),
     // GK-KAFELKI (7.12): na Pulpicie kafelka z zerem nie ma; alarm = sama czerwona liczba.

@@ -5493,7 +5493,7 @@ async function rysujWymogiKierowcy(pole) {
   }
   const tylkoOdczyt = ust.moze_zmieniac_wymogi === false;
   pole.innerHTML = `<div class="karta" id="u-wymogi-kierowcy">
-      <h2>Wymogi dla kierowcy</h2>
+      <h2 class="tytul-czesci">Wymogi dla kierowcy</h2>
       <p class="male">Co kierowca musi oddać, żeby zakończyć punkt. Zestawy są wspólne dla wszystkich punktów, także na trasach
         już zaplanowanych. Podpisu klienta i numeru zamówienia kierowca nie podaje.</p>
       <fieldset><legend>Dostawa do klienta</legend>${poleZestawu('klient', z.klient, tylkoOdczyt)}</fieldset>

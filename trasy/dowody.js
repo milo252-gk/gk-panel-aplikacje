@@ -366,6 +366,13 @@ function podepnijSzukajke() {
   const gora = document.querySelector('.gora');
   const przycisk = document.getElementById('btn-szukaj');
   if (!forma || !pole || !lista) return;
+  // 17.12 (recenzja Maca): na telefonie (375 px) pełny napis „Szukaj: klient, zamówienie, kierowca, trasa” był ucięty —
+  // tam bez „Szukaj:” (pole otwiera lupa, więc wiadomo, co to za pole); na komputerze napis jak dotąd.
+  const pelnyNapis = pole.getAttribute('placeholder') || '';
+  const waski = window.matchMedia ? window.matchMedia('(max-width:820px)') : null;
+  const ustawNapis = () => { pole.placeholder = waski && waski.matches ? 'Klient, zamówienie, kierowca, trasa' : pelnyNapis; };
+  ustawNapis();
+  if (waski && waski.addEventListener) waski.addEventListener('change', ustawNapis);
   let zegar = null, numer = 0;
   const zamknij = (wyczysc) => {
     clearTimeout(zegar); numer++;
