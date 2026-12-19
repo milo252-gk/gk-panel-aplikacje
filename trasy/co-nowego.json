@@ -28,7 +28,6 @@
             "admin",
             "prezes",
             "biuro",
-            "podglad_spedytora",
             "sprzedaz"
           ]
         },
@@ -42,7 +41,7 @@
           ]
         },
         {
-          "tekst": "WZ: także pliki Excel i Word. Po wyjeździe bez WZ od magazynu punkt pokazuje „Magazyn nie dołączył WZ — dodaj sam”. Eksport: ZIP z WZ i zdjęciami od magazynu, raport PDF z kolumnami WZ i „Załadowane”.",
+          "tekst": "WZ: także pliki Excel i Word. Po wyjeździe bez WZ od magazynu punkt pokazuje „Magazyn nie dołączył WZ — dodaj sam”. Eksport: ZIP z WZ i zdjęciami od magazynu, raport PDF z kolumnami WZ i „Załadowane”. „Załaduj auto” dla magazynu według ostatniej pozycji z lokalizatora: auto poza bazą — zadanie czeka, aż auto wróci.",
           "dla": [
             "biuro",
             "admin",

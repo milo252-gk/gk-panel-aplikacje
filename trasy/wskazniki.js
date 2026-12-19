@@ -273,7 +273,7 @@ if (typeof NAZWY_ZESTAWIEN !== 'undefined') {     // biuro.js (bez niego, np. w 
    w biurze (GET /api/eksport/tras/{zdjecia|raport|excel}) — jak CSV: token pobrania + adresDanych(). Serwer wpuszcza tylko
    Szefa Sprzedaży i Menedżera (403 dla reszty); tu część „Eksport” i tak widzi tylko administrator. */
 const EKSPORTY_TRAS = [
-  { co: 'zdjecia', ikona: 'galeria', nazwa: 'Zdjęcia z tras (ZIP)',
+  { co: 'zdjecia', ikona: 'galeria', nazwa: 'Zdjęcia (ZIP)',
     opis: z => `Folder na każdą trasę (Nr, data, kierowca, auto) ze zdjęciami dostaw i ładunku, WZ (także od magazynu) z okresu ${z} oraz spisem plików; bez podpisów klientów.` },
   { co: 'raport', ikona: 'raporty', nazwa: 'Raport PDF',
     opis: z => `Strona tytułowa z filtrami, potem każda trasa z okresu ${z}: nagłówek, tabela dostaw i miniatury zdjęć.` },
@@ -334,16 +334,20 @@ async function rysujPlikiStatystyk(pole, param) {
             ? `${podsumowanie.pliki} ${odmiana(podsumowanie.pliki, 'plik', 'pliki', 'plików')} w ZIP`
             : `${podsumowanie.zdjecia + podsumowanie.ladunek} ${odmiana(podsumowanie.zdjecia + podsumowanie.ladunek, 'zdjęcie', 'zdjęcia', 'zdjęć')}`)
           + ` · kierowca: ${escHtml(podsumowanie.kierowca)} · auto: ${escHtml(podsumowanie.auto)}`}</p>
-      ${EKSPORTY_TRAS.map(x => {
+      <div class="eksport-kafle">${EKSPORTY_TRAS.map(x => {
+        // 18.12 (właściciel, standard eksportu z 14.12): trzy kafle obok siebie (telefon — jeden pod drugim): ikona, nazwa pliku,
+        // jedno zdanie „co jest w pliku” i „Pobierz” na dole kafla, wyrównane między kaflami.
         const zablokuj = podsumowanie.blad || (zaDlugo && x.co !== 'excel');
-        return `<div class="plik-statystyk">
-        <div class="plik-opis"><b>${escHtml(x.nazwa)}</b><span class="male slaby">${escHtml(x.opis(okres))}${
+        return `<div class="eksport-kafel" data-kafel-eksportu="${escHtml(x.co)}">
+        <div class="eksport-kafel-gora"><span class="eksport-kafel-ikona">${ikonka(x.ikona)}</span><b>${escHtml(x.nazwa)}</b></div>
+        <span class="male slaby">${escHtml(x.opis(okres))}${
           x.co === 'raport' && !podsumowanie.blad && !podsumowanie.pdf ? ' Na tym komputerze nie ma Microsoft Edge — przyjdzie strona do druku („Zapisz jako PDF”).' : ''}${
-          zaDlugo && x.co !== 'excel' ? ` Najwyżej ${podsumowanie.maks_dni_zdjec} dni naraz — skróć okres.` : ''}</span></div>
-        <button type="button" data-eksport-tras="${x.co}"${zablokuj ? ' disabled' : ''}>${ikonka(x.ikona)}Pobierz</button>
-      </div>`; }).join('')}
+          zaDlugo && x.co !== 'excel' ? ` Najwyżej ${podsumowanie.maks_dni_zdjec} dni naraz — skróć okres.` : ''}</span>
+        <button type="button" data-eksport-tras="${x.co}"${zablokuj ? ' disabled' : ''}>${ikonka('pobierz')}Pobierz</button>
+      </div>`; }).join('')}</div>
     </section>
     <h2>Zestawienia</h2>
+    <p class="male slaby">Dawne pliki: każde zestawienie jako Excel, PDF albo CSV — okres i kierowca z filtrów u góry.</p>
     <section class="karta pliki-statystyk">
       ${pliki.map(x => `<div class="plik-statystyk">
         <div class="plik-opis"><b>${escHtml(x.nazwa)}</b><span class="male slaby">${escHtml(x.opis)}${

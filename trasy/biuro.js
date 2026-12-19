@@ -364,6 +364,10 @@ function filtrujPulpit(lista, f, a) {
         const r = String(a.kierowca(p[0]) || '~').localeCompare(String(a.kierowca(q[0]) || '~'), 'pl');
         if (r) return r;
       } else {
+        // 18.12 (właściciel): „Domyślnie” w „Trasy dziś” — najpierw trasy w drodze, potem planowane według godziny,
+        // na końcu zakończone (a.grupa); wybrane ręcznie sortowanie zostaje czystym sortowaniem po czasie.
+        const g = !f.sort && a.grupa ? a.grupa(p[0]) - a.grupa(q[0]) : 0;
+        if (g) return g;
         const r = czas(p[0]).localeCompare(czas(q[0])) * (sort === 'nowe' ? -1 : 1);
         if (r) return r;
       }
@@ -387,7 +391,7 @@ function htmlFiltrowPulpitu(f) {
         <button type="button" class="maly filtry-wyczysc" data-pf-wyczysc${ile ? '' : ' disabled'}>Wyczyść filtry</button>
       </div>
       <div class="filtry-pasek">
-        <label${akt('sort')}>Sortowanie<select data-pf="sort" title="Domyślnie: dostawy od najnowszych, „Trasy dziś” od najwcześniejszego wyjazdu"><option value="">Domyślnie</option>
+        <label${akt('sort')}>Sortowanie<select data-pf="sort" title="Domyślnie: dostawy od najnowszych, „Trasy dziś”: w drodze, potem planowane od najwcześniejszego wyjazdu, na końcu zakończone"><option value="">Domyślnie</option>
           ${Object.keys(FILTRY_PULPITU_SORT).map(k => `<option value="${k}"${f.sort === k ? ' selected' : ''}>${FILTRY_PULPITU_SORT[k]}</option>`).join('')}</select></label>
         <label${akt('kierowca')}>Kierowca<select data-pf="kierowca">${opcje(kierowcy, f.kierowca, 'Wszyscy')}</select></label>
         <label${akt('auto')}>Auto<select data-pf="auto">${opcje(auta, f.auto, 'Wszystkie auta')}</select></label>
@@ -411,6 +415,9 @@ function podepnijFiltryPulpitu(pole, przerysuj) {
   });
 }
 
+/* Kolejność grup „Trasy dziś” przy sortowaniu „Domyślnie”: w drodze, planowane, zakończone (nieznany status — jak planowana). */
+const GRUPA_TRASY_PULPITU = { w_toku: 0, planowana: 1, zakonczona: 2 };
+
 /* Dostęp do pól elementów poszczególnych sekcji Pulpitu. */
 const AKCESORIA_PULPITU = {
   przyjecie: { kierowca: x => x.kierowca_imie, auto: x => x.pojazd_nazwa, klient: x => x.klient_nazwa, czas: x => x.zamkniete_o },
@@ -419,7 +426,7 @@ const AKCESORIA_PULPITU = {
   // „Trasy dziś” (dawniej „Trasy w toku”): element to wiersz z /api/tablica; klient — nazwy punktów, jeśli już je znamy (patrz klienciTrasZywo).
   // czas = godzina wyjazdu „GG:MM”: prawdziwy start, a przed wyjazdem — planowana godzina (ta sama, którą pokazuje karta).
   zywo: { kierowca: t => t.kierowca, auto: t => t.pojazd, klient: t => klienciTrasZywo(t), czas: t => t.start_o || t.wyjazd || '',
-          sortDomyslny: 'stare' },
+          sortDomyslny: 'stare', grupa: t => (t.status in GRUPA_TRASY_PULPITU ? GRUPA_TRASY_PULPITU[t.status] : 1) },
   nieudane: trasy => {
     const po = new Map((trasy || []).map(t => [t.id, t]));
     return { kierowca: n => (po.get(n.trasa) || {}).kierowca_imie, auto: n => (po.get(n.trasa) || {}).pojazd_nazwa,
@@ -4048,7 +4055,8 @@ async function rysujZywo(cel, data) {
   const wszystkieTrasy = dane.trasy;
   const fz = jestPodgladem() ? null : czytajFiltryPulpitu();
   if (fz && fz.klient) await wczytajKlientowTras(wszystkieTrasy);
-  dane.trasy = fz ? filtrujPulpit(wszystkieTrasy, fz, AKCESORIA_PULPITU.zywo) : wszystkieTrasy;
+  // Podgląd nie ma filtrów, ale ma tę samą kolejność („Domyślnie”: w drodze, planowane, zakończone).
+  dane.trasy = filtrujPulpit(wszystkieTrasy, fz || {}, AKCESORIA_PULPITU.zywo);
   cel.innerHTML = `
     <h2 style="margin-top:20px">${data && data !== dzisiaj() ? 'Trasy ' + escHtml(dzienNaEkranie(data)) : 'Trasy dziś'}${dane.trasy.length < wszystkieTrasy.length
       ? ` <span class="plakietka p-oczekuje" style="margin-left:6px">${dane.trasy.length} z ${wszystkieTrasy.length}</span>` : ''}

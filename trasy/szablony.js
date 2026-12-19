@@ -257,6 +257,10 @@ EKRANY.zaladunek = {
       const niezgodne = pozycje.filter(p => p.zaladowano_o && p.zaladunek_zgodny === 0
                                             && p.dokument_podany).length;
       const zMagazynu = !!trasa.zaladowane && typeof plakietkaZaladowane === 'function' && gotowe < pozycje.length;   // #11
+      // Audyt 18.12: pozycja dopisana przez biuro PO „Załadowane” od magazynu trzyma start (kierowca potwierdza ją sam), a licznik
+      // i pasek ustępują plakietce magazynu — kierowca widział zieloną plakietkę bez przycisku startu i bez słowa, czego brakuje.
+      const dopisane = zMagazynu && typeof dopisanyPoZaladunku === 'function'
+        ? pozycje.filter(p => dopisanyPoZaladunku(p, trasa) && !odlozonaNaPozniej(p) && brakiZaladunku(p, wymPlyt).length) : [];
       pole.innerHTML = `
         <div class="karta scisla">
           <div class="karta-gora"><h2 style="margin:0">Do załadowania<button type="button" class="miara-i gk-i" id="z-info"
@@ -273,6 +277,8 @@ EKRANY.zaladunek = {
           ${trasa.status === 'planowana' && trasa.start_o && gotowe < pozycje.length && (bezNumeru || bezZabrane || bezPlyt) ? `
             <div class="male zaladunek-stan${bezNumeru && bezZabrane ? ' dwa-braki' : ''}" id="z-stan"><span>${ikonka('zegar')}Pracuję od <b>${escHtml(samaGodzina(trasa.start_o))}</b></span>
               ${htmlBrakowZaladunku(bezNumeru, bezZabrane, bezPlyt)}</div>` : ''}
+          ${dopisane.length ? `<div class="wstega uwaga" id="z-dopisane" style="margin-top:10px">${ikonka('ostrzezenie')}Dopisane po załadunku magazynu:
+              <b>${escHtml(dopisane.map(x => x.klient_nazwa).join(', '))}</b>. Potwierdź ${dopisane.length === 1 ? 'tę pozycję' : 'te pozycje'} sam — potem ruszysz.</div>` : ''}
           ${typeof htmlBrakuWzBiura === 'function' ? htmlBrakuWzBiura(trasa) : ''}
           ${pozniej ? `<div class="male zaladunek-stan" id="z-pozniej-stan"><span>${ikonka('paczka')}Załadujesz później: <b>${escHtml(pozniej)}</b></span>
               <span>numer wpiszesz przy kolejnym ładowaniu</span></div>` : ''}
@@ -307,6 +313,7 @@ EKRANY.zaladunek = {
                   ? (ikonka('ostrzezenie') + 'numer nie zgadza się z zamówieniem')
                   : trasa.wz_wymagane ? ikonka('haczyk') + 'załadowane'            // 16.12: bez numeru — WZ fotografuje się u klienta
                   : (ikonka('raporty') + 'numer ') + escHtml(p.numer_kierowcy || '') + ' — zgodny'}</span>` : ''}
+              ${dopisane.includes(p) ? `<span class="dopisek do-zabrania-czeka">${ikonka('ostrzezenie')}dopisane po załadunku magazynu — potwierdź</span>` : ''}
               ${czekaPlyty ? `<span class="dopisek do-zabrania-czeka">${ikonka('ostrzezenie')}zaznacz „Sprawdzone — brak widocznych uszkodzeń”</span>` : ''}
               ${jestCoZabrac(p) ? `<span class="dopisek${czekaZabrane ? ' do-zabrania-czeka' : ''}">${ikonka('paczka')}do zabrania dodatkowo${
                   czekaZabrane ? ' — zaznacz „Zabrane”' : p.zabrane_o ? ' — zabrane' : ''}</span>` : ''}

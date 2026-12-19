@@ -299,13 +299,16 @@ function brakZdjeciaLadunku(trasa) {
     .some(p => p && !p.nasze && p.status === 'oczekuje' && !(typeof odlozonaNaPozniej === 'function' && odlozonaNaPozniej(p)));
 }
 
-/* Załadunek: punkty, do których biuro nie dodało WZ (trasa przez to nie ruszy — telefon tego nie naprawi). */
+/* Załadunek: punkty, do których biuro nie dodało WZ (przed wyjazdem trasa przez to nie ruszy — telefon tego nie naprawi).
+   Audyt 18.12: od #16 Załadunek pokazuje też trasę W TOKU (punkt dopisany po wyjeździe) — tam „trasa nie ruszy” było nieprawdą
+   (jak „Bez WZ trasa nie wyjedzie” w biurze, wzBlokujeWyjazd). „Po numer” zostało sprzed 17.12 — sam numer nie wystarcza, biuro dodaje WZ. */
 function htmlBrakuWzBiura(trasa) {
   if (!wzNaTrasie(trasa)) return '';
   const lista = (Array.isArray(trasa.przystanki) ? trasa.przystanki : []).filter(x => brakWzPunktu(x, true) === 'WZ od biura');
   if (!lista.length) return '';
+  const przedWyjazdem = !trasa.status || trasa.status === 'planowana';
   return `<div class="wstega blad" id="z-brak-wz-biura" style="margin-top:10px">${ikonka('ostrzezenie')}Biuro nie dodało WZ:
-      <b>${escHtml(lista.map(x => x.klient_nazwa).join(', '))}</b>. Zadzwoń do biura po numer — bez tego trasa nie ruszy.</div>`;
+      <b>${escHtml(lista.map(x => x.klient_nazwa).join(', '))}</b>. Zadzwoń do biura, żeby dodało WZ${przedWyjazdem ? ' — bez tego trasa nie ruszy' : ''}.</div>`;
 }
 
 /* ------------------------------------------------------------- biuro: lista WZ punktu i szybkie „+ Odbiór” */

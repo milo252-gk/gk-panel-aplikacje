@@ -1,7 +1,7 @@
 /* Rdzen aplikacji: logowanie, przelaczanie ekranow, rozmowa z serwerem
    i wysylanie kolejki offline.                                              */
 
-const WERSJA_SKRYPTU = 'trasex-307f87b1b4ef';   // stempluje zbuduj.py
+const WERSJA_SKRYPTU = 'trasex-628fa3981dca';   // stempluje zbuduj.py
 
 /* Pamięć przeglądarki (localStorage) — wyłącznie przez Pamiec i ZAWSZE
    z przedrostkiem „gk-trasy.”.
@@ -2593,6 +2593,9 @@ async function pokazEkran(nazwa, parametry) {
   stan.ekran = nazwa;
   // 16.12: Podgląd Spedycji w Sprzedaży i Zamówieniach pracuje na swoich danych — bez plakietki „Tylko podgląd” (dotyczy tras).
   document.body.classList.toggle('podglad-w-sprzedazy', jestPodglademSpedytora() && (nazwa === 'sprzedaz' || nazwa === 'zamowienia'));
+  // Audyt 18.12: plakietka „Tylko podgląd” mówi o planie tras („To konto tylko ogląda plan tras”), a na telefonie 375 px ucinała tytuł
+  // innych ekranów („Ustawi…”, „Statyst…”). Na telefonie zostaje na Pulpicie i Trasach (style.css, @media), na komputerze wszędzie jak dotąd.
+  document.body.classList.toggle('podglad-poza-planem', !['pulpit', 'trasy', 'trasa'].includes(nazwa));
   stan.parametryEkranu = parametry || {};
   document.getElementById('tytul-ekranu').textContent = tytulEkranu(ekran);
   document.querySelectorAll('.menu button[data-ekran], .pasek-dolny button[data-ekran]')
