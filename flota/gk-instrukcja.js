@@ -76,6 +76,16 @@
     return ((wpis && wpis.punkty) || []).filter(p => p && p.tekst && pasuje(p.dla, role));
   }
 
+  /* Tytuł wpisu opisuje jego punkty dla wybranych ról (np. „Prezes we wszystkich modułach, magazyn według zmian”). Osoba, która z wpisu
+     widzi tylko punkty ogólne (bez „dla”), dostaje sam dzień, bez cudzego tytułu (audyt po aktualizacji 2, 18.12). Bez ról (instrukcja bez
+     logowania) i we wpisie z samymi punktami ogólnymi tytuł zostaje. */
+  function tytulDla(wpis, punkty, role) {
+    if (!wpis || !wpis.tytul) return '';
+    const ogolny = p => { const d = rozbijDla(p && p.dla); return !d.length || d.indexOf('wszyscy') >= 0; };
+    if (role == null || ((wpis.punkty || []).every(ogolny)) || punkty.some(p => !ogolny(p))) return wpis.tytul;
+    return '';
+  }
+
   /* Co pokazać w oknie: { id, tytul, data, punkty } albo null (nic nowego, już przeczytane, nic dla tych ról).
      Okno tylko z NAJNOWSZYM wpisem z oknem — starsze są w historii w Instrukcji. */
   function doOkna(dane, role, przeczytane) {
@@ -83,12 +93,12 @@
     if (!w || String(w.id) === String(przeczytane || '')) return null;
     const p = punktyDla(w, normujRole(role)).slice(0, NAJWIECEJ_PUNKTOW);
     if (!p.length) return { id: String(w.id), tytul: w.tytul || '', data: w.data || '', punkty: [] };
-    return { id: String(w.id), tytul: w.tytul || '', data: w.data || '', punkty: p };
+    return { id: String(w.id), tytul: tytulDla(w, p, role), data: w.data || '', punkty: p };
   }
 
   /* Historia do Instrukcji: wszystkie wpisy (najnowsze pierwsze), w każdym tylko punkty dla ról; puste wpisy znikają. */
   function historia(dane, role) {
-    return wpisy(dane).map(w => ({ id: String(w.id), tytul: w.tytul || '', data: w.data || '', punkty: punktyDla(w, role) }))
+    return wpisy(dane).map(w => { const p = punktyDla(w, role); return { id: String(w.id), tytul: tytulDla(w, p, role), data: w.data || '', punkty: p }; })
       .filter(w => w.punkty.length);
   }
 
