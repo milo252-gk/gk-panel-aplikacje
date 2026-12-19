@@ -435,6 +435,9 @@
     if (cel && Lider.otworzSpedycje) Lider.otworzSpedycje(cel);
     else if (ekran) Lider.pokazEkran(ekran);
   }
+  /* Powłoka GK Produkcja (powloka.js → otworzWModule) otwiera tym ekran z kotwicy, gdy Produkcja już wystartowała — kotwicę ramki Lider
+     czyta tylko przy starcie (audyt po aktualizacji 2, 18.12: powiadomienie przy otwartej Produkcji zostawiało ekran Zmiana). */
+  Lider.otworzZAdresu = adres => { if (hala.zalogowany()) otworzZAdresu(adres); };
   if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', ev => {
     if (ev.data && ev.data.typ === 'otworz') { window.focus(); otworzZAdresu(ev.data.adres); }
   });

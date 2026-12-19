@@ -33,11 +33,13 @@
     return `${dm(a)} ${a[0]} – ${dm(b)} ${b[0]}`;
   }
 
+  /* Audyt po aktualizacji 2 (18.12): wpis bez rodzaju (sprzed 14.12) — bez plakietki; wcześniej pusta plakietka „—”. Filtr „— bez rodzaju —”
+     zostaje. */
   function wiersze(lista, klasa) {
     return lista.map(u => `<article class="${esc(klasa)} hala-urlop ${u.stan === 'minal' ? 'wyslane' : ''}" data-kod="${esc(u.kod)}">
           <div class="opis"><div class="tytul"><b>${esc(u.nazwa)}</b></div>
             <div class="szczegoly"><span class="znacznik ${u.stan === 'trwa' ? 'uwaga' : 'neutral'}">${esc(u.opis)}</span>
-              <span>${esc(zakresDat(u.od, u.do))}</span><span class="znacznik neutral">${esc(u.rodzajNazwa || '—')}</span>${u.uwagi ? `<span>· ${esc(u.uwagi)}</span>` : ''}</div></div>
+              <span>${esc(zakresDat(u.od, u.do))}</span>${u.rodzaj ? `<span class="znacznik neutral">${esc(u.rodzajNazwa)}</span>` : ''}${u.uwagi ? `<span>· ${esc(u.uwagi)}</span>` : ''}</div></div>
           <div class="akcje"><button type="button" class="maly" data-akcja="usun">Usuń</button></div>
         </article>`).join('') || '<p class="pusto">Brak urlopów.</p>';
   }
@@ -102,6 +104,6 @@
     });
   }
 
-  global.HalaUrlopy = { rysuj, zakresDat };
+  global.HalaUrlopy = { rysuj, zakresDat, wiersze };
   if (typeof module !== 'undefined' && module.exports) module.exports = global.HalaUrlopy;
 })(typeof window !== 'undefined' ? window : globalThis);

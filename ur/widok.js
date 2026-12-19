@@ -317,6 +317,12 @@
   // 1.54.0 (właściciel 2026-12-18): Prezes ogląda statystyki jak Kierownik zakładu (serwer: ur/serwer, rola „prezes” w GET /api/v1/ur/kpi).
   const mozeKpi = p => !!p && (p.role || []).some(r => r === 'kierownik' || r === 'admin' || r === 'kierownik_ur' || r === 'prezes');
 
+  /* Audyt po aktualizacji 2 (18.12): ekrany, które ta osoba może otworzyć z adresu (kotwica, powiadomienie, powłoka #ur/…). Plan
+     i karty przeglądów — Lider UR (kierownikUR), Statystyki — mozeKpi; inne osoby z #plan/#kpi wracają do listy (ekranZAdresu: nieznany
+     ekran → Awarie), jak kotwice spoza roli w Produkcji (Lider.ekranDostepny), a nie widzą pustego ekranu bez tytułu (np. Prezes #ur/plan). */
+  const TYLKO_DLA = { plan: kierownikUR, karta: kierownikUR, kpi: mozeKpi };
+  const ekranyRoli = (ekrany, p) => (ekrany || []).filter(e => !TYLKO_DLA[e] || TYLKO_DLA[e](p));
+
   /* Gotowe opisy naprawy — mechanik w rękawicach dotyka, a nie pisze (instrukcja §7). */
   const GOTOWE_OPISY = ['Wymiana części', 'Regulacja', 'Czyszczenie', 'Dokręcenie połączeń', 'Smarowanie',
     'Reset i kalibracja', 'Wymiana bezpiecznika', 'Uszczelnienie', 'Naprawa przewodu', 'Wymiana czujnika'];
@@ -1110,7 +1116,7 @@
     raz, odmiana, liczba, linie, maszyny, nazwaLinii, nazwaMaszyny, nazwaKarty, nazwaPracownika, godzina, data, dataPelna, kiedy, numer,
     dzienZakladu, koniecDnia, dodajDni, mozna, dozwolonyZ, kodZNazwy, priorytetInfo, nazwaPriorytetu, napisStoi, awariaWozka, nazwaZeStalej, zatrzymuje,
     wierszAwarii, listaAwarii, ostatnioZamkniete, akcjeAwarii, GOTOWE_OPISY, POWODY_ANULOWANIA, MAKS_POWODU, powodAnulowania, MAKS_ZDJEC,
-    ukladAkcji, KROKI_WIECEJ, kierownikUR, mozeKpi,
+    ukladAkcji, KROKI_WIECEJ, kierownikUR, mozeKpi, ekranyRoli,
     opisNaprawy, bledyZakonczenia, daneZakonczenia, kodZeSkanu, sprawdzMaszyne, mechanicy, komunikatKonfliktu, powiadomienie, historiaAwarii,
     kpi, OKRESY, KOD_Z_PAMIECI, okresKpi,
     statusPrzegladu, dniPoTerminie, etykietaListy, pulpit, kartaDla, kartyDlaMaszyny, wierszPrzegladu, listaPrzegladow, naglowekDnia, dniTygodniaPrzegladow, widocznePrzeglady, wynikPomiaru, zakres, danePunktu, postepPrzegladu,

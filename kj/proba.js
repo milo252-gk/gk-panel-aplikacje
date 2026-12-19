@@ -140,7 +140,8 @@
   KJ.ekran('proba', {
     formularz: true,
     async rysuj(el, parametr) {
-      if (!KJ.mozna('proba.zarejestrowana')) { el.innerHTML = '<p class="pusto">Próby rejestruje Pracownik albo Kierownik Kontroli Jakości.</p>'; return; }
+      // Audyt po aktualizacji 2 (18.12): Prezes ma „Próba” w menu (1.54.0, tylko podgląd) — ekran z tytułem jak sąsiednie (Alerty, Reklamacje).
+      if (!KJ.mozna('proba.zarejestrowana')) { el.innerHTML = '<h1>Próba</h1><p class="pusto">Próby rejestruje Pracownik albo Kierownik Kontroli Jakości.</p>'; return; }
       // Braki zawsze z wad (UI etap 2) — także w brudnopisie sprzed zmiany, gdzie wpisywało się je ręcznie.
       // D56: miejsce ze skanu (linia, stanowisko, maszyna) tylko z tej samej sesji — po ponownym logowaniu skanuje się od nowa.
       f = W.brakiZWad(Object.assign(pusty(), (await hala.brudnopis.odczytaj(BRUDNOPIS,

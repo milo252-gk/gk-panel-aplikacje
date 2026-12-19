@@ -1173,6 +1173,9 @@
       return { klucz: null, przejdz: 'powloka.html' + (hash || '') };
     }
     if (s && ZOSTAN_PRZY_WYLOGOWANIU.includes(s.powod)) return { klucz: undefined, przejdz: null };
+    /* D113, audyt po aktualizacji 2 (18.12): koniec zmiany Magazynu — konto magazynierów (tryb bezpośredni) zostaje na ekranie logowania
+       z tekstem huba („Na I zmianie magazyn prowadzi Lider Magazynu…”); przejście do powłoki przeładowywało stronę i tekst znikał. */
+    if (s && s.kod === KOD_POZA_ZMIANA_MAGAZYNU) return { klucz: undefined, przejdz: null };
     return { klucz: null, przejdz: 'powloka.html' };
   }
   // Otwiera ekran innego modułu: w powłoce jej ramka, poza nią zwykłe przejście (adres względny, jak skrotyDoPanelu).

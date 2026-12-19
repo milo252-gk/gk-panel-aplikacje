@@ -328,7 +328,8 @@
   UR.idz = adres => { if (location.hash !== '#' + adres) location.hash = adres; else pokazEkran(); };
 
   // #awaria/<id> bez tej awarii w telefonie (np. dotknięty push przed synchronizacją) → lista (URWidok.ekranZAdresu).
-  const adres = () => W.ekranZAdresu(location.hash, Object.keys(UR.ekrany), id => !!hala.obiekt('awaria', id));
+  // Ekrany spoza roli (np. Prezes #plan) → jak nieznany adres (W.ekranyRoli; audyt po aktualizacji 2, 18.12).
+  const adres = () => W.ekranZAdresu(location.hash, W.ekranyRoli(Object.keys(UR.ekrany), hala.pracownik), id => !!hala.obiekt('awaria', id));
 
   function pokazEkran() {
     if (!hala.zalogowany()) return;

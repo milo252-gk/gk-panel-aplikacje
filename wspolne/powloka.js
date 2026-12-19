@@ -573,11 +573,21 @@
     if (kotwica) {
       const ustaw = () => {
         try {
-          const l = mod.ramka.contentWindow.location;
+          const okno = mod.ramka.contentWindow, l = okno.location;
+          // Produkcja czyta kotwicę tylko przy starcie strony (dalej chodzi po Lider.stan.ekran, bez hashchange). Audyt po aktualizacji 2
+          // (18.12): dotknięcie powiadomienia „#lider/zlecenia” przy otwartej już Produkcji zostawiało ekran Zmiana — wystartowanej
+          // Produkcji ekran (także Spedycję z „#spedycja/<data>/<nr>”) otwiera jej własne otworzZAdresu: w tym samym module jeden nowy
+          // wpis historii (jak klik w menu), przy przejściu z innego modułu bez wpisu (bezNowegoWpisu). Kotwicę ramki tylko podmieniamy
+          // (start jeszcze jej nie przeczytał — przeczyta). Starszy lider/app.js bez otworzZAdresu — jak dotąd.
+          const L = m === 'lider' ? okno.Lider : null;
+          if (L && typeof L.otworzZAdresu === 'function') {
+            zamienKotwice(l, kotwica);
+            if (zamien) bezNowegoWpisu(okno, () => L.otworzZAdresu(kotwica)); else L.otworzZAdresu(kotwica);
+            return;
+          }
           if (zamien) zamienKotwice(l, kotwica); else l.hash = kotwica;
-          // Produkcja czyta kotwicę tylko przy starcie strony — gdy już wystartowała (moduł główny po F5), ekran otwieramy wprost.
-          const L = zamien && m === 'lider' ? mod.ramka.contentWindow.Lider : null, e = String(kotwica).replace(/^#/, '');
-          if (L && L.ekrany && L.ekrany[e] && typeof L.pokazEkran === 'function' && (!L.ekranDostepny || L.ekranDostepny(e))) L.pokazEkran(e, { bezHistorii: true });
+          const e = String(kotwica).replace(/^#/, '');
+          if (zamien && L && L.ekrany && L.ekrany[e] && typeof L.pokazEkran === 'function' && (!L.ekranDostepny || L.ekranDostepny(e))) L.pokazEkran(e, { bezHistorii: true });
         } catch (e) { /* ramka w drodze */ }
       };
       if (mod.hala) ustaw(); else mod.gotowy.then(ustaw);
@@ -717,6 +727,26 @@
     if (stan.wiecejOtwarte) w.setAttribute('aria-current', 'page');
     w.addEventListener('click', () => (stan.wiecejOtwarte ? zamknijWiecej() : otworzWiecej()));
     nav.insertBefore(w, stopka);
+    stopkaInstrukcji(stopka);
+  }
+
+  /* Audyt po aktualizacji 2 (18.12): na komputerze „Instrukcja” jest w stopce menu modułu (konto.js → HalaKonto.stopkaMenu), a w powłoce
+     menu modułów jest schowane — osoba z kilkoma modułami (Kierownik zakładu, Menedżer, Prezes, Lider UR, Kierownik KJ, Lider Magazynu)
+     nie miała na komputerze jak otworzyć Instrukcji ani „Co nowego” na jej górze. Ten sam wiersz co w modułach (hala.css
+     .hala-menu-instrukcja — tylko komputer), nad „Wyloguj”; Instrukcja modułu głównego (telefon: pozycja „Instrukcja” w jego Więcej). */
+  function stopkaInstrukcji(stopka) {
+    if (!stopka || !stan.glowny) return;
+    let a = doc.getElementById('powloka-instrukcja');
+    if (!a) {
+      a = doc.createElement('a');
+      a.className = 'hala-menu-instrukcja';
+      a.id = 'powloka-instrukcja';
+      a.target = '_blank'; a.rel = 'noopener';
+      const s = doc.createElement('span'); s.textContent = 'Instrukcja';
+      a.appendChild(ikona('notatka', 20)); a.appendChild(s);
+      stopka.prepend(a);
+    }
+    a.href = '../' + stan.glowny + '/instrukcja.html';
   }
 
   function rysujWiecej(sekcje) {

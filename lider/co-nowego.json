@@ -33,6 +33,15 @@
           ]
         },
         {
+          "tekst": "Załaduj auto: trasa wyjeżdża poza zmianą Magazynu (np. w poniedziałek przed I zmianą) — termin to koniec ostatniej zmiany przed wyjazdem; w zadaniu widać godzinę wyjazdu. Auto wyjechało z bazy — zadanie samo się odwoła i wróci, gdy auto znów stanie w Rostarzewie.",
+          "dla": [
+            "kierownik_mag",
+            "pracownik_mag",
+            "kierownik",
+            "admin"
+          ]
+        },
+        {
           "tekst": "Po „Załadowane” od magazynu kierowca nie musi odhaczać pozycji — trasa może ruszać.",
           "dla": [
             "kierownik_mag",

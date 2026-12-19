@@ -908,6 +908,7 @@
   const DNI_TYGODNIA = ['niedziela', 'poniedziałek', 'wtorek', 'środa', 'czwartek', 'piątek', 'sobota'];
   // Panel SP wysyła migawkę po każdej zmianie tras, a bez zmian co 30 min — dopiero dłuższa cisza znaczy, że dane mogą być stare.
   const SPEDYCJA_NIEAKTUALNA_MS = 40 * MIN;
+  const DNI_TYGODNIA_SPEDYCJI = 7;                         // „Tydzień”: od dziś do dziś + 7 dni (właściciel 18.12)
   const ZAKLADKI_SPEDYCJI = [{ kod: 'dzis', tekst: 'Dziś' }, { kod: 'jutro', tekst: 'Jutro' }, { kod: 'tydzien', tekst: 'Tydzień' }];
 
   const NAPIS_WZ_BEZ_NUMERU = 'Odczytaj numer na WZ';     // trasy_wz.py NAPIS_BEZ_NUMERU (Panel SP)
@@ -955,13 +956,16 @@
              klucz: `${t.data}/${t.nr || ''}` };
   }
 
-  /* Odpowiedź serwera ({spedycja, przyjeto}) → ekran. zakladka: dzis | jutro | tydzien (dni po jutrze do końca migawki).
+  /* Odpowiedź serwera ({spedycja, przyjeto}) → ekran. zakladka: dzis | jutro | tydzien.
+     Właściciel 18.12 (po audycie): „Tydzień” = wszystkie trasy od dziś do 7 dni naprzód (dziś i jutro też), licznik tak samo — wcześniej
+     same dni po jutrze, więc przy trasach tylko na jutro zakładka pokazywała 0.
      Trasy dnia po godzinie wyjazdu (bez godziny na końcu), potem po numerze. */
   function spedycja(odp, teraz, zakladka) {
     const m = odp && odp.spedycja;
     const dzis = H().dzienZakladu(teraz), jutro = dzienPo(dzis, 1);
     const wybrana = ZAKLADKI_SPEDYCJI.some(z => z.kod === zakladka) ? zakladka : 'dzis';
-    const doKtorej = kod => d => (kod === 'dzis' ? d === dzis : kod === 'jutro' ? d === jutro : d > jutro);
+    const zaTydzien = dzienPo(dzis, DNI_TYGODNIA_SPEDYCJI);
+    const doKtorej = kod => d => (kod === 'dzis' ? d === dzis : kod === 'jutro' ? d === jutro : d >= dzis && d <= zaTydzien);
     const trasy = ((m && m.trasy) || []).filter(t => t && t.data >= dzis).map(trasaSpedycji);
     const klucz = t => `${t.dzien} ${t.godz || '~'}`;        // „~” za cyframi — trasa bez godziny na końcu dnia
     const kolejnosc = (a, b) => (klucz(a) < klucz(b) ? -1 : klucz(a) > klucz(b) ? 1 : 0)
@@ -975,7 +979,7 @@
     }
     const przyjeto = odp && odp.przyjeto ? ms(odp.przyjeto) : NaN;
     const pusto = { dzis: `Na ${naglowekDnia(dzis)} nie ma zaplanowanych tras.`, jutro: `Na ${naglowekDnia(jutro)} nie ma zaplanowanych tras.`,
-                    tydzien: 'Na kolejne dni tygodnia nie ma jeszcze zaplanowanych tras.' }[wybrana];
+                    tydzien: 'Na najbliższy tydzień nie ma jeszcze zaplanowanych tras.' }[wybrana];
     return {
       brak: !m,
       zakladka: wybrana,
