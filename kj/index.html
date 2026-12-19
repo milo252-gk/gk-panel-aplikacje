@@ -77,11 +77,16 @@
          w menu bocznym na komputerze zostaje „Próbkowanie”, bo obok stoi tam „Próba”. Zakładka „Alerty” ma trójkąt ostrzeżenia —
          dzwonek jest ikoną powiadomień w nagłówku (jedna ikona, jedna rzecz). -->
     <a href="#pulpit" data-ekran="pulpit"><span class="ikona" data-ikona="pulpit" aria-hidden="true"></span>Pulpit</a>
-    <a href="#plan" data-ekran="plan"><span class="ikona" data-ikona="plan" aria-hidden="true"></span><span class="tylko-komputer">Próbkowanie</span><span class="tylko-telefon">Próby</span></a>
-    <a href="#proba" data-ekran="proba" class="w-wiecej"><span class="ikona" data-ikona="proba" aria-hidden="true"></span>Próba</a>
-    <a href="#alerty" data-ekran="alerty"><span class="ikona" data-ikona="ostrzezenie" aria-hidden="true"></span>Alerty</a>
-    <a href="#reklamacje" data-ekran="reklamacje" class="w-wiecej"><span class="ikona" data-ikona="reklamacje" aria-hidden="true"></span>Reklamacje</a>
     <a href="#zlecenia" data-ekran="zlecenia"><span class="ikona" data-ikona="zlecenia" aria-hidden="true"></span>Zadania<b id="licznik-zlecen" class="plakietka" hidden></b></a>
+    <!-- Właściciel 19.12: Pulpit, Zadania, Awarie, KPI, Alerty — Awarie i KPI u każdego na wierzchu, Próbkowanie w „Więcej”. -->
+    <a href="#awarie" data-ekran="awarie"><span class="ikona" data-ikona="awaria" aria-hidden="true"></span>Awarie</a>
+    <a href="#wyniki" data-ekran="wyniki"><span class="ikona" data-ikona="licznik" aria-hidden="true"></span>KPI</a>
+    <!-- Alerty — znak „stop” (19.12): obok Awarii trójkąt byłby ten sam znak dwa razy na pasku (jedna ikona, jedna rzecz), a dzwonek to
+         Powiadomienia w nagłówku (R-2). Alert jakości = zatrzymaj podejrzaną produkcję. -->
+    <a href="#alerty" data-ekran="alerty"><span class="ikona" data-ikona="stop" aria-hidden="true"></span>Alerty</a>
+    <a href="#plan" data-ekran="plan" class="w-wiecej"><span class="ikona" data-ikona="plan" aria-hidden="true"></span><span class="tylko-komputer">Próbkowanie</span><span class="tylko-telefon">Próby</span></a>
+    <a href="#proba" data-ekran="proba" class="w-wiecej"><span class="ikona" data-ikona="proba" aria-hidden="true"></span>Próba</a>
+    <a href="#reklamacje" data-ekran="reklamacje" class="w-wiecej"><span class="ikona" data-ikona="reklamacje" aria-hidden="true"></span>Reklamacje</a>
     <a href="#wiecej" data-ekran="wiecej"><span class="ikona" data-ikona="wiecej" aria-hidden="true"></span>Więcej</a>
     <div class="hala-menu-stopka"><button type="button" id="menu-wyloguj"><span class="ikona" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 20H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h3"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg></span><span>Wyloguj</span></button></div>
   </nav>
@@ -113,6 +118,7 @@
 <script src="widok.js"></script>
 <script src="kj.js"></script>
 <script src="alerty.js"></script>
+<script src="awarie.js"></script>
 <script src="proba.js"></script>
 <script src="reklamacje.js"></script>
 <script src="analiza.js"></script>

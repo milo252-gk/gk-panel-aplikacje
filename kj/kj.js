@@ -185,7 +185,8 @@
       // Decyzja właściciela 10.12: kafelek „Moje zadania w terminie” (wyniki.js → kafelekMoich) — zawsze, także gdy nic nie czeka; dotknięcie
       // otwiera Moje wyniki. Po pobraniu z serwera przerysowuje Pulpit, tylko gdy nadal jest na ekranie.
       const moje = global.HalaWyniki ? global.HalaWyniki.kafelekMoich(hala, { adres: '#wyniki', powtorz: () => { if (KJ.biezacy && KJ.biezacy.nazwa === 'pulpit') pokazEkran(); } }) : '';
-      el.innerHTML = `<h1>Pulpit</h1>` + (p.spokoj ? `<p class="spokoj pusto ok">${KJ.ik('haczyk', 18)}Wszystko w porządku — nic nie czeka</p>${moje ? `<div class="gk-kafelki hala-kafelki pulpit-kafelki">${moje}</div>` : ''}`
+      // Właściciel 19.12: Pulpit bez widocznego nagłówka, jak u Lidera, Magazynu i Zarządu (Pulpit podświetlony na pasku); tytuł dla czytnika ekranu zostaje.
+      el.innerHTML = `<h1 class="dla-czytnika">Pulpit</h1>` + (p.spokoj ? `<p class="spokoj pusto ok">${KJ.ik('haczyk', 18)}Wszystko w porządku — nic nie czeka</p>${moje ? `<div class="gk-kafelki hala-kafelki pulpit-kafelki">${moje}</div>` : ''}`
         : `<div class="gk-kafelki hala-kafelki pulpit-kafelki">${p.kafelki.map(x => `<div class="gk-kafelek${x.klasa ? ' ' + esc(x.klasa) : ''}" data-kafel="${esc(x.kod)}" title="${esc(global.HalaMiary.title(x.info))}"><a class="gk-kafelek-cel" href="${esc(x.adres)}"><span class="etykieta">${esc(x.etykieta)}</span><b>${x.liczba}</b></a>${global.HalaMiary.przycisk(x.info)}</div>`).join('')}${moje}</div>`);
       global.HalaMiary.podlacz(el);
     },
@@ -402,7 +403,8 @@
   KJ.ekran('zgloszenia', zPowrotem({ zakladka: 'wiecej', rysuj: el => global.HalaDzialania.mojeZgloszenia(el, hala) }));
 
   // D98: terminowość i liczba zleceń tej osoby (wspolne/wyniki.js — ten sam ekran w Liderze i UR; w Panelu pełny raport).
-  KJ.ekran('wyniki', zPowrotem({ zakladka: 'wiecej', rysuj: el => global.HalaWyniki.rysuj(el, hala, { tryb: 'moje', klucz: 'kj-wyniki', tytul: 'Moje wyniki' }) }));
+  // Właściciel 19.12: KPI — moje i zespołu, pozycja paska (dawne „Moje wyniki” w Więcej).
+  KJ.ekran('wyniki', { rysuj: el => global.HalaWyniki.rysuj(el, hala, { tryb: 'moje', klucz: 'kj-wyniki', tytul: 'KPI' }) });
 
   /* Urlopy zespołu (właściciel 2026-11-26): kierownik KJ i Menedżer wpisują urlopy tutaj — ten sam ekran co Panel → Administracja → Urlopy
      (wspolne/klient/urlopy.js). Komu wolno wpisać, pilnuje hub (R5); bez uprawnień ekran tylko to mówi. */
@@ -438,19 +440,19 @@
   /* K-H10 (wybór właściciela 2026-12-07): każda pozycja „Więcej” ma małą ikonę z lewej — te same ikony dla tych samych pozycji co w
      GK Produkcja i GK Utrzymanie Ruchu (Moje zgłoszenia, Moje wyniki, Nie wysłane, Ustawienia), a Próba i Reklamacje te same
      co w menu. Ikonę dokładamy po narysowaniu wg adresu pozycji (część po #), więc sama lista zostaje listą zwykłych linków. */
-  const IKONY_WIECEJ = { proba: 'proba', reklamacje: 'reklamacje', pareto: 'kpi', partie: 'paczka', katalog: 'dane',
+  const IKONY_WIECEJ = { plan: 'plan', proba: 'proba', reklamacje: 'reklamacje', pareto: 'kpi', partie: 'paczka', katalog: 'dane',
                          zgloszenia: 'awaria', wyniki: 'trend', odrzucone: 'poczta', ustawienia: 'ustawienia' };
   KJ.ekran('wiecej', {
     rysuj(el) {
       el.innerHTML = `<h1>Więcej</h1>
         <nav class="menu">
+          <a class="przycisk tylko-telefon" href="#plan">Próbkowanie</a>
           <a class="przycisk tylko-telefon" href="#proba">Próba</a>
           <a class="przycisk tylko-telefon" href="#reklamacje">Reklamacje</a>
           <a class="przycisk" href="#pareto">Najczęstsze wady</a>
           <a class="przycisk" href="#partie">Partie brakowe</a>
           ${KJ.kierownikKJ() ? '' : `<a class="przycisk" href="#katalog">${esc(W.tytulKatalogu(false))}</a>`}
           <a class="przycisk" href="#zgloszenia">Moje zgłoszenia</a>
-          <a class="przycisk" href="#wyniki">Moje wyniki</a>
           <a class="przycisk" href="#ustawienia">Ustawienia</a>
         </nav>
         <div data-stopka></div>`;

@@ -334,6 +334,69 @@
     return c || null;
   }
 
+  /* KPI — moje i zespołu (właściciel 19.12, jak KPI w GK Strefa Płyt): GET /ja/kpi-zespolu (hala.kpiZespolu). Kogo widać, liczy serwer
+     z ról (hala_kpi.widoczni_w_kpi): Lider — liderów, Mistrz — mistrzów, Lider UR / KJ / Magazynu — swoich pracowników, pracownik — innych
+     pracowników działu (bez lidera), Prezes, Menedżer i Kierownik zakładu — wszystkich. Pamięć na 5 min jak średnia działu.
+     Zwraca { osoby, wszyscy } albo { osoby: null, brakTrasy } (starszy serwer: 404 — sekcja się nie pokazuje), null — liczy się. */
+  const zZespolu = new Map(), wTokuZespolu = new Set();
+  function kpiZespolu(hala, czas, powtorz) {
+    if (typeof hala.kpiZespolu !== 'function') return { osoby: null, brakTrasy: true };
+    const od = new Date(czas.od).toISOString(), do_ = new Date(czas.do).toISOString(), klucz = `${od}|${do_}`;
+    const c = zZespolu.get(klucz);
+    if ((!c || Date.now() - c.kiedy > TTL_MS) && !wTokuZespolu.has(klucz)) {
+      wTokuZespolu.add(klucz);
+      hala.kpiZespolu(od, do_)
+        .then(w => zZespolu.set(klucz, { osoby: Array.isArray(w && w.osoby) ? w.osoby : [], wszyscy: !!(w && w.wszyscy), kiedy: Date.now() }))
+        .catch(e => zZespolu.set(klucz, { osoby: null, brakTrasy: !!(e && e.kod === 404), kiedy: Date.now() - TTL_MS + 60000 }))
+        .then(() => { wTokuZespolu.delete(klucz); powtorz(); });
+    }
+    return c || null;
+  }
+
+  /* Wiersze karty KPI jednej osoby — tylko miary, które ją dotyczą (zadania cykliczne, awarie UR, próby): reszta byłaby samymi zerami. */
+  function wierszeKpi(o) {
+    const w = [], zt = m => `${m.wTerminie} z ${m.ocenione}`;
+    if (o.zadania && o.zadania.zadane) w.push(['Zadania w terminie', `${procent(o.zadania.proc)} · ${zt(o.zadania)}`]);
+    if (o.cykliczne && o.cykliczne.zadane) w.push(['Zadania cykliczne w terminie', `${procent(o.cykliczne.proc)} · ${zt(o.cykliczne)}`]);
+    const a = o.awarie || {};
+    if (a.przyjete || a.naprawy) {
+      w.push(['Awarie naprawione', String(a.naprawy || 0)]);
+      if (a.reakcjaMs !== null && a.reakcjaMs !== undefined) w.push(['Średni czas reakcji', M().czas(a.reakcjaMs)]);
+      if (a.naprawaMs !== null && a.naprawaMs !== undefined) w.push(['Średni czas do naprawy', M().czas(a.naprawaMs)]);
+    }
+    const p = o.proby || {};
+    if (p.liczba) w.push(['Próby', String(p.liczba)], ['Sprawdzone / braki', `${p.sprawdzone} / ${p.braki}`], ['Wady w próbach', String(p.wady)]);
+    return w;
+  }
+  /* Główny procent karty: zadania razem z cyklicznymi (to, za co osoba odpowiada terminem); bez zadań z terminem — „—”. */
+  function procKpi(o) {
+    const oc = ((o.zadania && o.zadania.ocenione) || 0) + ((o.cykliczne && o.cykliczne.ocenione) || 0);
+    const wt = ((o.zadania && o.zadania.wTerminie) || 0) + ((o.cykliczne && o.cykliczne.wTerminie) || 0);
+    return oc ? Math.round(wt * 100 / oc) : null;
+  }
+  function kartaKpi(o) {
+    const v = procKpi(o), w = wierszeKpi(o);
+    return `<article class="wyniki-karta${o.ja ? ' ja' : ''}" data-kpi-osoba="${esc(o.id)}">
+      <header><b>${esc(o.ja ? `${o.nazwa} (Ty)` : o.nazwa)}</b>${o.funkcje && o.funkcje.length ? `<span class="slaby">${esc(o.funkcje.join(', '))}</span>` : ''}
+        <span class="wyniki-proc ${klasaProc(v)}" title="${esc(M().title('wyniki_terminowosc'))}">${esc(procent(v))}</span></header>
+      ${pasekProc(v)}
+      ${w.length ? `<dl>${w.map(([n, x]) => `<div><dt>${esc(n)}</dt><dd>${esc(x)}</dd></div>`).join('')}</dl>` : '<p class="slaby">Brak zadań, awarii i prób w tym okresie.</p>'}
+    </article>`;
+  }
+  /* Sekcja „Moje KPI” (karta osoby z miarami spoza zadań) i „Zespół” (pozostałe osoby — od najlepszego procentu, potem nazwisko). Czysta funkcja. */
+  function sekcjaZespolu(dane) {
+    if (dane && dane.brakTrasy) return '';
+    const glowa = t => `<h3 class="wyniki-tytul">${esc(t)}</h3>`;
+    if (!dane) return `<section class="wyniki-zespol" data-w-zespol>${glowa('Zespół')}<p class="pusto">Liczę KPI zespołu…</p></section>`;
+    if (!dane.osoby) return `<section class="wyniki-zespol" data-w-zespol>${glowa('Zespół')}<p class="slaby">KPI zespołu — potrzebne połączenie z serwerem.</p></section>`;
+    const ja = dane.osoby.find(o => o.ja), inni = dane.osoby.filter(o => !o.ja)
+      .sort((a, b) => (procKpi(b) === null ? -1 : procKpi(b)) - (procKpi(a) === null ? -1 : procKpi(a)) || String(a.nazwa).localeCompare(String(b.nazwa), 'pl'));
+    let html = ja && wierszeKpi(ja).length ? `${glowa('Moje KPI')}<div class="wyniki-karty">${kartaKpi(ja)}</div>` : '';
+    html += glowa(dane.wszyscy ? 'Wszyscy' : 'Zespół');
+    html += inni.length ? `<div class="wyniki-karty">${inni.map(kartaKpi).join('')}</div>` : '<p class="pusto">Nikogo więcej w zespole.</p>';
+    return `<section class="wyniki-zespol" data-w-zespol>${html}</section>`;
+  }
+
   const godzinaDnia = ms => H().dataGodzina(ms);   // §1d (16.12): jeden zapis daty w hali
   const pasekProc = v => `<span class="wyniki-pasek" aria-hidden="true"><i class="${v !== null && v >= 80 ? 'dobrze' : ''}" style="width:${v === null ? 0 : v}%"></i></span>`;
   const klasaProc = v => (v === null || v === undefined ? '' : v >= 80 ? 'dobrze' : 'zle');
@@ -424,7 +487,7 @@
 
     if (!el.querySelector('[data-wyniki]')) {
       el.innerHTML = `<section class="wyniki" data-wyniki>
-        ${o.tytul ? `<h1>${esc(o.tytul)}</h1>` : ''}
+        ${o.tytul ? `<h1>${esc(o.tytul)}</h1>` : ''}${o.zakladki || ''}
         <div class="wyniki-chipy" role="group" aria-label="Okres">
           <button type="button" data-okres="zmiana">Ta zmiana</button><button type="button" data-okres="dzien">Dziś</button><button type="button" data-okres="tydzien">Tydzień</button>
           <button type="button" data-okres="miesiac">Miesiąc</button><button type="button" data-okres="zakres">Zakres</button>
@@ -516,6 +579,7 @@
       // Decyzja właściciela 10.12: porównanie ze średnią działu (serwer) i lista moich zadań z okresu z oznaczeniem stanu.
       const ponow = () => { if (el.isConnected && el.querySelector('[data-wyniki]')) rysuj(el, hala, opcje); };
       html += porownanie(glowne, sredniaDzialu(hala, czas, ponow));
+      html += sekcjaZespolu(kpiZespolu(hala, czas, ponow));
       html += listaZadan(mojeZadania(lista, { od: czas.od, do: czas.do, teraz, miesiac, slowniki: hala.slowniki, osoba: hala.pracownik.id }), st.wszystkie);
     }
     if (o.tryb === 'zarzad') {
@@ -549,6 +613,6 @@
   }
 
   global.HalaWyniki = { licz, okno, dostep, wiersze, csv, rysuj, kafelki, karta, dniSlownie, NAGLOWKI, dniRobocze, dniUrlopu, mozeEksport, zadaniaOkresu, pobierzCsv, MIESIACE,
-    mojeZadania, stanZadania, kafelekMoich, kafelMoich, porownanie, listaZadan, pokazWybranyOkres };
+    mojeZadania, stanZadania, kafelekMoich, kafelMoich, porownanie, listaZadan, pokazWybranyOkres, sekcjaZespolu, kpiZespolu, kartaKpi, wierszeKpi, procKpi };
   if (typeof module !== 'undefined' && module.exports) module.exports = global.HalaWyniki;
 })(typeof window !== 'undefined' ? window : globalThis);

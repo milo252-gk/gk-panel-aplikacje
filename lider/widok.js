@@ -275,7 +275,7 @@
   }
 
   /* Jedno zdanie, gdy ktoś chce odhaczyć pozycję przed „Przyjmuję zlecenia” (ekran Zmiana i karta zlecenia). */
-  const NAJPIERW_PRZYJMIJ = 'Najpierw dotknij „Przyjmuję zadania” na ekranie Moja zmiana';
+  const NAJPIERW_PRZYJMIJ = 'Najpierw dotknij „Przyjmuję zadania” na Pulpicie';
 
   /* Linia na starcie: zapamiętana (przesunięcie), inaczej pierwsza z przypisanych, inaczej pierwsza w zakładzie.
      Mistrz z liniami: zapamiętana spoza nich się nie liczy (np. zostało z czasu, gdy jeszcze nie miał linii). */

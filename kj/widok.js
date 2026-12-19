@@ -729,7 +729,25 @@
      Kierownik Kontroli Jakości prowadzi tu też wyroby i plan próbkowania. */
   const tytulKatalogu = kierownik => (kierownik ? 'Katalog, wyroby, plan' : 'Katalog wad');
 
+  /* Awarie w Kontroli Jakości (właściciel 19.12: „Awarie dostępne dla kontroli jakości… na pasku na dole”): aktywne awarie zakładu
+     (bez anulowanych i potwierdzonych), najpierw zatrzymujące, potem od najdłuższego przestoju. Czysta funkcja (testy). */
+  const KONIEC_AWARII = ['potwierdzona', 'anulowana'];
+  function aktywneAwarie(awarie, opcje) {
+    const o = opcje || {}, sl = o.slowniki || {}, prio = o.priorytety || [], teraz = o.teraz;
+    const zatrzymuje = new Set(prio.filter(p => p.zatrzymuje).map(p => p.kod));
+    const nazwaPrio = kod => { const p = prio.find(x => x.kod === kod); return p ? (p.zatrzymuje && Object.keys(sl.linie || {}).length <= 1 ? 'Maszyna stoi' : p.nazwa) : ''; };
+    const osoba = id => { const p = (o.pracownicy || []).find(x => x.id === id); return p ? p.nazwa : ''; };
+    return (awarie || []).filter(a => a && !KONIEC_AWARII.includes(a.status)).map(a => {
+      const d = a.dane || {}, m = (sl.maszyny || {})[d.maszyna];
+      const start = Date.parse(d.czas_zgloszenia || a.utworzono);
+      return { id: a.id, numer: a.numer || '', maszyna: (m && m.nazwa) || d.maszyna || '—', stoi: zatrzymuje.has(d.priorytet),
+               priorytet: nazwaPrio(d.priorytet), status: a.status, mechanik: osoba(d.mechanik), opis: d.opis || '',
+               odMs: isNaN(start) ? null : Math.max(0, teraz - start) };
+    }).sort((a, b) => (b.stoi - a.stoi) || ((b.odMs || 0) - (a.odMs || 0)));
+  }
+
   global.KJWidok = {
+    aktywneAwarie,
     tytulKatalogu, pulpit, raz, odmiana, liczba, linie, nazwaLinii, nazwaStanowiska, nazwaWyrobu, nazwaWady, nazwaPracownika, godzina, data, dataPelna, kiedy, numer,
     koniecDnia, mozna, sumaWad, MAKS_ZDJEC, skanZInnejZmiany, bledyProby, daneProby, podpowiedzPartii, powodPartii, korektaProby,
     liczbaZPola, korektaZFormularza, dzisZakladu, probyLiderowPonadProgiem, komunikatReklamacji,

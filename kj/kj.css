@@ -293,3 +293,11 @@ pre { white-space: pre-wrap; font-size: 13px; background: var(--tlo); padding: 8
    (formularze i tak chowa W.mozna z kontraktu); zapisy odrzuca hub. */
 body.gk-tylko-podglad :is([data-partia-proby], [data-pomin-probe], #nowa-wada, #nowy-wyrob, [data-zmien-wade], [data-wycofaj-wade],
   [data-zmien-wyrob], [data-wycofaj-wyrob], .hala-dodaj-zdjecie, [data-akcja="skanuj-stanowisko"]) { display: none !important; }
+/* Tekst tylko dla czytnika ekranu (np. tytuł Pulpitu — właściciel 19.12: bez widocznego nagłówka); ta sama reguła co w ur.css. */
+.dla-czytnika { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Awarie w KJ (19.12): formularz zgłoszenia jak karta z polem i dwoma przyciskami (przyciski-formularza); na komputerze nie szerszy niż karty listy. */
+.zglos-awarie { display: grid; gap: 8px; }
+.zglos-awarie label { display: grid; gap: 4px; }
+@media (min-width: 821px) { .zglos-awarie { max-width: 640px; } }
+[data-moje-zgloszenia] h1 { font-size: inherit; margin: 16px 0 8px; }   /* jak h2 „Aktywne awarie” obok */

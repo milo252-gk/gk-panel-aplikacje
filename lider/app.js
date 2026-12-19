@@ -764,7 +764,7 @@
     Lider.stan.ekran = nazwa;
     // Ekrany schowane w „Więcej” (D74) podświetlają w menu „Więcej”.
     const wMenu = nazwa === 'spedycja' && W.spedycjaNaPasku(hala.pracownik) ? 'spedycja'
-      : ['koniec', 'moje', 'wyniki', 'rcp', 'spedycja', 'odrzucone', 'ustawienia'].includes(nazwa) ? 'wiecej' : nazwa;
+      : ['koniec', 'moje', 'rcp', 'spedycja', 'odrzucone', 'ustawienia'].includes(nazwa) ? 'wiecej' : nazwa;      // 19.12: KPI (wyniki) na pasku
     for (const b of document.querySelectorAll('.dolny [data-ekran]')) {
       if (b.dataset.ekran === wMenu) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     }
@@ -817,7 +817,7 @@
     const pr = W.przyjecieChecklisty(k.lista, hala.pracownik, hala.pracownicy, Lider.opcjePrzyjecia(k.klucz));
     if (!pr.zablokowane) return null;
     if (k.klucz) { Lider.stan.przyjecie.dotkniecia[k.klucz] = (Lider.stan.przyjecie.dotkniecia[k.klucz] || 0) + 1; Lider.narysuj(); }
-    const drugi = (Lider.stan.przyjecie.dotkniecia[k.klucz] || 0) >= 2 ? '. Jeśli to nie działa: „Pracuję bez przyjęcia” na ekranie Moja zmiana' : '';
+    const drugi = (Lider.stan.przyjecie.dotkniecia[k.klucz] || 0) >= 2 ? '. Jeśli to nie działa: „Pracuję bez przyjęcia” na Pulpicie' : '';
     return (pr.odrzucone ? `Serwer nie przyjął zadań: ${pr.odrzucone}. Dotknij „Przyjmuję zadania” jeszcze raz` : W.NAJPIERW_PRZYJMIJ) + drugi;
   };
   Lider.pracujBezPrzyjecia = () => {
@@ -857,7 +857,6 @@
           ${W.mozeRcp(hala.pracownik) ? '<button type="button" data-a="rcp">Ludzie ze zmiany (RCP)</button>' : ''}
           ${W.mozeSpedycje(hala.pracownik) && !W.spedycjaNaPasku(hala.pracownik) ? '<button type="button" data-a="spedycja">Spedycja</button>' : ''}
           <button type="button" data-a="moje">Moje zgłoszenia</button>
-          <button type="button" data-a="wyniki">Moje wyniki</button>
           <button type="button" data-a="ustawienia">Ustawienia</button>
         </nav>
         <div data-stopka></div>`;
@@ -872,7 +871,6 @@
       const sped = el.querySelector('[data-a=spedycja]');
       if (sped) sped.addEventListener('click', () => Lider.pokazEkran('spedycja'));
       el.querySelector('[data-a=moje]').addEventListener('click', () => Lider.pokazEkran('moje'));
-      el.querySelector('[data-a=wyniki]').addEventListener('click', () => Lider.pokazEkran('wyniki'));
       el.querySelector('[data-a=ustawienia]').addEventListener('click', () => Lider.pokazEkran('ustawienia'));
     },
   };
@@ -896,7 +894,8 @@
       ] });
   }) };
   // D98: terminowość i liczba zleceń tej osoby (wspolne/wyniki.js — ten sam ekran w UR i KJ; w Panelu pełny raport).
-  Lider.ekrany.wyniki = { rysuj: zPowrotem(el => HalaWyniki.rysuj(el, hala, { tryb: 'moje', klucz: 'lider-wyniki', tytul: 'Moje wyniki' })) };
+  // Właściciel 19.12: KPI — moje i zespołu (HalaWyniki, sekcja Zespół z serwera); pozycja paska, więc bez powrotu do „Więcej”.
+  Lider.ekrany.wyniki = { rysuj: el => HalaWyniki.rysuj(el, hala, { tryb: 'moje', klucz: 'lider-wyniki', tytul: 'KPI' }) };
   // 14.12 (właściciel): bez plakietki z liczbą odrzuconych na „Więcej” (pozycji „Nie wysłane” też już nie ma).
   Lider.poRysowaniu.push(() => Lider.plakietka('wiecej', 0));
   Lider.poRysowaniu.push(() => Lider.plakietka('zlecenia', HalaZlecenia.doZrobienia(hala, Lider.dzialZlecen())));

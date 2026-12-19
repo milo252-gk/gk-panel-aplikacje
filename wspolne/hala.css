@@ -1308,6 +1308,10 @@ dialog.hala-zamkniecie .hala-zamkniecie-tytul { margin: 0; font-size: 16px; }
 .wyniki-karta dl div { display: flex; flex-direction: column; }
 .wyniki-karta dt { color: var(--tekst-slaby); }
 .wyniki-karta dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+/* KPI zespołu (19.12): własna karta wyróżniona kreską akcentu jak wybrana pozycja menu; sekcja z tym samym odstępem co Porównanie. */
+.wyniki-karta.ja { border-color: var(--akcent); box-shadow: inset 3px 0 0 var(--akcent); }
+.wyniki-zespol { display: grid; gap: 8px; }
+.wyniki-karta > p.slaby { margin: 0; font-size: 13px; }
 .wyniki-eksport { margin: 12px 0 0; }
 .wyniki-eksport button { min-height: var(--dotyk); }
 
@@ -1533,3 +1537,11 @@ body.gk-tylko-podglad :is(#hala-skan-fab, .hala-skan-fab, [data-gora="zglos"], [
   [data-akcja="przyjmij"], [data-akcja="wykonane"], [data-akcja="nie-moge"], [data-akcja="przekaz"], [data-akcja="rozdziel"],
   [data-akcja="postep-notatka"], [data-akcja="postep-skan"], [data-akcja="postep-dzis"], [data-akcja="skanuj"], [data-akcja="wyslij"],
   [data-akcja="zamknij-zmiane"], [data-zamknij-zmiane], [data-akcja^="pozycja-"]:not([data-akcja="pozycja-zamknij"])) { display: none !important; }
+
+/* KPI z zakładkami (właściciel 19.12, KPI zastępuje Statystyki): w UR „Moje i zespół” · „Dział” (dawne Statystyki UR). Linki jak
+   zakładki trybu w Panelu (.tryb-zlecen / .zakladka-trybu) — podkreślenie akcentem, bez owali. Tylko tokeny. */
+.kpi-zakladki { display: flex; gap: 4px; margin: 0 0 12px; border-bottom: 1px solid var(--ramka); overflow-x: auto; }
+.kpi-zakladki a { display: inline-flex; align-items: center; min-height: var(--dotyk); padding: 0 12px; margin-bottom: -1px;
+  border-bottom: 3px solid transparent; color: var(--tekst-slaby-mocny, var(--tekst-slaby)); font-weight: 600; white-space: nowrap; text-decoration: none; }
+.kpi-zakladki a:hover { color: var(--tekst); }
+.kpi-zakladki a[aria-current="page"] { color: var(--tekst); font-weight: 700; border-bottom-color: var(--akcent); }

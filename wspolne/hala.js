@@ -2230,6 +2230,8 @@
     /* Decyzja właściciela 10.12: „Moje wyniki” — sam procent „Zadania w terminie” działów zalogowanej osoby za [od, do) (ISO), liczony na
        serwerze (bez nazwisk; cudzych zadań pracownik nie dostaje): {dzialy: [{kod, nazwa, proc}]}. Starszy serwer — 404. Tylko z siecią. */
     h.wynikiDzialu = (od, do_) => api('GET', `/api/v1/ja/wyniki-dzialu?od=${encodeURIComponent(od)}&do=${encodeURIComponent(do_)}`);
+    // Właściciel 19.12: KPI — moje i zespołu (kogo widać, liczy serwer z ról sesji).
+    h.kpiZespolu = (od, do_) => api('GET', `/api/v1/ja/kpi-zespolu?od=${encodeURIComponent(od)}&do=${encodeURIComponent(do_)}`);
     /* D57: aplikacje osoby z adresami do kodów QR (Moje konto → 📱 Aplikacje na telefon). */
     h.aplikacje = () => api('GET', '/api/v1/aplikacje');
     /* Wydanie 6 (właściciel 17.12: „Role — kto ma do czego dostęp”): role z JEDNEGO źródła w hubie. rolaMoja — każdy zalogowany,

@@ -67,7 +67,9 @@
       <div class="slupek-poziomy" style="width:${Math.round(t.liczba * 100 / maks)}%"></div></td><td class="liczba">${t.liczba}</td></tr>`).join('')}</tbody></table>`;
   }
 
+  // Właściciel 19.12: Statystyki = zakładka „Dział” w KPI — w menu podświetlone „KPI” (zakladka: 'wyniki').
   UR.ekran('kpi', {
+    zakladka: 'wyniki',
     rysuj(el) {
       // R3 (2026-11-09): KPI ogląda kierownik zakładu i administrator (zakładka schowana pozostałym) — stary adres #kpi
       // u lidera UR albo mechanika nic nie liczy i nie pyta serwera.
@@ -107,7 +109,7 @@
         zrodlo = `Policzone na serwerze o ${W.godzina(zHuba.get(klucz).kiedy)}.`;
       }
       const maszyny = W.maszyny(k.slowniki).filter(m => !u.linia || m.linia === u.linia);
-      el.innerHTML = `<a class="wstecz z-wiecej" href="#wiecej">${UR.ik('szewron-lewo', 18)}Więcej</a><h1>Statystyki</h1>
+      el.innerHTML = `<h1>KPI</h1>${UR.zakladkiKpi('kpi')}
         <div class="filtry">
           <div class="wybor okresy-kpi" id="okres">${W.OKRESY.map(o => `<button type="button" data-okres="${o.kod}" aria-pressed="${u.okres === o.kod}">${esc(o.nazwa)}</button>`).join('')}<button type="button" data-okres="zakres" aria-pressed="${u.okres === 'zakres'}">Zakres</button></div>
           <div class="filtry-listy">

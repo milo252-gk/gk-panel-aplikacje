@@ -56,3 +56,10 @@ body.gk-powloka:not(.gk-powloka-z-menu) #menu-powloki { display: none !important
 @media (min-width: 821px) { .gk-powloka-wiecej { display: none !important; } }
 /* Menu z grupami kierownika bywa dłuższe niż ekran — cienki pasek przewijania w barwach menu zamiast szarego paska systemu. */
 #menu-powloki { scrollbar-width: thin; scrollbar-color: var(--menu-kreska) transparent; }
+
+/* Właściciel 19.12: pasek telefonu dopełniony pozycjami z innych modułów (powloka.js DOPELNIENIE_PASKA) — stoją w DOM pod swoją grupą,
+   więc kolejność na pasku bierzemy z podzialTelefon (--pasek-kolejnosc); „Więcej” zawsze ostatnie. Komputer (menu boczne) bez zmian. */
+@media (max-width: 820px) {
+  #menu-powloki > [data-powloka] { order: var(--pasek-kolejnosc, 90); }
+  #menu-powloki > [data-powloka-wiecej] { order: 99; }
+}

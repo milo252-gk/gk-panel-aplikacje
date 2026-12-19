@@ -78,7 +78,7 @@
     <section id="ekran-rcp" class="ekran" aria-label="RCP — ludzie ze zmiany" hidden></section>
     <section id="ekran-spedycja" class="ekran" aria-label="Spedycja" hidden></section>
     <section id="ekran-moje" class="ekran" aria-label="Moje zgłoszenia" hidden></section>
-    <section id="ekran-wyniki" class="ekran" aria-label="Moje wyniki" hidden></section>
+    <section id="ekran-wyniki" class="ekran" aria-label="KPI" hidden></section>
     <section id="ekran-zlecenia" class="ekran" aria-label="Zadania od kierownika" hidden></section>
     <section id="ekran-odrzucone" class="ekran" aria-label="Nie wysłane" hidden></section>
     <section id="ekran-ustawienia" class="ekran" aria-label="Ustawienia" hidden></section>
@@ -94,12 +94,16 @@
     </div>
     <!-- K-H13 (wybór właściciela 2026-12-07): w dolnym pasku telefonu krótkie „Zmiana” („Moja zmiana” miała 74 px w polu 75 px i dotykała
          sąsiada); w menu bocznym na komputerze zostaje pełna nazwa (.tylko-telefon / .tylko-komputer z hala.css). -->
-    <button type="button" data-ekran="zmiana" aria-current="page"><span class="ikona" data-ikona="zmiana" aria-hidden="true"></span><span class="tylko-komputer">Moja zmiana</span><span class="tylko-telefon">Zmiana</span></button>
-    <button type="button" data-ekran="jakosc"><span class="ikona" data-ikona="proba" aria-hidden="true"></span>Jakość<span class="plakietka" data-plakietka="jakosc" hidden></span></button>
+    <!-- Właściciel 19.12: Pulpit u każdego na pierwszym miejscu — ekran „zmiana” (ta sama treść, kod i adres bez zmian) nazywa się Pulpit;
+         kolejność paska jak w całej GK Produkcja: Pulpit, Zadania, Awarie, KPI (właściciel 19.12: KPI na wierzchu u każdego — moje i zespołu,
+         dawne „Moje wyniki”, ekran „wyniki”), piąte miejsce działu (Jakość / Spedycja). -->
+    <button type="button" data-ekran="zmiana" aria-current="page"><span class="ikona" data-ikona="pulpit" aria-hidden="true"></span>Pulpit</button>
+    <button type="button" data-ekran="zlecenia"><span class="ikona" data-ikona="zlecenia" aria-hidden="true"></span>Zadania<span class="plakietka" data-plakietka="zlecenia" hidden></span></button>
     <!-- Ikona awaria = awarie (zgłoszenie i lista) w GK Produkcja i GK Utrzymanie Ruchu; ikona przeglady to w UR przeglądy — jedna ikona, jedna rzecz.
          UI etap 2: jedna czerwona zakładka zamiast przycisku AWARIA i zakładki „Awarie” — zgłoszenie na górze, pod nim lista. -->
     <button type="button" data-ekran="awarie" class="awaria"><span class="ikona" data-ikona="awaria" aria-hidden="true"></span>Awarie<span class="plakietka" data-plakietka="awarie" hidden></span></button>
-    <button type="button" data-ekran="zlecenia"><span class="ikona" data-ikona="zlecenia" aria-hidden="true"></span>Zadania<span class="plakietka" data-plakietka="zlecenia" hidden></span></button>
+    <button type="button" data-ekran="wyniki"><span class="ikona" data-ikona="licznik" aria-hidden="true"></span>KPI</button>
+    <button type="button" data-ekran="jakosc"><span class="ikona" data-ikona="proba" aria-hidden="true"></span>Jakość<span class="plakietka" data-plakietka="jakosc" hidden></span></button>
     <!-- Spedycja na wierzchu (właściciel 2026-12-17): tylko profil Magazynu (bez Jakości ma wolne czwarte miejsce paska) — W.spedycjaNaPasku;
          innym rolom z dostępem (admin) zostaje w „Więcej”. Domyślnie ukryta, odsłania ją zastosujProfil po zalogowaniu. -->
     <button type="button" data-ekran="spedycja" hidden><span class="ikona" data-ikona="ciezarowka" aria-hidden="true"></span>Spedycja</button>

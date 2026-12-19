@@ -36,7 +36,7 @@
     <ul class="gki-ikony">
       <li><span data-ikona="pulpit"></span>Pulpit — co dzieje się teraz</li>
       <li><span data-ikona="zlecenia"></span>Zadania</li>
-      <li><span data-ikona="wskazniki"></span>Statystyki</li>
+      <li><span data-ikona="licznik"></span>KPI</li>
       <li><span data-ikona="zegar"></span>RCP — czas pracy</li>
       <li><span data-ikona="awaria"></span>Awaria</li>
       <li><span data-ikona="ustawienia"></span>Ustawienia</li>
@@ -58,8 +58,8 @@
     <div class="gki-role">
       <p data-dla="kierownik"><b>Kierownik zakładu</b> — widzisz cały zakład, zlecasz i odbierasz zadania, zatwierdzasz RCP i prowadzisz Pracowników swojego zespołu.</p>
       <p data-dla="admin"><b>Menedżer</b> — to, co Kierownik zakładu, plus ustawienia całego systemu GK: konta, role, maszyny, plan zmian i serwer.</p>
-      <p data-dla="prezes"><b>Prezes</b> — oglądasz Pulpit, Zadania, Statystyki, RCP i Kamery; zlecasz zadania Kierownikowi zakładu i Menedżerowi i odbierasz tylko swoje.</p>
-      <p data-dla="kierownik_ur kierownik_kj kierownik_mag"><b>Kierownik działu</b> (Lider Utrzymania Ruchu, Kierownik Kontroli Jakości, Lider Magazynu) — widzisz zadania i Statystyki swojego działu oraz Urlopy zespołu.</p>
+      <p data-dla="prezes"><b>Prezes</b> — oglądasz Pulpit, Zadania, KPI, RCP i Kamery; zlecasz zadania Kierownikowi zakładu i Menedżerowi i odbierasz tylko swoje.</p>
+      <p data-dla="kierownik_ur kierownik_kj kierownik_mag"><b>Kierownik działu</b> (Lider Utrzymania Ruchu, Kierownik Kontroli Jakości, Lider Magazynu) — widzisz zadania i KPI swojego działu oraz Urlopy zespołu.</p>
       <p data-dla="ekran"><b>Ekran</b> — monitor w biurze: pokazuje Pulpit, niczego nie zmienia.</p>
     </div>
   </section>
@@ -101,16 +101,17 @@
   </section>
 
   <section class="gki-sekcja" id="statystyki" data-dla="kierownik admin prezes kierownik_ur kierownik_kj kierownik_mag">
-    <h2><span data-ikona="wskazniki"></span>Statystyki</h2>
-    <p>Zakładki <b>Wyniki</b>, <b>Raporty</b> (raporty zmian i próby jakościowe) i <b>Eksport</b>. Na górze okres (Ta zmiana, Dziś, Tydzień, Miesiąc, Zakres), dział i osoba. „Zadania w terminie” to wszędzie ta sama liczba: zadania z terminem w okresie, zrobione do terminu.</p>
+    <h2><span data-ikona="licznik"></span>KPI</h2>
+    <p>Zakładki <b>Zakład</b>, <b>Ludzie</b>, <b>Raporty</b> (raporty zmian i próby jakościowe) i <b>Eksport</b>. Na górze okres (Ta zmiana, Dziś, Tydzień, Miesiąc, Zakres), dział i osoba. „Zadania w terminie” to wszędzie ta sama liczba: zadania z terminem w okresie, zrobione do terminu.</p>
+    <p data-dla="kierownik admin prezes"><b>Zakład</b>: zadania, działy, osoby, jakość i awarie, a pod nimi przeglądy i typy usterek, kontrola jakości (partie, alerty, braki), dyscyplina zmian (przepadłe zadania, zmiany bez raportu, „Nie mogę”), magazyn i spedycja oraz czas pracy (RCP). Skróty pod okresem przenoszą do części. <b>Ludzie</b>: Twoje KPI i karty wszystkich osób.</p>
     <p><b>Pobierz</b> w prawym górnym rogu zapisuje to, co widać (Excel, PDF, CSV).</p>
     <p data-dla="kierownik_ur kierownik_kj kierownik_mag" class="gki-opis">Widzisz liczby swojego działu.</p>
-    <figure data-zrzut="panel-statystyki"><figcaption>Statystyki — Wyniki</figcaption></figure>
+    <figure data-zrzut="panel-statystyki"><figcaption>KPI — Zakład</figcaption></figure>
   </section>
 
   <section class="gki-sekcja" id="eksport" data-dla="kierownik admin prezes">
     <h2><span data-ikona="pobierz"></span>Eksport</h2>
-    <p>Statystyki → Eksport: wybierz <b>Zadania</b>, <b>RCP</b> albo <b>KJ i UR</b>, okres, osobę i dział, potem kafel: <b>Zdjęcia (ZIP)</b>, <b>Raport PDF</b> albo <b>Excel</b>. Przy RCP także <b>Dla płac (WAPRO)</b> — tylko zatwierdzone dni, jedna spółka na plik.</p>
+    <p>KPI → Eksport: wybierz <b>Zadania</b>, <b>RCP</b> albo <b>KJ i UR</b>, okres, osobę i dział, potem kafel: <b>Zdjęcia (ZIP)</b>, <b>Raport PDF</b> albo <b>Excel</b>. Przy RCP także <b>Dla płac (WAPRO)</b> — tylko zatwierdzone dni, jedna spółka na plik.</p>
   </section>
 
   <section class="gki-sekcja" id="rcp" data-dla="kierownik admin prezes">
@@ -144,7 +145,7 @@
   <section class="gki-sekcja" id="konto" data-dla="kierownik admin prezes kierownik_ur kierownik_kj kierownik_mag">
     <h2><span data-ikona="osoba"></span>Konto i wygląd</h2>
     <p>Hasło wpisujesz raz na 16 godzin na urządzeniu; to samo konto GK działa we wszystkich aplikacjach. Zapomniane hasło resetuje Kierownik zakładu albo Menedżer. <b>Wygląd</b>: tryb jasny, ciemny albo wysoki kontrast i wielkość tekstu.</p>
-    <p>Dzwonek u góry: powiadomienia i dźwięk. Telefon: dolny pasek to Pulpit, Zadania, Awaria i <b>Więcej</b> (Statystyki, RCP, Ustawienia, Instrukcja).</p>
+    <p>Dzwonek u góry: powiadomienia i dźwięk. Telefon: dolny pasek to Pulpit, Zadania, Awarie, KPI, Alerty KJ i <b>Więcej</b> (RCP, Ustawienia, Instrukcja).</p>
   </section>
 
   <section class="gki-sekcja" id="bez-internetu">

@@ -44,6 +44,9 @@
   UR.kierownikUR = () => W.kierownikUR(hala.pracownik);
   // R3 (2026-11-09): KPI i CSV tylko kierownik zakładu i administrator (W.mozeKpi) — nie lider Utrzymania Ruchu ani mechanik.
   UR.mozeKpi = () => W.mozeKpi(hala.pracownik);
+  /* KPI z zakładkami (właściciel 19.12): „Moje i zespół” (#wyniki, HalaWyniki) · „Dział” (#kpi — dawne Statystyki UR, kpi.js). */
+  UR.zakladkiKpi = biezaca => `<nav class="kpi-zakladki" aria-label="Część KPI">${[['wyniki', 'Moje i zespół'], ['kpi', 'Dział']]
+    .map(([k, t]) => `<a href="#${k}"${k === biezaca ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>`;
   UR.stale = () => (hala.kontrakt && hala.kontrakt.stale) || {};
   UR.kontekst = () => ({ slowniki: hala.slowniki, pracownicy: hala.pracownicy, stale: UR.stale(), teraz: hala.teraz(),
                          ja: UR.ja(), kontrakt: hala.kontrakt, pracownik: hala.pracownik });
@@ -315,7 +318,8 @@
       // Decyzja właściciela 10.12: kafelek „Moje zadania w terminie” (wyniki.js → kafelekMoich) — zawsze, także gdy nic nie czeka; dotknięcie
       // otwiera Moje wyniki. Po pobraniu z serwera przerysowuje Pulpit, tylko gdy nadal jest na ekranie.
       const moje = global.HalaWyniki ? global.HalaWyniki.kafelekMoich(hala, { adres: '#wyniki', powtorz: () => { if (UR.biezacy && UR.biezacy.nazwa === 'pulpit') pokazEkran(); } }) : '';
-      el.innerHTML = `<h1>Pulpit</h1>` + (p.spokoj ? `<p class="spokoj pusto ok">${UR.ik('haczyk', 18)}Wszystko w porządku — nic nie czeka</p>${moje ? `<div class="gk-kafelki hala-kafelki pulpit-kafelki">${moje}</div>` : ''}`
+      // Właściciel 19.12: Pulpit bez widocznego nagłówka, jak u Lidera, Magazynu i Zarządu (Pulpit podświetlony na pasku); tytuł dla czytnika ekranu zostaje.
+      el.innerHTML = `<h1 class="dla-czytnika">Pulpit</h1>` + (p.spokoj ? `<p class="spokoj pusto ok">${UR.ik('haczyk', 18)}Wszystko w porządku — nic nie czeka</p>${moje ? `<div class="gk-kafelki hala-kafelki pulpit-kafelki">${moje}</div>` : ''}`
         : `<div class="gk-kafelki hala-kafelki pulpit-kafelki">${p.kafelki.map(x => `<div class="gk-kafelek${x.klasa ? ' ' + esc(x.klasa) : ''}" data-kafel="${esc(x.kod)}" title="${esc(global.HalaMiary.title(x.info))}"><a class="gk-kafelek-cel" href="${esc(x.adres)}"><span class="etykieta">${esc(x.etykieta)}</span><b>${x.liczba}</b></a>${global.HalaMiary.przycisk(x.info)}</div>`).join('')}${moje}</div>${czeka}`);
       global.HalaMiary.podlacz(el);
     },
@@ -524,7 +528,10 @@
   UR.ekran('zgloszenia', zPowrotem({ zakladka: 'wiecej', rysuj: el => global.HalaDzialania.mojeZgloszenia(el, hala) }));
 
   // D98: terminowość i liczba zleceń tej osoby (wspolne/wyniki.js — ten sam ekran w Liderze, KJ; w Panelu pełny raport).
-  UR.ekran('wyniki', zPowrotem({ zakladka: 'wiecej', rysuj: el => global.HalaWyniki.rysuj(el, hala, { tryb: 'moje', klucz: 'ur-wyniki', tytul: 'Moje wyniki' }) }));
+  // Właściciel 19.12: KPI — moje i zespołu, pozycja paska (dawne „Moje wyniki” w Więcej).
+  // Właściciel 19.12 (KPI zastępuje Statystyki): kto ma Statystyki UR (UR.mozeKpi), widzi je w KPI jako zakładkę „Dział” (#kpi, kpi.js).
+  UR.ekran('wyniki', { rysuj: el => global.HalaWyniki.rysuj(el, hala, { tryb: 'moje', klucz: 'ur-wyniki', tytul: 'KPI',
+    zakladki: UR.mozeKpi() ? UR.zakladkiKpi('wyniki') : '' }) });
 
   /* Urlopy zespołu (właściciel 2026-11-26): lider UR i Menedżer wpisują urlopy tutaj — ten sam ekran co Panel → Administracja → Urlopy
      (wspolne/klient/urlopy.js). Komu wolno wpisać, pilnuje hub (R5); bez uprawnień ekran tylko to mówi. */
@@ -558,16 +565,14 @@
   /* K-H10 (wybór właściciela 2026-12-07): każda pozycja „Więcej” ma małą ikonę z lewej — te same ikony dla tych samych pozycji co w
      GK Produkcja i GK Kontrola Jakości (Moje zgłoszenia, Moje wyniki, Nie wysłane, Ustawienia). Ikonę dokładamy po narysowaniu
      wg adresu pozycji (część po #), więc sama lista zostaje listą zwykłych linków. */
-  const IKONY_WIECEJ = { liczniki: 'licznik', kpi: 'kpi', plan: 'plan', zgloszenia: 'awaria', wyniki: 'trend', odrzucone: 'poczta', ustawienia: 'ustawienia' };
+  const IKONY_WIECEJ = { liczniki: 'narzedzia', kpi: 'kpi', plan: 'plan', zgloszenia: 'awaria', wyniki: 'trend', odrzucone: 'poczta', ustawienia: 'ustawienia' };
   UR.ekran('wiecej', {
     rysuj(el) {
       el.innerHTML = `<h1>Więcej</h1>
         <nav class="menu">
           <a class="przycisk" href="#liczniki">Liczniki maszyn (motogodziny, cykle)</a>
-          ${UR.mozeKpi() ? '<a class="przycisk tylko-telefon" href="#kpi">Statystyki</a>' : ''}
           ${UR.kierownikUR() ? '<a class="przycisk tylko-telefon" href="#plan">Przeglądy: plan</a>' : ''}
           <a class="przycisk" href="#zgloszenia">Moje zgłoszenia</a>
-          <a class="przycisk" href="#wyniki">Moje wyniki</a>
           <a class="przycisk" href="#ustawienia">Ustawienia</a>
         </nav>
         <div data-stopka></div>`;

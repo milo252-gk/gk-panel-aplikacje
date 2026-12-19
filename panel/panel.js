@@ -1132,7 +1132,8 @@
   $('szukaj').addEventListener('click', otworzSzukanie);
   // E5: na komputerze stałe pole w nagłówku (wyniki w panelu pod nim, te same co w oknie); lupa i okno zostają na telefonie.
   const szukajStale = window.HalaNaglowek ? window.HalaNaglowek.stalePole(document.querySelector('.naglowek .kto'), {
-    znak: 'Szukaj: zadanie, osoba, maszyna, dział', aria: 'Szukaj: zadanie, osoba, maszyna, linia, dział',
+    // Test 19.12: na 1366 px podpowiedź z „dział” była ucięta (pole 26vw) — krócej; pełny opis zostaje w aria.
+    znak: 'Szukaj: zadanie, osoba, maszyna', aria: 'Szukaj: zadanie, osoba, maszyna, linia, dział',
     rysuj: rysujWynikiSzukania, wybierz: b => przejdzDoWyniku(szukajWyniki[+b.dataset.n]) }) : null;
   document.addEventListener('keydown', ev => {
     if (ev.key === '/' && !/^(INPUT|TEXTAREA|SELECT)$/.test((ev.target || {}).tagName || '') && !document.querySelector('dialog[open]')) {
@@ -1296,7 +1297,8 @@
   /* D76: lider UR i kierownik KJ widzą domyślnie zlecenia swojego działu i to, co sam zlecił („Mój dział i moje”). Od 10.12
      (właściciel) hub oddaje kierownikowi działu tylko zadania jego działu i te z nim jako osobą — na liście działów zostają więc
      tylko jego działy, bez „wszystkie” (W.opcjeDzialu). Kierownik zakładu, Menedżer i Prezes — wszystkie działy jak dotąd. */
-  const mojeDzialy = () => { const z = Hala.dzialyKierownika(roleJa(), (hala.kontrakt.stale || {}).dzialy || []); return z && z.length ? z : null; };
+  // Test 19.12: przy pierwszym rysowaniu Pulpitu kontrakt bywa jeszcze null (wyścig startu) — wtedy jak bez działów.
+  const mojeDzialy = () => { const z = Hala.dzialyKierownika(roleJa(), ((hala.kontrakt && hala.kontrakt.stale) || {}).dzialy || []); return z && z.length ? z : null; };
   const pelnyWgladZadan = () => roleJa().some(r => ['admin', 'kierownik', 'prezes', 'ekran'].includes(r));
   const opcjeDzialuHtml = (dz, moje) => W.opcjeDzialu(dz, moje, pelnyWgladZadan()).map(([k, n]) => `<option value="${esc(k)}">${esc(n)}</option>`).join('');
   function rysujFiltry(d) {

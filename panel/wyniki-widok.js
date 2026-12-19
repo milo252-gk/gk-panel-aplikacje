@@ -101,7 +101,7 @@
 
   /* Zakładki dostępne tej osobie (kolejność jak w index.html). */
   function zakladki() {
-    const z = ['wyniki'];
+    const z = ['wyniki', 'ludzie'];      // właściciel 19.12: „Ludzie” (KPI osób) — każdy, kto ma KPI; kogo widać, liczy serwer
     if (pelny()) z.push('raporty');
     if (window.HalaEksport && window.HalaEksport.dlaRol(role()).length) z.push('pliki');
     return z;
@@ -136,6 +136,34 @@
     if (st.zakladka === 'pliki') odswiezPliki(false);
     if (st.zakladka === 'raporty') { P.rysujRaporty(d); rysujNieMoge(); return; }
     if (st.zakladka === 'wyniki') rysujWyniki(d);
+    if (st.zakladka === 'ludzie') rysujLudzie(d);
+  }
+
+  /* „Ludzie” (właściciel 19.12, KPI zastępuje Statystyki): Moje KPI i karty osób, które widzi rola (serwer: hala_kpi.widoczni_w_kpi —
+     kierownictwo wszystkich, kierownik działu swoich). Okres ten sam co w zakładce „Zakład” (domyślnie Miesiąc). */
+  let ostatnieLudzie = '';
+  function rysujLudzie(d) {
+    const el = $('ludzie-tresc');
+    if (!el) return;
+    const okno = oknoOkresu(d) || HW.okno('miesiac', d.teraz);
+    $('ludzie-opis').textContent = `Okres jak w zakładce „Zakład”: ${okno.nazwa}`;
+    const dane = HW.kpiZespolu ? HW.kpiZespolu(hala, okno, () => { if (!$('wyniki').hidden && st.zakladka === 'ludzie') P.narysuj(); }) : { brakTrasy: true };
+    const html = dane && dane.brakTrasy ? '<p class="slaby">KPI osób będzie dostępne po aktualizacji serwera.</p>' : HW.sekcjaZespolu(dane);
+    if (html !== ostatnieLudzie) { el.innerHTML = html; ostatnieLudzie = html; }
+  }
+
+  const CZESCI_KPI_ZAKLADU = ['przeglady', 'kj', 'dyscyplina', 'magazyn', 'rcp'];
+  /* Części z GET /api/v1/panel/kpi-zakladu za dni okresu (cały zakład — bez filtra działu i osoby). Pamięć 5 min w PanelKpiZakladu. */
+  function kpiZakladuHtml(okno) {
+    const K = window.PanelKpiZakladu, dni = K.dni(okno, Hala.dzienZakladu);
+    const w = K.wczytaj(hala, dni.od, dni.do, () => { if (!$('wyniki').hidden && st.zakladka === 'wyniki') P.narysuj(); });
+    const dopisek = (st.dzial || st.osoba) ? 'cały zakład' : '';
+    if (w && w.brakTrasy) return '';
+    if (!w || w.blad) {
+      const t = w ? w.blad : 'Liczę na serwerze…';
+      return CZESCI_KPI_ZAKLADU.slice(0, 1).map(k => czesc(k, 'Wskaźniki zakładu', `<p class="pusto">${esc(t)}</p>`)).join('');
+    }
+    return K.czesci(w.dane).map(c => czesc(c.kod, c.tytul, c.html, dopisek)).join('');
   }
 
   function rysujWyniki(d) {
@@ -214,9 +242,13 @@
         if (czesciZakladu.includes(kod)) html += czesc(kod, tytul, c.gotowe ? c[kod] : `<p class="pusto">${esc(c.tekst)}</p>`, c.gotowe ? dopisek : '');
       }
     }
+    // ---- Właściciel 19.12: wskaźniki kierownictwa z huba (kpi-zakladu.js) — przeglądy i usterki, KJ, dyscyplina, magazyn, RCP.
+    const kz = pelny() && window.PanelKpiZakladu ? kpiZakladuHtml(okno) : null;
+    if (kz) html += kz;
     for (const b of document.querySelectorAll('#wyniki-kotwice [data-kotwica]')) {
       const k = b.dataset.kotwica;
-      b.hidden = k === 'dzialy' ? !dzialyWidoczne : (k === 'jakosc' || k === 'awarie') ? !czesciZakladu.includes(k) : false;
+      b.hidden = k === 'dzialy' ? !dzialyWidoczne : (k === 'jakosc' || k === 'awarie') ? !czesciZakladu.includes(k)
+        : CZESCI_KPI_ZAKLADU.includes(k) ? !kz : false;
       if (k === 'zaklad') b.textContent = st.osoba ? 'Osoba' : dost.dzialy ? 'Dział' : 'Zakład';
     }
     pokaz(html);

@@ -28,11 +28,13 @@
     kj: ['kontroler', 'kierownik_kj', 'kierownik', 'admin', 'prezes'],
     panel: ['kierownik', 'kierownik_ur', 'kierownik_kj', 'admin', 'ekran', 'kierownik_mag', 'prezes'],
   };
-  /* W modułach niegłównych tych pozycji nie powtarzamy: Zadania (wspólna lista), Więcej, Ustawienia (Panel → administracja). */
-  const POMIJANE_W_NIEGLOWNYCH = ['zlecenia', 'wiecej', 'administracja'];
+  /* W modułach niegłównych tych pozycji nie powtarzamy: Zadania (wspólna lista), Więcej, Ustawienia (Panel → administracja).
+     Właściciel 19.12 (KPI zastępuje Statystyki): jedno KPI na osobę — to z modułu głównego (u kierownictwa KPI Zakładu z zakładkami
+     Zakład · Ludzie · Raporty · Eksport); „KPI” grup UR, KJ i Produkcji ani dawne Statystyki UR (kpi) już się nie powtarzają. */
+  const POMIJANE_W_NIEGLOWNYCH = ['zlecenia', 'wiecej', 'administracja', 'wyniki', 'kpi'];
   const LIMIT_HASLA_MS = 30000;
   const LIMIT_MODULU_MS = 15000;
-  const NA_PASKU = 4;                                        // STYL-GK §8: najwyżej 4 ekrany + „Więcej”
+  const NA_PASKU = 5;                                        // STYL-GK §8 (właściciel 19.12): najwyżej 5 ekranów + „Więcej”
 
   // ------------------------------------------------------------------ czyste funkcje
 
@@ -80,8 +82,8 @@
   }
 
   /* Pozycje menu bez duplikatów. pozycje: { <moduł>: [{ klucz, podpis, … }] } z DOM modułów. Wynik: grupy w kolejności — główny
-     (bez nagłówka), potem panel, ur, kj, lider z nagłówkami. W niegłównych bez Zadań, Więcej i Ustawień; Awarie Produkcji odpadają,
-     gdy osoba ma Utrzymanie Ruchu (ta sama lista awarii). Puste grupy znikają.
+     (bez nagłówka), potem panel, ur, kj, lider z nagłówkami. W niegłównych bez Zadań, Więcej i Ustawień; Awarie Produkcji i Awarie KJ
+     (19.12) odpadają, gdy osoba ma Utrzymanie Ruchu (ta sama lista awarii). Puste grupy znikają.
      D4 (właściciel 18.12): „Zgłoś awarię” Zakładu (panel:awaria) odpada, gdy w menu są „Awarie” UR — zgłoszenie jest przyciskiem
      „+ Zgłoś awarię” na tej liście (ur/web/awarie.js → GKPowloka.akcja('panel', 'awaria'), to samo okno Panelu). */
   function scalMenu(moduly, pozycje, glowny) {
@@ -98,7 +100,7 @@
       modul: m,
       naglowek: m === g ? null : NAGLOWKI[m],
       pozycje: ((pozycje && pozycje[m]) || []).filter(p => p && !(m === 'panel' && p.klucz === 'awaria' && bezZgloszeniaZakladu) && (m === g
-        || !(POMIJANE_W_NIEGLOWNYCH.includes(p.klucz) || (m === 'lider' && p.klucz === 'awarie' && maUr)))),
+        || !(POMIJANE_W_NIEGLOWNYCH.includes(p.klucz) || ((m === 'lider' || m === 'kj') && p.klucz === 'awarie' && maUr)))),
     })).filter(gr => gr.pozycje.length);
   }
 
@@ -113,6 +115,14 @@
     return Object.assign({}, p, { podpis, krotki: podpis, ikona: 'lista' });
   }
 
+  /* Właściciel 19.12: pasek ma mieć 3–4 ekrany + „Więcej” w każdej roli. Kierownictwo (Prezes, Menedżer, Kierownik zakładu — moduł główny
+     Zakład) miało tylko Pulpit i Zadania (Zgłoś awarię Zakładu odpada przy Awariach UR, D4). Dopełniamy pasek w tej kolejności: Awarie
+     (z UR, a bez UR — z Produkcji), Statystyki Zakładu; pozycja przechodzi z „Więcej” na pasek, nic się nie dubluje. */
+  /* 19.12 (właściciel): 5 pozycji + Więcej, u każdego Pulpit, Zadania, Awarie, KPI i rzecz działu — u kierownictwa KPI = Statystyki
+     Zakładu (wszyscy), piąta — Alerty Kontroli Jakości. Każda grupa to warianty: bierzemy pierwszy, który osoba ma (Awarie z UR albo
+     z Produkcji — nigdy obie). */
+  const DOPELNIENIE_PASKA = { panel: [[['ur', 'awarie'], ['lider', 'awarie']], [['panel', 'wyniki']], [['kj', 'alerty']]] };
+
   function podzialTelefon(grupy, max) {
     const n = max || NA_PASKU;
     const gl = (grupy || [])[0];
@@ -122,10 +132,19 @@
       if (p.klucz === 'wiecej') { wiecejModulu = p; continue; }
       if (!p.wWiecej && pasek.length < n) pasek.push(p); else reszta.push(p);
     }
+    const pozostale = (grupy || []).slice(1).map(g => Object.assign({}, g, { pozycje: g.pozycje.slice() }));
+    for (const warianty of (gl && DOPELNIENIE_PASKA[gl.modul]) || []) {
+      if (pasek.length >= n) break;
+      for (const [m, k] of warianty) {
+        const zrodlo = m === gl.modul ? reszta : ((pozostale.find(g => g.modul === m) || {}).pozycje || []);
+        const i = zrodlo.findIndex(p => p.klucz === k);
+        if (i >= 0) { pasek.push(zrodlo.splice(i, 1)[0]); break; }
+      }
+    }
     if (wiecejModulu) reszta.push(pozostaleModulu(wiecejModulu, gl.modul));
     const wiecej = [];
     if (reszta.length) wiecej.push({ modul: gl.modul, naglowek: null, pozycje: reszta });
-    for (const g of (grupy || []).slice(1)) wiecej.push(g);
+    for (const g of pozostale) if (g.pozycje.length) wiecej.push(g);
     return { pasek, wiecej };
   }
 
@@ -676,7 +695,7 @@
     if (podpis === stan.podpisMenu) return;
     stan.podpisMenu = podpis;
     rysujMenu(grupy, tel);
-    rysujWiecej(tel.wiecej);
+    rysujWiecej(tel.wiecej, tel.pasek);
   }
 
   function przyciskPozycji(p, naPasku, wiecejArkusz) {
@@ -704,7 +723,7 @@
     const nav = doc.getElementById('menu-powloki');
     const stopka = nav.querySelector('.hala-menu-stopka');
     nav.querySelectorAll('[data-powloka], .gk-powloka-grupa, [data-powloka-wiecej]').forEach(x => x.remove());
-    const naPasku = new Set(tel.pasek.map(p => p.modul + ':' + p.klucz));
+    const naPasku = new Map(tel.pasek.map((p, i) => [p.modul + ':' + p.klucz, i]));
     for (const g of grupy) {
       if (g.naglowek) {
         const h = doc.createElement('div');
@@ -714,7 +733,10 @@
       }
       for (const p of g.pozycje) {
         const poz = !g.naglowek && p.klucz === 'wiecej' ? pozostaleModulu(p, g.modul) : p;   // komputer jak telefon (audyt 0529)
-        nav.insertBefore(przyciskPozycji(poz, naPasku.has(p.modul + ':' + p.klucz)), stopka);
+        const b = przyciskPozycji(poz, naPasku.has(p.modul + ':' + p.klucz));
+        // Pozycja dobrana z innego modułu (DOPELNIENIE_PASKA) stoi w DOM pod swoją grupą — na telefonie kolejność paska z podzialTelefon.
+        if (naPasku.has(p.modul + ':' + p.klucz)) b.style.setProperty('--pasek-kolejnosc', String(naPasku.get(p.modul + ':' + p.klucz)));
+        nav.insertBefore(b, stopka);
       }
     }
     const w = doc.createElement('button');
@@ -749,16 +771,95 @@
     a.href = '../' + stan.glowny + '/instrukcja.html';
   }
 
-  function rysujWiecej(sekcje) {
+  function rysujWiecej(sekcje, pasek) {
     const el = doc.getElementById('wiecej-powloki');
     const lista = el.querySelector('[data-lista]');
     lista.textContent = '';
     for (const s of sekcje) {
       if (s.naglowek) { const h = doc.createElement('h2'); h.className = 'gk-powloka-wiecej-grupa'; h.textContent = s.naglowek; lista.appendChild(h); }
       const nav = doc.createElement('nav'); nav.className = 'menu';
-      for (const p of s.pozycje) nav.appendChild(przyciskPozycji(p, false, true));
+      // Bez powtórek: pozycje tej sekcji i paska (Statystyki Zakładu stoją na pasku kierownictwa, a ekran Więcej Zakładu też je ma).
+      const juz = new Set([...s.pozycje, ...(pasek || [])].flatMap(p => [p.podpis, p.krotki]).filter(Boolean));
+      for (const p of s.pozycje) {
+        // Właściciel 19.12 („Tak, jedna lista”): zamiast „Pozostałe — <moduł>” (drugie „Więcej”) — pozycje ekranu Więcej modułu wprost tutaj.
+        const wpisy = !s.naglowek && p.klucz === 'wiecej' ? wpisyWiecejModulu(p.modul, juz) : null;
+        if (wpisy && wpisy.length) { for (const w of wpisy) nav.appendChild(przyciskWpisu(w)); continue; }
+        nav.appendChild(przyciskPozycji(p, false, true));
+      }
       lista.appendChild(nav);
     }
+  }
+
+  /* Pozycje ekranu „Więcej” modułu (Liczniki, Moje zgłoszenia, Ustawienia, Kody QR aplikacji, Instrukcja…) — moduł rysuje ekran sam,
+     więc rysujemy go na boku (element bez dokumentu na ekranie) tą samą funkcją i czytamy pozycje. Te, które już są w arkuszu (Statystyki,
+     Przeglądy: plan — telefonowe kopie pozycji menu), pomijamy. Błąd albo starszy moduł → null, zostaje dawne „Pozostałe — <moduł>”. */
+  const WPISY_WIECEJ = '.menu > a, .menu > button, .menu-wiecej > a, .menu-wiecej > button, #wiecej-lista > button, [data-pozycja-stopki]';
+  function ekranWiecejModulu(m) {
+    const mod = stan.moduly_[m];
+    const okno = mod && mod.okno, d = mod && mod.ramka && mod.ramka.contentDocument;
+    if (!okno || !d) return null;
+    const def = ['UR', 'KJ', 'Lider'].map(n => okno[n] && okno[n].ekrany && okno[n].ekrany.wiecej).find(x => x && typeof x.rysuj === 'function');
+    if (def) { const div = d.createElement('div'); def.rysuj(div); return div; }
+    return d.getElementById('wiecej');           // Zakład (Panel): ekran Więcej stoi w index.html, lista dopisywana przez panel.js
+  }
+  function napisWpisu(el) {
+    const k = el.cloneNode(true);
+    k.querySelectorAll('.ikona, .ik, svg, .plakietka').forEach(x => x.remove());
+    return k.textContent.replace(/\s+/g, ' ').trim();
+  }
+  function wpisyWiecejModulu(m, juz) {
+    try {
+      const ekran = ekranWiecejModulu(m);
+      if (!ekran) return null;
+      const okno = stan.moduly_[m].okno;
+      const wynik = [];
+      for (const el of ekran.querySelectorAll(WPISY_WIECEJ)) {
+        if (el.hidden || el.classList.contains('tylko-komputer')) continue;
+        const podpis = napisWpisu(el);
+        if (!podpis || juz.has(podpis)) continue;
+        juz.add(podpis);
+        // Ikona: moduły wstawiają gotowy SVG z gk-ikony.js (bez nazwy) — bierzemy ten sam rysunek (to nasz kod z tej samej strony, nie dane).
+        const ik = el.querySelector('.ik svg, .ikona svg, svg');
+        const href = el.tagName === 'A' ? el.getAttribute('href') || '' : '';
+        wynik.push({ modul: m, podpis, svg: ik ? ik.outerHTML : '',
+          kotwica: href.charAt(0) === '#' && href.length > 1 ? href : '',
+          nowaKarta: el.tagName === 'A' && el.target === '_blank' ? new okno.URL(href, okno.location.href).href : '' });
+      }
+      return wynik;
+    } catch (e) { return null; }
+  }
+  function przyciskWpisu(w) {
+    const b = doc.createElement('button');
+    b.type = 'button';
+    b.className = 'przycisk';
+    b.dataset.powlokaWpis = w.modul + ':' + w.podpis;
+    const ik = ikona(w.svg ? '' : 'wiecej', 20);
+    if (w.svg) ik.innerHTML = w.svg;
+    b.appendChild(ik);
+    const s = doc.createElement('span'); s.textContent = w.podpis; b.appendChild(s);
+    b.addEventListener('click', () => kliknijWpis(w));
+    return b;
+  }
+  /* Link do ekranu (#liczniki) — moduł otwiera go wprost; Instrukcja — nowa karta od razu (w geście, inaczej przeglądarka blokuje);
+     przycisk (Raport zmiany, Kody QR aplikacji…) — pokazujemy ekran Więcej modułu i klikamy tę samą pozycję w nim. */
+  function kliknijWpis(w) {
+    if (w.nowaKarta) { global.open(w.nowaKarta, '_blank', 'noopener'); zamknijWiecej(); return; }
+    const zmiana = stan.widoczny !== w.modul;
+    pokazModul(w.modul, 'krok');
+    if (w.kotwica) { otworzWModule(w.modul, w.kotwica, zmiana); return; }
+    const mod = stan.moduly_[w.modul];
+    const el = elementAkcji(w.modul, 'wiecej');
+    if (el) kliknijWRamce(mod, el, zmiana);
+    let proby = 0;
+    const klik = () => {
+      try {
+        const cel = Array.from(mod.ramka.contentDocument.querySelectorAll(WPISY_WIECEJ))
+          .find(x => x.offsetParent !== null && napisWpisu(x) === w.podpis);
+        if (cel) { cel.click(); return; }
+      } catch (e) { /* ramka w drodze */ }
+      if (++proby < 30) setTimeout(klik, 50);
+    };
+    setTimeout(klik, 0);
   }
 
   function otworzWiecej() {
