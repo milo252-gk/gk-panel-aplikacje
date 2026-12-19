@@ -1,57 +1,87 @@
-/* GK Trasy — ekran „Statystyki” (noc 10/11.12.2026, decyzja właściciela 1: dawne Wskaźniki + Raporty biura w jednym miejscu,
-   ten sam układ co Statystyki w Panelu Zarządczym GK: części-chipy u góry, w każdej liczby, tabele i „Pobierz” z napisem).
-   Części i kto je widzi (uprawnienia jak dotąd — serwer egzekwuje te same 403):
-   - Dostawy — biuro i administrator (dawne Wskaźniki; podział na kierowców tylko administrator) + „Pobierz dostawy” (tylko administrator, 11.12);
-   - Godziny i kilometry — Szef Sprzedaży i Menedżer (dawny Raport pracy: kafelki, tabela dni, „Do sprawdzenia”, Pobierz: raport
-     pracy, raporty kierowców, dostawy);
-   - Terminowość planowania — Szef Sprzedaży i Menedżer (planowanie.js, „Pobierz CSV”);
-   - Do sprawdzenia — biuro (braki w danych; plików biuro nie pobiera od 11.12).
-   Każda część ma swój okres, jak dotąd (Dostawy: Dziś…Zakres zapamiętany do końca dnia; raport pracy: od–do; planowanie: miesiące).
-   Stare adresy #wskazniki, #raporty (biuro), #planowanie → tutaj (app.js → STARE_EKRANY). Nowy jest tylko kod ekranu i parametr
-   „czesc” — bez nowych kluczy pamięci (wybrana część pamiętana do odświeżenia strony). */
-const CZESCI_STATYSTYK = [
-  { id: 'dostawy', napis: 'Dostawy', ikona: 'wskazniki' },
-  { id: 'praca', napis: 'Godziny i kilometry', ikona: 'zegar', admin: true },
-  { id: 'planowanie', napis: 'Terminowość planowania', ikona: 'kalendarz', admin: true },
-  { id: 'sprawdzenie', napis: 'Do sprawdzenia', ikona: 'ostrzezenie', biuro: true },
-  // Poprawki 11.12 (decyzje właściciela 4 i 5): klienci bez dostaw (biuro i administrator) i wszystkie pliki w jednym miejscu —
-  // pliki tylko Szef Sprzedaży i Menedżer (decyzja 11.12: biuro nie pobiera, serwer 403).
-  { id: 'klienci', napis: 'Klienci', ikona: 'firma' },
-  // 14.12.2026 (właściciel): okno „Eksport” — zdjęcia (ZIP), raport PDF i Excel tras z filtrami; dawne pliki pod spodem.
-  { id: 'pliki', napis: 'Eksport', ikona: 'pobierz', admin: true },
-  // 15.12.2026 (projekt Sprzedaży §4): analityka sprzedaży (sprzedaz.js) — Szef Sprzedaży, Menedżer, Prezes.
-  { id: 'sprzedaz', napis: 'Sprzedaż', ikona: 'trend', sprzedaz: true },
+/* GK Strefa Płyt — ekran „KPI” (19.12.2026, właściciel: „Skoro jest zakładka KPI to statystyki możemy usunąć — nie ma co powielać”).
+   Dawne „Statystyki” (noc 10/11.12: Wskaźniki + Raporty biura, ten sam układ co Statystyki w Panelu Zarządczym GK) i dawne „KPI”
+   (18.12: cele sprzedaży na tydzień) w jednym ekranie. U góry zakładki z podkreśleniem, w każdej liczby, tabele i „Pobierz”:
+   - Cele — realizacja celów KPI na tydzień i Sygnały rytmu (sprzedaz.js → SprzedazUI.rysujKpi): każdy, kto widzi KPI (widziKpi);
+   - Sprzedaż — Marża i aktywność, Faktury transportowe, Prospecting, Spotkania i telefony (sprzedaz.js): Szef Sprzedaży, Menedżer,
+     Prezes. „Tygodniowa realizacja KPI” jest tylko w Celach (do 19.12 była też tu — ta sama tabela dwa razy);
+   - Dostawy — biuro, Szef Sprzedaży, Menedżer, Prezes, Podgląd Spedycji; pigułki części: Dostawy (dawne Wskaźniki; podział na kierowców
+     i „Pobierz dostawy” tylko Szef), Godziny i kilometry i Terminowość planowania (Szef, Menedżer, Prezes), Do sprawdzenia (biuro);
+   - Klienci — klienci bez dostaw (jak Dostawy);
+   - Eksport — zdjęcia (ZIP), raport PDF, Excel tras i dawne zestawienia (Szef Sprzedaży, Menedżer, Prezes).
+   Uprawnienia jak dotąd — serwer egzekwuje te same 403. Handlowiec i Przedstawiciel mają tylko Cele (bez paska zakładek), Spedytor —
+   Cele, Dostawy i Klienci. Każda część ma swój okres, jak dotąd (Dostawy: Dziś…Zakres zapamiętany do końca dnia; raport pracy: od–do;
+   planowanie: miesiące; Cele i Marża: miesiące). Stare adresy #statystyki, #wskazniki, #raporty (biuro), #planowanie → tutaj
+   (app.js → STARE_EKRANY). Parametr „czesc” jak w dawnych Statystykach (dostawy, praca, planowanie, sprawdzenie, klienci, pliki,
+   sprzedaz) plus „cele” — bez nowych kluczy pamięci (wybrana część pamiętana do odświeżenia strony). */
+const CZESCI_DOSTAW = [
+  { id: 'dostawy', napis: 'Dostawy' },
+  { id: 'praca', napis: 'Godziny i kilometry', admin: true },
+  { id: 'planowanie', napis: 'Terminowość planowania', admin: true },
+  { id: 'sprawdzenie', napis: 'Do sprawdzenia', biuro: true },
 ];
-function czesciStatystyk() {
-  return CZESCI_STATYSTYK.filter(c => (c.sprzedaz ? czytaJakSzef() && typeof SprzedazUI !== 'undefined'
-    : czytaJakSzef() ? !c.biuro : !c.admin));      // Prezes (14.12) jak Szef — do odczytu
+const ZAKLADKI_KPI = [
+  { id: 'cele', napis: 'Cele' },
+  // 15.12.2026 (projekt Sprzedaży §4): analityka sprzedaży (sprzedaz.js) — Szef Sprzedaży, Menedżer, Prezes.
+  { id: 'sprzedaz', napis: 'Sprzedaż', sprzedaz: true },
+  { id: 'dostawy', napis: 'Dostawy', statystyki: true },
+  // Poprawki 11.12 (decyzje właściciela 4 i 5): klienci bez dostaw (biuro i administrator).
+  { id: 'klienci', napis: 'Klienci', statystyki: true },
+  // 14.12.2026 (właściciel): okno „Eksport” — zdjęcia (ZIP), raport PDF i Excel tras z filtrami; dawne pliki pod spodem.
+  // Pliki tylko Szef Sprzedaży, Menedżer i Prezes (decyzja 11.12: biuro nie pobiera, serwer 403). Kod części „pliki” bez zmian.
+  { id: 'pliki', napis: 'Eksport', statystyki: true, admin: true },
+];
+// Dawne Statystyki widzi konto biura (Spedytor), Szef Sprzedaży, Menedżer, Prezes i Podgląd Spedycji — nie Podgląd tras.
+function widziStatystykiDostaw() { return jestBiuro() && !!stan.uz && stan.uz.rola !== 'podglad'; }
+function czesciDostaw() { return CZESCI_DOSTAW.filter(c => (czytaJakSzef() ? !c.biuro : !c.admin)); }   // Prezes (14.12) jak Szef — do odczytu
+function zakladkiKpi() {
+  const sprzedazUI = typeof SprzedazUI !== 'undefined';
+  return ZAKLADKI_KPI.filter(z => (z.sprzedaz ? czytaJakSzef() && sprzedazUI
+    : z.statystyki ? widziStatystykiDostaw() && (!z.admin || czytaJakSzef())
+    : sprzedazUI && !!SprzedazUI.rysujKpi));
 }
+// Część → zakładka: cztery części Dostaw leżą w jednej zakładce; „eksport” to inna nazwa części „pliki”.
+function zakladkaCzesciKpi(czesc) { return CZESCI_DOSTAW.some(c => c.id === czesc) ? 'dostawy' : czesc; }
 
-EKRANY.statystyki = {
-  tytul: 'Statystyki',
-  tylkoBiuro: true,
+EKRANY.kpi = {
+  tytul: 'KPI',
+  widac: () => typeof widziKpi === 'function' && widziKpi(),
   async rysuj(pole, param) {
     const p = param || {};
-    const czesci = czesciStatystyk();
-    let czesc = p.czesc || stan.statystykiCzesc || 'dostawy';
-    // Raport pracy to dla administratora „Godziny i kilometry”, a dla biura „Do sprawdzenia” (stare adresy, zapamiętana część).
+    const zakladki = zakladkiKpi();
+    if (!zakladki.length) { pole.innerHTML = '<div class="pusto">Brak liczb do pokazania dla tego konta.</div>'; return; }
+    let czesc = p.czesc === 'eksport' ? 'pliki' : (p.czesc || stan.kpiCzesc || 'cele');
+    // Dawne „Statystyki → Sprzedaż → Tygodniowa realizacja KPI” (Pulpit, stare odnośniki) — to teraz zakładka Cele.
+    if (czesc === 'sprzedaz' && p.sp && p.sp.czesc === 'kpi') czesc = 'cele';
+    // Raport pracy to dla Szefa „Godziny i kilometry”, a dla biura „Do sprawdzenia” (stare adresy, zapamiętana część).
     if (czesc === 'praca' && !czytaJakSzef()) czesc = 'sprawdzenie';
     if (czesc === 'sprawdzenie' && czytaJakSzef()) czesc = 'praca';
-    if (!czesci.some(c => c.id === czesc)) czesc = czesci[0].id;
-    stan.statystykiCzesc = czesc;
-    // Zakładki z podkreśleniem jak „Wyniki · Raporty · Pliki” w Statystykach Panelu Zarządczego GK (owalne chipy zostają dla filtrów).
-    pole.innerHTML = `<div class="zakladki-czesci czesci-statystyk" role="tablist" aria-label="Statystyki">
-        ${czesci.map(c => `<button type="button" class="zakladka-czesci" role="tab"
-          aria-selected="${c.id === czesc}" data-czesc="${c.id}">${c.napis}</button>`).join('')}
-      </div>
+    if (!zakladki.some(z => z.id === zakladkaCzesciKpi(czesc))) czesc = zakladki[0].id;
+    const dostawy = czesciDostaw();
+    if (zakladkaCzesciKpi(czesc) === 'dostawy' && !dostawy.some(c => c.id === czesc)) czesc = dostawy[0].id;
+    stan.kpiCzesc = czesc;
+    const zakladka = zakladkaCzesciKpi(czesc);
+    // Zakładki z podkreśleniem jak „Wyniki · Raporty · Pliki” w Statystykach Panelu Zarządczego GK (owalne pigułki zostają dla
+    // części Dostaw i filtrów; na telefonie pigułki części w jednym przewijanym wierszu — sp-przewijane, jak KPI → Sprzedaż). Jedna zakładka (Handlowiec, Przedstawiciel) — bez paska, ekran jak dotąd.
+    pole.innerHTML = `${zakladki.length > 1 ? `<div class="zakladki-czesci czesci-statystyk" role="tablist" aria-label="KPI">
+        ${zakladki.map(z => `<button type="button" class="zakladka-czesci" role="tab"
+          aria-selected="${escHtml(String(z.id === zakladka))}" data-czesc="${escHtml(z.id)}">${escHtml(z.napis)}</button>`).join('')}
+      </div>` : ''}
+      ${zakladka === 'dostawy' && dostawy.length > 1 ? `<div class="sp-przewijane"><div class="chipy czesci-dostaw" role="group" aria-label="Dostawy — części">
+        ${dostawy.map(c => `<button type="button" class="${escHtml(c.id === czesc ? 'chip wybrany' : 'chip')}" aria-pressed="${escHtml(String(c.id === czesc))}"
+          data-czesc-dostaw="${escHtml(c.id)}">${escHtml(c.napis)}</button>`).join('')}
+      </div></div>` : ''}
       <div id="st-tresc"></div>`;
     pole.querySelectorAll('[data-czesc]').forEach(b => b.onclick = () => {
-      if (b.dataset.czesc !== stan.statystykiCzesc) pokazEkran('statystyki', { czesc: b.dataset.czesc });
+      if (b.dataset.czesc !== zakladkaCzesciKpi(stan.kpiCzesc)) pokazEkran('kpi', { czesc: b.dataset.czesc });
+    });
+    pole.querySelectorAll('[data-czesc-dostaw]').forEach(b => b.onclick = () => {
+      if (b.dataset.czescDostaw !== stan.kpiCzesc) pokazEkran('kpi', { czesc: b.dataset.czescDostaw });
     });
     // 17.12: na telefonie pasek zakładek przewija się poziomo — wybrana (np. „Eksport” na końcu) ma być widoczna.
     const wybrana = pole.querySelector('.zakladka-czesci[aria-selected="true"]');
     if (wybrana && wybrana.scrollIntoView) { try { wybrana.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) { /* stara przeglądarka */ } }
     const tresc = pole.querySelector('#st-tresc');
+    if (czesc === 'cele') return SprzedazUI.rysujKpi(tresc, p);
     if (czesc === 'praca') return rysujPraceKierowcow(tresc, p);
     if (czesc === 'planowanie') return rysujTerminowoscPlanowania(tresc);
     if (czesc === 'sprawdzenie') return rysujDoSprawdzenia(tresc, p);
@@ -228,7 +258,7 @@ async function rysujKlientowBezDostaw(pole, param) {
       ${menuPobierz([{ co: 'klienci-bez-dostaw', nazwa: '', formaty: ['xlsx', 'pdf', 'csv'], atrybuty: { csv: 'data-eksport="klienci-bez-dostaw"' } }],
         { napis: 'Pobierz', klasa: 'do-prawej' })}
     </div><div id="kb-tresc"><div class="pusto">Liczę…</div></div>`;
-  pole.querySelectorAll('[data-dni]').forEach(b => b.onclick = () => pokazEkran('statystyki', { czesc: 'klienci', dni: b.dataset.dni }));
+  pole.querySelectorAll('[data-dni]').forEach(b => b.onclick = () => pokazEkran('kpi', { czesc: 'klienci', dni: b.dataset.dni }));
   pole.querySelectorAll('[data-eksport]').forEach(b => b.onclick = () => pobierzCsv('klienci-bez-dostaw', '', '', '', `&dni=${dni}`));
   if (typeof GKPliki !== 'undefined') GKPliki.podepnij(pole, w => pobierzZestawienie(w.co, w.format, '', '', `&dni=${dni}`));
   let d;
@@ -368,7 +398,7 @@ async function rysujPlikiStatystyk(pole, param) {
   });
   pole.querySelectorAll('[data-eksport-tras]').forEach(b => b.onclick = () =>
     pobierzEksportTras(b.dataset.eksportTras, { od, do: doDnia, kierowca: kierowcaId, auto: autoId }));
-  const odswiez = (o, d) => pokazEkran('statystyki', { czesc: 'pliki', od: o || pole.querySelector('#pl-od').value,
+  const odswiez = (o, d) => pokazEkran('kpi', { czesc: 'pliki', od: o || pole.querySelector('#pl-od').value,
     do: d || pole.querySelector('#pl-do').value, kierowca: (pole.querySelector('#pl-kierowca') || {}).value || '',
     auto: (pole.querySelector('#pl-auto') || {}).value || '' });
   pole.querySelector('#pl-od').onchange = () => odswiez();

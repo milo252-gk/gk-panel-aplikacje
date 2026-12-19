@@ -513,7 +513,7 @@ function idzZLiczbyPulpitu(k) {
   if (k.idzie === 'zalegle') pokazEkran('zalegle');
   else if (k.idzie === 'bez-kierowcy') pokazTrasyBezKierowcy(k.dzien);
   // ten sam zakres, żeby liczba z pulpitu zgadzała się z listą po kliknięciu
-  else if (k.idzie === 'braki') pokazEkran('statystyki', { czesc: jestAdministratorem() ? 'praca' : 'sprawdzenie', od: k.od, do: k.do });
+  else if (k.idzie === 'braki') pokazEkran('kpi', { czesc: jestAdministratorem() ? 'praca' : 'sprawdzenie', od: k.od, do: k.do });
 }
 
 function rysujLiczbyPulpitu() {
@@ -4924,7 +4924,7 @@ function przelaczWiecejRaportu(przycisk) {
   przycisk.textContent = pokaz ? 'mniej' : 'więcej';
 }
 
-/* Raport pracy biura (decyzje właściciela 2026-11-23) — od nocy 10/11.12 części Statystyk (wskazniki.js → EKRANY.statystyki).
+/* Raport pracy biura (decyzje właściciela 2026-11-23) — od nocy 10/11.12 części Statystyk, od 19.12 KPI → Dostawy (wskazniki.js → EKRANY.kpi).
    Szef Sprzedaży i Menedżer: „Godziny i kilometry” (rysujPraceKierowcow) i „Terminowość planowania”; biuro: „Do sprawdzenia”
    (rysujDoSprawdzenia) i dostawy do pobrania — serwer odmawia reszty (403), tu tych widoków po prostu nie ma. */
 
@@ -4947,8 +4947,8 @@ async function pobierzCsv(nazwa, od, doDnia, kierowcaId, dodatki) {
    wspólny moduł gk-pliki.js). Excel i PDF robi przeglądarka z TEGO SAMEGO pliku CSV z serwera (ten sam token, te same uprawnienia:
    tylko biuro), więc w każdym formacie są te same wiersze. CSV — bez zmian (pobierzCsv). */
 const NAZWY_ZESTAWIEN = { dostawy: 'Dostawy', trasy: 'Trasy', klienci: 'Klienci', raporty: 'Raporty kierowców', 'raport-pracy-pelny': 'Raport pracy' };
-/* Pliki ze Statystyk (Excel, PDF, CSV) pobiera tylko Szef Sprzedaży i Menedżer (decyzja właściciela 11.12) — biuro ogląda
-   Statystyki bez „Pobierz”; serwer i tak odmawia (403). */
+/* Pliki z KPI (dawne Statystyki; Excel, PDF, CSV) pobiera tylko Szef Sprzedaży i Menedżer (decyzja właściciela 11.12) — biuro ogląda
+   KPI bez „Pobierz”; serwer i tak odmawia (403). */
 function mozePobieracPliki() { return czytaJakSzef(); }      // + Prezes (14.12, jak w GK Produkcja od 11.12)
 function menuPobierz(grupy, opcje) {
   if (typeof GKPliki === 'undefined' || (jestPodgladem() && !jestPrezesem()) || !mozePobieracPliki()) return '';
@@ -4992,13 +4992,13 @@ async function rysujDoSprawdzenia(pole, param) {
       ${mozePobieracPliki() ? menuPobierz(['dostawy'], { napis: 'Pobierz dostawy' }) || `<button data-eksport="dostawy">${ikonka('pobierz')}Dostawy do Excela</button>` : ''}
     </div>
     <div class="wstega info" style="margin-bottom:12px">Godziny, kilometry i paliwo wszystkich kierowców oglądają, a pliki
-      ze Statystyk pobierają Szef Sprzedaży i Menedżer.</div>
+      z KPI pobierają Szef Sprzedaży i Menedżer.</div>
     <div id="rb-braki"></div>`;
   const csv = pole.querySelector('[data-eksport]');
   if (csv) csv.onclick = () => pobierzCsv('dostawy', od, doDnia);
   if (typeof GKPliki !== 'undefined') GKPliki.podepnij(pole, w => pobierzZestawienie(w.co, w.format, od, doDnia));
   rysujBraki(pole.querySelector('#rb-braki'), od, doDnia);
-  const odswiez = (o, d) => pokazEkran('statystyki', { czesc: 'sprawdzenie', od: o, do: d });
+  const odswiez = (o, d) => pokazEkran('kpi', { czesc: 'sprawdzenie', od: o, do: d });
   pole.querySelector('#rb-od').onchange = () => odswiez(pole.querySelector('#rb-od').value, pole.querySelector('#rb-do').value);
   pole.querySelector('#rb-do').onchange = () => odswiez(pole.querySelector('#rb-od').value, pole.querySelector('#rb-do').value);
   pole.querySelector('#rb-14').onclick = () => odswiez(przesunDate(dzisiaj(), -13), dzisiaj());
@@ -5084,7 +5084,7 @@ async function rysujPraceKierowcow(pole, param) {
     pokazEkran('trasa', { id: Number(a.dataset.trasaRaport) });
   });
 
-  const odswiez = () => pokazEkran('statystyki', { czesc: 'praca',
+  const odswiez = () => pokazEkran('kpi', { czesc: 'praca',
     od: pole.querySelector('#rb-od').value, do: pole.querySelector('#rb-do').value,
     kierowca: (pole.querySelector('#rb-kierowca') || {}).value || '',
   });
@@ -5092,12 +5092,12 @@ async function rysujPraceKierowcow(pole, param) {
   pole.querySelector('#rb-do').onchange = odswiez;
   const wybor = pole.querySelector('#rb-kierowca');
   if (wybor) wybor.onchange = odswiez;
-  pole.querySelector('#rb-14').onclick = () => pokazEkran('statystyki', { czesc: 'praca',
+  pole.querySelector('#rb-14').onclick = () => pokazEkran('kpi', { czesc: 'praca',
     od: przesunDate(dzisiaj(), -13), do: dzisiaj(), kierowca: kierowcaId,
   });
   pole.querySelector('#rb-miesiac').onclick = () => {
     const d = new Date();
-    pokazEkran('statystyki', { czesc: 'praca',
+    pokazEkran('kpi', { czesc: 'praca',
       // Pierwszy dzień miesiąca o północy CZASU LOKALNEGO — przez UTC wychodził
       // ostatni dzień poprzedniego miesiąca.
       od: dataLokalna(new Date(d.getFullYear(), d.getMonth(), 1)),

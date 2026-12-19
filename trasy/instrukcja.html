@@ -61,10 +61,9 @@
       <li data-dla="biuro admin prezes podglad_spedytora"><span data-ikona="klepsydra"></span>Zaległe dostawy</li>
       <li data-dla="biuro admin prezes podglad_spedytora kierowca sprzedaz"><span data-ikona="firma"></span>Klienci</li>
       <li data-dla="sprzedaz"><span data-ikona="trend"></span>Sprzedaż, Szanse</li>
-      <li data-dla="handlowiec przedstawiciel"><span data-ikona="dom"></span>Dziś — mój dzień</li>
+      <li data-dla="handlowiec przedstawiciel"><span data-ikona="pulpit"></span>Pulpit — mój dzień (dawne „Dziś”)</li>
       <li data-dla="sprzedaz"><span data-ikona="zlecenia"></span>Zadania sprzedaży</li>
-      <li data-dla="biuro admin prezes podglad_spedytora sprzedaz"><span data-ikona="licznik"></span>KPI — realizacja celów zespołu</li>
-      <li data-dla="biuro admin prezes podglad_spedytora"><span data-ikona="wskazniki"></span>Statystyki</li>
+      <li data-dla="biuro admin prezes podglad_spedytora sprzedaz"><span data-ikona="licznik"></span>KPI — cele zespołu<span data-dla="biuro admin prezes podglad_spedytora">, dostawy, klienci</span><span data-dla="admin prezes">, sprzedaż, eksport</span></li>
       <li data-dla="admin"><span data-ikona="zegar"></span>RCP — czas pracy</li>
       <li data-dla="admin"><span data-ikona="kamera"></span>Kamery</li>
       <li><span data-ikona="ustawienia"></span>Ustawienia</li>
@@ -89,7 +88,7 @@
       <p data-dla="admin"><b>Szef Sprzedaży</b> (te same uprawnienia ma tu <b>Menedżer</b>) — to, co Spedytor, plus Ustawienia firmy, konta Spedytorów, kopie, kasowanie na stałe i cała Sprzedaż.</p>
       <p data-dla="podglad"><b>Podgląd</b> ogląda plan i przy czekających punktach dodaje, poprawia i usuwa WZ — nic więcej nie zmienia.</p>
       <p data-dla="podglad_spedytora"><b>Podgląd Spedycji</b> — oglądasz to, co Spedytor (Pulpit, Trasy, Zaległe, dowody, Klienci), a zapisujesz tylko WZ; swoją Sprzedaż prowadzisz jak dotąd.</p>
-      <p data-dla="prezes"><b>Prezes</b> — oglądasz to, co Menedżer (plan, Pulpit, dowody, Statystyki), pobierasz Eksport i pliki Statystyk; niczego nie zmieniasz.</p>
+      <p data-dla="prezes"><b>Prezes</b> — oglądasz to, co Menedżer (plan, Pulpit, dowody, KPI), pobierasz Eksport i pliki z KPI; niczego nie zmieniasz.</p>
       <p data-dla="handlowiec"><b>Handlowiec</b> — prowadzisz w Sprzedaży swoich klientów, szanse i zadania; widzisz dane całego działu.</p>
       <p data-dla="przedstawiciel"><b>Przedstawiciel</b> — prowadzisz wizyty w terenie, swoich klientów, szanse i zamówienia; widzisz dane całego działu.</p>
     </div>
@@ -171,10 +170,12 @@
     <p data-dla="sprzedaz">W karcie klienta historia kontaktów i „+ Dodaj kontakt”; filtry sprzedaży (opiekun, status, źródło, archiwum, „Znajdź duplikaty”).</p>
   </section>
 
-  <section class="gki-sekcja" id="statystyki" data-dla="biuro admin prezes podglad_spedytora">
-    <h2><span data-ikona="wskazniki"></span>Statystyki</h2>
-    <p><b>Dostawy</b> — ile udało się za pierwszym razem, które nie wyszły i dlaczego.</p>
-    <p data-dla="admin prezes"><b>Godziny i kilometry</b>, <b>Terminowość planowania</b> i podział na kierowców.</p>
+  <section class="gki-sekcja" id="kpi" data-dla="biuro admin prezes podglad_spedytora sprzedaz">
+    <h2><span data-ikona="licznik"></span>KPI</h2>
+    <p data-dla="biuro admin prezes podglad_spedytora">Wszystkie liczby w jednym miejscu — zakładki u góry (dawne „Statystyki” są tutaj).</p>
+    <p><b>Cele</b> — tygodniowa realizacja celów KPI każdej osoby (Ten / Poprzedni / Inny miesiąc): w kratce <b>wynik z celu</b> (np. „21 z 25”), pod nim procent realizacji; przy celu w procentach — „x z y” i cel. Twoja karta jest pierwsza („Ty”), z tempem i stanem rytmu. Własne cele ręczne uzupełniasz przyciskiem <b>Wpisz tydzień</b>.</p>
+    <p data-dla="admin prezes"><b>Sprzedaż</b> — marża i aktywność, faktury transportowe, prospecting, spotkania i telefony („Drukuj / PDF”).</p>
+    <p data-dla="biuro admin prezes podglad_spedytora"><b>Dostawy</b> — ile udało się za pierwszym razem, które nie wyszły i dlaczego<span data-dla="admin prezes">; obok <b>Godziny i kilometry</b>, <b>Terminowość planowania</b> i podział na kierowców</span><span data-dla="biuro podglad_spedytora">; obok <b>Do sprawdzenia</b> (braki w raportach)</span>. <b>Klienci</b> — kto nie miał dostawy od 30, 60 albo 90 dni.</p>
     <p data-dla="admin prezes"><b>Eksport</b>: dla okresu, kierowcy i auta trzy kafle — <b>Zdjęcia (ZIP)</b> (folder na każdą trasę), <b>Raport PDF</b> i <b>Excel (.xlsx)</b>; niżej dawne zestawienia CSV.</p>
   </section>
 
@@ -195,11 +196,6 @@
     <h2><span data-ikona="dom"></span>Mój dzień</h2>
     <p>„Ja”: zaległe, zadania i wizyty na dziś, szanse bez następnego kroku. „Zespół”: zadania i zaległe całego zespołu i <b>Rytm zespołu</b> — realizacja celów KPI każdej osoby w tygodniach.</p>
     <figure data-zrzut="trasy-moj-dzien"><figcaption>Mój dzień</figcaption></figure>
-  </section>
-
-  <section class="gki-sekcja" id="kpi" data-dla="biuro admin prezes podglad_spedytora sprzedaz">
-    <h2><span data-ikona="licznik"></span>KPI</h2>
-    <p>Tygodniowa realizacja celów KPI każdej osoby (Ten / Poprzedni / Inny miesiąc): w kratce <b>wynik z celu</b> (np. „21 z 25”), pod nim procent realizacji; przy celu w procentach — „x z y” i cel. Twoja karta jest pierwsza („Ty”), z tempem i stanem rytmu. Własne cele ręczne uzupełniasz przyciskiem <b>Wpisz tydzień</b>.</p>
   </section>
 
   <section class="gki-sekcja" id="zadania-sprzedazy" data-dla="sprzedaz">
@@ -229,7 +225,7 @@
 
   <section class="gki-sekcja" id="szef-sprzedazy" data-dla="admin prezes">
     <h2><span data-ikona="wskazniki"></span>Szef Sprzedaży</h2>
-    <p><b>Macierz</b> (grupy klientów → „Wrzuć handlowcowi do koszyka „Do zaplanowania””), <b>Faktury transportowe</b>, <b>Statystyki → Sprzedaż</b> (marża, KPI, prospecting, spotkania i telefony; „Drukuj / PDF”).</p>
+    <p><b>Macierz</b> (grupy klientów → „Wrzuć handlowcowi do koszyka „Do zaplanowania””), <b>Faktury transportowe</b>, <b>KPI → Sprzedaż</b> (marża, prospecting, spotkania i telefony; „Drukuj / PDF”).</p>
     <p data-dla="admin"><b>Ustawienia → Sprzedaż</b>: statusy, lejki, powody, cele KPI i Import z CRM z podglądem i kopią bazy.</p>
     <p data-dla="prezes" class="gki-opis">Prezes ogląda i pobiera, niczego nie zmienia.</p>
   </section>

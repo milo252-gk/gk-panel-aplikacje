@@ -486,7 +486,7 @@ EKRANY.sprzedaz = {
 };
 
 EKRANY.dzis = {
-  tytul: 'Dziś',
+  tytul: 'Pulpit',   // 19.12: na pasku i w menu „Pulpit” jak u wszystkich (dawne „Dziś”)
   async rysuj(pole, param) {
     await spUst(); await spOsoby();
     // 16.12: przedstawiciel też ma „Zespół” (zadania zespołu i realizacja KPI) — przełącznik u góry widoku terenowego.
@@ -570,12 +570,9 @@ async function rysujMojDzien(pole, p) {
   if (pil) pil.onclick = () => (stan.ekran === 'sprzedaz' ? pokazEkran('sprzedaz', { czesc: 'szanse', filtr: { stan: 'pilne' } })
     : pokazEkran('szanse', { filtr: { stan: 'pilne' } }));
   const szcz = pole.querySelector('[data-sp-szczegoly-kpi]');
-  // Statystyki firmy ma Szef, Menedżer i Prezes; reszta (18.12) — szczegóły na ekranie „KPI” (ta sama tabela).
-  if (szcz && !spWidziZespol() && typeof widziKpi === 'function' && widziKpi()) {
-    szcz.textContent = 'Szczegóły w KPI';
-    szcz.onclick = () => pokazEkran('kpi');
-  } else if (szcz && !spWidziZespol()) szcz.remove();
-  else if (szcz) szcz.onclick = () => pokazEkran('statystyki', { czesc: 'sprzedaz', sp: { czesc: 'kpi' } });
+  // Szczegóły rytmu — KPI → Cele (19.12: jedna tabela dla całego zespołu, Szefa, Menedżera i Prezesa).
+  if (szcz && typeof widziKpi === 'function' && widziKpi()) szcz.onclick = () => pokazEkran('kpi', { czesc: 'cele' });
+  else if (szcz) szcz.remove();
   spPodepnijListy(pole);
   spPodlaczInfo(pole);
 }
@@ -660,7 +657,7 @@ function spRytmHtml(rytm, tempoZespolu) {
       <span class="plakietka ${spPlakietkaRytmu('w-rytmie', ile['w-rytmie'])}">W rytmie ${ile['w-rytmie']}</span>
       <span class="plakietka ${spPlakietkaRytmu('za-tempem', ile['za-tempem'])}">Lekko za tempem ${ile['za-tempem']}</span>
       <span class="plakietka ${spPlakietkaRytmu('poza-rytmem', ile['poza-rytmem'])}">Poza rytmem ${ile['poza-rytmem']}</span>
-      <button type="button" class="maly sp-rytm-szczegoly" data-sp-szczegoly-kpi>Szczegóły w Statystykach</button></div>`;
+      <button type="button" class="maly sp-rytm-szczegoly" data-sp-szczegoly-kpi>Szczegóły w KPI</button></div>`;
   return glowa + `<div class="sp-rytm">${rytm.map(r => {
     const [napis, klasa] = spStanRytmu(r.tempo, r.stan);
     const tyg = spLista(r, 'tygodnie');
@@ -2538,9 +2535,9 @@ function spCelKafla(kod, o) {
   // Zamówienia od przedstawicieli czekają w „Do zaplanowania” niżej na Pulpicie; Prezes tej sekcji nie ma — idzie do Szans.
   if (kod === 'zamowienia') return o && o.doZaplanowania ? { przewin: '#p-do-zaplanowania' } : { ekran: 'sprzedaz', param: { czesc: 'szanse' } };
   if (kod === 'zalegle') return { ekran: 'sprzedaz', param: { czesc: 'zadania', filtr: { widok: 'zalegle', osoba: '' } } };
-  if (kod === 'tempo') return { ekran: 'statystyki', param: { czesc: 'sprzedaz', sp: { czesc: 'kpi', mOkres: 'ten' } } };
+  if (kod === 'tempo') return { ekran: 'kpi', param: { czesc: 'cele', kpi: { mOkres: 'ten' } } };
   if (kod === 'marza' || kod === 'prognoza' || kod === 'skutecznosc') {
-    return { ekran: 'statystyki', param: { czesc: 'sprzedaz', sp: { czesc: 'marza', mOkres: 'ten' } } };
+    return { ekran: 'kpi', param: { czesc: 'sprzedaz', sp: { czesc: 'marza', mOkres: 'ten' } } };
   }
   return null;
 }
@@ -2599,13 +2596,13 @@ function spPulpitHtml(d, o) {
     m.cel != null || m.zrealizowana != null ? spKafelPulpitu('marza', 'Marża wobec celu',
       m.realizacja_proc != null ? spProc(m.realizacja_proc) : spKwotaKafla(m.zrealizowana), '',
       m.cel != null ? `${spKwotaKafla(m.zrealizowana)} z ${spKwotaKafla(m.cel)}` : 'cel nie jest wpisany',
-      'Marża zrealizowana w tym miesiącu (wpisuje Szef Sprzedaży) jako procent celu marży. Kliknij — Statystyki → Sprzedaż → Marża.') : '',
+      'Marża zrealizowana w tym miesiącu (wpisuje Szef Sprzedaży) jako procent celu marży. Kliknij — KPI → Sprzedaż → Marża.') : '',
     m.cel != null && m.prognoza_koncowa != null ? spKafelPulpitu('prognoza', 'Prognoza na koniec', spKwotaKafla(m.prognoza_koncowa),
       spKlasaPulpitu(spProcentZ(m.prognoza_koncowa, m.cel)), `${spProc(spProcentZ(m.prognoza_koncowa, m.cel))} celu`,
       'Marża zrealizowana + prognoza z szans w toku: tyle będzie na koniec miesiąca, jeśli szanse zamkną się jak zwykle.') : '',
     tempo.procent != null ? spKafelPulpitu('tempo', 'Tempo zespołu', spProc(tempo.procent), SP_KLASA_RYTMU_PULPITU[tempo.stan] || spKlasaPulpitu(tempo.procent),
       (SP_STANY_RYTMU[tempo.stan] || spStanRytmu(tempo.procent))[0],
-      'Średnie tempo celów KPI zespołu: wynik do dziś wobec celu do końca bieżącego tygodnia. Kliknij — realizacja KPI.') : '',
+      'Średnie tempo celów KPI zespołu: wynik do dziś wobec celu do końca bieżącego tygodnia. Kliknij — KPI → Cele.') : '',
     m.win_rate_miesiac_proc != null ? spKafelPulpitu('skutecznosc', 'Skuteczność szans', spProc(m.win_rate_miesiac_proc), '', 'w tym miesiącu',
       'Udział wygranych wśród szans zamkniętych w tym miesiącu.') : '',
   ].filter(Boolean);
@@ -2757,11 +2754,12 @@ function oknoOdrzucZamowienie(z) {
 
 /* ================================================================== STATYSTYKI → SPRZEDAŻ */
 
-const SP_CZESCI_STATYSTYK = [['marza', 'Marża i aktywność'], ['kpi', 'Tygodniowa realizacja KPI'], ['faktury', 'Faktury transportowe'],
+/* 19.12 (właściciel: „nie ma co powielać”): KPI → Sprzedaż bez „Tygodniowej realizacji KPI” — ta tabela jest w KPI → Cele. */
+const SP_CZESCI_STATYSTYK = [['marza', 'Marża i aktywność'], ['faktury', 'Faktury transportowe'],
                              ['prospecting', 'Prospecting'], ['spotkania', 'Spotkania i telefony']];
 
-/* W9: okresy jak w Statystykach → Dostawy (te same pigułki i ten sam zapis „Zakres: … (n dni)”, MiaryTras). Części miesięczne
-   (Marża, KPI) mają pigułki miesięcy: Ten miesiąc · Poprzedni miesiąc · Inny miesiąc. */
+/* W9: okresy jak w KPI → Dostawy (te same pigułki i ten sam zapis „Zakres: … (n dni)”, MiaryTras). Część miesięczna
+   (Marża; także KPI → Cele) ma pigułki miesięcy: Ten miesiąc · Poprzedni miesiąc · Inny miesiąc. */
 // 15.12 (CRM): także Ten tydzień / Poprzedni tydzień / Poprzedni miesiąc — okresy Analityki dawnego CRM obok okresów Dostaw.
 const SP_OKRESY = [['dzis', 'Dziś'], ['wczoraj', 'Wczoraj'], ['tydzien', 'Ten tydzień'], ['pop_tydzien', 'Poprzedni tydzień'], ['7dni', 'Ostatnie 7 dni'],
                    ['miesiac', 'Ten miesiąc'], ['pop_miesiac', 'Poprzedni miesiąc'], ['zakres', 'Zakres']];
@@ -2785,8 +2783,9 @@ async function rysujStatystykiSprzedazy(pole, param) {
   await spUst(); await spOsoby();
   const f = Object.assign({ czesc: 'marza', okres: 'miesiac', od: '', do: '', osoba: '', mOkres: 'ten', miesiac: '' }, stan._spFiltrStat || {}, (param || {}).sp || {});
   if (!SP_OKRESY.some(o => o[0] === f.okres)) f.okres = 'miesiac';
+  if (!SP_CZESCI_STATYSTYK.some(c => c[0] === f.czesc)) f.czesc = 'marza';      // zapamiętane „kpi” sprzed 19.12
   stan._spFiltrStat = f;
-  const miesieczna = f.czesc === 'kpi' || f.czesc === 'marza';
+  const miesieczna = f.czesc === 'marza';
   const miesiac = spMiesiacWyboru(f);
   const [rm, mm] = miesiac.split('-').map(Number);
   const [od, doDnia] = miesieczna ? [miesiac + '-01', dataLokalna(new Date(rm, mm, 0, 12))] : spZakresOkresu(f.okres, f.od, f.do);
@@ -2806,7 +2805,7 @@ async function rysujStatystykiSprzedazy(pole, param) {
         ? `<span class="sp-druk-pobierz"><button type="button" class="maly" id="sps-drukuj" title="Otworzy się okno druku — możesz też wybrać „Zapisz jako PDF”">${
           ikonka('drukuj')}Drukuj / PDF</button>${GKPliki.menu({ grupy: [{ co: 'sprzedaz', formaty: ['xlsx', 'pdf'] }] })}</span>` : ''}</div>
     <div id="sps-tresc"><div class="pusto">Liczę…</div></div>`;
-  const ustaw = zm => pokazEkran('statystyki', { czesc: 'sprzedaz', sp: Object.assign(f, zm) });
+  const ustaw = zm => pokazEkran('kpi', { czesc: 'sprzedaz', sp: Object.assign(f, zm) });
   pole.querySelectorAll('[data-sps-czesc]').forEach(b => b.onclick = () => ustaw({ czesc: b.dataset.spsCzesc }));
   pole.querySelectorAll('[data-sps-okres]').forEach(b => b.onclick = () => ustaw({ okres: b.dataset.spsOkres, od: f.od || od, do: f.do || doDnia }));
   pole.querySelectorAll('[data-sps-mokres]').forEach(b => b.onclick = () => ustaw({ mOkres: b.dataset.spsMokres, miesiac: f.miesiac || miesiac }));
@@ -2823,8 +2822,7 @@ async function rysujStatystykiSprzedazy(pole, param) {
   let d;
   try {
     // Każda część z własnego zapytania serwera (§6.12–6.14).
-    if (f.czesc === 'kpi') d = { kpi: await SP.get('/kpi?' + new URLSearchParams(Object.assign({ miesiac }, os))) };
-    else if (f.czesc === 'faktury') d = { faktury: await SP.get('/faktury?' + new URLSearchParams({ od, do: doDnia, stan: 'wszystkie' })) };
+    if (f.czesc === 'faktury') d = { faktury: await SP.get('/faktury?' + new URLSearchParams({ od, do: doDnia, stan: 'wszystkie' })) };
     else {
       const [st, mz] = await Promise.all([
         SP.get('/statystyki?' + new URLSearchParams(Object.assign({ od, do: doDnia }, os))),
@@ -2938,11 +2936,6 @@ function spBlokiStatystyk(czesc, d) {
         .map(x => [x.imie, x.wyjazdy, x.na_miejscu, x.oferty, x.bez_oferty, x.skutecznosc_proc, x.marza_pln])));
     dodaj(spTabela('Źródła klientów', [{ nazwa: 'Źródło' }, { nazwa: 'Klienci', typ: 'liczba' }, { nazwa: 'Szanse', typ: 'liczba' }, { nazwa: 'Wygrane', typ: 'liczba' }],
       spLista(st, 'zrodla').map(x => [spNazwaZrodla(x.zrodlo), x.klienci, x.szanse, x.wygrane])));
-  } else if (czesc === 'kpi') {
-    // 18.12: ta sama tabela co ekran „KPI” (spTabelaKpi) — jeden kod rysowania dla Statystyk Szefa i dla całego zespołu.
-    const kpi = spTabelaKpi(d.kpi || {});
-    gora = kpi.html;
-    czesci.push({ html: '', dok: kpi.dok });
   } else if (czesc === 'faktury') {
     const fk = d.faktury || {};
     gora = spRaportFakturHtml(fk.kafelki || {});
@@ -3006,7 +2999,7 @@ function spBlokiStatystyk(czesc, d) {
 /* Tygodniowa realizacja KPI (18.12, zgłoszenie Szefa Sprzedaży: „wszyscy mają wiedzieć swój plan realizacji i widzieć innych”):
    karta na osobę — realizacja, tempo i stan rytmu, tabela celów T1–T5 i Miesiąc (kratka: spKpiKratka), „Wpisz tydzień” przy
    własnych celach ręcznych (moge_wpisac z serwera). Kolejność: najpierw zalogowana osoba (plakietka „Ty”), potem reszta
-   alfabetycznie. Jedna funkcja dla ekranu „KPI” i Statystyk → Sprzedaż → Tygodniowa realizacja KPI. Zwraca { html, dok }. */
+   alfabetycznie. Rysuje ją KPI → Cele (19.12: dawny duplikat w Statystykach → Sprzedaż zniknął). Zwraca { html, dok }. */
 function spKolejnoscKpi(osoby) {
   const ja = String(spJa());
   const imie = o => String(o.imie || spImie(o.osoba) || '');
@@ -3050,15 +3043,11 @@ function spTabelaKpi(k) {
     .concat(nr.map(n => ({ nazwa: 'T' + n, typ: 'procent' }))).concat([{ nazwa: 'Miesiąc', typ: 'procent' }]), wiersze }] };
 }
 
-/* ================================================================== EKRAN „KPI” (18.12, cały zespół sprzedaży i biuro) */
+/* ================================================================== KPI → CELE (18.12, cały zespół sprzedaży i biuro) */
 
-/* Ekran tylko do odczytu (plus „Wpisz tydzień” przy własnych celach ręcznych): handlowcy, przedstawiciele, Szef Sprzedaży,
-   Menedżer, Prezes i Spedytor (także bez funkcji sprzedaży). Kto — widziKpi() w app.js; egzekwuje serwer (a_sprz_kpi). */
-EKRANY.kpi = {
-  tytul: 'KPI',
-  widac: () => typeof widziKpi === 'function' && widziKpi(),
-  async rysuj(pole, p) { return rysujKpi(pole, p || {}); },
-};
+/* Zakładka „Cele” ekranu KPI (ekran w wskazniki.js, od 19.12 razem z dawnymi Statystykami). Tylko do odczytu (plus „Wpisz
+   tydzień” przy własnych celach ręcznych): handlowcy, przedstawiciele, Szef Sprzedaży, Menedżer, Prezes i Spedytor (także bez
+   funkcji sprzedaży). Kto — widziKpi() w app.js; egzekwuje serwer (a_sprz_kpi). */
 
 async function rysujKpi(pole, p) {
   const f = Object.assign({ mOkres: 'ten', miesiac: '' }, stan._spFiltrKpi || {}, p.kpi || {});
@@ -3070,7 +3059,7 @@ async function rysujKpi(pole, p) {
     ${f.mOkres === 'inny' ? `<div class="filtry-listy"><div class="filtry-pasek"><label>Miesiąc<input type="month" data-kpi="miesiac" value="${escHtml(miesiac)}"></label></div></div>` : ''}
     <div class="okres-i-pobierz"><p class="slaby okres-opis">Miesiąc: ${escHtml(spNazwaMiesiaca(miesiac))}</p></div>
     <div id="kpi-tresc"><div class="pusto">Liczę…</div></div>`;
-  const ustaw = zm => pokazEkran('kpi', { kpi: Object.assign(f, zm) });
+  const ustaw = zm => pokazEkran('kpi', { czesc: 'cele', kpi: Object.assign(f, zm) });
   pole.querySelectorAll('[data-kpi-mokres]').forEach(b => b.onclick = () => ustaw({ mOkres: b.dataset.kpiMokres, miesiac: f.miesiac || miesiac }));
   pole.querySelectorAll('[data-kpi]').forEach(el => el.onchange = () => { if (el.value) ustaw({ [el.dataset.kpi]: el.value }); });
   const tresc = pole.querySelector('#kpi-tresc');
@@ -3177,7 +3166,7 @@ async function rysujUstawieniaSprzedazy(pole) {
   const rysuj = () => {
     const otwarte = new Set([...pole.querySelectorAll('details[open][id]')].map(x => x.id));
     pole.innerHTML = `
-      <div class="karta"><p class="slaby" style="margin:0">Słowniki i cele sprzedaży: statusy klientów, lejki z etapami i listami kontrolnymi, powody utraty i archiwizacji, cele KPI i progi Macierzy. Zmiany widzi cały zespół po zapisie. Cel marży miesiąca wpisujesz w Statystykach → Sprzedaż.</p></div>
+      <div class="karta"><p class="slaby" style="margin:0">Słowniki i cele sprzedaży: statusy klientów, lejki z etapami i listami kontrolnymi, powody utraty i archiwizacji, cele KPI i progi Macierzy. Zmiany widzi cały zespół po zapisie. Cel marży miesiąca wpisujesz w KPI → Sprzedaż.</p></div>
       ${zwin('Statusy klientów', '', `<div class="sp-ust-lista">${m.statusy.map((s, i) => `<div class="sp-ust-wiersz">
           <input type="color" class="sp-kolor" data-p="statusy.${i}.kolor" value="${escHtml(/^#[0-9a-f]{6}$/i.test(s.kolor || '') ? s.kolor : '#6b6b6b')}" aria-label="Barwa statusu" title="Barwa plakietki na liście klientów">
           <input data-p="statusy.${i}.nazwa" value="${escHtml(s.nazwa || '')}" aria-label="Nazwa statusu">
@@ -3218,7 +3207,7 @@ async function rysujUstawieniaSprzedazy(pole) {
           <label class="plaska"><input type="checkbox" data-p="cele.${i}.aktywny" ${c.aktywny ? 'checked' : ''}> aktywny</label></div>`)).join('')
         : `<p class="male slaby">${celeOsoba ? 'Ta osoba nie ma jeszcze celów — „Wczytaj cele startowe” albo „+ Dodaj cel”.' : 'Brak celów.'}</p>`}
         <button type="button" class="maly sp-dodaj" data-dodaj="cele">+ Dodaj cel</button>
-        ${jakDziala('Miesiąc dzielimy na tygodnie T1–T5 (poniedziałek–niedziela, przycięte do miesiąca). Cel tygodnia = cel miesiąca × dni tygodnia ÷ dni miesiąca. Stan: w rytmie od 100 %, lekko za tempem 80–99 %, poza rytmem poniżej 80 %. Cel „wpisywany ręcznie” uzupełnia co tydzień wskazana osoba (Statystyki → Sprzedaż → Tygodniowa realizacja KPI).')}`, 'u-sp-cele')}
+        ${jakDziala('Miesiąc dzielimy na tygodnie T1–T5 (poniedziałek–niedziela, przycięte do miesiąca). Cel tygodnia = cel miesiąca × dni tygodnia ÷ dni miesiąca. Stan: w rytmie od 100 %, lekko za tempem 80–99 %, poza rytmem poniżej 80 %. Cel „wpisywany ręcznie” uzupełnia co tydzień wskazana osoba (KPI → Cele).')}`, 'u-sp-cele')}
       ${zwin('Progi Macierzy', '', `<div class="dwie"><label>Wysoki roczny obrót od (zł)<input data-p="macierz_progi.obrot" inputmode="decimal" value="${escHtml(m.macierz_progi.obrot)}"></label>
           <label>Wysoka częstotliwość od (miesięcy zakupowych w roku)<input data-p="macierz_progi.miesiace" inputmode="numeric" value="${escHtml(m.macierz_progi.miesiace)}"></label></div>`, 'u-sp-macierz')}
       <div class="przyciski"><button type="button" class="glowny" id="u-sp-zapisz">Zapisz</button></div>
@@ -3563,6 +3552,7 @@ const SprzedazUI = {
   danePulpitu: spDanePulpitu,
   kafelkiPulpitu: spKafelkiPulpitu,
   rysujStatystyki: rysujStatystykiSprzedazy,
+  rysujKpi: (pole, p) => rysujKpi(pole, p || {}),
   rysujUstawienia: rysujUstawieniaSprzedazy,
   ustawienia: spUst,
   liczbyMenu: spOdswiezLiczbyMenu,

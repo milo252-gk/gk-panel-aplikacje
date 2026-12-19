@@ -13,7 +13,7 @@
 
 :root{
   color-scheme:light;
-  --wersja-arkusza:'trasex-628fa3981dca';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
+  --wersja-arkusza:'trasex-f593cb27f7d6';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
 
   /* ---- A) BARWY MARKI -------------------------------------------------
      Wzięte wprost z firmowych znaków — próbkowane z plików logo, nie dobrane
@@ -2640,4 +2640,10 @@ td.liczba,th.liczba{text-align:right; white-space:nowrap}
 .wstega.zywo-alert{margin:var(--odstep-8) 0 0; padding:var(--odstep-8) var(--odstep-12)}   /* alert trasy na karcie „Trasy dziś” */
 /* 17.12 (§1d.3): „Do zatwierdzenia” na telefonie — przyciski po dwa w rzędzie (było 3 + 1); „Zatwierdź” zostaje zwykły (decyzja 12.12: powtarzane w wierszach). */
 @media (max-width:820px){ .dp-akcje > button{flex:1 1 calc(50% - var(--odstep-8)); min-width:0} }
+/* Właściciel 19.12 (test po aktualizacji 3): szary pasek przewijania pod filtrami i kafelkami Pulpitu/Zadań na telefonie — rząd dalej
+   przewija się palcem, sygnałem jest cień przy krawędzi filtrów i ucięty kafelek (jak w GK Produkcja, .rcp-zakladki). */
+@media (max-width:820px){
+  .filtry-pasek,.pulpit-sp .gk-kafelki{scrollbar-width:none}
+  .filtry-pasek::-webkit-scrollbar,.pulpit-sp .gk-kafelki::-webkit-scrollbar{display:none}
+}
 /* ==================================== koniec STANDARD GK §1b/§1d === */
