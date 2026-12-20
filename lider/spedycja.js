@@ -24,7 +24,7 @@
   const BRAK_SIECI = 'Bez sieci — zdjęcia WZ teraz nie widać';
   const W_DRODZE = 'Zdjęcie WZ jeszcze nie dotarło z GK Strefa Płyt';
 
-  const tekstBledu = e => (e && e.kod === 403 ? 'Spedycję widzą Lider i Pracownicy Magazynu.'
+  const tekstBledu = e => (e && e.kod === 403 ? 'Spedycję widzą Lider Magazynu i Pracownicy Magazynu.'
     : (e && e.message) || 'Brak połączenia z serwerem — Spedycja działa tylko z siecią.');
 
   async function wczytaj() {
@@ -123,7 +123,7 @@
       if (kto !== (hala.pracownik || {}).id) return;            // osoba się zmieniła — nie zostawiamy zdjęcia następnej
       obrazy.set(id, { adres: URL.createObjectURL(blob) });
     }).catch(e => {
-      obrazy.set(id, { blad: e && e.kod === 404 ? W_DRODZE : e && e.kod === 403 ? 'Zdjęcia WZ widzą Lider i Pracownicy Magazynu.' : BRAK_SIECI });
+      obrazy.set(id, { blad: e && e.kod === 404 ? W_DRODZE : e && e.kod === 403 ? 'Zdjęcia WZ widzą Lider Magazynu i Pracownicy Magazynu.' : BRAK_SIECI });
     }).then(() => {
       if (korzen) korzen.querySelectorAll(`[data-zdjecie="${CSS.escape(id)}"]`).forEach(pokazMiniature);
     });
@@ -161,7 +161,7 @@
       if (napis) napis.textContent = nazwa;
     } catch (e) {
       if (karta) karta.close();
-      if (napis) napis.textContent = e && e.kod === 404 ? W_DRODZE : e && e.kod === 403 ? 'Pliki WZ widzą Lider i Pracownicy Magazynu.' : BRAK_SIECI;
+      if (napis) napis.textContent = e && e.kod === 404 ? W_DRODZE : e && e.kod === 403 ? 'Pliki WZ widzą Lider Magazynu i Pracownicy Magazynu.' : BRAK_SIECI;
     } finally { b.disabled = false; }
   }
 

@@ -73,7 +73,7 @@
     rysuj(el) {
       // R3 (2026-11-09): KPI ogląda kierownik zakładu i administrator (zakładka schowana pozostałym) — stary adres #kpi
       // u lidera UR albo mechanika nic nie liczy i nie pyta serwera.
-      if (!UR.mozeKpi()) { el.innerHTML = '<p class="pusto">Statystyki ogląda Lider Utrzymania Ruchu, Kierownik zakładu i Menedżer.</p>'; return; }
+      if (!UR.mozeKpi()) { el.innerHTML = '<p class="pusto">KPI działu ogląda Lider Utrzymania Ruchu, Kierownik zakładu, Prezes i Menedżer.</p>'; return; }
       const k = UR.kontekst();
       const u = Object.assign({ okres: 'miesiac', linia: '', maszyna: '' }, ustawienia.czytaj());
       u.okres = W.KOD_Z_PAMIECI[u.okres] || u.okres;           // stare 7/30/90 dni z pamięci telefonu → Tydzień / Miesiąc (klucz bez zmian)
@@ -176,7 +176,7 @@
     } catch (e) {
       const p = document.getElementById('kpi-hub');
       // W.bladZapytania, nie komunikat logowania: było „…Sprawdź sieć i spróbuj jeszcze raz. Spróbuj za minutę.” (audyt 2026-10-12).
-      const tekst = e.kod === 403 ? 'To konto nie widzi statystyk z serwera.' : `Serwer nie policzył statystyk: ${W.bladZapytania(e)} Spróbuj za minutę.`;
+      const tekst = e.kod === 403 ? 'To konto nie widzi KPI działu z serwera.' : `Serwer nie policzył KPI: ${W.bladZapytania(e)} Spróbuj za minutę.`;
       bledy.set(klucz, { tekst, do: Date.now() + 60000 });
       if (p) p.textContent = tekst;
     } finally {

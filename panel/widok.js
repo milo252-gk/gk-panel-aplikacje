@@ -3055,7 +3055,7 @@
     serwer_gk: 'Wersja serwera w biurze i aktualizacja od razu, bez czekania do nocy.',
     konto: 'Twoje dane, wygląd aplikacji i hasło.',
     pracownicy: 'Konta osób we wszystkich aplikacjach GK: funkcje, hasła startowe i identyfikatory.',
-    urlopy: 'W czasie urlopu serwer nie zleca osobie zapisanych zadań, a jej statystyki pomijają te dni.',
+    urlopy: 'W czasie urlopu serwer nie zleca osobie zapisanych zadań, a jej KPI pomija te dni.',
     role: 'Co wolno każdej funkcji — to samo sprawdza serwer.',
     logowania: 'Kto, kiedy i skąd się logował, bez haseł. Tylko do odczytu.',
     odrzucone: 'Zapisy z telefonów, których serwer nie przyjął. Tylko do sprawdzenia.',

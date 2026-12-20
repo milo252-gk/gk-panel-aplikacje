@@ -49,7 +49,7 @@
     if (!RODZAJE[rodzaj]) return { blad: 'Wybierz, co pobrać.' };
     if (!/^\d{4}-\d{2}-\d{2}$/.test(od || '') || !/^\d{4}-\d{2}-\d{2}$/.test(do_ || '')) return { blad: 'Podaj daty od i do.' };
     if (od > do_) return { blad: 'Data „od” jest po dacie „do”.' };
-    return { sciezka: `/api/v1/eksport/${rodzaj}.csv?od=${od}&do=${do_}`, plik: `gk-${rodzaj}-${od}-${do_}.csv` };
+    return { sciezka: `/api/v1/eksport/${rodzaj}.csv?od=${od}&do=${do_}`, plik: `gk-${rodzaj === 'zlecenia' ? 'zadania' : rodzaj}-${od}-${do_}.csv` };      // nazwa pliku w słowniku GK (19.12), klucz endpointu bez zmian
   }
 
   /* Co pokazać w pasku: zapamiętany wybór + DZISIEJSZY domyślny okres dla dat, których osoba nie wpisała. Wcześniej

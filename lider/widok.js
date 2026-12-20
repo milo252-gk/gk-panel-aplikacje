@@ -148,6 +148,30 @@
 
   /* Które listy ma osoba na ekranie Zmiana (właściciel 2026-11-17): lider → „lider”; mistrz → „mistrz”; lider+mistrz → obie;
      kierownik, admin i reszta → „lider” (jak dzialZlecen), a kierownik z rolą mistrz → „mistrz”. */
+  /* Dział zadania cyklicznego do wpisania w Zadaniach → „+ Nowe” → „Zadanie cykliczne” (pusty ekran Zmiana). Lider Produkcji SP
+     (brygadzista_sp) jest w kategorii „mistrz” (lista bez linii), ale jego dział to „brygadzista-sp” = Lider Produkcji SP (test 19.12). */
+  const nazwaDzialuMistrza = role => (dzialMistrza(role) === DZIAL_BRYGADZISTY ? 'Lider Produkcji SP' : 'Mistrz Produkcji GK');
+  function opisDzialuListy(pracownik) {
+    if (profilMagazynu(pracownik)) return 'dział Magazyn';
+    const kat = kategorieOsoby(pracownik), nm = nazwaDzialuMistrza((pracownik && pracownik.role) || []);
+    return kat.length > 1 ? `dział Lider Produkcji GK albo ${nm}` : kat[0] === 'mistrz' ? `dział ${nm}` : 'dział Lider Produkcji GK';
+  }
+
+  /* Tekst błędu Lider.zapisz (test 19.12): hala.zapisz rzuca zwykły Error z gotowym zdaniem dla człowieka (brak zdjęcia/notatki, podgląd
+     Prezesa, nikt niezalogowany) — pokazujemy go bez dopisku, jak UR. Inny błąd (np. DOMException bazy w telefonie) — o urządzeniu. */
+  function tekstBleduZapisu(e) {
+    const tekst = String((e && e.message) || e || '').trim().replace(/\.+$/, '');
+    if (e && e.name === 'Error' && tekst) return e.message;
+    return `Nie udało się zapisać na tym urządzeniu${tekst ? ': ' + tekst : ''}. Zamknij inne karty i spróbuj ponownie.`;
+  }
+
+  /* Tytuł powiadomienia systemowego o zadaniu (test 19.12) — te same słowa co dzwonek „Powiadomienia” i komunikat (zlecenia.js). */
+  const tytulPowiadomieniaZadania = o => (o && o.przekazane ? 'Przekazano Ci zadanie' : o && o.zwrot ? 'Zadanie wróciło od kierownika' : 'Nowe zadanie od kierownika');
+
+  /* „Moje próby” (ekran Jakość, test 19.12): próby z GK Produkcja, które kontrolowała ta osoba — filtr po zrodlo dawał całą aplikację
+     (innych liderów i mistrza). Bez osoby — nic. */
+  const mojeProby = (lista, linia, ja, slowniki) => (ja ? proby((lista || []).filter(p => ((p && p.dane) || {}).kontrolowal === ja), linia, 'lider', slowniki) : []);
+
   function kategorieOsoby(pracownik) {
     const role = (pracownik && pracownik.role) || [];
     const k = [];
@@ -176,7 +200,7 @@
                                   null, zmiana, d.dzial, ja);
     };
     if (kat.length === 1) return kat[0] === 'mistrz' ? mistrz() : lider();
-    return polaczListy([{ dzial: 'mistrz', nazwa: 'Mistrz Produkcji GK', lista: mistrz() }, { dzial: 'lider', nazwa: 'Lider Produkcji GK', lista: lider() }]);
+    return polaczListy([{ dzial: 'mistrz', nazwa: nazwaDzialuMistrza(role), lista: mistrz() }, { dzial: 'lider', nazwa: 'Lider Produkcji GK', lista: lider() }]);
   }
 
   function polaczListy(czesci) {
@@ -1010,7 +1034,7 @@
     wieleLinii, nazwaPriorytetu, coStoi, ruszyl, rodzajeZdarzenObsady, skanProby, punktyAudytuBhp, kluczBrudnopisu, zmianaFormularza, czekaNaWyslanie,
     opisCzekajacych, zakonczonaNaZmianie, przyciskiZmiany, zgloszenieZaczete, przebudowacZgloszenie, zgloszenieRozwiniete, napisZgloszenia, awarieNaEkranie, liczbyProby,
     maksPola, licznikZnakow, sprawdzOdpowiedz, ekranZAdresu, nazwaTypu,
-    godzina, godzinyKrotko, dataKrotka, opisZmiany, liczebnik, nazwaPracownika, nazwaLinii, liniePosortowane, liniaStartowa, dzialZlecen, listaChecklisty, przyjecieChecklisty, stanKonca, profilMagazynu, ukryteEkrany, ekranStartowy, wozkiMagazynu, LINIA_AWARII_MAGAZYNU, mozeRcp, rcpOsoba, rcpPodsumowanie, NAJPIERW_PRZYJMIJ, PODPIS_BLOKADY, bezKopiiLinii, kategorieOsoby, mojRaportWyslany,
+    godzina, godzinyKrotko, dataKrotka, opisZmiany, liczebnik, nazwaPracownika, nazwaLinii, liniePosortowane, liniaStartowa, dzialZlecen, listaChecklisty, przyjecieChecklisty, stanKonca, profilMagazynu, ukryteEkrany, ekranStartowy, wozkiMagazynu, LINIA_AWARII_MAGAZYNU, mozeRcp, rcpOsoba, rcpPodsumowanie, NAJPIERW_PRZYJMIJ, PODPIS_BLOKADY, bezKopiiLinii, kategorieOsoby, opisDzialuListy, tekstBleduZapisu, tytulPowiadomieniaZadania, mojeProby, mojRaportWyslany,
     linieMistrza, liniaWidoczna, linieDoWyboru, maszynyLinii, stanowiskaLinii, wyrobyLinii, katalogWad, wadyDoProby, WADA_INNA,
     kluczZmiany, poprzedniaZmiana, zmianaPoId, zalegleRaporty, RAPORT_ZALEGLY_MS, kontekstFormularza, kluczBrudnopisuProby,
     checklista, kodZeSkanu, kodDlaLinii, doPrzypomnienia,

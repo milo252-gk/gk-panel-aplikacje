@@ -33,7 +33,8 @@
 
   /* R7 (właściciel 18.12): Lider Utrzymania Ruchu i Kierownik Kontroli Jakości widzą tylko kolumny swojego działu (siebie i swoich
      pracowników), bez przełącznika aplikacji; hub oddaje im tylko opisy tych ról (GET /api/v1/role/macierz → `dzial`). */
-  const ROLE_DZIALU = { kierownik_ur: ['kierownik_ur', 'mechanik'], kierownik_kj: ['kierownik_kj', 'kontroler'] };
+  /* Noc 19/20.12: także Lider Magazynu (hub: ROLE_MACIERZY_DZIALU; zgodność pilnuje t_role_macierz). */
+  const ROLE_DZIALU = { kierownik_ur: ['kierownik_ur', 'mechanik'], kierownik_kj: ['kierownik_kj', 'kontroler'], kierownik_mag: ['kierownik_mag', 'pracownik_mag'] };
   const PELNA_TABELA = ['admin', 'prezes', 'kierownik'];
   function kolumnyDzialu(moje) {
     if (PELNA_TABELA.some(r => moje.has(r))) return null;

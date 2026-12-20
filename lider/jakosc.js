@@ -171,7 +171,7 @@
       const ja = hala.pracownik && hala.pracownik.id;
       const alerty = W.alertyLinii(hala.obiekty('alert'), linia, hala.teraz()).filter(a => a.aktywny || !a.potwierdzony);
       const rekl = W.reklamacje(hala.obiekty('reklamacja'), linia, ja).filter(r => r.otwarta || !r.przeczytana);
-      const moje = W.proby(hala.obiekty('proba'), linia, 'lider', hala.slowniki).slice(0, 10);
+      const moje = W.mojeProby(hala.obiekty('proba'), linia, ja, hala.slowniki).slice(0, 10);     // test 19.12: tylko moje
       const bhp = hala.obiekty('bhp_zgloszenie', b => b.linia === linia && b.aktywny);
       const rodzajeBhp = {};
       for (const r of ((hala.kontrakt && hala.kontrakt.stale.rodzaje_bhp) || [])) rodzajeBhp[r.kod] = r.nazwa;

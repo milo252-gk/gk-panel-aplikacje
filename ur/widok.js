@@ -490,8 +490,8 @@
           : `Priorytet: ${d.priorytet ? priorytetInfo(stale, d.priorytet).nazwa : '—'}`;
         case 'awaria.przypisana': return `Przekazana: ${nazwaPracownika(pracownicy, d.mechanik)}`;
         case 'awaria.zakonczona_ur': return `Zakończona przez Utrzymanie Ruchu: ${d.opis_naprawy || ''}`;
-        case 'awaria.potwierdzona': return 'Lider potwierdził — linia ruszyła';
-        case 'awaria.potwierdzenie_odrzucone': return `Lider: nie działa — ${d.powod || ''}`;
+        case 'awaria.potwierdzona': return 'Potwierdzone — działa';      // test 19.12: potwierdza też Magazyn i kierownik; kto — kolumna „kto”
+        case 'awaria.potwierdzenie_odrzucone': return `Nie działa — ${d.powod || ''}`;
         case 'awaria.anulowana': return `Odwołana: ${d.powod || ''}`;
         case 'awaria.komentarz': return `Notatka: ${d.tekst || ''}`;
         default: return ((kontrakt && kontrakt.zdarzenia[z.typ]) || {}).opis || z.typ;
@@ -546,7 +546,10 @@
     // Ta zmiana — okno bieżącej zmiany (hala.zmianaTeraz()); poza zmianą — Dziś (nie puste liczby).
     if (kod === 'zmiana' && zmiana && zmiana.od && zmiana.do) {
       const od = Date.parse(zmiana.od), do_ = Date.parse(zmiana.do);
-      return { kod, nazwa: 'Ta zmiana', od: new Date(od).toISOString(), do: new Date(do_).toISOString(), doPlanu: new Date(do_).toISOString(),
+      // Test 19.12: termin przeglądu = koniec dnia zakładu, więc plan zmiany sięga co najmniej do końca dnia, w którym zmiana się zaczęła
+      // (inaczej zmiana dzienna 6–14 nigdy nie miała przeglądów w planie — kafel 0/0; nocna 22–6 łapała termin 23:59 i miała liczby).
+      const doPlanu = Math.max(do_, ms(koniecDnia(dzienZakladu(od))) + 1);
+      return { kod, nazwa: 'Ta zmiana', od: new Date(od).toISOString(), do: new Date(do_).toISOString(), doPlanu: new Date(doPlanu).toISOString(),
                zHuba: od < Date.parse(okresKpi('30', teraz).od) };
     }
     if (kod === 'zmiana' || kod === 'dzis' || kod === 'tydzien' || kod === 'miesiac') {
@@ -735,7 +738,7 @@
       klasa: 'alarm', opis: w.terminOpis || '', adres: '#zlecenia', pilne: !!(w.pilne || w.zalegle) }));
     z.sort((x, y) => Number(y.pilne) - Number(x.pilne));       // sortowanie stabilne: w grupie zostaje kolejność ekranu Zleceń
     const wiersze = [], reszta = [];
-    for (const [lista, nazwa, adres] of [[a, 'awarie', '#awarie'], [p, 'przeglądy', '#przeglady'], [z, 'zlecenia', '#zlecenia']]) {
+    for (const [lista, nazwa, adres] of [[a, 'awarie', '#awarie'], [p, 'przeglądy', '#przeglady'], [z, 'zadania', '#zlecenia']]) {
       wiersze.push(...lista.slice(0, CZEKA_MAKS));
       if (lista.length > CZEKA_MAKS) reszta.push({ nazwa, ile: lista.length - CZEKA_MAKS, adres });
     }

@@ -280,7 +280,8 @@
              odrzucone: role.some(r => r === 'kierownik' || r === 'admin' || r === 'prezes'),
              // Wydanie 6 (właściciel 17.12): pełna tabela „Role i uprawnienia” — Menedżer, Kierownik zakładu i Prezes (hub: /api/v1/role/macierz).
              // R7 (właściciel 18.12): Lider UR i Kierownik KJ — tabela swojego działu (role.js zawęża kolumny, hub — opisy).
-             tabelaRol: role.some(r => r === 'kierownik' || r === 'admin' || r === 'prezes' || r === 'kierownik_ur' || r === 'kierownik_kj'),
+             // Noc 19/20.12: także Lider Magazynu (tabela Magazynu; wcześniej hub dawał 403).
+             tabelaRol: role.some(r => r === 'kierownik' || r === 'admin' || r === 'prezes' || r === 'kierownik_ur' || r === 'kierownik_kj' || r === 'kierownik_mag'),
              // Ustawienia → Moje konto (2026-12-10): każdy zalogowany oprócz konta ekranu (monitor tylko czyta — decyzja 8).
              konto: !!hala.pracownik && !(role.length === 1 && role[0] === 'ekran') };
   };
@@ -734,7 +735,7 @@
       if (zr.tekst) { komunikat(zr.tekst, 'uwaga'); return; }
       const lista = W.raporty({ zmianyLinii: zr.zmiany, slowniki: hala.slowniki, pracownicy: hala.pracownicy }).filter(r => !zr.filtr || zr.filtr(r));
       const dok = PanelPliki.dokumentRaportow(lista, hala.slowniki, undefined, zr.opis);
-      try { const r = await GKPliki.zapisz(w.format, dok, `gk-raporty-zmian-${PanelPliki.dzienZakladu(hala.teraz())}`); if (!r.druk) komunikat(`Pobrano: ${r.nazwa}`, 'ok'); }
+      try { const r = await GKPliki.zapisz(w.format, dok, (zr.od && zr.do ? `gk-raporty-zmian-${zr.od === zr.do ? zr.od : `${zr.od}-${zr.do}`}` : `gk-raporty-zmian-${PanelPliki.dzienZakladu(hala.teraz())}`)); if (!r.druk) komunikat(`Pobrano: ${r.nazwa}`, 'ok'); }
       catch (e) { komunikat((e && e.message) || 'Nie udało się zapisać pliku.', 'blad'); }
     });
   }

@@ -157,7 +157,7 @@
   function kpiZakladuHtml(okno) {
     const K = window.PanelKpiZakladu, dni = K.dni(okno, Hala.dzienZakladu);
     const w = K.wczytaj(hala, dni.od, dni.do, () => { if (!$('wyniki').hidden && st.zakladka === 'wyniki') P.narysuj(); });
-    const dopisek = (st.dzial || st.osoba) ? 'cały zakład' : '';
+    const dopisek = [(st.dzial || st.osoba) ? 'cały zakład' : '', K.dopisekDni ? K.dopisekDni(okno, dni, Hala.zLokalnego) : ''].filter(Boolean).join(' · ');
     if (w && w.brakTrasy) return '';
     if (!w || w.blad) {
       const t = w ? w.blad : 'Liczę na serwerze…';
@@ -329,19 +329,19 @@
     const o = okresRaportow(teraz);
     formularzRaportow(o);
     const opis = o.domyslny ? 'wczoraj i dziś' : o.od === o.do ? dataPl(o.od) : `${dataPl(o.od)}–${dataPl(o.do)}`;
-    if (o.domyslny) return { zmiany: hala.obiekty('zmiana_linii'), filtr: null, opis, domyslny: true };
+    if (o.domyslny) return { zmiany: hala.obiekty('zmiana_linii'), filtr: null, opis, domyslny: true, od: o.od, do: o.do };
     const filtr = r => { const dzien = String(r.zmiana || '').slice(0, 10); return dzien >= o.od && dzien <= o.do; };
     let zmiany = hala.obiekty('zmiana_linii');
     if (o.od < o.wczoraj) {
       // Raport zamyka zmianę po jej końcu — szukamy od dnia wcześniej (zmieniono >= od), resztę wybiera filtr po dniu zmiany.
       const odIso = new Date(msDnia(o.od) - DOBA).toISOString();
       const z = rapSerwer.get(odIso);
-      if (!z) { pobierzZmiany(odIso); return { zmiany: [], filtr, opis, domyslny: false, tekst: 'Wczytuję raporty z serwera…' }; }
-      if (!z.zmiany) return { zmiany: [], filtr, opis, domyslny: false, tekst: z.blad || 'Brak danych z serwera.' };
+      if (!z) { pobierzZmiany(odIso); return { zmiany: [], filtr, opis, domyslny: false, od: o.od, do: o.do, tekst: 'Wczytuję raporty z serwera…' }; }
+      if (!z.zmiany) return { zmiany: [], filtr, opis, domyslny: false, od: o.od, do: o.do, tekst: z.blad || 'Brak danych z serwera.' };
       const jest = new Set(zmiany.map(x => x.id));
       zmiany = zmiany.concat(z.zmiany.filter(x => !jest.has(x.id)));
     }
-    return { zmiany, filtr, opis, domyslny: false };
+    return { zmiany, filtr, opis, domyslny: false, od: o.od, do: o.do };
   };
 
   // ------------------------------------------------------------ zdarzenia (kontenery stałe — przerysowanie podmienia tylko treść)

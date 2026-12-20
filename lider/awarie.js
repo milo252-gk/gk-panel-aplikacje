@@ -241,6 +241,7 @@
     const a = hala.obiekt('awaria', id);
     if (!a) return;
     const w = wiersze(x => x.id === id)[0];
+    if (!w) return;                    // test 19.12: awaria spoza bieżącej listy (zmiana linii w trakcie) — bez TypeError
     L.okno({
       tytul: `Czy ${ruszyl()}?`,
       html: `<div class="karta-awarii">

@@ -149,7 +149,7 @@
     if (d.czesci) wiersze.push(['Części', d.czesci]);
     if (d.powod_anulowania) wiersze.push(['Powód odwołania', d.powod_anulowania]);
     if (d.uwagi_potwierdzenia) wiersze.push(['Uwagi lidera', d.uwagi_potwierdzenia]);
-    for (const o of d.odrzucenia || []) wiersze.push(['Lider: nie działa', `${o.powod || ''} (${W.kiedy(o.czas, k.teraz)})`]);
+    for (const o of d.odrzucenia || []) wiersze.push(['Nie działa', `${o.powod || ''} (${W.kiedy(o.czas, k.teraz)})`]);
     return `<dl class="szczegoly">${wiersze.filter(Boolean).map(([t, v]) => `<dt>${esc(t)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`;
   }
 

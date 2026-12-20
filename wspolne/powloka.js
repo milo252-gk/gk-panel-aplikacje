@@ -32,6 +32,14 @@
      Właściciel 19.12 (KPI zastępuje Statystyki): jedno KPI na osobę — to z modułu głównego (u kierownictwa KPI Zakładu z zakładkami
      Zakład · Ludzie · Raporty · Eksport); „KPI” grup UR, KJ i Produkcji ani dawne Statystyki UR (kpi) już się nie powtarzają. */
   const POMIJANE_W_NIEGLOWNYCH = ['zlecenia', 'wiecej', 'administracja', 'wyniki', 'kpi'];
+  /* Właściciel 19.12 (noc): „nie chcę widzieć zakładek wszystkich… a potem jeszcze Kontrolę Jakości, Utrzymanie Ruchu… To jest błąd”.
+     Każdy, kto ma kilka modułów, ma JEDNO płaskie menu: bez nagłówków działów i bez drugiego Pulpitu z każdego modułu (Pulpit UR/KJ,
+     Pulpit Produkcji, Pulpit Zakładu w grupie) — zostaje Pulpit modułu głównego. Ustawienia jedne — z modułu głównego (bez ustawień działów). */
+  const PULPITY = ['na-zywo', 'pulpit', 'zmiana'];
+  /* Kolejność płaskiego menu na komputerze (właściciel: Pulpit, Zadania, Awarie, Przeglądy, Alerty KJ, KPI, RCP, Kamery, …, Ustawienia).
+     Reszta w kolejności modułów; Ustawienia i ekran Więcej modułu głównego na końcu. */
+  const KOLEJNOSC_PLASKA = ['na-zywo', 'pulpit', 'zmiana', 'zlecenia', 'awarie', 'awaria', 'przeglady', 'alerty', 'wyniki', 'kpi', 'rcp', 'kamery'];
+  const NA_KONCU = ['administracja', 'wiecej'];
   const LIMIT_HASLA_MS = 30000;
   const LIMIT_MODULU_MS = 15000;
   const NA_PASKU = 5;                                        // STYL-GK §8 (właściciel 19.12): najwyżej 5 ekranów + „Więcej”
@@ -98,10 +106,23 @@
     const bezZgloszeniaZakladu = maAwarieUr || maAwarieProdukcji;
     return [g].concat(KOLEJNOSC_GRUP.filter(m => m !== g && lista.includes(m))).map(m => ({
       modul: m,
-      naglowek: m === g ? null : NAGLOWKI[m],
+      naglowek: null,                                                     // płaskie menu (właściciel 19.12 noc) — bez nagłówków działów
       pozycje: ((pozycje && pozycje[m]) || []).filter(p => p && !(m === 'panel' && p.klucz === 'awaria' && bezZgloszeniaZakladu) && (m === g
-        || !(POMIJANE_W_NIEGLOWNYCH.includes(p.klucz) || ((m === 'lider' || m === 'kj') && p.klucz === 'awarie' && maUr)))),
+        || !(POMIJANE_W_NIEGLOWNYCH.includes(p.klucz) || PULPITY.includes(p.klucz) || ((m === 'lider' || m === 'kj') && p.klucz === 'awarie' && maUr)))),
     })).filter(gr => gr.pozycje.length);
+  }
+
+  /* Płaskie menu komputera: wszystkie pozycje grup w kolejności KOLEJNOSC_PLASKA, potem reszta (kolejność grup), na końcu Ustawienia
+     i ekran Więcej modułu głównego. Pozycje zachowują swój moduł (klik otwiera właściwy moduł). */
+  function plaskieMenu(grupy) {
+    const wszystkie = (grupy || []).flatMap((g, gi) => g.pozycje.map((p, pi) => ({ p, gi, pi, glowny: gi === 0 })));
+    const waga = x => {
+      if (x.glowny && NA_KONCU.includes(x.p.klucz)) return 1000 + NA_KONCU.indexOf(x.p.klucz);
+      const i = KOLEJNOSC_PLASKA.indexOf(x.p.klucz);
+      return i >= 0 ? i : 100 + x.gi * 50 + x.pi;
+    };
+    return wszystkie.map(x => Object.assign(x, { w: waga(x) })).sort((a, b) => a.w - b.w || a.gi - b.gi || a.pi - b.pi)
+      .map(x => ({ p: x.p, glowny: x.glowny }));
   }
 
   /* Telefon: dolny pasek = pozycje modułu głównego bez .w-wiecej (najwyżej 4) + „Więcej” powłoki. W „Więcej”: reszta głównego
@@ -172,7 +193,7 @@
 
   const POZYCJE_MENU = '.hala-menu > a[data-ekran], .hala-menu > button[data-ekran], .hala-menu > button[data-widok], .hala-menu > button.menu-akcja';
 
-  const Czyste = { modulyRol, modulGlowny, decyzja, decyzjaStartu, scalMenu, podzialTelefon, pozostaleModulu, modulZKotwicy, klucz,
+  const Czyste = { modulyRol, modulGlowny, decyzja, decyzjaStartu, scalMenu, plaskieMenu, podzialTelefon, pozostaleModulu, modulZKotwicy, klucz,
     MODULY, KOLEJNOSC_GRUP, NAGLOWKI, POMIJANE_W_NIEGLOWNYCH, LIMIT_HASLA_MS, NA_PASKU };
 
   // Powłoka rusza tylko w powloka.html (<body class="gk-powloka">); w Node i na stronie testów zostają same czyste funkcje.
@@ -724,20 +745,12 @@
     const stopka = nav.querySelector('.hala-menu-stopka');
     nav.querySelectorAll('[data-powloka], .gk-powloka-grupa, [data-powloka-wiecej]').forEach(x => x.remove());
     const naPasku = new Map(tel.pasek.map((p, i) => [p.modul + ':' + p.klucz, i]));
-    for (const g of grupy) {
-      if (g.naglowek) {
-        const h = doc.createElement('div');
-        h.className = 'gk-powloka-grupa tylko-komputer';
-        h.textContent = g.naglowek;
-        nav.insertBefore(h, stopka);
-      }
-      for (const p of g.pozycje) {
-        const poz = !g.naglowek && p.klucz === 'wiecej' ? pozostaleModulu(p, g.modul) : p;   // komputer jak telefon (audyt 0529)
-        const b = przyciskPozycji(poz, naPasku.has(p.modul + ':' + p.klucz));
-        // Pozycja dobrana z innego modułu (DOPELNIENIE_PASKA) stoi w DOM pod swoją grupą — na telefonie kolejność paska z podzialTelefon.
-        if (naPasku.has(p.modul + ':' + p.klucz)) b.style.setProperty('--pasek-kolejnosc', String(naPasku.get(p.modul + ':' + p.klucz)));
-        nav.insertBefore(b, stopka);
-      }
+    // Właściciel 19.12 (noc): jedno płaskie menu — bez nagłówków działów; na telefonie kolejność paska z podzialTelefon (--pasek-kolejnosc).
+    for (const { p, glowny } of plaskieMenu(grupy)) {
+      // Właściciel 19.12 (noc): w płaskim menu bez działów ekran Więcej modułu głównego zostaje „Więcej” (zamiast „Pozostałe — Zakład”).
+      const b = przyciskPozycji(p, naPasku.has(p.modul + ':' + p.klucz));
+      if (naPasku.has(p.modul + ':' + p.klucz)) b.style.setProperty('--pasek-kolejnosc', String(naPasku.get(p.modul + ':' + p.klucz)));
+      nav.insertBefore(b, stopka);
     }
     const w = doc.createElement('button');
     w.type = 'button';
@@ -775,19 +788,19 @@
     const el = doc.getElementById('wiecej-powloki');
     const lista = el.querySelector('[data-lista]');
     lista.textContent = '';
-    for (const s of sekcje) {
-      if (s.naglowek) { const h = doc.createElement('h2'); h.className = 'gk-powloka-wiecej-grupa'; h.textContent = s.naglowek; lista.appendChild(h); }
-      const nav = doc.createElement('nav'); nav.className = 'menu';
-      // Bez powtórek: pozycje tej sekcji i paska (Statystyki Zakładu stoją na pasku kierownictwa, a ekran Więcej Zakładu też je ma).
-      const juz = new Set([...s.pozycje, ...(pasek || [])].flatMap(p => [p.podpis, p.krotki]).filter(Boolean));
-      for (const p of s.pozycje) {
-        // Właściciel 19.12 („Tak, jedna lista”): zamiast „Pozostałe — <moduł>” (drugie „Więcej”) — pozycje ekranu Więcej modułu wprost tutaj.
-        const wpisy = !s.naglowek && p.klucz === 'wiecej' ? wpisyWiecejModulu(p.modul, juz) : null;
-        if (wpisy && wpisy.length) { for (const w of wpisy) nav.appendChild(przyciskWpisu(w)); continue; }
-        nav.appendChild(przyciskPozycji(p, false, true));
-      }
-      lista.appendChild(nav);
+    /* Właściciel 19.12 (noc): jedna płaska lista jak menu komputera — bez nagłówków działów, ekrany działów przed Ustawieniami;
+       Ustawienia i pozycje ekranu Więcej modułu głównego (Kody QR, Instrukcja…) na końcu. */
+    const nav = doc.createElement('nav'); nav.className = 'menu';
+    // Bez powtórek: pozycje arkusza i paska (KPI stoi na pasku kierownictwa, a ekran Więcej Zakładu też je ma).
+    const juz = new Set([...(sekcje || []).flatMap(s => s.pozycje), ...(pasek || [])].flatMap(p => [p.podpis, p.krotki]).filter(Boolean));
+    const glownyModul = sekcje && sekcje[0] ? sekcje[0].modul : null;
+    for (const { p } of plaskieMenu(sekcje)) {
+      // Właściciel 19.12 („Tak, jedna lista”): zamiast „Pozostałe — <moduł>” (drugie „Więcej”) — pozycje ekranu Więcej modułu wprost tutaj.
+      const wpisy = p.klucz === 'wiecej' && p.modul === glownyModul ? wpisyWiecejModulu(p.modul, juz) : null;
+      if (wpisy && wpisy.length) { for (const w of wpisy) nav.appendChild(przyciskWpisu(w)); continue; }
+      nav.appendChild(przyciskPozycji(p, false, true));
     }
+    lista.appendChild(nav);
   }
 
   /* Pozycje ekranu „Więcej” modułu (Liczniki, Moje zgłoszenia, Ustawienia, Kody QR aplikacji, Instrukcja…) — moduł rysuje ekran sam,

@@ -130,6 +130,8 @@
   function mozePrzekazac(rolePrzekazujacego, roleAutora, zespoly) {
     const rp = [].concat(rolePrzekazujacego || []), ra = [].concat(roleAutora || []);
     if (!ra.length || (ra.length === 1 && ra[0] === 'ekran')) return false;
+    // Test 19.12 (bliźniak hala.py blad_przekazania): kierownik bez roli admin nie wysyła zapisów Prezesa ani innego kierownika zakładu.
+    if (!rp.includes('admin') && rp.some(r => ROLE_ZAKLADU.includes(r)) && ra.some(r => r === 'prezes' || r === 'kierownik') && !ra.includes('admin')) return false;
     if (rp.some(r => ROLE_ZAKLADU.includes(r))) return true;
     const zakres = new Set();
     for (const r of rp) for (const x of ((zespoly || {})[r] || [])) zakres.add(x);
@@ -1118,7 +1120,8 @@
     /* Audyt końcowy 18.12 (R7): Lider UR i Kierownik KJ mają tabelę ról swojego działu w Ustawieniach Zakładu, ale ich Ustawienia (UR, KJ)
        to tylko Moje konto, a powłoka nie powtarza Ustawień Zakładu w menu — stąd pozycja „Role i uprawnienia” (Zakład → część Role).
        Kierownik zakładu i Prezes mają moduł Zakład jako główny (Role są w jego Ustawieniach). */
-    if (role.some(r => r === 'kierownik_ur' || r === 'kierownik_kj') && !role.some(r => r === 'kierownik' || r === 'prezes')) {
+    // Noc 19/20.12: Lider Magazynu tak samo (moduł Produkcja → Ustawienia → Zakład → „Role i uprawnienia”, tabela Magazynu).
+    if (role.some(r => r === 'kierownik_ur' || r === 'kierownik_kj' || r === 'kierownik_mag') && !role.some(r => r === 'kierownik' || r === 'prezes')) {
       return [{ tekst: 'Role i uprawnienia', ikona: 'zamek', adres: '../panel/#role', modul: 'panel', kotwica: '#role' }];
     }
     return [];

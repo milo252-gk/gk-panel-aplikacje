@@ -248,11 +248,12 @@
   /* Kafelek GK (blok GK-KAFELKI w hala.css): podpis, liczba, opcjonalny <small>, „i” w prawym górnym rogu. Kolor liczby (K-P10, właściciel
      2026-12-07): w Wynikach tylko czerwony (źle) i zielony (dobrze), reszta zwykła liczba, zero szare — dawne „uwaga” (bursztyn) to tu
      zwykła liczba w Panelu, Liderze, UR i KJ jednakowo. Same liczby bez zmian. */
+  /* „Zrobione”: czerwień = Pilne, więc tylko przy zaległych (Niezrobione > 0) — właściciel 19.12; zadania w toku przed terminem — zwykła liczba. */
   function kafelki(m, miesiacNazwa) {
     const kafel = (klucz, wartosc, podpis, klasa) => `<div class="gk-kafelek${klasa ? ' ' + klasa : ''}" title="${esc(M().title(klucz))}"><span class="etykieta">${esc(M().DEFINICJE[klucz].nazwa)}</span><b>${esc(wartosc)}</b>${podpis ? `<small>${esc(podpis)}</small>` : ''}${M().przycisk(klucz)}</div>`;
     return `<div class="gk-kafelki hala-kafelki">
       ${kafel('wyniki_terminowosc', procent(m.proc), m.ocenione ? `${m.wTerminie} z ${m.ocenione}` : 'brak ocenionych', m.proc === null ? 'zero' : m.proc >= 80 ? 'dobrze' : 'pilne')}
-      ${kafel('wyniki_wykonane', `${m.zrobione}/${m.zadane}`, m.procZrobionych === null ? '' : `${m.procZrobionych} %`, m.procZrobionych === null ? 'zero' : m.procZrobionych >= 80 ? 'dobrze' : m.procZrobionych >= 50 ? '' : 'pilne')}
+      ${kafel('wyniki_wykonane', `${m.zrobione}/${m.zadane}`, m.procZrobionych === null ? '' : `${m.procZrobionych} %`, m.procZrobionych === null ? 'zero' : m.procZrobionych >= 80 ? 'dobrze' : m.niewykonane ? 'pilne' : '')}
       ${kafel('wyniki_po_terminie', m.poTerminie, '', m.poTerminie ? '' : 'zero')}
       ${kafel('wyniki_niewykonane', m.niewykonane, '', m.niewykonane ? 'pilne' : 'zero')}
       ${kafel('wyniki_w_toku', m.wToku, '', m.wToku ? '' : 'zero')}

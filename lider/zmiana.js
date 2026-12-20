@@ -235,12 +235,8 @@
         </li>`;
   }
 
-  /* Dział do wpisania w Panelu → Zlecenia → Zapisane → „+ Nowe” → „Checklista” zależnie od roli (pusty ekran). */
-  function opisDzialuListy(pracownik) {
-    if (W.profilMagazynu(pracownik)) return 'dział Magazyn';
-    const kat = W.kategorieOsoby(pracownik);
-    return kat.length > 1 ? 'dział Lider Produkcji GK albo Mistrz Produkcji GK' : kat[0] === 'mistrz' ? 'dział Mistrz Produkcji GK' : 'dział Lider Produkcji GK';
-  }
+  /* Dział do wpisania w Zadaniach → „+ Nowe” → „Zadanie cykliczne” zależnie od roli (pusty ekran) — W.opisDzialuListy (test 19.12: Lider Produkcji SP). */
+  const opisDzialuListy = pracownik => W.opisDzialuListy(pracownik);
 
   const wierszHtml = w => `<li class="pozycja stan-${esc(w.stan)}" data-pozycja="${esc(w.id)}" role="button" tabindex="0">
           <span class="czas">${esc(w.godz)}</span>
@@ -252,7 +248,7 @@
 
   function rysujZmiane(el) {
     const k = L.kontekst();
-    if (!k.zmiana) { el.innerHTML = '<p class="pusto">Poza godzinami zmian. Sprawdź słownik zmian.</p>'; return; }
+    if (!k.zmiana) { el.innerHTML = '<p class="pusto">Teraz nie trwa żadna zmiana. Jeśli powinna, napisz do Kierownika zakładu albo Menedżera — ustawiają plan i godziny zmian.</p>'; return; }
     const mag = L.magazyn();       // Magazyn: bez linii, raportu zmiany, Obsady i Audytu BHP
     const nazwaMiejsca = mag ? 'Magazyn' : W.nazwaLinii(hala.slowniki, k.linia);
     const przekazanie = kartaPrzekazania(k);
@@ -264,7 +260,7 @@
         <article class="karta otwarcie">
           <h2>${esc(W.nazwaLinii(hala.slowniki, k.linia))}</h2>
           <p>${esc(k.zmiana.nazwa)} ${esc(W.godzina(k.zmiana.od))}–${esc(W.godzina(k.zmiana.do))} · <span class="znacznik neutral">Raport wysłany</span></p>
-          <p class="slaby">Zmiana zamknięta raportem. Poprawiony raport wyślesz na ekranie „Koniec”.</p>
+          <p class="slaby">Zmiana zamknięta raportem. Poprawiony raport wyślesz w „Raport zmiany”.</p>
         </article>
         ${koniecZmiany(false)}`;
       return;

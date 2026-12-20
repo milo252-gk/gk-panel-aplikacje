@@ -538,7 +538,7 @@
   UR.ekran('urlopy', zPowrotem({
     zakladka: 'wiecej',
     rysuj(el) {
-      if (!global.Hala.mozeUrlopyZespolu(hala.pracownik)) { el.innerHTML = '<h1>Urlopy zespołu</h1><p class="pusto">Urlopy zespołu wpisuje Lider Utrzymania Ruchu, Kierownik zakładu albo Menedżer.</p>'; return; }
+      if (!global.Hala.mozeUrlopyZespolu(hala.pracownik)) { el.innerHTML = '<h1>Urlopy zespołu</h1><p class="pusto">Urlopy zespołu wpisuje tu Lider Utrzymania Ruchu albo Menedżer. Kierownik zakładu wpisuje je w module Zakład: Administracja → Urlopy.</p>'; return; }
       // wspolne/urlopy.js (26.11) może nie dojść przy pierwszym starcie po wydaniu (stara kopia strony).
       if (!global.HalaUrlopy) { el.innerHTML = '<p class="slaby">Odśwież aplikację, żeby zobaczyć urlopy zespołu.</p>'; return; }
       global.HalaUrlopy.rysuj(el, hala, { tytul: 'Urlopy zespołu', komunikat: (t, r) => UR.komunikat(t, r === 'ok' ? 'ok' : 'alarm'),
@@ -554,7 +554,7 @@
       global.HalaKonto.ekranUstawien(el, hala, { aplikacja: 'ur', komunikat: (t, r) => UR.komunikat(t, r), wyloguj,
         grupy: [
           { tytul: 'Ludzie', pozycje: global.Hala.mozeUrlopyZespolu(hala.pracownik) ? [{ tekst: 'Urlopy zespołu', ikona: 'urlop', adres: '#urlopy' }] : [] },
-          { tytul: 'Zakład', pozycje: global.Hala.skrotyDoPanelu(hala.pracownik).map(s => ({ tekst: s.tekst, ikona: s.ikona || 'ustawienia', adres: s.adres })) },
+          { tytul: 'Więcej ustawień', pozycje: global.Hala.skrotyDoPanelu(hala.pracownik).map(s => ({ tekst: s.tekst, ikona: s.ikona || 'ustawienia', adres: s.adres })) },
         ] });
     },
   }));

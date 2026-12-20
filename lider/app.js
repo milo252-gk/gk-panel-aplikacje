@@ -97,7 +97,7 @@
     try {
       return await hala.zapisz(typ, obiekt, dane);
     } catch (e) {
-      Lider.komunikat('Nie udało się zapisać na tym urządzeniu: ' + (e.message || e) + '. Zamknij inne karty i spróbuj ponownie.', 'blad');
+      Lider.komunikat(W.tekstBleduZapisu(e), 'blad');      // test 19.12: brak zdjęcia czy podgląd Prezesa to nie wina urządzenia
       return null;
     }
   };
@@ -890,7 +890,7 @@
     HalaKonto.ekranUstawien(el, hala, { aplikacja: 'lider', komunikat: Lider.komunikat, wyloguj, lista: 'menu-wiecej',
       grupy: [
         { tytul: 'Ludzie', pozycje: zespol ? [{ tekst: 'Mój zespół', ikona: 'konta', akcja: () => HalaZespol.otworz(hala, { komunikat: Lider.komunikat }) }] : [] },
-        { tytul: 'Zakład', pozycje: Hala.skrotyDoPanelu(hala.pracownik).map(x => ({ tekst: x.tekst, ikona: 'ustawienia', adres: x.adres })) },
+        { tytul: 'Więcej ustawień', pozycje: Hala.skrotyDoPanelu(hala.pracownik).map(x => ({ tekst: x.tekst, ikona: 'ustawienia', adres: x.adres })) },
       ] });
   }) };
   // D98: terminowość i liczba zleceń tej osoby (wspolne/wyniki.js — ten sam ekran w UR i KJ; w Panelu pełny raport).
@@ -906,7 +906,7 @@
     // Zwrócone przez kierownika (klient 0.16.0) to nie nowe zlecenie — mówimy, że wróciło, i z jaką uwagą.
     const tytul = HalaZlecenia.opisPowiadomienia(z, o);
     Lider.komunikat(tytul, 'info', 'zlecenie-' + z.id);
-    Lider.powiadom(o && o.zwrot ? 'Zadanie wróciło od kierownika' : 'Nowe zadanie od kierownika', (z.dane || {}).tytul || '', { tag: 'zlecenie-' + z.id, adres: '#zlecenia' });
+    Lider.powiadom(W.tytulPowiadomieniaZadania(o), (z.dane || {}).tytul || '', { tag: 'zlecenie-' + z.id, adres: '#zlecenia' });
   });
   // 17.12 (właściciel): „Auto czeka na załadunek” — okno dla działu Magazyn, osobno dla każdego auta, „Rozumiem” pamiętane dla osoby.
   if (HalaZlecenia.pilnujZaladunku) {
