@@ -746,8 +746,15 @@
     }).sort((a, b) => (b.stoi - a.stoi) || ((b.odMs || 0) - (a.odMs || 0)));
   }
 
+  /* Pozycje menu powtórzone w „Więcej” (20.12, decyzja właściciela — jak UR planWWiecej): Próbkowanie, Próba i Reklamacje stoją w menu
+     bocznym na komputerze, a na telefonie modułu otwartego samego tylko w „Więcej” (.tylko-telefon). W ramce powłoki GK Produkcja
+     (html.gk-powloka-menu) są zawsze w menu powłoki — po lewej albo w jej arkuszu „Więcej” — a ramka obok menu ma < 821 px przy oknie
+     821–1060 px, więc sama klasa .tylko-telefon ich nie chowała i ekran „Więcej” modułu je powtarzał. */
+  const POZYCJE_MENU_W_WIECEJ = [['plan', 'Próbkowanie'], ['proba', 'Próba'], ['reklamacje', 'Reklamacje']];
+  const pozycjeMenuWWiecej = (wMenuPowloki) => (wMenuPowloki ? [] : POZYCJE_MENU_W_WIECEJ.slice());
+
   global.KJWidok = {
-    aktywneAwarie,
+    aktywneAwarie, pozycjeMenuWWiecej,
     tytulKatalogu, pulpit, raz, odmiana, liczba, linie, nazwaLinii, nazwaStanowiska, nazwaWyrobu, nazwaWady, nazwaPracownika, godzina, data, dataPelna, kiedy, numer,
     koniecDnia, mozna, sumaWad, MAKS_ZDJEC, skanZInnejZmiany, bledyProby, daneProby, podpowiedzPartii, powodPartii, korektaProby,
     liczbaZPola, korektaZFormularza, dzisZakladu, probyLiderowPonadProgiem, komunikatReklamacji,

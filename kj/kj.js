@@ -446,9 +446,7 @@
     rysuj(el) {
       el.innerHTML = `<h1>Więcej</h1>
         <nav class="menu">
-          <a class="przycisk tylko-telefon" href="#plan">Próbkowanie</a>
-          <a class="przycisk tylko-telefon" href="#proba">Próba</a>
-          <a class="przycisk tylko-telefon" href="#reklamacje">Reklamacje</a>
+          ${W.pozycjeMenuWWiecej(document.documentElement.classList.contains('gk-powloka-menu')).map(([a, t]) => `<a class="przycisk tylko-telefon" href="#${a}">${t}</a>`).join('')}
           <a class="przycisk" href="#pareto">Najczęstsze wady</a>
           <a class="przycisk" href="#partie">Partie brakowe</a>
           ${KJ.kierownikKJ() ? '' : `<a class="przycisk" href="#katalog">${esc(W.tytulKatalogu(false))}</a>`}
