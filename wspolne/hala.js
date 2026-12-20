@@ -130,8 +130,9 @@
   function mozePrzekazac(rolePrzekazujacego, roleAutora, zespoly) {
     const rp = [].concat(rolePrzekazujacego || []), ra = [].concat(roleAutora || []);
     if (!ra.length || (ra.length === 1 && ra[0] === 'ekran')) return false;
-    // Test 19.12 (bliźniak hala.py blad_przekazania): kierownik bez roli admin nie wysyła zapisów Prezesa ani innego kierownika zakładu.
-    if (!rp.includes('admin') && rp.some(r => ROLE_ZAKLADU.includes(r)) && ra.some(r => r === 'prezes' || r === 'kierownik') && !ra.includes('admin')) return false;
+    // Test 19.12 (bliźniak hala.py blad_przekazania): kierownik bez roli admin nie wysyła zapisów Prezesa, Menedżera (admin, decyzja 20.12)
+    // ani innego kierownika zakładu.
+    if (!rp.includes('admin') && rp.some(r => ROLE_ZAKLADU.includes(r)) && ra.some(r => r === 'prezes' || r === 'kierownik' || r === 'admin')) return false;
     if (rp.some(r => ROLE_ZAKLADU.includes(r))) return true;
     const zakres = new Set();
     for (const r of rp) for (const x of ((zespoly || {})[r] || [])) zakres.add(x);

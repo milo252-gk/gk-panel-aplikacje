@@ -250,6 +250,15 @@
     const kto = nazwaPracownika(pracownicy, prowadzi) || 'kolega';
     return { tytul: 'Przejąć awarię?', tresc: `Awarię prowadzi ${kto}. Po tym kroku będzie Twoja.`, przycisk: 'Przejmij' };
   }
+  /* Decyzja właściciela 2026-12-20 (ur.json 0.7.0): przegląd przydzielony koledze można zacząć — z przejęciem (hub wpisuje
+     mechanikiem tego, kto zaczyna, i powiadamia kolegę). Przed skanem krótkie pytanie, bo mechanik musi wiedzieć, komu zabiera robotę.
+     null = przegląd bez przydziału albo mój — bez pytania. Imienia nie odmieniamy (jak w pytaniePrzejecia). */
+  function pytaniePrzejeciaPrzegladu(pracownicy, przeglad, ja) {
+    const przydzielony = ((przeglad && przeglad.dane) || {}).mechanik;
+    if (!przydzielony || przydzielony === ja) return null;
+    const kto = nazwaPracownika(pracownicy, przydzielony) || 'kolega';
+    return { tytul: 'Przejąć przegląd?', tresc: `Przegląd przydzielony: ${kto}. Po starcie będzie Twój, a ${kto} dostanie powiadomienie.`, przycisk: 'Przejmij' };
+  }
   /* Kroki naprawy przy awarii kolegi, których Pracownik UR (bez nadzoru) nie może zrobić — bliźniak hala.py → TYPY_PROWADZENIA_AWARII
      (także „Wstrzymaj”: hub odrzucał je z „Tę awarię prowadzi …”, a telefon pokazywał przycisk — audyt 2026-11-30). */
   const KROKI_PROWADZENIA = ['awaria.przyjeta', 'awaria.przypisana', 'awaria.naprawa_rozpoczeta', 'awaria.wstrzymana', 'awaria.wznowiona', 'awaria.zakonczona_ur'];
@@ -1112,9 +1121,39 @@
     return { bledy: b, dane: d, ostrzezenia };
   }
 
+  // ------------------------------------------------------------ Szukaj (decyzja właściciela 2026-12-20)
+
+  /* Fraza w „Szukaj” to dokładnie kod maszyny z tego zakładu („PR-01”, „ pr-01”, skan „HALA:M:PR-01”)? → kod albo null.
+     Ta sama zasada co przy wpisanym kodzie w skanerze (kodZeSkanu). */
+  function kodMaszynyZFrazy(fraza, slowniki) {
+    if (!String(fraza || '').trim() || !H()) return null;
+    const m = /^HALA:M:(.+)$/.exec(kodZeSkanu(fraza, slowniki));
+    return m && (((slowniki || {}).maszyny || {})[m[1]]) ? m[1] : null;
+  }
+  /* Pozycje „Szukaj” z awarii i przeglądów (wiersze wierszAwarii / wierszPrzegladu). Kod maszyny jest w polu szukaj — po kodzie
+     z naklejki dało się dotąd znaleźć tylko zadania. Wynik prowadzi do KARTY (adres), nie do listy: jeden wynik = od razu karta. */
+  function pozycjeSzukania(awarie, przeglady) {
+    return [
+      ...(awarie || []).map(a => ({ grupa: 'Awarie', tytul: `${a.numer} · ${a.maszynaNazwa}`,
+        opis: [a.liniaNazwa, a.priorytetNazwa, a.mechanikNazwa].filter(Boolean).join(' · '), znacznik: a.etykieta,
+        szukaj: [a.maszyna, a.opis].filter(Boolean).join(' '), adres: `awaria/${encodeURIComponent(a.id)}` })),
+      ...(przeglady || []).map(p => ({ grupa: 'Przeglądy', tytul: `${p.numer} · ${p.maszynaNazwa}`,
+        opis: [p.kartaNazwa, p.mechanikNazwa].filter(Boolean).join(' · '), znacznik: p.etykieta,
+        szukaj: p.maszyna || '', adres: `przeglad/${encodeURIComponent(p.id)}` })),
+    ];
+  }
+
+  /* „Przeglądy: plan” w „Więcej” (20.12): tylko Lider UR / admin i tylko wtedy, gdy plan nie stoi już w żadnym menu. W ramce powłoki
+     GK Produkcja (html.gk-powloka-menu) plan jest zawsze w menu powłoki — po lewej na komputerze, w arkuszu „Więcej” na telefonie — więc
+     ekran „Więcej” modułu go nie powtarza (jak Lider: spedycjaNaPasku, i Panel: „Więcej” = tylko pozycje .w-wiecej spoza menu). Ramka
+     obok menu powłoki ma < 821 px przy oknie 821–1060 px, więc sama klasa .tylko-telefon tego nie łapała. Moduł otwarty sam — jak dotąd
+     (.tylko-telefon: na telefonie tylko tu, na komputerze w menu bocznym). */
+  const planWWiecej = (pracownik, wMenuPowloki) => kierownikUR(pracownik) && !wMenuPowloki;
+
   // ------------------------------------------------------------ UI etap 3 (2026-10-12, ocena właściciela)
 
   global.URWidok = {
+    kodMaszynyZFrazy, pozycjeSzukania, planWWiecej,
     czekaNaCiebie, wieleLinii, dzienRoboczy, maszynyBezHarmonogramu, opcjeKart, kolizjaPlanowania, filtryKpi, oknoPlanuKpi, bladZapytania, czekaNaWyslanie,
     raz, odmiana, liczba, linie, maszyny, nazwaLinii, nazwaMaszyny, nazwaKarty, nazwaPracownika, godzina, data, dataPelna, kiedy, numer,
     dzienZakladu, koniecDnia, dodajDni, mozna, dozwolonyZ, kodZNazwy, priorytetInfo, nazwaPriorytetu, napisStoi, awariaWozka, nazwaZeStalej, zatrzymuje,
@@ -1125,7 +1164,7 @@
     statusPrzegladu, dniPoTerminie, etykietaListy, pulpit, kartaDla, kartyDlaMaszyny, wierszPrzegladu, listaPrzegladow, naglowekDnia, dniTygodniaPrzegladow, widocznePrzeglady, wynikPomiaru, zakres, danePunktu, postepPrzegladu,
     wykonaniePlanu, bledyPlanowania, kluczPrzegladu,
     INTERWALY, opisInterwalu, kartaZFormularza, harmonogramZFormularza, listaHarmonogramu, przykladowyPlan, WZORY_KART,
-    listaLicznikow, bledyLicznika, bladOdczytuPrzegladu, harmonogramPrzegladu, swieze, adresPowiadomienia, ekranZAdresu, pytaniePrzejecia, SWIEZE_MS,
+    listaLicznikow, bledyLicznika, bladOdczytuPrzegladu, harmonogramPrzegladu, swieze, adresPowiadomienia, ekranZAdresu, pytaniePrzejecia, pytaniePrzejeciaPrzegladu, SWIEZE_MS,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = global.URWidok;
 })(typeof window !== 'undefined' ? window : globalThis);

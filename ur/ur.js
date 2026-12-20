@@ -571,7 +571,7 @@
       el.innerHTML = `<h1>Więcej</h1>
         <nav class="menu">
           <a class="przycisk" href="#liczniki">Liczniki maszyn (motogodziny, cykle)</a>
-          ${UR.kierownikUR() ? '<a class="przycisk tylko-telefon" href="#plan">Przeglądy: plan</a>' : ''}
+          ${W.planWWiecej(hala.pracownik, document.documentElement.classList.contains('gk-powloka-menu')) ? '<a class="przycisk tylko-telefon" href="#plan">Przeglądy: plan</a>' : ''}
           <a class="przycisk" href="#zgloszenia">Moje zgłoszenia</a>
           <a class="przycisk" href="#ustawienia">Ustawienia</a>
         </nav>
@@ -656,12 +656,13 @@
         ...global.HalaZlecenia.wierszeDla(hala, { dzial: 'ur' }).map(z => ({ grupa: 'Zadania', tytul: `${z.numer} · ${z.tytul}`,
           opis: [z.maszyna, z.dlaKogo, z.zlecil].filter(Boolean).join(' · '), znacznik: z.etykieta, szukaj: z.opis,
           otworz: () => { UR.idz('zlecenia'); global.HalaNaglowek.zaznacz(z.id); } })),
-        ...W.listaAwarii(Object.assign({ awarie: hala.obiekty('awaria') }, k)).map(a => ({ grupa: 'Awarie', tytul: `${a.numer} · ${a.maszynaNazwa}`,
-          opis: [a.liniaNazwa, a.priorytetNazwa, a.mechanikNazwa].filter(Boolean).join(' · '), znacznik: a.etykieta, szukaj: a.opis, otworz: () => UR.idz('awarie') })),
-        ...Object.values(przeglady).flat().map(p => ({ grupa: 'Przeglądy', tytul: `${p.numer} · ${p.maszynaNazwa}`,
-          opis: [p.kartaNazwa, p.mechanikNazwa].filter(Boolean).join(' · '), znacznik: p.etykieta, otworz: () => UR.idz('przeglady') })),
+        // 20.12 (decyzja właściciela): wynik awarii i przeglądu otwiera kartę (dawniej listę), a dokładny kod maszyny z jednym wynikiem —
+        // od razu kartę (opcja dokladny, wspolne/naglowek.js).
+        ...W.pozycjeSzukania(W.listaAwarii(Object.assign({ awarie: hala.obiekty('awaria') }, k)), Object.values(przeglady).flat())
+          .map(p => Object.assign(p, { otworz: () => UR.idz(p.adres) })),
       ];
     },
+    dokladny: fraza => !!W.kodMaszynyZFrazy(fraza, hala.slowniki),
     // 2026-12-10: dzwonek „Powiadomienia” — lista i ustawienia (dawniej w oknie konta).
     powiadomienia: { opis: 'Awarie (dzwonek alarmowy) i zadania od kierownika — dźwięk i wibracja także przy aplikacji w tle.', lokalne: true,
                      komunikat: (t, r) => UR.komunikat(t, r), idz: w => UR.idz(String(w.adres || 'zlecenia').replace(/^#/, '')) } });

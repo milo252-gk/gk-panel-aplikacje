@@ -1,6 +1,6 @@
 /* Wspólny nagłówek Lidera, UR i KJ (audyt 2026-11-21): po prawej „Szukaj”, dzwonek dźwięku i konto — jak w Panelu.
 
-     HalaNaglowek.zamontuj(hala, { zrodla: () => [{ grupa, tytul, opis, znacznik, otworz }], komunikat })
+     HalaNaglowek.zamontuj(hala, { zrodla: () => [{ grupa, tytul, opis, znacznik, otworz }], komunikat, dokladny?: fraza => bool })
      HalaNaglowek.filtruj(pozycje, fraza, limit)      // czysta funkcja (testy: reduktor-testy.js)
 
    „Szukaj” przeszukuje tylko to, co aplikacja już ma i pokazuje tej roli — pozycje budują te same listy co ekrany (zlecenia
@@ -54,7 +54,26 @@
         }).join('');
       },
       wybierz(b) { const w = b && wyniki[+b.dataset.n]; if (w) w.otworz(); return !!w; },
+      // Decyzja właściciela 2026-12-20 (UR): fraza to DOKŁADNY kod (opcje.dokladny — np. kod maszyny) i pasuje dokładnie jeden wynik →
+      // od razu jego karta, bez listy. Bez opcji (Lider, KJ) — nic się nie zmienia.
+      jedyny(fraza) { return typeof opcje.dokladny === 'function' && wyniki.length === 1 && opcje.dokladny(fraza) ? wyniki[0] : null; },
     };
+  }
+
+  /* Po wpisaniu dokładnego kodu z jednym wynikiem: chwila zwłoki (ktoś może dopisywać dalsze znaki), potem karta — tylko gdy fraza
+     się w tym czasie nie zmieniła. `zamknij` chowa okno albo panel. */
+  const ZWLOKA_JEDYNEGO_MS = 600;
+  function otworzJedynego(S, pole, zamknij) {
+    const fraza = pole.value;
+    if (!S.jedyny(fraza)) return;
+    clearTimeout(pole._jedyny);
+    pole._jedyny = setTimeout(() => {
+      const w = pole.value === fraza && S.jedyny(fraza);
+      if (!w) return;
+      pole.value = '';
+      zamknij();
+      w.otworz();
+    }, ZWLOKA_JEDYNEGO_MS);
   }
 
   function okno(hala, opcje, S) {
@@ -71,7 +90,7 @@
         <div class="hala-okno-przyciski"><button type="submit">Zamknij</button></div></form>`;
       document.body.appendChild(o);
       const pole = document.getElementById('szukaj-pole');
-      pole.addEventListener('input', rysuj);
+      pole.addEventListener('input', () => { rysuj(); otworzJedynego(S, pole, () => o.close()); });
       pole.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); const p = o.querySelector('.szukaj-wynik'); if (p) p.click(); } });
       document.getElementById('szukaj-wyniki').addEventListener('click', ev => {
         const b = ev.target.closest('.szukaj-wynik');
@@ -145,7 +164,10 @@
     const zamknij = () => { panel.hidden = true; panel.innerHTML = ''; pole.setAttribute('aria-expanded', 'false'); };
     const wyniki = () => [...panel.querySelectorAll('.szukaj-wynik')];
     pole.addEventListener('focus', pokaz);
-    pole.addEventListener('input', pokaz);
+    pole.addEventListener('input', () => {
+      pokaz();
+      if (opcje.S) otworzJedynego(opcje.S, pole, () => { zamknij(); if (doc.activeElement === pole) pole.blur(); });
+    });
     pole.addEventListener('keydown', ev => {
       if (ev.key === 'Escape') { ev.preventDefault(); if (pole.value) { pole.value = ''; pokaz(); } else { zamknij(); pole.blur(); } }
       else if (ev.key === 'Enter') { ev.preventDefault(); const p = wyniki()[0]; if (p) p.click(); }
@@ -186,7 +208,7 @@
     const d = global.document.createElement('button');
     d.id = 'dzwiek'; d.type = 'button'; d.className = 'maly';
     kto.prepend(s, d);
-    const stale = stalePole(kto, { znak: `Szukaj: ${o.znak}`, aria: `Szukaj: ${o.znak}`, rysuj: S.rysuj, wybierz: S.wybierz });
+    const stale = stalePole(kto, { znak: `Szukaj: ${o.znak}`, aria: `Szukaj: ${o.znak}`, rysuj: S.rysuj, wybierz: S.wybierz, S });
     const otworz = () => { if (hala.zalogowany()) okno(hala, o, S); };
     s.addEventListener('click', otworz);
     global.document.addEventListener('keydown', ev => {
@@ -218,6 +240,6 @@
     if (cel && cel !== b) { e.preventDefault(); cel.click(); }
   });
 
-  global.HalaNaglowek = { zamontuj, stalePole, filtruj, zaznacz, stanDzwonka };
+  global.HalaNaglowek = { zamontuj, stalePole, filtruj, zaznacz, stanDzwonka, silnik };
   if (typeof module !== 'undefined' && module.exports) module.exports = global.HalaNaglowek;
 })(typeof window !== 'undefined' ? window : globalThis);

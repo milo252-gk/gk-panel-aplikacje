@@ -266,6 +266,9 @@
   const rozpocznij = W.raz(async p0 => {
     const p = hala.obiekt('przeglad', p0.id);
     if (!p || p.status !== 'zaplanowany') return;      // drugie dotknięcie przed przerysowaniem
+    // 20.12 (decyzja właściciela): przegląd kolegi — najpierw „Przejąć?”; hub przepisze przydział i powiadomi kolegę.
+    const pyt = W.pytaniePrzejeciaPrzegladu(hala.pracownicy, p, UR.ja());
+    if (pyt && !(await UR.potwierdz(pyt.tytul, pyt.tresc, pyt.przycisk))) return;
     const maszyna = (p.dane || {}).maszyna;
     const qr = await UR.skanujMaszyne(maszyna, `Zeskanuj kod maszyny: ${W.nazwaMaszyny(hala.slowniki, maszyna)}`);
     if (!qr) return;

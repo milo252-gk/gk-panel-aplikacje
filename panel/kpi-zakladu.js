@@ -1,6 +1,6 @@
 /* GK Produkcja — Panel → KPI → Zakład: wskaźniki kierownictwa z huba (GET /api/v1/panel/kpi-zakladu, panel/serwer/kpi_zakladu.py).
    Właściciel 19.12: KPI zastępuje Statystyki; Kierownik zakładu, Menedżer i Prezes widzą w jednym miejscu także plan przeglądów
-   i typy usterek (dawne Statystyki UR), dyscyplinę zmian, jakość KJ (partie, alerty, braki), magazyn i spedycję oraz RCP.
+   i typy usterek (dawne Statystyki UR), dyscyplinę zmian, jakość KJ (partie i alerty — próby, braki i wady są w części „Jakość”), magazyn i spedycję oraz RCP.
    Liczy serwer (te same reguły co poranne podsumowanie, Raporty i eksport) — tu tylko pamięć na 5 min i HTML (tokeny, gk-kafelki).
    API:
      PanelKpiZakladu.dni(okno, dzienZakladu) → { od, do } — dni zakładu okresu (koniec okna wyłącznie)
@@ -93,17 +93,15 @@
     return html;
   }
 
+  /* Właściciel 20.12 („Zostaw jeden kafel”): próby, braki w próbach i wady pokazuje wyżej część „Jakość” (wskazniki.js — kafle
+     `braki` i `proby_okresu` z „i” oraz koło „Wady w próbach” z pełną listą). Tu tylko to, czego tam nie ma: partie i alerty.
+     Serwer dalej wysyła proby/braki/wady (endpoint bez zmian) — ekran ich nie powtarza. */
   function czescJakosc(j) {
     const x = j || {};
-    let html = kafelki([
-      kafel('Próby', x.proby || 0, x.sprawdzone ? `${x.sprawdzone} sztuk sprawdzonych` : '', ileKlasa(x.proby), 'proby_okresu'),
-      kafel('Braki', x.braki_proc === null || x.braki_proc === undefined ? '—' : `${String(x.braki_proc).replace('.', ',')} %`, x.braki ? `${x.braki} sztuk` : '', x.braki ? 'pilne' : 'zero', 'braki'),
+    return kafelki([
       kafel('Partie brakowe', `${x.partie_brakowe || 0}/${x.partie || 0}`, '', ileKlasa(x.partie_brakowe, 'pilne'), 'kpiz_partie'),
       kafel('Alerty jakości', x.alerty || 0, x.alerty_aktywne ? `${x.alerty_aktywne} aktywne` : '', ileKlasa(x.alerty_aktywne, 'pilne'), 'kpiz_alerty'),
     ]);
-    const wady = x.wady || [];
-    if (wady.length) html += `<h4 class="wyniki-tytul">Najczęstsze wady</h4>${tabela(['Wada', 'Ilość', 'Udział'], wady.map(w => [w.nazwa, w.ilosc, zProc(w.proc)]), 'bez-dzialu kpi-wady')}`;
-    return html;
   }
 
   function czescMagazyn(m) {
