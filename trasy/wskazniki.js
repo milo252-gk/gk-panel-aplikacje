@@ -151,7 +151,7 @@ async function rysujDostawy(pole, param) {
         <p class="slaby okres-opis">Zakres: ${escHtml(z.opis)} (${z.dni} ${z.dni === 1 ? 'dzień' : 'dni'})</p>
         ${menuPobierz(['dostawy'], { napis: 'Pobierz dostawy', klasa: 'do-prawej' })}
       </div>
-      <div class="kafelki-liczb gk-kafelki wskazniki-kafelki" aria-label="Statystyki dostaw">
+      <div class="kafelki-liczb gk-kafelki wskazniki-kafelki" aria-label="KPI dostaw">
         ${kafel('trasy', d.trasy, d.trasy ? '' : 'zero')}
         ${kafel('punkty', d.punkty, d.punkty ? '' : 'zero')}
         ${kafel('dostarczone', d.dostarczone, d.dostarczone ? 'dobrze' : 'zero')}
@@ -166,13 +166,13 @@ async function rysujDostawy(pole, param) {
           ${d.powody.map(p => `<div class="pasek-wsk"><span class="nazwa">${escHtml(p.powod)}</span>
             <span class="slupek"><i class="wada" style="width:${Math.max(2, p.proc || 0)}%"></i></span>
             <span class="liczba">${p.ile}</span><span class="slaby">${proc(p.proc)}</span></div>`).join('')
-            || `<p class="pusto ok">${d.punkty ? 'Bez nieudanych dostaw w tym zakresie' : 'Brak danych'}</p>`}
+            || `<p class="pusto${d.punkty ? ' ok' : ''}">${d.punkty ? 'Bez nieudanych dostaw w tym zakresie' : 'Brak danych'}</p>`}
         </section>
         <section class="karta">${naglowek('klienci')}
           ${d.klienci.length ? `<div class="tabela-przewijana"><table class="tabela-wsk">
             <thead><tr><th>Klient</th><th>Nieudane</th><th>Punktów</th></tr></thead>
             <tbody>${d.klienci.map(k => `<tr><td>${escHtml(k.nazwa)}</td><td class="zle">${k.nieudane}</td><td>${k.punkty}</td></tr>`).join('')}</tbody>
-          </table></div>` : `<p class="pusto ok">${d.punkty ? 'Żaden klient nie miał nieudanej dostawy' : 'Brak danych'}</p>`}
+          </table></div>` : `<p class="pusto${d.punkty ? ' ok' : ''}">${d.punkty ? 'Żaden klient nie miał nieudanej dostawy' : 'Brak danych'}</p>`}
         </section>
       </div>
       ${d.podzial_na_kierowcow === false ? '' : `<section class="karta">${naglowek('kierowcy')}

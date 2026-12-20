@@ -13,7 +13,7 @@
 
 :root{
   color-scheme:light;
-  --wersja-arkusza:'trasex-f593cb27f7d6';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
+  --wersja-arkusza:'trasex-b66321b04a3d';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
 
   /* ---- A) BARWY MARKI -------------------------------------------------
      Wzięte wprost z firmowych znaków — próbkowane z plików logo, nie dobrane
@@ -196,8 +196,10 @@ body{
    wersję bez edycji już w kodzie (kontoBiura()). */
 .podglad-ukryte{display:none !important}
 body.rola-podglad #p-planuj, body.rola-podglad #p-planuj-2, body.rola-podglad #t-nowa, body.rola-podglad #t-import,
-body.rola-podglad #tr-przebieg, body.rola-podglad #sp-dowod, body.rola-podglad #sp-druk, body.rola-podglad #sp-historia,
-body.rola-podglad [data-nowa-na]{display:none !important}
+body.rola-podglad #tr-przebieg, body.rola-podglad [data-nowa-na]{display:none !important}
+/* Właściciel 19.12: Prezes i Podgląd Spedycji (klasa oglada-dowody) oglądają dowody, wydruk i historię klienta jak Menedżer. */
+body.rola-podglad:not(.oglada-dowody) #sp-dowod, body.rola-podglad:not(.oglada-dowody) #sp-druk,
+body.rola-podglad:not(.oglada-dowody) #sp-historia{display:none !important}
 body.rola-podglad .etykieta-podgladu{display:inline-block}
 body.rola-podglad.podglad-w-sprzedazy .etykieta-podgladu{display:none}   /* 16.12: Podgląd Spedycji w swojej Sprzedaży */
 @media (max-width:820px){ body.rola-podglad.podglad-poza-planem .etykieta-podgladu{display:none} }   /* audyt 18.12: telefon — tytuł nie ucięty */

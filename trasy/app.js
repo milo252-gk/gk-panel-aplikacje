@@ -1,7 +1,7 @@
 /* Rdzen aplikacji: logowanie, przelaczanie ekranow, rozmowa z serwerem
    i wysylanie kolejki offline.                                              */
 
-const WERSJA_SKRYPTU = 'trasex-f593cb27f7d6';   // stempluje zbuduj.py
+const WERSJA_SKRYPTU = 'trasex-b66321b04a3d';   // stempluje zbuduj.py
 
 /* Pamięć przeglądarki (localStorage) — wyłącznie przez Pamiec i ZAWSZE
    z przedrostkiem „gk-trasy.”.
@@ -2414,6 +2414,9 @@ function jestPrezesem() { return !!stan.uz && stan.uz.rola === 'prezes'; }
    W widoku jest „podglądem” (schowane przyciski zmian). Serwer: trasex.py PODGLAD_SPEDYTORA_*, WIDOK_SPEDYTORA. */
 function jestPodglademSpedytora() { return !!stan.uz && stan.uz.rola === 'podglad_spedytora'; }
 function jestPodgladem() { return !!stan.uz && ['podglad', 'prezes', 'podglad_spedytora'].includes(stan.uz.rola); }
+/* Właściciel 19.12 (okno wyboru): Prezes i Podgląd Spedycji oglądają dowody dostawy jak Menedżer (zdjęcia, podpis, wydruk,
+   historia klienta) — serwer daje im te odczyty; zwykły Podgląd dalej bez nich. Zmiany i tak zatrzymuje serwer (403). */
+function ogladaDowody() { return jestPrezesem() || jestPodglademSpedytora(); }
 // Kto ogląda dowody dostaw (zdjęcia, podpis), choć jest „podglądem”: Prezes (14.12) i Podgląd Spedycji (16.12).
 function czytaDowody() { return jestPrezesem() || jestPodglademSpedytora(); }
 function czytaJakSzef() { return jestAdministratorem() || jestPrezesem(); }
@@ -2512,6 +2515,7 @@ function menuDlaRoli() {
   // Podgląd tras: w menu tylko Pulpit, Trasy i Ustawienia (Moje konto) — bez Zaległych, Klientów, KPI, szukajki;
   // znacznik na <body> chowa przyciski zmian także tam, gdzie ekran rysuje je dla biura (style.css, rola-podglad).
   document.body.classList.toggle('rola-podglad', jestPodgladem());
+  document.body.classList.toggle('oglada-dowody', ogladaDowody());
   // Osobna klasa (nie 'ukryty'), żeby po wylogowaniu podglądu i wejściu biura nic nie zostało schowane.
   document.querySelectorAll('.menu button[data-ekran]').forEach(b =>
     b.classList.toggle('podglad-ukryte', jestPodgladem() && !ekranyPodgladu().includes(b.dataset.ekran)));
@@ -2547,17 +2551,19 @@ function tytulEkranu(ekran) {
    Noc 10/11.12.2026 (decyzje właściciela 1 i 5): Wskaźniki i Raporty biura są częściami Statystyk, Administracja — grupami
    Ustawień. 19.12.2026 (właściciel): Statystyki są zakładkami ekranu KPI (wskazniki.js → EKRANY.kpi). Kierowca dalej ma swój
    „Raport pracy” (#raporty z przypomnienia o raporcie). Klucze pamięci i endpointy bez zmian. */
+/* Nocne testy 19.12: stary adres Statystyk u roli bez KPI (Podgląd, kierowca) prowadził na KPI, którego pokazEkran odmawia —
+   z listy powiadomień i z push nie działo się nic. Teraz ekran startowy roli. */
+function doKpi(p, czesc) { return jestBiuro() && widziKpi() ? ['kpi', Object.assign({}, p, { czesc })] : [ekranDomyslny(), {}]; }
 const STARE_EKRANY = {
-  // Statystyki (11–18.12) → KPI, ta sama część (domyślnie Dostawy, jak w dawnych Statystykach). Kto Statystyk nie miał
-  // (kierowca, Handlowiec, Przedstawiciel) — jak dotąd ekran startowy roli.
-  statystyki: p => (jestBiuro() ? ['kpi', Object.assign({}, p, { czesc: (p || {}).czesc || 'dostawy' })] : [ekranDomyslny(), {}]),
+  // Statystyki (11–18.12) → KPI, ta sama część (domyślnie Dostawy, jak w dawnych Statystykach). Kto KPI nie ma
+  // (kierowca, Podgląd; Handlowiec i Przedstawiciel jak dotąd) — ekran startowy roli.
+  statystyki: p => doKpi(p, (p || {}).czesc || 'dostawy'),
   // „Terminowość planowania” — KPI → Dostawy (od 2026-11-23 była sekcją Raportu pracy, od 11.12 częścią Statystyk).
-  planowanie: p => ['kpi', Object.assign({}, p, { czesc: 'planowanie' })],
-  wskazniki: p => ['kpi', Object.assign({}, p, { czesc: 'dostawy' })],
+  planowanie: p => doKpi(p, 'planowanie'),
+  wskazniki: p => doKpi(p, 'dostawy'),
   // Raport pracy biura: Szef Sprzedaży i Menedżer — „Godziny i kilometry” (albo „Terminowość planowania”), biuro — „Do sprawdzenia”.
   raporty: p => (jestBiuro()
-    ? ['kpi', Object.assign({}, p, { czesc: (p || {}).sekcja === 'planowanie' ? 'planowanie'
-      : jestAdministratorem() ? 'praca' : 'sprawdzenie' })]
+    ? doKpi(p, (p || {}).sekcja === 'planowanie' ? 'planowanie' : jestAdministratorem() ? 'praca' : 'sprawdzenie')
     : ['raporty', p]),
   // Dawne zakładki Administracji: Pracownicy → Ludzie, Kody QR → Moje konto, Ustawienia → Firma (z sekcją alarmu → Serwer).
   administracja: p => ['ustawienia', Object.assign({}, p, {

@@ -3871,7 +3871,8 @@ function oknoSzczegolowPunktu(t, id) {
 
       // Doładowanie postępu. Okno MUSI otworzyć się bez tego: kierowca wchodzi
       // w nie z „Historii tras" na telefonie, często bez zasięgu.
-      if (!kontoBiura() || !navigator.onLine) return;
+      // 19.12: dowody doczytuje też Prezes i Podgląd Spedycji (oglądają jak Menedżer); postęp i przebieg — tylko biuro.
+      if (!navigator.onLine || !(kontoBiura() || ogladaDowody())) return;
       // Dowody od kierowcy od razu na karcie zamkniętego punktu (podpis, zdjęcia, dokument, braki).
       if (zamkniety) {
         Promise.all([API.get('/api/przystanki/' + p.id + '/zalaczniki'), tokenDoPlikow()]).then(([zal, token]) => {
@@ -3883,6 +3884,7 @@ function oknoSzczegolowPunktu(t, id) {
           if (licznik) licznik.hidden = true;
         }).catch(() => { /* zostaje licznik załączników i przycisk dowodu */ });
       }
+      if (!kontoBiura()) return;
       API.get('/api/przystanki/' + p.id + '/postep').then(dodatki => {
         const cel = pole.querySelector('#sp-postep');
         const os = pole.querySelector('#sp-os');

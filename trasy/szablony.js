@@ -563,10 +563,11 @@ function brakiPozycjiTrasy(p, trasa) {
   return trasa && trasa.zaladowane && !dopisanyPoZaladunku(p, trasa) ? b.filter(x => x !== 'numer zamówienia' && x !== 'płyty') : b;
 }
 /* Recenzja 18.12: punkt dopisany przez biuro po „Załadowane” (utworzono > zaladowane.zapisano, oba czasem lokalnym programu) kierowca
-   potwierdza sam. Starszy program bez `zapisano` — jak dotąd (cały ładunek z magazynu). */
+   potwierdza sam. Starszy program bez `zapisano` — jak dotąd (cały ładunek z magazynu). Nocne testy 19.12: także punkt PRZENIESIONY
+   na trasę po załadunku (p.otwarto_o — chwila przeniesienia; bliźniak SQL_PUNKT_OD w trasex.py). */
 function dopisanyPoZaladunku(p, trasa) {
   const z = trasa && trasa.zaladowane && trasa.zaladowane.zapisano;
-  return !!(z && p && p.utworzono && String(p.utworzono) > String(z));
+  return !!(z && p && ((p.utworzono && String(p.utworzono) > String(z)) || (p.otwarto_o && String(p.otwarto_o) > String(z))));
 }
 
 /* ====================== sprawdzanie płyt i „Do zabrania dodatkowo” (2026-12-07) ======================
