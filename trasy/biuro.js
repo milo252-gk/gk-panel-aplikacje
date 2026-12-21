@@ -3262,7 +3262,9 @@ async function potwierdzDubleNaTrasie(idTrasy, wybrane, dzien) {
   const zapytanie = `/api/trasy/${idTrasy || 0}/duble?klienci=${klienci.join(',')}${idTrasy ? '' : '&data=' + encodeURIComponent(dzien || '')}`;
   try { duble = (await API.get(zapytanie)).duble || []; } catch (e) { return true; }
   if (!duble.length) return true;
-  const opis = duble.map(d => `${d.klient_nazwa} — trasa „${d.trasa_nazwa || 'bez nazwy'}”${d.kierowca_imie ? ' (' + d.kierowca_imie + ')' : ''}`).join('; ');
+  // Nocny test 20.12: numer trasy jak wszędzie (standard 14.12: „Nr …”), nazwa tylko gdy jest — zamiast „trasa „bez nazwy””.
+  const opis = duble.map(d => `${d.klient_nazwa} — trasa ${d.trasa ? 'Nr ' + d.trasa : ''}${d.trasa_nazwa ? ' „' + d.trasa_nazwa + '”' : ''}`
+    + `${d.kierowca_imie ? ' (' + d.kierowca_imie + ')' : ''}`).join('; ');
   return potwierdz('Klient już ma dostawę tego dnia',
     `${opis}. Dodać na tę trasę mimo to?`, { tak: 'Dodaj mimo to', nie: 'Wróć' });
 }
@@ -3324,7 +3326,7 @@ async function oknoDodawaniaKlientow(t, opcje) {
         // serwera dokładnie jak dotąd. Wymogów nie wysyłamy (17.12): kierowcę obowiązuje stały zestaw z Ustawień.
         if (wybrane.some(k => k[0] === 'L') && rodzajNaszych) tresc.rodzaj = rodzajNaszych;
         const w = await sprobuj(() => API.post(`/api/trasy/${idTrasy}/przystanki`, tresc),
-          `Dodano ${wybrane.length} punktów`);
+          `Dodano ${wybrane.length} ${odmiana(wybrane.length, 'punkt', 'punkty', 'punktów')}`);   // nocny test 20.12: było „Dodano 2 punktów”
         // Nowa trasa już jest (nawet gdy punkty nie weszły — biuro widzi ją i dodaje jeszcze raz).
         if (!t.id) o.poDodaniu({ id: idTrasy });
         else if (w) pokazEkran('trasa', { id: t.id });
@@ -3519,8 +3521,9 @@ function osCzasuPunktu(t, p, d) {
   if (p.zaladowano_o) {
     zdarzenia.push({
       klasa: p.zaladunek_zgodny ? 'ok' : 'nie',
+      // Nocny test 20.12: punkt z WZ (trasy od 15.12) potwierdza się bez numeru zamówienia — bez „numer zgodny”.
       tekst: p.zaladunek_zgodny
-        ? 'Załadunek potwierdzony, numer zgodny'
+        ? (listaWz(p).length || !p.dokument ? 'Załadunek potwierdzony' : 'Załadunek potwierdzony, numer zgodny')
         : (ikonka('ostrzezenie') + 'Załadunek potwierdzony, ale numer NIE zgadzał się z zamówieniem'),
       czas: kiedy(p.zaladowano_o),
     });
@@ -6650,7 +6653,7 @@ function oknoCzyszczeniaTras(trasy, ucieto) {
       ...(trasy.length ? [{ napis: 'Usuń zaznaczone', klasa: 'czerwony', klik: async z => {
         const ids = [...document.querySelectorAll('#okno-tresc [data-trasa]:checked')].map(x => Number(x.dataset.trasa));
         if (!ids.length) { komunikat('Zaznacz trasy do usunięcia', 'blad'); return; }
-        if (!await potwierdz('Usunąć zaznaczone trasy?', `${ids.length} tras zniknie na stałe, razem ze zdjęciami i podpisami. Pliki znikną też z archiwów zdjęć w folderze kopie/ i z kopii poza komputerem; kopia bazy ich nie zawiera, więc nie wrócą. Program najpierw robi pełną kopię bazy (trzyma ją 30 dni).`, { tak: 'Usuń', groznie: true })) return;
+        if (!await potwierdz('Usunąć zaznaczone trasy?', `${ids.length} ${odmiana(ids.length, 'trasa zniknie', 'trasy znikną', 'tras zniknie')} na stałe, razem ze zdjęciami i podpisami. Pliki znikną też z archiwów zdjęć w folderze kopie/ i z kopii poza komputerem; kopia bazy ich nie zawiera, więc nie wrócą. Program najpierw robi pełną kopię bazy (trzyma ją 30 dni).`, { tak: 'Usuń', groznie: true })) return;
         const w = await sprobuj(() => API.post('/api/czyszczenie-tras', { ids, potwierdz: true }));
         if (w) {
           z();
@@ -6658,7 +6661,7 @@ function oknoCzyszczeniaTras(trasy, ucieto) {
           // Dysk poza komputerem niedostępny albo kopia w toku: program dokończy oczyszczanie przy najbliższej kopii.
           const dopisek = (a.oczekuje || a.zewnetrzne === 'niedostepna')
             ? ' Kopia poza komputerem oczyści się przy najbliższej kopii (dysk musi być podłączony).' : '';
-          komunikat(`Usunięto ${w.liczba} tras. Pliki zniknęły też z archiwów zdjęć; kopia bazy ich nie zawiera.` + dopisek, 'ok');
+          komunikat(`Usunięto ${w.liczba} ${odmiana(w.liczba, 'trasę', 'trasy', 'tras')}. Pliki zniknęły też z archiwów zdjęć; kopia bazy ich nie zawiera.` + dopisek, 'ok');
         }
       } }] : []),
     ],

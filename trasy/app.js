@@ -1,7 +1,7 @@
 /* Rdzen aplikacji: logowanie, przelaczanie ekranow, rozmowa z serwerem
    i wysylanie kolejki offline.                                              */
 
-const WERSJA_SKRYPTU = 'trasex-b66321b04a3d';   // stempluje zbuduj.py
+const WERSJA_SKRYPTU = 'trasex-f043f47a0066';   // stempluje zbuduj.py
 
 /* Pamięć przeglądarki (localStorage) — wyłącznie przez Pamiec i ZAWSZE
    z przedrostkiem „gk-trasy.”.
@@ -1194,12 +1194,14 @@ function rodzajOdcisku(sciezka) { return WZOR_TRASY.test(String(sciezka || '')) 
 /* Rodzaj 'punkt:<id>' (recenzja 5.12, T7): „Zatwierdź” i „Zwróć” dotyczą JEDNEJ dostawy — liczy się to, co biuro
    oglądało: stan, chwila zamknięcia i liczba dowodów tego punktu w /api/trasy/<id>. Kierowca w czasie aktualizacji serwera
    zamknął punkt jeszcze raz (nowe zdjęcie) → konflikt i decyzja człowieka; zmiany innych punktów konfliktu nie robią. */
-function stanPunktu(p) {
+/* Nocny test 20.12: nazwa inna niż stanPunktu(t, p) z biuro.js — oba pliki są wspólnym zasięgiem strony, więc tamta funkcja
+   (ładowana później) przykrywała tę i „Zatwierdź”/„Zwróć” bez połączenia kończyły się błędem zamiast czekać w kolejce. */
+function stanPunktuDoOdcisku(p) {
   return p ? { status: p.status || '', zamkniete_o: p.zamkniete_o || '', ile_zalacznikow: Number(p.ile_zalacznikow) || 0 } : null;
 }
 function punktZTrasy(rodzaj, dane) {
   const id = Number(String(rodzaj).slice(6));
-  return stanPunktu(((dane && dane.przystanki) || []).find(p => p && Number(p.id) === id));
+  return stanPunktuDoOdcisku(((dane && dane.przystanki) || []).find(p => p && Number(p.id) === id));
 }
 function odciskZrodla(rodzaj, dane) { return odcisk(String(rodzaj || '').startsWith('punkt:') ? punktZTrasy(rodzaj, dane) : rodzaj === 'plan' ? planTrasy(dane) : dane); }
 
@@ -1283,7 +1285,7 @@ async function zapisBiura(metoda, sciezka, dane, opcje) {
     // z pamięci podręcznej — tej trasy biuro mogło nigdy nie otwierać. Nowa wartość opcjonalnego pola `rodzaj` (T7).
     if (z && typeof z === 'object') {
       if (z.sciezka && z.punkt && z.punkt.id != null) {
-        op.zrodla.push({ sciezka: z.sciezka, odcisk: odcisk(stanPunktu(z.punkt)), rodzaj: 'punkt:' + Number(z.punkt.id) });
+        op.zrodla.push({ sciezka: z.sciezka, odcisk: odcisk(stanPunktuDoOdcisku(z.punkt)), rodzaj: 'punkt:' + Number(z.punkt.id) });
       }
       continue;
     }
@@ -1633,7 +1635,7 @@ function otworzAdres(adres) {
 
 /* 18.12: adres zmieniony ręcznie w otwartej aplikacji (albo przez dotknięcie powiadomienia) — ta sama zasada co przy starcie:
    ekran z zestawu roli albo ekran domyślny; adres czyścimy, żeby odświeżenie nie wracało tam. */
-addEventListener('hashchange', () => {
+window.addEventListener('hashchange', () => {   // window. — smoke.js (jsc) nie ma globalnego addEventListener (nocny test 20.12)
   const adres = location.hash;
   if (!adres || !stan.uz) return;
   try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* trudno */ }
@@ -1831,12 +1833,7 @@ async function odswiezStanSieci(lista) {
         + 'podpisu ani zdjęć. Zamknij i otwórz aplikację jeszcze raz.', 'blad');
     }
   }
-  const kropka = document.getElementById('stan-sieci');
-  if (!kropka) return;
-  kropka.className = 'stan-sieci' + ((stan.odrzucone || stan.bezPamieci) ? ' odrzucone'
-    : (!stan.online ? ' offline' : (stan.wKolejce ? ' czeka' : '')));
-  kropka.title = tytulKropkiSieci({ online: stan.online, wKolejce: stan.wKolejce, odrzucone: stan.odrzucone,
-    bezPamieci: stan.bezPamieci, komputer: naKomputerze() });
+  if (!document.getElementById('stan-sieci')) return;
   const znacznik = document.getElementById('znacznik-kolejki');
   if (znacznik) znacznik.innerHTML = stan.wKolejce ? `${ikonka('klepsydra')}${stan.wKolejce}` : '';
   odswiezPasekPolaczenia();
@@ -3004,7 +3001,7 @@ function slowoUrzadzenia(przypadek, komputer) {
 
 /* Podpowiedź kropki w nagłówku — te same słowa i odmiana co pasek (R5, R6 2026-10-16;
    dawniej „2 zapisy czeka” i „telefon” na komputerze). */
-function tytulKropkiSieci({ online, wKolejce, odrzucone, bezPamieci, komputer }) {
+function tytulKropkiSieci({ online, wKolejce, odrzucone, bezPamieci, komputer, serwer }) {
   const n = wKolejce || 0;
   if (bezPamieci) return `Pamięć ${slowoUrzadzenia('dopelniacz', komputer)} nie odpowiada — dotknij kropki`;
   if (odrzucone) {
@@ -3014,6 +3011,10 @@ function tytulKropkiSieci({ online, wKolejce, odrzucone, bezPamieci, komputer })
   if (!online) {
     return n ? `Brak sieci — ${n} ${odmiana(n, 'zapis czeka', 'zapisy czekają', 'zapisów czeka')} na wysłanie`
       : `Brak sieci — zapisy zostają w ${slowoUrzadzenia('', komputer)}`;
+  }
+  if (serwer === false) {          // 20.12: te same słowa co pasek „Brak połączenia z serwerem”
+    return `Brak połączenia z serwerem — ${n ? `${n} ${odmiana(n, 'zapis czeka', 'zapisy czekają', 'zapisów czeka')} na wysłanie`
+      : `zapisy zostają w ${slowoUrzadzenia('', komputer)}`}`;
   }
   return n ? `${n} ${odmiana(n, 'zapis', 'zapisy', 'zapisów')} w wysyłce` : 'Połączono';
 }
@@ -3044,7 +3045,23 @@ function tekstPaskaPolaczenia({ online, wKolejce, odrzucone, komputer, serwer, b
   if (odrzucone) { klasa = 'odrzucone'; czesci.push(`Nie wysłane: ${odrzucone} — dotknij`); }
   return { klasa, tekst: czesci.join(' · ') };
 }
+/* Nocny test 20.12: kropka w nagłówku świeciła na zielono pod wstęgą „Brak połączenia z serwerem” — patrzyła tylko na sieć.
+   Teraz jedna funkcja klasy dla kropki (brak serwera = jak brak sieci) i odświeżanie razem z paskiem (oznaczSerwer woła tylko
+   pasek). Czysta funkcja. */
+function klasaKropkiSieci({ online, wKolejce, odrzucone, bezPamieci, serwer }) {
+  return 'stan-sieci' + ((odrzucone || bezPamieci) ? ' odrzucone'
+    : (!online || serwer === false ? ' offline' : (wKolejce ? ' czeka' : '')));
+}
+function odswiezKropkeSieci() {
+  const kropka = document.getElementById('stan-sieci');
+  if (!kropka) return;
+  const s = { online: stan.online, wKolejce: stan.wKolejce, odrzucone: stan.odrzucone, bezPamieci: stan.bezPamieci,
+    serwer: !stan.bezSerwera, komputer: naKomputerze() };
+  kropka.className = klasaKropkiSieci(s);
+  kropka.title = tytulKropkiSieci(s);
+}
 function odswiezPasekPolaczenia() {
+  if (typeof odswiezKropkeSieci === 'function') odswiezKropkeSieci();   // wycinki app.js w testach mają sam pasek
   const el = document.getElementById('pasek-polaczenia');
   if (!el) return;
   const p = tekstPaskaPolaczenia({ online: stan.online, wKolejce: stan.wKolejce,
@@ -3194,8 +3211,8 @@ async function rysujListePowiadomien(el) {
     return;
   }
   el.innerHTML = (zKopii ? '<p class="konto-drobne">Brak połączenia — lista z ostatniego odświeżenia.</p>' : '')
-    + `<ul class="powiadomienia">${lista.map((p, i) => `<li><button type="button" class="powiadomienie${p.pilne ? ' pilne' : ''}" data-nr="${i}"${p.adres ? '' : ' disabled'}>
-        ${p.pilne ? ikonka('ostrzezenie') : ikonka('alerty')}<span class="powiadomienie-tresc"><b>${escHtml(p.tytul || 'Powiadomienie')}</b>
+    + `<ul class="powiadomienia">${lista.map((p, i) => `<li><button type="button" class="powiadomienie${alarmPowiadomienia(p) ? ' pilne' : ''}" data-nr="${i}"${p.adres ? '' : ' disabled'}>
+        ${ikonka(ikonaPowiadomienia(p))}<span class="powiadomienie-tresc"><b>${escHtml(p.tytul || 'Powiadomienie')}</b>
         ${p.tresc ? `<span>${escHtml(p.tresc)}</span>` : ''}<span class="powiadomienie-czas">${escHtml(czasNaEkran(p.czas))}</span></span></button></li>`).join('')}</ul>`;
   el.querySelectorAll('[data-nr]').forEach(b => b.onclick = () => {
     const p = lista[+b.dataset.nr];
@@ -3203,6 +3220,19 @@ async function rysujListePowiadomien(el) {
     zamknijOkno();
     otworzAdres(p.adres);
   });
+}
+
+/* Nocny test 20.12: „Nowa trasa Nr … na dziś” serwer wysyła jako pilne (dźwięk i push), a lista pod dzwonkiem rysowała ją
+   czerwonym trójkątem alarmu z paskiem — jak odwołaną trasę. Nowa trasa to informacja: ikona `info` z gk-ikony.js, bez paska.
+   Tytuł układa serwer (wiadomosci_o_trasie: „Nowa trasa Nr …”). Dźwięk i push bez zmian. Czyste funkcje. */
+function powiadomienieInformacyjne(p) {
+  return /^Nowa trasa\b/.test(String((p && p.tytul) || ''));
+}
+function alarmPowiadomienia(p) {
+  return !!(p && p.pilne) && !powiadomienieInformacyjne(p);
+}
+function ikonaPowiadomienia(p) {
+  return powiadomienieInformacyjne(p) ? 'info' : (alarmPowiadomienia(p) ? 'ostrzezenie' : 'alerty');
 }
 
 /* Kropka „nowe” na dzwonku: najwyższy numer powiadomienia, które ta osoba już widziała w oknie (Pamiec, nowy klucz
@@ -3235,7 +3265,7 @@ function oknoDanychUrzadzenia() {
     konto: true,
     tresc: `
       <p class="konto-drobne" id="stan-polaczenia-opis">${escHtml(tytulKropkiSieci({ online: stan.online, wKolejce: stan.wKolejce,
-        odrzucone: stan.odrzucone, bezPamieci: stan.bezPamieci, komputer: naKomputerze() }))}</p>
+        odrzucone: stan.odrzucone, bezPamieci: stan.bezPamieci, komputer: naKomputerze(), serwer: !stan.bezSerwera }))}</p>
       ${kontoBiura() ? `<p class="konto-drobne">Gdy program w biurze nie odpowiada (np. trwa aktualizacja serwera), zmiany i niezapisane
           formularze czekają w tym komputerze, a po powrocie połączenia wysyłają się same. Nowych tras, punktów, klientów, aut
           i importu z Excela to nie dotyczy — tych bez programu nie zapiszesz.</p>
