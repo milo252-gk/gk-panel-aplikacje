@@ -297,6 +297,10 @@
   // D5 (właściciel 2026-11-17): Pulpit = ekran startowy (pusty adres) — kafelki liczb jak w Panelu, tylko niezerowe, klik → lista.
   // Dotychczasowe ekrany i adresy (#awarie, #przeglady, #awaria/<id> z powiadomień) działają bez zmian.
   const IKONY_CZEKA = { awaria: 'awaria', przeglad: 'przeglady', zlecenie: 'zlecenia' };      // te same ikony co zakładki dolnego paska
+  /* Właściciel 21.12: na końcu Pulpitu blok „Zadania na tę zmianę” ze zwykłymi zadaniami działu (HalaZlecenia, naPulpicie) — jak na Pulpicie
+     Zakładu. Jeden stały element: Pulpit przerysowuje się przy każdej zmianie, a otwarty w bloku formularz „Zrobione” musi przetrwać. */
+  const blokNaZmiane = document.createElement('div');
+  blokNaZmiane.className = 'pulpit-na-zmiane';
   UR.ekran('pulpit', {
     rysuj(el) {
       const k = UR.kontekst();
@@ -305,8 +309,9 @@
       // Kafelki GK (blok GK-KAFELKI w hala.css, właściciel 2026-12-07): siatka i wygląd z bloku (telefon dwa w rzędzie, nieparzysty ostatni
       // na całą szerokość — zastąpiło układ 3/4/5 z K-H15), „i” z definicją w prawym górnym rogu; link do listy = <a class="gk-kafelek-cel">
       // obok „i” (przycisk nie może leżeć w linku). Pod kafelkami lista „Czeka na Ciebie” (K-H15, W.czekaNaCiebie) — pusta = schowana.
+      // 21.12: zwykłe zadania są tylko w bloku „Zadania na tę zmianę” (niżej), nie w „Czeka na Ciebie”.
       const cz = p.spokoj ? { wiersze: [], reszta: [], ile: 0 } : W.czekaNaCiebie({ przeglady: hala.obiekty('przeglad'), awarie: hala.obiekty('awaria'),
-        zlecenia: global.HalaZlecenia.wierszeDla(hala, { dzial: 'ur' }).filter(w => w.doZrobienia), slowniki: hala.slowniki, pracownicy: hala.pracownicy,
+        slowniki: hala.slowniki, pracownicy: hala.pracownicy,
         stale: k.stale, teraz: k.teraz, ja: k.ja });
       const czeka = !cz.ile ? '' : `<section class="czeka-na-ciebie${cz.pilne ? '' : ' bez-pilnych'}" aria-labelledby="t-czeka">
           <h2 id="t-czeka">${UR.ik('ostrzezenie', 18)}Czeka na Ciebie <span class="znacznik ${cz.pilne ? 'alarm' : 'neutral'}">${cz.ile}</span></h2>
@@ -323,6 +328,8 @@
       // Właściciel 19.12: Pulpit bez widocznego nagłówka, jak u Lidera, Magazynu i Zarządu (Pulpit podświetlony na pasku); tytuł dla czytnika ekranu zostaje.
       el.innerHTML = `<h1 class="dla-czytnika">Pulpit</h1>` + (p.spokoj ? `<p class="spokoj pusto ok">${UR.ik('haczyk', 18)}Wszystko w porządku — nic nie czeka</p>${moje ? `<div class="gk-kafelki hala-kafelki pulpit-kafelki">${moje}</div>` : ''}`
         : `<div class="gk-kafelki hala-kafelki pulpit-kafelki">${p.kafelki.map(x => `<div class="gk-kafelek${x.klasa ? ' ' + esc(x.klasa) : ''}" data-kafel="${esc(x.kod)}" title="${esc(global.HalaMiary.title(x.info))}"><a class="gk-kafelek-cel" href="${esc(x.adres)}"><span class="etykieta">${esc(x.etykieta)}</span><b>${x.liczba}</b></a>${global.HalaMiary.przycisk(x.info)}</div>`).join('')}${moje}</div>${czeka}`);
+      el.append(blokNaZmiane);
+      global.HalaZlecenia.rysuj(blokNaZmiane, hala, { dzial: 'ur', komunikat: t => UR.komunikat(t, 'ok'), przyjmijChecklisty, naPulpicie: true });
       global.HalaMiary.podlacz(el);
     },
   });

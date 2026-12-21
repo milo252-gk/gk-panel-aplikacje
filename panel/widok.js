@@ -3540,6 +3540,7 @@
     const szablony = (slowniki && slowniki.zlecenia_stale) || {};
     const l = H().lokalny(zmiana && ms(zmiana.od) !== null ? ms(zmiana.od) : teraz);
     const dzienOd = H().zLokalnego(l.rok, l.miesiac, l.dzien, 0, 0), dzienDo = H().zLokalnego(l.rok, l.miesiac, l.dzien + 1, 0, 0);
+    const jutroDo = H().zLokalnego(l.rok, l.miesiac, l.dzien + 2, 0, 0);
     const wDobie = t => t !== null && t >= dzienOd && t < dzienDo;
     const wybrane = new Set(), zalegle = new Set();
     for (const z of (lista || []).filter(Boolean)) {
@@ -3558,6 +3559,9 @@
       }
       if (!ok && z.status === 'zaplanowane') ok = wDobie(plan);
       if (!ok && !d.zmiana && wazne === null) ok = wDobie(plan) || wDobie(termin);
+      // Właściciel 21.12: otwarte zadanie z terminem JUTRO (do końca następnego dnia) jest tu od chwili założenia — np. „Załaduj auto” na jutro
+      // rano, które Magazyn ładuje już dziś. Zaplanowane (plan na jutro) i przypięte do zmiany — bez zmian.
+      if (!ok && !d.zmiana && wazne === null && OTWARTE.has(z.status)) ok = termin !== null && termin >= dzienDo && termin < jutroDo;
       // Zaległe (decyzja właściciela 2026-11-25): jeszcze nieodebrane (w toku, zaplanowane, do odbioru), z terminem albo — bez terminu — z planem
       // sprzed bieżącej doby. Odebrane i przepadłe z poprzednich dób tu nie wracają.
       if (!ok && (OTWARTE.has(z.status) || z.status === 'zaplanowane' || DO_ZAMKNIECIA.has(z.status))) {

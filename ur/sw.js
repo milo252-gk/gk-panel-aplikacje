@@ -10,7 +10,7 @@
    TA LISTA MUSI WYMIENIAĆ KAŻDY PLIK Z web/ (pilnuje tego test). Pominięty plik
    działa przy sieci, a bez niej aplikacja nie wstaje wcale.                    */
 
-const WERSJA = 'ur-1983faec133c';
+const WERSJA = 'ur-4654f67cb467';
 
 // Dotknięcie powiadomienia (np. awaria → #awaria/<id>) obsługuje wspólny hala-push-sw.js, jak w GK Produkcja i KJ — UR miało
 // własną kopię tej samej obsługi (audyt 2026-11-30).
@@ -26,9 +26,9 @@ importScripts('../wspolne/hala-siec-sw.js');
 const ZASOBY = [
   './', './index.html', './ur.css', './ur.js', './widok.js',
   './awarie.js', './przeglady.js', './kpi.js', './plan.js', './instrukcja.html', './co-nowego.json',
-  './manifest.webmanifest', './ikona.svg', './ikona-192.png', './ikona-512.png', './ikona-maskable-512.png', './apple-touch-icon.png',
+  './manifest.webmanifest', './ikona.svg', './ikona-192.png', './ikona-512.png', './ikona-maskable-512.png', './apple-touch-icon.png', './manifest-komputer.webmanifest', './ikona-komputer-maskable-512.png',
   './powloka.html', '../wspolne/powloka-wejscie.js', '../wspolne/powloka.js', '../wspolne/powloka.css',
-  '../wspolne/hala.js', '../wspolne/gk-motywy.js', '../wspolne/motyw.js', '../wspolne/aktualizacja.js', '../wspolne/konto.js', '../wspolne/eksport.js', '../wspolne/miary.js', '../wspolne/wyniki.js', '../wspolne/hala-push-sw.js', '../wspolne/hala-sync-sw.js', '../wspolne/hala-siec-sw.js', '../wspolne/kolejka-ui.js', '../wspolne/palec.js', '../wspolne/zlecenia.js', '../wspolne/gk-dzwieki.js', '../wspolne/gk-ikony.js', '../wspolne/gk-instrukcja.js', '../wspolne/gk-instrukcja.css', '../wspolne/reakcje.js', '../wspolne/okna-x.js', '../wspolne/dzialania.js', '../wspolne/naglowek.js', '../wspolne/urlopy.js', '../wspolne/hala.css', '../wspolne/gk-motywy.css', '../wspolne/logo-gkf.png', '../wspolne/logo-strefa.svg', '../wspolne/logo-grzeskowiak-sp.svg', '../wspolne/logo-grzeskowiak-gk.svg', '../wspolne/skaner.js', '../wspolne/rdzen.js',
+  '../wspolne/hala.js', '../wspolne/gk-motywy.js', '../wspolne/motyw.js', '../wspolne/ikona-komputera.js', '../wspolne/aktualizacja.js', '../wspolne/konto.js', '../wspolne/eksport.js', '../wspolne/miary.js', '../wspolne/wyniki.js', '../wspolne/hala-push-sw.js', '../wspolne/hala-sync-sw.js', '../wspolne/hala-siec-sw.js', '../wspolne/kolejka-ui.js', '../wspolne/palec.js', '../wspolne/zlecenia.js', '../wspolne/gk-dzwieki.js', '../wspolne/gk-ikony.js', '../wspolne/gk-instrukcja.js', '../wspolne/gk-instrukcja.css', '../wspolne/reakcje.js', '../wspolne/okna-x.js', '../wspolne/dzialania.js', '../wspolne/naglowek.js', '../wspolne/urlopy.js', '../wspolne/hala.css', '../wspolne/gk-motywy.css', '../wspolne/logo-gkf.png', '../wspolne/logo-strefa.svg', '../wspolne/logo-grzeskowiak-sp.svg', '../wspolne/logo-grzeskowiak-gk.svg', '../wspolne/skaner.js', '../wspolne/rdzen.js',
   '../wspolne/skaner-zxing.js',          // zapasowy dekoder (iPhone) — bez sieci też musi czytać kody
 ];
 

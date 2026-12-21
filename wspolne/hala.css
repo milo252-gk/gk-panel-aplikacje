@@ -630,6 +630,8 @@ dialog.hala-okno .hala-kroki { margin: 0; }
 .hala-zlecenia-pusto { text-align: center; color: var(--tekst-slaby); margin: 24px 0; }
 .hala-zlecenia-naglowek { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
 .hala-zlecenia-naglowek h2 { margin: 4px 0; }
+/* 21.12: „Zadania na tę zmianę” na Pulpicie działu (HalaZlecenia, naPulpicie) — odstęp od karty nad nim jak między kartami. */
+.pulpit-na-zmiane:not([hidden]) { margin-top: var(--odstep-16); }
 .hala-zlecenia-filtr { display: flex; gap: 4px; }
 .hala-zlecenia-filtr button { min-height: var(--dotyk); border-radius: 999px; padding: 0 12px; font-size: 14px; }   /* jak .chip w GK Trasy */
 .hala-zlecenia-filtr button[aria-pressed="true"] { background: var(--granat); border-color: var(--granat); color: var(--na-marce); }

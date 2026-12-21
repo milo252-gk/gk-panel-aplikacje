@@ -172,6 +172,10 @@
   };
   /* Pulpit (właściciel 2026-11-27, P2): kafelki liczb jak w GK Utrzymanie Ruchu — co czeka na Kontrolę Jakości teraz. Kafelek GK (blok
      GK-KAFELKI w hala.css, 2026-12-07): link do listy = <a class="gk-kafelek-cel">, obok „i” z definicją (przycisk nie może leżeć w linku). */
+  /* Właściciel 21.12: na końcu Pulpitu blok „Zadania na tę zmianę” ze zwykłymi zadaniami działu (HalaZlecenia, naPulpicie) — jak na Pulpicie
+     Zakładu. Jeden stały element: Pulpit przerysowuje się przy każdej zmianie, a otwarty w bloku formularz „Zrobione” musi przetrwać. */
+  const blokNaZmiane = document.createElement('div');
+  blokNaZmiane.className = 'pulpit-na-zmiane';
   KJ.ekran('pulpit', {
     rysuj(el) {
       const zmiana = hala.zmianaTeraz();
@@ -188,6 +192,8 @@
       // Właściciel 19.12: Pulpit bez widocznego nagłówka, jak u Lidera, Magazynu i Zarządu (Pulpit podświetlony na pasku); tytuł dla czytnika ekranu zostaje.
       el.innerHTML = `<h1 class="dla-czytnika">Pulpit</h1>` + (p.spokoj ? `<p class="spokoj pusto ok">${KJ.ik('haczyk', 18)}Wszystko w porządku — nic nie czeka</p>${moje ? `<div class="gk-kafelki hala-kafelki pulpit-kafelki">${moje}</div>` : ''}`
         : `<div class="gk-kafelki hala-kafelki pulpit-kafelki">${p.kafelki.map(x => `<div class="gk-kafelek${x.klasa ? ' ' + esc(x.klasa) : ''}" data-kafel="${esc(x.kod)}" title="${esc(global.HalaMiary.title(x.info))}"><a class="gk-kafelek-cel" href="${esc(x.adres)}"><span class="etykieta">${esc(x.etykieta)}</span><b>${x.liczba}</b></a>${global.HalaMiary.przycisk(x.info)}</div>`).join('')}${moje}</div>`);
+      el.append(blokNaZmiane);
+      global.HalaZlecenia.rysuj(blokNaZmiane, hala, { dzial: 'kj', komunikat: t => KJ.komunikat(t, 'ok'), przyjmijChecklisty, naPulpicie: true });
       global.HalaMiary.podlacz(el);
     },
   });

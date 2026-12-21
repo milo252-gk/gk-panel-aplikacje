@@ -382,7 +382,10 @@
      i na chwilę rysował listę zleceń w miejscu awarii. */
   const zNaszejTresci = (ev, el) => {
     const k = ev.target && ev.target.closest ? ev.target.closest('.hala-zlecenia') : null;
-    return !!k && (!el.contains || el.contains(k));
+    // 21.12: lista zadań może leżeć w innej liście ekranu (blok „Zadania na tę zmianę” na Pulpicie działu w #ekran UR/KJ, który
+    // wcześniej rysował ekran Zadań) — zdarzenie należy tylko do elementu, którego bezpośrednim dzieckiem jest ta lista, inaczej
+    // „Zrobione” obsłużyłyby dwa ekrany naraz.
+    return !!k && (!el.contains || (el.contains(k) && (!k.parentNode || k.parentNode === el)));
   };
 
   /* R-4 (wybór właściciela 2026-12-07): numer kolejności przy zaległych dopiero od dwóch zleceń — przy jednym czerwona „1” obok licznika
@@ -835,16 +838,58 @@
     return (opcje && opcje.dzial === 'magazyn') || zeStrefy ? 'Zadania' : 'Zadania od kierownika';
   }
 
+  /* „Zadania na tę zmianę” na Pulpicie działu (właściciel 21.12: Magazyn, Lider, UR, KJ — jak na Pulpicie Zakładu). Ta sama reguła co
+     PanelWidok.zleceniaNaZmiane (panel/web/widok.js): zlecone na bieżącą zmianę, zadanie zmianowe kończące się w tej zmianie, plan albo termin
+     dziś, otwarte z terminem do końca JUTRA (np. „Załaduj auto” na jutro rano) i zaległe nieodebrane. Zadania cykliczne (z pozycjami) — nie,
+     są w karcie zadania cyklicznego. Czysta funkcja na obiekcie zlecenia; `zmiana` — hala.zmianaTeraz() (zmiana działu osoby). */
+  const OTWARTE_NA_ZMIANE = new Set(['nowe', 'przyjete', 'rozdzielone']), DO_ODBIORU_NA_ZMIANE = new Set(['wykonane', 'odrzucone']);
+  function naTeZmiane(z, { teraz, H, zmiana }) {
+    if (!z || !H || !H.lokalny || !H.zLokalnego) return false;
+    const d = z.dane || {};
+    if (Array.isArray(d.pozycje) && d.pozycje.length) return false;
+    const ms = x => { const t = Date.parse(x); return isNaN(t) ? null : t; };
+    const zmOd = zmiana ? ms(zmiana.od) : null, zmDo = zmiana ? ms(zmiana.do) : null;
+    const l = H.lokalny(zmOd !== null ? zmOd : teraz);
+    const dzienOd = H.zLokalnego(l.rok, l.miesiac, l.dzien, 0, 0), dzienDo = H.zLokalnego(l.rok, l.miesiac, l.dzien + 1, 0, 0);
+    const jutroDo = H.zLokalnego(l.rok, l.miesiac, l.dzien + 2, 0, 0);
+    const wDobie = t => t !== null && t >= dzienOd && t < dzienDo;
+    const plan = ms(d.zaplanowane_na), termin = ms(d.termin), wazne = ms(d.wazne_do);
+    const otwarte = OTWARTE_NA_ZMIANE.has(z.status);
+    if (zmOd !== null && zmDo !== null) {
+      if (d.zmiana && String(d.zmiana) === String(zmiana.nr)) {
+        const kiedy = [plan, ms(d.czas_zlecenia), ms(d.czas_zaplanowania), ms(z.zmieniono)].find(x => x !== null);
+        if (kiedy !== undefined && kiedy >= zmOd - 60000 && kiedy < zmDo) return true;
+      } else if (wazne !== null && wazne > zmOd && wazne <= zmDo + 60000) return true;
+    }
+    if (z.status === 'zaplanowane' && wDobie(plan)) return true;
+    if (!d.zmiana && wazne === null) {
+      if (wDobie(plan) || wDobie(termin)) return true;
+      if (otwarte && termin !== null && termin >= dzienDo && termin < jutroDo) return true;
+    }
+    if (otwarte || z.status === 'zaplanowane' || DO_ODBIORU_NA_ZMIANE.has(z.status)) return termin !== null ? termin < dzienOd : (plan !== null && plan < dzienOd);
+    return false;
+  }
+
   function rysuj(el, hala, opcje) {
     const s = stan(el);
+    const naPulpicie = !!(opcje && opcje.naPulpicie);
+    if (naPulpicie) s.moje = false;
     s.opcje = opcje;
     ostatniaHala = hala;
     const ja = hala.pracownik && hala.pracownik.id;
     // Inna osoba na tym samym urządzeniu: nie dostaje cudzego filtra „Moje” ani cudzego otwartego formularza.
     if (s.ja !== ja) { zwolnij(s.formularz, { szkic: false }); s.formularz = null; s.moje = false; s.ja = ja; s.szkicWczytany = false; }
     if (!s.szkicWczytany && ja) przywrocSzkice(el, hala).catch(() => {});
-    const lista = wiersze(hala.obiekty('zlecenie'), kontekst(hala, Object.assign({}, opcje, { moje: s.moje ? ja : null,
+    let lista = wiersze(hala.obiekty('zlecenie'), kontekst(hala, Object.assign({}, opcje, { moje: s.moje ? ja : null,
                                                                                     zostaw: s.formularz ? s.formularz.id : null })));
+    if (naPulpicie) {
+      const ctx = { teraz: hala.teraz(), H: global.Hala, zmiana: hala.zmianaTeraz ? hala.zmianaTeraz() : null };
+      const ids = new Set(hala.obiekty('zlecenie').filter(z => naTeZmiane(z, ctx)).map(z => z.id));
+      lista = lista.filter(z => ids.has(z.id) || (s.formularz && z.id === s.formularz.id));
+      // Pusty blok znika z Pulpitu (jak na Pulpicie Zakładu); formularz otwarty w nim zostaje do końca.
+      el.hidden = !lista.length;
+      if (!lista.length) { if (s.formularz) { zwolnij(s.formularz); s.formularz = null; } el.innerHTML = ''; return; }
+    }
     // Formularz do zlecenia, które zniknęło (np. kierownik je anulował) — zamykamy.
     if (s.formularz && !lista.some(z => z.id === s.formularz.id && z.doZrobienia)) { zwolnij(s.formularz); s.formularz = null; }
     const maszyny = (hala.slowniki && hala.slowniki.maszyny) || {};
@@ -901,7 +946,7 @@
     const role = (hala.pracownik && hala.pracownik.role) || [];
     const DZ = global.HalaDzialania;
     // D55: skan QR maszyny (menu: wykonaj zadanie / zgłoś awarię / nieprawidłowość), zgłoszenie do kierownika, narzędzia (mistrz).
-    const narzedziaGory = DZ && !opcje.bezDzialan ? `<div class="hala-zlecenia-dzialania">
+    const narzedziaGory = DZ && !opcje.bezDzialan && !naPulpicie ? `<div class="hala-zlecenia-dzialania">
         <button type="button" data-gora="zglos">${ikona('notatka', 16)}Zgłoś nieprawidłowość</button>
         ${mozeOdlozycNarzedzia(hala) ? `<button type="button" data-gora="narzedzia">${ikona('narzedzia', 16)}Odłóż narzędzia</button>` : ''}
       </div>${s.info ? `<p class="hala-zlecenia-info" role="status">${esc(s.info)}</p>` : ''}` : '';
@@ -909,7 +954,8 @@
     // D60: opcje.tylko — jedno zlecenie (okno „▶ Wykonaj” w Panelu): bez nagłówka, filtra i zgłoszeń osoby.
     el.innerHTML = `<div class="hala-zlecenia">
       ${narzedziaGory}
-      ${opcje.tylko ? '' : `<div class="hala-zlecenia-naglowek"><h2>${esc(naglowekListy(opcje, lista))}</h2>
+      ${naPulpicie ? `<div class="hala-zlecenia-naglowek"><h2>Zadania na tę zmianę <span class="hala-filtr-ile">${ileKart(lista)}</span></h2></div>`
+        : opcje.tylko ? '' : `<div class="hala-zlecenia-naglowek"><h2>${esc(naglowekListy(opcje, lista))}</h2>
         <div class="hala-zlecenia-filtr" role="group" aria-label="Które zadania">
           <button type="button" data-filtr="wszystkie" aria-pressed="${!s.moje}">Wszystkie${liczbaFiltra('wszystkie')}</button>
           <button type="button" data-filtr="moje" aria-pressed="${s.moje}">Moje${liczbaFiltra('moje')}</button></div></div>`}
@@ -918,7 +964,7 @@
       ${doZ.map(z => wiersz(z)).join('') || (zal.length ? '' : `<p class="hala-zlecenia-pusto">${pusto}</p>`)}
       ${roz.length ? `<h3>Rozdzielone</h3>${roz.map(z => wiersz(z)).join('')}` : ''}
       ${wys.length ? `<h3>Czeka na kierownika</h3>${wys.map(z => wiersz(z)).join('')}` : ''}
-      ${moje.length && !opcje.tylko ? `<h3>Moje zgłoszenia i narzędzia</h3>${moje.map(g => `<div class="hala-zgloszenie ${esc(g.klasa)}" data-typ="${esc(g.typ)}" data-id="${esc(g.id)}">
+      ${moje.length && !opcje.tylko && !naPulpicie ? `<h3>Moje zgłoszenia i narzędzia</h3>${moje.map(g => `<div class="hala-zgloszenie ${esc(g.klasa)}" data-typ="${esc(g.typ)}" data-id="${esc(g.id)}">
           <button type="button" class="hala-zlecenie-tytul" data-historia>${esc(g.tytul)}</button>
           <span class="znacznik ${esc(g.klasa)}">${esc(g.status)}</span>${g.odpowiedz ? `<p class="hala-zlecenie-opis">${esc(g.odpowiedz)}</p>` : ''}</div>`).join('')}` : ''}
     </div>`;
@@ -2033,7 +2079,7 @@
     pozniej();
   }
 
-  const HalaZlecenia = { przykladNieMoge, zaladunekZadania, oknoZaladunku, oknoZaladunkow, pokazOknoZaladunkow, terminZaladunku, naglowekListy, zaladunkiDoOkna, zaladunkiPrzedKoncem, oknoPrzedKoncem, zaladunkiNaStart, oknoNaStart, czasDoTerminu, zmianaMagazynu, potwierdzZaladunek, pokazOknoZaladunku, pilnujZaladunku, numerZaleglego, ileKart, pilnujInfo, etykietaStatusu, maszynyZlecenia, juzZrobione, wymaganiaZ, zaliczSkan, dopiszPostep, wiersze, wierszeDla, przepadlo, poCzasieDoZrobienia, widoczneDla, krokiStatusu, otworzFormularz, mojeZgloszenia,
+  const HalaZlecenia = { naTeZmiane, przykladNieMoge, zaladunekZadania, oknoZaladunku, oknoZaladunkow, pokazOknoZaladunkow, terminZaladunku, naglowekListy, zaladunkiDoOkna, zaladunkiPrzedKoncem, oknoPrzedKoncem, zaladunkiNaStart, oknoNaStart, czasDoTerminu, zmianaMagazynu, potwierdzZaladunek, pokazOknoZaladunku, pilnujZaladunku, numerZaleglego, ileKart, pilnujInfo, etykietaStatusu, maszynyZlecenia, juzZrobione, wymaganiaZ, zaliczSkan, dopiszPostep, wiersze, wierszeDla, przepadlo, poCzasieDoZrobienia, widoczneDla, krokiStatusu, otworzFormularz, mojeZgloszenia,
                          brakuje, tekstBraku, wymogiZaliczone, skanMaszyny, doZrobienia, zalegle, rysujZalegle, rysuj, sledz, formularz, opisPowiadomienia,
                          pozycjeWiersza, odhaczPozycje, zakonczJesliGotowe, otworzPozycje, doZamkniecia, zapytajOZamknieciu, pilnujZamkniecia, odlozZamkniecie: odloz, odlozoneZamkniecie: odlozoneTeraz, daneRozdzialu, rozdzialWiersza, mozeOdlozycNarzedzia, akcjeKarty, LIMIT_ZDJECIA,
                          TEKST_POPRZEDNIEJ, poprzedniaNiepelna, ostrzezPoprzednia, potwierdzKonto,

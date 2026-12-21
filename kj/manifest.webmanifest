@@ -9,9 +9,9 @@
   "theme_color": "#4E4E4E",
   "lang": "pl",
   "icons": [
-    { "src": "ikona.svg?v=kj-8622f4d29393", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
-    { "src": "ikona-192.png?v=kj-8622f4d29393", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "ikona-512.png?v=kj-8622f4d29393", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "ikona-maskable-512.png?v=kj-8622f4d29393", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "ikona.svg?v=kj-9bd92a2bfe74", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "ikona-192.png?v=kj-9bd92a2bfe74", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "ikona-512.png?v=kj-9bd92a2bfe74", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "ikona-maskable-512.png?v=kj-9bd92a2bfe74", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

@@ -791,7 +791,9 @@
   const KLASA_AWARII_CZEKA = { przyjeta: 'info', w_trakcie: 'info', wstrzymana: 'neutral' };
   const CZEKA_MAKS = 4;
   const bezKreski = n => (n && n !== '—' ? n : '');      // zapis jeszcze bez numeru z serwera — bez „—” w opisie
-  function czekaNaCiebie({ przeglady, awarie, zlecenia, slowniki, pracownicy, stale, teraz, ja }) {
+  /* Właściciel 21.12: zwykłe zadania NIE są tu — są w bloku „Zadania na tę zmianę” pod spodem (HalaZlecenia, naPulpicie); „Czeka na Ciebie”
+     zostaje na moje awarie, obchody i przeglądy maszyn. Parametr `zlecenia` (starsze wywołania) jest pomijany. */
+  function czekaNaCiebie({ przeglady, awarie, slowniki, pracownicy, stale, teraz, ja }) {
     const a = listaAwarii({ awarie, slowniki, pracownicy, stale, teraz, ja, filtr: 'moje' }).filter(w => KLASA_AWARII_CZEKA[w.status]).map(w => ({
       rodzaj: 'awaria', id: w.id, tytul: w.maszynaNazwa, znacznik: w.etykieta + (w.powodWstrzymania ? ': ' + w.powodWstrzymania : ''), klasa: KLASA_AWARII_CZEKA[w.status],
       opis: [bezKreski(w.numer), w.stoi ? w.stoiNapis : w.priorytetNazwa].filter(Boolean).join(' · '), adres: '#awaria/' + encodeURIComponent(w.id), pilne: !!w.stoi }));
@@ -800,15 +802,12 @@
     const p = [[g.opoznione, 'alarm'], [g.wTrakcie, 'info'], [g.dzis, 'uwaga']].flatMap(([lista, klasa]) => lista.filter(moj).map(w => ({
       rodzaj: 'przeglad', id: w.id, tytul: w.maszynaNazwa, znacznik: w.etykieta, klasa, opis: [w.kartaNazwa, bezKreski(w.numer)].filter(Boolean).join(' · '),
       adres: '#przeglad/' + encodeURIComponent(w.id), pilne: klasa === 'alarm' })));
-    const z = (zlecenia || []).map(w => ({ rodzaj: 'zlecenie', id: w.id, tytul: w.tytul || 'Zadanie', znacznik: w.pilne ? 'Pilne' : w.zalegle ? 'Po terminie' : '',
-      klasa: 'alarm', opis: w.terminOpis || '', adres: '#zlecenia', pilne: !!(w.pilne || w.zalegle) }));
-    z.sort((x, y) => Number(y.pilne) - Number(x.pilne));       // sortowanie stabilne: w grupie zostaje kolejność ekranu Zleceń
     const wiersze = [], reszta = [];
-    for (const [lista, nazwa, adres] of [[a, 'awarie', '#awarie'], [p, 'przeglądy', '#przeglady'], [z, 'zadania', '#zlecenia']]) {
+    for (const [lista, nazwa, adres] of [[a, 'awarie', '#awarie'], [p, 'przeglądy', '#przeglady']]) {
       wiersze.push(...lista.slice(0, CZEKA_MAKS));
       if (lista.length > CZEKA_MAKS) reszta.push({ nazwa, ile: lista.length - CZEKA_MAKS, adres });
     }
-    const wszystkie = a.concat(p, z);
+    const wszystkie = a.concat(p);
     return { wiersze, ile: wszystkie.length, pilne: wszystkie.some(w => w.pilne), reszta };
   }
 

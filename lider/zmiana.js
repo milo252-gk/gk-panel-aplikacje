@@ -188,14 +188,21 @@
 
   // ------------------------------------------------------------ ekran
 
+  /* Właściciel 21.12: pod zadaniem cyklicznym blok „Zadania na tę zmianę” ze zwykłymi zadaniami działu (HalaZlecenia, naPulpicie) — jak na Pulpicie
+     Zakładu. Jeden stały element: Pulpit przerysowuje się przy każdej zmianie, a otwarty w bloku formularz „Zrobione” musi przetrwać. */
+  const blokNaZmiane = document.createElement('div');
+  blokNaZmiane.className = 'pulpit-na-zmiane';
   L.ekrany.zmiana = {
     rysuj(el) {
       rysujZmiane(el);
-      // Zaległe zlecenia od kierownika na samej górze (wspólna karta z ../wspolne/zlecenia.js) — przed checklistą,
-      // bo to, co miało być zrobione wcześniej, ma pierwszeństwo (jak „Zaległe dostawy” w GK Trasy).
+      const karta = el.querySelector('.postep-zmiany, .karta.otwarcie');
+      if (karta) karta.after(blokNaZmiane); else el.append(blokNaZmiane);
+      HalaZlecenia.rysuj(blokNaZmiane, hala, Object.assign({}, L.opcjeZlecen(), { naPulpicie: true }));
+      // Właściciel 21.12: zaległe zadania są w bloku „Zadania na tę zmianę” („Zaległe — zrób najpierw”, na górze bloku) — czerwona karta
+      // zaległych na górze Pulpitu powtarzała to samo, więc jej tu już nie ma (zostaje na Awariach UR). Miejsce zostaje jako kotwica kafelka.
       const miejsce = document.createElement('div');
+      miejsce.hidden = true;
       el.prepend(miejsce);
-      HalaZlecenia.rysujZalegle(miejsce, hala, L.dzialZlecen(), () => L.pokazEkran('zlecenia'));
       // Decyzja właściciela 10.12: kafelek „Moje zadania w terminie” na pierwszym ekranie (także GK Magazyn) — pod zaległymi (te są pilniejsze),
       // nad checklistą; dotknięcie otwiera Moje wyniki (Lider nie chodzi po adresach — obsługa kliknięcia w app.js, data-moje-wyniki).
       if (window.HalaWyniki) {
