@@ -98,7 +98,7 @@ EKRANY.pulpit = {
         ${chipyAutHtml(p.auta_ikol)}
       </div>
       ${p.ostatnie_pozycje.length ? '' : `<div class="male slaby mapa-podpowiedz">${p.ikol
-        ? 'Auta pojawią się na mapie, gdy lokalizator w aucie przekaże pozycję' + (jestAdministratorem() ? ' (Ustawienia → Serwer → Połączenia GK → Lokalizatory w autach: przypisz lokalizator do kierowcy)' : ' — lokalizatory przypisuje Szef Sprzedaży') + '. Do tego czasu mapa jest zmniejszona.'
+        ? 'Auta pojawią się na mapie, gdy lokalizator w aucie przekaże pozycję' + (zarzadzaSerwerem() ? ' (Ustawienia → Serwer → Połączenia GK → Lokalizatory w autach: przypisz lokalizator do kierowcy)' : ' — lokalizatory przypisuje Menedżer') + '. Do tego czasu mapa jest zmniejszona.'
         : 'Auta pojawią się na mapie, gdy lokalizatory w autach (IKOL) przekażą pozycje. Do tego czasu mapa jest zmniejszona.'}
         <button type="button" class="maly" id="p-mapa-rozmiar" aria-expanded="false">Powiększ mapę</button></div>`}
       <div class="mapa${p.ostatnie_pozycje.length ? '' : ' zwinieta'}" id="p-mapa"></div>
@@ -5428,8 +5428,9 @@ async function rysujUstawieniaBiura(pole, czesc) {
 // 17.12.2026 (karta P-7, właściciel): stała kolejność Moje konto · Ludzie · Zakład · Sprzedaż · Powiadomienia · Serwer — ta sama na
 // komputerze (spis w lewej kolumnie) i telefonie (lista). Grupa „Zakład” zostaje (nie „Firma”); kody grup bez zmian.
 const GRUPY_USTAWIEN = [
-  // Wydanie 5 (właściciel 17.12): „Serwer GK” — pierwsza pozycja Ustawień, tylko Menedżer (jak w Panelu GK).
-  { id: 'serwer_gk', napis: 'Serwer GK', ikona: 'pobierz' },
+  // Wydanie 5 (właściciel 17.12): pierwsza pozycja Ustawień, tylko Menedżer (jak w Panelu GK). 21.12 (właściciel): napis
+  // „Aktualizacja serwera” zamiast „Serwer GK” — jaśniej, co tam jest (kod części 'serwer_gk' bez zmian).
+  { id: 'serwer_gk', napis: 'Aktualizacja serwera', ikona: 'pobierz' },
   { id: 'konto', napis: 'Moje konto', ikona: 'osoba' },
   { id: 'ludzie', napis: 'Ludzie', ikona: 'konta' },
   { id: 'firma', napis: 'Zakład', ikona: 'firma' },
@@ -5439,8 +5440,9 @@ const GRUPY_USTAWIEN = [
   { id: 'powiadomienia', napis: 'Powiadomienia', ikona: 'poczta' },
   { id: 'serwer', napis: 'Serwer', ikona: 'dane' },
 ];
+// 21.12 (właściciel): `dla: 'serwer'` — tylko Menedżer i tutejszy administrator (zarzadzaSerwerem), Szef Sprzedaży nie.
 const CZESCI_USTAWIEN = [
-  { id: 'serwer_gk', grupa: 'serwer_gk', napis: 'Serwer GK', ikona: 'pobierz', dla: 'menedzer' },
+  { id: 'serwer_gk', grupa: 'serwer_gk', napis: 'Aktualizacja serwera', ikona: 'pobierz', dla: 'menedzer' },
   { id: 'konto', grupa: 'konto', napis: 'Moje konto', ikona: 'osoba', dla: 'wszyscy' },
   { id: 'poczta', grupa: 'powiadomienia', napis: 'E-mail do klientów', ikona: 'poczta', dla: 'admin' },
   // 14.12.2026 (właściciel): SMS widoczny już teraz, wyszarzony — czeka na wybór dostawcy; nic nie wysyła.
@@ -5453,16 +5455,17 @@ const CZESCI_USTAWIEN = [
   { id: 'miejsca', grupa: 'firma', napis: 'Miejsca wyjazdu', ikona: 'lokalizacje', dla: 'biuro' },
   // 17.12.2026 (właściciel): stałe wymogi dla kierowcy — Szef Sprzedaży, Menedżer i Prezes (serwer: /api/wymogi-kierowcy).
   { id: 'wymogi', grupa: 'firma', napis: 'Wymogi dla kierowcy', ikona: 'aparat', dla: 'admin' },
-  { id: 'sprzedaz', grupa: 'sprzedaz', napis: 'Słowniki i cele', ikona: 'trend', dla: 'admin' },
-  { id: 'dostep', grupa: 'serwer', napis: 'Dostęp z telefonów', ikona: 'telefon', dla: 'admin' },
-  { id: 'kopie', grupa: 'serwer', napis: 'Kopie i dane', ikona: 'dane', dla: 'admin' },
-  { id: 'polaczenia', grupa: 'serwer', napis: 'Połączenia GK', ikona: 'odswiez', dla: 'admin' },
-  { id: 'mapy', grupa: 'serwer', napis: 'Trasy po drogach', ikona: 'mapa', dla: 'admin' },
   // 14.12.2026 (właściciel, F): cicha karta do sprawdzenia, bez liczników — Szef Sprzedaży i Menedżer (serwer: próg „admin”).
-  { id: 'odrzucone', grupa: 'serwer', napis: 'Odrzucone zapisy', ikona: 'lista', dla: 'admin' },
+  // 21.12 (właściciel): z grupy „Serwer” do „Zakład” — to praca z dostawami, nie ustawienie serwera (Szef ją zachowuje).
+  { id: 'odrzucone', grupa: 'firma', napis: 'Odrzucone zapisy', ikona: 'lista', dla: 'admin' },
+  { id: 'sprzedaz', grupa: 'sprzedaz', napis: 'Słowniki i cele', ikona: 'trend', dla: 'admin' },
+  { id: 'dostep', grupa: 'serwer', napis: 'Dostęp z telefonów', ikona: 'telefon', dla: 'serwer' },
+  { id: 'kopie', grupa: 'serwer', napis: 'Kopie i dane', ikona: 'dane', dla: 'serwer' },
+  { id: 'polaczenia', grupa: 'serwer', napis: 'Połączenia GK', ikona: 'odswiez', dla: 'serwer' },
+  { id: 'mapy', grupa: 'serwer', napis: 'Trasy po drogach', ikona: 'mapa', dla: 'serwer' },
 ];
 // Części, które dziś są w grupie Serwer — wstęgi alarmów (kopie, tunel, stały adres) stoją na ich górze.
-const CZESCI_SERWERA = ['dostep', 'kopie', 'polaczenia', 'mapy', 'odrzucone'];
+const CZESCI_SERWERA = ['dostep', 'kopie', 'polaczenia', 'mapy'];
 // Sekcja alarmu / „Otwórz ustawienie” z Zaproś kierowcę ({ sekcja }) → część, w której ta sekcja jest.
 const CZESC_SEKCJI = { 'u-kopie': 'kopie', 'u-pages': 'dostep', 'u-tunel': 'dostep', 'u-dostep': 'dostep' };
 
@@ -5472,7 +5475,7 @@ function czesciUstawien() {
   // „biuro” = każde konto biura (także Szef/Menedżer — część o tym samym id w wersji admina ma pierwszeństwo).
   // Prezes (14.12): oprócz Mojego konta karta „Odrzucone zapisy” (do odczytu; serwer: PREZES_ODCZYT) i od 17.12 „Wymogi dla kierowcy”.
   const moje = CZESCI_USTAWIEN.filter(c => c.dla === 'wszyscy' || (c.dla === 'admin' && admin) || (c.dla === 'biuro' && biuro)
-    || (c.dla === 'menedzer' && jestMenedzerem())
+    || (c.dla === 'menedzer' && jestMenedzerem()) || (c.dla === 'serwer' && zarzadzaSerwerem())
     // 18.12.2026 (wydanie 6, właściciel 17.12): Prezes widzi też pełną tabelę „Role i uprawnienia” (serwer: a_role).
     || (['odrzucone', 'wymogi', 'role'].includes(c.id) && jestPrezesem()));
   return moje.filter((c, i) => moje.findIndex(x => x.id === c.id) === i);

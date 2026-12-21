@@ -9,9 +9,9 @@
   "theme_color": "#4E4E4E",
   "lang": "pl",
   "icons": [
-    { "src": "ikona-sp.svg?v=trasex-5861304675e2", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
-    { "src": "ikona-sp-192.png?v=trasex-5861304675e2", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "ikona-sp-512.png?v=trasex-5861304675e2", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "ikona-sp-maskable-512.png?v=trasex-5861304675e2", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "ikona-sp.svg?v=trasex-ae7ca6e767f2", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "ikona-sp-192.png?v=trasex-ae7ca6e767f2", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "ikona-sp-512.png?v=trasex-ae7ca6e767f2", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "ikona-sp-maskable-512.png?v=trasex-ae7ca6e767f2", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

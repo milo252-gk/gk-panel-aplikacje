@@ -211,9 +211,12 @@ async function wydrukPotwierdzenia(przystanekId) {
       <img class="podpis" src="${adresPliku(podpis.plik, token)}" alt="podpis">` : ''}
     <div class="stopka">Wydrukowano ${escHtml(czasTeraz())} z GK Strefa Płyt.</div>
     <p class="nodruku" style="margin-top:20px">
-      <button onclick="window.print()" style="padding:10px 18px;font-size:14px">Drukuj</button></p>
+      <button id="druk-drukuj" style="padding:10px 18px;font-size:14px">Drukuj</button></p>
     </body></html>`);
   okienko.document.close();
+  // 21.12: obsługa przycisku z kodu, nie atrybutem onclick (raport CSP script-src-attr przy każdym wydruku).
+  const drukuj = okienko.document.getElementById('druk-drukuj');
+  if (drukuj) drukuj.addEventListener('click', () => okienko.print());
 }
 
 /* ----------------------------------------------- historia dostaw klienta */

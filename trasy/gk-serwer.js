@@ -1,4 +1,4 @@
-/* GK Serwer — karta „Serwer GK” (właściciel 17.12, wydanie 5): pierwsza w Ustawieniach Panelu Zarządczego GK i GK Strefa Płyt, tylko
+/* GK Serwer — karta „Aktualizacja serwera” (do 21.12 „Serwer GK”; właściciel 17.12, wydanie 5): pierwsza w Ustawieniach Panelu Zarządczego GK i GK Strefa Płyt, tylko
    dla Menedżera. Jedno źródło: hub wspolne/klient/gk-serwer.js, GK Trasy ma kopię 1:1 w web/ (pilnuje .github/spojnosc.py) — ten sam
    wygląd i te same teksty w obu aplikacjach. Stan liczy hub (opis_serwera_gk w hala.py): Panel pyta GET /api/v1/admin/serwer, Strefa
    Płyt — swoje /api/serwer-gk, które pyta hub kluczem programu. Uprawnienia sprawdza serwer; ten plik tylko rysuje to, co dostanie.
@@ -95,7 +95,7 @@
     const przycisk = m.przycisk.widoczny ? `<div class="przyciski gk-serwer-przyciski"><button type="button" class="${esc(k.przycisk)}" data-gk-serwer="aktualizuj"${
       m.przycisk.mozna && !wysyla ? '' : ' disabled'}>${wysyla ? 'Wysyłam…' : esc(m.przycisk.napis)}</button></div>` : '';
     return `<section class="${esc(k.karta)} gk-serwer" aria-live="polite">
-      <${k.naglowek || 'h3'} class="gk-serwer-naglowek"><span>Serwer GK ${pl}</span></${k.naglowek || 'h3'}>
+      <${k.naglowek || 'h3'} class="gk-serwer-naglowek"><span>Aktualizacja serwera ${pl}</span></${k.naglowek || 'h3'}>
       ${m.wiersze.map(wiersz).join('')}
       ${m.stan ? `<p class="${esc(m.stan.kolor === 'alarm' ? k.alarm : k.tekst)}"><b>${esc(m.stan.tekst)}</b></p>` : ''}
       ${przycisk}
@@ -108,7 +108,7 @@
     const k = o.klasy;
     function rysuj() {
       if (!zyje || !el.isConnected) { zatrzymaj(); return; }
-      if (!stan) { el.innerHTML = `<section class="${esc(k.karta)} gk-serwer"><${k.naglowek || 'h3'}>Serwer GK</${k.naglowek || 'h3'}><p class="${esc(blad ? k.alarm : k.tekst)}">${esc(blad || 'Wczytuję…')}</p></section>`; return; }
+      if (!stan) { el.innerHTML = `<section class="${esc(k.karta)} gk-serwer"><${k.naglowek || 'h3'}>Aktualizacja serwera</${k.naglowek || 'h3'}><p class="${esc(blad ? k.alarm : k.tekst)}">${esc(blad || 'Wczytuję…')}</p></section>`; return; }
       const m = opis(stan, Date.now());
       const nowy = html(m, k, wysyla);
       if (el.dataset.gkSerwer !== nowy) { el.innerHTML = nowy; el.dataset.gkSerwer = nowy; }

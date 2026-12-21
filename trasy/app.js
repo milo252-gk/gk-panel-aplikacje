@@ -1,7 +1,7 @@
 /* Rdzen aplikacji: logowanie, przelaczanie ekranow, rozmowa z serwerem
    i wysylanie kolejki offline.                                              */
 
-const WERSJA_SKRYPTU = 'trasex-5861304675e2';   // stempluje zbuduj.py
+const WERSJA_SKRYPTU = 'trasex-ae7ca6e767f2';   // stempluje zbuduj.py
 
 /* Pamięć przeglądarki (localStorage) — wyłącznie przez Pamiec i ZAWSZE
    z przedrostkiem „gk-trasy.”.
@@ -2396,6 +2396,13 @@ function widziKpi() { return tylkoSprzedaz() || (jestBiuro() && !!stan.uz && sta
 function jestAdministratorem() { return stan.uz && stan.uz.rola === 'admin'; }
 // Wydanie 5 (17.12): Menedżer (rola admin w Panelu GK) — ta sama rola programu co Szef Sprzedaży, plus flaga z huba. Karta „Serwer GK”.
 function jestMenedzerem() { return !!(jestAdministratorem() && stan.uz.menedzer); }
+// 21.12 (właściciel): zaawansowane ustawienia serwera (grupa „Serwer”: kopie, dostęp z telefonów, połączenia GK, trasy po
+// drogach) — Menedżer i tutejszy administrator spoza GK (konto awaryjne); Szef Sprzedaży nie. Ta sama reguła co
+// zarzadza_serwerem() w trasex.py — serwer odmawia 403 niezależnie od tego, co pokazuje ekran.
+// Profil zapisany przed tym wydaniem może nie mieć `zrodlo` — wtedy chowamy (pokaże się po /api/ja), nie pokazujemy Szefowi.
+function zarzadzaSerwerem() {
+  return !!(jestAdministratorem() && (stan.uz.menedzer || (typeof stan.uz.zrodlo === 'string' && stan.uz.zrodlo !== 'gk')));
+}
 /* Rola „Podgląd tras” (2026-11-16): ogląda plan, niczego nie zmienia. jestBiuro() jest dla niej prawdą (te same ekrany
    do odczytu: Pulpit, Trasy), ale przyciski zmian znikają, a serwer i tak odmawia każdego zapisu (403). Okno
    „hasło biura krótsze niż 8 znaków” dotyczy tylko biura i admina — stąd osobne kontoBiura(). Od 2026-11-26
@@ -2418,6 +2425,8 @@ function ogladaDowody() { return jestPrezesem() || jestPodglademSpedytora(); }
 function czytaDowody() { return jestPrezesem() || jestPodglademSpedytora(); }
 function czytaJakSzef() { return jestAdministratorem() || jestPrezesem(); }
 function kontoBiura() { return jestBiuro() && !jestPodgladem(); }
+// 21.12 (właściciel): kadra — Menedżer, Szef Sprzedaży, Spedytor (konto biura) i Prezes: Ustawienia i Kody QR na górze menu.
+function jestKadra() { return kontoBiura() || jestPrezesem(); }
 // Podgląd ogląda Pulpit i Trasy; „Ustawienia” ma, ale tylko z grupą Moje konto (Zmień hasło, Wyloguj).
 const EKRANY_PODGLADU = ['pulpit', 'trasy', 'trasa', 'ustawienia'];
 // 19.12: dawne Statystyki są zakładkami KPI. 21.12 (właściciel): Prezes ogląda „Zaległe dostawy” — sam odczyt, bez przenoszenia
@@ -2523,6 +2532,19 @@ function menuDlaRoli() {
   const mojeAuto = !biuro && !sprzedawca && !!(stan.uz && stan.uz.flotex);
   const przyciskAuta = document.getElementById('btn-moje-auto');
   if (przyciskAuta) przyciskAuta.classList.toggle('ukryty', !mojeAuto);
+  // 21.12 (właściciel): „Ustawienia” i „Kody QR aplikacji” na górze menu u kadry; u reszty Ustawienia na końcu listy ekranów.
+  const kadra = jestKadra();
+  const ust = document.getElementById('btn-menu-ustawienia');
+  const menuEl = ust && ust.parentElement;
+  const kodyMenu = document.getElementById('btn-menu-kody');
+  if (ust && menuEl) {
+    const stopka = menuEl.querySelector('.menu-stopka');
+    const pierwszy = menuEl.querySelector('button[data-ekran]:not(#btn-menu-ustawienia)');
+    menuEl.insertBefore(ust, kadra ? pierwszy : stopka);
+    // Kody QR zaraz pod Ustawieniami (bez Element.after — starsze Safari).
+    if (kodyMenu && kadra) menuEl.insertBefore(kodyMenu, pierwszy);
+  }
+  if (kodyMenu) kodyMenu.classList.toggle('ukryty', !(kadra && maKodyQR()));
   wpiszWersjeWMenu();
 
   const dolne = pozycjeDolnegoPaska(mojeAuto);
@@ -2629,7 +2651,10 @@ async function pokazEkran(nazwa, parametry) {
     if (nr !== numerRysowaniaEkranu) return;
     tresc.innerHTML = `<div class="karta"><h2>Nie udało się wczytać</h2>
       <p class="slaby">${escHtml(poLudzku(e))}</p>
-      <button class="glowny" onclick="pokazEkran('${nazwa}')">Spróbuj ponownie</button></div>`;
+      <button class="glowny" id="ekran-sprobuj">Spróbuj ponownie</button></div>`;
+    // 21.12: bez atrybutu onclick — każdy taki atrybut to raport CSP (script-src-attr, csp-raport w dzienniku programu).
+    const ponow = tresc.querySelector('#ekran-sprobuj');
+    if (ponow) ponow.onclick = () => pokazEkran(nazwa, parametry);
   }
 }
 
@@ -2820,7 +2845,7 @@ async function sprawdzSpojnoscWersji() {
   if (!mieszanka) {
     // O nieopublikowanej wersji mówimy temu, kto może to naprawić — kierowca
     // nie ma dostępu do Ustawień i dostałby ostrzeżenie bez wyjścia.
-    if (osobneAdresy && dysk !== skrypt && jestAdministratorem()) {
+    if (osobneAdresy && dysk !== skrypt && zarzadzaSerwerem()) {     // 21.12: grupa Serwer — tylko Menedżer i tutejszy admin
       komunikat('Na GitHub Pages jest inna wersja aplikacji niż program w biurze. '
         + 'Nową wersję wysyła sam program GK Produkcja — stan: Ustawienia → Serwer → Dostęp z telefonów '
         + '→ Stały adres (GitHub Pages).', 'blad');
@@ -3101,7 +3126,7 @@ function rysujMojeKonto(el) {
         class="konto-program">GK Strefa Płyt</span></p>
       <div class="moje-konto-pozycje" id="mk-przyciski">
         <button type="button" id="mk-dane">${ikonka('dane')}Dane w tym urządzeniu</button>
-        ${maKodyQR() ? `<button type="button" id="mk-kody">${ikonka('kody')}${napisKodowQR()}</button>` : ''}
+        ${maKodyQR() && !jestKadra() ? `<button type="button" id="mk-kody">${ikonka('kody')}${napisKodowQR()}</button>` : ''}
         ${!jestAdministratorem() && !jestPrezesem() ? `<button type="button" id="mk-role">${ikonka('zamek')}Moje uprawnienia</button>` : ''}
       </div>
       ${!maKodyQR() && jestAdministratorem() ? `<p class="male slaby">Kody QR aplikacji są dla kont z GK Produkcja.
@@ -3662,8 +3687,10 @@ async function uruchom() {
   document.getElementById('stan-sieci-btn').onclick = oknoDanychUrzadzenia;
   podepnijSzukajke();       // dowody.js: pole „Szukaj” w nagłówku (na telefonie rozwija je lupa)
   document.getElementById('btn-wyloguj').onclick = () => wyloguj();
-  // Instrukcja (każda rola) — na dole menu, nad „Wyloguj”. Kody QR aplikacji i Moje uprawnienia: Ustawienia → Moje konto.
+  // Instrukcja (każda rola) — na dole menu, nad „Wyloguj”. Moje uprawnienia: Ustawienia → Moje konto. Kody QR aplikacji:
+  // u kadry na górze menu (21.12, właściciel — bez przeklikiwania, jak w GK Produkcja), u reszty w Moim koncie.
   document.getElementById('btn-menu-instrukcja').onclick = () => { zamknijMenu(); otworzInstrukcje(); };
+  document.getElementById('btn-menu-kody').onclick = () => { zamknijMenu(); oknoKodowAplikacji(); };
   document.querySelectorAll('.menu button[data-ekran]').forEach(b =>
     b.onclick = () => pokazEkran(b.dataset.ekran));
   document.addEventListener('keydown', e => { if (e.key === 'Escape') zamknijZPytaniem(); });
