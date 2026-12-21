@@ -1548,6 +1548,12 @@ function zdanieWymogow(nasze, zestaw) {
 /* Okno punktu (biuro): zdanie zamiast dawnych pól „Kierowca ma przy tym punkcie podać” i „Numer zamówienia”. Starszy program
    (bez zestawu) — dawny napis z wymogów punktu, do odczytu. */
 function htmlWymogowPunktu(p) {
+  // 21.12: punkt bazy bez towaru (powrót na plac) — kierowca nic nie oddaje, punkt zamyka się sam, gdy auto stoi w bazie
+  if (p.baza_bez_towaru) {
+    if (p.status !== 'oczekuje') return '';
+    return `<p class="male slaby" id="sp-wymogi-zdanie">${ikonka('aparat')}Powrót na plac: kierowca nie musi tu oddawać zdjęć ani notatki.
+      Gdy obsłuży klientów, a auto stanie w bazie, punkt i trasa zamkną się same.</p>`;
+  }
   const zestaw = zestawWymogowBiura(!!p.nasze);
   if (!zestaw) return p.wymogi ? `<p class="male slaby"><b>Kierowca podaje:</b> ${escHtml(napisWymogow(p.wymogi, !p.nasze))}</p>` : '';
   return `<p class="male slaby" id="sp-wymogi-zdanie">${ikonka('aparat')}${escHtml(zdanieWymogow(!!p.nasze, zestaw))}</p>`;
@@ -1563,7 +1569,7 @@ function htmlZestawowDodawania() {
 }
 
 function brakiDowodow(x) {
-  if (x.status !== 'dostarczone') return [];
+  if (x.status !== 'dostarczone' || x.baza_bez_towaru) return [];      // 21.12: powrót na plac — nic nie jest brakiem
   const dataTrasy = x.data_trasy || x.data;
   const zasadyWz = !!x.wymogi_wz || (!!dataTrasy && typeof wzTrasyBiura === 'function' && wzTrasyBiura({ data: dataTrasy }));
   // Funkcja bywa wyjmowana osobno (testy w Node) — bez zestawu liczy się jak dotąd.
@@ -1624,6 +1630,7 @@ function jestDoZabrania(p) {
    aplikacji albo przed 7.12 — pokazujemy ją tylko tam, gdzie jest miejsce na szczegóły (`zNiewiadomym`). */
 function stanPlytBiura(p, zNiewiadomym) {
   if (!p || typeof p !== 'object' || p.status === 'odwolany') return null;
+  if (p.baza_bez_towaru && p.plyty_sprawdzone == null) return null;   // 21.12: powrót na plac — telefon nie pyta o płyty
   const w = p.plyty_sprawdzone == null || p.plyty_sprawdzone === '' ? null : Number(p.plyty_sprawdzone);
   const kto = ktoOKtorej(p.plyty_sprawdzil_imie, p.plyty_sprawdzone_o);
   if (p.nasze) {
@@ -3095,6 +3102,7 @@ function wierszPrzystanku(p, indeks, ile, admin, statusTrasy, dataTrasy) {
     : p.status === 'odwolany' ? '<span class="plakietka p-odwolany">Zdjęte z trasy</span>' : '';
   const dopiski = [];
   if (p.do_przyjecia) dopiski.push(('<span style="color:var(--zolty)">' + ikonka('klepsydra') + 'do zatwierdzenia</span>'));
+  if (p.zamkniete_auto && p.status === 'dostarczone') dopiski.push('<span class="plakietka p-oczekuje">zamknięte automatycznie</span>');
   if (p.zwrot_powod && p.status === 'oczekuje') dopiski.push(('<span style="color:var(--czerwony)">' + ikonka('cofnij') + 'zwrócone kierowcy</span>'));
   // Przy naszym miejscu nie ma zamowienia ani kontroli zaladunku — czerwone
   // ostrzezenie o niezgodnym numerze byloby tu falszywym alarmem.
@@ -3134,7 +3142,8 @@ function wierszPrzystanku(p, indeks, ile, admin, statusTrasy, dataTrasy) {
     // Zasady 16.12 (trasa z WZ): podpisu na telefonie nie ma — nie jest brakiem (brakiDowodow tak samo).
     const zasadyWz = !!dataTrasy && typeof wzTrasyBiura === 'function' && wzTrasyBiura({ data: dataTrasy });
     // 17.12: stały zestaw (zestawWymogowBiura) zamiast wymogów punktu; bez zestawu (starszy program) — jak dotąd.
-    const zestawPunktu = typeof zestawWymogowBiura === 'function' ? zestawWymogowBiura(nasze) : null;
+    // 21.12: powrót na plac (baza_bez_towaru) nie wymaga żadnego dowodu — brak zdjęcia nie jest brakiem.
+    const zestawPunktu = p.baza_bez_towaru ? [] : typeof zestawWymogowBiura === 'function' ? zestawWymogowBiura(nasze) : null;
     const wymaganeBezZal = zestawPunktu
       ? zestawPunktu.filter(w => w === 'zdjecie' || (w === 'wz' && zasadyWz)).map(w => etykietaZestawu(w, nasze))
       : String(p.wymogi || '').split(',').filter(w => w === 'zdjecie' || (w === 'podpis' && !zasadyWz)).map(w => WYMOGI_ETYKIETY[w]);
@@ -3445,6 +3454,7 @@ function oknoKopiowania(t) {
 function stanPunktu(t, p) {
   const godz = x => String(x || '').slice(11, 16);
   if (p.status === 'dostarczone') {
+    if (Number(p.zamkniete_auto) === 2) return ['fabryka', 'Zamknięte automatycznie' + (p.zamkniete_o ? ' o ' + godz(p.zamkniete_o) : '') + ' — auto stoi w bazie'];
     return ['haczyk', 'Dostarczone' + (p.zamkniete_o ? ' o ' + godz(p.zamkniete_o) : '')];
   }
   if (p.status === 'nieudane') return ['zamknij', 'Nieudane — ' + (p.powod || 'bez podanego powodu')];
@@ -3452,7 +3462,7 @@ function stanPunktu(t, p) {
   if (t.status === 'zakonczona') return ['ostrzezenie', 'Trasa zamknięta, a ten punkt został otwarty'];
   if (t.status === 'w_toku') {
     if (p.zaladuje_pozniej_o && !p.zaladowano_o && !p.nasze) return ['klepsydra', 'Kierowca w trasie — ten towar załaduje później'];
-    return ['ciezarowka', p.eta ? 'Kierowca w trasie — u klienta ok. ' + p.eta : 'Kierowca w trasie'];
+    return ['ciezarowka', p.eta ? 'Kierowca w trasie — ' + (p.baza_bez_towaru ? 'w bazie' : 'u klienta') + ' ok. ' + p.eta : 'Kierowca w trasie'];
   }
   if (p.zaladowano_o) return ['paczka', 'Załadowane, czeka na wyjazd'];
   if (p.zaladuje_pozniej_o && !p.nasze) return ['klepsydra', 'Kierowca załaduje później — ruszy bez tego towaru'];
@@ -3595,6 +3605,7 @@ function osZDziennika(lista, opcje) {
         + (z.kto_przypuszczalnie ? ' — prawdopodobnie' : '')
       // Audyt końcowy 18.12: WZ od magazynu zapisuje program (wynik z huba) — osoba jest już w opisie, tu skąd przyszło.
       : z.typ === 'wz_magazyn_wynik' ? 'Magazyn — GK Produkcja'
+      : z.szczegoly && z.szczegoly.baza ? 'automat (lokalizator IKOL)'      // 21.12: „auto w bazie = koniec”
       : 'wykonawca nieznany';
     return `<li class="${klasaZdarzenia(z)}">
       ${o.klient && z.klient ? '<b>' + escHtml(z.klient) + '</b> — ' : ''}${escHtml(z.opis)}
@@ -3763,7 +3774,8 @@ function oknoSzczegolowPunktu(t, id) {
           <div id="sp-dowody"></div>
         </div>${htmlUwagiIkol(p)}` : ''}
       ${admin && zamkniety && p.do_przyjecia ? ('<div class="wstega uwaga">' + ikonka('klepsydra') + 'Czeka na zatwierdzenie przez biuro.</div>') : ''}
-      ${admin && zamkniety && !p.do_przyjecia && p.przyjeto_o && p.przyjete_auto ? ('<div class="wstega info">' + ikonka('haczyk') + 'Zatwierdzone automatycznie (po 15 minutach od ostatniego dowodu) — możesz jeszcze zwrócić dostawę kierowcy.</div>') : ''}
+      ${admin && zamkniety && Number(p.zamkniete_auto) === 2 ? ('<div class="wstega info">' + ikonka('fabryka') + 'Zamknięte automatycznie — auto stoi w bazie (lokalizator).</div>')
+        : admin && zamkniety && !p.do_przyjecia && p.przyjeto_o && p.przyjete_auto ? ('<div class="wstega info">' + ikonka('haczyk') + 'Zatwierdzone automatycznie (po 15 minutach od ostatniego dowodu) — możesz jeszcze zwrócić dostawę kierowcy.</div>') : ''}
       ${p.zwrot_powod && !zamkniety ? `<div class="wstega uwaga">${ikonka('cofnij')}Zwrócone kierowcy do poprawy: ${escHtml(p.zwrot_powod)}
           ${p.zwrocono_o ? ' · ' + escHtml(p.zwrocono_o) : ''}</div>` : ''}
       ${!zamkniety && stanPlytBiura(p, true) ? `<div class="male" id="sp-plyty" style="margin:0 0 10px">${(pl => kolorStanu(pl,
@@ -3953,7 +3965,8 @@ function kartaNaZywo(t, data, rozwinieta) {
   const KLASA_ALERTU = { pilne: 'blad', uwaga: 'uwaga', info: 'info' };
 
   const dokad = b ? `
-    <div style="margin:10px 0 2px"><b>${b.nasze ? (ikonka('fabryka') + (t.status === 'planowana' ? 'pojedzie po towar do:' : 'jedzie po towar do:'))
+    <div style="margin:10px 0 2px"><b>${b.powrot ? (ikonka('fabryka') + 'wraca do bazy:')
+      : b.nasze ? (ikonka('fabryka') + (t.status === 'planowana' ? 'pojedzie po towar do:' : 'jedzie po towar do:'))
       : (ikonka('ciezarowka') + (t.status === 'planowana' ? 'pojedzie do:' : 'jedzie do:'))}
       ${escHtml(b.klient)}</b>${b.miasto ? ' <span class="slaby">· ' + escHtml(b.miasto) + '</span>' : ''}</div>
     <div class="male slaby">punkt ${b.kolejnosc} z ${l.wszystkie || '?'}${
@@ -4010,7 +4023,7 @@ function kartaNaZywo(t, data, rozwinieta) {
   const dalej = t.status === 'zakonczona'
     ? (t.koniec_o ? 'koniec ' + escHtml(samaGodzina(t.koniec_o)) : '')
     : b && t.status === 'w_toku'
-      ? `${b.nasze ? 'jedzie po towar do' : 'jedzie do'}: ${escHtml(b.klient)}${godzinaLinii}`
+      ? `${b.powrot ? 'wraca do bazy' : b.nasze ? 'jedzie po towar do' : 'jedzie do'}: ${escHtml(b.klient)}${godzinaLinii}`
       : t.status === 'planowana' ? 'wyjazd ' + escHtml(t.wyjazd || '') : '';
   return `<div class="zywo-trasa" data-zywo-trasa="${t.id}">
     <button type="button" class="zywo-wiersz" data-zywo-wiersz="${t.id}" aria-expanded="${rozwinieta ? 'true' : 'false'}" aria-controls="zywo-szcz-${t.id}">

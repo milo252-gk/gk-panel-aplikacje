@@ -1,7 +1,7 @@
 /* Rdzen aplikacji: logowanie, przelaczanie ekranow, rozmowa z serwerem
    i wysylanie kolejki offline.                                              */
 
-const WERSJA_SKRYPTU = 'trasex-fd42c15a2c97';   // stempluje zbuduj.py
+const WERSJA_SKRYPTU = 'trasex-7de84d8281c7';   // stempluje zbuduj.py
 
 /* Pamięć przeglądarki (localStorage) — wyłącznie przez Pamiec i ZAWSZE
    z przedrostkiem „gk-trasy.”.
@@ -1173,6 +1173,8 @@ const POLA_POSTEPU_PUNKTU = ['status', 'powod', 'notatka', 'odebral', 'zamkniete
   'plyty_sprawdzone', 'plyty_sprawdzone_o', 'plyty_sprawdzil', 'zabrane_o', 'zabral', 'plyty_sprawdzil_imie', 'zabral_imie',
   // „Załaduję później” i notatka pozycji (2026-12-10) — też postęp kierowcy
   'zaladuje_pozniej_o', 'notatka_zaladunku',
+  // punkt bazy bez towaru (21.12.2026) — liczy serwer z punktu, nie osobna zmiana planu
+  'baza_bez_towaru',
   // kiedy auto było przy punkcie wg IKOL (14.12.2026, G) — liczy serwer, nie zmiana planu
   'ikol_od', 'ikol_do', 'ikol_stan'];
 function planTrasy(dane) {

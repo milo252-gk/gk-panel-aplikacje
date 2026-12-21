@@ -194,7 +194,8 @@ function wzDostawy(p, trasa, zestaw) {
   if (!wzNaTrasie(trasa)) return null;
   const wz = p.nasze || (zestaw && !zestaw.includes('wz')) ? null : poleZdjecWz(p);
   const zdjecieWymagane = !zestaw || zestaw.includes('zdjecie');
-  const nazwaZdjecia = zestaw ? (p.nasze ? 'Zdjęcie załadunku' : 'Zdjęcie dostawy') : 'Zdjęcie ładunku';
+  // 21.12: powrót na plac — nic się tu nie ładuje, zdjęcie dobrowolne bez słowa „załadunku”
+  const nazwaZdjecia = p.baza_bez_towaru ? 'Zdjęcie' : zestaw ? (p.nasze ? 'Zdjęcie załadunku' : 'Zdjęcie dostawy') : 'Zdjęcie ładunku';
   return {
     htmlWz: () => (wz ? wz.html() : ''),
     htmlLadunku: () => `<label style="margin-top:16px">${nazwaZdjecia} <span class="slaby">(${zdjecieWymagane ? 'wymagane — jedno' : 'nieobowiązkowe — jedno'})</span></label>

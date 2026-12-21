@@ -225,6 +225,7 @@ const ETYKIETY_WYMOGOW = { podpis: 'podpis', zdjecie: 'zdjęcie', notatka: 'nota
 function zestawKierowcy(p, trasa) {
   const z = trasa && trasa.wymogi_kierowcy;
   if (!p || !z || typeof z !== 'object') return null;
+  if (p.baza_bez_towaru) return [];      // 21.12: powrót na plac (punkt bazy bez towaru) — bez zdjęcia i notatki
   const lista = z[p.nasze ? 'nasze' : 'klient'];
   return Array.isArray(lista) ? lista.filter(w => ['wz', 'zdjecie', 'notatka'].includes(w) && !(p.nasze && w === 'wz')) : [];
 }
@@ -236,6 +237,7 @@ function napisZestawu(p, lista) {
 function wymogiPunktu(p) {
   const zestaw = typeof zestawKierowcy === 'function' ? zestawKierowcy(p, typeof mojaTrasa !== 'undefined' ? mojaTrasa : null) : null;
   if (zestaw) return zestaw.filter(w => w !== 'wz');      // zdjęcie WZ zbiera pole WZ (wz.js), nie lista wymogów
+  if (p && p.baza_bez_towaru) return [];                  // 21.12: także starszy program (wymogi zapisane w punkcie)
   // Numer zamówienia kierowca wpisuje tylko w naszym miejscu (u klienta wpisuje go biuro i pola w telefonie nie ma) —
   // flaga przy kliencie (np. stary wiersz) nie może blokować zakończenia dostawy, której nie da się spełnić.
   return p ? String(p.wymogi || '').split(',')
@@ -320,7 +322,8 @@ function kartaPrzystanku(p, numer, klikalny, nastepny) {
   if (p.status !== 'oczekuje' && p.status !== 'odwolany' && !p.czeka_na_wyslanie) {
     if (p.do_przyjecia) dopiski.push('wysłane — biuro jeszcze nie zatwierdziło');
     else if (p.przyjeto_o) dopiski.push(p.przyjete_auto ? (ikonka('haczyk') + 'zatwierdzone automatycznie') : (ikonka('haczyk') + 'zatwierdzone przez biuro'));
-    if (p.zamkniete_auto) dopiski.push('zamknięte automatycznie (dowód był)');
+    // 21.12: 2 = punkt naszej bazy zamknięty przez program (auto w bazie albo minął czas dojazdu), 1 = dowód był
+    if (p.zamkniete_auto) dopiski.push(Number(p.zamkniete_auto) === 2 ? (ikonka('fabryka') + 'zamknięte automatycznie (auto w bazie)') : (ikonka('haczyk') + 'zamknięte automatycznie (dowód był)'));
   }
   if (p.status === 'odwolany') dopiski.push('biuro zdjęło ten punkt — nie jedź');
 
@@ -872,7 +875,8 @@ const PREFIKS_BEZ_DOWODU = 'Bez dowodu: ';
    zostawia towar), pytania nie ma. Czyste funkcje; brakiTwardeDostawy zostaje bez zmian. */
 const NAPIS_BRAKU_PLYT = 'potwierdzenie płyt (zaznacz jedno z dwóch)';
 function pytaOPlyty(p) {
-  return !!p && typeof p === 'object' && !!p.nasze && p.rodzaj !== 'dostawa';
+  // 21.12: powrót na plac (punkt bazy bez towaru, po wszystkich klientach) — nic stąd nie bierze, „Jestem” wystarcza
+  return !!p && typeof p === 'object' && !!p.nasze && p.rodzaj !== 'dostawa' && !p.baza_bez_towaru;
 }
 function brakSprawdzeniaPlyt(p, dane) {
   if (!pytaOPlyty(p)) return false;
