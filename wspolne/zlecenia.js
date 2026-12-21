@@ -620,18 +620,25 @@
     return `${ikona('aparat', 16)}Zdjęcie ładunku <span class="slaby" data-zdjecie-napis>(${jest ? 'jest' : w.wymagajZdjecia ? 'wymagane' : 'można pominąć'})</span>`;
   }
 
+  /* 21.12 (dzień testów): w „Zrobione” napis przy Zdjęciu i Notatce przestaje mówić „(wymagane)”, gdy już są — „(jest)”, jak Zdjęcie ładunku
+     i WZ obok (etykietaZdjeciaLadunku, poleWzFormularza) i jak ✓ na plakietce wymagań. Notatka zmienia się na żywo (odswiezBlokade). */
+  const napisPola = (wymagane, jest) => (jest ? 'jest' : wymagane ? 'wymagane' : 'można pominąć');
+  const polePrzyFormularzu = (kod, wymagane, jest, nazwa) =>
+    `${nazwa} <span class="slaby" data-napis-pola="${kod}" data-wymagane="${wymagane ? 1 : 0}">(${napisPola(wymagane, jest)})</span>`;
+
   function formularz(f) {
     const zrobione = f.rodzaj === 'wykonane';
     const brak = brakuje(f.wymagania, f);
     const pole = (wymagane, nazwa) => `${nazwa} <span class="slaby">(${wymagane ? 'wymagane' : 'można pominąć'})</span>`;
     const w = f.wymagania, juz = w.juz || {};
+    const zal = wymogiZaliczone(juz, f);
     const zeskanowane = new Set([].concat(juz.skany || [], f.skany || []));
     const doSkanu = (w.maszyny || []).filter(m => !zeskanowane.has(m));
     return `<div class="hala-zlecenie-formularz">
       ${zrobione && w.wymagajSkanu ? `<div class="hala-zlecenie-pole"><span class="hala-zlecenie-etykieta">${pole(!!doSkanu.length, 'Skan QR maszyny')}</span>
         <p class="hala-zlecenie-skan">${(w.maszyny || []).map(m => `<span class="hala-krok-wymogu ${zeskanowane.has(m) ? 'ok' : ''}">${zeskanowane.has(m) ? znakHtml('✓') : '○'} ${esc((w.nazwy || {})[m] || m)}</span>`).join(' ')}</p>
         ${doSkanu.length ? `<button type="button" class="hala-zlecenie-zdjecie brak" data-akcja="skanuj">${ikona('skan', 16)}Zeskanuj QR: ${esc(doSkanu.map(m => (w.nazwy || {})[m] || m).join(', '))}</button>` : ''}</div>` : ''}
-      ${zrobione ? `<div class="hala-zlecenie-pole"><span class="hala-zlecenie-etykieta">${w.zaladunek ? etykietaZdjeciaLadunku(w, f, juz) : pole(w.wymagajZdjecia && !juz.zdjecia, 'Zdjęcie')}${juz.zdjecia ? ` <span class="slaby">— już ${juz.zdjecia} w postępie</span>` : ''}</span>
+      ${zrobione ? `<div class="hala-zlecenie-pole"><span class="hala-zlecenie-etykieta">${w.zaladunek ? etykietaZdjeciaLadunku(w, f, juz) : polePrzyFormularzu('zdjecie', w.wymagajZdjecia, zal.zdjecie, 'Zdjęcie')}${juz.zdjecia ? ` <span class="slaby">— już ${juz.zdjecia} w postępie</span>` : ''}</span>
         <div class="hala-zlecenie-miniatury">${f.pliki.map((p, i) => `<span class="hala-zlecenie-miniatura"><img src="${esc(p.url)}" alt="Zdjęcie ${i + 1}">
             <button type="button" data-akcja="usun-zdjecie" data-nr="${i}" aria-label="Usuń zdjęcie ${i + 1}">${ikona('zamknij', 16)}</button></span>`).join('')}
           ${f.pliki.length < MAKS_ZDJEC ? `<label class="hala-zlecenie-zdjecie ${w.wymagajZdjecia && !f.pliki.length && !juz.zdjecia ? 'brak' : ''}">${ikona('aparat')}${f.pliki.length ? 'Jeszcze jedno' : 'Dodaj zdjęcie'}
@@ -640,7 +647,7 @@
       ${zrobione ? '' : `<label class="hala-zlecenie-pole"><span class="hala-zlecenie-etykieta">Co przeszkodziło?</span>
         <select data-powod-rodzaj><option value="" ${f.powodRodzaj ? '' : 'selected'}>— wybierz z listy —</option>${(f.powody || []).map(p =>
           `<option value="${esc(p.kod)}" ${p.kod === f.powodRodzaj ? 'selected' : ''}>${esc(p.nazwa)}</option>`).join('')}</select></label>`}
-      <label class="hala-zlecenie-pole"><span class="hala-zlecenie-etykieta">${zrobione ? pole(w.wymagajNotatki && !juz.notatka, 'Notatka') : 'Opisz krótko (kierownik to zobaczy)'}</span>
+      <label class="hala-zlecenie-pole"><span class="hala-zlecenie-etykieta">${zrobione ? polePrzyFormularzu('notatka', w.wymagajNotatki, zal.notatka, 'Notatka') : 'Opisz krótko (kierownik to zobaczy)'}</span>
         <textarea data-pole rows="3" maxlength="2000" placeholder="${zrobione ? 'Co zrobione, co zauważone' : esc('np. ' + przykladNieMoge(f.dzial))}">${esc(f.tekst)}</textarea></label>
       ${zrobione && !f.checklista ? polePilne(f) : ''}
       <p class="hala-zlecenie-brakuje" data-brakuje ${brak.length ? '' : 'hidden'}>${esc(komunikatBraku(f, brak))}</p>
@@ -677,6 +684,24 @@
     const p = el.querySelector('.hala-zlecenie-formularz [data-brakuje]');
     if (b) b.disabled = !!brak.length || !!f.wysyla || !!f.dodaje;
     if (p) { p.textContent = komunikatBraku(f, brak); p.hidden = !brak.length; }
+    // 21.12: plakietki wymagań na karcie idą za formularzem (wpisana notatka — ✓ od razu, bez przerysowania karty).
+    const zalF = wymogiZaliczone(f.wymagania && f.wymagania.juz, f);
+    // 21.12: „(wymagane)” → „(jest)” przy Notatce i Zdjęciu, gdy już są (bez przerysowania — kursor w notatce zostaje).
+    for (const n of el.querySelectorAll('.hala-zlecenie-formularz [data-napis-pola]')) {
+      const t = `(${napisPola(n.dataset.wymagane === '1', !!zalF[n.dataset.napisPola])})`;
+      if (n.textContent !== t) n.textContent = t;
+    }
+    const karta = b && b.closest ? b.closest('.hala-zlecenie') : null;
+    if (karta) {
+      const zal = zalF;
+      for (const k of karta.querySelectorAll('[data-wymog]')) {
+        const ok = !!zal[k.dataset.wymog];
+        if (k.classList.contains('ok') === ok) continue;
+        k.classList.toggle('ok', ok);
+        const znak = k.querySelector('[data-znak]');
+        if (znak) znak.innerHTML = ok ? znakHtml('✓') : '○';
+      }
+    }
   }
 
   /* „🧰 Odłóż narzędzia”: mistrz i — od R10 (właściciel 2026-11-09, D80) — kierownik zakładu; hub (kontrakt:
@@ -1116,15 +1141,26 @@
 
   /* D56: wymagania i postęp na karcie — co odhaczone (✓), co jeszcze (○), kto i kiedy dopisał krok; czynność, która
      zalicza zlecenie sama (próba KJ/lidera, przegląd UR). */
+  /* 21.12 (dzień testów): plakietki wymagań zaznaczają się w trakcie wypełniania „Zrobione” — zdjęcie dodane w formularzu, notatka wpisana
+     (jeszcze przed wysłaniem), WZ dołączone; wcześniej tylko po zapisanym postępie (z.juz). Czysta funkcja. */
+  function wymogiZaliczone(juz, f) {
+    const j = juz || {}, w = f && f.rodzaj === 'wykonane' ? f : null;
+    return { zdjecie: (j.zdjecia || 0) > 0 || !!(w && (w.pliki || []).length), notatka: !!j.notatka || !!(w && String(w.tekst || '').trim()),
+             wz: !!(w && (w.plikiWz || []).length) };
+  }
+
   function wymogiNaZywo(z, maszyny, s) {
     const nazwa = m => (maszyny[m] || {}).nazwa || m;
     const skany = new Set(z.juz.skany || []);
-    const krok = (ok, tekst) => `<span class="hala-krok-wymogu ${ok ? 'ok' : ''}">${ok ? znakHtml('✓') : '○'} ${tekst}</span>`;
+    const krok = (ok, tekst, wymog) => (wymog
+      ? `<span class="hala-krok-wymogu ${ok ? 'ok' : ''}" data-wymog="${wymog}"><span data-znak>${ok ? znakHtml('✓') : '○'}</span> ${tekst}</span>`
+      : `<span class="hala-krok-wymogu ${ok ? 'ok' : ''}">${ok ? znakHtml('✓') : '○'} ${tekst}</span>`);
+    const zal = wymogiZaliczone(z.juz, s && s.formularz && s.formularz.id === z.id ? s.formularz : null);
     const wymogi = [];
     if (z.wymagajSkanu) for (const m of z.maszyny) wymogi.push(krok(skany.has(m), `${ikona('skan', 14)}${esc(nazwa(m))}`));
-    if (z.wymagajZdjecia) wymogi.push(krok(z.juz.zdjecia > 0, `${z.spedycja ? 'zdjęcie ładunku' : 'zdjęcie'}${z.juz.zdjecia > 1 ? ` (${z.juz.zdjecia})` : ''}`));
-    if (z.wymagajWz) wymogi.push(krok(false, `${ikona('dokument', 14)}plik WZ`));          // 1.53.0: dołącza się przy „Zrobione”
-    if (z.wymagajNotatki) wymogi.push(krok(z.juz.notatka, 'notatka'));
+    if (z.wymagajZdjecia) wymogi.push(krok(zal.zdjecie, `${z.spedycja ? 'zdjęcie ładunku' : 'zdjęcie'}${z.juz.zdjecia > 1 ? ` (${z.juz.zdjecia})` : ''}`, 'zdjecie'));
+    if (z.wymagajWz) wymogi.push(krok(zal.wz, `${ikona('dokument', 14)}plik WZ`, 'wz'));          // 1.53.0: dołącza się przy „Zrobione”
+    if (z.wymagajNotatki) wymogi.push(krok(zal.notatka, 'notatka', 'notatka'));
     const CZYNNOSCI = { proba: ikona('proba', 16) + 'Zaliczy się samo, gdy zapiszesz próbę jakościową', przeglad: ikona('przeglady', 16) + 'Zaliczy się samo po przeglądzie UR' };
     const ostatnie = z.postep.slice(-3).map(e => `${esc(godzinaLok(e.czas))} ${e.skan ? `${ikona('skan', 14)}${esc(nazwa(e.skan))}` : ''}${[].concat(e.zdjecia || []).length ? ' ' + ikona('aparat', 14) : ''}${e.uwagi ? ` ${ikona('notatka', 14)}${esc(String(e.uwagi).slice(0, 60))}` : ''}`);
     return `${wymogi.length ? `<div class="hala-zlecenie-wymogi" aria-label="Wymagania">${wymogi.join('')}</div>` : ''}
@@ -1998,7 +2034,7 @@
   }
 
   const HalaZlecenia = { przykladNieMoge, zaladunekZadania, oknoZaladunku, oknoZaladunkow, pokazOknoZaladunkow, terminZaladunku, naglowekListy, zaladunkiDoOkna, zaladunkiPrzedKoncem, oknoPrzedKoncem, zaladunkiNaStart, oknoNaStart, czasDoTerminu, zmianaMagazynu, potwierdzZaladunek, pokazOknoZaladunku, pilnujZaladunku, numerZaleglego, ileKart, pilnujInfo, etykietaStatusu, maszynyZlecenia, juzZrobione, wymaganiaZ, zaliczSkan, dopiszPostep, wiersze, wierszeDla, przepadlo, poCzasieDoZrobienia, widoczneDla, krokiStatusu, otworzFormularz, mojeZgloszenia,
-                         brakuje, tekstBraku, skanMaszyny, doZrobienia, zalegle, rysujZalegle, rysuj, sledz, formularz, opisPowiadomienia,
+                         brakuje, tekstBraku, wymogiZaliczone, skanMaszyny, doZrobienia, zalegle, rysujZalegle, rysuj, sledz, formularz, opisPowiadomienia,
                          pozycjeWiersza, odhaczPozycje, zakonczJesliGotowe, otworzPozycje, doZamkniecia, zapytajOZamknieciu, pilnujZamkniecia, odlozZamkniecie: odloz, odlozoneZamkniecie: odlozoneTeraz, daneRozdzialu, rozdzialWiersza, mozeOdlozycNarzedzia, akcjeKarty, LIMIT_ZDJECIA,
                          TEKST_POPRZEDNIEJ, poprzedniaNiepelna, ostrzezPoprzednia, potwierdzKonto,
                          rodzajDoPotwierdzenia, formularzWToku };

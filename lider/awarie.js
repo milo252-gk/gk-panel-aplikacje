@@ -16,9 +16,9 @@
   const KLASA_PRIORYTETU = { zatrzymanie: 'alarm', ograniczenie: 'uwaga', drobna: 'neutral' };
 
   const stale = () => (hala.kontrakt && hala.kontrakt.stale) || {};
-  // Jedna linia (D51): po naprawie rusza maszyna, nie „linia” (W.coStoi).
-  const rusza = () => (L.magazyn() ? 'wózek' : W.coStoi(hala.slowniki));
-  const ruszyl = () => W.ruszyl(hala.slowniki, L.magazyn());          // Magazyn: „wózek ruszył”
+  // Jedna linia (D51): po naprawie rusza maszyna, nie „linia” (W.coStoi); Magazyn: „wózek ruszył”. 21.12: teksty potwierdzenia zależą
+  // od tego, czy awaria zatrzymała linię (W.potwierdzenieNaprawy) — przy ograniczeniu i drobnej usterce „potwierdź naprawę”.
+  const teksty = zatrzymuje => W.potwierdzenieNaprawy(zatrzymuje, hala.slowniki, L.magazyn());
 
   // Magazyn (2026-11-26) zgłasza awarie wózków widłowych: „linia” to dział (W.LINIA_AWARII_MAGAZYNU), nie linia produkcji.
   const linia = () => L.magazyn() ? W.LINIA_AWARII_MAGAZYNU : L.linia();
@@ -243,16 +243,16 @@
     const w = wiersze(x => x.id === id)[0];
     if (!w) return;                    // test 19.12: awaria spoza bieżącej listy (zmiana linii w trakcie) — bez TypeError
     L.okno({
-      tytul: `Czy ${ruszyl()}?`,
+      tytul: teksty(w.zatrzymuje).pytanie,
       html: `<div class="karta-awarii">
           <div><b>${esc(w.maszynaNazwa)}</b> <span class="slaby">${esc(w.maszyna)} · ${esc(w.numer)}</span></div>
           ${w.opisNaprawy ? `<p><span class="slaby">Utrzymanie Ruchu:</span> ${esc(w.opisNaprawy)}</p>` : ''}
           ${w.zdjeciaNaprawy.length ? '<div class="galeria-naprawy"></div>' : ''}
-          <p class="slaby">Przestój: <span data-od="${esc(Date.parse(w.czasZgloszenia) || '')}">${esc(Hala.formatLicznika(w.przestojMs))}</span></p>
+          <p class="slaby">${W.podpisLicznika(w.zatrzymuje)}: <span data-od="${esc(Date.parse(w.czasZgloszenia) || '')}">${esc(Hala.formatLicznika(w.przestojMs))}</span></p>
         </div>
         <form class="formularz">
           <textarea name="uwagi" rows="2" maxlength="1000" placeholder="Uwagi (opcjonalnie)"></textarea>
-          <button type="submit" class="zielony szeroki duzy">Potwierdzam — ${rusza()} pracuje</button>
+          <button type="submit" class="zielony szeroki duzy">${esc(teksty(w.zatrzymuje).zatwierdz)}</button>
           <button type="button" class="szeroki" data-nie>Nadal nie działa</button>
         </form>`,
       poOtwarciu: el => {
@@ -313,12 +313,12 @@
       ${w.mechanik ? `<div class="slaby">Pracownik UR: ${esc(w.mechanik)}</div>` : ''}
       ${w.powodWstrzymania ? `<div class="tekst-uwaga">Wstrzymana: ${esc(w.powodWstrzymania)}</div>` : ''}
       ${w.opisNaprawy && w.doPotwierdzenia ? `<div>Utrzymanie Ruchu: ${esc(w.opisNaprawy)}</div>` : ''}
-      <div class="przestoj">Przestój <b ${w.aktywny ? `data-od="${esc(Date.parse(w.czasZgloszenia) || '')}"` : ''}>${esc(Hala.formatLicznika(w.przestojMs))}</b>
+      <div class="przestoj">${W.podpisLicznika(w.zatrzymuje)} <b ${w.aktywny ? `data-od="${esc(Date.parse(w.czasZgloszenia) || '')}"` : ''}>${esc(Hala.formatLicznika(w.przestojMs))}</b>
         <span class="slaby">od ${esc(w.godzZgloszenia)}</span></div>
       ${w.aktywny ? `<div class="akcje">
-        ${w.doPotwierdzenia && w.mozePotwierdzic ? `<p class="pytanie-potwierdzenia">Naprawa zakończona — czy ${esc(ruszyl())}? Przestój liczy się do potwierdzenia.</p>
+        ${w.doPotwierdzenia && w.mozePotwierdzic ? `<p class="pytanie-potwierdzenia">Naprawa zakończona — ${esc(teksty(w.zatrzymuje).pytanie.replace(/^Czy/, 'czy'))}${w.zatrzymuje ? ' Przestój liczy się do potwierdzenia.' : ''}</p>
                                <button type="button" data-a="odrzuc">Nadal nie działa</button>
-                               <button type="button" class="zielony" data-a="potwierdz">${ruszyl().charAt(0).toUpperCase() + ruszyl().slice(1)}</button>` : ''}
+                               <button type="button" class="zielony" data-a="potwierdz">${esc(teksty(w.zatrzymuje).przycisk)}</button>` : ''}
         <button type="button" class="maly" data-a="komentarz">Notatka</button>
         ${w.mozeAnulowac ? '<button type="button" class="maly" data-a="anuluj">Odwołaj</button>' : ''}
       </div>` : ''}
@@ -389,7 +389,7 @@
 
   L.wezwania.push(() => wiersze(a => a.aktywny && a.status === 'oczekuje_potwierdzenia').filter(w => w.mozePotwierdzic).map(w => ({
     klasa: 'uwaga', akcja: () => potwierdz(w.id),   // słownik kolorów 16.12: czeka na decyzję lidera = żółty
-    html: `<b>${esc(w.maszyna)} naprawiona</b> — potwierdź, że ${ruszyl()}${L.ik('szewron-prawo', 16)}` })));
+    html: `<b>${esc(w.maszyna)} naprawiona</b> — ${esc(teksty(w.zatrzymuje).wezwanie)}${L.ik('szewron-prawo', 16)}` })));
 
   // Plakietka na zakładce „Awaria”: ile aktywnych na linii.
   L.poRysowaniu.push(() => L.plakietka('awarie', wiersze(a => a.aktywny).length));
@@ -405,7 +405,8 @@
     if (L.magazyn() ? (obiekt.dane || {}).zglosil !== (hala.pracownik || {}).id : obiekt.linia !== L.linia()) return;
     const m = (obiekt.dane || {}).maszyna || '';
     if (obiekt.status === 'oczekuje_potwierdzenia') {
-      L.powiadom(`${m}: naprawa zakończona`, `Potwierdź, że ${ruszyl()}`, { tag: 'awaria-' + id, adres: '#awarie' });
+      const wz = teksty(!!((stale().priorytety || []).find(p => p.kod === (obiekt.dane || {}).priorytet) || { zatrzymuje: true }).zatrzymuje).wezwanie;
+      L.powiadom(`${m}: naprawa zakończona`, wz.charAt(0).toUpperCase() + wz.slice(1), { tag: 'awaria-' + id, adres: '#awarie' });
       L.komunikat(`${m}: naprawa zakończona — potwierdź`, 'ok', 'awaria-' + id);
     } else {
       L.komunikat(`${m}: ${obiekt.etykieta || obiekt.status}`, 'info', 'awaria-' + id);

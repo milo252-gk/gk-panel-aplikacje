@@ -312,11 +312,19 @@
      rzadkie rzeczy — przekazanie, notatka, priorytet, fałszywy alarm — pod „Więcej”. Gdy na wierzchu nie byłoby nic
      (np. czeka na lidera: zostaje priorytet i notatka), nie chowamy ich za „Więcej” — jedno dotknięcie mniej. */
   const KROKI_WIECEJ = ['awaria.przypisana', 'awaria.komentarz', 'awaria.sklasyfikowana', 'awaria.anulowana'];
+  /* 21.12 (dzień testów, STYL-GK): przyciski stoją po dwa w rzędzie; główny krok i skan zajmują cały rząd. Gdy zwykłych zostaje
+     nieparzyście, ostatni („Wstrzymaj” obok „Zakończ naprawę”) też bierze cały rząd — zamiast samotnej połówki. */
+  const NA_CALY_RZAD = a => !!a.glowny || a.typ === 'awaria.naprawa_rozpoczeta';
+  function calyRzad(lista) {
+    const pol = lista.filter(a => !NA_CALY_RZAD(a));
+    const ostatni = pol.length % 2 ? pol[pol.length - 1] : null;
+    return lista.map(a => (a === ostatni ? Object.assign({}, a, { cala: true }) : a));
+  }
   function ukladAkcji(akcje) {
     const lista = akcje || [];
     const wierzch = lista.filter(a => !KROKI_WIECEJ.includes(a.typ));
     const wiecej = KROKI_WIECEJ.map(t => lista.find(a => a.typ === t)).filter(Boolean);
-    return wierzch.length ? { wierzch, wiecej } : { wierzch: wiecej, wiecej: [] };
+    return wierzch.length ? { wierzch: calyRzad(wierzch), wiecej: calyRzad(wiecej) } : { wierzch: calyRzad(wiecej), wiecej: [] };
   }
 
   /* Lider Utrzymania Ruchu (albo admin) — Plan i KPI. Mechanik KPI nie ogląda (UI etap 2): liczby są dla tego, kto rozlicza dział. */
@@ -1214,7 +1222,12 @@
 
   // ------------------------------------------------------------ UI etap 3 (2026-10-12, ocena właściciela)
 
+  /* 21.12 (dzień testów): „przestój” tylko przy priorytecie, który zatrzymuje linię (Zatrzymanie linii); „Praca z ograniczeniem”
+     i usterka drobna — „czas awarii” (linia pracuje, więc to nie przestój). Licznik i KPI bez zmian. */
+  const podpisLicznika = zatrzymuje => (zatrzymuje ? 'przestój' : 'czas awarii');
+
   global.URWidok = {
+    podpisLicznika,
     kodMaszynyZFrazy, pozycjeSzukania, planWWiecej, liczbaPL, napisStoiListy, nazwaPriorytetuAwarii, tytulPaczki, doPrzekazania,
     BRAK_ZDJECIA_MASZYNY, ZACZNIJ_BEZ_SKANU, daneStartu, wymagaZdjeciaMaszyny, pytanieBezSkanu, oknoBezQr, KLUCZ_OKNA_BEZ_QR,
     czekaNaCiebie, wieleLinii, dzienRoboczy, maszynyBezHarmonogramu, opcjeKart, kolizjaPlanowania, filtryKpi, oknoPlanuKpi, bladZapytania, czekaNaWyslanie,

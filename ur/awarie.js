@@ -33,7 +33,7 @@
   function kartaListy(w) {
     return `<a class="karta awaria ${klasaPriorytetu(w)} ${w.moja ? 'moja' : ''} ${esc(w.status)}" href="#awaria/${encodeURIComponent(w.id)}"
       aria-label="Awaria ${esc(w.numer)}: ${esc(w.maszynaNazwa)}, ${esc(w.etykieta)}${w.aktywny ? '' : ' (zamknięta)'}">
-      <div class="przestoj">${licznik(w)}<small>${w.aktywny ? 'przestój' : esc(w.etykieta)}</small></div>
+      <div class="przestoj">${licznik(w)}<small>${w.aktywny ? W.podpisLicznika(w.zatrzymuje) : esc(w.etykieta)}</small></div>
       <div class="maszyna"><b>${esc(w.maszynaNazwa)}</b> <span class="slaby">${esc(w.maszyna)}${W.wieleLinii(hala.slowniki) ? ` · <span class="nazwa-linii">${esc(w.liniaNazwa)}</span>` : ''}</span></div>
       <div class="znaczniki">
         <span class="znacznik ${KLASA_STATUSU[w.status] || 'neutral'}">${esc(w.etykieta)}${w.powodWstrzymania ? ': ' + esc(w.powodWstrzymania) : ''}</span>
@@ -166,7 +166,7 @@
     // Krok ze skanem maszyny ma ikonę skanu, jak „Skanuj maszynę i zacznij” w przeglądzie (przegląd graficzny 2026-12-06).
     // 20.12 (decyzja właściciela, „QR albo zdjęcie”): pod krokiem ze skanem drugi przycisk „Zacznij bez skanu” — wtedy przy
     // „Zakończ naprawę” obowiązkowe zdjęcie maszyny (W.daneStartu, wymagane_jesli w kontrakcie).
-    const przycisk = x => `<button type="button" data-krok="${esc(x.typ)}" class="${x.glowny ? 'glowny' : ''} ${x.alarm ? 'alarm' : ''}${x.typ === 'awaria.naprawa_rozpoczeta' ? ' wlasny-skan' : ''}">${x.typ === 'awaria.naprawa_rozpoczeta' ? UR.ik('skan', 20) : ''}${esc(x.tekst)}</button>` +
+    const przycisk = x => `<button type="button" data-krok="${esc(x.typ)}" class="${x.glowny ? 'glowny' : ''} ${x.alarm ? 'alarm' : ''}${x.cala ? ' cala' : ''}${x.typ === 'awaria.naprawa_rozpoczeta' ? ' wlasny-skan' : ''}">${x.typ === 'awaria.naprawa_rozpoczeta' ? UR.ik('skan', 20) : ''}${esc(x.tekst)}</button>` +
       (x.typ === 'awaria.naprawa_rozpoczeta' ? `<button type="button" data-krok="${esc(x.typ)}" data-bez-qr>${esc(W.ZACZNIJ_BEZ_SKANU)}</button>` : '');
     const d = a.dane || {};
     const komentarze = d.komentarze || [];
@@ -174,7 +174,7 @@
       <a class="wstecz" href="#awarie">${UR.ik('szewron-lewo', 18)}Awarie</a>
       <section class="karta naglowek-awarii ${klasaPriorytetu(w)}">
         <div class="maszyna"><b>${esc(w.maszynaNazwa)}</b> <span class="slaby">${esc(w.maszyna)}</span></div>
-        <div class="licznik-duzy" aria-label="Przestój">${licznik(w)}</div>
+        <div class="licznik-duzy" aria-label="${W.podpisLicznika(w.zatrzymuje) === 'przestój' ? 'Przestój' : 'Czas awarii'}">${licznik(w)}</div>
         <div class="wiersz">
           <span class="znacznik ${KLASA_STATUSU[w.status] || 'neutral'}">${esc(w.etykieta)}${w.powodWstrzymania ? ': ' + esc(w.powodWstrzymania) : ''}</span>
           ${stoi(w) ? `<span class="znacznik alarm">${esc(w.stoiNapis)}</span>` : ''}
@@ -395,7 +395,7 @@
         <h3>Typ usterki</h3>${UR.chipy('typ_usterki', stale.typy_usterek || [], typ ? [typ] : [])}
         <label>Części (opcjonalnie)<input name="czesci" maxlength="1000" value="${esc(b.czesci || '')}" placeholder="np. czujnik PNP M12, 2 szt." data-bez-fokusu></label>
         ${zdjecieMaszyny ? `<h3>Zdjęcie maszyny (obowiązkowe)</h3><p class="slaby">Naprawę zaczęto bez skanu QR — zrób zdjęcie maszyny.</p>` : '<h3>Zdjęcia (opcjonalnie)</h3>'}${UR.poleZdjec('zdjecia', b.zdjecia || [])}
-        <p class="slaby">Potem ${W.awariaWozka(a) ? 'Lider Magazynu potwierdzi, że wózek ruszył' : `lider potwierdzi, że ${W.wieleLinii(hala.slowniki) ? 'linia ruszyła' : 'maszyna ruszyła'}`} — do tego czasu przestój biegnie.</p>`,
+        <p class="slaby">Potem ${W.awariaWozka(a) ? 'Lider Magazynu potwierdzi, że wózek ruszył' : `lider potwierdzi, że ${W.wieleLinii(hala.slowniki) ? 'linia ruszyła' : 'maszyna ruszyła'}`}${W.zatrzymuje(a, stale) ? ' — do tego czasu przestój biegnie' : ''}.</p>`,
       przyciski: [{ tekst: 'Anuluj', wartosc: false }, { tekst: 'Zakończ naprawę', wartosc: true, glowny: true,
         sprawdz: f => W.bledyZakonczenia(formularz(f), zdjecieMaszyny)[0] || null }],
       przy: form => form.addEventListener('input', () => hala.brudnopis.zapisz(klucz, formularz(new FormData(form)))),

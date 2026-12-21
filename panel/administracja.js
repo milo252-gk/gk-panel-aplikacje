@@ -277,9 +277,8 @@
     if (el.dataset.odcisk === 'konto') return;
     el.dataset.odcisk = 'konto';
     el.innerHTML = '<div data-moje-konto></div>';
-    HalaKonto.sekcjaKonta(el.firstElementChild, hala, { aplikacja: 'panel', komunikat: P.komunikat, wyloguj: P.wyloguj,
-      dodatki: [{ tekst: 'Kody QR aplikacji', ikona: 'telefon', kod: 'kody-aplikacji', tylkoKomputer: true,
-                  akcja: () => HalaKonto.aplikacjeNaTelefon(hala, { aplikacja: 'panel', komunikat: P.komunikat }) }] });
+    // 21.12 (właściciel): bez „Kody QR aplikacji” — są na wierzchu: telefon „Więcej”, komputer stopka menu nad Instrukcją (powloka.js).
+    HalaKonto.sekcjaKonta(el.firstElementChild, hala, { aplikacja: 'panel', komunikat: P.komunikat, wyloguj: P.wyloguj });
   }
 
   // ------------------------------------------------------------ logowania i kody QR (STYL-GK §8)
@@ -1541,8 +1540,8 @@
       </section>
       ${s.serwer ? `<section class="admin-linia">
         <h3><span>Aktualizacja serwera <span class="znacznik ${s.serwer.kolor}">${esc(s.serwer.stan)}</span></span>
-          <button type="button" class="maly" data-akcja="do-serwera-gk">Otwórz „Serwer GK”</button></h3>
-        <p class="slaby">Wersja serwera i przycisk „Zaktualizuj teraz” są w pierwszej pozycji Ustawień — „Serwer GK”.</p>
+          <button type="button" class="maly" data-akcja="do-serwera-gk">Otwórz „Aktualizacja serwera”</button></h3>
+        <p class="slaby">Wersja serwera i przycisk „Zaktualizuj teraz” są w pierwszej pozycji Ustawień — „Aktualizacja serwera”.</p>
       </section>` : ''}
       <section class="admin-linia">
         <h3><span>GK Strefa Płyt i GK Flota</span></h3>

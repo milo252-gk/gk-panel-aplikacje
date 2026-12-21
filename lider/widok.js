@@ -1053,10 +1053,26 @@
     try { return { data: m[1], nr: decodeURIComponent(m[2]) }; } catch (e) { return null; }
   }
 
+  /* 21.12 (dzień testów): „Przestój” tylko przy priorytecie, który zatrzymuje linię; „Praca z ograniczeniem” i usterka drobna —
+     „Czas awarii” (linia pracuje). Licznik i KPI bez zmian. Jak URWidok.podpisLicznika. */
+  const podpisLicznika = zatrzymuje => (zatrzymuje ? 'Przestój' : 'Czas awarii');
+  /* 21.12 (koordynator, dzień testów): „potwierdź, że linia ruszyła” tylko przy awarii, która linię zatrzymała (spójnie z podpisLicznika).
+     Praca z ograniczeniem i usterka drobna — linia pracowała cały czas, więc lider potwierdza naprawę, nie ruszenie linii. Magazyn: wózek. */
+  function potwierdzenieNaprawy(zatrzymuje, slowniki, magazyn) {
+    if (!zatrzymuje) {
+      return { wezwanie: 'potwierdź naprawę', pytanie: 'Czy naprawa jest w porządku?', przycisk: 'Naprawa w porządku',
+               zatwierdz: 'Potwierdzam — naprawa w porządku' };
+    }
+    const r = ruszyl(slowniki, magazyn), co = magazyn ? 'wózek' : coStoi(slowniki);
+    return { wezwanie: `potwierdź, że ${r}`, pytanie: `Czy ${r}?`, przycisk: r.charAt(0).toUpperCase() + r.slice(1),
+             zatwierdz: `Potwierdzam — ${co} pracuje` };
+  }
+
   global.LiderWidok = {
+    podpisLicznika,
     kafelekMaszyny, bezOdrzuconych, zakladkaSpedycji, celSpedycji,
     mozeSpedycje, spedycjaNaPasku, spedycja, naglowekDnia, trasaSpedycji, stanZaladunku, SPEDYCJA_NIEAKTUALNA_MS, NAPIS_WZ_BEZ_NUMERU,
-    wieleLinii, nazwaPriorytetu, coStoi, napisStoiListy, ruszyl, rodzajeZdarzenObsady, skanProby, punktyAudytuBhp, kluczBrudnopisu, zmianaFormularza, czekaNaWyslanie,
+    wieleLinii, nazwaPriorytetu, coStoi, napisStoiListy, ruszyl, potwierdzenieNaprawy, rodzajeZdarzenObsady, skanProby, punktyAudytuBhp, kluczBrudnopisu, zmianaFormularza, czekaNaWyslanie,
     opisCzekajacych, zakonczonaNaZmianie, przyciskiZmiany, zgloszenieZaczete, przebudowacZgloszenie, zgloszenieRozwiniete, napisZgloszenia, awarieNaEkranie, liczbyProby,
     maksPola, licznikZnakow, sprawdzOdpowiedz, ekranZAdresu, nazwaTypu,
     godzina, godzinyKrotko, dataKrotka, opisZmiany, liczebnik, nazwaPracownika, nazwaLinii, liniePosortowane, liniaStartowa, dzialZlecen, listaChecklisty, przyjecieChecklisty, stanKonca, profilMagazynu, ukryteEkrany, ekranStartowy, wozkiMagazynu, LINIA_AWARII_MAGAZYNU, mozeRcp, rcpOsoba, rcpPodsumowanie, NAJPIERW_PRZYJMIJ, PODPIS_BLOKADY, bezKopiiLinii, kategorieOsoby, opisDzialuListy, tekstBleduZapisu, tytulPowiadomieniaZadania, mojeProby, mojRaportWyslany,

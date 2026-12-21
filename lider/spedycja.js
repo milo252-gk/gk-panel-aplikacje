@@ -77,9 +77,10 @@
         <span class="slaby sped-trasa-opis">${esc(opis)}</span>
       </summary>
       <h3 class="sped-zaladuj">Co załadować — kolejność rozładunku</h3>
-      ${t.punkty.length ? `<ol class="sped-punkty">${t.punkty.map(punkt).join('')}</ol>` : '<p class="slaby">Trasa nie ma jeszcze punktów.</p>'}
+      ${t.punkty.length ? `<ol class="sped-punkty">${t.punkty.map(punkt).join('')}</ol>`
+        : `<p class="slaby">Trasa nie ma jeszcze punktów${t.czekaZaladunek ? ' — zadanie „Załaduj auto” jeszcze nie powstało' : ''}.</p>`}
       ${t.zaladunek ? `<p class="sped-zaladunek">${esc(t.zaladunek)}</p>` : ''}
-      ${t.czekaZaladunek ? `<p class="slaby sped-czeka-zaladunek">${esc(t.czekaZaladunek)}</p>` : ''}
+      ${t.czekaZaladunek && t.punkty.length ? `<p class="slaby sped-czeka-zaladunek">${esc(t.czekaZaladunek)}</p>` : ''}
     </details>`;
   }
 

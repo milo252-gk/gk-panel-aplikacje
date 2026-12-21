@@ -64,7 +64,7 @@
         <div class="lista" id="harmonogram">${harm.map(h => `<button type="button" class="karta" data-harmonogram="${esc(h.klucz)}" style="text-align:left">
           <b>${esc(h.maszynaNazwa)}</b> <span class="slaby">${esc(h.maszyna)}</span><br>
           <span>${esc(h.kartaNazwa)} · ${esc(h.co_ile)}</span> <span class="slaby">od ${esc(W.dataPelna(h.od))}${h.mechanikNazwa ? ' · ' + esc(h.mechanikNazwa) : ''}</span>
-          ${h.zepsuty ? '<br><span class="zepsuty">Maszyny albo karty już nie ma — usuń tę pozycję</span>' : ''}</button>`).join('') || (karty.length ? '<div class="pusto"><p>Harmonogram jest pusty.</p><button type="button" class="odbierz pusto-nowe" data-klik="#dodaj-harmonogram">+ Dodaj do harmonogramu</button></div>' : '<p class="pusto">Harmonogram jest pusty.</p>')}</div>
+          ${h.zepsuty ? '<br><span class="zepsuty">Maszyny albo karty już nie ma — usuń tę pozycję</span>' : ''}</button>`).join('') || (karty.length ? '<div class="pusto"><p>Harmonogram jest pusty.</p></div>' : '<p class="pusto">Harmonogram jest pusty.</p>')}</div>
         ${bezPlanu.length ? `<h2 class="tekst-uwaga">Maszyny bez harmonogramu <span class="znacznik uwaga">${bezPlanu.length}</span></h2>
           <p class="slaby">Te maszyny nie dostaną żadnego przeglądu, dopóki nie dodasz ich do harmonogramu.</p>
           <div class="lista" id="bez-harmonogramu">${bezPlanu.map(m => `<button type="button" class="karta" data-dodaj-maszyne="${esc(m.kod)}" style="text-align:left">

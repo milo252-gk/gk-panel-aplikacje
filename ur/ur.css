@@ -259,7 +259,7 @@ body.kpi-ur .tylko-kpi { display: flex !important; }
 .akcje .glowny, .akcje .zielony { grid-column: 1 / -1; min-height: 72px; font-size: 16px; } @media (max-width: 820px) { .akcje .glowny, .akcje .zielony { font-size: 18px; } }
 .akcje button { min-height: 56px; }
 /* 20.12: „Zacznij bez skanu” pod krokiem ze skanem — na całą szerokość, jak „Zacznij bez skanu” w przeglądzie. */
-.akcje [data-bez-qr], .akcje .wlasny-skan { grid-column: 1 / -1; }
+.akcje [data-bez-qr], .akcje .wlasny-skan, .akcje .cala { grid-column: 1 / -1; }
 /* Przy „Jadę” jako głównym krok ze skanem był w pół szerokości (na telefonie w dwóch liniach), a „Zacznij bez skanu” pod nim
    w całej — para skan / bez skanu stoi teraz jedna pod drugą na całą szerokość, jak w przeglądzie (test UR 21.12 w nocy). */
 /* Karta awarii (UI etap 2): rzadkie kroki (przekaż, notatka, priorytet, fałszywy alarm) pod „Więcej” —

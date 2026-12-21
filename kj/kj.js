@@ -364,6 +364,9 @@
     $('logowanie').hidden = z;
     $('aplikacja').hidden = !z;
     document.body.classList.toggle('kierownik-kj', z && KJ.kierownikKJ());
+    // 21.12 (właściciel): „Próba” w menu tylko dla tych, którzy mogą ją zapisać — Prezes (podgląd) jej nie widzi (powłoka pomija ukryte).
+    const menuProby = document.querySelector('.hala-menu [data-ekran="proba"]');
+    if (menuProby) menuProby.hidden = z && !KJ.mozna('proba.zarejestrowana');
     rysujPasek();
     if (z) { rysujNaglowek(); pokazEkran(); } else if (global.matchMedia && global.matchMedia('(pointer: fine)').matches) { setTimeout(() => $('identyfikator').focus(), 0); }   // na telefonie fokus = klawiatura zasłania pół ekranu
   }
@@ -446,7 +449,7 @@
     rysuj(el) {
       el.innerHTML = `<h1>Więcej</h1>
         <nav class="menu">
-          ${W.pozycjeMenuWWiecej(document.documentElement.classList.contains('gk-powloka-menu')).map(([a, t]) => `<a class="przycisk tylko-telefon" href="#${a}">${t}</a>`).join('')}
+          ${W.pozycjeMenuWWiecej(document.documentElement.classList.contains('gk-powloka-menu'), KJ.mozna('proba.zarejestrowana')).map(([a, t]) => `<a class="przycisk tylko-telefon" href="#${a}">${t}</a>`).join('')}
           <a class="przycisk" href="#pareto">Najczęstsze wady</a>
           <a class="przycisk" href="#partie">Partie brakowe</a>
           ${KJ.kierownikKJ() ? '' : `<a class="przycisk" href="#katalog">${esc(W.tytulKatalogu(false))}</a>`}

@@ -1404,8 +1404,8 @@ dialog.ma-x :is(h2, h3):first-of-type { padding-right: 44px; }
   .hala-uklad > .naglowek .zmiana { flex-shrink: 1; white-space: normal; text-overflow: clip; line-height: 1.15; }
   /* Godziny („14:00–22:00”) schodzą do drugiej linii w całości — nie łamią się na myślniku (od podpisu „Personalizacja”, 11.12, także na 360–375 px). */
   .hala-uklad > .naglowek .zmiana :is(span, .slaby) { white-space: nowrap; }
-  .hala-uklad > .naglowek .zmiana .zm-godziny { display: none; }
-  .hala-uklad > .naglowek .zmiana .zm-do { display: inline; }
+  /* 21.12 (dzień testów): na telefonie też pełne godziny „Zmiana I 06:00–14:00” — jak w Produkcji (lider); dawne „· do 14:00” (A5)
+     zostaje w HTML (.zm-do), ale schowane — UR, KJ i Zakład mają ten sam nagłówek co Produkcja. */
 }
 
 /* --- żółty pasek „Czeka na wysłanie” pod nagłówkiem (konto.js → pasekCzeka): widać go tylko, gdy coś czeka */

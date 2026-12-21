@@ -751,7 +751,8 @@
      (html.gk-powloka-menu) są zawsze w menu powłoki — po lewej albo w jej arkuszu „Więcej” — a ramka obok menu ma < 821 px przy oknie
      821–1060 px, więc sama klasa .tylko-telefon ich nie chowała i ekran „Więcej” modułu je powtarzał. */
   const POZYCJE_MENU_W_WIECEJ = [['plan', 'Próbkowanie'], ['proba', 'Próba'], ['reklamacje', 'Reklamacje']];
-  const pozycjeMenuWWiecej = (wMenuPowloki) => (wMenuPowloki ? [] : POZYCJE_MENU_W_WIECEJ.slice());
+  // 21.12 (właściciel): bez prawa zapisu próby (Prezes — tylko podgląd) nie ma pozycji „Próba” (mozeProbe === false).
+  const pozycjeMenuWWiecej = (wMenuPowloki, mozeProbe) => (wMenuPowloki ? [] : POZYCJE_MENU_W_WIECEJ.filter(([a]) => a !== 'proba' || mozeProbe !== false));
 
   global.KJWidok = {
     aktywneAwarie, pozycjeMenuWWiecej,
