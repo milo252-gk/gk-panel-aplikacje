@@ -344,8 +344,8 @@ dialog.podglad-zdjecia:not([open]) { display: none; }
 .podglad-zdjecia.przyblizanie .podglad-ramka img { cursor: zoom-in; touch-action: none; transform-origin: center; will-change: transform; }
 .podglad-zdjecia.przyblizone .podglad-ramka img { cursor: grab; }
 /* D47: zdjęcie ze zgłoszenia awarii na karcie — mniejsze, żeby lista awarii została listą. */
-.galeria-awarii { margin: 4px 0; }
-.galeria-awarii .galeria img { width: 72px; height: 72px; }
+.galeria-awarii, .galeria-naprawy { margin: 4px 0; }
+.galeria-awarii .galeria img, .galeria-naprawy .galeria img { width: 72px; height: 72px; }
 .miniatura .usun { position: absolute; top: -8px; right: -8px; min-height: 44px; width: 44px; padding: 0; border-radius: 50%;
   background: var(--nakladka); color: var(--na-nakladce); border: 0; }
 .dodaj-zdjecie { display: inline-flex; align-items: center; justify-content: center; min-height: var(--dotyk); }

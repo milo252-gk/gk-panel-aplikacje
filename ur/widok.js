@@ -435,7 +435,7 @@
     const ok = k.rodzaj === 'maszyny' && k.kod === oczekiwana;
     let blad = null;
     if (!ok) {
-      if (k.rodzaj === 'maszyny') blad = `To ${nazwaMaszyny(slowniki, k.kod)} (${k.kod}), a potrzebna ${nazwaMaszyny(slowniki, oczekiwana)} (${oczekiwana}).`;
+      if (k.rodzaj === 'maszyny') blad = `To ${nazwaMaszyny(slowniki, k.kod)} (${k.kod}), nie ta maszyna. Zeskanuj kod maszyny: ${nazwaMaszyny(slowniki, oczekiwana)} (${oczekiwana}).`;   // 21.12: „a potrzebna Robot…” — rodzaj nazwy nie pasował
       // „Zeskanuj kod maszyny: Pilarka 1” — nazwy nie odmienimy, więc nie po „na” (audyt 2026-10-12).
       else if (k.rodzaj) blad = `To kod ${k.rodzaj === 'stanowiska' ? 'stanowiska' : k.rodzaj === 'linie' ? 'linii' : 'identyfikatora'}, nie maszyny. Zeskanuj kod maszyny: ${nazwaMaszyny(slowniki, oczekiwana)} (${oczekiwana}).`;
       else blad = `Nieznany kod „${k.kod}”. Zeskanuj kod maszyny: ${nazwaMaszyny(slowniki, oczekiwana)} (${oczekiwana}).`;

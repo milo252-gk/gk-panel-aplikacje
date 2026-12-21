@@ -1944,6 +1944,49 @@
 
   // ---------------------------------------------------------------- zdjęcia
 
+  /* Właściciel 21.12.2026: „pilnuj, żeby nikt nie mógł wysłać mi czarnego zdjęcia — dla mnie to jest oszukiwanie, oczekuję zdjęcia
+     z czymś widocznym”. Po zmniejszeniu liczymy jasność Y = 0,299 R + 0,587 G + 0,114 B z pikseli miniatury: średnia poniżej progu =
+     czarne / zakryty obiektyw, odchylenie poniżej progu = jednolite (ściana, plansza, palec na obiektywie). Progi w jednym miejscu —
+     te same w GK Strefa Płyt (bliźniak). Ocena jest czystą funkcją (dane RGBA → wynik), żeby testy nie potrzebowały płótna. */
+  const PROGI_ZDJECIA = { srednia: 28, odchylenie: 10, krok: 4, bok: 128 };
+  const TEKST_ZDJECIE_NIC_NIE_WIDAC = 'Na zdjęciu nic nie widać — jest za ciemne albo jednolite. Zrób zdjęcie jeszcze raz, przy świetle, tak żeby było widać maszynę albo towar.';
+  const KOD_ZDJECIE_NIC_NIE_WIDAC = 'zdjecie_nic_nie_widac';
+  function ocenaZdjecia(dane, progi) {
+    const p = Object.assign({}, PROGI_ZDJECIA, progi || {});
+    const krok = Math.max(1, Math.floor(p.krok)) * 4;
+    let n = 0, s = 0, s2 = 0;
+    for (let i = 0; i + 2 < (dane ? dane.length : 0); i += krok) {
+      const y = 0.299 * dane[i] + 0.587 * dane[i + 1] + 0.114 * dane[i + 2];
+      s += y; s2 += y * y; n++;
+    }
+    if (!n) return { srednia: 0, odchylenie: 0, ok: false, powod: 'puste' };
+    const srednia = s / n, odchylenie = Math.sqrt(Math.max(0, s2 / n - srednia * srednia));
+    const powod = srednia < p.srednia ? 'ciemne' : odchylenie < p.odchylenie ? 'jednolite' : null;
+    return { srednia, odchylenie, ok: !powod, powod };
+  }
+  function bladNicNieWidac() {
+    const e = new Error(TEKST_ZDJECIE_NIC_NIE_WIDAC);
+    e.kod = KOD_ZDJECIE_NIC_NIE_WIDAC;
+    return e;
+  }
+  // Miniatura (najwyżej PROGI_ZDJECIA.bok px) z gotowego płótna → ocena. Przeglądarka, która nie odda pikseli (blokada odcisku palca),
+  // nie blokuje zdjęcia — wtedy zostaje zapora serwera.
+  function sprawdzWidocznosc(zrodlo) {
+    let m = null;
+    try {
+      const sk = Math.min(1, PROGI_ZDJECIA.bok / Math.max(zrodlo.width, zrodlo.height));
+      m = document.createElement('canvas');
+      m.width = Math.max(1, Math.round(zrodlo.width * sk)); m.height = Math.max(1, Math.round(zrodlo.height * sk));
+      const g = m.getContext('2d');
+      g.drawImage(zrodlo, 0, 0, m.width, m.height);
+      return ocenaZdjecia(g.getImageData(0, 0, m.width, m.height).data);
+    } catch (e) {
+      return null;
+    } finally {
+      if (m) { m.width = 0; m.height = 0; }
+    }
+  }
+
   async function zmniejszZdjecie(plik, maks, jakosc) {
     let obraz, adres = null;
     try {
@@ -1966,6 +2009,8 @@
       c = document.createElement('canvas');
       c.width = Math.round(w * skala); c.height = Math.round(h * skala);
       c.getContext('2d').drawImage(obraz, 0, 0, c.width, c.height);
+      const ocena = sprawdzWidocznosc(c);
+      if (ocena && !ocena.ok) throw bladNicNieWidac();
       const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', jakosc));
       // Brak pamięci: toBlob oddaje null, a nie wyjątek — wcześniej dalej szło `blob.type` (TypeError „Cannot read properties of null”).
       if (!blob) throw new Error('Za mało pamięci w telefonie, żeby przetworzyć zdjęcie. Wyślij najpierw to, co już jest dodane, albo zamknij inne aplikacje i spróbuj jeszcze raz.');
@@ -2534,7 +2579,8 @@
       let blob = plik;
       const obraz = !!(plik.type && plik.type.startsWith('image/'));
       if (obraz && op.maks) {
-        try { blob = await zmniejszZdjecie(plik, op.maks, op.jakosc); } catch (e) { if (!op.dowolny) throw e; blob = plik; }
+        // Ciemne / jednolite zdjęcie nie przechodzi drogą „plik w oryginale” (op.dowolny) — to nie błąd odczytu, tylko zły dowód.
+        try { blob = await zmniejszZdjecie(plik, op.maks, op.jakosc); } catch (e) { if (!op.dowolny || (e && e.kod === KOD_ZDJECIE_NIC_NIE_WIDAC)) throw e; blob = plik; }
       }
       if (op.dowolny && blob && blob.size > MAKS_PLIKU_B) throw new Error(TEKST_ZA_DUZY_PLIK);
       const id = uuid();
@@ -3662,7 +3708,7 @@
   const Hala = {
     WERSJA: WERSJA_KLIENTA, utworz, uuid, zastosuj, brakWymagan, zmianaDla, zmianyDzialu, zmianaDzialu, dzialZmianOsoby, planBezGodzin, DZIALY_Z_WLASNYMI_ZMIANAMI, przesuniecieZakladu, lokalny, zLokalnego,
     szablonDla, pozycjeZSzablonu, kolorChecklisty, checklistaZmiany, wykonawcyListy, pozycjeWystapienia, maszynyPozycji, skanyPozycji, postepPozycji, odbiorPozycji, mozeOdbieracPozycje, STATUSY_ODBIORU_POZYCJI, koniecOdbioru, koniecZwrotu, karencjaOdbioru, minutyPytaniaZamkniecia, pozycjeBezWykonania, oknoZamknieciaZmiany, przestojMs, czasNaprawyMs, czasReakcjiMs, formatCzasu, formatLicznika,
-    odczytajKod, kodZeSkanu, zmniejszZdjecie, pasekPolaczenia, sciezkaUstawien, ustawieniaPodWiecej, czekaNaWyslanie, nieWyslane, ZAPIS_NIE_WSZEDL, pusteNieWyslane, zdjeciaCzekaja, zdjeciaNieWyslane, wystapieniaStale, zmianyPlanowe, zmianyDnia, planDnia, dzienHarmonogramu, swietaPL, celeStalego, opisTerminu, jestKonflikt, UWAGA_CZASU, UWAGA_PO_PRZERWIE,
+    odczytajKod, kodZeSkanu, zmniejszZdjecie, ocenaZdjecia, PROGI_ZDJECIA, TEKST_ZDJECIE_NIC_NIE_WIDAC, KOD_ZDJECIE_NIC_NIE_WIDAC, pasekPolaczenia, sciezkaUstawien, ustawieniaPodWiecej, czekaNaWyslanie, nieWyslane, ZAPIS_NIE_WSZEDL, pusteNieWyslane, zdjeciaCzekaja, zdjeciaNieWyslane, wystapieniaStale, zmianyPlanowe, zmianyDnia, planDnia, dzienHarmonogramu, swietaPL, celeStalego, opisTerminu, jestKonflikt, UWAGA_CZASU, UWAGA_PO_PRZERWIE,
     RODZAJE_URLOPU, nazwaRodzajuUrlopu,
     kpiAwarii, OPIS_MTBF, przestojWOknieMs, alertAktywny, loginZNazwy, moznaAnulowacZlecenie, moznaAnulowacAwarie, skrotyDoPanelu, modulyOsoby, wejscieOsoby, wPowloce, trybBezposredni, modulZeSciezki, decyzjaSesjiPowloki, otworzModul, ostatnia: null, wierszeMoichZgloszen, mozeCofnac, skrotOsoby, otwartaAwariaMaszyny, podpowiedzODuplikacie, mozeDopisacDoAwarii, dzialyOsoby, nazwaRoliMenu, NAJWYZSZA_ROLA, mozeOdebracZlecenie, jestPrezesem, zlecilPrezes, mozeUrlopOsoby, naUrlopie, wskaznikiOkresu, terminowoscZlecenia, ktoPracowal, dzienZakladu, mozeUrlopyZespolu, urlopyLista, osobyDoUrlopow, urlopZFormularza,
     dzialyKierownika, czesciRozdzialu, postepRozdzialu, mozeRozdzielic, doKierownika, widziRozdzial, szczegolyRozdzialu,

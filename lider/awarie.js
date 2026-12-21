@@ -247,6 +247,7 @@
       html: `<div class="karta-awarii">
           <div><b>${esc(w.maszynaNazwa)}</b> <span class="slaby">${esc(w.maszyna)} · ${esc(w.numer)}</span></div>
           ${w.opisNaprawy ? `<p><span class="slaby">Utrzymanie Ruchu:</span> ${esc(w.opisNaprawy)}</p>` : ''}
+          ${w.zdjeciaNaprawy.length ? '<div class="galeria-naprawy"></div>' : ''}
           <p class="slaby">Przestój: <span data-od="${esc(Date.parse(w.czasZgloszenia) || '')}">${esc(Hala.formatLicznika(w.przestojMs))}</span></p>
         </div>
         <form class="formularz">
@@ -255,6 +256,9 @@
           <button type="button" class="szeroki" data-nie>Nadal nie działa</button>
         </form>`,
       poOtwarciu: el => {
+        // 21.12 (właściciel): miniatura zdjęcia z naprawy, dotknięcie powiększa (L.galeria → L.powiekszenie).
+        const gal = el.querySelector('.galeria-naprawy');
+        if (gal) L.galeria(gal, w.zdjeciaNaprawy, 'Zdjęcie z naprawy');
         const form = el.querySelector('form');
         form.addEventListener('submit', W.przyWysylce(async ev => {
           ev.preventDefault();

@@ -499,6 +499,8 @@
           mechanik: nazwaPracownika(o.pracownicy, d.mechanik),
           powodWstrzymania: d.powod_wstrzymania ? (powody[d.powod_wstrzymania] || d.powod_wstrzymania) : null,
           opisNaprawy: d.opis_naprawy || null,
+          // 21.12 (właściciel): zdjęcia z naprawy (awaria.zakonczona_ur → zdjecia_naprawy) przy pytaniu „Czy linia ruszyła?”.
+          zdjeciaNaprawy: [].concat(d.zdjecia_naprawy || []).filter(z => typeof z === 'string' && z),
           czasZgloszenia: d.czas_zgloszenia, godzZgloszenia: godzina(d.czas_zgloszenia),
           przestojMs: H().przestojMs(a, o.teraz),
           doPotwierdzenia: a.status === 'oczekuje_potwierdzenia',
@@ -985,8 +987,22 @@
     const godz = wyj ? String(wyj).padStart(5, '0') : '';
     return { nr: t.nr || '', nazwa: t.nazwa || '', dzien: t.data, godz, kierowca: t.kierowca || 'Bez kierowcy', auto: auto || 'Bez auta',
              wyjazd: godz ? `Wyjazd ${godz}` : 'Bez godziny wyjazdu', stan: STAN_TRASY[t.status] || STAN_TRASY.planowana,
-             punkty, zaladunek, ilePunktow: liczebnik(punkty.length, 'punkt', 'punkty', 'punktów'),
+             punkty, zaladunek, ilePunktow: liczebnik(punkty.length, 'punkt', 'punkty', 'punktów'), ...stanZaladunku(t.zaladunek_stan),
              klucz: `${t.data}/${t.nr || ''}` };
+  }
+
+  /* 21.12 (dzień testów): `zaladunek_stan` z huba (stan_zaladunku_trasy) → plakietka „Załadowane HH:MM · osoba” albo podpowiedź, dlaczego
+     zadanie „Załaduj auto” jeszcze nie powstało. Starszy hub pola nie wysyła — bez plakietki i podpowiedzi. */
+  const POWODY_ZALADUNKU = { poza_baza: 'auto jest poza bazą', bez_punktow: 'trasa nie ma jeszcze punktów' };
+  function stanZaladunku(z) {
+    if (!z || typeof z !== 'object') return { zaladowane: '', czekaZaladunek: '' };
+    if (z.stan === 'zaladowane') {
+      const godz = z.kiedy && !isNaN(ms(z.kiedy)) ? godzina(z.kiedy) : '';
+      return { zaladowane: ['Załadowane' + (godz ? ` ${godz}` : ''), z.kto].filter(Boolean).join(' · '), czekaZaladunek: '' };
+    }
+    if (z.stan !== 'czeka') return { zaladowane: '', czekaZaladunek: '' };
+    const powod = z.powod === 'auto_w_trasie' ? `auto kończy trasę${z.trasa ? ` Nr ${z.trasa}` : ''}` : POWODY_ZALADUNKU[z.powod];
+    return { zaladowane: '', czekaZaladunek: `Zadanie „Załaduj auto” jeszcze nie powstało — ${powod || 'czeka na gotowość auta'}.` };
   }
 
   /* Odpowiedź serwera ({spedycja, przyjeto}) → ekran. zakladka: dzis | jutro | tydzien.
@@ -1039,7 +1055,7 @@
 
   global.LiderWidok = {
     kafelekMaszyny, bezOdrzuconych, zakladkaSpedycji, celSpedycji,
-    mozeSpedycje, spedycjaNaPasku, spedycja, naglowekDnia, trasaSpedycji, SPEDYCJA_NIEAKTUALNA_MS, NAPIS_WZ_BEZ_NUMERU,
+    mozeSpedycje, spedycjaNaPasku, spedycja, naglowekDnia, trasaSpedycji, stanZaladunku, SPEDYCJA_NIEAKTUALNA_MS, NAPIS_WZ_BEZ_NUMERU,
     wieleLinii, nazwaPriorytetu, coStoi, napisStoiListy, ruszyl, rodzajeZdarzenObsady, skanProby, punktyAudytuBhp, kluczBrudnopisu, zmianaFormularza, czekaNaWyslanie,
     opisCzekajacych, zakonczonaNaZmianie, przyciskiZmiany, zgloszenieZaczete, przebudowacZgloszenie, zgloszenieRozwiniete, napisZgloszenia, awarieNaEkranie, liczbyProby,
     maksPola, licznikZnakow, sprawdzOdpowiedz, ekranZAdresu, nazwaTypu,

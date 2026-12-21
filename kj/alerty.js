@@ -13,6 +13,7 @@
 
   // ------------------------------------------------------------ lista
 
+  // 21.12 (właściciel): pusta lista bez drugiego „+ Nowy…” — przycisk jest już w wierszu tytułu (jak Awarie: tytuł + samo zdanie).
   KJ.ekran('alerty', {
     rysuj(el) {
       const lista = W.listaAlertow({ alerty: hala.obiekty('alert'), slowniki: hala.slowniki, pracownicy: hala.pracownicy, teraz: hala.teraz() });
@@ -20,7 +21,7 @@
       el.innerHTML = `
         <div class="tytul-ekranu"><h1>Alerty jakości</h1>
           ${KJ.mozna('alert.opublikowany') ? '<a class="przycisk glowny" href="#alert-nowy">+ Nowy alert</a>' : ''}</div>
-        <div class="lista">${aktywne.map(karta).join('') || `<div class="pusto"><p>Brak aktywnych alertów.</p>${KJ.mozna('alert.opublikowany') ? '<a class="przycisk odbierz pusto-nowe" href="#alert-nowy">+ Nowy alert</a>' : ''}</div>`}</div>
+        <div class="lista">${aktywne.map(karta).join('') || '<div class="pusto"><p>Brak aktywnych alertów.</p></div>'}</div>
         ${wycofane.length ? `<details class="archiwum"><summary>Wycofane i wygasłe (${wycofane.length})</summary>
           <div class="lista">${wycofane.map(karta).join('')}</div></details>` : ''}`;
     },

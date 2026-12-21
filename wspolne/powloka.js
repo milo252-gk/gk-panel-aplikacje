@@ -104,11 +104,15 @@
        wtedy pozycja Zakładu byłaby drugim wejściem do tej samej czynności. */
     const maAwarieProdukcji = lista.includes('lider') && !maUr && ((pozycje && pozycje.lider) || []).some(p => p && p.klucz === 'awarie');
     const bezZgloszeniaZakladu = maAwarieUr || maAwarieProdukcji;
+    /* 21.12 (właściciel): „Jakość” w menu kierownictwa ma prowadzić do Kontroli Jakości (Alerty, Reklamacje), nie na ekran Jakości lidera
+       (próby i BHP linii). Kto ma moduł KJ, ma już te pozycje z KJ — „Jakość” Produkcji w grupie odpada (Lider Produkcji, gdzie lider jest
+       głównym modułem, zachowuje swój ekran). */
+    const maKj = lista.includes('kj');
     return [g].concat(KOLEJNOSC_GRUP.filter(m => m !== g && lista.includes(m))).map(m => ({
       modul: m,
       naglowek: null,                                                     // płaskie menu (właściciel 19.12 noc) — bez nagłówków działów
       pozycje: ((pozycje && pozycje[m]) || []).filter(p => p && !(m === 'panel' && p.klucz === 'awaria' && bezZgloszeniaZakladu) && (m === g
-        || !(POMIJANE_W_NIEGLOWNYCH.includes(p.klucz) || PULPITY.includes(p.klucz) || ((m === 'lider' || m === 'kj') && p.klucz === 'awarie' && maUr)))),
+        || !(POMIJANE_W_NIEGLOWNYCH.includes(p.klucz) || PULPITY.includes(p.klucz) || ((m === 'lider' || m === 'kj') && p.klucz === 'awarie' && maUr) || (m === 'lider' && p.klucz === 'jakosc' && maKj)))),
     })).filter(gr => gr.pozycje.length);
   }
 

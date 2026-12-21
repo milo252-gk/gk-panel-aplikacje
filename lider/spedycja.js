@@ -72,12 +72,14 @@
     const opis = [t.nazwa, t.wyjazd, t.ilePunktow].filter(Boolean).join(' · ');
     return `<details class="sped-trasa karta" data-trasa="${esc(t.klucz)}"${otwarta ? ' open' : ''}>
       <summary>
-        <span class="sped-trasa-gora">${t.nr ? `<span class="znacznik nr">Nr ${esc(t.nr)}</span>` : ''}<b>${esc(t.kierowca)} · ${esc(t.auto)}</b>${znacznik(t.stan)}</span>
+        <span class="sped-trasa-gora">${t.nr ? `<span class="znacznik nr">Nr ${esc(t.nr)}</span>` : ''}<b>${esc(t.kierowca)} · ${esc(t.auto)}</b>${znacznik(t.stan)}${
+          t.zaladowane ? znacznik({ tekst: t.zaladowane, klasa: 'ok' }) : ''}</span>
         <span class="slaby sped-trasa-opis">${esc(opis)}</span>
       </summary>
       <h3 class="sped-zaladuj">Co załadować — kolejność rozładunku</h3>
       ${t.punkty.length ? `<ol class="sped-punkty">${t.punkty.map(punkt).join('')}</ol>` : '<p class="slaby">Trasa nie ma jeszcze punktów.</p>'}
       ${t.zaladunek ? `<p class="sped-zaladunek">${esc(t.zaladunek)}</p>` : ''}
+      ${t.czekaZaladunek ? `<p class="slaby sped-czeka-zaladunek">${esc(t.czekaZaladunek)}</p>` : ''}
     </details>`;
   }
 
