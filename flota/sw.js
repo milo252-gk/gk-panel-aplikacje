@@ -7,7 +7,7 @@
    nie siega, a zasieg komorkowy bywa jednokreskowy. Program ma sie tam otworzyc
    i przyjac komplet zdjec.                                                   */
 
-const WERSJA = 'flotex-41603d98d6c0';
+const WERSJA = 'flotex-519fedb5466c';
 
 /* Zasoby wołamy ZE STEMPLEM wersji w adresie (?v=...). To jedyne, czego żadna
    pamięć podręczna nie obejdzie: po zmianie pliku zmienia się adres, więc stara
@@ -26,7 +26,7 @@ const ZASOBY = [
   './gk-pliki.js', './gk-motywy.js', './gk-personalizacja.js', './gk-motywy.css',
   './logo-strefa.svg', './logo-grzeskowiak-sp.svg', './logo-grzeskowiak-gk.svg',
   './ikona.svg', './logo-gkf.png', './instrukcja.html', './gk-instrukcja.js', './gk-instrukcja.css', './co-nowego.json', './manifest.webmanifest',
-  './ikona-192.png', './ikona-512.png', './ikona-maskable-512.png', './apple-touch-icon.png',
+  './ikona-192.png', './ikona-512.png', './ikona-maskable-512.png', './apple-touch-icon.png', './manifest-komputer.webmanifest', './ikona-komputer-maskable-512.png',
 ];
 const SZKIELET = ['./', './index.html'].concat(ZASOBY.map(a => a + '?v=' + WERSJA));
 
