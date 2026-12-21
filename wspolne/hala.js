@@ -1807,8 +1807,10 @@
       .replace(new RegExp('(^|[^→\\s]\\s*)Ustawienia(\\s*→)' + cel, 'g'), (_, przed, dalej) => `${przed}Więcej → Ustawienia${dalej}`);
   }
 
-  function pasekPolaczenia({ zalogowany, polaczenie, kolejka, laska, komputer, zadzwon } = {}) {
-    const p = polaczenie || {}, k = kolejka || {}, n = k.moje || 0;
+  /* bezKolejki (test nocny 20.12): liczbę czekających zapisów pokazuje żółty pasek „Czeka na wysłanie” (HalaKonto.pasekCzeka, STYL-GK
+     §9 — z „Wyślij”) — wstęga mówi wtedy tylko o połączeniu, bez drugiego „1 zapis czeka”. Bez opcji — jak dotąd. */
+  function pasekPolaczenia({ zalogowany, polaczenie, kolejka, laska, komputer, zadzwon, bezKolejki } = {}) {
+    const p = polaczenie || {}, k = kolejka || {}, n = bezKolejki ? 0 : (k.moje || 0);
     if (!zalogowany) return { klasa: 'ok', tekst: '' };
     const czesci = [];
     let klasa = 'ok';
@@ -2034,13 +2036,15 @@
     let zapisStanuTimer = null;
     function zapiszStanPozniej() {
       clearTimeout(zapisStanuTimer);
-      zapisStanuTimer = setTimeout(() => {
-        // Kursor seq dopiero PO udanym zapisie stanu: gdy duży zapis stanu padnie (brak miejsca), a seq by przeszedł, po przeładowaniu
-        // telefon miałby stary stan z nowym kursorem — dociąganie od `po=seq` pominęłoby brakujące zmiany (monitor nie robi pełnego
-        // wczytania). seq z tej samej chwili co stan. Klucze i format bez zmian.
-        const s = seq;
-        pamiec.zapisz('stan', Array.from(stanSerwera.values())).then(() => pamiec.zapisz('seq', s)).catch(console.error);
-      }, 400);
+      zapisStanuTimer = setTimeout(zapiszStanTeraz, 400);
+    }
+    // Kursor seq dopiero PO udanym zapisie stanu: gdy duży zapis stanu padnie (brak miejsca), a seq by przeszedł, po przeładowaniu
+    // telefon miałby stary stan z nowym kursorem — dociąganie od `po=seq` pominęłoby brakujące zmiany (monitor nie robi pełnego
+    // wczytania). seq z tej samej chwili co stan. Klucze i format bez zmian.
+    function zapiszStanTeraz() {
+      clearTimeout(zapisStanuTimer);
+      const s = seq;
+      return pamiec.zapisz('stan', Array.from(stanSerwera.values())).then(() => pamiec.zapisz('seq', s)).catch(console.error);
     }
 
     // --- adres huba: opcja > ręczne nadpisanie > konfiguracja.json obok aplikacji (GitHub Pages) > ten sam adres
@@ -3251,9 +3255,15 @@
       przerwijBiezacyStrumien();                         // zmiana osoby bez „Wyjdź”: strumień poprzedniej sesji
       await pamiec.zapisz('pracownik', h.pracownik);     // na dysk najpierw osoba, potem token (patrz start)
       await pamiec.zapisz('token', token);
+      // Test nocny 20.12: logowanie na powloka.html przechodzi zaraz po 'sesja' na stronę modułu (lider/index.html), zanim minęło
+      // 400 ms zapiszStanPozniej — strona modułu startowała ze STANEM I KURSOREM POPRZEDNIEJ OSOBY (inne role = inne obiekty;
+      // Lider po Mistrzu na wspólnym telefonie nie widział swojego zadania cyklicznego) i nie wczytywała wszystkiego od nowa.
+      // Kursor 0 na dysku do czasu zapisu pełnego stanu: przerwane wczytanie = pełne wczytanie na następnym starcie.
+      await pamiec.zapisz('seq', 0);
       try {
         await wczytajKontrakt();
         await wczytajWszystko();                         // razem ze słownikami
+        await zapiszStanTeraz();                         // przed 'sesja' (powłoka zaraz zmienia stronę)
       } finally {
         // Sesja jest, nawet gdy sieć mrugnęła w trakcie wczytywania: synchronizacja i strumień muszą ruszyć
         // (strumień dociągnie kontrakt i stan). Wcześniej aplikacja stała bez połączenia do przeładowania.

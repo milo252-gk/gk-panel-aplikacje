@@ -79,13 +79,13 @@
       const wszystkie = hala.obiekty('awaria');
       const lista = W.listaAwarii(Object.assign({ awarie: wszystkie, filtr: f }, k));
       const aktywne = W.listaAwarii(Object.assign({ awarie: wszystkie }, k));
-      const ileStoi = aktywne.filter(w => w.zatrzymuje).length;
+      const stoi = W.napisStoiListy(aktywne, hala.slowniki);   // jak Zakład: maszyny i linie, nie liczba awarii
       const zamkniete = W.ostatnioZamkniete(Object.assign({ awarie: wszystkie, dni: 2 }, k));
       // K-H4 (2026-12-07): liczba na każdym filtrze = tyle kart pokaże lista pod tym filtrem (ta sama funkcja co lista).
       const ile = kod => (kod === f ? lista : W.listaAwarii(Object.assign({ awarie: wszystkie, filtr: kod }, k))).length;
       el.innerHTML = `
         <div class="tytul-ekranu"><h1>Awarie</h1>
-          <div class="wiersz">${ileStoi ? `<span class="znacznik alarm">Stoi: ${ileStoi}</span>` : ''}<span class="znacznik info">Aktywne: ${aktywne.length}</span></div></div>
+          <div class="wiersz">${stoi ? `<span class="znacznik alarm">${esc(stoi)}</span>` : ''}<span class="znacznik info">Aktywne: ${aktywne.length}</span></div></div>
         ${mozeZglosic() ? `<div class="zglos-awarii"><button type="button" class="alarm szeroki duzy" id="zglos-awarie">${UR.ik('awaria', 22)}Zgłoś awarię</button></div>` : ''}
         <div class="wybor filtr z-liczbami" id="filtr-awarii">${[['wszystkie', 'Wszystkie'], ['wolne', 'Nieprzyjęte'], ['moje', 'Moje']].map(([kod, n]) =>
           `<button type="button" data-filtr="${kod}" aria-pressed="${f === kod}">${n} <span class="hala-filtr-ile">${ile(kod)}</span></button>`).join('')}</div>
@@ -164,7 +164,10 @@
     // UI etap 2: jeden duży przycisk następnego kroku na wierzchu, rzadkie rzeczy pod „Więcej” (W.ukladAkcji).
     const uklad = W.ukladAkcji(W.akcjeAwarii(a, k));
     // Krok ze skanem maszyny ma ikonę skanu, jak „Skanuj maszynę i zacznij” w przeglądzie (przegląd graficzny 2026-12-06).
-    const przycisk = x => `<button type="button" data-krok="${esc(x.typ)}" class="${x.glowny ? 'glowny' : ''} ${x.alarm ? 'alarm' : ''}${x.typ === 'awaria.naprawa_rozpoczeta' ? ' wlasny-skan' : ''}">${x.typ === 'awaria.naprawa_rozpoczeta' ? UR.ik('skan', 20) : ''}${esc(x.tekst)}</button>`;
+    // 20.12 (decyzja właściciela, „QR albo zdjęcie”): pod krokiem ze skanem drugi przycisk „Zacznij bez skanu” — wtedy przy
+    // „Zakończ naprawę” obowiązkowe zdjęcie maszyny (W.daneStartu, wymagane_jesli w kontrakcie).
+    const przycisk = x => `<button type="button" data-krok="${esc(x.typ)}" class="${x.glowny ? 'glowny' : ''} ${x.alarm ? 'alarm' : ''}${x.typ === 'awaria.naprawa_rozpoczeta' ? ' wlasny-skan' : ''}">${x.typ === 'awaria.naprawa_rozpoczeta' ? UR.ik('skan', 20) : ''}${esc(x.tekst)}</button>` +
+      (x.typ === 'awaria.naprawa_rozpoczeta' ? `<button type="button" data-krok="${esc(x.typ)}" data-bez-qr>${esc(W.ZACZNIJ_BEZ_SKANU)}</button>` : '');
     const d = a.dane || {};
     const komentarze = d.komentarze || [];
     el.innerHTML = `
@@ -254,7 +257,7 @@
     }
   }
 
-  const wykonaj = W.raz(async (typ, id) => {
+  const wykonaj = W.raz(async (typ, id, przycisk) => {
     const a = hala.obiekt('awaria', id);
     if (!a) return;
     // Drugie dotknięcie trafia w przycisk, zanim karta się przerysowała: krok sprawdzamy na bieżącym
@@ -273,12 +276,14 @@
         break;
 
       case 'awaria.naprawa_rozpoczeta': {
-        // Skan QR zalecany (dowód obecności). Bez skanu — tylko po świadomym „Zacznij bez skanu”.
+        // 20.12 (decyzja właściciela, „QR albo zdjęcie”): skan naklejki albo start bez skanu — wtedy przy „Zakończ naprawę”
+        // obowiązkowe zdjęcie maszyny (bez_qr: true). Przycisk „Zacznij bez skanu” zaczyna od razu; skaner zamknięty bez kodu pyta.
+        const bezSkanu = 'Naprawa w toku — przy zakończeniu zrób zdjęcie maszyny';
+        if (przycisk && przycisk.dataset && przycisk.dataset.bezQr !== undefined) { await zapisz(typ, id, W.daneStartu(null), bezSkanu); break; }
         const qr = await UR.skanujMaszyne(maszyna, `Zeskanuj kod maszyny: ${W.nazwaMaszyny(hala.slowniki, maszyna)}`);
-        if (qr) { await zapisz(typ, id, { qr }, 'Naprawa w toku'); break; }
-        if (await UR.potwierdz('Zacząć bez skanu?', 'Skan maszyny potwierdza, że jesteś na miejscu. Bez niego zapiszemy start naprawy bez dowodu obecności.', 'Zacznij bez skanu')) {
-          await zapisz(typ, id, {}, 'Naprawa w toku');
-        }
+        if (qr) { await zapisz(typ, id, W.daneStartu(qr), 'Naprawa w toku'); break; }
+        const pyt = W.pytanieBezSkanu('awaria');
+        if (await UR.potwierdz(pyt.tytul, pyt.tresc, pyt.przycisk)) await zapisz(typ, id, W.daneStartu(null), bezSkanu);
         break;
       }
 
@@ -325,11 +330,11 @@
       }
 
       case 'awaria.przypisana': {
-        const lista = W.mechanicy(hala.pracownicy, UR.ja());
+        const lista = W.doPrzekazania(hala.pracownicy, UR.ja(), { prowadzi: (a.dane || {}).mechanik, slowniki: hala.slowniki, teraz: hala.teraz() });
         if (!lista.length) { UR.komunikat('Nie ma komu przekazać — brak innych Pracowników UR.', 'uwaga'); break; }
         const w = await UR.okno({
           tytul: 'Przekaż koledze',
-          tresc: UR.chipy('mechanik', lista.map(p => ({ kod: p.id, nazwa: p.nazwa })), []),
+          tresc: UR.chipy('mechanik', lista, []),
           przyciski: [{ tekst: 'Anuluj', wartosc: false }, { tekst: 'Przekaż', wartosc: true, glowny: true,
             sprawdz: f => (f.get('mechanik') ? null : 'Wybierz osobę.') }],
         });
@@ -382,16 +387,17 @@
     const b = (await hala.brudnopis.odczytaj(klucz)) || {};
     const d = a.dane || {};
     const typ = b.typ_usterki !== undefined ? b.typ_usterki : (d.typ_usterki || '');
+    const zdjecieMaszyny = W.wymagaZdjeciaMaszyny(a);       // 20.12: start bez skanu QR → zdjęcie obowiązkowe
     const w = await UR.okno({
       tytul: 'Zakończ naprawę',
       tresc: `<h3>Co zrobiono</h3>${UR.chipy('gotowe', W.GOTOWE_OPISY.map(x => ({ kod: x, nazwa: x })), b.gotowe || [], true)}
         <label>Dopisek<textarea name="dopisek" rows="2" maxlength="1500" data-bez-fokusu>${esc(b.dopisek || '')}</textarea></label>
         <h3>Typ usterki</h3>${UR.chipy('typ_usterki', stale.typy_usterek || [], typ ? [typ] : [])}
         <label>Części (opcjonalnie)<input name="czesci" maxlength="1000" value="${esc(b.czesci || '')}" placeholder="np. czujnik PNP M12, 2 szt." data-bez-fokusu></label>
-        <h3>Zdjęcia (opcjonalnie)</h3>${UR.poleZdjec('zdjecia', b.zdjecia || [])}
+        ${zdjecieMaszyny ? `<h3>Zdjęcie maszyny (obowiązkowe)</h3><p class="slaby">Naprawę zaczęto bez skanu QR — zrób zdjęcie maszyny.</p>` : '<h3>Zdjęcia (opcjonalnie)</h3>'}${UR.poleZdjec('zdjecia', b.zdjecia || [])}
         <p class="slaby">Potem ${W.awariaWozka(a) ? 'Lider Magazynu potwierdzi, że wózek ruszył' : `lider potwierdzi, że ${W.wieleLinii(hala.slowniki) ? 'linia ruszyła' : 'maszyna ruszyła'}`} — do tego czasu przestój biegnie.</p>`,
       przyciski: [{ tekst: 'Anuluj', wartosc: false }, { tekst: 'Zakończ naprawę', wartosc: true, glowny: true,
-        sprawdz: f => W.bledyZakonczenia(formularz(f))[0] || null }],
+        sprawdz: f => W.bledyZakonczenia(formularz(f), zdjecieMaszyny)[0] || null }],
       przy: form => form.addEventListener('input', () => hala.brudnopis.zapisz(klucz, formularz(new FormData(form)))),
     });
     if (!w) return;                                  // Esc / wstecz — brudnopis zostaje na później

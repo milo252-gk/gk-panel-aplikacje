@@ -89,6 +89,7 @@
     d = d || {};
     if (z.status === 'wykonane') return 'Do odbioru';
     if (z.status === 'zamkniete' && !d.zatwierdzone_automatycznie) return d.odrzucil && !d.wykonal ? 'Pominięte — odebrane' : 'Odebrane';
+    if (z.status === 'nowe' && d.czas_zwrotu) return 'Zwrócone';   // test nocny 20.12: zwrot od kierownika nie wygląda jak świeże „Nowe”
     return z.etykieta || z.status;
   }
 
@@ -126,6 +127,7 @@
         const maszyny = maszynyZlecenia(d), pozycje = pozycjeWiersza(d, teraz, H);      // liczone raz na wiersz
         return {
           id: z.id, numer: z.numer || '—', status: z.status, etykieta: etykietaStatusu(z, d),
+          przyjete: !!d.przyjal, dzial: d.dzial || null,
           tytul: d.tytul || '', opis: d.opis || '', pilne: d.priorytet === 'pilne', maszyna: d.maszyna || null, linia: d.linia || null,
           dlaKogo: nazwa(d.wykonawca), zlecil: d.zrodlo && d.zrodlo.program === 'trasy' ? 'GK Strefa Płyt' : nazwa(d.zlecil), kiedy: godz(d.czas_zlecenia), termin: godz(d.termin),
           terminMs: isNaN(termin) ? null : termin, terminOpis: opis ? opis.tekst : null,
@@ -281,8 +283,16 @@
   /* 1.51.0: „Nie mogę” — rodzaje z kontraktu (stale.powody_nie_moge; bez niego lista z hala.js) i komunikat pod polem z podpowiedzią. */
   const powodyNieMoge = hala => ((hala && hala.kontrakt && hala.kontrakt.stale && hala.kontrakt.stale.powody_nie_moge)
     || (global.Hala && global.Hala.POWODY_NIE_MOGE) || []);
-  const bladPowodu = f => (global.Hala && global.Hala.bladPowoduNieMoge
-    ? global.Hala.bladPowoduNieMoge(f.powodRodzaj, f.tekst, f.powody) : (String(f.tekst || '').trim() ? null : 'Napisz, co przeszkodziło.'));
+  /* Test nocny 20.12: przykład w „Nie mogę” zależny od działu — „brak folii stretch” to słowo Magazynu, lider produkcji widział go
+     pod polem i w podpowiedzi. Hub ma swój (ogólny) tekst — ten sam komunikat, tylko przykład inny. */
+  const PRZYKLAD_MAGAZYNU = 'brak folii stretch, czekam na dostawę';
+  const przykladNieMoge = dzial => ({ magazyn: PRZYKLAD_MAGAZYNU, ur: 'brak części, czekam na dostawę',
+    kj: 'brak wzorca, czekam na Kontrolę Jakości' })[dzial] || 'brak surowca, czekam na dostawę';
+  const bladPowodu = f => {
+    const b = global.Hala && global.Hala.bladPowoduNieMoge
+      ? global.Hala.bladPowoduNieMoge(f.powodRodzaj, f.tekst, f.powody) : (String(f.tekst || '').trim() ? null : 'Napisz, co przeszkodziło.');
+    return typeof b === 'string' ? b.replace(PRZYKLAD_MAGAZYNU, przykladNieMoge(f.dzial)) : b;
+  };
   const komunikatBraku = (f, lista) => (f && f.rodzaj === 'odrzucone' && lista.length ? bladPowodu(f) : tekstBraku(lista));
 
   /* Tekst ze skanera → kod maszyny albo powód odmowy (czysta funkcja). Naklejka HALA:M:<kod>, zastany kod z pola
@@ -413,12 +423,15 @@
   // P16 (audyt Panelu 2026-12-10): kroki mówią słowami plakietek (etykietaStatusu, kontrakt) — „Nowe”, „Do odbioru” — a nie
   // „Zlecone”/„Zrobione”, które na liście nigdzie nie stoją. Stany i klasy bez zmian.
   const KROKI = ['Nowe', 'Przyjęte', 'Do odbioru', 'Odebrane'];
-  function krokiStatusu(status) {
+  /* przyjete (test nocny 20.12): false = nikt zadania nie przyjął (pole przyjal puste) — przy „Nie mogę” krok „Przyjęte” nie świeci
+     jak zrobiony. Bez argumentu — jak dotąd. */
+  function krokiStatusu(status, przyjete) {
     const nr = { nowe: 0, przepadlo: 0, przyjete: 1, wykonane: 2, odrzucone: 2, zamkniete: 3 }[status];
     if (nr === undefined) return '';
+    const bezPrzyjecia = przyjete === false && status === 'odrzucone';
     return `<ol class="hala-kroki" aria-label="Postęp zadania">${KROKI.map((n, i) => {
       const odmowa = i === 2 && status === 'odrzucone';
-      return `<li class="${i < nr ? 'zrobiony' : i === nr ? 'teraz' : ''}${odmowa || (i === 0 && status === 'przepadlo') ? ' odmowa' : ''}">${odmowa ? 'Nie mogę' : n}</li>`;
+      return `<li class="${i < nr && !(i === 1 && bezPrzyjecia) ? 'zrobiony' : i === nr ? 'teraz' : ''}${odmowa || (i === 0 && status === 'przepadlo') ? ' odmowa' : ''}">${odmowa ? 'Nie mogę' : n}</li>`;
     }).join('')}</ol>`;
   }
   // Słownik kolorów GK (właściciel 16.12): przyjęte = w toku (niebieski), do odbioru = czeka na decyzję (żółty), odebrane = zielony.
@@ -584,7 +597,7 @@
       s[rodzaj] = rodzaj === 'formularz'
         ? { id: d.id, rodzaj: d.rodzaj === 'odrzucone' ? 'odrzucone' : 'wykonane', tekst: String(d.tekst || ''), pliki, plikiWz,
             numerWz: typeof d.numer_wz === 'string' ? d.numer_wz : '', blad: null, skan: d.skan || null,
-            powodRodzaj: typeof d.powod_rodzaj === 'string' ? d.powod_rodzaj : '', powody: powodyNieMoge(hala),
+            powodRodzaj: typeof d.powod_rodzaj === 'string' ? d.powod_rodzaj : '', powody: powodyNieMoge(hala), dzial: w.dzial || null,
             pilne: !!d.pilne, skany: Array.isArray(d.skany) ? d.skany : [], wymagania: wymaganiaZ(w, hala), checklista: !!(w.pozycje && w.pozycje.length) }
         : { id: d.id, pozycja: d.pozycja, tekst: String(d.tekst || ''), pliki, skan: d.skan || null, pilne: !!d.pilne, blad: null, wysyla: false, pracownicy: hala.pracownicy,
             numerWz: typeof d.numer_wz === 'string' ? d.numer_wz : '', wymagania: wymaganiaPozycji(q, w, hala.slowniki) };
@@ -628,7 +641,7 @@
         <select data-powod-rodzaj><option value="" ${f.powodRodzaj ? '' : 'selected'}>— wybierz z listy —</option>${(f.powody || []).map(p =>
           `<option value="${esc(p.kod)}" ${p.kod === f.powodRodzaj ? 'selected' : ''}>${esc(p.nazwa)}</option>`).join('')}</select></label>`}
       <label class="hala-zlecenie-pole"><span class="hala-zlecenie-etykieta">${zrobione ? pole(w.wymagajNotatki && !juz.notatka, 'Notatka') : 'Opisz krótko (kierownik to zobaczy)'}</span>
-        <textarea data-pole rows="3" maxlength="2000" placeholder="${zrobione ? 'Co zrobione, co zauważone' : 'np. brak folii stretch, czekam na dostawę'}">${esc(f.tekst)}</textarea></label>
+        <textarea data-pole rows="3" maxlength="2000" placeholder="${zrobione ? 'Co zrobione, co zauważone' : esc('np. ' + przykladNieMoge(f.dzial))}">${esc(f.tekst)}</textarea></label>
       ${zrobione && !f.checklista ? polePilne(f) : ''}
       <p class="hala-zlecenie-brakuje" data-brakuje ${brak.length ? '' : 'hidden'}>${esc(komunikatBraku(f, brak))}</p>
       <p class="hala-zlecenie-blad" ${f.blad ? '' : 'hidden'}>${esc(f.blad || '')}</p>
@@ -730,7 +743,7 @@
             <button type="button" class="glowny" data-akcja="postep-notatka-zapisz">Zapisz notatkę</button></div></div>` : ''}
         <div class="hala-zlecenie-akcje">${widoczne.join('')}
           <button type="button" class="hala-wiecej" data-akcja="wiecej" aria-expanded="${!!otwarte}">Więcej${ikona(otwarte ? 'szewron-gora' : 'szewron-dol', 16, 'po')}</button></div>
-        ${otwarte ? `<div class="hala-zlecenie-wiecej-menu">${krokiStatusu(z.status)}${ukryte.join('')}</div>` : ''}`;
+        ${otwarte ? `<div class="hala-zlecenie-wiecej-menu">${krokiStatusu(z.status, z.przyjete)}${ukryte.join('')}</div>` : ''}`;
   }
 
   /* Wybór plików z aparatu / galerii (trzy pola: formularz, pozycja checklisty, krok postępu). Wołane z pola BEZPOŚREDNIO (podpięte po
@@ -1077,7 +1090,7 @@
     zwolnij(s.formularz);
     const zgodny = skan && (z.maszyny || []).includes(skan) ? skan : null;
     s.formularz = { id, rodzaj, tekst: '', pliki: [], plikiWz: [], numerWz: '', blad: null, skan: zgodny, skany: zgodny ? [zgodny] : [], wymagania: wymaganiaZ(z, hala),
-                    checklista: !!(z.pozycje && z.pozycje.length), powodRodzaj: '', powody: powodyNieMoge(hala) };
+                    checklista: !!(z.pozycje && z.pozycje.length), powodRodzaj: '', powody: powodyNieMoge(hala), dzial: z.dzial || null };
     rysuj(el, hala, opcje);
     const art = el.querySelector(`[data-id="${CSS && CSS.escape ? CSS.escape(id) : id}"]`);
     if (art && art.scrollIntoView) art.scrollIntoView({ block: 'center' });
@@ -1984,7 +1997,7 @@
     pozniej();
   }
 
-  const HalaZlecenia = { zaladunekZadania, oknoZaladunku, oknoZaladunkow, pokazOknoZaladunkow, terminZaladunku, naglowekListy, zaladunkiDoOkna, zaladunkiPrzedKoncem, oknoPrzedKoncem, zaladunkiNaStart, oknoNaStart, czasDoTerminu, zmianaMagazynu, potwierdzZaladunek, pokazOknoZaladunku, pilnujZaladunku, numerZaleglego, ileKart, pilnujInfo, etykietaStatusu, maszynyZlecenia, juzZrobione, wymaganiaZ, zaliczSkan, dopiszPostep, wiersze, wierszeDla, przepadlo, poCzasieDoZrobienia, widoczneDla, krokiStatusu, otworzFormularz, mojeZgloszenia,
+  const HalaZlecenia = { przykladNieMoge, zaladunekZadania, oknoZaladunku, oknoZaladunkow, pokazOknoZaladunkow, terminZaladunku, naglowekListy, zaladunkiDoOkna, zaladunkiPrzedKoncem, oknoPrzedKoncem, zaladunkiNaStart, oknoNaStart, czasDoTerminu, zmianaMagazynu, potwierdzZaladunek, pokazOknoZaladunku, pilnujZaladunku, numerZaleglego, ileKart, pilnujInfo, etykietaStatusu, maszynyZlecenia, juzZrobione, wymaganiaZ, zaliczSkan, dopiszPostep, wiersze, wierszeDla, przepadlo, poCzasieDoZrobienia, widoczneDla, krokiStatusu, otworzFormularz, mojeZgloszenia,
                          brakuje, tekstBraku, skanMaszyny, doZrobienia, zalegle, rysujZalegle, rysuj, sledz, formularz, opisPowiadomienia,
                          pozycjeWiersza, odhaczPozycje, zakonczJesliGotowe, otworzPozycje, doZamkniecia, zapytajOZamknieciu, pilnujZamkniecia, odlozZamkniecie: odloz, odlozoneZamkniecie: odlozoneTeraz, daneRozdzialu, rozdzialWiersza, mozeOdlozycNarzedzia, akcjeKarty, LIMIT_ZDJECIA,
                          TEKST_POPRZEDNIEJ, poprzedniaNiepelna, ostrzezPoprzednia, potwierdzKonto,

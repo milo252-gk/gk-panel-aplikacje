@@ -240,7 +240,7 @@ dialog.gkk-okno.ma-x [data-zamknij]{display:none}
       const k = lista();
       if (!k.length) {
         info.textContent = '';
-        tresc.innerHTML = '<p class="pusto">Brak kamer do podglądu. Kamery ustawia Menedżer w GK Produkcja: Ustawienia → Serwer → Kamery.</p>';
+        tresc.innerHTML = '<p class="pusto">Brak kamer do podglądu. Kamery ustawia Menedżer w GK Produkcja: Ustawienia → Serwer → Kopie i dane → Kamery.</p>';
         return;
       }
       info.textContent = S.blad || `Obraz odświeża się co ${odstepOdswiezania(telefon()) / 1000} s. Kliknij kamerę, żeby oglądać na żywo.`;

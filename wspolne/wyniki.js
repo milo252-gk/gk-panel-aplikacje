@@ -459,7 +459,7 @@
   /* Sam kafelek z policzonych miar (m = licz(…).razem; null — liczby jeszcze z serwera nie przyszły). Czysta funkcja (testy). */
   function kafelMoich(m, nazwaMies, adres) {
     const wartosc = m ? procent(m.proc) : '…';
-    const podpis = !m ? 'liczę…' : m.ocenione ? `${m.wTerminie} z ${m.ocenione} · ${nazwaMies}` : `brak zadań z terminem · ${nazwaMies}`;
+    const podpis = !m ? 'liczę…' : m.ocenione ? `${m.wTerminie} z ${m.ocenione} · ${nazwaMies}` : `brak ocenionych · ${nazwaMies}`;   // test nocny 20.12: „brak zadań z terminem” kłamało, gdy zadania z terminem są w toku (ocena dopiero po zrobieniu albo po terminie) — jak kafelek KPI
     const klasa = !m || m.proc === null ? 'zero' : m.proc >= 80 ? 'dobrze' : 'pilne';
     return `<div class="gk-kafelek ${klasa}" data-kafel="moje-wyniki" title="${esc(M().title('wyniki_moje'))}"><a class="gk-kafelek-cel" href="${esc(adres)}" data-moje-wyniki><span class="etykieta">${esc(M().DEFINICJE.wyniki_moje.nazwa)}</span><b>${esc(wartosc)}</b><small>${esc(podpis)}</small></a>${M().przycisk('wyniki_moje')}</div>`;
   }

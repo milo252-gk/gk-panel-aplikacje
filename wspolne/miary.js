@@ -63,7 +63,7 @@
     wyniki_w_toku: { nazwa: 'W toku',
       tekst: 'Zadania z terminem w okresie, które jeszcze trwają i mają przed sobą termin (albo nie mają terminu).' },
     wyniki_srednio: { nazwa: 'Średnio dziennie',
-      tekst: 'Zadania z terminem już minionym w okresie ÷ liczba dni. Dni robocze liczymy wg planu zmian zakładu (do dziś); bez planu — dni, w których były takie zadania.' },
+      tekst: 'Zadania z terminem już minionym w okresie ÷ liczba dni. Dni robocze liczymy wg planu zmian zakładu (do dziś); bez planu — dni, w których były takie zadania. Zadanie bez terminu liczy się w dniu, w którym je zlecono.' },
     wyniki_miesiac: { nazwa: 'W tym miesiącu',
       tekst: 'Wszystkie zadania z terminem w bieżącym miesiącu kalendarzowym — niezależnie od wybranego okresu.' },
     wyniki_wziete: { nazwa: 'Wzięte bez przypisania',

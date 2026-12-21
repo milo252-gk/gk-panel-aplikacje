@@ -23,6 +23,9 @@
   async function zaplanujTeraz(cicho) {
     if (!UR.online()) { if (!cicho) UR.komunikat('Bez sieci — serwer zaplanuje przeglądy sam, gdy dostanie plan.', 'uwaga'); return; }
     for (let i = 0; i < 20 && hala.stanKolejki().moje; i++) { hala.synchronizuj(); await new Promise(ok => setTimeout(ok, 300)); }
+    // Recenzja 20.12 w nocy: po 6 s kolejka dalej niewysłana (słaba sieć, ~20 zapisów przykładowego planu) — serwer liczyłby ze starego
+    // planu i lider dostawał „Plan aktualny — nic do zmiany” zaraz po „Harmonogram zapisany”. Generator i tak ruszy po dojściu zapisu.
+    if (hala.stanKolejki().moje) { if (!cicho) UR.komunikat('Plan czeka na wysłanie — serwer zaplanuje przeglądy, gdy go dostanie (najpóźniej w ciągu godziny).', 'uwaga'); return; }
     try {
       const r = await UR.zapytaj('POST', '/api/v1/ur/plan/generuj', {});
       const czesci = [];
@@ -61,7 +64,7 @@
         <div class="lista" id="harmonogram">${harm.map(h => `<button type="button" class="karta" data-harmonogram="${esc(h.klucz)}" style="text-align:left">
           <b>${esc(h.maszynaNazwa)}</b> <span class="slaby">${esc(h.maszyna)}</span><br>
           <span>${esc(h.kartaNazwa)} · ${esc(h.co_ile)}</span> <span class="slaby">od ${esc(W.dataPelna(h.od))}${h.mechanikNazwa ? ' · ' + esc(h.mechanikNazwa) : ''}</span>
-          ${h.zepsuty ? '<br><span class="zepsuty">Maszyny albo karty już nie ma — popraw albo usuń</span>' : ''}</button>`).join('') || (karty.length ? '<div class="pusto"><p>Harmonogram jest pusty.</p><button type="button" class="odbierz pusto-nowe" data-klik="#dodaj-harmonogram">+ Dodaj do harmonogramu</button></div>' : '<p class="pusto">Harmonogram jest pusty.</p>')}</div>
+          ${h.zepsuty ? '<br><span class="zepsuty">Maszyny albo karty już nie ma — usuń tę pozycję</span>' : ''}</button>`).join('') || (karty.length ? '<div class="pusto"><p>Harmonogram jest pusty.</p><button type="button" class="odbierz pusto-nowe" data-klik="#dodaj-harmonogram">+ Dodaj do harmonogramu</button></div>' : '<p class="pusto">Harmonogram jest pusty.</p>')}</div>
         ${bezPlanu.length ? `<h2 class="tekst-uwaga">Maszyny bez harmonogramu <span class="znacznik uwaga">${bezPlanu.length}</span></h2>
           <p class="slaby">Te maszyny nie dostaną żadnego przeglądu, dopóki nie dodasz ich do harmonogramu.</p>
           <div class="lista" id="bez-harmonogramu">${bezPlanu.map(m => `<button type="button" class="karta" data-dodaj-maszyne="${esc(m.kod)}" style="text-align:left">
@@ -107,8 +110,15 @@
     if (!w0.maszyna && maszyny[0]) w0.maszyna = maszyny[0].kod;
     // Karty: najpierw te dla maszyny (po kodzie albo typie), ale kierownik może wybrać dowolną (W.opcjeKart — to samo
     // co w „Zaplanuj” na zakładce Przeglądy).
-    const opcjeKart = m => W.opcjeKart(sl, m).map(k => `<option value="${esc(k.kod)}" ${k.kod === w0.karta ? 'selected' : ''}>${esc(k.nazwa)}${k.pasuje ? '' : ' (inna maszyna)'}</option>`).join('');
+    // Test UR 20.12 w nocy (recenzja): pozycja z usuniętą maszyną albo kartą pokazywała w zablokowanej liście PIERWSZĄ maszynę/kartę
+    // ze słownika (lider widział „Pilarka 1”, a pozycja dotyczy usuniętej) — teraz jej własny kod z dopiskiem „(usunięta)”.
+    const usunieta = (kod, jest) => (kod && !jest ? `<option value="${esc(kod)}" selected>${esc(kod)} (usunięta)</option>` : '');
+    const opcjeKart = m => { const l = W.opcjeKart(sl, m); return usunieta(w0.karta, !klucz || l.some(k => k.kod === w0.karta))
+      + l.map(k => `<option value="${esc(k.kod)}" ${k.kod === w0.karta ? 'selected' : ''}>${esc(k.nazwa)}${k.pasuje ? '' : ' (inna maszyna)'}</option>`).join(''); };
     const mech = W.mechanicy(hala.pracownicy, null);
+    // Przydzielony Pracownik UR z wyłączonym kontem: bez tej opcji lista pokazywała „— każdy —” i zapis po cichu kasował przydział.
+    const mechNieaktywny = w0.mechanik && !mech.some(p => p.id === w0.mechanik)
+      ? `<option value="${esc(w0.mechanik)}" selected>${esc(W.nazwaPracownika(hala.pracownicy, w0.mechanik) || w0.mechanik)} (nieaktywny)</option>` : '';
     const licznikowy = i => i === 'motogodziny' || i === 'cykle';
     const przyciski = [{ tekst: 'Anuluj', wartosc: false }];
     if (klucz) przyciski.push({ tekst: 'Usuń', wartosc: 'usun', alarm: true });
@@ -116,14 +126,14 @@
       sprawdz: f => W.harmonogramZFormularza(Object.fromEntries(f), sl).bledy[0] || null });
     const w = await UR.okno({
       tytul: klucz ? 'Harmonogram' : 'Dodaj do harmonogramu',
-      tresc: `<label>Maszyna<select name="maszyna" id="h-maszyna" ${klucz ? 'disabled' : ''}>${maszyny.map(m => `<option value="${esc(m.kod)}" ${m.kod === w0.maszyna ? 'selected' : ''}>${esc(m.nazwa)} (${esc(m.kod)})</option>`).join('')}</select></label>
+      tresc: `<label>Maszyna<select name="maszyna" id="h-maszyna" ${klucz ? 'disabled' : ''}>${usunieta(w0.maszyna, !klucz || maszyny.some(m => m.kod === w0.maszyna))}${maszyny.map(m => `<option value="${esc(m.kod)}" ${m.kod === w0.maszyna ? 'selected' : ''}>${esc(m.nazwa)} (${esc(m.kod)})</option>`).join('')}</select></label>
         ${klucz ? `<input type="hidden" name="maszyna" value="${esc(w0.maszyna)}"><input type="hidden" name="karta" value="${esc(w0.karta)}">` : ''}
         <label>Karta<select name="karta" id="h-karta" ${klucz ? 'disabled' : ''}>${opcjeKart(w0.maszyna)}</select></label>
         <h3>Co ile</h3>${UR.chipy('interwal', W.INTERWALY, [w0.interwal])}
         <div class="dwa"><label>Co<input name="co" inputmode="decimal" value="${esc(w0.co)}" data-bez-fokusu></label>
           <label>Pierwszy przegląd<input type="date" name="od" value="${esc(w0.od)}"></label></div>
         <label id="h-start" ${licznikowy(w0.interwal) ? '' : 'hidden'}>Odczyt licznika w dniu startu (z maszyny)<input name="start" inputmode="decimal" value="${esc(w0.start ?? '')}" data-bez-fokusu></label>
-        <label>Pracownik UR (opcjonalnie)<select name="mechanik"><option value="">— każdy —</option>${mech.map(p => `<option value="${esc(p.id)}" ${p.id === w0.mechanik ? 'selected' : ''}>${esc(p.nazwa)}</option>`).join('')}</select></label>
+        <label>Pracownik UR (opcjonalnie)<select name="mechanik"><option value="">— każdy —</option>${mechNieaktywny}${mech.map(p => `<option value="${esc(p.id)}" ${p.id === w0.mechanik ? 'selected' : ''}>${esc(p.nazwa)}</option>`).join('')}</select></label>
         ${klucz ? '<p class="slaby">Maszyny i karty nie da się zmienić — usuń pozycję i dodaj nową.</p>' : ''}`,
       przyciski,
       przy: form => {
@@ -206,11 +216,20 @@
         <div id="punkty-karty"></div>
         <button type="button" id="dodaj-punkt">+ Punkt</button>
         <p class="blad" id="blad-karty" hidden></p>
-        <div class="przyciski-formularza">${nowa ? '<a class="przycisk" href="#plan">Anuluj</a>' : '<button type="button" class="alarm" id="wycofaj">Usuń kartę</button>'}<button type="submit" class="glowny">Zapisz kartę</button></div>
+        <div class="przyciski-formularza">${nowa ? '<button type="button" id="anuluj-karte">Anuluj</button>' : '<button type="button" class="alarm" id="wycofaj">Usuń kartę</button>'}<button type="submit" class="glowny">Zapisz kartę</button></div>
       </form>`;
     rysujPunkty(el);
     const form = el.querySelector('#edytor-karty');
     const zapiszB = () => hala.brudnopis.zapisz(kluczBrudnopisu(kodB), stan);
+    // Recenzja 20.12 w nocy: „Anuluj” nowej karty był samym linkiem — szkic zostawał i każde następne „+ Nowa karta” pokazywało
+    // porzucone dane („Przywrócono niezapisane dane.”) bez sposobu, żeby je odrzucić. Anuluj = odrzuć szkic (po pytaniu, gdy coś wpisano).
+    const anuluj = el.querySelector('#anuluj-karte');
+    if (anuluj) anuluj.addEventListener('click', async () => {
+      const cos = !!(String(stan.nazwa || '').trim() || stan.typ_maszyny || (stan.maszyny || []).length || (stan.punkty || []).some(x => String(x.nazwa || '').trim()));
+      if (cos && !(await UR.potwierdz('Odrzucić nową kartę?', 'Wpisane dane nie zostaną zapisane.', 'Odrzuć', true))) return;
+      await hala.brudnopis.usun(kluczBrudnopisu(kodB));
+      UR.idz('plan');
+    });
     form.addEventListener('input', ev => {
       const t = ev.target, wiersz = t.closest('[data-i]');
       if (wiersz) {

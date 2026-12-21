@@ -124,6 +124,9 @@
       HalaKonto.synchronizujWyglad(hala);   // ekran logowania w wyglądzie urządzenia, nie ostatniej osoby (recenzja 11.12, R2)
       // P29: po wylogowaniu (i przy ekranie logowania) zapamiętany ekran znika — następne logowanie zaczyna od Pulpitu, jak dotąd.
       try { sessionStorage.removeItem(KLUCZ_EKRANU); } catch (e) { /* bez pamięci */ }
+      // Noc 20.12: strona (i ramka powłoki) zostaje po wylogowaniu, więc następna osoba dostawała w pamięci ekran poprzedniej
+      // (Zadania → Kalendarz, „Więcej”). Po wylogowaniu przywracamy od nowa — bez zapisu zaczyna od Pulpitu (przywrocEkran).
+      ekranPrzywrocony = false;
       // Fokus tylko z myszą (czytnik kart przy komputerze) — na telefonie wyskoczyłaby klawiatura na pół ekranu.
       if (window.matchMedia && window.matchMedia('(pointer: fine)').matches) setTimeout(() => $('identyfikator').focus(), 0);
     }
@@ -303,10 +306,14 @@
      pozycji (konto ekranu) „Więcej” znika. Otwarty ekran z tej listy podświetla „Więcej” (panel.css). */
   function rysujWiecej() {
     const pozycje = [...document.querySelectorAll('.zakladki > button.w-wiecej[data-widok]')].filter(b => !b.hidden);
-    const odcisk = pozycje.map(b => b.dataset.widok).join();
+    // Noc 20.12 (jak UR i KJ, decyzja właściciela 20.12): w ramce powłoki GK Produkcja KPI, RCP, Kamery i Ustawienia stoją w menu
+    // powłoki — lista „Więcej” ich nie powtarza (okno 821–1060 px: ramka < 821 px, a menu po lewej). Kody QR, Instrukcja, Wyloguj zostają.
+    const wPowloce = document.documentElement.classList.contains('gk-powloka-menu');
+    const lista = W.pozycjeWiecej(pozycje, wPowloce);
+    const odcisk = (wPowloce ? 'powloka:' : '') + lista.map(b => b.dataset.widok).join();
     if ($('wiecej-lista').dataset.odcisk !== odcisk) {
       $('wiecej-lista').dataset.odcisk = odcisk;
-      $('wiecej-lista').innerHTML = pozycje.map(b => `<button type="button" class="admin-drzwi-przycisk" data-do-widoku="${esc(b.dataset.widok)}">${
+      $('wiecej-lista').innerHTML = lista.map(b => `<button type="button" class="admin-drzwi-przycisk" data-do-widoku="${esc(b.dataset.widok)}">${
         ik((b.querySelector('[data-ikona]') || { dataset: {} }).dataset.ikona || 'wiecej')}${esc(b.textContent.trim())}</button>`).join('');
     }
     $('menu-wiecej').hidden = !pozycje.length;
@@ -796,7 +803,13 @@
     let e = null;
     try { e = W.ekranZPamieci(sessionStorage.getItem(KLUCZ_EKRANU), hala.pracownik && hala.pracownik.id); } catch (x) { /* bez pamięci */ }
     ekranPrzywrocony = true;
-    if (!e) return;
+    if (!e) {
+      // Bez zapisu tej osoby: Pulpit i domyślne Zadania (W toku, bieżące) — nie to, co zostało po poprzedniej osobie w tej samej stronie.
+      trybZlecen = 'biezace'; filtrZlecen = 'otwarte';
+      const p = document.querySelector('.zakladki [data-widok="na-zywo"]');
+      if (widokAktywny !== 'na-zywo' && p) p.click();
+      return;
+    }
     trybZlecen = e.tryb; filtrZlecen = e.filtr;
     const t = document.querySelector(`.zakladki [data-widok="${e.widok}"]`);
     if (!t || t.hidden || e.widok === 'na-zywo') return;            // bez prawa do ekranu (zmiana roli) — zostaje Pulpit
@@ -1591,7 +1604,8 @@
      Wykonaj / Przekaż), obok niej najwyżej jedna najczęstsza, reszta pod „Więcej”. Uprawnienia bez zmian — każdy przycisk
      pojawia się pod tym samym warunkiem co dotąd (serwer i tak je egzekwuje). */
   const wiecejOtwarte = new Set();
-  const krokiZlecenia = status => (window.HalaZlecenia && window.HalaZlecenia.krokiStatusu ? window.HalaZlecenia.krokiStatusu(status) : '');
+  const krokiZlecenia = (status, id) => (window.HalaZlecenia && window.HalaZlecenia.krokiStatusu
+    ? window.HalaZlecenia.krokiStatusu(status, !!((hala.obiekt('zlecenie', id) || {}).dane || {}).przyjal) : '');   // test nocny 20.12: bez przyjęcia „Przyjęte” nie świeci
   /* Okno Historia (wspólne, dzialania.js) + pasek kroków Nowe → Przyjęte → Do odbioru → Odebrane pod numerem zlecenia (R-4: paska nie ma
      już na liście, więc jest tu). Okno otwiera się od razu (wpisy dochodzą po chwili), dlatego pasek można wstawić zaraz po wywołaniu. */
   function pokazHistorie(id) {
@@ -1600,7 +1614,7 @@
     window.HalaDzialania.historia(hala, 'zlecenie', id);
     const okno = document.getElementById('hala-dzialania-okno');
     const pod = okno && okno.open && okno.querySelector('.hala-okno-opis');
-    const kroki = z ? krokiZlecenia(z.status) : '';
+    const kroki = z ? krokiZlecenia(z.status, z.id) : '';
     if (pod && kroki && !okno.querySelector('.hala-kroki')) pod.insertAdjacentHTML('afterend', kroki);
   }
   /* K-P5 (wybór właściciela 2026-12-07): przyciski z napisem nie mają ikon (dotąd ikonę miały tylko „Wykonaj”, „Zmień” i „Do zapisanych”,
@@ -1749,7 +1763,7 @@
           <div class="tytul"><button type="button" class="tytul-historii" data-akcja="historia" title="Historia: kto, kiedy, notatki i zdjęcia">${esc(z.tytul)}</button> <span class="tytul-numer"><span class="slaby">${esc(z.numer)}</span>${z.naZmiane ? ` <span class="znacznik neutral">${esc(z.naZmiane)}</span>` : ''}</span></div>
           ${/* R-4 (wybór właściciela 2026-12-07): na liście stan mówi sama plakietka (słowo i kolor) — pasek kroków powtarzał to samo
                w każdym wierszu. Pasek pokazuje się po „Więcej” (tu) i w oknie Historia (pokazHistorie). */
-            wiecejOtwarte.has(z.id) ? krokiZlecenia(z.status) : ''}
+            wiecejOtwarte.has(z.id) ? krokiZlecenia(z.status, z.id) : ''}
           ${z.postep && z.otwarte ? `<div class="postep-zlecenia">${ik('odtworz', 14)}W toku: ${esc(z.postep.opis)} <span class="slaby">(ostatnio ${esc(z.postep.ostatni)})</span></div>` : ''}
           ${z.czynnosc && z.otwarte ? `<div class="slaby">${z.czynnosc === 'proba' ? ik('proba') + 'zaliczy się samo po próbie jakościowej' : ik('przeglady') + 'zaliczy się samo po przeglądzie UR'}</div>` : ''}
           <div class="szczegoly">
@@ -2658,7 +2672,7 @@
   setInterval(() => { if (hala.zalogowany() && Date.now() - poranekCzas >= 10 * 60000) wczytajPoranek(); }, 60000);
   function otworzPowiadomienia() {
     HalaKonto.oknoPowiadomien(hala, {
-      opis: 'Gdy Twoje zadanie jest po terminie — także przy zamkniętym Panelu.', lokalne: false, komunikat,
+      opis: 'Gdy Twoje zadanie jest po terminie — także przy zamkniętej aplikacji.', lokalne: false, komunikat,
       dzwiek: { wlaczony: dzwiekWlaczony, ustaw: ustawDzwiek },
       idz: w => { location.hash = ADRESY_POWIADOMIEN[w.rodzaj] || '#zlecenia'; obsluzAdres(); },
     });
@@ -2821,7 +2835,8 @@
     // Tuż po otwarciu strumień dopiero się łączy — bez okresu łaski każde odświeżenie strony mignęłoby fałszywym „Brak połączenia”.
     const laska = Date.now() - START < START_LASKA_MS && p.online && !p.blad;
     const w = W.pasekPolaczenia({ zalogowany, polaczenie: p, kolejka, laska, ostatnio: ostatnioPolaczony, teraz: hala.teraz(),
-                                  komputer: !(window.matchMedia && matchMedia('(max-width: 820px)').matches) });   // D4: telefon krótko
+                                  komputer: !(window.matchMedia && matchMedia('(max-width: 820px)').matches),   // D4: telefon krótko
+                                  bezKolejki: !!document.getElementById('hala-czeka') });   // liczba w żółtym pasku (raz)
     pasek.className = 'hala-polaczenie ' + w.klasa;
     pasek.textContent = w.tekst;
     pasek.disabled = true;            // 14.12 (właściciel): pasek nie prowadzi już do „Nie wysłane” — odrzuconych zapisów nie pokazujemy

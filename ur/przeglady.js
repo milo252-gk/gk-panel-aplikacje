@@ -177,7 +177,11 @@
     const wyniki = d.punkty || {};
     const licznik = hala.obiekt('licznik_maszyny', d.maszyna);
     let akcje = '';
-    if (p.status === 'zaplanowany' && UR.mozna('przeglad.rozpoczety')) akcje += `<button type="button" class="glowny szeroki duzy wlasny-skan" id="zacznij">${UR.ik('skan', 20)}Skanuj maszynę i zacznij</button>`;
+    // 20.12 (decyzja właściciela, „QR albo zdjęcie”): obok skanu start bez skanu — wtedy przy „Zakończ przegląd” obowiązkowe zdjęcie maszyny.
+    if (p.status === 'zaplanowany' && UR.mozna('przeglad.rozpoczety')) {
+      akcje += `<button type="button" class="glowny szeroki duzy wlasny-skan" id="zacznij">${UR.ik('skan', 20)}Skanuj maszynę i zacznij</button>
+        <button type="button" class="szeroki" id="zacznij-bez-qr" style="margin-top:10px">${esc(W.ZACZNIJ_BEZ_SKANU)}</button>`;
+    }
     // Etap 3: „W trakcie” też da się usunąć (lider Utrzymania Ruchu) — przegląd porzucony w połowie nie wisi w planie na zawsze;
     // usunięty po terminie liczy się w % planu jako niewykonany (W.wykonaniePlanu).
     if ((p.status === 'zaplanowany' || p.status === 'w_trakcie') && UR.mozna('przeglad.anulowany') && W.dozwolonyZ(hala.kontrakt, 'przeglad.anulowany', p.status))
@@ -191,13 +195,14 @@
         <dl class="szczegoly">
           <dt>Termin</dt><dd>${esc(W.dataPelna(d.termin))} (do końca dnia)</dd>
           ${d.mechanik ? `<dt>Przydzielony</dt><dd>${esc(W.nazwaPracownika(k.pracownicy, d.mechanik))}</dd>` : ''}
-          ${d.czas_rozpoczecia ? `<dt>Rozpoczął</dt><dd>${esc(W.nazwaPracownika(k.pracownicy, d.wykonawca))} · ${esc(W.kiedy(d.czas_rozpoczecia, k.teraz))}${d.qr ? ' · skan maszyny' : ''}</dd>` : ''}
+          ${d.czas_rozpoczecia ? `<dt>Rozpoczął</dt><dd>${esc(W.nazwaPracownika(k.pracownicy, d.wykonawca))} · ${esc(W.kiedy(d.czas_rozpoczecia, k.teraz))}${d.qr ? ' · skan maszyny' : d.bez_qr === true ? ' · bez skanu' : ''}</dd>` : ''}
           ${d.czas_zakonczenia ? `<dt>Zakończony</dt><dd>${esc(W.kiedy(d.czas_zakonczenia, k.teraz))}</dd>` : ''}
-          ${typeof d.motogodziny === 'number' ? `<dt>Motogodziny</dt><dd>${esc(d.motogodziny)}</dd>` : ''}
+          ${typeof d.motogodziny === 'number' ? `<dt>Motogodziny</dt><dd>${esc(W.liczbaPL(d.motogodziny))}</dd>` : ''}
           ${typeof d.cykle === 'number' ? `<dt>Cykle</dt><dd>${esc(d.cykle)}</dd>` : ''}
           ${d.uwagi_koncowe ? `<dt>Uwagi</dt><dd>${esc(d.uwagi_koncowe)}</dd>` : ''}
           ${d.powod ? `<dt>Powód usunięcia</dt><dd>${esc(d.powod)}</dd>` : ''}
         </dl>
+        ${(d.zdjecia_maszyny || []).length ? `<div class="zdjecia">${UR.miniatury(d.zdjecia_maszyny)}</div>` : ''}
         ${p.status !== 'zaplanowany' && karta ? `<div class="pasek-postepu ${w.postep.zrobione === w.postep.wszystkie ? 'komplet' : ''}"><span style="width:${w.postep.wszystkie ? Math.round(w.postep.zrobione * 100 / w.postep.wszystkie) : 0}%"></span></div>
           <div class="slaby">Punkty: ${w.postep.zrobione}/${w.postep.wszystkie}${w.postep.niezgodne.length ? ` · <span class="tekst-alarm">niezgodne: ${w.postep.niezgodne.length}</span>` : ''}</div>` : ''}
       </section>
@@ -210,6 +215,8 @@
 
     const zacznij = el.querySelector('#zacznij');
     if (zacznij) zacznij.addEventListener('click', () => rozpocznij(p));
+    const bezQr = el.querySelector('#zacznij-bez-qr');
+    if (bezQr) bezQr.addEventListener('click', () => rozpocznij(p, true));
     const anuluj = el.querySelector('#anuluj');
     if (anuluj) anuluj.addEventListener('click', () => usun(p));
     const zak = el.querySelector('#zakoncz');
@@ -218,7 +225,7 @@
     if (punkty && edycja) podepnijPunkty(punkty, p.id, karta);
   }
 
-  const opisLicznika = d => [typeof d.motogodziny === 'number' ? `${d.motogodziny} mth` : null, typeof d.cykle === 'number' ? `${d.cykle} ${W.odmiana(d.cykle, 'cykl', 'cykle', 'cykli')}` : null].filter(Boolean).join(', ') || '—';
+  const opisLicznika = d => [typeof d.motogodziny === 'number' ? `${W.liczbaPL(d.motogodziny)} mth` : null, typeof d.cykle === 'number' ? `${d.cykle} ${W.odmiana(d.cykle, 'cykl', 'cykle', 'cykli')}` : null].filter(Boolean).join(', ') || '—';
 
   /* Punkt zapisuje się sam: przycisk Zgodne/Niezgodne od razu, pomiar i uwagi po wyjściu z pola,
      zdjęcie po zrobieniu. Zapisujemy pełny wpis punktu (mapa w kontrakcie nadpisuje całość). */
@@ -261,18 +268,22 @@
     kontener.addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.name === 'wartosc') { ev.preventDefault(); ev.target.blur(); } });
   }
 
-  /* Start przeglądu = skan maszyny (dowód obecności, pole qr wymagane w kontrakcie).
-     Aplikacja sprawdza kod, zanim cokolwiek wyśle — zła maszyna nie trafia do huba. */
-  const rozpocznij = W.raz(async p0 => {
+  /* Start przeglądu = skan maszyny (dowód obecności) albo — od 20.12 (decyzja właściciela, ur.json 0.8.0) — start bez skanu
+     (bez_qr: true; przy „Zakończ przegląd” obowiązkowe zdjęcie maszyny). Aplikacja sprawdza kod, zanim cokolwiek wyśle — zła maszyna
+     nie trafia do huba. Skaner zamknięty bez kodu pyta „Zacząć bez skanu?”. */
+  const rozpocznij = W.raz(async (p0, bezSkanu) => {
     const p = hala.obiekt('przeglad', p0.id);
     if (!p || p.status !== 'zaplanowany') return;      // drugie dotknięcie przed przerysowaniem
     // 20.12 (decyzja właściciela): przegląd kolegi — najpierw „Przejąć?”; hub przepisze przydział i powiadomi kolegę.
     const pyt = W.pytaniePrzejeciaPrzegladu(hala.pracownicy, p, UR.ja());
     if (pyt && !(await UR.potwierdz(pyt.tytul, pyt.tresc, pyt.przycisk))) return;
     const maszyna = (p.dane || {}).maszyna;
+    const poBezSkanu = 'Przegląd rozpoczęty — przy zakończeniu zrób zdjęcie maszyny';
+    if (bezSkanu) { await zapisz('przeglad.rozpoczety', p.id, W.daneStartu(null), poBezSkanu); return; }
     const qr = await UR.skanujMaszyne(maszyna, `Zeskanuj kod maszyny: ${W.nazwaMaszyny(hala.slowniki, maszyna)}`);
-    if (!qr) return;
-    await zapisz('przeglad.rozpoczety', p.id, { qr }, 'Przegląd rozpoczęty');
+    if (qr) { await zapisz('przeglad.rozpoczety', p.id, W.daneStartu(qr), 'Przegląd rozpoczęty'); return; }
+    const bez = W.pytanieBezSkanu('przeglad');
+    if (await UR.potwierdz(bez.tytul, bez.tresc, bez.przycisk)) await zapisz('przeglad.rozpoczety', p.id, W.daneStartu(null), poBezSkanu);
   });
 
   const usun = W.raz(async p => {
@@ -305,16 +316,19 @@
     const ostatni = (hala.obiekt('licznik_maszyny', d.maszyna) || {}).dane || {};
     const klucz = `zakonczenie-przegladu:${id}`;
     const b = (await hala.brudnopis.odczytaj(klucz)) || {};
+    const zdjecieMaszyny = W.wymagaZdjeciaMaszyny(p);       // 20.12: start bez skanu QR → zdjęcie obowiązkowe (hub też odrzuci bez niego)
     const w = await UR.okno({
       tytul: 'Zakończ przegląd',
       tresc: `<p><b>Punkty: ${post.zrobione}/${post.wszystkie}</b>${post.niezgodne.length ? ` · <span class="tekst-alarm">niezgodne: ${esc(post.niezgodne.map(x => x.nazwa).join(', '))}</span>` : ''}</p>
         ${post.brakujace.length ? `<p class="tekst-uwaga">Bez wyniku: ${esc(post.brakujace.map(x => x.nazwa).join(', '))}</p>` : ''}
         <label>Uwagi końcowe (opcjonalnie)<textarea name="uwagi" rows="2" maxlength="2000" data-bez-fokusu>${esc(b.uwagi || '')}</textarea></label>
         <h3>Odczyt licznika ${licznikowy ? '' : '(opcjonalnie)'}</h3>
-        <div class="dwa"><label>Motogodziny<input name="motogodziny" inputmode="decimal" value="${esc(b.motogodziny || '')}" placeholder="${esc(ostatni.motogodziny ?? '')}" data-bez-fokusu></label>
-          <label>Cykle<input name="cykle" inputmode="numeric" value="${esc(b.cykle || '')}" placeholder="${esc(ostatni.cykle ?? '')}" data-bez-fokusu></label></div>`,
+        <div class="dwa"><label>Motogodziny<input name="motogodziny" inputmode="decimal" value="${esc(b.motogodziny || '')}" placeholder="${esc(typeof ostatni.motogodziny === 'number' ? W.liczbaPL(ostatni.motogodziny) : (ostatni.motogodziny ?? ''))}" data-bez-fokusu></label>
+          <label>Cykle<input name="cykle" inputmode="numeric" value="${esc(b.cykle || '')}" placeholder="${esc(ostatni.cykle ?? '')}" data-bez-fokusu></label></div>
+        ${zdjecieMaszyny ? '<h3>Zdjęcie maszyny (obowiązkowe)</h3><p class="slaby">Przegląd zaczęto bez skanu QR — zrób zdjęcie maszyny.</p>' : '<h3>Zdjęcie maszyny (opcjonalnie)</h3>'}${UR.poleZdjec('zdjecia', b.zdjecia || [])}`,
       przyciski: [{ tekst: 'Anuluj', wartosc: false }, { tekst: post.brakujace.length ? 'Zakończ mimo braków' : 'Zakończ przegląd', wartosc: true, glowny: true,
         sprawdz: f => {
+          if (zdjecieMaszyny && !UR.zdjeciaZ(f, 'zdjecia').length) return W.BRAK_ZDJECIA_MASZYNY.przeglad;
           const odczyt = { motogodziny: String(f.get('motogodziny') || '').trim(), cykle: String(f.get('cykle') || '').trim() };
           const brak = W.bladOdczytuPrzegladu(harm, odczyt);
           if (brak) return brak;
@@ -323,13 +337,16 @@
         } }],
       przy: form => form.addEventListener('input', () => {
         const f = new FormData(form);
-        hala.brudnopis.zapisz(klucz, { uwagi: f.get('uwagi') || '', motogodziny: f.get('motogodziny') || '', cykle: f.get('cykle') || '' });
+        hala.brudnopis.zapisz(klucz, { uwagi: f.get('uwagi') || '', motogodziny: f.get('motogodziny') || '', cykle: f.get('cykle') || '',
+                                       zdjecia: UR.zdjeciaZ(f, 'zdjecia') });
       }),
     });
     if (!w || !w.wartosc) return;
     const dane = {};
     const uwagi = String(w.dane.get('uwagi') || '').trim();
     if (uwagi) dane.uwagi = uwagi;
+    const zdjecia = UR.zdjeciaZ(w.dane, 'zdjecia');
+    if (zdjecia.length) dane.zdjecia = zdjecia;
     const l = W.bledyLicznika({ motogodziny: w.dane.get('motogodziny'), cykle: w.dane.get('cykle') }, ostatni);
     Object.assign(dane, l.dane);
     if (l.ostrzezenia.length && !(await UR.potwierdz('Sprawdź licznik', l.ostrzezenia.join(' '), 'Zapisz tak'))) return;
@@ -409,7 +426,7 @@
         <p class="slaby">${moge ? 'Dotknij maszyny i wpisz odczyt z jej licznika (motogodziny, cykle).' : 'Odczyty z liczników maszyn (motogodziny, cykle).'} Z odczytów plan liczy przeglądy „co N motogodzin”.</p>
         <div class="lista">${lista.map(m => `<button type="button" class="karta" data-licznik="${esc(m.kod)}" ${moge ? "" : "disabled"}>
           <b>${esc(m.nazwa)}</b> <span class="slaby">${esc(m.kod)}${W.wieleLinii(hala.slowniki) ? ` · ${esc(m.liniaNazwa)}` : ''}</span><br>
-          <span>${m.motogodziny !== null ? `${esc(m.motogodziny)} mth` : '— mth'} · ${m.cykle !== null ? `${esc(m.cykle)} ${W.odmiana(m.cykle, 'cykl', 'cykle', 'cykli')}` : '— cykli'}</span>
+          <span>${m.motogodziny !== null ? `${esc(W.liczbaPL(m.motogodziny))} mth` : '— mth'} · ${m.cykle !== null ? `${esc(m.cykle)} ${W.odmiana(m.cykle, 'cykl', 'cykle', 'cykli')}` : '— cykli'}</span>
           <span class="slaby">${m.kiedy ? ` · odczyt ${esc(m.kiedy)}` : ''}</span></button>`).join('') || '<p class="pusto">Brak maszyn w słowniku.</p>'}</div>`;
       el.querySelector('.lista').addEventListener('click', ev => {
         const b = ev.target.closest('[data-licznik]');
@@ -422,7 +439,7 @@
     const ostatni = (hala.obiekt('licznik_maszyny', maszyna) || {}).dane || {};
     const w = await UR.okno({
       tytul: `Odczyt: ${W.nazwaMaszyny(hala.slowniki, maszyna)}`,
-      tresc: `<div class="dwa"><label>Motogodziny<input name="motogodziny" inputmode="decimal" placeholder="${esc(ostatni.motogodziny ?? '')}"></label>
+      tresc: `<div class="dwa"><label>Motogodziny<input name="motogodziny" inputmode="decimal" placeholder="${esc(W.liczbaPL(ostatni.motogodziny))}"></label>
         <label>Cykle<input name="cykle" inputmode="numeric" placeholder="${esc(ostatni.cykle ?? '')}"></label></div>`,
       przyciski: [{ tekst: 'Anuluj', wartosc: false }, { tekst: 'Zapisz', wartosc: true, glowny: true,
         sprawdz: f => W.bledyLicznika({ motogodziny: f.get('motogodziny'), cykle: f.get('cykle') }, ostatni).bledy[0] || null }],

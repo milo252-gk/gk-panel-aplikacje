@@ -84,12 +84,14 @@
       const p = lista[i];
       if (p && p.sprawdz) {
         const blad = p.sprawdz(new FormData(f), f);
-        if (blad) { const b = f.querySelector('.blad'); b.textContent = blad; b.hidden = false; b.scrollIntoView({ block: 'nearest' }); return; }
+        if (blad) { const b = f.querySelector('.blad'); b.textContent = blad; b.hidden = false; b.classList.remove('wygaszony'); b.scrollIntoView({ block: 'nearest' }); return; }
       }
       zamknij(p ? { wartosc: p.wartosc, dane: new FormData(f), form: f } : null);
     });
-    // Komunikat walidacji znika, gdy człowiek zaczyna poprawiać (inaczej wisiał do następnego kliknięcia).
-    for (const zd of ['input', 'change']) f.addEventListener(zd, () => { const b = f.querySelector('.blad'); if (b && !b.hidden) b.hidden = true; });
+    // Komunikat walidacji znika, gdy człowiek zaczyna poprawiać (inaczej wisiał do następnego kliknięcia). Gaśnie, ale zostawia
+    // swoje miejsce (klasa .wygaszony = visibility: hidden): po wybraniu osoby w „Przekaż koledze” okno się kurczyło i przycisk
+    // „Przekaż” przeskakiwał spod palca na komputerze (test UR 20.12 w nocy).
+    for (const zd of ['input', 'change']) f.addEventListener(zd, () => { const b = f.querySelector('.blad'); if (b && !b.hidden) b.classList.add('wygaszony'); });
     // Enter w polu tekstowym nie wysyła okna (czytnik kodów kończy Enterem) — tylko przycisk.
     f.addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.tagName === 'INPUT') ev.preventDefault(); });
     o.oncancel = ev => { ev.preventDefault(); zamknij(null); };      // Esc / „wstecz” — jedna obsługa na okno
@@ -260,8 +262,8 @@
         tresc: x.tresc, adres: W.adresPowiadomienia(x), pilne: !!x.pilna });
       if (lista.length === 1) { UR.powiadomienia.pokaz(lista[0]); UR.komunikat(lista[0].tytul, pilna ? 'alarm' : 'uwaga'); }
       else {
-        UR.powiadomienia.pokaz({ tytul: `Nowe awarie: ${lista.length}`, tresc: lista.map(x => x.tytul).join(' · '), pilna, obiekt: '' });
-        UR.komunikat(`Nowe awarie: ${lista.length}`, pilna ? 'alarm' : 'uwaga');
+        UR.powiadomienia.pokaz({ tytul: W.tytulPaczki(lista), tresc: lista.map(x => x.tytul).join(' · '), pilna, obiekt: '' });
+        UR.komunikat(W.tytulPaczki(lista), pilna ? 'alarm' : 'uwaga');
       }
       migajTytulem(lista.length);
     }, 400);
@@ -488,8 +490,55 @@
     document.body.classList.toggle('kierownik-ur', z && UR.kierownikUR());
     document.body.classList.toggle('kpi-ur', z && UR.mozeKpi());
     rysujPasek();
-    if (z) { rysujNaglowek(); rysujPlakietki(); pokazEkran(); } else if (global.matchMedia && global.matchMedia('(pointer: fine)').matches) { setTimeout(() => $('identyfikator').focus(), 0); }   // na telefonie fokus = klawiatura zasłania pół ekranu
+    if (z) { rysujNaglowek(); rysujPlakietki(); pokazEkran(); pilnujOknaBezQr(); } else if (global.matchMedia && global.matchMedia('(pointer: fine)').matches) { setTimeout(() => $('identyfikator').focus(), 0); }   // na telefonie fokus = klawiatura zasłania pół ekranu
   }
+
+  /* 20.12 (decyzja właściciela): okno „Przeglądy i awarie bez QR” — RAZ na osobę, tylko Pracownik UR i Lider UR (W.oknoBezQr).
+     Wzór: okno „Auto czeka na załadunek” magazynierów (wspolne/klient/zlecenia.js → pokazOknoZaladunku) — ten sam dialog
+     .hala-okno.hala-zaladunek-okno, „Rozumiem” (a także X, Esc i gest wstecz — osoba okno widziała) pamiętane w localStorage dla osoby
+     (klucz hala.ur.okno-bez-qr.<osoba>). Nie wyskakuje nad innym oknem, przy schowanej karcie ani w ukrytej ramce powłoki GK Produkcja
+     (moduł UR wczytany w tle) — wtedy patrzy znowu za 3 s. */
+  const przeczytaneBezQr = new Set();                // gdy localStorage nie działa — choć do końca strony
+  let zegarBezQr = null;
+  function pilnujOknaBezQr() {
+    clearTimeout(zegarBezQr);
+    if (!hala.zalogowany() || !hala.pracownik) return;
+    const ja = hala.pracownik.id;
+    let zapisane = null;
+    try { zapisane = global.localStorage.getItem('hala.ur.okno-bez-qr.' + ja); } catch (e) { zapisane = null; }
+    const t = W.oknoBezQr(hala.pracownik, !!zapisane || przeczytaneBezQr.has(ja));
+    if (!t) return;
+    let ramka = null;
+    try { ramka = global.frameElement; } catch (e) { ramka = null; }
+    if ((ramka && (ramka.classList.contains('ukryta') || ramka.hidden)) || document.hidden || document.querySelector('dialog[open]')) {
+      zegarBezQr = setTimeout(pilnujOknaBezQr, 3000);
+      return;
+    }
+    let d = $('ur-bez-qr-okno');
+    if (!d) {
+      d = document.createElement('dialog');
+      d.id = 'ur-bez-qr-okno';
+      d.className = 'hala-okno hala-zaladunek-okno';
+      d.setAttribute('role', 'alertdialog');
+      d.setAttribute('aria-labelledby', 'ur-bez-qr-tytul');
+      document.body.appendChild(d);
+    }
+    d.innerHTML = `<form method="dialog">
+      <h2 id="ur-bez-qr-tytul">${global.GKIkony ? `<span class="hala-ikona">${global.GKIkony.html('aparat', 28)}</span>` : ''}<span>${esc(t.tytul)}</span></h2>
+      ${t.zdania.map(z => `<p class="hala-zaladunek-zdanie">${esc(z)}</p>`).join('')}
+      <div class="hala-okno-przyciski hala-zaladunek-przyciski"><button type="button" class="glowny" data-rozumiem>Rozumiem</button></div></form>`;
+    const zamknij = () => {
+      d.onclose = null;
+      przeczytaneBezQr.add(ja);
+      try { global.localStorage.setItem('hala.ur.okno-bez-qr.' + ja, '1'); } catch (e) { /* pełna albo wyłączona pamięć */ }
+      if (d.open) d.close();
+    };
+    d.querySelector('[data-rozumiem]').addEventListener('click', zamknij);
+    d.onclose = zamknij;
+    d.showModal();
+    const b = d.querySelector('[data-rozumiem]'); if (b && b.focus) b.focus();
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) pilnujOknaBezQr(); });
 
   // ------------------------------------------------------------ pasek połączenia (KONTRAKT §9)
 

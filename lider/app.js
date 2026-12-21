@@ -686,7 +686,8 @@
     }
     const laska = Date.now() - START < LASKA_MS && p.online && !p.blad;
     // D64: wspólne słowa Lidera, UR i KJ (Hala.pasekPolaczenia). Wysyłamy tylko zapisy zalogowanej osoby (moje).
-    const w = Hala.pasekPolaczenia({ zalogowany: true, polaczenie: p, kolejka: k, laska, komputer: !matchMedia('(max-width: 820px)').matches });
+    const w = Hala.pasekPolaczenia({ zalogowany: true, polaczenie: p, kolejka: k, laska, komputer: !matchMedia('(max-width: 820px)').matches,
+                                     bezKolejki: !!document.getElementById('hala-czeka') });   // liczba jest w żółtym pasku (raz)
     pasek.className = 'hala-polaczenie ' + w.klasa;
     pasek.textContent = w.tekst;
   }

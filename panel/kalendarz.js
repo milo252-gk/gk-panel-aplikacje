@@ -20,7 +20,8 @@
   // długie tytuły są tam ucięte wielokropkiem, a w Tygodniu podpowiedź nie miała godziny. Układ bez zmian.
   const podpowiedzWpisu = p => `${p.tytul}${p.godziny.length ? ` · ${p.godziny.join(', ')}` : ''}${p.dla ? ` · ${p.dla}` : ''}${p.nieZleca ? ` · ${W.opisNieZleca(p.nieZleca)}` : ''}`;
   // Role, którym serwer pozwala zlecać — zapisane z autorem bez nich serwer pomija (ta sama reguła co lista Zapisanych, stale.js).
-  const roleZlecajacych = () => ((((hala.kontrakt || {}).zdarzenia || {})['zlecenie.utworzone'] || {}).role) || [];
+  // Noc 20.12: konto ekranu nie zna ról osób — bez ostrzeżeń (W.roleZlecajacychDla).
+  const roleZlecajacych = () => W.roleZlecajacychDla(hala.kontrakt, hala.pracownik);
   const kalendarz = () => W.kalendarzZlecen({ slowniki: ostatnie.d.slowniki, pracownicy: ostatnie.d.pracownicy, stale: ostatnie.d.stale,
                                              zlecenia: ostatnie.lista, rok: stan.rok, miesiac: stan.miesiac, teraz: ostatnie.d.teraz, roleZlecajacych: roleZlecajacych() });
 

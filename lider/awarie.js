@@ -360,9 +360,10 @@
     // H-23: najpierw awarie czekające na „ruszyła” tej osoby, potem reszta aktywnych; zakończone na tej zmianie zwinięte pod jedną linią
     // (lista potrafiła mieć kilkanaście kart i spychała aktywne). Rozwinięcie pamiętamy — ekran przerysowuje się co 20 s.
     const ne = W.awarieNaEkranie(aktywne);
+    const stoi = W.napisStoiListy(aktywne, hala.slowniki, L.magazyn());
     const otwarteZakonczone = !!(el.querySelector('details.zakonczone-awarie') || {}).open;
     el.innerHTML = `
-      <h2 class="naglowek-awarii">Aktywne awarie <span class="slaby">${ne.razem || ''}</span>${ne.stoi ? ` <span class="znacznik alarm">Stoi: ${ne.stoi}</span>` : ''}${
+      <h2 class="naglowek-awarii">Aktywne awarie <span class="slaby">${ne.razem || ''}</span>${stoi ? ` <span class="znacznik alarm">${esc(stoi)}</span>` : ''}${
         ne.doPotwierdzenia.length ? ` <span class="znacznik uwaga">Do potwierdzenia: ${ne.doPotwierdzenia.length}</span>` : ''}</h2>
       ${ne.doPotwierdzenia.concat(ne.reszta).map(karta).join('') || `<p class="pusto">${esc(W.pustyStanAwarii(W.wieleLinii(hala.slowniki), L.magazyn()))}</p>`}
       ${zakonczone.length ? `<details class="zakonczone-awarie"${otwarteZakonczone ? ' open' : ''}><summary>Zakończone na tej zmianie <span class="slaby">${zakonczone.length}</span></summary>${zakonczone.map(karta).join('')}</details>` : ''}`;

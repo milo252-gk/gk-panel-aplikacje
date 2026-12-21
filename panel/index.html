@@ -229,7 +229,7 @@
       <div id="zlecenia-stale" class="zlecenia-czesc" hidden>
         <!-- K-P9 (wybór właściciela 2026-12-07): objaśnienie skrócone z trzech linii do jednego zdania. -->
         <!-- Uwaga 3 audytu 10.12: zdanie nie kłóci się z „+ Nowe” obok — nowe dodaje się nim albo „Do zapisanych” przy gotowym zadaniu. -->
-        <p class="slaby opis-widoku">Zapisane zadanie zlecasz ponownie przyciskiem „Zleć teraz” albo zleca się samo według harmonogramu; nowe dodasz przyciskiem „+ Nowe” albo „Do zapisanych” przy gotowym zadaniu.</p>
+        <p class="slaby opis-widoku opis-zapisanych">Zapisane zadanie zlecasz ponownie przyciskiem „Zleć teraz” albo zleca się samo według harmonogramu; nowe dodasz przyciskiem „+ Nowe” albo „Do zapisanych” przy gotowym zadaniu.</p>
         <!-- P28 (audyt 10.12): przy kilkudziesięciu zapisanych lista była długa bez żadnego filtra — Dział i Szukaj (pamięć do odświeżenia strony). -->
         <form class="filtry-zlecen filtry-stalych" id="filtry-stalych" autocomplete="off" role="search">
           <label>Dział<select name="dzial"><option value="">wszystkie</option></select></label>
@@ -372,8 +372,6 @@
       <div class="admin-powrot"><button type="button" class="maly" id="admin-wstecz"><span class="ik" data-ikona="szewron-lewo" data-rozmiar="18"></span>Ustawienia</button><b id="admin-nazwa-czesci"></b></div>
       <!-- Alarmy huba (etap 2): kopia poza komputerem, adres huba na Pages, token GitHub, miejsce na dysku. -->
       <div id="admin-alarmy" class="admin-alarmy" role="alert" hidden></div>
-      <!-- D49: kierownik zakładu widzi w Pracownikach tylko swój zespół — zdanie o zakresie rysuje administracja.js. -->
-      <p id="admin-zespol" class="slaby opis-widoku" hidden></p>
       <!-- Ustawienia (właściciel 2026-12-10): grupy Moje konto · Ludzie · Zakład · Serwer; kto co widzi — W.czesciAdministracji (widok.js).
            Kody części bez zmian: „Kopie i dane” (dawniej „Serwer”) = 'serwis', „Progi alarmów” = 'ustawienia'. Lista na telefonie (K-P11) bierze grupy
            i kolejność stąd. P-8 (właściciel 2026-12-17): Logowania i Odrzucone zapisy w grupie Serwer; na komputerze spis grup w kolumnie po lewej
@@ -412,6 +410,9 @@
            W.OPISY_CZESCI_USTAWIEN); pod nim treść w kartach .admin-karta. Telefon: tytuł stoi w .admin-powrot, tu tylko zdanie. -->
       <div class="admin-strona">
         <div class="admin-glowa" id="admin-glowa" hidden><h3 id="admin-tytul-czesci"></h3><p id="admin-opis-czesci" class="slaby"></p></div>
+        <!-- D49: kierownik zakładu widzi w Pracownikach tylko swój zespół — zdanie o zakresie rysuje administracja.js. Noc 20.12: w kolumnie
+             treści pod nagłówkiem części (wcześniej nad spisem Ustawień — na komputerze spychało spis w dół i stało nad obiema kolumnami). -->
+        <p id="admin-zespol" class="slaby opis-widoku" hidden></p>
         <div id="admin-tresc" class="admin-tresc"></div>
       </div>
       </div>

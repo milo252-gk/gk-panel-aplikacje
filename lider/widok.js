@@ -895,6 +895,15 @@
     const reszta = lista.filter(w => !(w.doPotwierdzenia && w.mozePotwierdzic));
     return { doPotwierdzenia, reszta, razem: lista.length, stoi: lista.filter(w => w.zatrzymuje).length };
   }
+  /* Plakietka przy „Aktywne awarie” (test nocny 20.12, jak Zakład P11 i UR napisStoiListy): liczy MASZYNY i LINIE, nie awarie —
+     dwie awarie jednej maszyny dawały „Stoi: 2”. Przy jednej linii (D51) — same maszyny; Magazyn — wózki. '' gdy nic nie stoi. */
+  function napisStoiListy(wiersze, slowniki, magazyn) {
+    const stoja = (wiersze || []).filter(w => w && w.zatrzymuje);
+    if (!stoja.length) return '';
+    const maszyn = new Set(stoja.map(w => w.maszyna)).size, linii = new Set(stoja.map(w => w.linia)).size;
+    if (magazyn) return `Stoi wózków: ${maszyn}`;
+    return wieleLinii(slowniki) ? `Stoi linii: ${linii} · maszyn: ${maszyn}` : `Stoi maszyn: ${maszyn}`;
+  }
 
   /* Próba (UI etap 2): braki = suma kafelków wad — bez osobnego pola „Braki” (lider liczył je dwa razy: w kafelkach
      i w polu), zgodne = sprawdzone − braki. Pole `braki` w zdarzeniu zostaje (kontrakt, raport §6.4, Panel) — z sumą.
@@ -1031,7 +1040,7 @@
   global.LiderWidok = {
     kafelekMaszyny, bezOdrzuconych, zakladkaSpedycji, celSpedycji,
     mozeSpedycje, spedycjaNaPasku, spedycja, naglowekDnia, trasaSpedycji, SPEDYCJA_NIEAKTUALNA_MS, NAPIS_WZ_BEZ_NUMERU,
-    wieleLinii, nazwaPriorytetu, coStoi, ruszyl, rodzajeZdarzenObsady, skanProby, punktyAudytuBhp, kluczBrudnopisu, zmianaFormularza, czekaNaWyslanie,
+    wieleLinii, nazwaPriorytetu, coStoi, napisStoiListy, ruszyl, rodzajeZdarzenObsady, skanProby, punktyAudytuBhp, kluczBrudnopisu, zmianaFormularza, czekaNaWyslanie,
     opisCzekajacych, zakonczonaNaZmianie, przyciskiZmiany, zgloszenieZaczete, przebudowacZgloszenie, zgloszenieRozwiniete, napisZgloszenia, awarieNaEkranie, liczbyProby,
     maksPola, licznikZnakow, sprawdzOdpowiedz, ekranZAdresu, nazwaTypu,
     godzina, godzinyKrotko, dataKrotka, opisZmiany, liczebnik, nazwaPracownika, nazwaLinii, liniePosortowane, liniaStartowa, dzialZlecen, listaChecklisty, przyjecieChecklisty, stanKonca, profilMagazynu, ukryteEkrany, ekranStartowy, wozkiMagazynu, LINIA_AWARII_MAGAZYNU, mozeRcp, rcpOsoba, rcpPodsumowanie, NAJPIERW_PRZYJMIJ, PODPIS_BLOKADY, bezKopiiLinii, kategorieOsoby, opisDzialuListy, tekstBleduZapisu, tytulPowiadomieniaZadania, mojeProby, mojRaportWyslany,

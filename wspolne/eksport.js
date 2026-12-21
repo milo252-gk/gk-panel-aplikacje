@@ -20,7 +20,7 @@
   // opis — jedno zdanie pod wyborem: co jest w pliku (audyt Statystyk 11.12, właściciel; kolumny w hala.py → _eksport_<rodzaj>).
   const RODZAJE = {
     awarie: { nazwa: 'Awarie', role: POBIERAJA, opis: 'Każda awaria z okresu: maszyna, godziny zgłoszenia i naprawy, przestój w minutach, kto naprawiał.' },
-    zlecenia: { nazwa: 'Zadania', role: POBIERAJA, opis: 'Zadania z terminem w okresie, liczone jak w Wynikach: kto, termin, kiedy zrobione, czy w terminie.' },
+    zlecenia: { nazwa: 'Zadania', role: POBIERAJA, opis: 'Zadania z terminem w okresie, liczone jak w KPI: kto, termin, kiedy zrobione, czy w terminie.' },
     zmiany: { nazwa: 'Zmiany i zadania cykliczne', role: POBIERAJA, opis: 'Każda zmiana każdej linii: lider, wykonane, opóźnione i pominięte pozycje, raport i uwagi.' },
     proby: { nazwa: 'Próby KJ', role: POBIERAJA, opis: 'Próby Kontroli Jakości: wyrób, kto kontrolował, sprawdzone, braki i wady.' },
     partie: { nazwa: 'Partie brakowe', role: POBIERAJA, opis: 'Partie oznaczone jako brakowe: wyrób, ilość, powód, kto oznaczył i decyzja.' },

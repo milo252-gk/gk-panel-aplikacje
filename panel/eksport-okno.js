@@ -39,8 +39,8 @@
   const OPISY = {
     zadania: {
       zip: 'Folder na każde zadanie (numer, data, osoba) ze zdjęciami wykonania, kroków i odbioru oraz spis.csv',
-      pdf: 'Strona tytułowa z okresem i filtrami, tabela zadań jak w Wynikach i miniatury zdjęć przy każdym zadaniu',
-      xlsx: 'Arkusz „Zadania” (te same kolumny i liczby co zestawienie CSV i Wyniki) oraz arkusz „Zdjęcia” z nazwami plików z ZIP',
+      pdf: 'Strona tytułowa z okresem i filtrami, tabela zadań jak w KPI i miniatury zdjęć przy każdym zadaniu',
+      xlsx: 'Arkusz „Zadania” (te same kolumny i liczby co zestawienie CSV i KPI) oraz arkusz „Zdjęcia” z nazwami plików z ZIP',
     },
     rcp: {
       pdf: 'Zestawienie godzin na osobę i lista dni: wejście, wyjście, przerwy, godziny, spóźnienie, uwagi i zatwierdzenie',

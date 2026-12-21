@@ -288,7 +288,7 @@
     const { d } = okno(`<form method="dialog"><h2>${esc(tytul)}</h2>
       <p class="hala-okno-opis">${esc(obiekt.numer || '')}${obiekt.etykieta ? ` · ${esc(obiekt.etykieta)}` : ''}</p>
       ${/* R-4 (2026-12-07): pasek kroków zlecenia zszedł z listy — jest tutaj i po „Więcej” na karcie. */
-        typ === 'zlecenie' && global.HalaZlecenia && global.HalaZlecenia.krokiStatusu ? global.HalaZlecenia.krokiStatusu(obiekt.status) : ''}
+        typ === 'zlecenie' && global.HalaZlecenia && global.HalaZlecenia.krokiStatusu ? global.HalaZlecenia.krokiStatusu(obiekt.status, !!(obiekt.dane || {}).przyjal) : ''}
       <div class="hala-historia" data-lista><p class="hala-okno-opis">Wczytuję historię…</p></div>
       <div class="hala-okno-przyciski"><button type="button" data-zamknij>Zamknij</button></div></form>`);
     const lista = d.querySelector('[data-lista]');

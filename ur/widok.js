@@ -178,6 +178,9 @@
   const nazwaPriorytetu = (pr, slowniki) => (pr && pr.zatrzymuje && !wieleLinii(slowniki) ? 'Maszyna stoi' : ((pr && pr.nazwa) || '—'));
   const napisStoi = slowniki => (wieleLinii(slowniki) ? 'Stoi linia' : 'Maszyna stoi');
   const awariaWozka = a => (a && (a.linia || (a.dane || {}).linia)) === LINIA_MAGAZYNU;
+  /* Nazwa priorytetu awarii tak jak na liście i karcie: zatrzymanie wózka = „Wózek stoi” (test UR 20.12 w nocy: powiadomienie
+     i „zgłoszony: …” mówiły „Maszyna stoi” przy awarii wózka). */
+  const nazwaPriorytetuAwarii = (pr, slowniki, a) => (pr && pr.zatrzymuje && awariaWozka(a) ? 'Wózek stoi' : nazwaPriorytetu(pr, slowniki));
 
   /* Wiersz listy / nagłówek karty awarii. Etykieta statusu z kontraktu (a.etykieta),
      żeby mechanik, lider i Panel widzieli te same słowa (D9). */
@@ -193,7 +196,7 @@
       opis: d.opis || '', zdjec: (d.zdjecia || []).length, priorytet: pr.kod, priorytetNazwa: pr.zatrzymuje && awariaWozka(a) ? 'Wózek stoi' : nazwaPriorytetu(pr, slowniki), zatrzymuje: !!pr.zatrzymuje, kolejnosc: pr.kolejnosc || 9,
       // „Stoi linia” tylko, dopóki awaria trwa — zamknięta z priorytetem „zatrzymanie” już linii nie zatrzymuje.
       stoi: a.aktywny !== false && !!pr.zatrzymuje, stoiNapis: awariaWozka(a) ? 'Wózek stoi' : napisStoi(slowniki),
-      priorytetZgloszony: d.priorytet_zgloszony && d.priorytet_zgloszony !== d.priorytet ? nazwaPriorytetu(priorytetInfo(stale, d.priorytet_zgloszony), slowniki) : null,
+      priorytetZgloszony: d.priorytet_zgloszony && d.priorytet_zgloszony !== d.priorytet ? nazwaPriorytetuAwarii(priorytetInfo(stale, d.priorytet_zgloszony), slowniki, a) : null,
       typUsterki: nazwaZeStalej(stale, 'typy_usterek', d.typ_usterki),
       powodWstrzymania: a.status === 'wstrzymana' ? nazwaZeStalej(stale, 'powody_wstrzymania', d.powod_wstrzymania) : null,
       mechanik: d.mechanik || null, mechanikNazwa: nazwaPracownika(pracownicy, d.mechanik),
@@ -357,14 +360,44 @@
     const dopisek = String(f.dopisek || '').trim();
     return (czesci.join(', ') + (czesci.length && dopisek ? '. ' : '') + dopisek).trim();
   }
-  function bledyZakonczenia(f) {
+  // zdjecieMaszyny — naprawę zaczęto bez skanu QR (wymagaZdjeciaMaszyny): bez zdjęcia „Zakończ naprawę” nie przejdzie (hub też odrzuci).
+  function bledyZakonczenia(f, zdjecieMaszyny) {
     const b = [];
     const opis = opisNaprawy(f);
     if (!opis) b.push('Wybierz, co zrobiono, albo dopisz opis naprawy.');
     if (opis.length > 2000) b.push('Opis naprawy jest za długi (najwyżej 2000 znaków).');
     if (String(f.czesci || '').length > 1000) b.push('Lista części jest za długa (najwyżej 1000 znaków).');
     if ((f.zdjecia || []).length > MAKS_ZDJEC) b.push(`Najwyżej ${MAKS_ZDJEC} zdjęć — usuń nadmiarowe.`);
+    if (zdjecieMaszyny && !(f.zdjecia || []).length) b.push(BRAK_ZDJECIA_MASZYNY.awaria);
     return b;
+  }
+
+  /* „QR albo zdjęcie” (decyzja właściciela 2026-12-20; kontrakt 1.56.0, ur.json 0.8.0): przegląd i naprawę awarii zaczyna się skanem
+     naklejki ALBO bez skanu. Start bez skanu wysyła bez_qr: true i wtedy zakończenie wymaga zdjęcia maszyny (wymagane_jesli w kontrakcie —
+     hub odrzuca zakończenie bez zdjęcia, hala.zapisz nie wkłada go do kolejki). Skan (albo wpisany kod — W.sprawdzMaszyne, równoważny
+     skanowi) wysyła bez_qr: false — zdjęcie niepotrzebne, jak dotąd. Stary telefon pola nie wysyła i nowego wymogu nie ma. */
+  const BRAK_ZDJECIA_MASZYNY = {
+    awaria: 'Zrób zdjęcie maszyny — naprawę zaczęto bez skanu QR.',
+    przeglad: 'Zrób zdjęcie maszyny — przegląd zaczęto bez skanu QR.',
+  };
+  const ZACZNIJ_BEZ_SKANU = 'Zacznij bez skanu';
+  const daneStartu = qr => (qr ? { qr, bez_qr: false } : { bez_qr: true });
+  const wymagaZdjeciaMaszyny = obiekt => !!(obiekt && obiekt.dane && obiekt.dane.bez_qr === true);
+  // Pytanie po zamknięciu skanera bez kodu (rodzaj: 'awaria' | 'przeglad').
+  const pytanieBezSkanu = rodzaj => ({ tytul: 'Zacząć bez skanu?', przycisk: ZACZNIJ_BEZ_SKANU,
+    tresc: `Możesz zacząć bez skanowania naklejki. Przy „${rodzaj === 'przeglad' ? 'Zakończ przegląd' : 'Zakończ naprawę'}” zrób wtedy zdjęcie maszyny.` });
+
+  /* Okno informacyjne o zmianie (raz na osobę; wzór: okno „Auto czeka na załadunek” magazynierów, wspolne/klient/zlecenia.js —
+     ten sam dialog .hala-okno.hala-zaladunek-okno i „Rozumiem” pamiętane w localStorage dla osoby). Tylko Pracownik UR (mechanik)
+     i Lider UR (kierownik_ur) — inne role (podgląd Prezesa, kierownik zakładu, admin) go nie dostają. Czysta funkcja: null = bez okna. */
+  const KLUCZ_OKNA_BEZ_QR = 'hala.ur.okno-bez-qr.';
+  function oknoBezQr(pracownik, przeczytane) {
+    if (!pracownik || !pracownik.id || przeczytane) return null;
+    if (!(pracownik.role || []).some(r => r === 'mechanik' || r === 'kierownik_ur')) return null;
+    return { klucz: KLUCZ_OKNA_BEZ_QR + pracownik.id, tytul: 'Przeglądy i awarie bez QR',
+             zdania: ['Przegląd i naprawę awarii możesz teraz zacząć bez skanowania naklejki — przycisk „Zacznij bez skanu”.',
+                      'Jeśli nie zeskanujesz naklejki, przy zakończeniu zrób zdjęcie maszyny. Bez zdjęcia „Zakończ” nie przejdzie.',
+                      'Skan QR dalej działa — po skanie zdjęcie nie jest potrzebne.'] };
   }
   function daneZakonczenia(f) {
     const d = { opis_naprawy: opisNaprawy(f) };
@@ -417,6 +450,15 @@
       .sort((a, b) => a.nazwa.localeCompare(b.nazwa, 'pl'));
   }
 
+  /* „Przekaż koledze” (test UR 20.12 w nocy): bez osoby, która już prowadzi awarię (przekazanie „do siebie samej” nic nie zmienia),
+     a osoba na urlopie dziś — z dopiskiem „(urlop)”, żeby awaria nie trafiła po cichu do kogoś, kogo nie ma (jak prowadzacyBlokuje). */
+  function doPrzekazania(pracownicy, ja, { prowadzi, slowniki, teraz } = {}) {
+    return mechanicy(pracownicy, ja).filter(p => p.id !== prowadzi).map(p => {
+      const urlop = typeof teraz === 'number' && H() && H().naUrlopie && H().naUrlopie(slowniki, p.id, dzienZakladu(teraz));
+      return { kod: p.id, nazwa: urlop ? `${p.nazwa} (urlop)` : p.nazwa };
+    });
+  }
+
   /* Konflikt z huba po ludzku (instrukcja §6 pkt 3): drugi mechanik przyjął tę samą awarię. */
   function komunikatKonfliktu(zdarzenie, awaria, { pracownicy, ja }) {
     const typ = zdarzenie && zdarzenie.typ;
@@ -441,11 +483,14 @@
     if (z.typ === 'awaria.zgloszona') {
       const pr = priorytetInfo(stale, d.priorytet);
       return { tytul: pr.zatrzymuje ? `STOI: ${nazwaMaszyny(slowniki, d.maszyna)}` : `Awaria: ${nazwaMaszyny(slowniki, d.maszyna)}`,
-               tresc: `${wieleLinii(slowniki) ? nazwaLinii(slowniki, d.linia) + ' · ' : ''}${nazwaPriorytetu(pr, slowniki)}${d.opis ? ' — ' + d.opis : ''}`,
-               pilna: !!pr.zatrzymuje, obiekt: z.obiekt };
+               tresc: `${wieleLinii(slowniki) ? nazwaLinii(slowniki, d.linia) + ' · ' : ''}${nazwaPriorytetuAwarii(pr, slowniki, { dane: d })}${d.opis ? ' — ' + d.opis : ''}`,
+               pilna: !!pr.zatrzymuje, obiekt: z.obiekt, nowa: true };
     }
     if (z.typ === 'awaria.przypisana' && d.mechanik === ja) {
-      return { tytul: 'Przekazano Ci awarię', tresc: '', pilna: false, dzwiek: 'pilne', obiekt: z.obiekt };
+      // Z nazwą maszyny (test UR 20.12 w nocy): pusta treść nie mówiła, do której maszyny iść, a dwa przekazania były dwoma identycznymi wpisami.
+      const ad = (awaria && awaria.dane) || {};
+      return { tytul: `Przekazano Ci awarię${ad.maszyna ? ': ' + nazwaMaszyny(slowniki, ad.maszyna) : ''}`, tresc: awaria && awaria.numer ? numer(awaria) : '',
+               pilna: false, dzwiek: 'pilne', obiekt: z.obiekt };
     }
     if (z.typ === 'awaria.potwierdzenie_odrzucone') {
       // Alarm (trzy serie tonów) tylko u mechanika, który prowadzi awarię — dzwonił u wszystkich i nie mówił, która
@@ -463,6 +508,9 @@
      Liczy się chwila dotarcia do huba (czas_serwera), nie chwila na telefonie lidera: awaria zgłoszona
      bez zasięgu o 10:00 i wysłana o 10:12 ma zadzwonić o 10:12 (błąd z przeglądu kodu). */
   const SWIEZE_MS = 10 * 60000;
+  /* Tytuł kilku powiadomień naraz: „Nowe awarie: N” tylko, gdy wszystkie to zgłoszenia — przekazanie i „naprawa nie pomogła” nowymi
+     awariami nie są (test UR 20.12 w nocy). */
+  const tytulPaczki = lista => ((lista || []).every(x => x && x.nowa) ? `Nowe awarie: ${lista.length}` : `Powiadomienia: ${(lista || []).length}`);
   function swieze(z, teraz) {
     const t = ms((z && (z.czas_serwera || z.czas)) || '');
     return !isNaN(t) && teraz - t <= SWIEZE_MS;
@@ -484,19 +532,20 @@
   }
 
   /* Historia z huba (zdarzenia obiektu) → wiersze „kto, kiedy, co”. */
-  function historiaAwarii(zdarzenia, { kontrakt, pracownicy, stale, teraz }) {
+  function historiaAwarii(zdarzenia, { kontrakt, pracownicy, stale, teraz, slowniki }) {
     const opis = z => {
       const d = z.dane || {};
       switch (z.typ) {
         case 'awaria.zgloszona': return `Zgłoszona${d.opis ? ': ' + d.opis : ''}${(d.zdjecia || []).length ? ' (zdjęcia: ' + d.zdjecia.length + ')' : ''}`;   // notatka i zdjęcie nieobowiązkowe (D47)
-        case 'awaria.przyjeta': return 'Jadę';
+        // Historia mówi, co się stało (jak plakietka „Pracownik UR w drodze”), a nie napis z przycisku „Jadę” (test UR 20.12 w nocy).
+        case 'awaria.przyjeta': return 'Przyjęta — Pracownik UR w drodze';
         case 'awaria.naprawa_rozpoczeta': return d.qr ? 'Na miejscu (skan maszyny)' : 'Na miejscu (bez skanu)';
         case 'awaria.wstrzymana': return `Wstrzymana: ${nazwaZeStalej(stale, 'powody_wstrzymania', d.powod) || ''}${d.opis ? ' — ' + d.opis : ''}`;
         case 'awaria.wznowiona': return 'Wznowiona';
         // Od UI etap 2 „Priorytet” wysyła sam priorytet — bez „Typ: —” na początku.
         case 'awaria.sklasyfikowana': return d.typ_usterki
-          ? `Typ: ${nazwaZeStalej(stale, 'typy_usterek', d.typ_usterki) || d.typ_usterki}${d.priorytet ? ', priorytet: ' + priorytetInfo(stale, d.priorytet).nazwa : ''}`
-          : `Priorytet: ${d.priorytet ? priorytetInfo(stale, d.priorytet).nazwa : '—'}`;
+          ? `Typ: ${nazwaZeStalej(stale, 'typy_usterek', d.typ_usterki) || d.typ_usterki}${d.priorytet ? ', priorytet: ' + nazwaPriorytetu(priorytetInfo(stale, d.priorytet), slowniki) : ''}`
+          : `Priorytet: ${d.priorytet ? nazwaPriorytetu(priorytetInfo(stale, d.priorytet), slowniki) : '—'}`;   // jak lista: „Maszyna stoi” przy jednej linii
         case 'awaria.przypisana': return `Przekazana: ${nazwaPracownika(pracownicy, d.mechanik)}`;
         case 'awaria.zakonczona_ur': return `Zakończona przez Utrzymanie Ruchu: ${d.opis_naprawy || ''}`;
         case 'awaria.potwierdzona': return 'Potwierdzone — działa';      // test 19.12: potwierdza też Magazyn i kierownik; kto — kolumna „kto”
@@ -1104,6 +1153,19 @@
       ? `Ten przegląd jest liczony z ${pole === 'cykle' ? 'cykli' : 'motogodzin'} — wpisz odczyt: ${pole === 'cykle' ? 'Cykle' : 'Motogodziny'}.` : null;
   }
 
+  /* Odczyt licznika po polsku (test UR 20.12 w nocy): „1250,5 mth”, nie „1250.5 mth” — mechanik wpisuje przecinek (liczba() go przyjmuje),
+     a lista liczników, podpowiedź w polu i ostrzeżenie „mniejsze niż ostatni odczyt” pokazywały kropkę. Bez grupowania tysięcy (jak w polu). */
+  const liczbaPL = v => (typeof v === 'number' && isFinite(v) ? String(v).replace('.', ',') : '');
+
+  /* Plakietka nad listą awarii (test UR 20.12 w nocy): „Stoi: 6” liczyło awarie z zatrzymaniem, a dwie awarie tej samej maszyny to
+     jedna stojąca maszyna — Zakład w tej samej chwili pisał „Stoi linii: 3 · maszyn: 4”. Teraz ten sam napis co Panel (P11, panel.js). */
+  function napisStoiListy(wiersze, slowniki) {
+    const stoja = (wiersze || []).filter(w => w.zatrzymuje);
+    if (!stoja.length) return '';
+    const maszyn = new Set(stoja.map(w => w.maszyna)).size, linii = new Set(stoja.map(w => w.linia)).size;
+    return wieleLinii(slowniki) ? `Stoi linii: ${linii} · maszyn: ${maszyn}` : `Stoi maszyn: ${maszyn}`;
+  }
+
   function bledyLicznika(f, poprzedni) {
     const b = [], d = {};
     for (const pole of ['motogodziny', 'cykle']) {
@@ -1116,7 +1178,7 @@
     const ostrzezenia = [];
     for (const pole of Object.keys(d)) {
       const stary = poprzedni && typeof poprzedni[pole] === 'number' ? poprzedni[pole] : null;
-      if (stary !== null && d[pole] < stary) ostrzezenia.push(`${pole === 'cykle' ? 'Cykle' : 'Motogodziny'} mniejsze niż ostatni odczyt (${stary}). Licznik wymieniony?`);
+      if (stary !== null && d[pole] < stary) ostrzezenia.push(`${pole === 'cykle' ? 'Cykle' : 'Motogodziny'} mniejsze niż ostatni odczyt (${liczbaPL(stary)}). Licznik wymieniony?`);
     }
     return { bledy: b, dane: d, ostrzezenia };
   }
@@ -1153,7 +1215,8 @@
   // ------------------------------------------------------------ UI etap 3 (2026-10-12, ocena właściciela)
 
   global.URWidok = {
-    kodMaszynyZFrazy, pozycjeSzukania, planWWiecej,
+    kodMaszynyZFrazy, pozycjeSzukania, planWWiecej, liczbaPL, napisStoiListy, nazwaPriorytetuAwarii, tytulPaczki, doPrzekazania,
+    BRAK_ZDJECIA_MASZYNY, ZACZNIJ_BEZ_SKANU, daneStartu, wymagaZdjeciaMaszyny, pytanieBezSkanu, oknoBezQr, KLUCZ_OKNA_BEZ_QR,
     czekaNaCiebie, wieleLinii, dzienRoboczy, maszynyBezHarmonogramu, opcjeKart, kolizjaPlanowania, filtryKpi, oknoPlanuKpi, bladZapytania, czekaNaWyslanie,
     raz, odmiana, liczba, linie, maszyny, nazwaLinii, nazwaMaszyny, nazwaKarty, nazwaPracownika, godzina, data, dataPelna, kiedy, numer,
     dzienZakladu, koniecDnia, dodajDni, mozna, dozwolonyZ, kodZNazwy, priorytetInfo, nazwaPriorytetu, napisStoi, awariaWozka, nazwaZeStalej, zatrzymuje,

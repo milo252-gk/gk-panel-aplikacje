@@ -407,6 +407,7 @@
   function etykietaZlecenia(z, d) {
     if (z.status === 'wykonane') return 'Do odbioru';
     if (z.status === 'zamkniete' && !(d && d.zatwierdzone_automatycznie)) return d && d.odrzucil && !d.wykonal ? 'Pominięte — odebrane' : 'Odebrane';
+    if (z.status === 'nowe' && d && d.czas_zwrotu) return 'Zwrócone';   // bliźniak HalaZlecenia.etykietaStatusu (test nocny 20.12)
     return z.etykieta || z.status;
   }
 
@@ -1536,6 +1537,18 @@
   /* Czy autor wpisu może zlecać (jak hub w automat_zlecen): aktywny i z rolą z zlecenie.utworzone albo admin. Inaczej
      hub pomija wystąpienia z wpisem tylko w swoim dzienniku — kierownik nie wiedział, że zlecenie stałe przestało
      działać (etap 3). roleZlecajacych = kontrakt.zdarzenia['zlecenie.utworzone'].role; null = nie sprawdzamy ról. */
+  /* Noc 20.12: role, wg których lista Zapisanych i Kalendarz ostrzegają „Nie zleci się samo”. Kontu ekranu hub nie podaje ról osób
+     (slowniki.pracownicy z pustym `role`), więc u ekranu KAŻDE zapisane wyglądało na „zapisała je osoba bez uprawnień kierownika”.
+     Ekran i tak nic nie zmienia — bez ostrzeżeń (null = nie sprawdzamy ról). Reszta: role z kontraktu (zlecenie.utworzone). */
+  /* Noc 20.12: pozycje menu na liście „Więcej” Zakładu — w ramce powłoki GK Produkcja (html.gk-powloka-menu) żadnej, bo te same KPI,
+     RCP, Kamery i Ustawienia są w menu powłoki (jak UR planWWiecej i KJ pozycjeMenuWWiecej). Zakład otwarty sam — wszystkie. */
+  const pozycjeWiecej = (pozycje, wMenuPowloki) => (wMenuPowloki ? [] : (pozycje || []).slice());
+
+  function roleZlecajacychDla(kontrakt, ja) {
+    if (ja && (ja.role || []).includes('ekran')) return null;
+    return ((((kontrakt || {}).zdarzenia || {})['zlecenie.utworzone'] || {}).role) || [];
+  }
+
   function autorNieZleca(s, pracownicy, roleZlecajacych) {
     const a = (pracownicy || []).find(x => x.id === (s && s.autor));
     if (!a || a.aktywny === false) return 'autor nieaktywny';
@@ -2318,7 +2331,7 @@
     let stan, kolor, opis;
     if (sr.prosba) { stan = 'Czeka na start'; kolor = 'uwaga';
       opis = `Prośba wysłana ${kiedy(sr.prosba.czas)}${sr.prosba.kto ? ` (${sr.prosba.kto})` : ''} — serwer zacznie w ciągu 5 minut, `
-        + 'a skończy po kilku minutach. Panel na chwilę przestanie odpowiadać — to normalne.'; }
+        + 'a skończy po kilku minutach. GK Produkcja na chwilę przestanie odpowiadać — to normalne.'; }
     else if (sr.wynik === 'blad') { stan = 'Błąd'; kolor = 'alarm'; opis = `${sr.opis || 'Serwer nie może sprawdzić nowych wersji.'}`; }
     else if (sr.wynik === 'cofnieta' || (ost.wynik === 'cofnieta' && sr.wynik !== 'zainstalowana')) { stan = 'Wróciła stara wersja'; kolor = 'alarm';
       opis = `${sr.opis || ost.opis || 'Nowa wersja nie wstała, serwer wrócił do poprzedniej.'}`; }
@@ -2915,8 +2928,9 @@
      „Nie wysłane: N — dotknij” zawsze (D64). ostatnio = ms ostatniego połączenia, laska = zaraz po starcie (łączy się). */
   /* D4 (decyzja właściciela 8.12): komputer === false (telefon) — krótko jak w Liderze, UR i KJ (Hala.pasekPolaczenia):
      „Bez sieci · 1 zapis czeka”, „Brak serwera od 9:12 · 2 zapisy czekają”; pełne zdania na komputerze i monitorze. */
-  function pasekPolaczenia({ zalogowany, polaczenie, kolejka, laska, ostatnio, teraz, komputer }) {
-    const p = polaczenie || {}, k = kolejka || {};
+  function pasekPolaczenia({ zalogowany, polaczenie, kolejka, laska, ostatnio, teraz, komputer, bezKolejki }) {
+    // bezKolejki (test nocny 20.12): liczbę zapisów mówi żółty pasek „Czeka na wysłanie” — jak Hala.pasekPolaczenia.
+    const p = polaczenie || {}, k = bezKolejki ? Object.assign({}, kolejka, { moje: 0 }) : (kolejka || {});
     const krotko = komputer === false;
     const czeka = n => krotko ? H().czekaNaWyslanie(n).replace(/ na wysłanie$/, '') : H().czekaNaWyslanie(n);
     let klasa = 'ok', tekst = '';
@@ -3220,8 +3234,10 @@
     const trafione = widocznaLista.filter(z => pasuje(z.numer, z.tytul, z.opis, z.dzialNazwa, z.liniaNazwa, z.maszyna, z.kto, z.wykonawca, z.zlecil, z.staleNazwa, z.naZmiane))
       .sort((a, b) => (ocena(b) - ocena(a)) || String(b.czas).localeCompare(String(a.czas)));
     for (const z of trafione.slice(0, 25)) {
+      // Noc 20.12: osoba w opisie to wykonawca (kto pracował / przydzielony). Bez niego (zadanie działu, zwrócone — „zeruj” czyści
+      // wykonal) nie pokazujemy zlecającego bez podpisu, bo czytało się go jak wykonawcę.
       wynik.push({ rodzaj: 'zlecenie', id: z.id, tytul: `${z.numer} · ${z.tytul || '(bez tytułu)'}`,
-        opis: [z.dzialNazwa, z.liniaNazwa, z.maszyna, z.kto || z.zlecil].filter(Boolean).join(' · '), znacznik: z.etykieta,
+        opis: [z.dzialNazwa, z.liniaNazwa, z.maszyna, z.kto || z.wykonawca].filter(Boolean).join(' · '), znacznik: z.etykieta,
         liczba: 1, nawigacja: { filtr: chip([z]), dzial: dzialNav, zlecenie: z.id } });
     }
 
@@ -4399,7 +4415,7 @@
   }
 
   const PanelWidok = { RODZAJE_URLOPU, nazwaRodzajuUrlopu, klasaWykonanych, opisBezNazwy, nazwyStatusowFiltra, OPIS_KOLEJNOSCI_DOMYSLNEJ, licznikListy, ktoPracowal, rcpCzas, rcpUwaga, RCP_FILTRY, rcpWiersze, rcpAkcjeDnia, RCP_WLASNY_CZAS, RCP_CZAS_KADRY, rcpCzytnikKrok, rcpCzytnikKoniec, RCP_CZYTNIK_CISZA_MS, rcpOdbicieOpis, rcpBiuroOpis, rcpDzis, rcpLiczby, rcpZNieobecnosciami, rcpRodzajNieobecnosci, rcpOkres, rcpOkresy, rcpPodsumowanie, rcpDoZatwierdzeniaHurtem, rcpWynikHurtu, rcpPrzedzialy, rcpGodzinyOpis, rcpGodzinyLista, CZYNNOSCI_POZYCJI, GOTOWE_CZYNNOSCI, podpowiedziCzynnosci, gotowaCzynnosc, checklistaDoFormularza, pozycjaZZapisanego, zmianyPowiazane, zastosujPowiazane, nazwaPorownawcza, checklistaTeraz, wieluAdresatow, zleceniaTeraz, RODZAJE_ZADAN, nazwaRodzaju, rodzajZlecenia, polaczZadania, listaProb, postepZlecenia, maszynyPostepZlecenia, maszynyPostepPozycji, szczegolyPozycji, zadaniaDoChecklisty, nazwaPracownika, filtrujZlecenia, zleceniaWedlugFiltrow, zakresDat, sortujWgDaty, kluczFiltrow, filtryZPamieci, filtryDoPamieci, opisFiltrow, filtryAktywne, SORTOWANIA, SORT_DOMYSLNY, OKRESY_DNI, naZmiane, zleceniaNaZmiane, statystykiOsob, urlopyLista, urlopZFormularza, osobyDoUrlopow, zgloszeniaLista, zlecenieZeZgloszenia, bhpLista, zlecenieZBhp,
-                       SEKCJE_PULPITU, sekcjaUkryta, wpisUkrycia, checklistaZFormularza, dzienZakladu, napisJeszcze, procent, czesciAdministracji, czescAdministracji, OPISY_CZESCI_USTAWIEN, opisCzesciUstawien, odrzuconeZapisy, roznicaZegarow, osobyDoZlecenia, zapisaneDlaOsoby, moznaZmieniacZapisane, obchody, obchodyMistrza, obchodyDzialow, obchodyKarty, DZIALY_OBCHODOW, bezKopiiLiniiMistrza, wykonanieListy, pilneOdZespolu, stanKafelkaCzerwony, DZIALY_NOWEJ_CHECKLISTY, awarie, incydenty, raporty, zmianyBezRaportu, pasekPolaczenia, opisUrzadzen, autorNieZleca, staleAutora, ostrzezenieAutora,
+                       SEKCJE_PULPITU, sekcjaUkryta, wpisUkrycia, checklistaZFormularza, dzienZakladu, napisJeszcze, procent, czesciAdministracji, czescAdministracji, OPISY_CZESCI_USTAWIEN, opisCzesciUstawien, odrzuconeZapisy, roznicaZegarow, osobyDoZlecenia, zapisaneDlaOsoby, moznaZmieniacZapisane, obchody, obchodyMistrza, obchodyDzialow, obchodyKarty, DZIALY_OBCHODOW, bezKopiiLiniiMistrza, wykonanieListy, pilneOdZespolu, stanKafelkaCzerwony, DZIALY_NOWEJ_CHECKLISTY, awarie, incydenty, raporty, zmianyBezRaportu, pasekPolaczenia, etykietaZlecenia, opisUrzadzen, autorNieZleca, roleZlecajacychDla, pozycjeWiecej, staleAutora, ostrzezenieAutora,
                        pokrycieDoby, uzyciaZmian, ZAKRESY_USTAWIEN, ustawieniaZFormularza, wynikZapisu, opisBiezacejZmiany, godzina, dataKrotka, opisZmiany, licznik, noweAlarmy,
                        dlaKogoPoLudzku, adresaciPoLudzku, kierownicyStalego, czasZPola, uprawnienia, DZIALY_ROL, roleWDzialach, agendaZlecen, automatDlaStalego, ekranDoPamieci, ekranZPamieci, filtrujZapisane, godzinyZmianOpis, maWynikLogowania, BEZ_LINII_AWARII, liniePolaAwarii, maszynaPasujeDoLinii, opisNieZleca, juzZleconeNaZmianie, pytanieZlecTeraz, bezMinionychPozycji, zlecenieEdytowane, zdjeciaEdycji, pozycjeDlaInstancji, wzorzecZInstancji, instancjeWzorca, pozycjeZFormularza, siatkaMiesiaca, podgladKalendarza, przelaczDzien, najblizszeWystapienia,
                        zmianyDniZMacierzy, obslugujeZmianyWgDni, obslugujeWymogRcp, pozycjeZTekstu, pominDzisiajAkcja, doDodaniaSoboty, duplikatStalego, kalendarzZlecen, slowoZlecen, stanPostepuKarty, opisDniaKalendarza, sasiedniDzien, tydzienZlecen, poczatekTygodnia, zakresDniPoLudzku, powodPominiecia, ktoryDzienPoLudzku, MIESIACE, komunikatUciecia, logowania,

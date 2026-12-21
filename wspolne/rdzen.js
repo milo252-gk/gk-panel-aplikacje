@@ -307,7 +307,8 @@
       const laska = teraz() - START < LASKA_MS && p.online && !p.blad;
       // D64: wspólne słowa Lidera, UR i KJ (Hala.pasekPolaczenia); tylko zapisy zalogowanej osoby (moje).
       const w = global.Hala.pasekPolaczenia({ zalogowany: hala.zalogowany(), polaczenie: p, kolejka, laska, zadzwon: opcje.zadzwon,
-                                              komputer: !global.matchMedia('(max-width: 820px)').matches });
+                                              komputer: !global.matchMedia('(max-width: 820px)').matches,
+                                              bezKolejki: !!(global.document && global.document.getElementById('hala-czeka')) });   // liczba w żółtym pasku (raz)
       el.className = 'hala-polaczenie ' + w.klasa;
       el.textContent = w.tekst;
       // Właściciel 2026-12-14: pasek nie prowadzi już do „Nie wysłane” (odrzuconych zapisów nie pokazujemy) — zawsze tylko napis.

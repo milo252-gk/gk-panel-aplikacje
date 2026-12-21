@@ -37,7 +37,7 @@
     ostatnieD = d;
     // 1.44.0: Prezes widzi i zmienia tylko swoje zapisane (hub odrzuca cudze) — W.zapisaneDlaOsoby.
     const wszystkie = W.zleceniaStale({ slowniki: W.zapisaneDlaOsoby(d.slowniki, hala.pracownik), pracownicy: d.pracownicy, stale: d.stale, teraz: d.teraz,
-                                    roleZlecajacych: ((hala.kontrakt.zdarzenia['zlecenie.utworzone'] || {}).role) || [] });
+                                    roleZlecajacych: W.roleZlecajacychDla(hala.kontrakt, hala.pracownik) });
     // P28 (audyt 10.12): filtry Dział i Szukaj nad listą; opcje działu z kontraktu (raz, wybór zostaje).
     const ff = $('filtry-stalych');
     if (ff.dzial.options.length < 2) ff.dzial.insertAdjacentHTML('beforeend', ((d.stale || {}).dzialy || []).map(x => `<option value="${esc(x.kod)}">${esc(x.nazwa)}</option>`).join(''));
