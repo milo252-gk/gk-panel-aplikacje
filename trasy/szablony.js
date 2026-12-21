@@ -276,7 +276,7 @@ EKRANY.zaladunek = {
             pozycje.length ? gotowe / pozycje.length * 100 : 0}%"></i></div>`}
           ${trasa.status === 'planowana' && trasa.start_o && gotowe < pozycje.length && (bezNumeru || bezZabrane || bezPlyt) ? `
             <div class="male zaladunek-stan${bezNumeru && bezZabrane ? ' dwa-braki' : ''}" id="z-stan"><span>${ikonka('zegar')}Pracuję od <b>${escHtml(samaGodzina(trasa.start_o))}</b></span>
-              ${htmlBrakowZaladunku(bezNumeru, bezZabrane, bezPlyt)}</div>` : ''}
+              ${htmlBrakowZaladunku(bezNumeru, bezZabrane, bezPlyt, !!trasa.wz_wymagane)}</div>` : ''}
           ${dopisane.length ? `<div class="wstega uwaga" id="z-dopisane" style="margin-top:10px">${ikonka('ostrzezenie')}Dopisane po załadunku magazynu:
               <b>${escHtml(dopisane.map(x => x.klient_nazwa).join(', '))}</b>. Potwierdź ${dopisane.length === 1 ? 'tę pozycję' : 'te pozycje'} sam — potem ruszysz.</div>` : ''}
           ${typeof htmlBrakuWzBiura === 'function' ? htmlBrakuWzBiura(trasa) : ''}
@@ -312,7 +312,8 @@ EKRANY.zaladunek = {
               ${zrobione ? `<span class="dopisek">${zle
                   ? (ikonka('ostrzezenie') + 'numer nie zgadza się z zamówieniem')
                   : trasa.wz_wymagane ? ikonka('haczyk') + 'załadowane'            // 16.12: bez numeru — WZ fotografuje się u klienta
-                  : (ikonka('raporty') + 'numer ') + escHtml(p.numer_kierowcy || '') + ' — zgodny'}</span>` : ''}
+                  // 21.12: biuro nie podało numeru — nie było z czym porównać, więc nie „zgodny”, tylko „zapisany”.
+                  : (ikonka('raporty') + 'numer ') + escHtml(p.numer_kierowcy || '') + (p.dokument_podany ? ' — zgodny' : ' — zapisany')}</span>` : ''}
               ${dopisane.includes(p) ? `<span class="dopisek do-zabrania-czeka">${ikonka('ostrzezenie')}dopisane po załadunku magazynu — potwierdź</span>` : ''}
               ${czekaPlyty ? `<span class="dopisek do-zabrania-czeka">${ikonka('ostrzezenie')}zaznacz „Sprawdzone — brak widocznych uszkodzeń”</span>` : ''}
               ${jestCoZabrac(p) ? `<span class="dopisek${czekaZabrane ? ' do-zabrania-czeka' : ''}">${ikonka('paczka')}do zabrania dodatkowo${
@@ -507,6 +508,8 @@ function oknoZdjeciaLadunku(trasa, odswiez) {
     poOtwarciu: () => {
       const wejscie = document.getElementById('zl-zdjecie');
       const miniatury = document.getElementById('zl-miniatury');
+      // 21.12: jedno zdjęcie ładunku — „Zrób ponownie” najpierw pyta (wz.js pytajPrzedZastapieniem).
+      if (wzNaTrasieZal(trasa)) pytajPrzedZastapieniem(wejscie, () => zdjecia.length > 0, () => 'Zastąpić zdjęcie ładunku?');
       wejscie.onchange = async () => {
         if (!wzNaTrasieZal(trasa)) return dodajZdjecia(wejscie.files, zdjecia, miniatury, wejscie);
         const plik = wejscie.files && wejscie.files[0];       // trasa z WZ (15.12): jedno zdjęcie — nowe zastępuje poprzednie
@@ -673,14 +676,18 @@ function tekstBrakowDoWyjazdu(b) {
 /* Druga część linii stanu na Załadunku (obok „Pracuję od GG:MM”) — tak krótka, żeby na telefonie 360 px linia stała
    w jednym wierszu. Gdy brakuje i numerów, i „Zabrane”, linia ma klasę „dwa-braki” (bez znaku zegara — pomiar 7.12:
    z zegarem zdanie o dwóch brakach nie mieściło się na 360 px). Same liczby, bez danych z bazy. */
-function htmlBrakowZaladunku(bezNumeru, bezZabrane, bezPlyt) {
+/* `wz` (21.12): trasa z WZ (od 15.12) nie ma numerów zamówień — brak to „do załadunku”, nie „bez numeru”. */
+function htmlBrakowZaladunku(bezNumeru, bezZabrane, bezPlyt, wz = false) {
   // Same pozycje potwierdzone starszą wersją (numer jest, „Sprawdzone — brak widocznych uszkodzeń” brak) — twarda blokada płyt, 7.12.
   if (!bezNumeru && !bezZabrane && bezPlyt) return `<span id="z-braki">płyty niesprawdzone: <b>${Number(bezPlyt)}</b></span>`;
   if (bezNumeru && bezZabrane) {
+    if (wz) return `<span id="z-braki">brak: załadunku <b>${Number(bezNumeru)}</b>, „Zabrane” <b>${Number(bezZabrane)}</b></span>`;
     return `<span id="z-braki">brak: numeru <b>${Number(bezNumeru)}</b>, „Zabrane” <b>${Number(bezZabrane)}</b></span>`;
   }
   if (bezZabrane) return `<span id="z-braki">bez „Zabrane”: <b>${Number(bezZabrane)}</b></span>`;
-  return `<span id="z-braki">bez numeru: <b>${Number(bezNumeru)}</b> ${odmiana(bezNumeru, 'pozycja', 'pozycje', 'pozycji')}</span>`;
+  const slowo = odmiana(bezNumeru, 'pozycja', 'pozycje', 'pozycji');
+  if (wz) return '<span id="z-braki">do załadunku: <b>' + Number(bezNumeru) + '</b> ' + slowo + '</span>';
+  return '<span id="z-braki">bez numeru: <b>' + Number(bezNumeru) + '</b> ' + slowo + '</span>';
 }
 
 /* Niezaznaczone pole: czerwona ramka, przewinięcie do pola i komunikat. Okno zostaje otwarte. */

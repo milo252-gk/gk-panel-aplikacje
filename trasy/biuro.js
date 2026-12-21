@@ -1439,9 +1439,9 @@ function oknoZwrotuDostawy(id, nazwa, poZmianie, trasaId, punkt) {
     szkic: 'zwrot-' + id,
     tytul: 'Zwróć kierowcy: ' + nazwa,
     tresc: `<label>Co kierowca ma poprawić? <span style="color:var(--czerwony)">*</span>
-        <textarea id="zw-powod" maxlength="200" placeholder="np. brak zdjęcia dokumentu, zły odbierający"></textarea></label>
+        <textarea id="zw-powod" maxlength="200" placeholder="np. nieczytelne zdjęcie WZ, brak zdjęcia dostawy"></textarea></label>
       <p class="male slaby">Punkt wróci do kierowcy jako otwarty — dostanie powiadomienie i zamknie go jeszcze raz.
-        Podpisy i zdjęcia, które już zrobił, zostają.</p>`,
+        Zdjęcia, które już zrobił, zostają.</p>`,
     przyciski: [
       { napis: 'Anuluj', klik: z => z() },
       { napis: 'Zwróć', klasa: 'glowny', klik: async z => {
@@ -4001,10 +4001,16 @@ function kartaNaZywo(t, data, rozwinieta) {
   // po kliknięciu linii; ostrzeżenia trasy zawsze widoczne pod linią. Przycisk linii trzyma tylko treść w linii (span/b).
   const kierowca = t.kierowca || t.nazwa || 'bez kierowcy';
   const czerwony = !!(b && (b.minelo || b.spoznienie));
+  // 21.12: w linii godzina przeliczona od teraz (`eta_teraz`, jak godziny punktów z ETA.policz), a gdy kierowca miał już
+  // tam być — „spóźnienie …” (to samo „minęło”, co karta szczegółów pokazuje przy godzinie „wg planu”). Starszy serwer: `eta`.
+  const godzinaLinii = b && (b.eta_teraz || b.eta)
+    ? ', <span' + (czerwony ? ' class="zywo-po-czasie"' : '') + '>ok. ' + escHtml(b.eta_teraz || b.eta)
+      + (b.minelo ? ' — spóźnienie ' + godzinyMinuty(b.minelo) : '') + '</span>'
+    : '';
   const dalej = t.status === 'zakonczona'
     ? (t.koniec_o ? 'koniec ' + escHtml(samaGodzina(t.koniec_o)) : '')
     : b && t.status === 'w_toku'
-      ? `${b.nasze ? 'jedzie po towar do' : 'jedzie do'}: ${escHtml(b.klient)}${b.eta ? `, <span${czerwony ? ' class="zywo-po-czasie"' : ''}>${escHtml(b.eta)}</span>` : ''}`
+      ? `${b.nasze ? 'jedzie po towar do' : 'jedzie do'}: ${escHtml(b.klient)}${godzinaLinii}`
       : t.status === 'planowana' ? 'wyjazd ' + escHtml(t.wyjazd || '') : '';
   return `<div class="zywo-trasa" data-zywo-trasa="${t.id}">
     <button type="button" class="zywo-wiersz" data-zywo-wiersz="${t.id}" aria-expanded="${rozwinieta ? 'true' : 'false'}" aria-controls="zywo-szcz-${t.id}">

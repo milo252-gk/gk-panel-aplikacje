@@ -1,7 +1,7 @@
 /* Rdzen aplikacji: logowanie, przelaczanie ekranow, rozmowa z serwerem
    i wysylanie kolejki offline.                                              */
 
-const WERSJA_SKRYPTU = 'trasex-f043f47a0066';   // stempluje zbuduj.py
+const WERSJA_SKRYPTU = 'trasex-5861304675e2';   // stempluje zbuduj.py
 
 /* Pamięć przeglądarki (localStorage) — wyłącznie przez Pamiec i ZAWSZE
    z przedrostkiem „gk-trasy.”.
@@ -2420,7 +2420,9 @@ function czytaJakSzef() { return jestAdministratorem() || jestPrezesem(); }
 function kontoBiura() { return jestBiuro() && !jestPodgladem(); }
 // Podgląd ogląda Pulpit i Trasy; „Ustawienia” ma, ale tylko z grupą Moje konto (Zmień hasło, Wyloguj).
 const EKRANY_PODGLADU = ['pulpit', 'trasy', 'trasa', 'ustawienia'];
-const EKRANY_PREZESA = EKRANY_PODGLADU.concat(['kpi']);      // 19.12: dawne Statystyki są zakładkami KPI
+// 19.12: dawne Statystyki są zakładkami KPI. 21.12 (właściciel): Prezes ogląda „Zaległe dostawy” — sam odczyt, bez przenoszenia
+// (ekran chowa zaznaczanie i „Wyznacz nadrobienie” każdemu podglądowi; zapis /api/zalegle/przenies serwer odrzuca 403).
+const EKRANY_PREZESA = EKRANY_PODGLADU.concat(['kpi', 'zalegle']);
 // Sprzedaż (15.12): Prezes ogląda całą sprzedaż (do odczytu) — ekran Sprzedaż i Klienci (karta z historią kontaktów).
 const EKRANY_PODGLADU_SPEDYTORA = EKRANY_PODGLADU.concat(['zalegle', 'klienci', 'raporty', 'zamowienia', 'sprzedaz', 'kpi']);
 function ekranyPodgladu() {

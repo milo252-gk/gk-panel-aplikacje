@@ -95,7 +95,25 @@ function przyciskJednegoZdjecia(id, napis) {
         <input type="file" class="ukryty" id="${id}" accept="image/*" capture="environment"></label>`;
 }
 
-/* Miniatura jednego zdjęcia (bez krzyżyka — „Zrób ponownie” zastępuje zdjęcie). */
+/* 21.12 (właściciel, Nr 77): „Zrób ponownie” po cichu zastępowało zdjęcie — kierowca zrobił zdjęcie WZ w polu zdjęcia dostawy
+   i zdjęcie ładunku zniknęło. Teraz, gdy w polu jest już zdjęcie, dotknięcie przycisku najpierw pyta („Zastąp” / „Zostaw”);
+   aparat otwiera się dopiero po „Zastąp”. `input` siedzi w `label`, więc przechwytujemy kliknięcie etykiety (preventDefault),
+   a po zgodzie wołamy input.click() od razu w obsłudze przycisku okna (bez dalszych await) — to nadal gest użytkownika,
+   więc Safari na iPhonie otwiera aparat. Okno `potwierdz` jest lokalne — działa bez zasięgu.
+   czyJest() — czy w polu jest już zdjęcie; pytanie() — tytuł okna (np. „Zastąpić zdjęcie dostawy?”). */
+const OPIS_ZASTAPIENIA = 'Poprzednie zdjęcie zniknie.';
+function pytajPrzedZastapieniem(wej, czyJest, pytanie) {
+  const etykieta = wej && wej.closest && wej.closest('label');
+  if (!etykieta || etykieta.dataset.pytaPrzedZastapieniem) return;
+  etykieta.dataset.pytaPrzedZastapieniem = '1';
+  etykieta.addEventListener('click', e => {
+    if (e.target === wej || !czyJest()) return;      // nasze wej.click() po zgodzie albo pierwsze zdjęcie — bez pytania
+    e.preventDefault();
+    potwierdz(pytanie(), OPIS_ZASTAPIENIA, { tak: 'Zastąp', nie: 'Zostaw' }).then(tak => { if (tak) wej.click(); });
+  });
+}
+
+/* Miniatura jednego zdjęcia (bez krzyżyka — „Zrób ponownie” po pytaniu zastępuje zdjęcie). */
 function miniaturaJedna(pojemnik, obraz) {
   if (!pojemnik) return;
   pojemnik.innerHTML = obraz ? `<div class="miniatura"><img src="${obraz}" alt=""></div>` : '';
@@ -130,9 +148,10 @@ function poleZdjecWz(p) {
       </div>`,
     podlacz(korzen, poZdjeciu) {
       pole = korzen;
-      lista.filter(d => !d.roz).forEach(d => {
-        const wej = pole.querySelector('#d-wz-plik-' + d.id);
+      lista.forEach((d, i) => {
+        const wej = d.roz ? null : pole.querySelector('#d-wz-plik-' + d.id);
         if (!wej) return;
+        pytajPrzedZastapieniem(wej, () => !!zdj[d.id], () => 'Zastąpić zdjęcie ' + (lista.length > 1 ? 'WZ ' + (i + 1) : 'WZ') + '?');
         wej.onchange = async () => {
           const plik = wej.files && wej.files[0];
           wej.value = '';
@@ -184,6 +203,7 @@ function wzDostawy(p, trasa, zestaw) {
     podlacz(pole, zdjecia, poZdjeciu) {
       if (wz) wz.podlacz(pole, poZdjeciu);
       const wej = pole.querySelector('#d-zdjecia');
+      if (wej) pytajPrzedZastapieniem(wej, () => zdjecia.length > 0, () => 'Zastąpić ' + nazwaZdjecia.toLowerCase() + '?');
       if (wej) wej.onchange = async () => {
         const plik = wej.files && wej.files[0];
         wej.value = '';
@@ -405,7 +425,13 @@ function oknoWzBiura(t, p, d) {
         if (plik.size > MAKS_PLIKU_WZ) { komunikat('Plik WZ jest za duży — najwyżej 15 MB. Zmniejsz go albo zrób zdjęcie dokumentu.', 'blad'); return; }
         const napis = wej.closest('label') && wej.closest('label').querySelector('[data-napis-aparatu]');
         let obraz = null;
-        if (plikWzToObraz(plik)) { try { obraz = await zdjecieWz(plik); } catch (e) { obraz = null; } }
+        if (plikWzToObraz(plik)) {
+          try { obraz = await zdjecieWz(plik); } catch (e) {
+            // 21.12: czarne/jednolite zdjęcie nie idzie „w oryginale” jak nieczytelny plik — odmowa, jak u kierowcy.
+            if (e && e.ciemne) { komunikat(poLudzku(e), 'blad'); return; }
+            obraz = null;
+          }
+        }
         if (!obraz) {
           // 18.12: PDF, skan, arkusz (albo zdjęcie, którego przeglądarka nie odczyta) — w oryginale, bez odczytu numeru.
           let dane;

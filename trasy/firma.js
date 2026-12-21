@@ -198,7 +198,7 @@ EKRANY.zalegle = {
         <div class="karta scisla">
           <div class="karta-gora"><h2 style="margin:0">Zaległe dostawy</h2>
             <span class="plakietka p-nieudane">${widoczne.length}</span></div>
-          <p class="male slaby" style="margin-top:8px">Punkty z ostatnich ${wynik.dni} dni,
+          <p class="male slaby" style="margin-top:8px" id="z-opis">Punkty z ostatnich ${wynik.dni} dni,
             których nie udało się dowieźć. Zaznacz je i wskaż dzień — program przeniesie
             je na trasę i zapamięta, z którego dnia zalegają.</p>
         </div>
@@ -241,6 +241,18 @@ EKRANY.zalegle = {
         c.checked ? zaznaczone.add(id) : zaznaczone.delete(id);
       });
       podepnijFiltry(pole, 'zalegle', f, def, rysuj);
+      // 21.12 (właściciel): Prezes i Podgląd Spedycji tylko oglądają listę — bez zaznaczania i „Wyznacz nadrobienie”
+      // (zapis i tak odrzuca serwer: /api/zalegle/przenies → 403 dla każdego podglądu).
+      if (jestPodgladem()) {
+        pole.querySelectorAll('[data-zal]').forEach(c => c.remove());
+        pole.querySelectorAll('label.przystanek').forEach(l => { l.style.cursor = 'default'; });
+        const karta = pole.querySelector('#z-przenies');
+        if (karta && karta.closest('.karta')) karta.closest('.karta').remove();
+        const opis = pole.querySelector('#z-opis');
+        if (opis) opis.textContent = 'Punkty z ostatnich ' + Number(wynik.dni) + ' dni, których nie udało się dowieźć. '
+          + 'Tylko do wglądu — nadrobienie wyznacza biuro.';
+        return;
+      }
       pole.querySelector('#z-przenies').onclick = async () => {
         const punkty = widoczne.filter(z => zaznaczone.has(z.id)).map(z => z.id);     // tylko widoczne i zaznaczone — ukryte filtrem zostają
         if (!punkty.length) return komunikat('Zaznacz choć jeden punkt', 'blad');
