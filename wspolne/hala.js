@@ -2035,8 +2035,10 @@
     // pamiec: nazwa pamięci w przeglądarce (IndexedDB hala-<pamiec>, klucze hala.<pamiec>.…), domyślnie = aplikacja.
     // Narzędzie, które loguje się do huba jako inna aplikacja (podgląd zdarzeń jako „panel”), musi mieć własną pamięć —
     // inaczej zabierało Panelowi na tym komputerze sesję, stan i kursor seq (wylogowanie podglądu wylogowywało Panel).
+    // czekajNaglowkiMs (21.12): tyle najwyżej czekamy na samo otwarcie strumienia (nagłówki) — zapytanie, które utknęło w przeglądarce
+    // (iPhone po powrocie z tła, kolejka połączeń), nie trzyma wstęgi „Brak serwera” bez końca; potem zwykła ponowna próba.
     const o = Object.assign({ aplikacja: null, pamiec: null, typy: [], dni: 3, hub: null, ciszaStrumieniaMs: 45000,
-                              czekajWitajMs: 5000, dociaganieMs: 4000, ponowStrumienMs: 300000,
+                              czekajWitajMs: 5000, dociaganieMs: 4000, ponowStrumienMs: 300000, czekajNaglowkiMs: 15000,
                               sprawdzAdresCoMs: 30000 }, opcje || {});
     if (!o.aplikacja) throw new Error('Hala.utworz: podaj aplikacja');
     if (!o.bezHandleraBledow) pilnujBledow();
@@ -2822,6 +2824,9 @@
         await dociagnij(typeof zaswiezoMs === 'number' ? zaswiezoMs : 0);
         h.polaczenie.ostatniaSynchronizacja = iso(Date.now());
         h.polaczenie.blad = null;
+        /* 21.12 (iPhone w powłoce: „Brak serwera od 14:45” w KJ ponad minutę, a hub działał): serwer właśnie odpowiedział, a strumień
+           czeka w przerwie przed ponowną próbą (do 30 s, po powrocie z tła dłużej) — budzimy go od razu, wstęga znika po jego otwarciu. */
+        if (!h.polaczenie.strumien && obudzStrumien) obudzStrumien();
         // Zdarzenia doszły, zdjęcia czekają — osobne pole, bo `blad` aplikacje czytają jako „brak połączenia z hubem”.
         // Kolejna synchronizacja (co 20 s) ponowi pliki.
         h.polaczenie.bladPlikow = bladPlikow ? bladPlikow.message : null;
@@ -2967,6 +2972,8 @@
           if (token !== mojToken) continue;
           if (hub !== mojHub) continue;                   // adres huba zmienił się w trakcie dociągania
           let r;
+          // Strażnik otwarcia: bez odpowiedzi w czekajNaglowkiMs przerywamy i próbujemy od nowa (wcześniej fetch mógł wisieć bez limitu).
+          if (przerwij) straznik = setTimeout(() => przerwij.abort(), o.czekajNaglowkiMs);
           try {
             r = await fetch(`${hub}/api/v1/strumien?po=${seq}`, {
               headers: { Authorization: 'Bearer ' + mojToken, 'X-Hala-Urzadzenie': urzadzenie() }, cache: 'no-store',

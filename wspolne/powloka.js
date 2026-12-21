@@ -42,7 +42,12 @@
   const NA_KONCU = ['administracja', 'wiecej'];
   const LIMIT_HASLA_MS = 30000;
   const LIMIT_MODULU_MS = 15000;
-  const NA_PASKU = 5;                                        // STYL-GK §8 (właściciel 19.12): najwyżej 5 ekranów + „Więcej”
+  const NA_PASKU = 5;                                        // STYL-GK §8 (właściciel 19.12): najwyżej 5 ekranów + „Więcej” (działy)
+  /* 21.12 (właściciel): kierownictwo (moduł główny Zakład — Menedżer, Prezes, Kierownik zakładu) ma Awarie na Pulpicie, więc „Awarie”
+     (i „Zgłoś awarię” Zakładu) są w „Więcej”. Pasek telefonu: Pulpit, Zadania, KPI, RCP, Kamery + „Więcej” (5 + Więcej jak działy, inny
+     zestaw). Na komputerze w menu bocznym tylko MENU_KADRY, reszta ekranów pod rozwijanym „Więcej”, pod kreską Ustawienia. */
+  const NA_PASKU_KADRY = 5;
+  const MENU_KADRY = ['na-zywo', 'pulpit', 'zmiana', 'zlecenia', 'wyniki', 'kpi', 'rcp', 'kamery'];
 
   // ------------------------------------------------------------------ czyste funkcje
 
@@ -146,16 +151,18 @@
   /* 19.12 (właściciel): 5 pozycji + Więcej, u każdego Pulpit, Zadania, Awarie, KPI i rzecz działu — u kierownictwa KPI = Statystyki
      Zakładu (wszyscy), piąta — Alerty Kontroli Jakości. Każda grupa to warianty: bierzemy pierwszy, który osoba ma (Awarie z UR albo
      z Produkcji — nigdy obie). */
-  const DOPELNIENIE_PASKA = { panel: [[['ur', 'awarie'], ['lider', 'awarie']], [['panel', 'wyniki']], [['kj', 'alerty']]] };
+  // 21.12 (właściciel): kierownictwo — KPI, RCP, Kamery (Awarie są na Pulpicie i w „Więcej”, Alerty w „Więcej”).
+  const DOPELNIENIE_PASKA = { panel: [[['panel', 'wyniki']], [['panel', 'rcp']], [['panel', 'kamery']]] };
 
   function podzialTelefon(grupy, max) {
-    const n = max || NA_PASKU;
     const gl = (grupy || [])[0];
+    const n = max || (gl && gl.modul === 'panel' ? NA_PASKU_KADRY : NA_PASKU);
     const pasek = [], reszta = [];
     let wiecejModulu = null;
     for (const p of (gl ? gl.pozycje : [])) {
       if (p.klucz === 'wiecej') { wiecejModulu = p; continue; }
-      if (!p.wWiecej && pasek.length < n) pasek.push(p); else reszta.push(p);
+      // 21.12: u kierownictwa „Zgłoś awarię” Zakładu (gdy osoba nie ma Awarii UR) też w „Więcej”, jak Awarie.
+      if (!p.wWiecej && pasek.length < n && !(gl.modul === 'panel' && p.klucz === 'awaria')) pasek.push(p); else reszta.push(p);
     }
     const pozostale = (grupy || []).slice(1).map(g => Object.assign({}, g, { pozycje: g.pozycje.slice() }));
     for (const warianty of (gl && DOPELNIENIE_PASKA[gl.modul]) || []) {
@@ -197,33 +204,53 @@
 
   const POZYCJE_MENU = '.hala-menu > a[data-ekran], .hala-menu > button[data-ekran], .hala-menu > button[data-widok], .hala-menu > button.menu-akcja';
 
-  /* 21.12 (właściciel, Menedżer): w „Więcej” u kadry (KADRA_WIECEJ — Menedżer, Prezes, Kierownik zakładu, liderzy i kierownicy działów)
-     na samej górze Ustawienia i „Kody QR aplikacji” (decyzja: „wolę mieć szybki dostęp i na wierzchu zamiast się przeklikiwać”), potem
-     pokrewne ekrany obok siebie (Przeglądy i Przeglądy: plan; Próbkowanie, Próba, Reklamacje — Kontrola Jakości; RCP i Kamery), Instrukcja
-     na końcu. Pracownik hali, mechanik, kontroler i magazynier mają na górze swoje ekrany pracy, Ustawienia i Kody QR niżej, nad Instrukcją.
-     Pozycje spoza tablicy zostają w swojej kolejności. Czysta funkcja: [{ podpis, … }] → ta sama lista w nowej kolejności. */
-  const KADRA_WIECEJ = ['admin', 'prezes', 'kierownik', 'kierownik_ur', 'kierownik_kj', 'kierownik_mag', 'lider', 'mistrz', 'brygadzista_sp'];
-  const WAGI_WIECEJ = { 'Przeglądy': 10, 'Przeglądy: plan': 11, 'Próbkowanie': 20, 'Próba': 21, 'Reklamacje': 22,
-                        'RCP': 30, 'Kamery': 31, 'Instrukcja': 91 };
-  const kadraWiecej = role => [].concat(role || []).some(r => KADRA_WIECEJ.includes(r));
-  function ukladWiecej(lista, { kadra } = {}) {
-    const wagi = Object.assign({}, WAGI_WIECEJ, kadra ? { 'Ustawienia': 0, 'Kody QR aplikacji': 1 } : { 'Ustawienia': 89, 'Kody QR aplikacji': 90 });
-    // Pracownik: ekrany pracy w swojej kolejności (bez grupowania), na końcu Ustawienia, Kody QR, Instrukcja.
-    const waga = (x, i) => { const w = wagi[x.podpis]; return w === undefined || (!kadra && w < 50) ? 50000 + i : w * 1000; };
+  /* 21.12 (właściciel, poprawka po wydaniu: „Na pasku bocznym ustawienia zawsze na samym dole, jedynie nad Instrukcją i Wyloguj. Kody QR
+     jako opcja na wierzchu w »Więcej«”) — u wszystkich ról: „Kody QR aplikacji” na samej górze, potem pokrewne ekrany obok siebie
+     (Przeglądy i Przeglądy: plan; Próbkowanie, Próba, Reklamacje; RCP i Kamery), pozostałe w swojej kolejności, na dole Ustawienia,
+     pod nimi tylko Instrukcja. Czysta funkcja: [{ podpis, … }] → ta sama lista w nowej kolejności. */
+  const WAGI_WIECEJ = { 'Kody QR aplikacji': 0, 'Awarie': 3, 'Zgłoś awarię': 4, 'Alerty': 5, 'Przeglądy': 10, 'Przeglądy: plan': 11, 'Próbkowanie': 20, 'Próba': 21, 'Reklamacje': 22,
+                        'RCP': 30, 'Kamery': 31, 'Ustawienia': 90, 'Instrukcja': 91 };
+  function ukladWiecej(lista) {
+    const waga = (x, i) => (x.podpis in WAGI_WIECEJ ? WAGI_WIECEJ[x.podpis] * 1000 : 50000 + i);
     return (lista || []).filter(Boolean).map((x, i) => ({ x, w: waga(x, i) })).sort((a, b) => a.w - b.w).map(({ x }) => x);
   }
 
-  /* 21.12 (koordynator, spójność z telefonem): menu boczne na komputerze — pozycje dolnego paska telefonu na górze w swojej kolejności, pod
-     nimi reszta w kolejności arkusza „Więcej” (ukladWiecej: u kadry Ustawienia na górze grupy, Przeglądy obok planu, KJ razem, RCP, Kamery).
-     lista: [{ p, glowny }] z plaskieMenu; naPasku(p) → czy pozycja jest na pasku. */
-  function kolejnoscMenuKomputera(lista, naPasku, { kadra } = {}) {
+  /* Menu boczne na komputerze: pozycje dolnego paska telefonu na górze w swojej kolejności, pod nimi reszta w kolejności arkusza „Więcej”
+     (ukladWiecej) — Ustawienia ostatnie, pod nimi w stopce tylko Instrukcja i Wyloguj. „Kody QR aplikacji” na komputerze nie ma w menu
+     (właściciel 21.12) — są osobną pozycją Ustawień pod „Moje konto” (administracja.js). lista: [{ p, glowny }] z plaskieMenu; naPasku(p) → czy pozycja jest na pasku. */
+  function kolejnoscMenuKomputera(lista, naPasku) {
     const l = (lista || []).filter(Boolean);
     const jest = typeof naPasku === 'function' ? naPasku : () => false;
-    const reszta = ukladWiecej(l.filter(x => !jest(x.p)).map(x => Object.assign({ podpis: x.p.podpis }, { x })), { kadra }).map(y => y.x);
+    const reszta = ukladWiecej(l.filter(x => !jest(x.p)).map(x => ({ podpis: x.p.podpis, x }))).map(y => y.x);
     return l.filter(x => jest(x.p)).concat(reszta);
   }
 
-  const Czyste = { modulyRol, modulGlowny, decyzja, decyzjaStartu, scalMenu, plaskieMenu, podzialTelefon, pozostaleModulu, modulZKotwicy, klucz, ukladWiecej, kadraWiecej, kolejnoscMenuKomputera,
+  /* 21.12 (właściciel): menu boczne kierownictwa na komputerze — { glowne, wiecej, ustawienia }: główne ekrany (MENU_KADRY, kolejność
+     plaskieMenu: Pulpit, Zadania, Awarie, KPI, RCP, Kamery), w rozwijanym „Więcej” reszta w kolejności arkusza telefonu (Alerty, Przeglądy,
+     Przeglądy: plan, Próbkowanie, Próba, Reklamacje…), na dole Ustawienia (pod kreską; niżej w stopce Instrukcja i Wyloguj).
+     lista: [{ p, glowny }] z plaskieMenu. Ekran Więcej modułu głównego (klucz 'wiecej') na komputerze jest schowany — pomijamy. */
+  function menuKadry(lista) {
+    const l = (lista || []).filter(x => x && x.p && !(x.glowny && x.p.klucz === 'wiecej'));
+    const ust = x => x.glowny && x.p.klucz === 'administracja';
+    const glowne = l.filter(x => !ust(x) && MENU_KADRY.includes(x.p.klucz));
+    const wiecej = ukladWiecej(l.filter(x => !ust(x) && !MENU_KADRY.includes(x.p.klucz)).map(x => ({ podpis: x.p.podpis, x }))).map(y => y.x);
+    return { glowne, wiecej, ustawienia: l.filter(ust) };
+  }
+
+  /* Plakietka zbiorcza (21.12, „żeby nie zginęła informacja”): suma liczb z plakietek pozycji schowanych w „Więcej” — ta sama plakietka
+     co przy pozycjach paska. Pozycja z plakietką bez liczby → „!”. Brak — ''. */
+  function sumaPlakietek(pozycje) {
+    let suma = 0, inna = false;
+    for (const p of pozycje || []) {
+      const t = String((p && p.plakietka) || '').trim();
+      if (!t) continue;
+      const n = parseInt(t, 10);
+      if (Number.isFinite(n) && String(n) === t.replace(/\+$/, '')) suma += n; else inna = true;
+    }
+    return suma > 0 ? (suma > 99 ? '99+' : String(suma)) : (inna ? '!' : '');
+  }
+
+  const Czyste = { modulyRol, modulGlowny, decyzja, decyzjaStartu, scalMenu, plaskieMenu, podzialTelefon, pozostaleModulu, modulZKotwicy, klucz, ukladWiecej, kolejnoscMenuKomputera, menuKadry, sumaPlakietek,
     MODULY, KOLEJNOSC_GRUP, NAGLOWKI, POMIJANE_W_NIEGLOWNYCH, LIMIT_HASLA_MS, NA_PASKU };
 
   // Powłoka rusza tylko w powloka.html (<body class="gk-powloka">); w Node i na stronie testów zostają same czyste funkcje.
@@ -245,7 +272,7 @@
     osoba: null, kontrakt: null,
     moduly_: {},            // <moduł> → { ramka, hala, okno, gotowy: Promise, zglos: fn, obserwator }
     haslo: null, identyfikator: null, zegarHasla: null,
-    rozsylam: false, wylogowuje: false, ustalam: null, wiecejOtwarte: false, podpisMenu: '',
+    rozsylam: false, wylogowuje: false, ustalam: null, wiecejOtwarte: false, wiecejKomputer: false, podpisMenu: '',
   };
 
   function czytajZapis() {
@@ -742,7 +769,7 @@
     for (const m of stan.moduly) pozycje[m] = pozycjeModulu(m);
     const grupy = scalMenu(stan.moduly, pozycje, stan.glowny);
     const tel = podzialTelefon(grupy);
-    const podpis = JSON.stringify([grupy, stan.widoczny, stan.wiecejOtwarte]);
+    const podpis = JSON.stringify([grupy, stan.widoczny, stan.wiecejOtwarte, !!stan.wiecejKomputer]);
     if (podpis === stan.podpisMenu) return;
     stan.podpisMenu = podpis;
     rysujMenu(grupy, tel);
@@ -773,16 +800,46 @@
   function rysujMenu(grupy, tel) {
     const nav = doc.getElementById('menu-powloki');
     const stopka = nav.querySelector('.hala-menu-stopka');
-    nav.querySelectorAll('[data-powloka], .gk-powloka-grupa, [data-powloka-wiecej]').forEach(x => x.remove());
+    nav.querySelectorAll('[data-powloka], .gk-powloka-grupa, [data-powloka-wiecej], [data-powloka-rozwin]').forEach(x => x.remove());
     const naPasku = new Map(tel.pasek.map((p, i) => [p.modul + ':' + p.klucz, i]));
-    // Właściciel 19.12 (noc): jedno płaskie menu — bez nagłówków działów; na telefonie kolejność paska z podzialTelefon (--pasek-kolejnosc).
-    const kadra = kadraWiecej(stan.osoba && stan.osoba.role);
-    // 21.12: kolejność jak w arkuszu „Więcej” (kolejnoscMenuKomputera); u kadry „Kody QR aplikacji” zaraz pod Ustawieniami (stopkaKodow).
-    for (const { p } of kolejnoscMenuKomputera(plaskieMenu(grupy), x => naPasku.has(x.modul + ':' + x.klucz), { kadra })) {
-      // Właściciel 19.12 (noc): w płaskim menu bez działów ekran Więcej modułu głównego zostaje „Więcej” (zamiast „Pozostałe — Zakład”).
-      const b = przyciskPozycji(p, naPasku.has(p.modul + ':' + p.klucz));
-      if (naPasku.has(p.modul + ':' + p.klucz)) b.style.setProperty('--pasek-kolejnosc', String(naPasku.get(p.modul + ':' + p.klucz)));
+    const dodaj = (p, klasa) => {
+      const k = p.modul + ':' + p.klucz;
+      const b = przyciskPozycji(p, naPasku.has(k));
+      if (naPasku.has(k)) b.style.setProperty('--pasek-kolejnosc', String(naPasku.get(k)));
+      if (klasa) b.classList.add(klasa);
       nav.insertBefore(b, stopka);
+      return b;
+    };
+    const plaskie = plaskieMenu(grupy);
+    if (stan.glowny === 'panel') {
+      // 21.12 (właściciel): kierownictwo — 6 ekranów, rozwijane „Więcej”, kreska, Ustawienia (menuKadry). Telefon: ten sam nav jest paskiem —
+      // pozycje spoza paska mają .w-wiecej (schowane), przycisk rozwijania i grupa są tylko na komputerze.
+      const m = menuKadry(plaskie);
+      for (const { p } of m.glowne) dodaj(p);
+      if (m.wiecej.length) {
+        const wybranaWGrupie = m.wiecej.some(({ p }) => p.wybrana && p.modul === stan.widoczny && !stan.wiecejOtwarte);
+        const otwarte = !!stan.wiecejKomputer || wybranaWGrupie;
+        const r = doc.createElement('button');
+        r.type = 'button';
+        r.className = 'tylko-komputer gk-powloka-rozwin';
+        r.dataset.powlokaRozwin = '1';
+        r.setAttribute('aria-expanded', String(otwarte));
+        r.appendChild(ikona('wiecej', 20));
+        const t = doc.createElement('span'); t.className = 'gk-powloka-napis'; t.textContent = 'Więcej'; r.appendChild(t);
+        const suma = otwarte ? '' : sumaPlakietek(m.wiecej.map(x => x.p));
+        if (suma) { const pl = doc.createElement('span'); pl.className = 'plakietka'; pl.textContent = suma; r.appendChild(pl); }
+        const sz = ikona(otwarte ? 'szewron-gora' : 'szewron-dol', 16); sz.classList.add('gk-powloka-szewron'); r.appendChild(sz);
+        r.addEventListener('click', () => { stan.wiecejKomputer = !otwarte; stan.podpisMenu = ''; przelicz(); });
+        nav.insertBefore(r, stopka);
+        for (const { p } of m.wiecej) { const b = dodaj(p, 'gk-powloka-w-grupie'); if (!otwarte) b.classList.add('gk-powloka-zwiniete'); }
+      }
+      for (const { p } of m.ustawienia) dodaj(p, 'gk-powloka-kreska');
+    } else {
+      // Właściciel 19.12 (noc): jedno płaskie menu — bez nagłówków działów; na telefonie kolejność paska z podzialTelefon (--pasek-kolejnosc).
+      // 21.12: kolejność jak w arkuszu „Więcej” (kolejnoscMenuKomputera); Ustawienia na dole, pod nimi w stopce Instrukcja i Wyloguj.
+      for (const x of kolejnoscMenuKomputera(plaskie, y => naPasku.has(y.modul + ':' + y.klucz))) {
+        dodaj(x.p, x.glowny && x.p.klucz === 'administracja' ? 'gk-powloka-kreska' : '');
+      }
     }
     const w = doc.createElement('button');
     w.type = 'button';
@@ -791,55 +848,16 @@
     w.dataset.powlokaWiecej = '1';
     w.appendChild(ikona('wiecej', 24));
     const s = doc.createElement('span'); s.textContent = 'Więcej'; w.appendChild(s);
+    // 21.12: plakietka zbiorcza pozycji schowanych w „Więcej” (Przeglądy, Alerty…) — jak plakietki pozycji paska.
+    const naPaskuKlucze = new Set(tel.pasek.map(p => p.modul + ':' + p.klucz));
+    const sumaW = sumaPlakietek(plaskie.map(x => x.p).filter(p => !naPaskuKlucze.has(p.modul + ':' + p.klucz)));
+    if (sumaW) { const pl = doc.createElement('span'); pl.className = 'plakietka'; pl.textContent = sumaW; w.appendChild(pl); }
     if (stan.wiecejOtwarte) w.setAttribute('aria-current', 'page');
     w.addEventListener('click', () => (stan.wiecejOtwarte ? zamknijWiecej() : otworzWiecej()));
     nav.insertBefore(w, stopka);
     stopkaInstrukcji(stopka);
-    stopkaKodow(stopka, kadra && nav);
   }
 
-  /* 21.12 (właściciel): „Kody QR aplikacji” na wierzchu, nie w Ustawienia → Moje konto. Na telefonie są w „Więcej” (ukladWiecej), na komputerze
-     ten sam wiersz co Instrukcja w stopce menu, nad nią. Otwiera to samo okno co pozycja „Więcej” modułu głównego ([data-aplikacje],
-     HalaKonto.stopkaWiecej) — wiersz jest tylko wtedy, gdy moduł główny tę pozycję ma. */
-  function przyciskKodowModulu() {
-    try { const e = stan.glowny && ekranWiecejModulu(stan.glowny); return (e && e.querySelector('[data-aplikacje]')) || null; } catch (e) { return null; }
-  }
-  function otworzKody(ev) {
-    if (ev) ev.preventDefault();
-    const b = przyciskKodowModulu();
-    if (!b) return;
-    pokazModul(stan.glowny, 'krok');
-    b.click();
-  }
-  /* nav (u kadry): pozycja menu „Kody QR aplikacji” zaraz pod Ustawieniami (jak w arkuszu „Więcej”), a wiersz stopki schowany.
-     data-powloka — znika przy przerysowaniu menu razem z innymi pozycjami; w-wiecej — na telefonie chowana jak reszta (jest w arkuszu). */
-  function stopkaKodow(stopka, nav) {
-    if (!stopka || !stan.glowny) return;
-    const ust = nav && Array.from(nav.querySelectorAll('[data-powloka]')).find(x => x.textContent.trim() === 'Ustawienia');
-    if (ust && przyciskKodowModulu()) {
-      const k = doc.createElement('button');
-      k.type = 'button';
-      k.className = 'w-wiecej';
-      k.dataset.powloka = stan.glowny + ':kody-aplikacji';
-      k.appendChild(ikona('telefon', 20));
-      const t = doc.createElement('span'); t.textContent = 'Kody QR aplikacji'; k.appendChild(t);
-      k.addEventListener('click', otworzKody);
-      nav.insertBefore(k, ust.nextSibling);
-    }
-    let a = doc.getElementById('powloka-kody');
-    if (!a) {
-      a = doc.createElement('a');
-      a.className = 'hala-menu-instrukcja';
-      a.id = 'powloka-kody';
-      a.href = '#';
-      const s = doc.createElement('span'); s.textContent = 'Kody QR aplikacji';
-      a.appendChild(ikona('telefon', 20)); a.appendChild(s);
-      // Okno otwiera się w ramce modułu głównego — najpierw ją pokazujemy (osoba mogła być w innym module).
-      a.addEventListener('click', otworzKody);
-      stopka.prepend(a);
-    }
-    a.hidden = !!ust || !przyciskKodowModulu();
-  }
 
   /* Audyt po aktualizacji 2 (18.12): na komputerze „Instrukcja” jest w stopce menu modułu (konto.js → HalaKonto.stopkaMenu), a w powłoce
      menu modułów jest schowane — osoba z kilkoma modułami (Kierownik zakładu, Menedżer, Prezes, Lider UR, Kierownik KJ, Lider Magazynu)
@@ -877,7 +895,7 @@
       if (wpisy && wpisy.length) { for (const w of wpisy) elementy.push({ podpis: w.podpis, el: () => przyciskWpisu(w) }); continue; }
       elementy.push({ podpis: p.podpis || p.krotki || '', el: () => przyciskPozycji(p, false, true) });
     }
-    for (const x of ukladWiecej(elementy, { kadra: kadraWiecej(stan.osoba && stan.osoba.role) })) nav.appendChild(x.el());
+    for (const x of ukladWiecej(elementy)) nav.appendChild(x.el());
     lista.appendChild(nav);
   }
 

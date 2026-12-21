@@ -11,14 +11,31 @@ body.gk-powloka:not(.gk-powloka-z-menu) #menu-powloki { display: none !important
 /* Ramki leżą jedna na drugiej; widać tylko wybraną. Ukryte nie dostają display:none — mają ten sam rozmiar, więc ich menu i układ
    (media 820 px) liczą się jak u widocznej, a powłoka czyta z nich pozycje menu. */
 .gk-powloka-ramki { position: fixed; inset: 0; margin: 0; padding: 0; background: var(--tlo); }
-.gk-powloka-ramka { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; margin: 0; padding: 0; display: block; background: var(--tlo); }
-.gk-powloka-ramka.ukryta { visibility: hidden; pointer-events: none; }
+/* 21.12 (iPhone właściciela: rozmyte „Zmiana I”, dzwonek i liczba): Safari na iOS potrafi zostawić na ekranie warstwę przyklejonego
+   nagłówka z ukrytej ramki (visibility:hidden), która nakłada się na nagłówek widocznej — elementy przesunięte między modułami wyglądają
+   jak rozmyte, aż do przewinięcia albo obrotu. Widoczna ramka ma własny kontekst warstw NAD ukrytymi (z-index), więc nawet taka
+   pozostałość leży pod jej nieprzezroczystym tłem. */
+.gk-powloka-ramka { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; margin: 0; padding: 0; display: block; background: var(--tlo);
+                    z-index: 1; isolation: isolate; }
+.gk-powloka-ramka.ukryta { visibility: hidden; pointer-events: none; z-index: 0; }
 
 @media (min-width: 821px) {
   body.gk-powloka-z-menu .gk-powloka-ramki { left: var(--menu-szer); }
   /* Nagłówek grupy (Utrzymanie Ruchu, Kontrola Jakości, Zakład) — jak tytuł grupy Ustawień (.hala-ustawienia-grupa > h2), w barwach menu. */
   .gk-powloka-grupa { padding: var(--odstep-12) var(--odstep-16) var(--odstep-4); border-top: 1px solid var(--menu-kreska);
                       font-size: var(--pismo-12); font-weight: 700; color: var(--na-marce); opacity: .65; }
+}
+/* 21.12 (właściciel): menu boczne kierownictwa — rozwijane „Więcej” (wygląd zwykłej pozycji menu z hala.css, szewron po prawej),
+   pozycje grupy schowane, gdy zwinięte; Ustawienia pod kreską na dole, nad Instrukcją i Wyloguj (u wszystkich ról). */
+@media (min-width: 821px) {
+  #menu-powloki > .gk-powloka-zwiniete { display: none !important; }
+  #menu-powloki > .gk-powloka-rozwin > .gk-powloka-napis { flex: 1 1 auto; }
+  #menu-powloki > .gk-powloka-rozwin > .plakietka { margin-left: 0; }
+  #menu-powloki > .gk-powloka-rozwin > .gk-powloka-szewron { width: 16px; flex: 0 0 16px; opacity: .7; }
+  #menu-powloki > .gk-powloka-rozwin > .gk-powloka-szewron svg { width: 16px; height: 16px; }
+  /* Ustawienia przyklejone do stopki (Instrukcja, Wyloguj): kreska nad nimi, stopka bez własnej kreski i odstępu — jedna grupa na dole. */
+  #menu-powloki > .gk-powloka-kreska { margin-top: auto; border-top: 1px solid var(--menu-kreska); }
+  #menu-powloki > .gk-powloka-kreska ~ .hala-menu-stopka { margin-top: 0; border-top: 0; }
 }
 /* „Zgłoś awarię” z Panelu (button.menu-akcja) — jak w panel.css: na telefonie czerwony napis, na komputerze ikona w akcencie menu. */
 @media (min-width: 821px) {

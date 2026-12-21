@@ -216,6 +216,10 @@
   HalaKonto.stopkaMenu(hala, { aplikacja: 'panel', instrukcja: 'instrukcja.html' });
   // Telefon: Kody QR aplikacji, Instrukcja i wersja na dole „Więcej” (STYL-GK §8; do 10.12 na dole listy Administracji).
   HalaKonto.stopkaWiecej($('wiecej-stopka'), hala, { aplikacja: 'panel', instrukcja: 'instrukcja.html', kody: true, klasa: 'przycisk admin-drzwi-przycisk', ikona: 16 });
+  // 21.12 (właściciel): „Kody QR aplikacji” na samej górze „Więcej” (na wierzchu), nad listą ekranów; Instrukcja i Wyloguj zostają na dole.
+  const kodyQr = $('wiecej-stopka').querySelector('[data-aplikacje]');
+  if (kodyQr) $('wiecej-kody').appendChild(kodyQr);
+  $('wiecej-kody').hidden = !kodyQr;
   // A6 (audyt 11.12): „Wyloguj” na dole „Więcej”, nad wersją — jak w Panelu SP; na komputerze jest w stopce menu po lewej.
   $('wiecej-stopka').querySelector('[data-wersja]').insertAdjacentHTML('beforebegin',
     `<button type="button" class="przycisk admin-drzwi-przycisk" id="wiecej-wyloguj">${ik('wyloguj', 16)}Wyloguj</button>`);

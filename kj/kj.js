@@ -428,7 +428,7 @@
   KJ.ekran('ustawienia', zPowrotem({
     zakladka: 'wiecej',
     rysuj(el) {
-      global.HalaKonto.ekranUstawien(el, hala, { aplikacja: 'kj', komunikat: (t, r) => KJ.komunikat(t, r), wyloguj,
+      global.HalaKonto.ekranUstawien(el, hala, { aplikacja: 'kj', kody: true, komunikat: (t, r) => KJ.komunikat(t, r), wyloguj,
         grupy: [
           { tytul: 'Ludzie', pozycje: global.Hala.mozeUrlopyZespolu(hala.pracownik) ? [{ tekst: 'Urlopy zespołu', ikona: 'urlop', adres: '#urlopy' }] : [] },
           { tytul: 'Więcej ustawień', pozycje: [...(KJ.kierownikKJ() ? [{ tekst: W.tytulKatalogu(true), ikona: 'dane', adres: '#katalog' }] : []),

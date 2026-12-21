@@ -386,6 +386,9 @@
         </div>
         <div class="admin-grupa" data-grupa="konto" role="group" aria-label="Moje konto">
         <button type="button" class="chip" data-czesc="konto" aria-pressed="true"><span class="ik" data-ikona="osoba" data-rozmiar="16"></span>Moje konto</button>
+        <!-- 21.12 (właściciel): na komputerze „Kody QR aplikacji” osobną pozycją Ustawień pod „Moje konto” (nie w menu bocznym i nie w środku
+             Moje konto); otwiera okno kodów aplikacji. Telefon: pierwsza pozycja „Więcej”, tu bez dubla (tylko-komputer, bez części). -->
+        <button type="button" class="chip tylko-komputer" data-kody-aplikacji><span class="ik" data-ikona="telefon" data-rozmiar="16"></span>Kody QR aplikacji</button>
         </div>
         <div class="admin-grupa" data-grupa="ludzie" role="group" aria-label="Ludzie"><span class="admin-grupa-nazwa" aria-hidden="true">Ludzie</span>
         <button type="button" class="chip" data-czesc="pracownicy" aria-pressed="false"><span class="ik" data-ikona="konta" data-rozmiar="16"></span>Pracownicy</button>
@@ -425,6 +428,7 @@
   <div id="wiecej" class="administracja-widok" hidden>
     <section aria-labelledby="t-wiecej">
       <h2 id="t-wiecej">Więcej</h2>
+      <div id="wiecej-kody" class="admin-drzwi"></div>
       <div id="wiecej-lista" class="admin-drzwi" role="group" aria-label="Więcej"></div>
       <div id="wiecej-stopka" class="admin-drzwi"></div>
     </section>

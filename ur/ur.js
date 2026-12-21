@@ -600,7 +600,7 @@
   UR.ekran('ustawienia', zPowrotem({
     zakladka: 'wiecej',
     rysuj(el) {
-      global.HalaKonto.ekranUstawien(el, hala, { aplikacja: 'ur', komunikat: (t, r) => UR.komunikat(t, r), wyloguj,
+      global.HalaKonto.ekranUstawien(el, hala, { aplikacja: 'ur', kody: true, komunikat: (t, r) => UR.komunikat(t, r), wyloguj,
         grupy: [
           { tytul: 'Ludzie', pozycje: global.Hala.mozeUrlopyZespolu(hala.pracownik) ? [{ tekst: 'Urlopy zespołu', ikona: 'urlop', adres: '#urlopy' }] : [] },
           { tytul: 'Więcej ustawień', pozycje: global.Hala.skrotyDoPanelu(hala.pracownik).map(s => ({ tekst: s.tekst, ikona: s.ikona || 'ustawienia', adres: s.adres })) },

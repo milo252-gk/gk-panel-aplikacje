@@ -1495,6 +1495,8 @@ dialog.ma-x :is(h2, h3):first-of-type { padding-right: 44px; }
 .hala-ustawienia-grupa > h2 { margin: 0 0 var(--odstep-8); font-size: var(--pismo-13); font-weight: 700; text-transform: none; color: var(--tekst); }
 .hala-ustawienia-grupa + .hala-ustawienia-grupa { padding-top: var(--odstep-12); border-top: 1px solid var(--ramka); }
 .hala-ustawienia-grupa > nav { margin: 0; }
+/* 21.12: „Kody QR aplikacji” pod kartą Moje konto (tylko komputer) — odstęp jak między kartami. */
+.hala-ustawienia-grupa > [data-moje-konto] + nav { margin-top: var(--odstep-12); max-width: 560px; }
 /* KONTO-PERSONALIZACJA-KONIEC */
 
 /* ------------------------------------------------ powiększenie zdjęcia (rdzen.js → HalaRdzen.powiekszenie; UR, KJ)

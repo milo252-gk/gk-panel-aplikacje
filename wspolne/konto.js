@@ -792,7 +792,7 @@
     const grupy = (o.grupy || []).filter(g => g && (g.pozycje || []).length);
     el.halaGrupy = grupy;   // akcje z ostatniego wywołania (domknięcia aplikacji) — kliknięcie czyta je stąd
     const p = hala.pracownik || {};
-    const odcisk = JSON.stringify([p.id || null, p.nazwa || '', p.role || [], o.tytul, o.lista, o.klasa, o.aplikacja || '',
+    const odcisk = JSON.stringify([p.id || null, p.nazwa || '', p.role || [], o.tytul, o.lista, o.klasa, o.aplikacja || '', !!o.kody,
       (o.dodatki || []).map(x => x && [x.tekst, x.ikona || '', !!x.tylkoKomputer]),
       grupy.map(g => [g.tytul, g.pozycje.map(x => [x.tekst, x.ikona || '', x.adres || ''])])]);
     const konto = el.querySelector('[data-moje-konto]');
@@ -801,12 +801,16 @@
     el.dataset.odcisk = odcisk;
     const ik = n => ikonaKonta(n || 'wiecej', 20);
     el.innerHTML = `<h1>${esc(o.tytul)}</h1>
-      <section class="hala-ustawienia-grupa" aria-labelledby="hala-ustawienia-konto"><h2 id="hala-ustawienia-konto">Moje konto</h2><div data-moje-konto></div></section>
+      <section class="hala-ustawienia-grupa" aria-labelledby="hala-ustawienia-konto"><h2 id="hala-ustawienia-konto">Moje konto</h2><div data-moje-konto></div>${
+        // 21.12 (właściciel): na komputerze „Kody QR aplikacji” osobną pozycją pod Moje konto (nie w środku karty); na telefonie są na górze „Więcej”.
+        o.kody ? `<nav class="${esc(o.lista)} tylko-komputer"><button type="button" class="${esc(o.klasa)}" data-kody-ustawien>${ik('telefon')}Kody QR aplikacji</button></nav>` : ''}</section>
       ${grupy.map((g, i) => `<section class="hala-ustawienia-grupa" aria-labelledby="hala-ustawienia-g${i}"><h2 id="hala-ustawienia-g${i}">${esc(g.tytul)}</h2>
         <nav class="${esc(o.lista)}">${g.pozycje.map((x, j) => x.adres
           ? `<a class="${esc(o.klasa)}" href="${esc(x.adres)}">${ik(x.ikona)}${esc(x.tekst)}</a>`
           : `<button type="button" class="${esc(o.klasa)}" data-pozycja="${i}.${j}">${ik(x.ikona)}${esc(x.tekst)}</button>`).join('')}</nav></section>`).join('')}`;
     sekcjaKonta(el.querySelector('[data-moje-konto]'), hala, o);
+    const kody = el.querySelector('[data-kody-ustawien]');
+    if (kody) kody.addEventListener('click', () => aplikacjeNaTelefon(hala, o));
     // Podpięcie do przycisków, nie do el — po zmianie odcisku el dostaje nową treść, a słuchacz na el zostałby podwójnie.
     for (const b of el.querySelectorAll('[data-pozycja]')) {
       const [i, j] = b.dataset.pozycja.split('.').map(Number);
@@ -1321,11 +1325,17 @@
     const lista = o.lista || el;
     el.classList.add('hala-wiecej-stopka');
     for (const x of lista.querySelectorAll('[data-pozycja-stopki]')) x.remove();
-    const pozycje = `${o.kody ? `<button type="button" class="${esc(o.klasa)}" data-aplikacje data-pozycja-stopki>${ikonaKonta('telefon', o.ikona)}Kody QR aplikacji</button>` : ''}`
-      + `${o.instrukcja ? `<a class="${esc(o.klasa)} tylko-telefon" href="${esc(o.instrukcja)}" target="_blank" rel="noopener" data-instrukcja data-pozycja-stopki>${ikonaKonta('notatka', o.ikona)}Instrukcja</a>` : ''}`;
+    // 21.12 (właściciel): na komputerze Kody QR są tylko w Ustawieniach (pozycja pod Moje konto — ekranUstawien { kody }), tu tylko telefon.
+    const kody = o.kody ? `<button type="button" class="${esc(o.klasa)} tylko-telefon" data-aplikacje data-pozycja-stopki>${ikonaKonta('telefon', o.ikona)}Kody QR aplikacji</button>` : '';
+    const instr = o.instrukcja ? `<a class="${esc(o.klasa)} tylko-telefon" href="${esc(o.instrukcja)}" target="_blank" rel="noopener" data-instrukcja data-pozycja-stopki>${ikonaKonta('notatka', o.ikona)}Instrukcja</a>` : '';
     el.innerHTML = '<p class="hala-menu-wersja tylko-telefon" data-wersja></p>';
-    if (lista === el) el.insertAdjacentHTML('afterbegin', pozycje);
-    else lista.insertAdjacentHTML('beforeend', pozycje);
+    if (lista === el) el.insertAdjacentHTML('afterbegin', kody + instr);
+    else {
+      // 21.12 (właściciel): „Kody QR aplikacji” na samej górze listy „Więcej” (na wierzchu), Ustawienia (ostatnia pozycja modułu) na dole,
+      // pod nimi tylko Instrukcja.
+      lista.insertAdjacentHTML('afterbegin', kody);
+      lista.insertAdjacentHTML('beforeend', instr);
+    }
     const b = lista.querySelector('[data-aplikacje]');
     if (b) b.addEventListener('click', () => aplikacjeNaTelefon(hala, o));
     if (global.HalaAktualizacja) global.HalaAktualizacja.wpiszWersje(el.querySelector('[data-wersja]'), o.aplikacja);

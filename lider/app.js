@@ -888,7 +888,7 @@
      Ludzie — „Mój zespół” u kierownika zakładu (D49; D76: mistrz nie ma zespołu); Zakład — skrót do Ustawień Panelu (Menedżer). */
   Lider.ekrany.ustawienia = { rysuj: zPowrotem(el => {
     const zespol = HalaZespol.rolaZespolu((hala.pracownik || {}).role, (hala.kontrakt || {}).stale);
-    HalaKonto.ekranUstawien(el, hala, { aplikacja: 'lider', komunikat: Lider.komunikat, wyloguj, lista: 'menu-wiecej',
+    HalaKonto.ekranUstawien(el, hala, { aplikacja: 'lider', kody: true, komunikat: Lider.komunikat, wyloguj, lista: 'menu-wiecej',
       grupy: [
         { tytul: 'Ludzie', pozycje: zespol ? [{ tekst: 'Mój zespół', ikona: 'konta', akcja: () => HalaZespol.otworz(hala, { komunikat: Lider.komunikat }) }] : [] },
         { tytul: 'Więcej ustawień', pozycje: Hala.skrotyDoPanelu(hala.pracownik).map(x => ({ tekst: x.tekst, ikona: 'ustawienia', adres: x.adres })) },

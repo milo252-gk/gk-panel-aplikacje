@@ -139,6 +139,7 @@
     if (cel) cel.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
 
+  const telefon = () => !!(window.matchMedia && window.matchMedia('(max-width: 820px)').matches);   // próg dolnego paska (hala.css)
   function rysuj() {
     // D49: kierownik zakładu / UR / KJ — tylko Pracownicy (jego zespół); bez alarmów huba i ustawień.
     // Chipy, gdy części jest więcej niż jedna (D60: checklisty lidera są w Zlecenia → Zapisane, nie tutaj).
@@ -146,10 +147,13 @@
     const dostepne = W.czesciAdministracji(P.dostepAdministracji());
     czesc = W.czescAdministracji(czesc, dostepne);
     // Sama jedna część (Prezes, konto bez innych praw: Moje konto) — bez chipów, od razu treść.
-    $('admin-chipy').hidden = dostepne.length < 2;
+    // 21.12: na komputerze pod „Moje konto” pozycja „Kody QR aplikacji” (okno, nie część) — Prezes ma wtedy spis z dwiema pozycjami.
+    const kodyWSpisie = dostepne.includes('konto') && !telefon();
+    $('admin-chipy').hidden = dostepne.length + (kodyWSpisie ? 1 : 0) < 2;
     rysujZespol(admin || czesc !== 'pracownicy');
     for (const b of document.querySelectorAll('#admin-chipy .chip')) {   // tylko chipy części — chipy działów w Pracownikach mają swoje
-      b.hidden = !dostepne.includes(b.dataset.czesc);
+      b.hidden = 'kodyAplikacji' in b.dataset ? !kodyWSpisie : !dostepne.includes(b.dataset.czesc);
+      if ('kodyAplikacji' in b.dataset) continue;
       b.setAttribute('aria-pressed', String(b.dataset.czesc === czesc));
       // Telefon: chipy w jednym przewijanym rzędzie (panel.css) — wybrany ma być widać, nie schowany za krawędzią.
       if (b.dataset.czesc === czesc && b.scrollIntoView) { try { b.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e) { /* stara przeglądarka */ } }
@@ -196,7 +200,8 @@
     // Nagłówki grup tylko wtedy, gdy grup jest więcej niż jedna z nagłówkiem (lider UR: Moje konto + Urlopy — słowo „Ludzie” nic nie porządkuje).
     const zNaglowkiem = [...document.querySelectorAll('#admin-chipy .admin-grupa')].filter(g => !g.hidden && g.querySelector('.admin-grupa-nazwa'));
     widok.classList.toggle('z-grupami', zLista && zNaglowkiem.length > 1);
-    const chipy = [...document.querySelectorAll('#admin-chipy .chip')].filter(b => !b.hidden);
+    // Lista telefonu bez „Kody QR aplikacji” (na telefonie są na górze „Więcej” — bez dubla).
+    const chipy = [...document.querySelectorAll('#admin-chipy .chip')].filter(b => !b.hidden && !('kodyAplikacji' in b.dataset));
     const nazwa = b => b.textContent.trim();
     const wybrany = chipy.find(b => b.dataset.czesc === czesc);
     $('admin-nazwa-czesci').textContent = wybrany ? nazwa(wybrany) : '';
@@ -277,7 +282,7 @@
     if (el.dataset.odcisk === 'konto') return;
     el.dataset.odcisk = 'konto';
     el.innerHTML = '<div data-moje-konto></div>';
-    // 21.12 (właściciel): bez „Kody QR aplikacji” — są na wierzchu: telefon „Więcej”, komputer stopka menu nad Instrukcją (powloka.js).
+    // 21.12 (właściciel): bez „Kody QR aplikacji” w środku Moje konto — telefon: góra „Więcej”, komputer: osobna pozycja Ustawień pod Moje konto.
     HalaKonto.sekcjaKonta(el.firstElementChild, hala, { aplikacja: 'panel', komunikat: P.komunikat, wyloguj: P.wyloguj });
   }
 
@@ -1728,7 +1733,17 @@
   // ------------------------------------------------------------ zdarzenia
 
   // Chipy części (Statystyki i RCP od 2026-12-10 nie są już „drzwiami” w Ustawieniach — są w menu i w „Więcej”).
-  for (const b of document.querySelectorAll('#admin-chipy .chip')) b.addEventListener('click', () => przejdz(b.dataset.czesc));
+  for (const b of document.querySelectorAll('#admin-chipy .chip')) {
+    b.addEventListener('click', () => ('kodyAplikacji' in b.dataset
+      ? HalaKonto.aplikacjeNaTelefon(hala, { aplikacja: 'panel', komunikat: P.komunikat })
+      : przejdz(b.dataset.czesc)));
+  }
+  // Przejście przez próg szerokości (komputer ↔ telefon) — spis Ustawień z „Kody QR aplikacji” albo bez.
+  if (window.matchMedia) {
+    const mq = window.matchMedia('(max-width: 820px)');
+    const zmiana = () => { if (P.narysuj) P.narysuj(); };
+    if (mq.addEventListener) mq.addEventListener('change', zmiana);
+  }
   // Rozwinięcie części Serwisu (także przez „Pokaż” przy alarmie) — zapamiętane na kolejne wejścia i przerysowania.
   $('admin-tresc').addEventListener('toggle', ev => {
     if (ev.target.matches && ev.target.matches('details.serwis-czesc')) serwisOtwarte[ev.target.dataset.sekcja] = ev.target.open;
