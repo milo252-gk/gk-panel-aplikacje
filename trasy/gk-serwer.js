@@ -61,6 +61,12 @@
     }
     let plakietka, stan = null;
     const pr = d.prosba || d.ostatnia_prosba;
+    /* 21.12 (żywy serwer): „trwa” bez etapu, a ostatnia aktualizacja skończyła się PO prośbie i nowszej wersji nie ma — prośba jest
+       zakończona (stary hub nie czytał czasu aktualizatora bez strefy i trzymał „trwa” do 30 min). Hub już to liczy sam; tu zabezpieczenie. */
+    const czasMs = t => { const x = t ? new Date(t).getTime() : NaN; return isNaN(x) ? 0 : x; };
+    const zakonczona = d.stan === 'trwa' && !etap && !d.nowsza && !!(ost && ost.czas && pr && pr.czas)
+      && czasMs(ost.czas) >= czasMs(pr.czas) && czasMs(pr.czas) > 0;
+    if (zakonczona) d = Object.assign({}, d, { stan: '', mozna: true, powod: '' });
     const ktoKiedy = pr ? `${kiedy(pr.czas, teraz)}${pr.kto ? `, ${pr.kto}` : ''}${pr.skad === 'trasy' ? ' (GK Strefa Płyt)' : pr.skad === 'panel' ? ' (GK Produkcja)' : ''}` : '';
     if (d.stan === 'czeka') {
       plakietka = { tekst: 'Czeka na serwer', kolor: 'uwaga' };

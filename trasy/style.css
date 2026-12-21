@@ -13,7 +13,7 @@
 
 :root{
   color-scheme:light;
-  --wersja-arkusza:'trasex-ae7ca6e767f2';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
+  --wersja-arkusza:'trasex-fd42c15a2c97';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
 
   /* ---- A) BARWY MARKI -------------------------------------------------
      Wzięte wprost z firmowych znaków — próbkowane z plików logo, nie dobrane
@@ -443,6 +443,13 @@ button.ikona-btn{border:0; background:none; font-size:20px; padding:0 8px; line-
       scrollbar-color:var(--menu-kreska) transparent}
 .menu-stopka{position:sticky; bottom:0; background:var(--marka-tlo)}
 @media (min-width:821px) and (max-height:900px){
+  .menu button{min-height:44px; padding:8px 16px}
+  .menu-naglowek{padding:12px 16px 8px}
+  .menu .menu-logo{width:104px; margin-bottom:4px}
+}
+/* 21.12 (właściciel): na telefonie „Więcej” (to samo menu boczne) musi pokazać „Ustawienia” nad stopką bez przewijania także na
+   375 × 812 — te same gęstsze wartości co w niskim oknie komputera (44 px to wciąż pełny cel dotyku). */
+@media (max-width:820px) and (max-height:900px){
   .menu button{min-height:44px; padding:8px 16px}
   .menu-naglowek{padding:12px 16px 8px}
   .menu .menu-logo{width:104px; margin-bottom:4px}

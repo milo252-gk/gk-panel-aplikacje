@@ -5444,6 +5444,9 @@ const GRUPY_USTAWIEN = [
 const CZESCI_USTAWIEN = [
   { id: 'serwer_gk', grupa: 'serwer_gk', napis: 'Aktualizacja serwera', ikona: 'pobierz', dla: 'menedzer' },
   { id: 'konto', grupa: 'konto', napis: 'Moje konto', ikona: 'osoba', dla: 'wszyscy' },
+  // 21.12 (właściciel): „Kody QR aplikacji” to osobna pozycja Ustawień zaraz pod „Moje konto” (drzwi — okno kodów), na komputerze
+  // i telefonie, u każdej roli z kontem z GK (maKodyQR). W menu bocznym („Więcej”) ich nie ma.
+  { id: 'kody', grupa: 'konto', napis: 'Kody QR aplikacji', ikona: 'telefon', dla: 'kody', drzwi: true },
   { id: 'poczta', grupa: 'powiadomienia', napis: 'E-mail do klientów', ikona: 'poczta', dla: 'admin' },
   // 14.12.2026 (właściciel): SMS widoczny już teraz, wyszarzony — czeka na wybór dostawcy; nic nie wysyła.
   { id: 'sms', grupa: 'powiadomienia', napis: 'SMS do klientów', ikona: 'telefon', dla: 'admin', wkrotce: true },
@@ -5476,6 +5479,7 @@ function czesciUstawien() {
   // Prezes (14.12): oprócz Mojego konta karta „Odrzucone zapisy” (do odczytu; serwer: PREZES_ODCZYT) i od 17.12 „Wymogi dla kierowcy”.
   const moje = CZESCI_USTAWIEN.filter(c => c.dla === 'wszyscy' || (c.dla === 'admin' && admin) || (c.dla === 'biuro' && biuro)
     || (c.dla === 'menedzer' && jestMenedzerem()) || (c.dla === 'serwer' && zarzadzaSerwerem())
+    || (c.dla === 'kody' && maKodyQR())
     // 18.12.2026 (wydanie 6, właściciel 17.12): Prezes widzi też pełną tabelę „Role i uprawnienia” (serwer: a_role).
     || (['odrzucone', 'wymogi', 'role'].includes(c.id) && jestPrezesem()));
   return moje.filter((c, i) => moje.findIndex(x => x.id === c.id) === i);
@@ -5536,6 +5540,7 @@ EKRANY.ustawienia = {
     pilnujSzerokosciUstawien();
     const otworz = async id => {
       const c = czesci.find(x => x.id === id);
+      if (c && c.id === 'kody') { oknoKodowAplikacji(); return; }      // 21.12: okno kodów (dawniej w Moim koncie)
       if (c && c.drzwi) { otworzRole(null).catch(e => komunikat(poLudzku(e), 'blad')); return; }
       if (id === stan.ustawieniaCzesc && !pole.querySelector('.ustawienia-ekran.na-liscie')) return;
       if (!await moznaOpuscicGrupe()) return;
