@@ -216,6 +216,16 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--akcent); ou
 /* iPhone powiększa całą stronę, gdy pole z pismem mniejszym niż 16 px dostaje fokus — i nie oddaje
    powiększenia po wyjściu z pola. Na telefonie pola mają więc co najmniej 16 px (krój strony 15 px). */
 @media (max-width: 820px) { input, select, textarea { font-size: 16px; } }
+/* Przegląd spójności 22.12 (iPhone, Pulpit Zakładu): Safari na iOS nie bierze min-height dla listy wyboru — lista miała ~42 px obok pól
+   52 px, a podpis kratki „Spóźnione” wychodził nad podpisy „Dział” i „Osoba”. Jawna wysokość --dotyk jak w GK Strefa Płyt (S-03);
+   :where — reguła aplikacji z własną wysokością wygrywa. Pola dat w Safari iOS: wartość na środku wysokości i szerokość rodzica
+   (ten sam sposób co Strefa Płyt, 21.12: bez wyglądu systemowego, bez pionowych odstępów, wysokość wiersza = wnętrze pola). */
+@media (max-width: 820px) { :where(select:not([multiple], [size])) { height: var(--dotyk); } }
+@supports (-webkit-touch-callout: none) {
+  input:is([type="date"], [type="time"], [type="datetime-local"], [type="month"]) { -webkit-appearance: none; appearance: none; min-width: 0; max-width: 100%;
+    height: var(--dotyk); padding-top: 0; padding-bottom: 0; line-height: calc(var(--dotyk) - 2px); }
+  input:is([type="date"], [type="time"], [type="datetime-local"], [type="month"])::-webkit-date-and-time-value { text-align: left; margin: 0; }
+}
 
 /* Tylko na telefonie / tylko na komputerze — np. krótszy podpis w dolnym pasku („Awaria” zamiast
    „Zgłoś awarię”, które na 360 px łamie się w dwie linie). Granica jak menu: 820/821 px. */
@@ -354,7 +364,7 @@ body .hala-polaczenie:not(.ok) { opacity: 1; border: 0; border-radius: 0; }
   }
   .hala-uklad > .hala-menu > :is(a, button) {
     flex: 0 0 auto; position: relative; display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 12px;
-    width: 100%; min-height: 52px; margin: 0; padding: 12px 16px; box-sizing: border-box;
+    width: 100%; min-height: var(--dotyk); margin: 0; padding: 8px 16px; box-sizing: border-box;   /* 22.12: 44 px (--dotyk komputera) jak menu GK Strefa Płyt */
     border: 0; border-radius: 0; background: none; color: var(--na-marce); box-shadow: none; transform: none; filter: none;
     font-size: 14px; font-weight: 600; line-height: 1.5; text-align: left; text-decoration: none; opacity: 1;
   }
@@ -375,14 +385,14 @@ body .hala-polaczenie:not(.ok) { opacity: 1; border: 0; border-radius: 0; }
   .hala-menu-naglowek { display: block; padding: 20px 16px 12px; margin: 0; border-bottom: 1px solid var(--menu-kreska); }
   .hala-menu-logo { display: block; width: 150px; height: auto; margin-bottom: 12px; filter: brightness(0) invert(1); opacity: .92; }
   .hala-menu-nazwa { font-weight: 700; font-size: var(--pismo-14); }
-  .hala-menu-rola { font-size: var(--pismo-13); opacity: .85; margin: 1px 0 4px; }
+  .hala-menu-rola { font-size: var(--pismo-13); opacity: .85; margin: 1px 0 3px; }   /* 22.12: 3 px jak .menu-rola-osoby Strefy — pozycje menu równo co do piksela */
   .hala-menu-kto { font-size: var(--pismo-13); opacity: .65; text-transform: none; }
   /* „Wyloguj” na dole menu (STYL-GK §3, runda 2): zwykły wiersz menu z ikoną, w kolorze tekstu menu — nie goły
      pomarańczowy napis. Kreska nad nim oddziela go od ekranów aplikacji. */
   .hala-menu-stopka { display: block; margin-top: auto; padding: 0 0 env(safe-area-inset-bottom, 0px); border-top: 1px solid var(--menu-kreska); }
   .hala-uklad > .hala-menu .hala-menu-stopka button {
-    display: flex; align-items: center; justify-content: flex-start; gap: 12px; width: 100%; min-height: 52px; margin: 0;
-    padding: 12px 16px; box-sizing: border-box; border: 0; border-radius: 0; background: none; color: var(--na-marce);
+    display: flex; align-items: center; justify-content: flex-start; gap: 12px; width: 100%; min-height: var(--dotyk); margin: 0;
+    padding: 8px 16px; box-sizing: border-box; border: 0; border-radius: 0; background: none; color: var(--na-marce);
     font-size: 14px; font-weight: 600; line-height: 1.5; text-align: left; box-shadow: none; filter: none;
   }
   .hala-uklad > .hala-menu .hala-menu-stopka button:hover { background: var(--menu-hover); }
@@ -408,12 +418,12 @@ body .hala-polaczenie:not(.ok) { opacity: 1; border: 0; border-radius: 0; }
   }
   .hala-uklad > .hala-menu > :is(a, button) {
     flex: 1 1 0; min-width: 0; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-    min-height: 0; margin: 0; padding: 8px 0; border: 0; border-radius: 0; background: none; box-shadow: none; filter: none;
+    min-height: 0; margin: 0; padding: 8px 2px; border: 0; border-radius: 0; background: none; box-shadow: none; filter: none;   /* 21.12: 8px 2px jak .pasek-dolny GK Strefa Płyt */
     /* 13 px (szlif UI 2026-10-12): 11 px było za drobne do czytania na hali. Bez bocznego odstępu i z odrobinę ciaśniejszymi
        literami „Przeglądy” (UR) i „Zlecenia” mieszczą się w 5 pozycjach (4 ekrany + Więcej, STYL-GK §8) na 390 px. Dłuższy
        podpis przycinamy w swojej pozycji, zamiast pozwolić mu wjechać na sąsiada. Ekrany ponad 4 mają klasę `.w-wiecej`
        (niżej) i na telefonie są tylko w „Więcej”. */
-    font-size: 13px; font-weight: 600; line-height: 1.2; letter-spacing: -.2px; color: var(--tekst-slaby); text-decoration: none;
+    font-size: 13px; font-weight: 600; line-height: 1.15; letter-spacing: -.2px; color: var(--tekst-slaby); text-decoration: none;
     text-align: center; overflow: hidden; white-space: nowrap;
   }
   /* Ikona dolnego paska: liniowy SVG 24 px (gk-ikony.js), kolor z tekstu pozycji — zaznaczona robi się granatowa razem z napisem. */
@@ -440,8 +450,11 @@ body .hala-polaczenie:not(.ok) { opacity: 1; border: 0; border-radius: 0; }
   .hala-uklad > .hala-menu > :is([aria-current="page"], [aria-current="true"], [aria-selected="true"], .wybrany, .aktywny)::before {
     content: ""; position: absolute; top: 0; left: 28%; right: 28%; height: 3px; border-radius: 0 0 6px 6px; background: var(--pomarancz);
   }
-  /* P-28 (2026-12-06): plakietka zaczyna się przy prawej krawędzi ikony 24 px (50% + 12 px), nie w jej połowie — liczba nie zasłania ikony. */
-  .hala-uklad > .hala-menu .plakietka { position: absolute; top: 2px; left: calc(50% + 12px); margin: 0; }
+  /* P-28 (2026-12-06): plakietka przy prawej krawędzi ikony 24 px — „1” zaczyna się dokładnie tam (50% + 12 px). 21.12 (właściciel: „31” przy
+     „Więcej” ucięte prawą krawędzią ekranu): kotwica z prawej — prawy brzeg plakietki w 50% + 32 px, ale nigdy dalej niż krawędź pozycji,
+     więc dłuższa liczba („31”, „99+”) rośnie w lewo nad róg ikony, zamiast wyjść poza pasek (sprawdzone na 320 i 375 px). */
+  .hala-uklad > .hala-menu .plakietka { position: absolute; top: 2px; left: auto; right: max(0px, calc(50% - 32px)); max-width: 100%; margin: 0;
+    min-width: 20px; height: 20px; padding: 0 8px; box-sizing: border-box; line-height: 20px; overflow: hidden; }   /* wymiary jak .plakietka — także w UR (ur.css: 0 4px) */
 }
 /* Recenzja 25.11: na 360 px (KJ) „Próbkowanie” w pasku 5 pozycji (72 px) dotykało krawędzi ekranu — na najwęższych telefonach napis 12 px
    (STYL-GK: najmniej 12 px) i ciaśniejsze litery; od 371 px bez zmian. */
@@ -1230,7 +1243,8 @@ dialog.hala-zamkniecie .hala-zamkniecie-tytul { margin: 0; font-size: 16px; }
   .hala-uklad > .naglowek .kto:has(> .szukaj-stale) > #szukaj { display: none; }
   body:not(.tryb-ekran) .szukaj-stale { display: block; position: relative; width: clamp(220px, 26vw, 400px); margin-right: 6px; }
   .szukaj-stale > .ik { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); display: inline-flex; pointer-events: none; color: var(--na-marce); opacity: .8; }
-  .szukaj-stale > input { width: 100%; box-sizing: border-box; min-height: 40px; padding: 0 34px 0 38px; font-size: 15px; color: var(--na-marce);
+  /* 22.12 (przegląd spójności ze Strefą Płyt): pismo 14 px ze skali §1a (było 15), wysokość = --dotyk komputera 44 px (było 40). */
+  .szukaj-stale > input { width: 100%; box-sizing: border-box; height: var(--dotyk); min-height: var(--dotyk); padding: 0 34px 0 38px; font-size: var(--pismo-14); color: var(--na-marce);
     background: rgba(255, 255, 255, .10); border: 1px solid rgba(255, 255, 255, .32); border-radius: 999px; }
   .szukaj-stale > input::placeholder { color: rgba(255, 255, 255, .78); opacity: 1; }
   .szukaj-stale > input:focus-visible { outline: 2px solid var(--na-marce); outline-offset: 2px; background: rgba(255, 255, 255, .16); }
@@ -1365,9 +1379,17 @@ dialog.ma-x :is(h2, h3):first-of-type { padding-right: 44px; }
 /* Na telefonie kafelek „Moje zadania w terminie” w Pulpicie UR i KJ zajmuje cały rząd: w pół szerokości jego podpis („brak zadań z terminem ·
    październik”) łamał się na dwa wiersze i liczba stawała niżej niż u sąsiada (test K1 KJ). Kafelek przed nim, gdy zostałby sam w pół rzędu,
    też bierze cały rząd; pozostałe kafelki nie potrzebują wtedy niewidocznego wiersza pod liczbą (ich rzędy nie mają podpisów). */
+/* Decyzja właściciela 22.12 (jak P-10 w GK Strefa Płyt): na telefonie kafelki Pulpitu (UR, KJ, Produkcja, Magazyn) to JEDEN poziomo przewijany
+   rząd kafelków po 160 px — bez łamania na dwie kolumny i bez kafelków jeden pod drugim. Kafelek sam w rzędzie (Produkcja, Magazyn) bierze
+   całą szerokość. Blok GK-KAFELKI (wspólny z GK Strefa Płyt i GK Flota) zostaje bez zmian — ta reguła jest tylko dla Pulpitów hali. */
 @media (max-width: 820px) {
-  .pulpit-kafelki > .gk-kafelek[data-kafel="moje-wyniki"],
-  .pulpit-kafelki > .gk-kafelek:nth-child(odd):has(+ .gk-kafelek[data-kafel="moje-wyniki"]:last-child) { grid-column: 1 / -1; }
+  /* Siatka w jednym rzędzie (grid-auto-flow: column), nie flex: wiersze kafelka z bloku (nazwa / liczba / podpis, subgrid) zostają wspólne
+     dla rzędu — liczby sąsiadów stoją na jednej linii, także gdy podpis jednego łamie się na dwa wiersze. */
+  :is(.pulpit-kafelki, .moje-wyniki-kafel).gk-kafelki { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 160px;
+    overflow-x: auto; scroll-snap-type: x proximity; overscroll-behavior-x: contain; }
+  /* Decyzja właściciela 22.12: przy 1–2 kafelkach wypełniają całą kartę (jeden — cała szerokość, dwa — po połowie); od 3 rząd po 160 px. */
+  :is(.pulpit-kafelki, .moje-wyniki-kafel).gk-kafelki:not(:has(> .gk-kafelek:nth-child(3))) { grid-auto-columns: minmax(0, 1fr); }
+  :is(.pulpit-kafelki, .moje-wyniki-kafel).gk-kafelki > .gk-kafelek { grid-column: auto; scroll-snap-align: start; }
   .pulpit-kafelki:not(:has(> .gk-kafelek:not([data-kafel="moje-wyniki"]) small)) > .gk-kafelek::after { content: none; }
 }
 .wyniki-porownanie-karta { background: var(--karta); border: 1px solid var(--ramka); border-radius: var(--promien, 12px); padding: 12px; display: grid; gap: 12px; }
@@ -1425,12 +1447,13 @@ dialog.ma-x :is(h2, h3):first-of-type { padding-right: 44px; }
 /* --- Instrukcja i wersja: dół menu bocznego (komputer) i dół „Więcej” / listy Administracji (telefon) */
 .hala-menu-wersja { margin: 0; font-size: 12px; cursor: help; }
 @media (min-width: 821px) {
-  .hala-uklad > .hala-menu .hala-menu-stopka .hala-menu-instrukcja { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px;
-    padding: 12px 16px; box-sizing: border-box; color: var(--na-marce); font-size: 14px; font-weight: 600; line-height: 1.5; text-decoration: none; }
+  .hala-uklad > .hala-menu .hala-menu-stopka .hala-menu-instrukcja { display: flex; align-items: center; gap: 12px; width: 100%; min-height: var(--dotyk);
+    padding: 8px 16px; box-sizing: border-box; color: var(--na-marce); font-size: 14px; font-weight: 600; line-height: 1.5; text-decoration: none; }
   .hala-uklad > .hala-menu .hala-menu-stopka .hala-menu-instrukcja:hover { background: var(--menu-hover); }
   .hala-menu-stopka .hala-menu-instrukcja .ikona { width: 22px; flex: 0 0 22px; display: inline-flex; justify-content: center; }
   .hala-menu-stopka .hala-menu-instrukcja .ikona svg { display: block; width: 20px; height: 20px; }
-  .hala-menu-stopka .hala-menu-wersja { padding: 2px 16px 10px; color: color-mix(in srgb, var(--na-marce) 72%, var(--marka-tlo)); }
+  /* 22.12 (przegląd spójności): jak .menu-wersja GK Strefa Płyt — 13 px, 4 × 16 × 8, biel menu w 60 %. */
+  .hala-menu-stopka .hala-menu-wersja { padding: 4px 16px 8px; font-size: var(--pismo-13); color: color-mix(in srgb, var(--na-marce) 60%, var(--marka-tlo)); }
 }
 .hala-wiecej-stopka { display: grid; gap: 8px; margin: 16px 0 0; }
 .hala-wiecej-stopka .hala-menu-wersja { text-align: center; color: var(--tekst-slaby); }
@@ -1549,3 +1572,45 @@ body.gk-tylko-podglad :is(#hala-skan-fab, .hala-skan-fab, [data-gora="zglos"], [
   border-bottom: 3px solid transparent; color: var(--tekst-slaby-mocny, var(--tekst-slaby)); font-weight: 600; white-space: nowrap; text-decoration: none; }
 .kpi-zakladki a:hover { color: var(--tekst); }
 .kpi-zakladki a[aria-current="page"] { color: var(--tekst); font-weight: 700; border-bottom-color: var(--akcent); }
+
+/* ---- „Więcej” na telefonie = wysuwane menu boczne, jak w GK Strefa Płyt (decyzja właściciela 22.12.2026; szuflada.js) ----
+   Wartości menu Strefy na telefonie: 250 px, nagłówek 12 × 16 × 8, znak 104 px, pozycje 44 px (8 × 16), 14 px / 600, ikona 20 px w kolumnie
+   22 px, wybrana pozycja w pomarańczu (gk-motywy.css → --menu-wybrany), stopka pod kreską, wersja 13 px. Jedno miejsce dla powłoki
+   kierownictwa i wejść bezpośrednich. <dialog> z showModal — ::backdrop = --zaslona, warstwa nad wszystkim. */
+dialog.hala-szuflada { position: fixed; inset: 0 auto 0 0; width: 250px; max-width: 86vw; height: 100%; max-height: none; margin: 0; padding: env(safe-area-inset-top, 0px) 0 0;
+  box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; border: 0; border-radius: 0;
+  background: var(--marka-tlo); color: var(--na-marce); box-shadow: none; transition: transform .2s ease; }
+dialog.hala-szuflada:not([open]) { display: none; }
+/* Wjazd z lewej przy otwarciu (animacja, bez czekania na klatkę), wyjazd przy zamykaniu (klasa zamyka, szuflada.js). */
+dialog.hala-szuflada[open] { animation: hala-szuflada-wjazd .2s ease; }
+dialog.hala-szuflada.zamyka { transform: translateX(-100%); }
+@keyframes hala-szuflada-wjazd { from { transform: translateX(-100%); } to { transform: none; } }
+dialog.hala-szuflada::backdrop { background: rgba(0, 0, 0, .45); }
+:root[data-motyw="ciemny"] dialog.hala-szuflada::backdrop { background: rgba(0, 0, 0, .62); }
+@media (prefers-color-scheme: dark) { :root:not([data-motyw="jasny"]) dialog.hala-szuflada::backdrop { background: rgba(0, 0, 0, .62); } }
+.hala-szuflada-naglowek { position: relative; flex: none; padding: var(--odstep-12) var(--odstep-16) var(--odstep-8); border-bottom: 1px solid var(--menu-kreska); }
+.hala-szuflada-logo { display: block; width: 104px; height: auto; margin-bottom: var(--odstep-4); filter: brightness(0) invert(1); opacity: .92; }
+.hala-szuflada-nazwa { font-weight: 700; font-size: var(--pismo-14); line-height: 1.5; padding-right: 36px; }
+.hala-szuflada-rola { font-size: var(--pismo-13); line-height: 1.5; opacity: .85; margin: 1px 0 3px; }
+.hala-szuflada-kto { font-size: var(--pismo-13); line-height: 1.5; opacity: .65; }
+.hala-szuflada-zamknij { position: absolute; top: var(--odstep-4); right: var(--odstep-4); width: var(--dotyk-maly, 44px); min-width: 0; height: var(--dotyk-maly, 44px); min-height: 0;
+  display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: var(--promien-8); background: none; color: var(--na-marce); opacity: .8; box-shadow: none; }
+.hala-szuflada-zamknij svg { display: block; width: 20px; height: 20px; }
+.hala-szuflada-lista { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin; scrollbar-color: var(--menu-kreska) transparent; }
+/* Widać, że lista się przewija: dół blednie, dopóki jest coś niżej (szuflada.js → da-sie-przewinac). */
+.hala-szuflada-lista.da-sie-przewinac { -webkit-mask-image: linear-gradient(to bottom, black calc(100% - 40px), transparent); mask-image: linear-gradient(to bottom, black calc(100% - 40px), transparent); }
+.hala-szuflada-lista > nav { display: flex; flex-direction: column; }
+.hala-szuflada-stopka { flex: none; border-top: 1px solid var(--menu-kreska); padding-bottom: env(safe-area-inset-bottom, 0px); }
+.hala-szuflada-pozycja { position: relative; display: flex; align-items: center; justify-content: flex-start; gap: var(--odstep-12); width: 100%; min-height: 44px; margin: 0;
+  padding: var(--odstep-8) var(--odstep-16); box-sizing: border-box; border: 0; border-radius: 0; background: none; color: var(--na-marce); box-shadow: none; filter: none;
+  font-size: var(--pismo-14); font-weight: 600; line-height: 1.5; text-align: left; text-decoration: none; letter-spacing: 0; }
+.hala-szuflada-pozycja:hover { background: var(--menu-hover); }
+.hala-szuflada-pozycja[aria-current="page"] { background: var(--menu-wybrany); color: var(--menu-wybrany-tekst, var(--na-marce)); }
+.hala-szuflada-pozycja > .ikona { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 22px; width: 22px; margin: 0; color: inherit; }
+.hala-szuflada-pozycja > .ikona svg { display: block; width: 20px; height: 20px; }
+.hala-szuflada-napis { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hala-szuflada-pozycja > .plakietka { position: static; flex: none; margin-left: auto; }
+.hala-szuflada-wersja { margin: 0; padding: var(--odstep-4) var(--odstep-16) var(--odstep-8); font-size: var(--pismo-13); color: color-mix(in srgb, var(--na-marce) 60%, var(--marka-tlo)); text-align: left; }
+@media (prefers-reduced-motion: reduce) { dialog.hala-szuflada, dialog.hala-szuflada[open] { transition: none; animation: none; } }
+@media (min-width: 821px) { dialog.hala-szuflada { display: none !important; } }

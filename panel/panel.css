@@ -1085,6 +1085,10 @@ button.tytul-historii:focus-visible { outline: 2px solid var(--akcent); outline-
 .filtry-zlecen label { display: grid; gap: 4px; font-size: 13px; font-weight: 700; color: var(--tekst-slaby); }
 /* 12.12 (P5): wybrana wartość w polu filtra zwykłym pismem 14 px — pogrubiony zostaje tylko podpis nad polem (telefon: 16 px niżej). */
 :is(.filtry-zlecen, .filtry-biezace) label > :is(select, input) { font-size: 14px; font-weight: 400; }
+/* Przegląd spójności 22.12: na telefonie pismo pól filtrów 16 px — przy 14 px iPhone powiększał stronę po dotknięciu „Dział”/„Osoba” (hala.css). */
+@media (max-width: 820px) { :is(.filtry-zlecen, .filtry-biezace) label > :is(select, input) { font-size: 16px; } }
+/* Zwarta siatka RCP zostaje niska także na telefonie (hala.css daje listom wyboru jawne --dotyk). */
+@media (max-width: 820px) { .rcp-siatka select { height: auto; } }
 .filtry-zlecen label.zaznacz { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 400; color: var(--tekst); min-height: 52px; }
 .filtry-zlecen select { min-width: 150px; }
 .okres-wg-dat { font-weight: 400; }

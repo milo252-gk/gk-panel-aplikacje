@@ -1779,7 +1779,8 @@
      Audyt końcowy 18.12: bez IKOL-a i bez poprzedniej trasy tego auta (hub: zrodlo.po_trasie === false, pierwsza trasa auta) — „Auto … jest
      wolne — można ładować.”; zadania sprzed tego pola (po_trasie brak) — jak dotąd. */
   /* Termin „Załaduj auto” do okna: „, do 08:00, 18.12”; z `teraz` (decyzja właściciela 18.12: trasa na jutro ładuje się dzień wcześniej,
-     termin = godzina wyjazdu) — „, do jutra 06:30” albo „, do 09:00” (dziś). Bez `teraz` — jak dotąd (data zawsze). Czysta funkcja. */
+     termin z zadania — od 22.12 liczy go hub: godzinę przed wyjazdem albo koniec ostatniej zmiany Magazynu przed tą godziną) —
+     „, do jutra 06:00” albo „, do 09:00” (dziś). Bez `teraz` — jak dotąd (data zawsze). Czysta funkcja. */
   function terminZaladunku(termin, H, teraz) {
     const ms = Date.parse(termin), l = !isNaN(ms) && H && H.lokalny ? H.lokalny(ms) : null;
     if (!l) return '';

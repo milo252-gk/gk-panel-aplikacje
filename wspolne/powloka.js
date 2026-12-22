@@ -42,11 +42,13 @@
   const NA_KONCU = ['administracja', 'wiecej'];
   const LIMIT_HASLA_MS = 30000;
   const LIMIT_MODULU_MS = 15000;
-  const NA_PASKU = 5;                                        // STYL-GK §8 (właściciel 19.12): najwyżej 5 ekranów + „Więcej” (działy)
+  /* STYL-GK §8 (właściciel 21.12, „wszędzie jak w Strefie Płyt”): Pulpit + 3 ekrany + „Więcej” — 5 + Więcej z 19.12 ucinało plakietkę
+     przy „Więcej” na telefonie. Działy: Pulpit, Zadania, Awarie, rzecz działu (KPI w „Więcej”, w modułach `.w-wiecej`). */
+  const NA_PASKU = 4;
   /* 21.12 (właściciel): kierownictwo (moduł główny Zakład — Menedżer, Prezes, Kierownik zakładu) ma Awarie na Pulpicie, więc „Awarie”
-     (i „Zgłoś awarię” Zakładu) są w „Więcej”. Pasek telefonu: Pulpit, Zadania, KPI, RCP, Kamery + „Więcej” (5 + Więcej jak działy, inny
-     zestaw). Na komputerze w menu bocznym tylko MENU_KADRY, reszta ekranów pod rozwijanym „Więcej”, pod kreską Ustawienia. */
-  const NA_PASKU_KADRY = 5;
+     (i „Zgłoś awarię” Zakładu) są w „Więcej”. Pasek telefonu (właściciel 21.12, wieczór): Pulpit, Zadania, KPI, Kamery + „Więcej”; RCP na górze
+     arkusza „Więcej”, pod „Kody QR aplikacji”. Na komputerze w menu bocznym tylko MENU_KADRY, reszta ekranów pod rozwijanym „Więcej”, pod kreską Ustawienia. */
+  const NA_PASKU_KADRY = 4;
   const MENU_KADRY = ['na-zywo', 'pulpit', 'zmiana', 'zlecenia', 'wyniki', 'kpi', 'rcp', 'kamery'];
 
   // ------------------------------------------------------------------ czyste funkcje
@@ -151,8 +153,8 @@
   /* 19.12 (właściciel): 5 pozycji + Więcej, u każdego Pulpit, Zadania, Awarie, KPI i rzecz działu — u kierownictwa KPI = Statystyki
      Zakładu (wszyscy), piąta — Alerty Kontroli Jakości. Każda grupa to warianty: bierzemy pierwszy, który osoba ma (Awarie z UR albo
      z Produkcji — nigdy obie). */
-  // 21.12 (właściciel): kierownictwo — KPI, RCP, Kamery (Awarie są na Pulpicie i w „Więcej”, Alerty w „Więcej”).
-  const DOPELNIENIE_PASKA = { panel: [[['panel', 'wyniki']], [['panel', 'rcp']], [['panel', 'kamery']]] };
+  // 21.12 (właściciel, wieczór): kierownictwo — KPI, Kamery (RCP, Awarie i Alerty w „Więcej”).
+  const DOPELNIENIE_PASKA = { panel: [[['panel', 'wyniki']], [['panel', 'kamery']]] };
 
   function podzialTelefon(grupy, max) {
     const gl = (grupy || [])[0];
@@ -210,8 +212,11 @@
      pod nimi tylko Instrukcja. Czysta funkcja: [{ podpis, … }] → ta sama lista w nowej kolejności. */
   const WAGI_WIECEJ = { 'Kody QR aplikacji': 0, 'Awarie': 3, 'Zgłoś awarię': 4, 'Alerty': 5, 'Przeglądy': 10, 'Przeglądy: plan': 11, 'Próbkowanie': 20, 'Próba': 21, 'Reklamacje': 22,
                         'RCP': 30, 'Kamery': 31, 'Ustawienia': 90, 'Instrukcja': 91 };
-  function ukladWiecej(lista) {
-    const waga = (x, i) => (x.podpis in WAGI_WIECEJ ? WAGI_WIECEJ[x.podpis] * 1000 : 50000 + i);
+  /* rcpNaGorze (arkusz telefonu kierownictwa, właściciel 21.12 wieczór): RCP zaraz pod „Kody QR aplikacji” — zeszło z paska. Menu komputera
+     bez zmian. */
+  function ukladWiecej(lista, o) {
+    const wagi = o && o.rcpNaGorze ? Object.assign({}, WAGI_WIECEJ, { RCP: 1 }) : WAGI_WIECEJ;
+    const waga = (x, i) => (x.podpis in wagi ? wagi[x.podpis] * 1000 : 50000 + i);
     return (lista || []).filter(Boolean).map((x, i) => ({ x, w: waga(x, i) })).sort((a, b) => a.w - b.w).map(({ x }) => x);
   }
 
@@ -250,7 +255,26 @@
     return suma > 0 ? (suma > 99 ? '99+' : String(suma)) : (inna ? '!' : '');
   }
 
-  const Czyste = { modulyRol, modulGlowny, decyzja, decyzjaStartu, scalMenu, plaskieMenu, podzialTelefon, pozostaleModulu, modulZKotwicy, klucz, ukladWiecej, kolejnoscMenuKomputera, menuKadry, sumaPlakietek,
+  /* Przegląd spójności 22.12: okno modułu w ramce przyciemnia też menu powłoki (dolny pasek telefonu, menu boczne komputera) — jak w wejściu
+     bezpośrednim, gdzie ::backdrop okna przykrywa menu modułu, bo leży w tym samym dokumencie. Zasłania: modalne <dialog> (showModal — UR,
+     KJ, Zakład, okna hala.js: Powiadomienia, Moje konto, Zmień hasło) i własne okna z aria-modal (Produkcja: #okno, #blokada alertu jakości).
+     Nie zasłania: powiększenie zdjęcia (przezroczyste tło — reszta ekranu też nie ciemnieje) i dialog otwarty bez showModal. */
+  const SELEKTOR_ZASLONY = 'dialog[open], [aria-modal="true"]:not(dialog):not([hidden])';
+  const BEZ_ZASLONY = '.hala-powiekszenie, .podglad-zdjecia';
+  function modalny(el) {
+    if (!el || String(el.tagName).toUpperCase() !== 'DIALOG') return true;
+    try { return el.matches(':modal'); } catch (e) { return true; }   // przeglądarka bez :modal — otwarty dialog traktujemy jak modalny
+  }
+  function oknoZaslania(d) {
+    if (!d || typeof d.querySelectorAll !== 'function') return false;
+    for (const el of Array.from(d.querySelectorAll(SELEKTOR_ZASLONY))) {
+      try { if (el.matches(BEZ_ZASLONY)) continue; } catch (e) { /* bez matches — liczymy */ }
+      if (modalny(el)) return true;
+    }
+    return false;
+  }
+
+  const Czyste = { modulyRol, modulGlowny, decyzja, decyzjaStartu, scalMenu, plaskieMenu, podzialTelefon, pozostaleModulu, modulZKotwicy, klucz, ukladWiecej, kolejnoscMenuKomputera, menuKadry, sumaPlakietek, oknoZaslania,
     MODULY, KOLEJNOSC_GRUP, NAGLOWKI, POMIJANE_W_NIEGLOWNYCH, LIMIT_HASLA_MS, NA_PASKU };
 
   // Powłoka rusza tylko w powloka.html (<body class="gk-powloka">); w Node i na stronie testów zostają same czyste funkcje.
@@ -273,6 +297,7 @@
     moduly_: {},            // <moduł> → { ramka, hala, okno, gotowy: Promise, zglos: fn, obserwator }
     haslo: null, identyfikator: null, zegarHasla: null,
     rozsylam: false, wylogowuje: false, ustalam: null, wiecejOtwarte: false, wiecejKomputer: false, podpisMenu: '',
+    zaslona: false,         // okno modułu w widocznej ramce zasłania menu powłoki (sprawdzZaslone)
   };
 
   function czytajZapis() {
@@ -349,8 +374,10 @@
     try { if (mod.hala && typeof mod.hala.poWylogowaniu === 'function') await Promise.race([mod.hala.poWylogowaniu(), new Promise(ok => setTimeout(ok, 5000))]); } catch (e) { /* i tak zamykamy */ }
     if (stan.moduly_[m] !== mod) return;
     try { if (mod.obserwator) mod.obserwator.disconnect(); } catch (e) { /* ramka już zamknięta */ }
+    try { if (mod.obserwatorOkien) mod.obserwatorOkien.disconnect(); } catch (e) { /* ramka już zamknięta */ }
     if (mod.ramka) mod.ramka.remove();
     if (stan.moduly_[m] === mod) delete stan.moduly_[m];
+    sprawdzZaslone();
   }
 
   function trybMenuRamki(m, wlacz) {
@@ -422,7 +449,64 @@
       komunikat('Ekrany ' + (DZIALY[m] || m) + ' wczytają się po połączeniu', 'uwaga');
     }
     try { mod.ramka.contentWindow.focus(); } catch (e) { /* bez fokusu */ }
+    sprawdzZaslone();
     zaplanujPrzelicz();
+  }
+
+  /* Zasłona menu powłoki (oknoZaslania wyżej). Powłoka obserwuje DOM widocznej ramki (to samo pochodzenie — jak obserwujMenu): otwarcie
+     i zamknięcie okna (atrybuty open/hidden, dodanie i usunięcie okna) przelicza zasłonę od razu. Menu pod zasłoną jest `inert` — ani klik,
+     ani Tab go nie dosięgnie. Esc w powłoce (fokus po kliknięciu w zasłonę) zamyka okno ramki tak jak Esc w ramce. */
+  function ramkaWidoczna() {
+    const mod = stan.moduly_[stan.widoczny];
+    return mod && mod.ramka && mod.ramka.isConnected ? mod.ramka : null;
+  }
+  function sprawdzZaslone() {
+    let z = false;
+    try { const r = ramkaWidoczna(); z = !!(r && oknoZaslania(r.contentDocument)); } catch (e) { z = false; }
+    if (z === !!stan.zaslona) return;
+    stan.zaslona = z;
+    doc.body.classList.toggle('gk-powloka-zaslonieta', z);
+    for (const id of ['menu-powloki', 'pasek']) {
+      const el = doc.getElementById(id);
+      if (!el) continue;
+      if (z) el.setAttribute('inert', ''); else el.removeAttribute('inert');
+    }
+  }
+  function obserwujOkna(m) {
+    const mod = stan.moduly_[m];
+    try {
+      if (mod.obserwatorOkien) mod.obserwatorOkien.disconnect();
+      const d = mod.ramka.contentDocument;
+      const o = new mod.okno.MutationObserver(() => { if (m === stan.widoczny) sprawdzZaslone(); });
+      o.observe(d.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['open', 'hidden'] });
+      mod.obserwatorOkien = o;
+    } catch (e) { /* ramka bez dokumentu */ }
+    sprawdzZaslone();
+  }
+  function zamknijOknoRamki() {
+    const r = ramkaWidoczna();
+    try {
+      const d = r && r.contentDocument, w = r && r.contentWindow;
+      if (!d || !w) return;
+      const dialogi = Array.from(d.querySelectorAll('dialog[open]')).filter(el => modalny(el) && !el.matches(BEZ_ZASLONY));
+      const dlg = dialogi[dialogi.length - 1];
+      // Jak Esc w oknie: zdarzenie „cancel” (moduł może je zatrzymać, np. niezapisany formularz), potem close() — zdarzenie „close” sprząta.
+      if (dlg) { if (dlg.dispatchEvent(new w.Event('cancel', { cancelable: true }))) dlg.close(); return; }
+      // Własne okna (Produkcja #okno) zamyka ich obsługa Esc na dokumencie ramki.
+      d.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    } catch (e) { /* ramka zamknięta */ }
+    sprawdzZaslone();
+  }
+  function fokusDoRamki() {
+    const r = ramkaWidoczna();
+    try {
+      r.contentWindow.focus();
+      const d = r.contentDocument, okno = Array.from(d.querySelectorAll(SELEKTOR_ZASLONY)).pop();
+      if (okno && typeof okno.focus === 'function' && !okno.contains(d.activeElement)) {
+        if (!okno.hasAttribute('tabindex') && okno.tagName !== 'DIALOG') okno.setAttribute('tabindex', '-1');
+        okno.focus();
+      }
+    } catch (e) { /* bez fokusu */ }
   }
 
   // ---------------------------------------------- zgłoszenie modułu (woła je hala.js na końcu Hala.utworz w ramce)
@@ -451,6 +535,7 @@
     }
     if (stan.tryb === 'menu') trybMenuRamki(app, true);
     obserwujMenu(app);
+    obserwujOkna(app);
     // Ekran modułu w adresie powłoki (F5 — odswiezAdres): kotwica (UR, KJ), wpis historii ramki (Produkcja: pushState, Wstecz w ramce).
     try {
       const poZmianie = () => { if (app === stan.widoczny) setTimeout(odswiezAdres, 0); };
@@ -573,14 +658,26 @@
     }
     // Menu: najpierw główny, potem pozostałe po kolei (telefon kierownika nie wczytuje czterech aplikacji naraz).
     for (const m of d.moduly) { zapewnijRamke(m); trybMenuRamki(m, true); }
-    doc.body.classList.add('gk-powloka-z-menu');
-    wpiszOsobe();
+    /* 21.12 (właściciel, Safari w Docku): menu boczne z osobą i plakietkami tylko wtedy, gdy moduł główny jest zalogowany na tę osobę.
+       Logowanie w innym module (pierwsze uruchomienie z wejścia Produkcji) albo sesja innej ramki pokazywały menu obok formularza
+       logowania modułu głównego, gdy rozesłanie hasła do niego nie wyszło. Teraz w takim razie zostaje sam formularz na cały ekran. */
+    const pokazMenu = () => { doc.body.classList.add('gk-powloka-z-menu'); wpiszOsobe(); };
+    if (app === d.glowny) pokazMenu();
     if (!ta || !stan.widoczny || !d.moduly.includes(stan.widoczny)) pokazModul(kotwicaStartu() || d.glowny);
     if (stan.haslo) await rozeslij(p, app, d.moduly);
+    if (app !== d.glowny) {
+      const g = await czekajNaModul(d.glowny);
+      // Moduł główny nie wstał (bez sieci) — menu jak dotąd; gdy wstanie bez sesji, jego 'start' i tak pokaże logowanie (naSesje).
+      if (!g || !g.hala || zalogowanyNa(g.hala, p)) pokazMenu(); else pokazLogowanie();
+    }
     await wylogujObce(d.moduly);
     for (const m of Object.keys(stan.moduly_)) if (!d.moduly.includes(m)) await usunRamke(m);
     zapomnijHaslo();
     zaplanujPrzelicz();
+  }
+
+  function zalogowanyNa(h, osoba) {
+    try { return !!(h.zalogowany() && h.pracownik && h.pracownik.id === osoba.id); } catch (e) { return false; }
   }
 
   let kotwicaPoStarcie = null;
@@ -837,7 +934,9 @@
     } else {
       // Właściciel 19.12 (noc): jedno płaskie menu — bez nagłówków działów; na telefonie kolejność paska z podzialTelefon (--pasek-kolejnosc).
       // 21.12: kolejność jak w arkuszu „Więcej” (kolejnoscMenuKomputera); Ustawienia na dole, pod nimi w stopce Instrukcja i Wyloguj.
-      for (const x of kolejnoscMenuKomputera(plaskie, y => naPasku.has(y.modul + ':' + y.klucz))) {
+      // 21.12 (wieczór): KPI zeszło z paska telefonu do „Więcej” — w menu komputera zostaje na dawnym miejscu (przy ekranach paska).
+      const jakNaPasku = y => naPasku.has(y.modul + ':' + y.klucz) || (y.modul === stan.glowny && (y.klucz === 'wyniki' || y.klucz === 'kpi'));
+      for (const x of kolejnoscMenuKomputera(plaskie, jakNaPasku)) {
         dodaj(x.p, x.glowny && x.p.klucz === 'administracja' ? 'gk-powloka-kreska' : '');
       }
     }
@@ -876,15 +975,54 @@
       stopka.prepend(a);
     }
     a.href = '../' + stan.glowny + '/instrukcja.html';
+    // Przegląd spójności 22.12: wersja programu na samym dole menu, małym szarym pismem — jak w modułach (HalaKonto.stopkaMenu) i w menu
+    // GK Strefa Płyt. Stempel modułu głównego (te same pliki wspólne we wszystkich wejściach), pełny opis w podpowiedzi.
+    let w = doc.getElementById('powloka-wersja');
+    if (!w) {
+      w = doc.createElement('p');
+      w.className = 'hala-menu-wersja';
+      w.id = 'powloka-wersja';
+      stopka.append(w);
+    }
+    if (w.dataset.modul !== stan.glowny && global.HalaAktualizacja) {
+      w.dataset.modul = stan.glowny;
+      global.HalaAktualizacja.wpiszWersje(w, stan.glowny);
+    }
+  }
+
+  /* Decyzja właściciela 22.12: „Więcej” na telefonie = wysuwane menu boczne jak w GK Strefa Płyt (HalaSzuflada, szuflada.js) — na górze
+     znak, osoba, rola, „GK Produkcja”, pełna lista ekranów (ta sama kolejność ukladWiecej co dotąd: Kody QR, u kierownictwa RCP…),
+     w stopce Ustawienia, Instrukcja, Wyloguj i wersja. Dawna nakładka na cały ekran (section#wiecej-powloki) znika — szuflada ma to samo
+     id i ten sam układ [data-lista] > nav. */
+  let szuf = null;
+  function szuflada() {
+    if (szuf || !global.HalaSzuflada) return szuf;
+    const stara = doc.getElementById('wiecej-powloki');
+    if (stara && stara.tagName !== 'DIALOG') stara.remove();
+    szuf = global.HalaSzuflada.nowa({ id: 'wiecej-powloki', poZamknieciu: () => {
+      if (!stan.wiecejOtwarte) return;
+      stan.wiecejOtwarte = false;
+      stan.podpisMenu = '';
+      zaplanujPrzelicz();
+    } });
+    return szuf;
+  }
+  function wybrana(b, p) {
+    if (p.wybrana && p.modul === stan.widoczny) b.setAttribute('aria-current', 'page');
+    return b;
+  }
+  function naSzuflade(b) {
+    b.className = 'hala-szuflada-pozycja';
+    const s = Array.from(b.children).filter(x => x.tagName === 'SPAN' && !x.classList.contains('ikona') && !x.classList.contains('plakietka')).pop();
+    if (s) s.className = 'hala-szuflada-napis';
+    return b;
   }
 
   function rysujWiecej(sekcje, pasek) {
-    const el = doc.getElementById('wiecej-powloki');
-    const lista = el.querySelector('[data-lista]');
-    lista.textContent = '';
+    const s = szuflada();
+    if (!s) return;
     /* Właściciel 19.12 (noc): jedna płaska lista jak menu komputera — bez nagłówków działów, ekrany działów przed Ustawieniami;
-       Ustawienia i pozycje ekranu Więcej modułu głównego (Kody QR, Instrukcja…) na końcu. */
-    const nav = doc.createElement('nav'); nav.className = 'menu';
+       Ustawienia i pozycje ekranu Więcej modułu głównego (Kody QR, Instrukcja…) na końcu (22.12: Ustawienia i Instrukcja w stopce). */
     // Bez powtórek: pozycje arkusza i paska (KPI stoi na pasku kierownictwa, a ekran Więcej Zakładu też je ma).
     const juz = new Set([...(sekcje || []).flatMap(s => s.pozycje), ...(pasek || [])].flatMap(p => [p.podpis, p.krotki]).filter(Boolean));
     const glownyModul = sekcje && sekcje[0] ? sekcje[0].modul : null;
@@ -893,10 +1031,22 @@
       // Właściciel 19.12 („Tak, jedna lista”): zamiast „Pozostałe — <moduł>” (drugie „Więcej”) — pozycje ekranu Więcej modułu wprost tutaj.
       const wpisy = p.klucz === 'wiecej' && p.modul === glownyModul ? wpisyWiecejModulu(p.modul, juz) : null;
       if (wpisy && wpisy.length) { for (const w of wpisy) elementy.push({ podpis: w.podpis, el: () => przyciskWpisu(w) }); continue; }
-      elementy.push({ podpis: p.podpis || p.krotki || '', el: () => przyciskPozycji(p, false, true) });
+      elementy.push({ podpis: p.podpis || p.krotki || '', el: () => wybrana(przyciskPozycji(p, false, true), p) });
     }
-    for (const x of ukladWiecej(elementy)) nav.appendChild(x.el());
-    lista.appendChild(nav);
+    // Jak w Strefie: pełna lista ekranów — na górze ekrany dolnego paska (Pulpit…, wybrany w pomarańczu), pod nimi reszta w kolejności
+    // ukladWiecej (Kody QR aplikacji, u kierownictwa RCP, …).
+    const naPasku = (pasek || []).map(p => naSzuflade(wybrana(przyciskPozycji(p, false, true), p)));
+    const pozycje = naPasku.concat(ukladWiecej(elementy, { rcpNaGorze: stan.glowny === 'panel' }).map(x => naSzuflade(x.el())));
+    const P = global.HalaSzuflada;
+    const stopka = [];
+    if (stan.glowny && !elementy.some(x => x.podpis === 'Instrukcja')) {
+      const adres = '../' + stan.glowny + '/instrukcja.html';
+      stopka.push(P.pozycja({ ikona: 'notatka', podpis: 'Instrukcja', klik: () => { global.open(adres, '_blank', 'noopener'); zamknijWiecej(); } }));
+    }
+    stopka.push(P.pozycja({ ikona: 'wyloguj', podpis: 'Wyloguj', klik: () => { zamknijWiecej(); wyloguj(); } }));
+    const w = doc.getElementById('powloka-wersja');
+    P.wypelnij(s, pozycje, stopka, w && w.textContent.trim() ? { tekst: w.textContent.trim(), title: w.title } : null);
+    s.naglowek({ nazwa: (doc.getElementById('powloka-kto') || {}).textContent, rola: (doc.getElementById('powloka-rola') || {}).textContent });
   }
 
   /* Pozycje ekranu „Więcej” modułu (Liczniki, Moje zgłoszenia, Ustawienia, Kody QR aplikacji, Instrukcja…) — moduł rysuje ekran sam,
@@ -973,14 +1123,15 @@
 
   function otworzWiecej() {
     stan.wiecejOtwarte = true;
-    doc.getElementById('wiecej-powloki').hidden = false;
     stan.podpisMenu = '';
     przelicz();
+    const s = szuflada();
+    if (s) s.otworz();
   }
   function zamknijWiecej() {
     if (!stan.wiecejOtwarte) return;
     stan.wiecejOtwarte = false;
-    doc.getElementById('wiecej-powloki').hidden = true;
+    if (szuf) szuf.zamknij();
     stan.podpisMenu = '';
     zaplanujPrzelicz();
   }
@@ -1077,8 +1228,17 @@
     }
     const wyl = doc.getElementById('powloka-wyloguj');
     if (wyl) wyl.addEventListener('click', () => { wyloguj(); });
-    const zam = doc.getElementById('wiecej-zamknij');
-    if (zam) zam.addEventListener('click', zamknijWiecej);
+    // Zasłona menu powłoki pod oknem modułu (sprawdzZaslone): klik w nią wraca fokusem do okna w ramce, Esc zamyka okno ramki.
+    const zaslona = doc.createElement('div');
+    zaslona.className = 'gk-powloka-zaslona';
+    zaslona.setAttribute('aria-hidden', 'true');
+    zaslona.addEventListener('click', fokusDoRamki);
+    doc.body.appendChild(zaslona);
+    doc.addEventListener('keydown', ev => {
+      if (ev.key !== 'Escape' || !stan.zaslona) return;
+      ev.preventDefault();
+      zamknijOknoRamki();
+    });
     // Główny pierwszy; pozostałe dopiero, gdy główny się zgłosi (zaplanowane w ustal po odtworzeniu sesji).
     pokazModul(d.glowny);
     if (d.tryb === 'menu') {

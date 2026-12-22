@@ -463,14 +463,7 @@
   }
 
   $('formularz-logowania').addEventListener('submit', ev => { ev.preventDefault(); zaloguj(); });
-  // Skan karty aparatem wpisuje identyfikator i przenosi do pola hasła — nie loguje od razu (D24).
-  $('skanuj-karte').addEventListener('click', async () => {
-    const t = await UR.skanuj('Zeskanuj identyfikator', 'Albo wpisz numer karty');
-    if (!t) return;
-    $('identyfikator').value = t.replace(/^HALA:P:/i, '');
-    poleSekretu.odswiez();
-    $('pin').focus();
-  });
+  // 21.12 (właściciel): logowanie tylko imieniem i nazwiskiem i hasłem — bez przycisku skanu karty aparatem.
 
   async function wyloguj() {
     const k = hala.stanKolejki().moje;
@@ -615,6 +608,7 @@
     },
   }));
 
+  // 21.12 (właściciel, „wszędzie jak w Strefie”: Pulpit + 3 + Więcej): KPI (menu `.w-wiecej`) na telefonie jest tu, na górze listy, z ikoną z menu.
   // STYL-GK §8: Plan (menu `.w-wiecej`) jest na telefonie tylko tutaj (dolny pasek: najwyżej 4 ekrany + Więcej); #plan działa jak dawniej.
   /* Przegląd Panelu GK 15.12 (B4): Statystyki i Plan mają w „Więcej” tę samą nazwę co w menu („Statystyki”, „Przeglądy: plan” — STYL-GK §8:
      podpis = pozycja menu) i są tu tylko na telefonie (.tylko-telefon); na komputerze stoją w menu bocznym, więc „Więcej” ich nie powtarza. */
@@ -626,13 +620,14 @@
     rysuj(el) {
       el.innerHTML = `<h1>Więcej</h1>
         <nav class="menu">
+          <a class="przycisk tylko-telefon" href="#wyniki" data-kpi>KPI</a>
           <a class="przycisk" href="#liczniki">Liczniki maszyn (motogodziny, cykle)</a>
           ${W.planWWiecej(hala.pracownik, document.documentElement.classList.contains('gk-powloka-menu')) ? '<a class="przycisk tylko-telefon" href="#plan">Przeglądy: plan</a>' : ''}
           <a class="przycisk" href="#zgloszenia">Moje zgłoszenia</a>
           <a class="przycisk" href="#ustawienia">Ustawienia</a>
         </nav>
         <div data-stopka></div>`;
-      for (const a of el.querySelectorAll('.menu .przycisk')) a.insertAdjacentHTML('afterbegin', UR.ik(IKONY_WIECEJ[(a.getAttribute('href') || '').split('#')[1]] || 'wiecej', 20));
+      for (const a of el.querySelectorAll('.menu .przycisk')) a.insertAdjacentHTML('afterbegin', UR.ik(a.hasAttribute('data-kpi') ? 'licznik' : (IKONY_WIECEJ[(a.getAttribute('href') || '').split('#')[1]] || 'wiecej'), 20));
       // 2026-12-10: Kody QR aplikacji, Instrukcja i wersja (dawniej w koncie) — na dole „Więcej”; od przeglądu spójności 10.12 jako zwykłe
       // pozycje listy (z własnymi ikonami — dlatego po pętli ikon), pod listą sama wersja.
       global.HalaKonto.stopkaWiecej(el.querySelector('[data-stopka]'), hala, { lista: el.querySelector('.menu'), aplikacja: 'ur', instrukcja: 'instrukcja.html', kody: true });

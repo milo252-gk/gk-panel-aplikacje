@@ -11,7 +11,7 @@
 <script src="../wspolne/gk-motywy.js"></script>
 <script src="../wspolne/motyw.js" data-personalizacja="lider"></script>
 <title>GK Produkcja</title>
-<link rel="manifest" href="manifest.webmanifest">
+<link rel="manifest" href="manifest-komputer.webmanifest">
 <script src="../wspolne/ikona-komputera.js"></script>
 <link rel="icon" href="ikona.svg" type="image/svg+xml">
 <!-- iPhone: ikona PNG (SVG nie bierze), pełny ekran z ekranu początkowego, krótka nazwa pod ikoną.
@@ -38,11 +38,8 @@
     <h1>GK Produkcja</h1>
     <p class="pod">Zaloguj się imieniem i nazwiskiem i&nbsp;hasłem</p>
     <form id="formularz-logowania" autocomplete="off">
-      <label>Imię i nazwisko (albo karta)
-        <span class="rzad">
-          <input id="identyfikator" name="identyfikator" autocapitalize="off" spellcheck="false" placeholder="np. Jan Kowalski">
-          <button id="skanuj-karte" type="button" aria-label="Skanuj identyfikator" title="Skanuj identyfikator"><span class="ik" data-ikona="aparat" data-rozmiar="22"></span></button>
-        </span>
+      <label>Imię i nazwisko
+        <input id="identyfikator" name="identyfikator" autocapitalize="off" spellcheck="false" placeholder="np. Jan Kowalski">
       </label>
       <label><span id="pin-etykieta">Hasło</span>
         <input id="pin" name="pin" type="password" autocomplete="current-password">
@@ -50,7 +47,7 @@
       <button class="glowny" type="submit" id="zaloguj-haslem">Zaloguj</button>
     </form>
     <p id="blad-logowania" class="blad" role="alert" hidden></p>
-    <p class="hala-konto-skad">Konto zakłada Menedżer (GK&nbsp;Produkcja&nbsp;→ Ustawienia&nbsp;→ Pracownicy) albo Kierownik zakładu (Ustawienia&nbsp;→ Pracownicy).</p>
+    <p class="hala-konto-skad">Konto zakłada Menedżer albo Kierownik zakładu w&nbsp;GK&nbsp;Produkcja&nbsp;→ Ustawienia&nbsp;→ Pracownicy.</p>
     <p id="czeka-na" class="pod czeka-na" hidden></p>
   </div>
 </main>
@@ -103,7 +100,7 @@
     <!-- Ikona awaria = awarie (zgłoszenie i lista) w GK Produkcja i GK Utrzymanie Ruchu; ikona przeglady to w UR przeglądy — jedna ikona, jedna rzecz.
          UI etap 2: jedna czerwona zakładka zamiast przycisku AWARIA i zakładki „Awarie” — zgłoszenie na górze, pod nim lista. -->
     <button type="button" data-ekran="awarie" class="awaria"><span class="ikona" data-ikona="awaria" aria-hidden="true"></span>Awarie<span class="plakietka" data-plakietka="awarie" hidden></span></button>
-    <button type="button" data-ekran="wyniki"><span class="ikona" data-ikona="licznik" aria-hidden="true"></span>KPI</button>
+    <button type="button" data-ekran="wyniki" class="w-wiecej"><span class="ikona" data-ikona="licznik" aria-hidden="true"></span>KPI</button>
     <button type="button" data-ekran="jakosc"><span class="ikona" data-ikona="proba" aria-hidden="true"></span>Jakość<span class="plakietka" data-plakietka="jakosc" hidden></span></button>
     <!-- Spedycja na wierzchu (właściciel 2026-12-17): tylko profil Magazynu (bez Jakości ma wolne czwarte miejsce paska) — W.spedycjaNaPasku;
          innym rolom z dostępem (admin) zostaje w „Więcej”. Domyślnie ukryta, odsłania ją zastosujProfil po zalogowaniu. -->
@@ -137,6 +134,7 @@
 <script src="../wspolne/gk-dzwieki.js"></script>
 <script src="../wspolne/reakcje.js"></script>
 <script src="../wspolne/okna-x.js"></script>
+<script src="../wspolne/szuflada.js"></script>
 <script src="../wspolne/kolejka-ui.js"></script>
 <script src="../wspolne/palec.js"></script>
 <script src="../wspolne/miary.js"></script>

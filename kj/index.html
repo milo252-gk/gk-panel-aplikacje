@@ -10,7 +10,7 @@
 <script src="../wspolne/gk-motywy.js"></script>
 <script src="../wspolne/motyw.js" data-personalizacja="kj"></script>
 <title>GK Produkcja</title>
-<link rel="manifest" href="manifest.webmanifest">
+<link rel="manifest" href="manifest-komputer.webmanifest">
 <script src="../wspolne/ikona-komputera.js"></script>
 <link rel="icon" href="ikona.svg" type="image/svg+xml">
 <!-- iPhone: ikona PNG (SVG nie bierze), pełny ekran z ekranu początkowego, krótka nazwa pod ikoną.
@@ -34,11 +34,8 @@
     <h1>GK Produkcja</h1>
     <p class="pod">Zaloguj się imieniem i nazwiskiem i&nbsp;hasłem</p>
     <form id="formularz-logowania" autocomplete="off">
-      <label>Imię i nazwisko (albo karta)
-        <span class="rzad">
-          <input id="identyfikator" name="identyfikator" autocapitalize="off" spellcheck="false" placeholder="np. Jan Kowalski">
-          <button id="skanuj-karte" type="button" aria-label="Skanuj identyfikator" title="Skanuj identyfikator"><span class="ik" data-ikona="aparat" data-rozmiar="22"></span></button>
-        </span>
+      <label>Imię i nazwisko
+        <input id="identyfikator" name="identyfikator" autocapitalize="off" spellcheck="false" placeholder="np. Jan Kowalski">
       </label>
       <label><span id="pin-etykieta">Hasło</span>
         <input id="pin" name="pin" type="password" autocomplete="current-password">
@@ -46,7 +43,7 @@
       <button class="glowny" type="submit">Zaloguj</button>
     </form>
     <p id="blad-logowania" class="blad" role="alert" hidden></p>
-    <p class="hala-konto-skad">Konto zakłada Menedżer w GK&nbsp;Produkcja&nbsp;→ Ustawienia&nbsp;→ Pracownicy.</p>
+    <p class="hala-konto-skad">Konto zakłada Menedżer albo Kierownik zakładu w&nbsp;GK&nbsp;Produkcja&nbsp;→ Ustawienia&nbsp;→ Pracownicy.</p>
   </div>
 </main>
 
@@ -81,7 +78,7 @@
     <a href="#zlecenia" data-ekran="zlecenia"><span class="ikona" data-ikona="zlecenia" aria-hidden="true"></span>Zadania<b id="licznik-zlecen" class="plakietka" hidden></b></a>
     <!-- Właściciel 19.12: Pulpit, Zadania, Awarie, KPI, Alerty — Awarie i KPI u każdego na wierzchu, Próbkowanie w „Więcej”. -->
     <a href="#awarie" data-ekran="awarie"><span class="ikona" data-ikona="awaria" aria-hidden="true"></span>Awarie</a>
-    <a href="#wyniki" data-ekran="wyniki"><span class="ikona" data-ikona="licznik" aria-hidden="true"></span>KPI</a>
+    <a href="#wyniki" data-ekran="wyniki" class="w-wiecej"><span class="ikona" data-ikona="licznik" aria-hidden="true"></span>KPI</a>
     <!-- Alerty — znak „stop” (19.12): obok Awarii trójkąt byłby ten sam znak dwa razy na pasku (jedna ikona, jedna rzecz), a dzwonek to
          Powiadomienia w nagłówku (R-2). Alert jakości = zatrzymaj podejrzaną produkcję. -->
     <a href="#alerty" data-ekran="alerty"><span class="ikona" data-ikona="stop" aria-hidden="true"></span>Alerty</a>
@@ -106,6 +103,7 @@
 <script src="../wspolne/gk-dzwieki.js"></script>
 <script src="../wspolne/reakcje.js"></script>
 <script src="../wspolne/okna-x.js"></script>
+<script src="../wspolne/szuflada.js"></script>
 <script src="../wspolne/kolejka-ui.js"></script>
 <script src="../wspolne/palec.js"></script>
 <script src="../wspolne/miary.js"></script>

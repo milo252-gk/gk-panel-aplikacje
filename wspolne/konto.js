@@ -1081,7 +1081,13 @@
     if (!lista.length) return '<p class="hala-konto-drobne hala-powiadomienia-pusto">Brak powiadomień z ostatnich 3 dni.</p>';
     return `<ul class="hala-powiadomienia">${lista.map((w, i) => `<li><button type="button" class="hala-powiadomienie${w.czas > od ? ' nowe' : ''}${w.pilne ? ' pilne' : ''}" data-wpis="${i}">
         ${ikonaKonta(IKONY_POWIADOMIEN[w.rodzaj] || 'info', 18)}<span class="hala-powiadomienie-tekst"><b>${esc(w.tytul)}</b>${w.tresc ? `<span>${esc(w.tresc)}</span>` : ''}</span>
-        <time>${esc(opisSynchronizacji(w.czas, teraz))}</time></button></li>`).join('')}</ul>`;
+        <time>${esc(czasPowiadomienia(w.czas, teraz))}</time></button></li>`).join('')}</ul>`;
+  }
+  // STYL-GK §1d.6 (przegląd spójności 22.12, jak okno „Powiadomienia” GK Strefa Płyt): także wpis z dzisiaj ma pełną datę i godzinę
+  // („22.12.2026 01:01”), nie samą godzinę — Hala.dataGodzina, czas zakładu. Bez hala.js (testy) — dawny krótki zapis.
+  function czasPowiadomienia(czas, teraz) {
+    const H = global.Hala;
+    return H && typeof H.dataGodzina === 'function' ? H.dataGodzina(czas, teraz) : opisSynchronizacji(czas, teraz);
   }
 
   function stanPowiadomien(hala) {

@@ -578,15 +578,7 @@
     }
     zaloguj({ identyfikator: ident, pin });
   });
-  // Skan karty tylko wpisuje identyfikator — hasło i tak trzeba podać (D24).
-  $('skanuj-karte').addEventListener('click', async () => {
-    const t = await HalaSkaner.skanuj({ tytul: 'Zeskanuj identyfikator', podpowiedz: 'Albo wpisz numer karty' });
-    if (!t) return;
-    const kod = Hala.odczytajKod(t, hala.slowniki);
-    $('identyfikator').value = kod.rodzaj === 'pracownik' ? kod.kod : t;
-    poleSekretu.odswiez();
-    $('pin').focus();
-  });
+  // 21.12 (właściciel): logowanie tylko imieniem i nazwiskiem i hasłem — bez przycisku skanu karty (czytnik kart dalej „pisze” w pole).
 
   // ------------------------------------------------------------ menu
 
@@ -848,12 +840,13 @@
   /* K-H10 (wybór właściciela 2026-12-07): wszystkie pozycje z jednakową ramką („Raport zmiany” nie jest już wypełniony jak przycisk
      główny) i małą ikoną z lewej — te same ikony dla tych samych pozycji co w GK Utrzymanie Ruchu i GK Kontrola Jakości
      (Moje zgłoszenia, Moje wyniki, Nie wysłane, Ustawienia). Ikona wg pozycji (data-a). */
-  const IKONY_WIECEJ = { koniec: 'raporty', rcp: 'konta', spedycja: 'ciezarowka', moje: 'awaria', wyniki: 'trend', niewyslane: 'poczta', ustawienia: 'ustawienia' };
+  const IKONY_WIECEJ = { kpi: 'licznik', koniec: 'raporty', rcp: 'konta', spedycja: 'ciezarowka', moje: 'awaria', wyniki: 'trend', niewyslane: 'poczta', ustawienia: 'ustawienia' };
   Lider.ekrany.wiecej = {
     rysuj(el) {
       const mag = Lider.magazyn();       // D92: Magazyn — bez linii i bez Raportu zmiany
       el.innerHTML = `<h1>Więcej</h1>
         <nav class="menu-wiecej">
+          <button type="button" class="tylko-telefon" data-a="kpi">KPI</button>
           ${mag ? '' : '<button type="button" data-a="koniec">Raport zmiany</button>'}
           ${W.mozeRcp(hala.pracownik) ? '<button type="button" data-a="rcp">Ludzie ze zmiany (RCP)</button>' : ''}
           ${W.mozeSpedycje(hala.pracownik) && !W.spedycjaNaPasku(hala.pracownik) ? '<button type="button" data-a="spedycja">Spedycja</button>' : ''}
@@ -865,6 +858,8 @@
       // 2026-12-10: Kody QR aplikacji, Instrukcja i wersja (dawniej w koncie) — na dole „Więcej”; od przeglądu spójności 10.12 jako zwykłe
       // pozycje listy (z własnymi ikonami — dlatego po pętli ikon), pod listą sama wersja.
       HalaKonto.stopkaWiecej(el.querySelector('[data-stopka]'), hala, { lista: el.querySelector('.menu-wiecej'), aplikacja: 'lider', instrukcja: 'instrukcja.html', kody: true });
+      // 21.12 (właściciel, „wszędzie jak w Strefie”: Pulpit + 3 + Więcej): KPI zeszło z paska telefonu (`.w-wiecej`) — tutaj, na górze.
+      el.querySelector('[data-a=kpi]').addEventListener('click', () => Lider.pokazEkran('wyniki'));
       const koniec = el.querySelector('[data-a=koniec]');
       if (koniec) koniec.addEventListener('click', () => Lider.pokazEkran('koniec'));
       const rcp = el.querySelector('[data-a=rcp]');
@@ -919,7 +914,7 @@
     const el = document.querySelector(`[data-plakietka="${nazwa}"]`);
     if (!el) return;
     el.hidden = !liczba;
-    el.textContent = liczba || '';
+    el.textContent = liczba > 99 ? '99+' : (liczba || '');      // jak UR i KJ — plakietka paska nie wychodzi poza pozycję
   };
 
   $('okno-zamknij').addEventListener('click', () => Lider.zamknijOkno());
