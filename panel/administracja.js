@@ -203,8 +203,9 @@
     // Nagłówki grup tylko wtedy, gdy grup jest więcej niż jedna z nagłówkiem (lider UR: Moje konto + Urlopy — słowo „Ludzie” nic nie porządkuje).
     const zNaglowkiem = [...document.querySelectorAll('#admin-chipy .admin-grupa')].filter(g => !g.hidden && g.querySelector('.admin-grupa-nazwa'));
     widok.classList.toggle('z-grupami', zLista && zNaglowkiem.length > 1);
-    // Lista telefonu bez „Kody QR aplikacji” (właściciel 22.12: „Tylko w menu” — na telefonie są na górze „Więcej”, bez dubla).
-    const chipy = [...document.querySelectorAll('#admin-chipy .chip')].filter(b => !b.hidden && !('kodyAplikacji' in b.dataset));
+    // „Kody QR aplikacji” na liście tylko na komputerze: na telefonie chip jest ukryty (kodyWSpisie), bo tam są na górze „Więcej”
+    // (właściciel 22.12: „Tylko w menu”). Od 22.12 komputer też pokazuje listę (jak Strefa) — pozycja otwiera okno, nie część.
+    const chipy = [...document.querySelectorAll('#admin-chipy .chip')].filter(b => !b.hidden);
     const nazwa = b => b.textContent.trim();
     const wybrany = chipy.find(b => b.dataset.czesc === czesc);
     $('admin-nazwa-czesci').textContent = wybrany ? nazwa(wybrany) : '';
@@ -216,7 +217,8 @@
     if (wybor.dataset.odcisk === odcisk) return;
     wybor.dataset.odcisk = odcisk;
     // 22.12 (jak w Strefie): każdy wiersz listy kończy szara strzałka › — „tu wchodzisz dalej”.
-    const przycisk = (b, klasa) => `<button type="button" class="admin-drzwi-przycisk${klasa}" data-czesc="${esc(b.dataset.czesc)}">${
+    const przycisk = (b, klasa) => `<button type="button" class="admin-drzwi-przycisk${klasa}" ${'kodyAplikacji' in b.dataset
+      ? 'data-kody-aplikacji' : `data-czesc="${esc(b.dataset.czesc)}"`}>${
       P.ik((b.querySelector('[data-ikona]') || { dataset: {} }).dataset.ikona || 'ustawienia')}<span>${esc(nazwa(b))}</span>${P.ik('szewron-prawo')}</button>`;
     wybor.innerHTML = zLista ? [...document.querySelectorAll('#admin-chipy .admin-grupa')].map((g, i) => {
       const w = chipy.filter(b => g.contains(b));
@@ -244,6 +246,7 @@
   }
   const naGore = () => { try { window.scrollTo(0, 0); $('administracja').querySelector('section').scrollTop = 0; } catch (e) { /* stara przeglądarka */ } };
   $('admin-wybor').addEventListener('click', ev => {
+    if (ev.target.closest('[data-kody-aplikacji]')) { HalaKonto.aplikacjeNaTelefon(hala, { aplikacja: 'panel', komunikat: P.komunikat }); return; }
     const b = ev.target.closest('[data-czesc]');
     if (!b) return;
     przejdz(b.dataset.czesc); naGore();
