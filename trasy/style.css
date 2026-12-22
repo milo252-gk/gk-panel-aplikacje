@@ -13,7 +13,7 @@
 
 :root{
   color-scheme:light;
-  --wersja-arkusza:'trasex-7de84d8281c7';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
+  --wersja-arkusza:'trasex-8b5a19fc9121';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
 
   /* ---- A) BARWY MARKI -------------------------------------------------
      Wzięte wprost z firmowych znaków — próbkowane z plików logo, nie dobrane
@@ -1088,7 +1088,7 @@ a.gk-kafelek-cel { text-decoration: none; }
      jak w hali — także chipy powodów i „Wyczyść podpis”. Karty punktów są
      wyższe same z siebie, a przycisk ✕ na miniaturze i link tekstowy mają
      własne wymiary, więc ich to nie dotyczy. */
-  :root{--dotyk:52px; --dotyk-maly:44px; --dol-wys:64px}
+  :root{--dotyk:52px; --dotyk-maly:44px; --dol-wys:60px}   /* 22.12: 60 px jak dolny pasek GK Produkcja (hala.css --dol-wys); było 64 */
   .rola-kierowca main button:not(.przystanek):not(.tekstowy),
   .rola-kierowca .okno-tresc button:not(.tekstowy){min-height:var(--dotyk)}
   /* Przyciski okien i stopek, chipy, przycisk konta w nagłówku, pigułki „Wygląd”
@@ -1100,6 +1100,10 @@ a.gk-kafelek-cel { text-decoration: none; }
   .wybor-wygladu button{min-height:var(--dotyk)}
   button.ikona-btn{min-width:var(--dotyk)}
   .rola-kierowca .okno-tresc .miniatura button{min-height:36px}
+  /* 21.12 (drobne): stopka okna na telefonie (320–375 px), każda rola — szerokość przycisku według napisu, nie po równo,
+     więc „Zapisz dostawę” mieści się w jednej linii obok „Anuluj” bez zmniejszania pisma. „Moje konto” bez zmian. */
+  .okno-stopka button:not(.niszczacy){flex:1 1 auto; padding-left:12px; padding-right:12px}
+  .okno-konta .okno-stopka button:not(.niszczacy){flex:0 0 auto}
   /* Adres punktu w kolorze tekstu, nie szarym — to po nim kierowca jedzie. */
   .rola-kierowca .przystanek .adres{color:var(--tekst)}
   main{padding:12px 12px calc(var(--dol-wys) + 28px)}
@@ -1794,6 +1798,9 @@ label.plaska.pole-plyt input{width:26px; height:26px; margin-top:1px; accent-col
 label.plaska.pole-plyt:has(input:checked){border-color:var(--zielony); background:var(--zielony-tlo)}
 label.plaska.pole-plyt.brak,.wybor-plyt.brak label.plaska.pole-plyt{border-color:var(--czerwony)}
 .wybor-plyt{margin-top:4px}
+/* 21.12 (drobne): po błędzie zapisu grupa dostaje klasę .brak (czerwone ramki) — ogólne .brak z listy braków robiło z niej
+   rząd flex i dwie wąskie kolumny. Układ zostaje jak przed błędem: pola na całą szerokość, jedno pod drugim. */
+.wybor-plyt.brak{display:block; padding:0; border-bottom:0}
 .do-zabrania{margin-top:12px; padding:12px 12px; border:1px solid var(--zolty-znak); border-radius:var(--promien-12); background:var(--zolty-tlo); color:var(--tekst)}
 .do-zabrania-tytul{display:flex; align-items:center; gap:8px; font-weight:700}
 .do-zabrania-tytul .ik{margin-right:0}
@@ -1956,7 +1963,7 @@ main .nastepny-punkt .np-przyciski>button.glowny:not(.maly){grid-column:1 / -1; 
    pomarańcz w pasku zostaje dla jednej głównej czynności („+ Nowa trasa”), jak zakładki i pigułki w Panelu GK. */
 .przelacznik-widoku button.glowny,.przelacznik-widoku button[aria-pressed="true"]{background:var(--wybrany-tlo, var(--granat)); border-color:var(--wybrany-tlo, var(--granat)); color:var(--wybrany-tekst, var(--na-marce))}
 /* Dolny pasek (telefon): wybrany ekran pogrubiony na jasnej płytce w kolorze marki — jak w Panelu GK i Flocie (D6, 25.11); dotąd sama kreska. */
-.pasek-dolny button.wybrany{font-weight:700; background:color-mix(in srgb, var(--pomarancz) 14%, transparent)}
+.pasek-dolny button.wybrany{font-weight:700; background:color-mix(in srgb, var(--pomarancz) 16%, var(--tlo-podniesione))}   /* 22.12: 16 % z --tlo-podniesione jak hala.css */
 /* Ikona przed zwykłym tekstem w wierszu okna (telefon klienta w oknie punktu): .ik:only-child zerował odstęp i słuchawka kleiła się do numeru. */
 .okno-tresc .male>.ik:only-child{margin-right:6px}
 /* ---- 13.12.2026: decyzje właściciela po przeglądzie spójności (S-02, S-03, S-04) ----
@@ -2233,7 +2240,11 @@ div.sp-wiersz > .sp-srodek:hover{filter:none}
   background:var(--czerwony); color:var(--na-barwie); font-size:var(--pismo-13); font-weight:800; line-height:20px; text-align:center;
   vertical-align:middle; letter-spacing:0; white-space:nowrap}
 .menu button .liczba-alarm{margin-left:auto}
-.pasek-dolny button .liczba-alarm{position:absolute; top:2px; left:calc(50% + 12px); margin:0}
+/* 22.12 (jak hala.css, plakietka dolnego paska GK Produkcja, 21.12): kotwica z prawej — prawy brzeg w 50% + 32 px, nigdy dalej niż
+   krawędź pozycji; „1” zaczyna się przy prawej krawędzi ikony 24 px, dłuższa liczba („31”, „99+”) rośnie w lewo nad róg ikony.
+   Pismo 12 px, pigułka; liczby powyżej 99 → „99+” (sprzedaz.js, app.js → odswiezLiczbeWiecej). Sprawdzone na 320 i 375 px. */
+.pasek-dolny button .liczba-alarm{position:absolute; top:2px; left:auto; right:max(0px, calc(50% - 32px)); max-width:100%; margin:0;
+  min-width:20px; height:20px; padding:0 var(--odstep-8); font-size:var(--pismo-12); line-height:20px; border-radius:var(--promien-pelny); overflow:hidden}
 .chip > .liczba-alarm{margin-left:var(--odstep-4)}
 /* Liczba „uwaga” (15.12, kolor = lista): same rzeczy z bliskim terminem, nic po terminie — barwy plakietki p-w_toku (4,8 / 6,3:1). */
 .liczba-alarm.uwaga{background:var(--zolty-tlo); color:var(--zolty)}
@@ -2323,9 +2334,13 @@ div.sp-wiersz > .sp-srodek:hover{filter:none}
 .ikona-btn.z-podpisem .podpis-ikony{font-size:var(--pismo-12); font-weight:600; line-height:1.1; white-space:nowrap}
 .ikona-btn.z-podpisem .ik-dzwonka{display:inline-flex; position:relative}
 .ikona-btn.z-podpisem .ik-dzwonka .ik{margin:0}
-/* Kropka „nowe” na dzwonku: przyszło powiadomienie, którego ta osoba jeszcze nie widziała w oknie. */
-#btn-dzwonek.ma-nowe .ik-dzwonka::after{content:""; position:absolute; top:-1px; right:-3px; width:9px; height:9px;
-  border-radius:50%; background:var(--stan-blad); box-shadow:0 0 0 2px var(--marka-tlo)}
+/* Liczba nowych na dzwonku (22.12, STYL-GK §3; było: kropka 9 px): czerwone kółko 18 px z cyfrą 12 px / 800, jak hala.css →
+   .naglowek .nag-liczba. Przyszło powiadomienie, którego ta osoba jeszcze nie widziała w oknie (app.js → pokazNoweNaDzwonku). */
+.gora button.ikona-btn.z-podpisem{position:relative}
+#btn-dzwonek .nag-liczba{position:absolute; top:1px; left:calc(50% + 4px); min-width:18px; height:18px; padding:0 var(--odstep-4); box-sizing:border-box;
+  border-radius:var(--promien-pelny); background:var(--czerwony); color:var(--na-barwie); font-size:var(--pismo-12); font-weight:800; line-height:18px;
+  text-align:center; letter-spacing:0}
+#btn-dzwonek .nag-liczba[hidden]{display:none}
 @media (max-width:820px){
   /* Telefon: podpisy zostają (decyzja właściciela), ale ciaśniej — tytuł ekranu ma się zmieścić. */
   .gora button.ikona-btn.z-podpisem{padding:2px 2px; min-width:44px}
@@ -2655,4 +2670,144 @@ td.liczba,th.liczba{text-align:right; white-space:nowrap}
   .filtry-pasek,.pulpit-sp .gk-kafelki{scrollbar-width:none}
   .filtry-pasek::-webkit-scrollbar,.pulpit-sp .gk-kafelki::-webkit-scrollbar{display:none}
 }
+/* ===== GÓRNY PASEK JAK W GK PRODUKCJA (właściciel 21.12.2026: „jeden wygląd, treść swoja”) =====
+   Wzór: hala.css → .hala-uklad > .naglowek i naglowek.js (GK Produkcja). Wysokość --gora-wys + bezpieczny obszar, tło --marka-tlo,
+   dolna linia --ramka, boki 12 px także na telefonie, tytuł 16 px pogrubiony (komputer i telefon), ikony lupy i dzwonka 18 px
+   (index.html, app.js), podpis „Powiadomienia” 12 px, przyciski z podpisem 2px 3px na telefonie. Treść zostaje swoja: Strefa —
+   nazwa ekranu i kropka połączenia, GK Produkcja — zmiana.
+   22.12: lewy bok 12 px tylko na telefonie (reguła niżej) — bez warunku szerokości nadpisywał komputerowe 236 px (menu 224 + 12)
+   z bloku @media (min-width:821px) wyżej i tytuł ekranu chował się pod menu bocznym (test t_spojnosc_produkcja_2212).
+   Ostrość na iPhonie (zrzut właściciela 21.12: rozmyte „Pulpit”, kropka, lupa i dzwonek, ostry podpis): pasek jest nieprzezroczysty,
+   bez rozmycia tła, przekształceń i will-change, a własny kontekst warstw (isolation) — jak ramka GK Produkcja (powloka.css) —
+   trzyma go NAD warstwami mapy (Leaflet, translate3d) i okien, więc Safari nie składa go z resztek innej warstwy. */
+.gora{padding-right:12px; gap:8px; isolation:isolate; transform:none; will-change:auto;
+  -webkit-backdrop-filter:none; backdrop-filter:none; background:var(--marka-tlo)}
+.tytul,.tytul.dlugi{font-size:var(--pismo-16)}
+.gora .ikona-btn .ik{margin:0}
+@media (max-width:820px){
+  .gora{padding-left:12px; padding-right:12px; gap:8px}
+  .gora button.ikona-btn.z-podpisem{padding:2px 3px}
+}
+@media (max-width:340px){ .tytul.dlugi{font-size:var(--pismo-13)} }   /* 320 px: długi tytuł jak dotąd (do trzech wierszy) */
+/* Pola dat na iPhonie (zrzut 21.12: „Dzień” wychodził za prawą krawędź przy 375 px): Safari daje polu daty własną najmniejszą
+   szerokość i wysokość z pustym miejscem pod datą. Bez wyglądu systemowego pole trzyma szerokość rodzica (jak przyciski pod nim),
+   a data stoi po lewej — wybór daty z kalendarza systemu działa dalej. Data na środku wysokości (właściciel 21.12): Safari kładzie
+   wartość u góry pola, więc wysokość jest jawna (--dotyk, jak pola tekstowe obok), bez pionowych odstępów, a wysokość wiersza
+   = wnętrze pola (--dotyk minus ramki 2 × 1 px). Sprawdzone w symulatorze iPhone 18 Pro (Pulpit, Trasy).
+   Tylko Safari na iPhonie/iPadzie (-webkit-touch-callout) — na komputerze pola dat zostają jak były. */
+@supports (-webkit-touch-callout:none){
+  input:is([type=date],[type=time],[type=datetime-local],[type=month]){-webkit-appearance:none; appearance:none; min-width:0; max-width:100%;
+    height:var(--dotyk); padding-top:0; padding-bottom:0; line-height:calc(var(--dotyk) - 2px)}
+  input:is([type=date],[type=time],[type=datetime-local],[type=month])::-webkit-date-and-time-value{text-align:left; margin:0;
+    line-height:calc(var(--dotyk) - 2px)}
+}
+
 /* ==================================== koniec STANDARD GK §1b/§1d === */
+
+/* ===== SPÓJNOŚĆ Z GK PRODUKCJA (22.12.2026, przegląd zrzutów obu aplikacji) =====
+   Wzór: hala.css, naglowek.js, powloka.css i STYL-GK (§1d, §3, §8). Tylko wygląd — dane, klucze i adresy bez zmian.
+   Test: testy/t_spojnosc_produkcja_2212.py. */
+
+/* Nagłówek na telefonie: Szukaj i dzwonek tej samej wielkości co w GK Produkcja (hala.css: 44 px do 359 px, 48 px od 360 do 600 px,
+   --dotyk 52 px wyżej), podpis „Powiadomienia” pod ikoną bez dodatkowego odstępu (gap 0, wiersz 1.15 jak .nag-z-podpisem). */
+.gora button.ikona-btn.z-podpisem{gap:0; line-height:1.15}
+@media (max-width:600px){
+  .gora .gora-prawo > button.ikona-btn:not(.stan-sieci-btn){min-width:44px; min-height:44px}
+  .gora .gora-prawo > button.ikona-btn.stan-sieci-btn{min-height:44px}
+}
+@media (min-width:360px) and (max-width:600px){
+  .gora .gora-prawo > button.ikona-btn:not(.stan-sieci-btn){min-width:48px; min-height:48px}
+  .gora .gora-prawo > button.ikona-btn.stan-sieci-btn{min-height:48px}
+}
+
+/* Pole „Szukaj” na komputerze jak .szukaj-stale GK Produkcja: lupa z gk-ikony.js po lewej, 44 px wysokości, pismo 14 px,
+   szerokość clamp(220px, 26vw, 400px). Na telefonie lupa w polu się nie pokazuje (pole rozwija przycisk z lupą). */
+.gora-szukaj-lupa{display:none}
+@media (min-width:821px){
+  .gora .gora-szukaj{flex:0 0 auto; width:clamp(220px, 26vw, 400px); margin-right:var(--odstep-4)}
+  .gora-szukaj-lupa{display:inline-flex; position:absolute; left:var(--odstep-12); top:50%; transform:translateY(-50%); pointer-events:none;
+    color:var(--na-marce); opacity:.8}
+  .gora-szukaj-lupa .ik{margin:0}
+  .gora .gora-szukaj input{min-height:var(--dotyk-maly); height:var(--dotyk-maly); padding:0 var(--odstep-16) 0 38px; font-size:var(--pismo-14)}
+}
+
+/* Menu boczne: nagłówek co do piksela jak .hala-menu-naglowek (rola: margines 1px 0 4px). Ustawienia stoją w stopce menu (index.html),
+   pod kreską, nad Instrukcją i Wyloguj — wiersz jak pozostałe pozycje stopki. */
+.menu-rola.menu-rola-osoby{margin:1px 0 4px}
+
+/* Dolny pasek (telefon): napis nie wychodzi na sąsiada — przycięty w swojej pozycji jak w GK Produkcja; zaznaczone „Więcej”
+   (ekran spoza paska) dostaje kreskę i pogrubienie z reguł .wybrany wyżej (app.js → zaznaczWiecej). */
+.pasek-dolny button{min-width:0; overflow:hidden}
+.pasek-dolny button>span:not(.i):not(.liczba-alarm){max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.pasek-dolny button.wybrany{letter-spacing:-.4px}
+@media (max-width:370px){ .pasek-dolny button>span:not(.i):not(.liczba-alarm){font-size:var(--pismo-12); letter-spacing:-.35px} }
+
+/* 320 px (≤ 340 px): „Poprzedni” / „Następny” na Pulpicie i w Mojej trasie były ucięte — zostają same strzałki; nazwę czyta czytnik
+   ekranu (aria-label) i pokazuje podpowiedź (title). */
+@media (max-width:340px){
+  .nawigacja-dnia .strzalka .napis{display:none}
+  .nawigacja-dnia .strzalka .ik{margin:0}
+}
+
+/* Tytuł „Nowa trasa · 22.12.2026” w jednym wierszu, 14 px (jak dawny długi tytuł), wielokropek dopiero, gdy i tak brak miejsca
+   (320 px) — app.js → dopasujTytul. */
+@media (max-width:820px){
+  .tytul.jedna-linia{display:block; white-space:nowrap; text-overflow:ellipsis; -webkit-line-clamp:unset; font-size:var(--pismo-14)}
+}
+
+/* Pola filtrów na telefonie 16 px — przy mniejszym piśmie iOS powiększa stronę po dotknięciu pola (STYL-GK §1a: pola 16 px na telefonie). */
+@media (max-width:820px){
+  .filtry-pasek input,.filtry-pasek select{font-size:var(--pismo-16)}
+}
+
+/* „Ukryj” przy sekcji (np. „Trasy dziś”) w jednym wierszu z tytułem, jak w GK Produkcja — na telefonie liczby i „stan na …”
+   schodzą pod ten wiersz zamiast spychać przycisk na osobną linię. */
+@media (max-width:820px){
+  h2:has(> .przelacz-sekcje) > :is(.male, .liczby-sekcji){order:2; flex-basis:100%}
+}
+
+/* Okno „Powiadomienia” jak w GK Produkcja (konto.js → oknoPowiadomien, hala.css → .hala-okno-powiadomien): na telefonie zwykłe okno
+   od dołu z × w tytule i jednym „Zamknij” na całą szerokość; na komputerze 440 px. Ustawienia: nagłówki „Powiadomienia” i „Dźwięki”,
+   przyciski na całą szerokość, między częściami kreska. */
+/* Treść okna blokiem, nie siatką: w siatce o ograniczonej wysokości wiersz z przewijaną listą kurczył się do zera i ucinał wpis. */
+.okno-powiadomien .lista-powiadomien{max-height:min(42vh, 340px)}
+.okno-powiadomien .lista-powiadomien + fieldset{margin-top:var(--odstep-12)}
+.okno-powiadomien fieldset.ustawienia-powiadomien{margin:0; padding:var(--odstep-8) var(--odstep-12) var(--odstep-12); border-radius:var(--promien-8)}
+.okno-powiadomien .ustawienia-powiadomien legend{padding:0 var(--odstep-4); color:var(--tekst-slaby)}
+.ustawienie-powiadomien{display:grid; gap:var(--odstep-4)}
+.ustawienie-powiadomien + .ustawienie-powiadomien{border-top:1px solid var(--ramka); margin-top:var(--odstep-8); padding-top:var(--odstep-8)}
+.ustawienie-powiadomien > b{font-size:var(--pismo-16)}
+.ustawienie-powiadomien p{margin:0}
+.ustawienie-powiadomien .konto-push{display:grid; gap:var(--odstep-4)}
+.ustawienie-powiadomien .konto-push:empty{display:none}
+.ustawienie-powiadomien button{width:100%; margin-top:var(--odstep-4)}
+.okno-powiadomien .okno-stopka button{flex:1 1 100%}
+/* Ikony wpisów listy i „Sprawdź dźwięki” zostają (reguła §1d.7 wyżej chowa ikony zwykłych przycisków w oknach; tu ikona niesie
+   znaczenie wpisu — alarm, informacja — jak w oknie GK Produkcja). Odstęp ikona–tekst 6 px (STYL-GK §1a: poza skalą). */
+.okno-powiadomien .lista-powiadomien .powiadomienie > .ik{display:inline-flex !important}
+.ustawienie-powiadomien #btn-sprawdz-dzwieki > .ik{margin:0 6px 0 0}
+@media (min-width:821px){
+  .okno-powiadomien .okno{max-width:440px}
+  .okno-powiadomien .okno-stopka{justify-content:flex-end}
+  .okno-powiadomien .okno-stopka button{flex:0 0 auto}
+}
+
+/* Okno „Zmień hasło” (app.js → oknoZmianySekretu): pola jedno pod drugim jak w oknie GK Produkcja. */
+.formularz-hasla{display:grid; gap:var(--odstep-12)}
+.formularz-hasla p{margin:0}
+.formularz-hasla label{margin:0}
+.formularz-hasla .blad-ustawienia:empty{display:none}
+
+/* Menu boczne na komputerze: pozycje zawsze 44 px (jak GK Produkcja po 22.12) — dawniej 52 px w oknie wyższym niż 900 px,
+   44 px tylko w niskim. Wartości z reguły niskiego okna (8 × 16 px); telefon bez zmian. */
+@media (min-width:821px){
+  .menu button{min-height:var(--dotyk); padding:var(--odstep-8) var(--odstep-16)}   /* --dotyk = 44 px na komputerze */
+}
+
+/* „Więcej” na niskim telefonie (320 × 568): wygaszenie nad stopką, dopóki pod spodem są jeszcze pozycje (Kamery, Ustawienia) —
+   sygnał, że listę da się przewinąć (app.js → sygnalPrzewijaniaMenu, klasa .da-sie-przewinac). Kolor tła menu, bez nowych barw. */
+.menu-stopka::before{content:""; position:absolute; left:0; right:0; bottom:100%; height:var(--odstep-24);
+                     background:linear-gradient(to bottom, transparent, var(--marka-tlo)); pointer-events:none;
+                     opacity:0; transition:opacity .15s ease}
+.menu.da-sie-przewinac .menu-stopka::before{opacity:1}
+/* ==================================== koniec SPÓJNOŚĆ Z GK PRODUKCJA (22.12) === */

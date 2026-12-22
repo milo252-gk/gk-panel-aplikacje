@@ -3102,7 +3102,8 @@ function wierszPrzystanku(p, indeks, ile, admin, statusTrasy, dataTrasy) {
     : p.status === 'odwolany' ? '<span class="plakietka p-odwolany">Zdjęte z trasy</span>' : '';
   const dopiski = [];
   if (p.do_przyjecia) dopiski.push(('<span style="color:var(--zolty)">' + ikonka('klepsydra') + 'do zatwierdzenia</span>'));
-  if (p.zamkniete_auto && p.status === 'dostarczone') dopiski.push('<span class="plakietka p-oczekuje">zamknięte automatycznie</span>');
+  // 21.12 (drobne): plakietka „zamknięte automatycznie” stoi w prawej kolumnie obok „Odwiedzone”, jak inne plakietki punktu,
+  // a nie w osobnym wierszu pod nazwą.
   if (p.zwrot_powod && p.status === 'oczekuje') dopiski.push(('<span style="color:var(--czerwony)">' + ikonka('cofnij') + 'zwrócone kierowcy</span>'));
   // Przy naszym miejscu nie ma zamowienia ani kontroli zaladunku — czerwone
   // ostrzezenie o niezgodnym numerze byloby tu falszywym alarmem.
@@ -3170,6 +3171,7 @@ function wierszPrzystanku(p, indeks, ile, admin, statusTrasy, dataTrasy) {
       </span>
       <span class="prawo">
         ${nasze && p.rodzaj ? `<span class="plakietka p-nasze">${escHtml(napisRodzaju(p.rodzaj))}</span>` : ''}
+        ${p.zamkniete_auto && p.status === 'dostarczone' ? '<span class="plakietka p-oczekuje">zamknięte automatycznie</span>' : ''}
         ${status}
         <span class="przyciski">
           <button class="maly" data-szczegoly="${p.id}">Szczegóły</button>
@@ -3582,6 +3584,11 @@ function opisZrodlaCzasu(z) {
   const godz = x => String(x || '').slice(11, 16);
   const dzien = x => String(x || '').slice(0, 10);
   let s;
+  // 21.12 (drobne): automat „auto w bazie” — godzina wpisu to początek postoju z lokalizatora (jak w nagłówku punktu).
+  if (z.szczegoly && z.szczegoly.baza && z.szczegoly.od && z.czas === z.szczegoly.od) {
+    return 'początek postoju z lokalizatora' + (z.czas_serwera
+      ? ', zapisano o ' + (dzien(z.czas_serwera) === dzien(z.czas) ? godz(z.czas_serwera) : czasNaEkran(z.czas_serwera)) : '');
+  }
   if (z.czas_z === 'telefon') {
     s = 'godzina z telefonu';
     if (z.zrodlo === 'dziennik' && z.zapisano_pozniej && z.czas_serwera) {
@@ -5550,6 +5557,9 @@ EKRANY.ustawienia = {
         <b>${wybrana.napis}</b></div>` : ''}
       <div id="ust-tresc"><div class="pusto">Wczytuję…</div></div></div>`;
     stan._ustawieniaZmiany = false;
+    // 22.12 (spójność z GK Produkcja): otwarte „Moje konto” — nagłówek ekranu mówi „Moje konto” (lista części na telefonie: „Ustawienia”).
+    const tytulEkr = document.getElementById('tytul-ekranu');
+    if (tytulEkr) tytulEkr.textContent = czesc === 'konto' && !(naLiscie && naTelefonieUstawien()) ? 'Moje konto' : 'Ustawienia';
     pilnujSzerokosciUstawien();
     const otworz = async id => {
       const c = czesci.find(x => x.id === id);
@@ -5673,8 +5683,8 @@ function naTelefonieUstawien() {
    zapisze na końcu. Flagę stawia pierwsze wpisanie przez człowieka (input/change — wartości wstawione przez program ich nie
    wywołują); zeruje ją każde narysowanie ekranu (także po udanym zapisie, wrocDoUstawien). Przed inną grupą — „Odrzuć / Zostań”. */
 async function moznaOpuscicGrupe() {
-  // Moje konto: formularz hasła zwinięty (Anuluj albo udana zmiana czyści pola) = nic niezapisanego.
-  if (stan.ustawieniaCzesc === 'konto' && document.querySelector('#zmiana-hasla.ukryty')) stan._ustawieniaZmiany = false;
+  // Moje konto: od 22.12 hasło zmienia się w osobnym oknie (app.js → oknoZmianySekretu) — na karcie nie ma pól do zapisania.
+  if (stan.ustawieniaCzesc === 'konto') stan._ustawieniaZmiany = false;
   if (!stan._ustawieniaZmiany) return true;
   const c = czesciUstawien().find(x => x.id === stan.ustawieniaCzesc);
   const odrzuc = await potwierdz('Masz niezapisane zmiany',

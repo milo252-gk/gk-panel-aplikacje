@@ -1,7 +1,7 @@
 /* Rdzen aplikacji: logowanie, przelaczanie ekranow, rozmowa z serwerem
    i wysylanie kolejki offline.                                              */
 
-const WERSJA_SKRYPTU = 'trasex-7de84d8281c7';   // stempluje zbuduj.py
+const WERSJA_SKRYPTU = 'trasex-8b5a19fc9121';   // stempluje zbuduj.py
 
 /* Pamięć przeglądarki (localStorage) — wyłącznie przez Pamiec i ZAWSZE
    z przedrostkiem „gk-trasy.”.
@@ -493,9 +493,14 @@ async function zamknijZPytaniem() {
 }
 
 /* konto: true — okno „Moje konto” w wyglądzie okna konta aplikacji hali (style.css → .okno-konta). */
-function okno({ tytul, tresc, przyciski, poOtwarciu, szerokie, konto, szkic, ikona }) {
+/* klasa — dodatkowa klasa tła tego jednego okna (np. 'okno-powiadomien'); następne okno ją zdejmuje. */
+let _klasaOkna = '';
+function okno({ tytul, tresc, przyciski, poOtwarciu, szerokie, konto, szkic, ikona, klasa }) {
   const tlo = document.getElementById('okno-tlo');
   tlo.classList.toggle('okno-konta', !!konto);
+  if (_klasaOkna) tlo.classList.remove(_klasaOkna);
+  _klasaOkna = klasa || '';
+  if (_klasaOkna) tlo.classList.add(_klasaOkna);
   const poleTytulu = document.getElementById('okno-tytul');
   poleTytulu.textContent = tytul || '';
   if (ikona) poleTytulu.insertAdjacentHTML('afterbegin', ikonka(ikona));   // ikona liniowa przed tytułem (STYL-GK §8)
@@ -1600,10 +1605,12 @@ async function rysujPowiadomienia(pole) {
       ? `<p class="konto-uwaga">Zablokowane — zezwól na powiadomienia w ustawieniach
            przeglądarki dla tej strony.</p>`
       : s === 'niedostepne'
-        ? `<p class="konto-uwaga">Niedostępne tutaj: potrzebny adres https:// (tunel —
+        // 22.12: szare, małe zdanie jak w GK Produkcja (konto.js → trescPowiadomien, .hala-konto-drobne) — to informacja, nie ostrzeżenie.
+        ? `<p class="konto-drobne">Niedostępne tutaj: potrzebny adres https:// (tunel —
              zapytaj biuro), a na iPhonie aplikacja dodana do ekranu początkowego
              (iOS 16.4 albo nowszy).</p>`
-        : `<button class="glowny" id="btn-push" data-push="wlacz">Włącz powiadomienia</button>`;
+        // Obrysowany jak w GK Produkcja (P26: w ustawieniach powiadomień nie ma przycisku głównego).
+        : `<button id="btn-push" data-push="wlacz">Włącz powiadomienia</button>`;
   const b = pole.querySelector('#btn-push');
   if (b) b.onclick = async () => {
     b.disabled = true;
@@ -2115,6 +2122,7 @@ async function wyloguj(cicho) {
     try { await API.post('/api/wyloguj', endpoint ? { endpoint } : {}); } catch (e) { /* trudno, i tak wychodzimy */ }
   }
   const ktoWyszedl = stan.uz ? stan.uz.id : null;
+  if (kluczOstatniegoEkranu()) Pamiec.usun(kluczOstatniegoEkranu());   // 22.12: po ponownym zalogowaniu — ekran startowy roli
   stan.token = ''; stan.uz = null;
   Pamiec.usun('token');
   zakonczTrybDoOdczytu();
@@ -2545,9 +2553,50 @@ function menuDlaRoli() {
   pasek.insertAdjacentHTML('beforeend',
     `<button type="button" data-wiecej><span class="i">${GKIkony.html('wiecej', 24)}</span><span>Więcej</span></button>`);
   pasek.querySelector('[data-wiecej]').onclick = otworzMenu;
+  zaznaczWiecej();
+  odswiezLiczbeWiecej();
   // Sprzedaż (15.12): czerwona liczba zaległych zadań i pilnych szans przy „Sprzedaż” / „Pulpit” (dawne „Dziś”) / „Zadania” — po każdym
   // zalogowaniu liczona od nowa (dolny pasek właśnie powstał bez niej).
   if (typeof SprzedazUI !== 'undefined' && SprzedazUI.liczbyMenu) SprzedazUI.liczbyMenu({ wymus: true });
+}
+
+/* 22.12 (spójność z GK Produkcja, powloka.js → sumaPlakietek): „Więcej” na dolnym pasku pokazuje sumę czerwonych liczb pozycji menu,
+   których nie ma na pasku (np. „Zadania” Szefa Sprzedaży). Liczby w menu wpisuje kto inny (sprzedaz.js), więc pasek słucha zmian
+   menu (MutationObserver) zamiast wołań z każdego miejsca. Pozycje ukryte dla roli się nie liczą. Powyżej 99 — „99+”. */
+function sumaPlakietekWiecej() {
+  const naPasku = new Set([...document.querySelectorAll('.pasek-dolny button[data-ekran]')].map(b => b.dataset.ekran));
+  let suma = 0;
+  document.querySelectorAll('.menu button[data-ekran]').forEach(b => {
+    if (naPasku.has(b.dataset.ekran) || b.classList.contains('ukryty') || b.classList.contains('podglad-ukryte')) return;
+    const l = b.querySelector('.liczba-alarm:not(.uwaga)');
+    if (l) suma += String(l.textContent).trim() === '99+' ? 100 : (parseInt(l.textContent, 10) || 0);
+  });
+  return suma;
+}
+let _straznikLiczbWiecej = null;
+function odswiezLiczbeWiecej() {
+  const wiecej = document.querySelector('.pasek-dolny [data-wiecej]');
+  if (!wiecej) return;
+  const suma = sumaPlakietekWiecej();
+  let el = wiecej.querySelector('.liczba-alarm');
+  if (!suma) { if (el) el.remove(); }
+  else {
+    if (!el) { el = document.createElement('span'); el.className = 'liczba-alarm'; wiecej.appendChild(el); }
+    el.textContent = suma > 99 ? '99+' : String(suma);
+  }
+  const menu = document.getElementById('menu');
+  if (!_straznikLiczbWiecej && menu && typeof MutationObserver === 'function') {
+    _straznikLiczbWiecej = new MutationObserver(() => odswiezLiczbeWiecej());
+    _straznikLiczbWiecej.observe(menu, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] });
+  }
+}
+/* 22.12 (jak GK Produkcja, hala.css → .hala-menu:has(> .w-wiecej[aria-current])): ekran spoza paska (Ustawienia, Klienci, RCP…) —
+   zaznaczone „Więcej” (kreska i pogrubienie jak przy wybranej pozycji). */
+function zaznaczWiecej() {
+  const pasek = document.getElementById('pasek-dolny');
+  const wiecej = pasek && pasek.querySelector('[data-wiecej]');
+  if (!wiecej) return;
+  wiecej.classList.toggle('wybrany', !!stan.ekran && !pasek.querySelector('button[data-ekran].wybrany'));
 }
 
 /* Tytuł ekranu = napis z menu dla zalogowanej roli (ekran może podać go w tytulDla()); bez niej zostaje zwykły tytul. */
@@ -2620,9 +2669,11 @@ async function pokazEkran(nazwa, parametry) {
   // innych ekranów („Ustawi…”, „Statyst…”). Na telefonie zostaje na Pulpicie i Trasach (style.css, @media), na komputerze wszędzie jak dotąd.
   document.body.classList.toggle('podglad-poza-planem', !['pulpit', 'trasy', 'trasa'].includes(nazwa));
   stan.parametryEkranu = parametry || {};
+  zapamietajEkran(nazwa, stan.parametryEkranu);
   document.getElementById('tytul-ekranu').textContent = tytulEkranu(ekran);
   document.querySelectorAll('.menu button[data-ekran], .pasek-dolny button[data-ekran]')
     .forEach(b => b.classList.toggle('wybrany', b.dataset.ekran === pozycjaMenuEkranu(nazwa)));
+  zaznaczWiecej();
   zamknijMenu();
   const tresc = document.getElementById('tresc');
   Szkice.odepnij(tresc);                 // szkic poprzedniego ekranu (np. formularz trasy) nie słucha już nowego
@@ -2656,6 +2707,53 @@ function odswiezEkran() {
 function otworzMenu() {
   document.getElementById('menu').classList.add('otwarte');
   document.getElementById('zaslona').classList.add('widoczna');
+  sygnalPrzewijaniaMenu();
+}
+
+/* 22.12 (właściciel: „Więcej” Strefy wzorem dla obu aplikacji): na niskim telefonie (320 × 568) Kamery i Ustawienia stoją pod
+   zgięciem — klasa .da-sie-przewinac daje wygaszenie nad stopką, dopóki pod spodem są jeszcze pozycje (style.css). */
+function sygnalPrzewijaniaMenu() {
+  const menu = document.getElementById('menu');
+  if (!menu) return;
+  if (!menu._sygnalPodpiety) {
+    menu._sygnalPodpiety = true;
+    menu.addEventListener('scroll', sygnalPrzewijaniaMenu, { passive: true });
+    window.addEventListener('resize', sygnalPrzewijaniaMenu);
+  }
+  menu.classList.toggle('da-sie-przewinac', menu.scrollHeight - menu.scrollTop - menu.clientHeight > 2);
+}
+
+/* 22.12 (właściciel, jak GK Produkcja): po odświeżeniu strony wraca ostatnio otwarty ekran. Nowy klucz 'ostatni-ekran.<id osoby>'
+   (Pamiec → 'gk-trasy.ostatni-ekran.<id>'; istniejących kluczy nie ruszamy). Zapamiętujemy tylko ekrany z pozycją w menu tej roli
+   i trasę z numerem (sprawdzaną przy starcie — skasowanej nie otwieramy). Kierowca zaczyna zawsze od „Moja trasa”;
+   „Wyloguj” zapis kasuje (po zalogowaniu — ekran startowy roli). */
+function kluczOstatniegoEkranu() { return stan.uz && stan.uz.id != null ? 'ostatni-ekran.' + stan.uz.id : ''; }
+function zapamietajEkran(nazwa, parametry) {
+  const klucz = kluczOstatniegoEkranu();
+  if (!klucz || ekranDomyslny() === 'moja') return;
+  const p = parametry || {};
+  let zapis = null;
+  if (nazwa === 'trasa') { if (!p.nowa && Number.isInteger(p.id) && p.id > 0) zapis = { ekran: 'trasa', id: p.id }; }
+  else if (document.querySelector('.menu button[data-ekran="' + nazwa + '"]')) zapis = { ekran: nazwa };
+  if (zapis) Pamiec.zapisz(klucz, JSON.stringify(zapis));
+}
+async function przywrocOstatniEkran() {
+  const klucz = kluczOstatniegoEkranu();
+  if (!klucz || ekranDomyslny() === 'moja') return false;
+  let z = null;
+  try { z = JSON.parse(Pamiec.czytaj(klucz) || 'null'); } catch (e) { z = null; }
+  if (!z || typeof z.ekran !== 'string' || !EKRANY[z.ekran] || z.ekran === ekranDomyslny()) return false;
+  if (z.ekran === 'trasa') {
+    if (!Number.isInteger(z.id) || !ekranDozwolony('trasa')) return false;
+    // Trasy już nie ma (404) albo nie wolno jej oglądać — zapis znika; bez sieci zostaje na następny raz. W obu razach ekran startowy.
+    try { await API.get('/api/trasy/' + z.id); } catch (e) { if (e && (e.kod === 404 || e.kod === 403)) Pamiec.usun(klucz); return false; }
+    pokazEkran('trasa', { id: z.id });
+    return true;
+  }
+  const b = document.querySelector('.menu button[data-ekran="' + z.ekran + '"]');
+  if (!b || b.hidden || b.classList.contains('ukryty') || !ekranDozwolony(z.ekran)) return false;
+  pokazEkran(z.ekran);
+  return true;
 }
 function zamknijMenu() {
   document.getElementById('menu').classList.remove('otwarte');
@@ -3107,7 +3205,8 @@ function otworzInstrukcje() {
    Formularz hasła rozwija się pod tym rzędem; chowa się wtedy sam „Zmień hasło”. */
 function rysujMojeKonto(el) {
   // Zapisów czekających Moje konto nie powtarza — pokazuje je żółty pasek (STYL-GK §3, jak GK Flota).
-  const wyloguj = `<button type="button" id="mk-wyloguj">${ikonka('wyloguj')}Wyloguj</button>`;
+  // aria-label: ikona „wyloguj” zostaje przy napisie (STYL-GK §3 pkt 3; reguła §1d.7 w style.css chowa ikony zwykłych przycisków).
+  const wyloguj = `<button type="button" id="mk-wyloguj" aria-label="Wyloguj">${ikonka('wyloguj')}Wyloguj</button>`;
   el.innerHTML = `<div class="karta moje-konto">
       <p class="konto-kto"><b>${escHtml(stan.uz.imie)}</b><span>${escHtml(etykietaRoli(stan.uz))}</span><span
         class="konto-program">GK Strefa Płyt</span></p>
@@ -3155,7 +3254,11 @@ function wyborPersonalizacji() {
 function dopasujTytul() {
   const t = document.getElementById('tytul-ekranu');
   if (!t) return;
-  const ustaw = () => t.classList.toggle('dlugi', t.textContent.trim().length > 16);
+  // 22.12: „Nowa trasa · 22.12.2026” w jednym wierszu (wielokropek, gdy brak miejsca) — data z rokiem zostaje cała w kodzie strony.
+  const ustaw = () => {
+    t.classList.toggle('dlugi', t.textContent.trim().length > 16);
+    t.classList.toggle('jedna-linia', /^Nowa trasa · /.test(t.textContent.trim()));
+  };
   ustaw();
   if (typeof MutationObserver === 'function') new MutationObserver(ustaw).observe(t, { childList: true, characterData: true, subtree: true });
 }
@@ -3180,16 +3283,20 @@ function podepnijPersonalizacje(pole) {
    (rysujPowiadomienia) i dźwięki (poleDzwieku — przełącznik i „Sprawdź dźwięki”). Dotknięcie powiadomienia otwiera
    jego ekran (ten sam adres co z pushu). Otwarcie okna gasi kropkę „nowe” na dzwonku. */
 function oknoPowiadomien() {
+  // 22.12 (spójność z GK Produkcja, konto.js → oknoPowiadomien; STYL-GK §1d.3): zwykłe okno — na telefonie od dołu, × w tytule,
+  // jeden „Zamknij” na całą szerokość; w ustawieniach nagłówki „Powiadomienia” i „Dźwięki”. Logika i klucze bez zmian.
   okno({
     tytul: 'Powiadomienia',
-    konto: true,
+    klasa: 'okno-powiadomien',
     tresc: `
       <div class="lista-powiadomien" id="lista-powiadomien"><p class="konto-drobne">Wczytuję…</p></div>
-      <fieldset><legend>Ustawienia</legend>
-        <p class="konto-drobne">${jestBiuro()
-          ? 'Nieudana dostawa i raport z usterkami — od razu, także przy zamkniętej aplikacji.'
-          : 'Nowa albo zmieniona trasa na dziś i jutro oraz uwagi od biura — także przy zamkniętej aplikacji.'}</p>
-        <div id="push-konto" class="konto-push"><p class="konto-drobne">Sprawdzam…</p></div>
+      <fieldset class="ustawienia-powiadomien"><legend>Ustawienia</legend>
+        <div class="ustawienie-powiadomien"><b>Powiadomienia</b>
+          <p class="konto-drobne">${jestBiuro()
+            ? 'Nieudana dostawa i raport z usterkami — od razu, także przy zamkniętej aplikacji.'
+            : 'Nowa albo zmieniona trasa na dziś i jutro oraz uwagi od biura — także przy zamkniętej aplikacji.'}</p>
+          <div id="push-konto" class="konto-push"><p class="konto-drobne">Sprawdzam…</p></div>
+        </div>
         ${poleDzwieku()}
       </fieldset>`,
     przyciski: [{ napis: 'Zamknij', klik: z => z() }],
@@ -3199,6 +3306,24 @@ function oknoPowiadomien() {
       return rysujListePowiadomien(pole.querySelector('#lista-powiadomien'));
     },
   });
+}
+
+/* 22.12: lista przewija się w swojej ramce (najwyżej 42 % ekranu, 340 px — jak GK Produkcja), ale ramka kończy się na granicy
+   wpisu — ostatni widoczny wpis nie jest ucięty w połowie (zrzuty 22.12). Dalsze wpisy widać po przewinięciu. */
+function dopasujWysokoscListyPowiadomien(el) {
+  if (!el || !el.isConnected) return;
+  el.style.maxHeight = '';
+  const limit = Math.min((window.innerHeight || 800) * 0.42, 340);
+  const wpisy = [...el.querySelectorAll('ul.powiadomienia > li')];
+  if (wpisy.length < 2 || el.scrollHeight <= limit) return;
+  const gora = el.getBoundingClientRect().top - el.scrollTop;
+  let dol = 0;
+  for (const li of wpisy) {
+    const d = li.getBoundingClientRect().bottom - gora;
+    if (d > limit) break;
+    dol = d;
+  }
+  if (dol > 0) el.style.maxHeight = Math.ceil(dol) + 'px';
 }
 
 const PAMIEC_POWIADOMIEN = 'powiadomienia-lista';   // Kolejka (IndexedDB) — kopia listy na drogę bez sieci
@@ -3225,6 +3350,7 @@ async function rysujListePowiadomien(el) {
     + `<ul class="powiadomienia">${lista.map((p, i) => `<li><button type="button" class="powiadomienie${alarmPowiadomienia(p) ? ' pilne' : ''}" data-nr="${i}"${p.adres ? '' : ' disabled'}>
         ${ikonka(ikonaPowiadomienia(p))}<span class="powiadomienie-tresc"><b>${escHtml(p.tytul || 'Powiadomienie')}</b>
         ${p.tresc ? `<span>${escHtml(p.tresc)}</span>` : ''}<span class="powiadomienie-czas">${escHtml(czasNaEkran(p.czas))}</span></span></button></li>`).join('')}</ul>`;
+  dopasujWysokoscListyPowiadomien(el);
   el.querySelectorAll('[data-nr]').forEach(b => b.onclick = () => {
     const p = lista[+b.dataset.nr];
     if (!p || !p.adres) return;
@@ -3254,17 +3380,28 @@ function oznaczPowiadomieniaWidziane(lista) {
   if (max > (Number(Pamiec.czytaj(kluczWidzianych())) || 0)) Pamiec.zapisz(kluczWidzianych(), String(max));
   pokazNoweNaDzwonku(false);
 }
+/* 22.12 (STYL-GK §3, jak GK Produkcja: hala.css → .naglowek .nag-liczba): liczba nowych w czerwonym kółku 18 px zamiast samej kropki.
+   sa: liczba nowych; true = przyszło coś nowego, liczby jeszcze nie znamy (pokaż co najmniej o jedno więcej i dopytaj program);
+   false/0 = nic. Klasa „ma-nowe” zostaje (to samo znaczenie co dawna kropka). */
+let _nowychNaDzwonku = 0;
 function pokazNoweNaDzwonku(sa) {
   const b = document.getElementById('btn-dzwonek');
-  if (b) b.classList.toggle('ma-nowe', !!sa);
+  const n = sa === true ? _nowychNaDzwonku + 1 : Math.max(0, Number(sa) || 0);
+  _nowychNaDzwonku = n;
+  if (sa === true) setTimeout(() => { sprawdzNowePowiadomienia(true); }, 1500);   // dokładna liczba; nie mniej niż już widać
+  if (!b) return;
+  b.classList.toggle('ma-nowe', n > 0);
+  const liczba = b.querySelector('.nag-liczba');
+  if (liczba) { liczba.textContent = n > 9 ? '9+' : String(n); liczba.hidden = !n; }
 }
-async function sprawdzNowePowiadomienia() {
+async function sprawdzNowePowiadomienia(tylkoWiecej) {
   if (!stan.uz || !stan.token) return;
   try {
     const w = await API.get('/api/powiadomienia');
     const lista = (w && w.powiadomienia) || [];
     const widziane = Number(Pamiec.czytaj(kluczWidzianych())) || 0;
-    pokazNoweNaDzwonku(lista.some(p => (Number(p.id) || 0) > widziane));
+    const ile = lista.filter(p => (Number(p.id) || 0) > widziane).length;
+    pokazNoweNaDzwonku(tylkoWiecej ? Math.max(ile, _nowychNaDzwonku) : ile);
   } catch (e) { /* bez programu — kropka zostaje, jaka była */ }
 }
 
@@ -3382,17 +3519,22 @@ function napisZapisuBezPolaczenia() {
    i „Sprawdź dźwięki” — info → pilne → awaria, żeby człowiek usłyszał, czym
    różni się zwykła wiadomość od pilnej, zanim zadzwoni naprawdę. */
 function poleDzwieku() {
-  // Wybór właściciela 7.12 (T-56): okno pisało „Dźwięk powiadomień: włączony”, a pasek u góry prosił „Dotknij, aby włączyć
-  // dźwięk” — oba prawdziwe, ale wyglądały na sprzeczne. Dopóki przeglądarka czeka na pierwszy gest (ten sam stan co pasek),
-  // pod przełącznikiem stoi jedno zdanie wyjaśnienia; znika razem z paskiem (odswiezDopisekDzwieku).
+  // Wybór właściciela 7.12 (T-56): dopóki przeglądarka czeka na pierwszy gest, pod stanem stoi jedno zdanie wyjaśnienia
+  // (odswiezDopisekDzwieku). 22.12 (jak GK Produkcja, konto.js → rysujDzwiek): nagłówek „Dźwięki”, stan „Włączone…” /
+  // „Wyłączone…”, przycisk „Wyłącz dźwięki” / „Włącz dźwięki” (ten sam przełącznik i klucz Pamiec 'dzwiek') i „Sprawdź dźwięki”.
   const dotyk = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
-  return `<p class="konto-drobne">Przy otwartej aplikacji nowa sprawa daje dźwięk — w tym urządzeniu.</p>
-    <div class="przyciski-konta">
-      <button type="button" id="btn-dzwiek" aria-pressed="${Dzwiek.wlaczony()}">${napisDzwieku()}</button>
+  return `<div class="ustawienie-powiadomien" id="ustawienie-dzwiekow"><b>Dźwięki</b>
+      <p class="konto-drobne" id="dzwiek-stan">${stanDzwiekuTekst()}</p>
       <p class="konto-uwaga" id="dzwiek-czeka"${stan.uz && dzwiekCzekaNaGest() ? '' : ' hidden'}>${
         dotyk ? 'Dźwięk ruszy po pierwszym dotknięciu ekranu.' : 'Dźwięk ruszy po pierwszym kliknięciu.'}</p>
-      <button type="button" id="btn-sprawdz-dzwieki">${ikonka('glos')}Sprawdź dźwięki</button>
+      <button type="button" id="btn-dzwiek" aria-pressed="${Dzwiek.wlaczony()}">${napisDzwieku()}</button>
+      <button type="button" id="btn-sprawdz-dzwieki" aria-label="Sprawdź dźwięki">${ikonka('glos')}Sprawdź dźwięki</button>
     </div>`;
+}
+/* Stan dźwięku w oknie Powiadomienia (zielony „Włączone…” / zwykły „Wyłączone…”, jak .hala-push-ok / .hala-push-uwaga). */
+function stanDzwiekuTekst() {
+  return Dzwiek.wlaczony() ? '<span class="konto-ok">Włączone — nowa sprawa daje dźwięk w tym urządzeniu</span>'
+    : '<span class="konto-uwaga">Wyłączone — nie usłyszysz nowych spraw w tym urządzeniu</span>';
 }
 function odswiezDopisekDzwieku() {
   const dopisek = document.getElementById('dzwiek-czeka');
@@ -3408,7 +3550,8 @@ function dzwiekCzekaNaGest() {
   return !(aktywacja && aktywacja.hasBeenActive);
 }
 function napisDzwieku() {
-  return Dzwiek.wlaczony() ? (ikonka('alerty') + 'Dźwięk powiadomień: włączony') : (ikonka('dzwonek-wyl') + 'Dźwięk powiadomień: wyłączony');
+  // 22.12: napis przełącznika mówi, co zrobi kliknięcie (jak GK Produkcja); stan stoi nad nim (stanDzwiekuTekst).
+  return Dzwiek.wlaczony() ? 'Wyłącz dźwięki' : 'Włącz dźwięki';
 }
 /* Pasek u góry (ocena UX D1, 2026-11-18): dźwięk powiadomień jest wyłączony przełącznikiem albo przeglądarka go jeszcze
    nie wpuściła (czeka na pierwsze dotknięcie) — ktoś, kto polega na dźwięku przy nieudanej dostawie, ma to widzieć od
@@ -3433,7 +3576,7 @@ function odswiezPasekDzwieku() {
   if (b.dataset.powod === powod && b.dataset.stan === stanD) return;
   // 10.12.2026: przycisk ma podpis „Powiadomienia” — zmienia się tylko ikona (.ik-dzwonka), nie cały przycisk.
   const ik = b.querySelector('.ik-dzwonka') || b;
-  if (b.dataset.stan !== stanD) ik.innerHTML = ikonka(stanD === 'dzwoni' ? 'dzwonek-dzwoni' : 'alerty', 22);
+  if (b.dataset.stan !== stanD) ik.innerHTML = ikonka(stanD === 'dzwoni' ? 'dzwonek-dzwoni' : 'alerty', 18);
   b.dataset.stan = stanD;
   b.dataset.powod = powod;
   const dotyk = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
@@ -3473,11 +3616,13 @@ function podepnijDzwiek(pole) {
     Dzwiek.ustaw(!Dzwiek.wlaczony());
     przelacz.innerHTML = napisDzwieku();
     przelacz.setAttribute('aria-pressed', String(Dzwiek.wlaczony()));
+    const stanD = pole.querySelector('#dzwiek-stan');
+    if (stanD) stanD.innerHTML = stanDzwiekuTekst();
     if (Dzwiek.wlaczony()) Dzwiek.zagraj('info');
     odswiezPasekDzwieku();                 // R-5: dzwonek w nagłówku (i zdanie pod przełącznikiem) od razu
   };
   if (sprawdz) sprawdz.onclick = () => {
-    if (!Dzwiek.wlaczony()) { komunikat('Dźwięk powiadomień jest wyłączony — włącz go obok', 'uwaga'); return; }
+    if (!Dzwiek.wlaczony()) { komunikat('Dźwięki są wyłączone — najpierw „Włącz dźwięki”', 'uwaga'); return; }
     PROBA_DZWIEKOW.forEach(([rodzaj, po]) => setTimeout(() => Dzwiek.zagraj(rodzaj), po));
   };
 }
@@ -3490,24 +3635,24 @@ function podepnijDzwiek(pole) {
    jak GK Flota), dotychczasowy, krótszy działa do tej chwili. */
 
 function trescZmianySekretu(zmien, obok) {
+  // 22.12 (jak GK Produkcja i STYL-GK §3 pkt 3): na karcie sam rząd [Zmień hasło] [Wyloguj]; formularz otwiera się w oknie
+  // (na telefonie od dołu, Anuluj | Zmień hasło) — formularzZmianySekretu. Pola, ich id i endpoint bez zmian.
+  return `<div class="przyciski-konta moje-konto-dol" id="zmiany-sekretu">
+        <button type="button" id="btn-pokaz-haslo">${zmien}</button>${obok || ''}
+      </div>`;
+}
+function formularzZmianySekretu() {
   const opis = stan.uz.d43
     ? 'To hasło działa we wszystkich aplikacjach GK. Inne urządzenia poproszą o nowe hasło.'
     : (zPanelu() ? 'Konto z GK Produkcja — nowe hasło działa we wszystkich aplikacjach GK. '
                  : '') + 'Pozostałe urządzenia zostaną wylogowane.';
-  return `<div class="przyciski-konta moje-konto-dol" id="zmiany-sekretu">
-        <button type="button" id="btn-pokaz-haslo">${zmien}</button>${obok || ''}
-      </div>
-      <fieldset id="zmiana-hasla" class="ukryty"><legend>${zmien}</legend>
-        <p class="konto-drobne">${escHtml(opis)}</p>
+  return `<div id="zmiana-hasla" class="formularz-hasla">
+        <p class="konto-drobne">${escHtml(stan.uz.imie)} · ${escHtml(opis)}</p>
         <label>Obecne hasło<input id="zh-stare" type="password" autocomplete="current-password" maxlength="128"></label>
         <label>Nowe hasło (min. 8 znaków)<input id="zh-nowe" type="password" autocomplete="new-password" maxlength="128"></label>
         <label>Powtórz nowe hasło<input id="zh-powtorz" type="password" autocomplete="new-password" maxlength="128"></label>
         <p class="blad-ustawienia" id="zh-blad" role="alert"></p>
-        <div class="przyciski">
-          <button type="button" data-anuluj>Anuluj</button>
-          <button type="button" class="glowny" id="btn-zmien-haslo">${zmien}</button>
-        </div>
-      </fieldset>`;
+      </div>`;
 }
 
 /* Nowy token (i znacznik) po zmianie sekretu — stare sesje przepadły, także ta. Weryfikator hasła bez sieci (D78):
@@ -3521,24 +3666,14 @@ function przejmijPoZmianie(w) {
 }
 
 function podepnijZmianeSekretu(pole) {
-  // Chowa się sam przycisk „Zmień hasło” (nie cały rząd — Wyloguj obok zostaje, jak w GK Flota).
-  const przyciski = pole.querySelector('#btn-pokaz-haslo');
-  const formularz = pole.querySelector('#zmiana-hasla');
-  const zwin = () => {
-    formularz.classList.add('ukryty');
-    formularz.querySelectorAll('input').forEach(i => { i.value = ''; });
-    formularz.querySelector('.blad-ustawienia').textContent = '';
-    przyciski.classList.remove('ukryty');
-  };
-  przyciski.onclick = () => {
-    przyciski.classList.add('ukryty');
-    formularz.classList.remove('ukryty');
-    formularz.querySelector('input').focus();
-  };
-  pole.querySelectorAll('[data-anuluj]').forEach(b => { b.onclick = zwin; });
-  const v = id => pole.querySelector(id).value;
-  pole.querySelector('#btn-zmien-haslo').onclick = async () => {
-    const blad = pole.querySelector('#zh-blad');
+  const przycisk = pole.querySelector('#btn-pokaz-haslo');
+  przycisk.onclick = () => oknoZmianySekretu(przycisk.textContent.trim() || 'Zmień hasło');
+}
+
+function oknoZmianySekretu(zmien) {
+  const v = id => (document.querySelector('#okno-tresc ' + id) || {}).value || '';
+  const zmienHaslo = async zamknij => {
+    const blad = document.querySelector('#okno-tresc #zh-blad');
     const bledy = bledyHasla({ stare: v('#zh-stare'), nowe: v('#zh-nowe'), powtorz: v('#zh-powtorz'),
                                nazwa: stan.uz.imie, wymagajStarego: true });
     blad.textContent = bledy.join(' ');
@@ -3553,8 +3688,22 @@ function podepnijZmianeSekretu(pole) {
     // inaczej wyrzuciłoby z aplikacji osobę, która właśnie ją zmieniła.
     przejmijPoZmianie(w);
     if (stan.uz.haslo_startowe) stan.uz.haslo_startowe = false;
-    zwin();                     // Ustawienia → Moje konto: formularz się zwija (pola wyczyszczone)
+    zamknij();                  // okno znika razem z polami (nic nie zostaje wpisane)
   };
+  okno({
+    tytul: zmien,
+    tresc: formularzZmianySekretu(),
+    przyciski: [{ napis: 'Anuluj', klik: z => z() },
+                { napis: zmien, klasa: 'glowny', klik: zmienHaslo }],
+    poOtwarciu: pole => {
+      const pierwsze = pole.querySelector('#zh-stare');
+      if (pierwsze) pierwsze.focus();
+      // Enter w ostatnim polu = „Zmień hasło” (jak w formularzu na karcie przed 22.12).
+      pole.querySelectorAll('input').forEach(i => i.addEventListener('keydown', e => {
+        if (e.key === 'Enter') { e.preventDefault(); zmienHaslo(zamknijOkno); }
+      }));
+    },
+  });
 }
 
 /* Zapisy, ktorych serwer nie przyjal. Nie kasujemy ich za czlowieka —
@@ -3633,6 +3782,12 @@ async function uruchom() {
     const f = new FormData(e.target);
     const pole = document.getElementById('blad-logowania');
     pole.textContent = '';
+    // 22.12 (jak GK Produkcja): formularz ma novalidate — puste pola mówi własny komunikat pod „Zaloguj” (STYL-GK §2), nie dymek przeglądarki.
+    if (!String(f.get('login') || '').trim() || !String(f.get('pin') || '')) {
+      pole.textContent = 'Wpisz imię i nazwisko oraz hasło.';
+      (String(f.get('login') || '').trim() ? document.getElementById('pole-sekretu') : document.getElementById('pole-loginu')).focus();
+      return;
+    }
     zajety(true);
     try {
       await zaloguj(f.get('login').trim(), f.get('pin'));
@@ -3752,7 +3907,7 @@ async function uruchom() {
     try {
       stan.uz = await API.get('/api/ja');
       await Kolejka.zapamietaj('profil', stan.uz);
-      await wejdzDoAplikacji();
+      await wejdzDoAplikacji(true);              // 22.12: start z zapamiętaną sesją (odświeżenie) — ostatni ekran wraca
       return;
     } catch (e) {
       // Rozroznienie jest tu najwazniejsze: gdy serwer odrzucil sesje,
@@ -3761,7 +3916,7 @@ async function uruchom() {
       const profil = await Kolejka.przypomnij('profil');
       if (stan.token && profil) {
         stan.uz = profil;
-        await wejdzDoAplikacji();
+        await wejdzDoAplikacji(true);
         komunikat(`Brak połączenia — pracujesz na danych z ${slowoUrzadzenia('dopelniacz')}`);
         return;
       }
@@ -3851,7 +4006,9 @@ async function ponowOdrzuconePoAktualizacji() {
   } catch (e) { /* dodatek: błąd (np. zablokowane IndexedDB) nie może zatrzymać wejścia do aplikacji */ }
 }
 
-async function wejdzDoAplikacji() {
+/* odswiezenieStrony (22.12): wejście z zapamiętaną sesją przy starcie strony — wtedy wraca ostatni ekran (przywrocOstatniEkran);
+   po logowaniu formularzem, zmianie osoby i w trybie bez połączenia z hasłem — ekran startowy roli jak dotąd. */
+async function wejdzDoAplikacji(odswiezenieStrony) {
   document.getElementById('ekran-logowania').classList.add('ukryty');
   document.getElementById('aplikacja').classList.remove('ukryty');
   document.getElementById('menu-imie').textContent = stan.uz.imie;
@@ -3878,7 +4035,7 @@ async function wejdzDoAplikacji() {
   if (zPowiadomienia) {
     try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* trudno */ }
   }
-  if (!otworzAdres(zPowiadomienia)) pokazEkran(ekranDomyslny());
+  if (!otworzAdres(zPowiadomienia) && !(odswiezenieStrony && await przywrocOstatniEkran())) pokazEkran(ekranDomyslny());
   if (stan.uz.haslo_startowe && jestBiuro()) oknoStartowegoHasla();
   if (typeof pokazNoweZasady === 'function') pokazNoweZasady();     // 15.12.2026: raz na osobę (web/wz.js)
   // 16.12.2026: okno „Co nowego” raz po wydaniu + role dla Instrukcji (gk-instrukcja.js): rola, funkcje sprzedaży, „sprzedaz” = ekran Sprzedaży.

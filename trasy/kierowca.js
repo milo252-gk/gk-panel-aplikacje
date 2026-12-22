@@ -320,10 +320,13 @@ function kartaPrzystanku(p, numer, klikalny, nastepny) {
   // Zamknięty punkt przechodzi trzy stany: czeka w telefonie → wysłane do biura → zatwierdzone przez biuro.
   // Pierwszy był widoczny od zawsze, dwa kolejne tylko w oknie punktu.
   if (p.status !== 'oczekuje' && p.status !== 'odwolany' && !p.czeka_na_wyslanie) {
-    if (p.do_przyjecia) dopiski.push('wysłane — biuro jeszcze nie zatwierdziło');
+    // 21.12: 2 = punkt naszej bazy zamknięty przez program (lokalizator: auto stoi w bazie), 1 = dowód był.
+    // Przy 2 jeden krótki dopisek w jednej linii (telefon 320–375 px) — „zatwierdzone automatycznie” byłoby powtórzeniem.
+    const autoBaza = Number(p.zamkniete_auto) === 2;
+    if (autoBaza) dopiski.push(ikonka('fabryka') + 'zamknięte automatycznie');
+    else if (p.do_przyjecia) dopiski.push('wysłane — biuro jeszcze nie zatwierdziło');
     else if (p.przyjeto_o) dopiski.push(p.przyjete_auto ? (ikonka('haczyk') + 'zatwierdzone automatycznie') : (ikonka('haczyk') + 'zatwierdzone przez biuro'));
-    // 21.12: 2 = punkt naszej bazy zamknięty przez program (auto w bazie albo minął czas dojazdu), 1 = dowód był
-    if (p.zamkniete_auto) dopiski.push(Number(p.zamkniete_auto) === 2 ? (ikonka('fabryka') + 'zamknięte automatycznie (auto w bazie)') : (ikonka('haczyk') + 'zamknięte automatycznie (dowód był)'));
+    if (p.zamkniete_auto && !autoBaza) dopiski.push(ikonka('haczyk') + 'zamknięte automatycznie (dowód był)');
   }
   if (p.status === 'odwolany') dopiski.push('biuro zdjęło ten punkt — nie jedź');
 
@@ -366,9 +369,9 @@ EKRANY.moja = {
     const wybor = `<div class="pasek-narzedzi pasek-dnia">
         <label class="pole-dnia">Dzień<input type="date" id="data-trasy" value="${data}"></label>
         <span class="nawigacja-dnia">
-          <button id="dzien-wczoraj">${ikonka('strzalka-lewo')}Poprzedni</button>
+          <button id="dzien-wczoraj" class="strzalka" aria-label="Poprzedni dzień" title="Poprzedni dzień">${ikonka('strzalka-lewo')}<span class="napis">Poprzedni</span></button>
           <button id="dzien-dzis"${data === dzisiaj() ? ' aria-current="date"' : ''}>Dziś</button>
-          <button id="dzien-jutro">Następny${ikonka('strzalka-prawo', 16, true)}</button>
+          <button id="dzien-jutro" class="strzalka" aria-label="Następny dzień" title="Następny dzień"><span class="napis">Następny</span>${ikonka('strzalka-prawo', 16, true)}</button>
         </span>
         <button id="btn-mapa"${mojaTrasa ? '' : ' title="Mapa pokaże się, gdy na ten dzień będziesz mieć trasę"'}>${ikonka('mapa')}Mapa</button>
         ${mojaTrasa ? '' : '<span class="male slaby" id="mapa-powod">Mapa pokaże się, gdy na ten dzień będziesz mieć trasę.</span>'}
