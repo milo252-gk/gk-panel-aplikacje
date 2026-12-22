@@ -1,7 +1,7 @@
 /* Rdzen aplikacji: logowanie, przelaczanie ekranow, rozmowa z serwerem
    i wysylanie kolejki offline.                                              */
 
-const WERSJA_SKRYPTU = 'trasex-8b5a19fc9121';   // stempluje zbuduj.py
+const WERSJA_SKRYPTU = 'trasex-74f8d671e213';   // stempluje zbuduj.py
 
 /* Pamięć przeglądarki (localStorage) — wyłącznie przez Pamiec i ZAWSZE
    z przedrostkiem „gk-trasy.”.
@@ -2170,7 +2170,7 @@ function pokazLogowanie() {
   pokazInfoKont();
 }
 
-/* „Konto zakłada Menedżer w Panelu Zarządczym GK → Ustawienia → Pracownicy.” (jak w Panelu i Flocie, STYL-GK §2) — tylko
+/* „Konto zakłada Menedżer albo Szef Sprzedaży w GK Strefa Płyt → Ustawienia → Pracownicy.” (audyt 22.12, B4; STYL-GK §2) — tylko
    gdy konta naprawdę przychodzą z Panelu. Pyta /api/zyje (bez logowania);
    brak odpowiedzi = brak linii, logowanie na to nie czeka. Ta sama odpowiedź
    mówi, czy konta są już w D43 (stan.trybD43, klucz 'd43' w pamięci — bez zmian; pole logowania i tak „Hasło”). */
@@ -2759,6 +2759,32 @@ function zamknijMenu() {
   document.getElementById('menu').classList.remove('otwarte');
   document.getElementById('zaslona').classList.remove('widoczna');
 }
+function menuOtwarte() {
+  const m = document.getElementById('menu');
+  return !!m && m.classList.contains('otwarte');
+}
+
+/* 22.12 (właściciel): „Więcej” na telefonie zamyka się jak w GK Produkcja (szuflada.js): ×, dotknięcie obok (#zaslona), przesunięcie
+   palcem w lewo o ponad 60 px (wyraźnie bardziej w bok niż w pionie — przewijanie listy menu go nie uruchamia) i Esc (podepnij…). */
+function podepnijZamykanieMenu() {
+  const menu = document.getElementById('menu');
+  const x = document.getElementById('btn-menu-zamknij');
+  if (x) x.onclick = zamknijMenu;
+  if (!menu || menu._gestPodpiety) return;
+  menu._gestPodpiety = true;
+  let start = null;
+  menu.addEventListener('touchstart', ev => {
+    const t = ev.touches && ev.touches[0];
+    start = t && menuOtwarte() ? { x: t.clientX, y: t.clientY } : null;
+  }, { passive: true });
+  menu.addEventListener('touchend', ev => {
+    const t = ev.changedTouches && ev.changedTouches[0];
+    if (!start || !t) return;
+    const dx = t.clientX - start.x, dy = t.clientY - start.y;
+    start = null;
+    if (dx < -60 && Math.abs(dx) > 1.5 * Math.abs(dy)) zamknijMenu();
+  }, { passive: true });
+}
 
 /* ------------------------------------------------------ dane podstawowe */
 
@@ -2849,6 +2875,12 @@ function trybOffline() {
 /* Wersja dla ludzi bez starego przedrostka („wersja 1c7d263b2ed1”, nie trasex-…). */
 function wersjaDlaLudzi(w) {
   return String(w || '?').replace(/^(trasex|gk-trasy)-/, '');
+}
+/* 22.12 (właściciel): data wydania serwera dla ludzi — „2026.12.22-1018” → „22.12.2026” (tak samo GK Produkcja, aktualizacja.js →
+   dataWydania). Inny tekst (stary serwer bez pola, piaskownica) → '' i zostaje dawny stempel. */
+function dataWydania(w) {
+  const m = /^(\d{4})\.(\d{2})\.(\d{2})-\d{4}$/.exec(String(w || ''));
+  return m ? `${m[3]}.${m[2]}.${m[1]}` : '';
 }
 
 /* Stopka okna konta: sama wersja. Ramka z trzema stemplami i warstwami okna
@@ -3506,8 +3538,11 @@ function wpiszWersjeWMenu() {
   const el = document.getElementById('menu-wersja');
   if (!el || !stan.uz) return;
   const skrypt = (typeof WERSJA_SKRYPTU === 'string') ? WERSJA_SKRYPTU : stan.uz.wersja;
-  el.textContent = 'wersja ' + wersjaDlaLudzi(skrypt);
-  el.title = `program ${stan.uz.wersja || '?'} · aplikacja ${skrypt}`;
+  // 22.12 (właściciel): data wydania serwera („wersja 22.12.2026”), jak w GK Produkcja; bez niej (stary serwer, piaskownica) — stempel.
+  // Pełny kod zostaje w podpowiedzi i w Ustawieniach → Moje konto (stopkaWersji) — do zgłaszania błędów.
+  const data = dataWydania(stan.uz.wydanie);
+  el.textContent = 'wersja ' + (data || wersjaDlaLudzi(skrypt));
+  el.title = (data ? `wydanie ${stan.uz.wydanie} · ` : '') + `program ${stan.uz.wersja || '?'} · aplikacja ${skrypt}`;
 }
 
 function napisZapisuBezPolaczenia() {
@@ -3817,6 +3852,7 @@ async function uruchom() {
   document.getElementById('pasek-czeka-tekst').onclick = oknoDanychUrzadzenia;
   document.getElementById('pasek-czeka-wyslij').onclick = wyslijZPaskaCzeka;
   document.getElementById('zaslona').onclick = zamknijMenu;
+  podepnijZamykanieMenu();
   document.getElementById('okno-zamknij').onclick = zamknijZPytaniem;
   document.getElementById('okno-tlo').onclick = e => {
     if (e.target.id === 'okno-tlo') zamknijZPytaniem();
@@ -3831,7 +3867,13 @@ async function uruchom() {
   document.getElementById('btn-menu-instrukcja').onclick = () => { zamknijMenu(); otworzInstrukcje(); };
   document.querySelectorAll('.menu button[data-ekran]').forEach(b =>
     b.onclick = () => pokazEkran(b.dataset.ekran));
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') zamknijZPytaniem(); });
+  // Esc: najpierw otwarte okno (to ono jest na wierzchu), inaczej otwarte „Więcej” (22.12, jak GK Produkcja).
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    const tlo = document.getElementById('okno-tlo');
+    if (menuOtwarte() && (!tlo || tlo.classList.contains('ukryty'))) { zamknijMenu(); return; }
+    zamknijZPytaniem();
+  });
 
   /* „Jak w telefonie” ma nadążyć, gdy telefon sam przełączy się o zmierzchu
      przy otwartej aplikacji. addListener to wersja dla starszych przeglądarek. */

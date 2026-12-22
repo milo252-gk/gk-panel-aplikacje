@@ -539,7 +539,8 @@ async function pokazPodgladImportu(zachowajPrzesuniecia) {
     const ilePunktow = zPowtorkami ? plan.razem_przystankow + plan.duplikatow : plan.razem_przystankow;
     if (!ilePunktow) { komunikat('Nie ma czego wczytać', 'blad'); return; }
     if (!await potwierdz('Wczytać do programu?',
-      `Powstanie ${ilePunktow} ${odmiana(ilePunktow, 'punkt', 'punkty', 'punktów')}${
+      // Audyt 22.12 (C5): czasownik według liczby — „Powstanie 1 punkt”, „Powstaną 3 punkty”, „Powstanie 5 punktów”.
+      `${odmiana(ilePunktow, 'Powstanie', 'Powstaną', 'Powstanie')} ${ilePunktow} ${odmiana(ilePunktow, 'punkt', 'punkty', 'punktów')}${
         nowi ? ` i ${nowi} ${odmiana(nowi, 'nowy klient', 'nowych klientów', 'nowych klientów')}` : ''}. `
       + (plan.duplikatow && !zPowtorkami
           ? `${plan.duplikatow} ${odmiana(plan.duplikatow, 'powtórka zostanie pominięta',

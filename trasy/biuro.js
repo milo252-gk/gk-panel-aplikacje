@@ -736,7 +736,12 @@ function nawigacjaOkresu(id, okres, srodek, biezacy) {
    te same przyciski z tymi samymi identyfikatorami i uprawnieniami, jedno kliknięcie dalej. Konto „podgląd” nie ma żadnego
    z nich, więc nie dostaje też pustego „Więcej”. */
 function menuWiecejTras(przyciski) {
-  const lista = (przyciski || []).filter(Boolean);
+  // Audyt 22.12 (C1, właściciel: „Wczytaj zamówienia” zostaje w pasku — T-08): przy 821–1439 px widoki „Zapisane trasy”
+  // i „Kalendarz” są pozycjami „Więcej” (style.css chowa je wtedy w przełączniku, chyba że są otwarte), żeby pasek się nie
+  // zawijał. Pozycja klika ten sam przycisk przełącznika — te same ekrany i uprawnienia. Podgląd nie ma tych widoków.
+  const lista = (przyciski || []).filter(Boolean).concat(jestPodgladem() ? [] : [
+    `<button type="button" class="wiecej-widok" data-widok-z-wiecej="t-widok-zapisane">${ikonka('zapisane')}Zapisane trasy</button>`,
+    `<button type="button" class="wiecej-widok" data-widok-z-wiecej="t-widok-kalendarz">${ikonka('kalendarz')}Kalendarz</button>`]);
   if (!lista.length || jestPodgladem()) return '';
   return `<span class="menu-wiecej"><button type="button" id="t-wiecej" title="Więcej" aria-haspopup="true" aria-expanded="false" aria-controls="t-wiecej-lista"><span class="napis-wiecej">Więcej</span>${ikonka('szewron-dol', 16, true)}</button>
       <span class="menu-wiecej-lista" id="t-wiecej-lista" hidden>${lista.join('')}</span></span>`;
@@ -797,6 +802,10 @@ function podepnijPrzelacznikWidokuTras(pole, data) {
   const zapisane = pole.querySelector('#t-widok-zapisane'), kalendarz = pole.querySelector('#t-widok-kalendarz');
   if (zapisane) zapisane.onclick = () => pokazEkran('szablony');
   if (kalendarz) kalendarz.onclick = () => pokazEkran('miesiac', { miesiac: String(data).slice(0, 7) });
+  pole.querySelectorAll('[data-widok-z-wiecej]').forEach(b => b.onclick = () => {
+    const oryginal = pole.querySelector('#' + b.dataset.widokZWiecej);
+    if (oryginal) oryginal.click();
+  });
 }
 
 /* Lista aut do filtra „Auto” w widokach tras (właściciel 2026-11-17). Sam filtr (wybór, „Bez auta”, pamięć osoby) robi wspólny
@@ -2167,16 +2176,17 @@ async function zmienPrzydzial(wybor) {
   odswiezEkran();
 }
 
+/* Audyt 22.12 (C2): jeden numer na karcie — plakietka „Nr …”. Dawny kwadrat z liczbą punktów obok plakietki wyglądał jak drugi
+   numer trasy; liczba punktów jest w dopisku („z 4 punktów”). */
 function kartaTrasy(t) {
   return `<button class="przystanek s-oczekuje" data-trasa="${t.id}" style="border-left-color:${
     t.status === 'zakonczona' ? 'var(--zielony)' : t.status === 'w_toku' ? 'var(--niebieski)' : 'var(--szary)'}">
-      <span class="numer" title="${t.ile} ${odmiana(t.ile, 'punkt', 'punkty', 'punktów')} na trasie">${t.ile}</span>
       <span class="srodek">
         <span class="nazwa nazwa-trasy">${plakietkaNrTrasy(t)}${t.nazwa ? `<span>${escHtml(t.nazwa)}</span>` : ''}</span>
         <span class="adres">${opisTrasyHtml(t)}</span>
         <span class="dopisek">${t.ile_ok} ${odmiana(t.ile_ok, 'dostarczona', 'dostarczone', 'dostarczonych')}${
           t.ile_nie ? ', ' + t.ile_nie + ' ' + odmiana(t.ile_nie, 'nieudana', 'nieudane', 'nieudanych') : ''}
-          z ${t.ile}${t.ile_uwag ? ` · <span class="plakietka p-uwaga">${ikonka('ostrzezenie')}Uwagi w trasie: ${t.ile_uwag}</span>` : ''}${t.ile_do_przyjecia ? ` · <span class="plakietka p-uwaga">${ikonka('klepsydra')}${t.ile_do_przyjecia + ' do zatwierdzenia'}</span>` : ''}${
+          z ${t.ile} ${escHtml(odmiana(t.ile, 'punktu', 'punktów', 'punktów'))}${t.ile_uwag ? ` · <span class="plakietka p-uwaga">${ikonka('ostrzezenie')}Uwagi w trasie: ${t.ile_uwag}</span>` : ''}${t.ile_do_przyjecia ? ` · <span class="plakietka p-uwaga">${ikonka('klepsydra')}${t.ile_do_przyjecia + ' do zatwierdzenia'}</span>` : ''}${
           t.zaladowane ? ' · ' + plakietkaZaladowane(t) : ''}</span>
       </span>
       <span class="prawo"><span class="plakietka p-${t.status}">${escHtml(etykietaStatusuTrasy(t.status))}</span></span>
@@ -2678,6 +2688,10 @@ EKRANY.trasa = {
     if (!zegarTrasyBiura) zegarTrasyBiura = setInterval(odswiezTraseZProgramu, 120000);
     const zywo = czasTrasyNaZywo(t);
     const przebieg = przebiegZakonczonej(t);       // A2: zakończona — to, co było naprawdę, zamiast planu
+    // Audyt 22.12 (A2, decyzja właściciela „zablokuj”): zakończona i odwołana trasa naprawdę tylko do odczytu — bez „+ Dodaj
+    // punkty”, „Zaproponuj kolejność” i „Dopisz uwagę” (serwer i tak odmawia 409 na zakończonej). Zwrot dostawy otwiera punkt
+    // i trasa wraca do „w toku” — wtedy przyciski wracają.
+    const zmiany = admin && t.status !== 'zakonczona' && t.status !== 'odwolana';
 
     pole.innerHTML = `
       <div class="pasek-narzedzi pasek-wstecz"><button type="button" id="tr-wroc">${ikonka('strzalka-lewo')}Wszystkie trasy</button></div>
@@ -2707,13 +2721,13 @@ EKRANY.trasa = {
         ${t.uwagi ? `<div class="wstega info" style="margin:10px 0 0">${ikonka('pinezka')}${escHtml(t.uwagi)}</div>` : ''}
       </div>`}
 
-      ${!(t.uwagi_trasy || []).length && admin
+      ${!(t.uwagi_trasy || []).length && zmiany
         /* Decyzja 8.12 (D3): bez uwag jedna szara linia zamiast pustej karty (~200 px przed listą punktów); „Dopisz uwagę” zostaje. */
         ? `<div class="uwagi-brak male slaby" id="tr-uwagi-brak">Uwag z trasy brak
             <button class="maly" id="tr-uwaga-dopisz">${ikonka('plus')}Dopisz uwagę</button></div>`
         : (t.uwagi_trasy || []).length ? `<div class="karta" id="tr-uwagi-trasy">
         <div class="karta-gora"><h2>Uwagi w trasie (${(t.uwagi_trasy || []).length})</h2>
-          ${admin ? '<button class="maly" id="tr-uwaga-dopisz">' + ikonka('plus') + 'Dopisz uwagę</button>' : ''}
+          ${zmiany ? '<button class="maly" id="tr-uwaga-dopisz">' + ikonka('plus') + 'Dopisz uwagę</button>' : ''}
         </div>
         ${(t.uwagi_trasy || []).map(u => `<div class="wstega uwaga" style="margin:6px 0">
           <b>${escHtml(samaGodzina(u.czas_serwera))} · ${escHtml(u.powod_nazwa || u.powod)}</b>${
@@ -2727,7 +2741,7 @@ EKRANY.trasa = {
       <div class="karta">
         <div class="karta-gora">
           <h2>Punkty (${t.przystanki.length})</h2>
-          ${admin ? `<div class="przyciski">
+          ${zmiany ? `<div class="przyciski">
             <button class="maly glowny" id="tr-dodaj">+ Dodaj punkty</button>
             <button class="maly" id="tr-optymalizuj">Zaproponuj kolejność</button>
           </div>` : ''}
@@ -2857,8 +2871,10 @@ EKRANY.trasa = {
           } },
         ],
       });
-      pole.querySelector('#tr-dodaj').onclick = () => oknoDodawaniaKlientow(t);
-      pole.querySelector('#tr-optymalizuj').onclick = () => zaproponujKolejnosc(t);
+      const przyciskDodaj = pole.querySelector('#tr-dodaj');                 // A2: na zakończonej trasie przycisków nie ma
+      if (przyciskDodaj) przyciskDodaj.onclick = () => oknoDodawaniaKlientow(t);
+      const przyciskKolejnosc = pole.querySelector('#tr-optymalizuj');
+      if (przyciskKolejnosc) przyciskKolejnosc.onclick = () => zaproponujKolejnosc(t);
 
       pole.querySelectorAll('[data-gora]').forEach(b =>
         b.onclick = () => przestaw(t, Number(b.dataset.gora), -1));
@@ -7382,7 +7398,8 @@ async function oknoPrzeniesienia(trasa, p) {
   const kierowcy = await listaKierowcow();
   const rysujTrasy = async (dzien) => {
     const trasy = await API.get(`/api/trasy?data=${dzien}`).catch(() => []);
-    const inne = trasy.filter(x => x.id !== trasa.id);
+    // A2 (audyt 22.12): zakończona trasa jest tylko do odczytu — serwer odmawia dołożenia punktu (409), więc jej tu nie ma.
+    const inne = trasy.filter(x => x.id !== trasa.id && x.status !== 'zakonczona' && x.status !== 'odwolana');
     const wybor = document.getElementById('pn-trasa');
     if (!wybor) return;
     wybor.innerHTML = inne.map(x => `<option value="${x.id}">${escHtml(napisNrTrasy(x) + (x.nazwa ? ' · ' + x.nazwa : ''))}

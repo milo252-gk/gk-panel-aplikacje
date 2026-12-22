@@ -27,8 +27,7 @@ async function wczytajMojaTrase(data, zPamieci) {
     const czynna = czynnaTrasaDnia(moje);
     const pelna = await API.get('/api/trasy/' + czynna.id);
     // Pusta trasa (0 punktów) nie jest „kolejną trasą do zrobienia” — nie pokazujemy jej (recenzja 2026-11-25, D4).
-    pelna.inne_trasy_dnia = moje.filter(x => x.id !== czynna.id && (x.ile || 0) > 0)
-      .map(x => ({ id: x.id, nazwa: x.nazwa, status: x.status, ile: x.ile }));
+    pelna.inne_trasy_dnia = inneTrasyDnia(moje, czynna);
     // Serwer nie wie jeszcze o zapisach, które czekają w kolejce. Bez tego
     // wejście na ekran w trakcie wysyłki cofałoby ptaszki na "do zrobienia",
     // a kierowca potwierdzałby drugi raz.
@@ -49,6 +48,13 @@ async function wczytajMojaTrase(data, zPamieci) {
     await nalozKolejke(kopia);
     return kopia;
   }
+}
+
+/* „Masz dziś jeszcze N tras” (audyt 22.12, A3): tylko trasy, które są jeszcze do zrobienia (planowana, w toku) — zakończona
+   i odwołana nie czekają na kierowcę. Pusta trasa (0 punktów) też nie (recenzja 2026-11-25, D4). Kształt wpisu bez zmian. */
+function inneTrasyDnia(trasy, czynna) {
+  return (trasy || []).filter(x => x.id !== czynna.id && (x.ile || 0) > 0 && x.status !== 'zakonczona' && x.status !== 'odwolana')
+    .map(x => ({ id: x.id, nazwa: x.nazwa, status: x.status, ile: x.ile }));
 }
 
 /* D78 (właściciel 2026-10-19: „tracąc internet nic nie przerywasz”): trasa na JUTRO pobrana z wyprzedzeniem — przy
@@ -87,7 +93,7 @@ async function pobierzTraseNaJutro(wymus) {
     if (!trasy.length) { await Kolejka.zapamietaj(klucz, null); return null; }
     const czynna = czynnaTrasaDnia(trasy);           // ta sama reguła co dziś (#16) — kopia jutra pasuje do ekranu
     const pelna = await API.get('/api/trasy/' + czynna.id);
-    pelna.inne_trasy_dnia = trasy.filter(x => x.id !== czynna.id && (x.ile || 0) > 0).map(x => ({ id: x.id, nazwa: x.nazwa, status: x.status, ile: x.ile }));
+    pelna.inne_trasy_dnia = inneTrasyDnia(trasy, czynna);
     await Kolejka.zapamietaj(klucz, pelna);
     if (typeof pobierzZdjeciaDoZabrania === 'function') pobierzZdjeciaDoZabrania(pelna);
     return pelna;
@@ -447,7 +453,7 @@ EKRANY.moja = {
             Masz dziś jeszcze ${mojaTrasa.inne_trasy_dnia.length}
             ${odmiana(mojaTrasa.inne_trasy_dnia.length, 'trasę', 'trasy', 'tras')}:
             ${mojaTrasa.inne_trasy_dnia.map(x =>
-              `<b>${escHtml(x.nazwa || 'bez nazwy')}</b> (${x.ile || 0} pkt)`).join(', ')}
+              `<b>${escHtml(napisNrTrasy(x))}</b>${escHtml(x.nazwa ? ' ' + x.nazwa : '')} (${x.ile || 0} pkt)`).join(', ')}
             — pokaże się po zamknięciu tej.</div>` : ''}
         <div class="przyciski przyciski-trasy" style="margin-top:12px">
           ${mojaTrasa.status === 'planowana' && mojaTrasa.start_o

@@ -113,6 +113,26 @@ const Mapa = (() => {
     }
   }
 
+  /* Audyt 22.12 („Gdzie są auta”): Leaflet sam słucha tylko zmiany rozmiaru OKNA. Kontener mapy zmienia rozmiar także bez niej —
+     rozwinięcie sekcji schowanej pod display:none, obrót telefonu przy schowanej karcie, zwinięcie menu — i wtedy mapa zostawała
+     z szarymi pasami albo uciętymi kafelkami. Obserwator rozmiaru kontenera woła invalidateSize (najwyżej raz na klatkę;
+     schowanej mapy nie liczymy — policzy się przy pokazaniu). Starsza przeglądarka bez ResizeObserver: jak dotąd. */
+  function pilnujRozmiaru(mapa, element) {
+    if (typeof ResizeObserver !== 'function') return;
+    let klatka = 0;
+    const obserwator = new ResizeObserver(() => {
+      if (klatka) return;
+      klatka = requestAnimationFrame(() => {
+        klatka = 0;
+        if (WSZYSTKIE.indexOf(mapa) < 0) { obserwator.disconnect(); return; }
+        if (!element.offsetWidth || !element.offsetHeight) return;
+        try { mapa.invalidateSize(); } catch (e) { /* mapa w trakcie usuwania */ }
+      });
+    });
+    obserwator.observe(element);
+    mapa.on('unload', () => obserwator.disconnect());
+  }
+
   function zaloz(element, opcje) {
     // Klasa .mapa zamyka wewnętrzne warstwy Leafletu we własnym kontekście
     // układania. Kiedyś polegało to na tym, że autor szablonu jej nie zapomni —
@@ -141,6 +161,7 @@ const Mapa = (() => {
         + 'target="_blank" rel="noopener">OpenStreetMap</a> contributors',
     }).addTo(mapa);
     WSZYSTKIE.push(mapa);
+    pilnujRozmiaru(mapa, element);
 
     // Gdyby mapa powstała PRZY otwartym oknie (ekrany ładują się asynchronicznie,
     // a ktoś już zdążył kliknąć) — od razu ma być schowana. Najpierw styl,

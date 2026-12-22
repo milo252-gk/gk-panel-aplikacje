@@ -13,7 +13,7 @@
 
 :root{
   color-scheme:light;
-  --wersja-arkusza:'trasex-8b5a19fc9121';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
+  --wersja-arkusza:'trasex-74f8d671e213';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
 
   /* ---- A) BARWY MARKI -------------------------------------------------
      Wzięte wprost z firmowych znaków — próbkowane z plików logo, nie dobrane
@@ -1297,7 +1297,7 @@ a.gk-kafelek-cel { text-decoration: none; }
 :where(button:not([aria-label]), #k-wstecz, #k-dalej, .slaby, b) > .ik:only-child{margin-right:6px}
 /* To samo w kolorowych dopiskach i wstęgach („brak dowodu: podpis, zdjęcie”, powód nieudanej w Zaległych, wstęga w
    Ustawieniach, odnośnik „zdjęcie”): ikona stała tuż przy pierwszej literze (przegląd 2026-12-05). */
-:where(span[style], .dopisek, .wstega, a:not([aria-label]), p.z-ikona) > .ik:only-child{margin-right:6px}
+:where(span[style], div[style], .dopisek, .wstega, a:not([aria-label]), p.z-ikona) > .ik:only-child{margin-right:6px}   /* div[style]: audyt 22.12 (C3) — „Kierowca w trasie” w oknie punktu */
 .miniatura button > .ik:only-child, .znak-zwiniecia > .ik:only-child{margin-right:0}
 /* „Wyłącz” przy „WZ — transport wewnętrzny” ma aria-label (pełna nazwa dla czytnika), więc reguła wyżej zerowała odstęp — ikona X
    stała przy literze. Ten sam odstęp 6 px co „+ WZ” obok (przegląd 18.12 #6). */
@@ -1717,7 +1717,7 @@ dialog.dp-lightbox:not([open]){display:none}
 .trasa-skrot-glowne .plakietka{margin-left:8px; vertical-align:1px}
 .trasa-skrot>.przyciski{flex:none; max-width:100%}
 /* Ekran trasy (decyzja właściciela 17.12): pola trasy zawsze na wierzchu karty, pod nagłówkiem z numerem, stanem i postępem —
-   bez „Zmień dane trasy”. Komputer od 1280 px: sześć pól w jednym rzędzie (układ ma najdłuższe napisy — szersza kolumna,
+   bez „Zmień dane trasy”. Komputer od 1440 px (audyt 22.12; dawniej 1280): sześć pól w jednym rzędzie (układ ma najdłuższe napisy — szersza kolumna,
    godzina — węższa); węższy komputer — dwa rzędy po trzy; telefon — dzień i godzina obok siebie, listy wyboru każda na całą
    szerokość (w połowie ekranu „— nie przydzielono —” się nie mieści). Uwagi dla kierowcy pod nimi na całą szerokość. Pola zablokowane (trasa zakończona, odwołana) jak
    zablokowane pola w oknach i Ustawieniach. */
@@ -1735,7 +1735,9 @@ dialog.dp-lightbox:not([open]){display:none}
 .trasa-dane .wiecej-trasy{margin-top:var(--odstep-8)}
 .trasa-nowa-przyciski{margin-top:var(--odstep-12)}
 .trasa-dane input:disabled,.trasa-dane textarea:disabled,.trasa-dane select:disabled{opacity:.7; cursor:not-allowed}
-@media (min-width:821px) and (max-width:1279px){ .trasa-pola{grid-template-columns:repeat(3, minmax(0, 1fr))} }
+/* Audyt 22.12 (C1): przy 1280–1439 px w sześciu kolumnach ucinało się „— domyślne miejsce —” i auto z rejestracją — dwa rzędy
+   po trzy pola aż do 1439 px (od 1440 px sześć w jednym rzędzie jak dotąd). */
+@media (min-width:821px) and (max-width:1439px){ .trasa-pola{grid-template-columns:repeat(3, minmax(0, 1fr))} }
 @media (max-width:820px){ .trasa-pola{grid-template-columns:repeat(2, minmax(0, 1fr))} .trasa-pola>label:nth-child(n+3){grid-column:1 / -1} }
 /* Wiersz punktu w edytorze trasy: „Szczegóły” ma swoją wysokość, nie wysokość kolumny strzałek. */
 .przystanek .prawo .przyciski{align-items:center}
@@ -1915,7 +1917,22 @@ details.dla-serwisu>div{padding:4px 0 0 12px; border-left:2px solid var(--ramka)
    nie mieści się w jednym rzędzie (Dzień i Tydzień na 1366 px), łamie się na drugi rząd — bez przycisku „trzy kropki”.
    Gdzie „Pobierz” i import stoją w pasku, „Więcej” bez innych pozycji (np. Tydzień albo Lista u osoby bez „Czyszczenia”) byłoby puste. */
 @media (min-width:821px){
-  .pasek-narzedzi>.menu-wiecej:not(:has(.menu-wiecej-lista>:not(.wiecej-pobierz):not(.wiecej-import))){display:none}
+  .pasek-narzedzi>.menu-wiecej:not(:has(.menu-wiecej-lista>:not(.wiecej-pobierz):not(.wiecej-import):not(.wiecej-widok))){display:none}
+}
+/* Audyt 22.12 (C1): na komputerze 1280–1439 px pasek Dzień/Tydzień/Lista (przełącznik, data, ← Dziś →, „+ Nowa trasa”,
+   „Wczytaj zamówienia”, „Więcej”) nie mieścił się w jednym rzędzie i „Więcej” spadało samo do drugiego. Właściciel 22.12:
+   „Wczytaj zamówienia” zostaje w pasku (T-08) — w tym zakresie do „Więcej” idą rzadsze widoki „Zapisane trasy” i „Kalendarz”
+   (otwarty widok zostaje widoczny w przełączniku). Od 1440 px przełącznik ma wszystkie pięć widoków jak dotąd. */
+.menu-wiecej-lista .wiecej-widok{display:none}
+@media (min-width:821px) and (max-width:1439px){
+  /* Tylko w pasku, który ma te pozycje w „Więcej” (Dzień, Tydzień, Lista) — Kalendarz i Zapisane trasy mają własny pasek. */
+  .pasek-narzedzi:has(.wiecej-widok) .przelacznik-widoku>#t-widok-zapisane:not([aria-pressed="true"]),
+  .pasek-narzedzi:has(.wiecej-widok) .przelacznik-widoku>#t-widok-kalendarz:not([aria-pressed="true"]){display:none}
+  .pasek-narzedzi:has(.przelacznik-widoku) .menu-wiecej-lista .wiecej-widok{display:block}   /* jak „Powtórz wczoraj” obok */
+  .pasek-narzedzi:has(#t-widok-zapisane[aria-pressed="true"]) .wiecej-widok[data-widok-z-wiecej="t-widok-zapisane"],
+  .pasek-narzedzi:has(#t-widok-kalendarz[aria-pressed="true"]) .wiecej-widok[data-widok-z-wiecej="t-widok-kalendarz"]{display:none}
+  /* :not(...) w :has — mocniejsza od reguły „puste Więcej” wyżej (ta sama sztuczka co dawniej przy imporcie). */
+  .pasek-narzedzi:has(.przelacznik-widoku)>.menu-wiecej:has(.menu-wiecej-lista>.wiecej-widok:not(.wiecej-pobierz):not(.wiecej-import)){display:inline-flex}
 }
 
 /* T-05  Kierowca: karta „Następny punkt” na górze Mojej trasy — duże przyciski Nawiguj, Zadzwoń, Dostarczone. */
@@ -1924,7 +1941,8 @@ details.dla-serwisu>div{padding:4px 0 0 12px; border-left:2px solid var(--ramka)
 .np-nazwa{display:block; width:100%; min-height:var(--dotyk); margin:0; padding:4px 0 0; border:0; background:none; box-shadow:none;
   text-align:left; font-size:var(--pismo-20, 20px); font-weight:800; line-height:1.25; color:var(--tekst)}
 .np-adres{font-weight:600; margin-top:2px}
-.np-dopiski{margin-top:6px; font-size:var(--pismo-14); color:var(--tekst-slaby)}
+.np-dopiski{margin-top:6px; font-size:var(--pismo-14); color:var(--tekst-slaby);
+  display:flex; flex-wrap:wrap; gap:var(--odstep-4) var(--odstep-12)}   /* audyt 22.12 (C3): „12:00–…” nie skleja się z ikoną paczki — odstęp jak w wierszu punktu */
 .np-przyciski{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px}
 .np-przyciski.np-bez-telefonu{grid-template-columns:1fr}
 main .nastepny-punkt .np-przyciski>button.glowny:not(.maly){grid-column:1 / -1; min-height:56px; font-size:var(--pismo-16)}
@@ -2358,6 +2376,13 @@ div.sp-wiersz > .sp-srodek:hover{filter:none}
 .pasek-czeka-wyslij{min-height:var(--dotyk-maly); padding:4px 16px; font-size:var(--pismo-14); font-weight:700;
   border-radius:var(--promien-8); background:var(--granat); border-color:var(--granat); color:var(--na-marce)}
 @media (min-width:821px){ .pasek-czeka{margin-left:224px; width:calc(100% - 224px)} }
+/* Audyt 22.12 (C4): pasek wjeżdżał na górę i przesuwał treść w trakcie dotyku (na hali trafiało się w inny przycisk niż
+   „Rozpocznij trasę”). Teraz to nakładka pod nagłówkiem — pojawienie się i zniknięcie paska nie rusza treści. Gdy widać
+   pasek połączenia (brak sieci — stan długi), żółty pasek zostaje pod nim w zwykłym układzie, jak dotąd. */
+.pasek-czeka{position:fixed; left:0; right:0; box-shadow:var(--cien)}
+@media (min-width:821px){ .pasek-czeka{left:224px; margin-left:0; width:auto} }
+.pasek-polaczenia:not([hidden]) ~ .pasek-czeka{position:sticky; box-shadow:none}
+@media (min-width:821px){ .pasek-polaczenia:not([hidden]) ~ .pasek-czeka{margin-left:224px; width:calc(100% - 224px)} }
 
 /* ---- menu: wersja na samym dole ---- */
 .menu-wersja{padding:4px 16px 8px; font-size:var(--pismo-13); color:var(--na-marce); opacity:.6; user-select:text}
@@ -2810,4 +2835,16 @@ td.liczba,th.liczba{text-align:right; white-space:nowrap}
                      background:linear-gradient(to bottom, transparent, var(--marka-tlo)); pointer-events:none;
                      opacity:0; transition:opacity .15s ease}
 .menu.da-sie-przewinac .menu-stopka::before{opacity:1}
+
+/* × w „Więcej” na telefonie (właściciel 22.12) — wymiary jak .hala-szuflada-zamknij w GK Produkcja: prawy górny róg nagłówka (4 px od
+   krawędzi), cel dotyku --dotyk (52 px na telefonie = --dotyk-maly hali), ikona `zamknij` 20 px, biel menu z przezroczystością .8.
+   Imię nie wchodzi pod ×. Na komputerze menu stoi na stałe — bez ×. Zamyka też dotknięcie obok, gest w lewo i Esc (app.js). */
+.menu-naglowek{position:relative}
+.menu .menu-zamknij{position:absolute; top:var(--odstep-4); right:var(--odstep-4); width:var(--dotyk); min-width:0; height:var(--dotyk);
+                    min-height:0; display:inline-flex; align-items:center; justify-content:center; gap:0; padding:0; border:0;
+                    border-radius:var(--promien-8); background:none; color:var(--na-marce); opacity:.8; box-shadow:none}
+.menu .menu-zamknij .ikona-menu{width:auto}
+.menu .menu-zamknij svg{display:block; width:20px; height:20px}
+@media (max-width:820px){ .menu-imie{padding-right:36px} }
+@media (min-width:821px){ .menu .menu-zamknij{display:none} }
 /* ==================================== koniec SPÓJNOŚĆ Z GK PRODUKCJA (22.12) === */
