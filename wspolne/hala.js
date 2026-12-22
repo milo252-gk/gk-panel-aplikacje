@@ -2261,6 +2261,17 @@
     /* E2 (1.50.0): przedrostki tras modułów dostępnych roli osoby (modulyOsoby) — własna aplikacja zawsze, np. kierownik UR
        w Panelu także /api/v1/ur/…; uprawnienie i tak sprawdza hub (role trasy rozszerzenia). */
     const przedrostkiModulow = () => modulyOsoby(h.pracownik, o.aplikacja, h.kontrakt).map(m => `/api/v1/${m}/`);
+    /* 22.12.2026 (właściciel): wersja wydania serwera GK z GET /api/v1/info → wydanie („2026.12.22-1018”) — „wersja 22.12.2026” na dole
+       menu (HalaAktualizacja.wpiszWersje). Jedno zapytanie na stronę (wynik w pamięci); błąd sieci → '' i następne wołanie pyta jeszcze raz.
+       Stary hub bez pola → ''. Nic nie zapisuje w pamięci telefonu. */
+    let wydanieSerwera = null;
+    h.wydanie = () => {
+      if (!wydanieSerwera) {
+        wydanieSerwera = api('GET', '/api/v1/info', undefined, { bezSesji: true })
+          .then(d => (d && typeof d.wydanie === 'string' ? d.wydanie : ''), () => { wydanieSerwera = null; return ''; });
+      }
+      return wydanieSerwera;
+    };
     h.zapytaj = (metoda, sciezka, cialo) => {
       const wlasna = `/api/v1/${o.aplikacja}/`;
       // „..” przeglądarka rozwija przed wysłaniem — /api/v1/ur/../admin/… trafiłoby poza rozszerzenie.

@@ -1520,8 +1520,15 @@ dialog.ma-x :is(h2, h3):first-of-type { padding-right: 44px; }
 .hala-ustawienia-grupa > h2 { margin: 0 0 var(--odstep-8); font-size: var(--pismo-13); font-weight: 700; text-transform: none; color: var(--tekst); }
 .hala-ustawienia-grupa + .hala-ustawienia-grupa { padding-top: var(--odstep-12); border-top: 1px solid var(--ramka); }
 .hala-ustawienia-grupa > nav { margin: 0; }
-/* 21.12: „Kody QR aplikacji” pod kartą Moje konto (tylko komputer) — odstęp jak między kartami. */
+/* 21.12: „Kody QR aplikacji” pod kartą Moje konto — odstęp jak między kartami (Kody tylko na komputerze; od 22.12 w modułach zamiast
+   karty jest wiersz „Moje konto” ze strzałką — ekran Moje konto, HalaKonto.ekranKonta). */
 .hala-ustawienia-grupa > [data-moje-konto] + nav { margin-top: var(--odstep-12); max-width: 560px; }
+/* 22.12 (właściciel: Ustawienia „jak w Strefie”): wiersz Ustawień — napis zajmuje miejsce, na końcu szara strzałka › (jak lista Ustawień
+   w Zakładzie i w GK Strefa Płyt). Ikona z lewej zostaje taka, jak ją rysuje lista aplikacji (UR/KJ .menu, Lider .menu-wiecej). */
+/* Przycisk (Kody QR aplikacji) wyrównany jak link (Moje konto) — przyciski list UR/KJ mają domyślnie napis na środku. */
+.hala-ustawienia-wiersz { justify-content: flex-start; text-align: left; }
+.hala-ustawienia-wiersz > .hala-ustawienia-napis { flex: 1 1 auto; min-width: 0; }
+.hala-ustawienia-wiersz > .ik:last-child { margin: 0 0 0 auto; color: var(--tekst-slaby); }
 /* KONTO-PERSONALIZACJA-KONIEC */
 
 /* ------------------------------------------------ powiększenie zdjęcia (rdzen.js → HalaRdzen.powiekszenie; UR, KJ)

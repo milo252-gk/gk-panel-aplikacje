@@ -37,6 +37,16 @@ body.gk-powloka:not(.gk-powloka-z-menu) #menu-powloki { display: none !important
   #menu-powloki > .gk-powloka-kreska { margin-top: auto; border-top: 1px solid var(--menu-kreska); }
   #menu-powloki > .gk-powloka-kreska ~ .hala-menu-stopka { margin-top: 0; border-top: 0; }
 }
+/* Audyt 22.12 (pkt 4): dół menu (kreska z Ustawieniami, Instrukcja, Wyloguj, wersja) przyklejony — lista nad nim się przewija. Odległość od
+   dołu (--gk-dol) liczy powloka.js → przypnijDol. Tło nieprzezroczyste (przewijane pozycje chowają się pod spodem); stan najechania
+   i wybrania to ta sama półprzezroczysta warstwa co w hala.css, tylko położona na tle menu. */
+@media (min-width: 821px) {
+  #menu-powloki > .gk-powloka-przypiete { position: sticky; bottom: var(--gk-dol, 0px); z-index: 1; --gk-nakladka: transparent;
+    background: linear-gradient(var(--gk-nakladka), var(--gk-nakladka)), var(--marka-tlo); }
+  #menu-powloki > .gk-powloka-przypiete:hover { --gk-nakladka: var(--menu-hover); }
+  #menu-powloki > .gk-powloka-przypiete:is([aria-current="page"], [aria-current="true"], [aria-selected="true"], .wybrany, .aktywny) {
+    --gk-nakladka: var(--menu-wybrany); }
+}
 /* „Zgłoś awarię” z Panelu (button.menu-akcja) — jak w panel.css: na telefonie czerwony napis, na komputerze ikona w akcencie menu. */
 @media (min-width: 821px) {
   #menu-powloki > button.gk-powloka-akcja { margin-top: var(--odstep-8); }

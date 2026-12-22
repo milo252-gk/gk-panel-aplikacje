@@ -429,6 +429,7 @@
     zakladka: 'wiecej',
     rysuj(el) {
       global.HalaKonto.ekranUstawien(el, hala, { aplikacja: 'kj', kody: true, komunikat: (t, r) => KJ.komunikat(t, r), wyloguj,
+        konto: global.HalaKonto.ekranKonta ? { adres: '#konto' } : null,   // 22.12: wiersz „Moje konto” ze strzałką (stara kopia konto.js — dawna karta)
         grupy: [
           { tytul: 'Ludzie', pozycje: global.Hala.mozeUrlopyZespolu(hala.pracownik) ? [{ tekst: 'Urlopy zespołu', ikona: 'urlop', adres: '#urlopy' }] : [] },
           { tytul: 'Więcej ustawień', pozycje: [...(KJ.kierownikKJ() ? [{ tekst: W.tytulKatalogu(true), ikona: 'dane', adres: '#katalog' }] : []),
@@ -436,6 +437,15 @@
         ] });
     },
   }));
+  /* Moje konto (22.12, właściciel: wiersz „Moje konto” ze strzałką wszędzie — jak Zakład i Strefa): osobny ekran z powrotem „Ustawienia” (powrót);
+     z Ustawień powrót do „Więcej” jak dotąd — bez dwóch linków powrotu naraz. */
+  KJ.ekran('konto', zPowrotem({
+    zakladka: 'wiecej',
+    rysuj(el) {
+      if (!global.HalaKonto.ekranKonta) { KJ.idz('ustawienia'); return; }
+      global.HalaKonto.ekranKonta(el, hala, { aplikacja: 'kj', komunikat: (t, r) => KJ.komunikat(t, r), wyloguj });
+    },
+  }, ['ustawienia', 'Ustawienia']));
 
   // 21.12 (właściciel, „wszędzie jak w Strefie”: Pulpit + 3 + Więcej): KPI (menu `.w-wiecej`) na telefonie jest tu, na górze listy.
   // STYL-GK §8: dolny pasek telefonu ma najwyżej 4 ekrany + Więcej, więc Reklamacje (menu `.w-wiecej`) są na telefonie tutaj;

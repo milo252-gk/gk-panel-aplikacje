@@ -601,12 +601,22 @@
     zakladka: 'wiecej',
     rysuj(el) {
       global.HalaKonto.ekranUstawien(el, hala, { aplikacja: 'ur', kody: true, komunikat: (t, r) => UR.komunikat(t, r), wyloguj,
+        konto: global.HalaKonto.ekranKonta ? { adres: '#konto' } : null,   // 22.12: wiersz „Moje konto” ze strzałką (stara kopia konto.js — dawna karta)
         grupy: [
           { tytul: 'Ludzie', pozycje: global.Hala.mozeUrlopyZespolu(hala.pracownik) ? [{ tekst: 'Urlopy zespołu', ikona: 'urlop', adres: '#urlopy' }] : [] },
           { tytul: 'Więcej ustawień', pozycje: global.Hala.skrotyDoPanelu(hala.pracownik).map(s => ({ tekst: s.tekst, ikona: s.ikona || 'ustawienia', adres: s.adres })) },
         ] });
     },
   }));
+  /* Moje konto (22.12, właściciel: wiersz „Moje konto” ze strzałką wszędzie — jak Zakład i Strefa): osobny ekran z powrotem „Ustawienia” (powrót);
+     z Ustawień powrót do „Więcej” jak dotąd — bez dwóch linków powrotu naraz. */
+  UR.ekran('konto', zPowrotem({
+    zakladka: 'wiecej',
+    rysuj(el) {
+      if (!global.HalaKonto.ekranKonta) { UR.idz('ustawienia'); return; }
+      global.HalaKonto.ekranKonta(el, hala, { aplikacja: 'ur', komunikat: (t, r) => UR.komunikat(t, r), wyloguj });
+    },
+  }, ['ustawienia', 'Ustawienia']));
 
   // 21.12 (właściciel, „wszędzie jak w Strefie”: Pulpit + 3 + Więcej): KPI (menu `.w-wiecej`) na telefonie jest tu, na górze listy, z ikoną z menu.
   // STYL-GK §8: Plan (menu `.w-wiecej`) jest na telefonie tylko tutaj (dolny pasek: najwyżej 4 ekrany + Więcej); #plan działa jak dawniej.

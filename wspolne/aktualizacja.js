@@ -122,28 +122,49 @@
   /* Stopka „Moje konto” (STYL-GK §3, §5): człowiek widzi krótkie „wersja X” — stempel bez przedrostka aplikacji
      (`panel-…`), a bez workera (http) wersję klienta. Pełny opis zostaje w podpowiedzi (title) — dla serwisu.
      Czysta funkcja — test: klient-testy.js. */
-  function wersjaDlaLudzi(klient, stempelAplikacji, aplikacja) {
+  /* 22.12.2026 (właściciel): data wydania serwera — „2026.12.22-1018” → „22.12.2026” (tak samo GK Strefa Płyt, app.js → dataWydania).
+     Inny tekst → '' (stary hub bez pola `wydanie`, piaskownica, bez sieci). Czysta funkcja — test: klient-testy.js. */
+  function dataWydania(w) {
+    const m = /^(\d{4})\.(\d{2})\.(\d{2})-\d{4}$/.exec(String(w || ''));
+    return m ? `${m[3]}.${m[2]}.${m[1]}` : '';
+  }
+
+  /* wydanie (22.12) — wersja wydania serwera z GET /api/v1/info: jest → „wersja 22.12.2026” (w obu aplikacjach ten sam napis), a pełny kod
+     (wydanie, klient, stempel) w podpowiedzi — do zgłaszania błędów. Brak → dawny napis (stempel albo wersja klienta). */
+  function wersjaDlaLudzi(klient, stempelAplikacji, aplikacja, wydanie) {
     const s = String(stempelAplikacji || '');
     const k = klient || '?';
     const krotki = s && aplikacja && s.startsWith(aplikacja + '-') ? s.slice(aplikacja.length + 1) : s;
-    return { tekst: 'wersja ' + (krotki || k), szczegoly: s ? `klient ${k} · aplikacja ${s}` : `klient ${k}` };
+    const data = dataWydania(wydanie);
+    const szczegoly = s ? `klient ${k} · aplikacja ${s}` : `klient ${k}`;
+    return { tekst: 'wersja ' + (data || krotki || k), szczegoly: data ? `wydanie ${wydanie} · ${szczegoly}` : szczegoly };
   }
 
   /* Przegląd Panelu GK 15.12 (B5): stopka menu rysuje się przy starcie, zanim service worker zdąży założyć pamięć — wtedy stempla
      jeszcze nie ma i menu pokazywało „wersja 0.33.0” (klient), a „Więcej” otwarte chwilę później „wersja 4af2f0792953” (stempel). Bez
      stempla czekamy więc na gotowego workera (serviceWorker.ready) i wpisujemy stempel jeszcze raz — wszędzie ten sam tekst. Bez workera
      (http) ready nigdy nie przychodzi i zostaje wersja klienta, też jednakowa w obu miejscach. */
-  function wpiszWersje(element, aplikacja) {
+  /* hala (22.12, opcjonalnie) — instancja Hala.utworz: hala.wydanie() pyta hub o wersję wydania serwera (/api/v1/info); po odpowiedzi
+     napis zmienia się na datę wydania. Bez hali, bez sieci albo bez pola — zostaje dawny napis. */
+  function wpiszWersje(element, aplikacja, hala) {
     if (!element) return;
     const klient = (global.Hala && global.Hala.WERSJA) || '?';
-    const wpisz = s => { const w = wersjaDlaLudzi(klient, s, aplikacja); element.textContent = w.tekst; element.title = w.szczegoly; };
+    let ostatniStempel = '', wydanie = '';
+    const wpisz = s => {
+      if (s) ostatniStempel = s;
+      const w = wersjaDlaLudzi(klient, ostatniStempel, aplikacja, wydanie);
+      element.textContent = w.tekst; element.title = w.szczegoly;
+    };
     wpisz('');
     stempel(aplikacja).then(s => {
       if (s) { wpisz(s); return; }
       const sw = nav && nav.serviceWorker;
       if (sw && sw.ready) sw.ready.then(() => stempel(aplikacja)).then(s2 => { if (s2) wpisz(s2); }, () => {});
     }, () => {});
+    if (hala && typeof hala.wydanie === 'function') {
+      Promise.resolve(hala.wydanie()).then(w => { if (w && dataWydania(w)) { wydanie = w; wpisz(''); } }, () => {});
+    }
   }
 
-  global.HalaAktualizacja = { pilnuj, opisWersji, wpiszWersje, wersjaDlaLudzi, zajetyWspolnie };
+  global.HalaAktualizacja = { pilnuj, opisWersji, wpiszWersje, wersjaDlaLudzi, dataWydania, zajetyWspolnie };
 })(window);

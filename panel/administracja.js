@@ -147,7 +147,9 @@
     const dostepne = W.czesciAdministracji(P.dostepAdministracji());
     czesc = W.czescAdministracji(czesc, dostepne);
     // Sama jedna część (Prezes, konto bez innych praw: Moje konto) — bez chipów, od razu treść.
-    // 21.12: na komputerze pod „Moje konto” pozycja „Kody QR aplikacji” (okno, nie część) — Prezes ma wtedy spis z dwiema pozycjami.
+    // 21.12: pod „Moje konto” pozycja „Kody QR aplikacji” (okno, nie część) — Prezes ma wtedy spis z dwiema pozycjami.
+    // 22.12 (właściciel: „Tylko w menu”): na telefonie Kody QR są na górze „Więcej” — bez dubla w Ustawieniach; na komputerze
+    // w grupie „Moje konto” spisu (Moje konto, Kody QR aplikacji).
     const kodyWSpisie = dostepne.includes('konto') && !telefon();
     $('admin-chipy').hidden = dostepne.length + (kodyWSpisie ? 1 : 0) < 2;
     rysujZespol(admin || czesc !== 'pracownicy');
@@ -187,10 +189,11 @@
   }
 
   /* K-P11 (wybór właściciela 2026-12-07): Ustawienia na telefonie zaczynają się listą dużych przycisków jeden pod drugim zamiast rzędu
-     chipów; po wyborze otwiera się część z przyciskiem powrotu do listy („‹ Ustawienia”). Lista powstaje z tych samych chipów (kody, ikony,
+     chipów; po wyborze otwiera się część z przyciskiem powrotu do listy („Ustawienia” (powrót)). Lista powstaje z tych samych chipów (kody, ikony,
      nazwy, grupy — jedno źródło), a co pokazać, rozstrzyga CSS (≤ 820 px, klasy `z-lista` i `na-liscie`) — na komputerze zostają chipy.
-     Grupa z nagłówkiem (Ludzie, Zakład, od P-8 17.12 także Serwer) dostaje mały tytuł; grupa jednej części o tej samej nazwie (Moje konto) — sam przycisk,
-     odsunięty od poprzedniej grupy. Bez listy: jedna część (Prezes — samo Moje konto). */
+     Grupa z nagłówkiem (Ludzie, Zakład, od P-8 17.12 także Serwer) dostaje mały tytuł; grupa bez nagłówka (Aktualizacja serwera) — sam przycisk,
+     odsunięty od poprzedniej grupy; od 22.12 „Moje konto” ma nagłówek na komputerze (Moje konto, Kody QR aplikacji — jak w Strefie), na
+     telefonie sam przycisk (Kody QR są tam tylko w „Więcej”). Bez listy: jedna część (Prezes — samo Moje konto). */
   let naLiscie = true;
   function rysujWybor() {
     const widok = $('administracja'), wybor = $('admin-wybor');
@@ -200,7 +203,7 @@
     // Nagłówki grup tylko wtedy, gdy grup jest więcej niż jedna z nagłówkiem (lider UR: Moje konto + Urlopy — słowo „Ludzie” nic nie porządkuje).
     const zNaglowkiem = [...document.querySelectorAll('#admin-chipy .admin-grupa')].filter(g => !g.hidden && g.querySelector('.admin-grupa-nazwa'));
     widok.classList.toggle('z-grupami', zLista && zNaglowkiem.length > 1);
-    // Lista telefonu bez „Kody QR aplikacji” (na telefonie są na górze „Więcej” — bez dubla).
+    // Lista telefonu bez „Kody QR aplikacji” (właściciel 22.12: „Tylko w menu” — na telefonie są na górze „Więcej”, bez dubla).
     const chipy = [...document.querySelectorAll('#admin-chipy .chip')].filter(b => !b.hidden && !('kodyAplikacji' in b.dataset));
     const nazwa = b => b.textContent.trim();
     const wybrany = chipy.find(b => b.dataset.czesc === czesc);
@@ -212,13 +215,16 @@
     const odcisk = zLista ? chipy.map(b => b.dataset.czesc).join() + (widok.classList.contains('z-grupami') ? '+g' : '') : '';
     if (wybor.dataset.odcisk === odcisk) return;
     wybor.dataset.odcisk = odcisk;
+    // 22.12 (jak w Strefie): każdy wiersz listy kończy szara strzałka › — „tu wchodzisz dalej”.
     const przycisk = (b, klasa) => `<button type="button" class="admin-drzwi-przycisk${klasa}" data-czesc="${esc(b.dataset.czesc)}">${
-      P.ik((b.querySelector('[data-ikona]') || { dataset: {} }).dataset.ikona || 'ustawienia')}${esc(nazwa(b))}</button>`;
+      P.ik((b.querySelector('[data-ikona]') || { dataset: {} }).dataset.ikona || 'ustawienia')}<span>${esc(nazwa(b))}</span>${P.ik('szewron-prawo')}</button>`;
     wybor.innerHTML = zLista ? [...document.querySelectorAll('#admin-chipy .admin-grupa')].map((g, i) => {
       const w = chipy.filter(b => g.contains(b));
       const zGrupami = widok.classList.contains('z-grupami');
-      const tytul = zGrupami && (g.querySelector('.admin-grupa-nazwa') || {}).textContent;
+      let tytul = zGrupami && (g.querySelector('.admin-grupa-nazwa') || {}).textContent;
       if (!w.length) return '';
+      // Grupa jednej pozycji o tej samej nazwie (na telefonie „Moje konto” bez Kodów QR) — sam przycisk, bez powtórzonego nagłówka.
+      if (tytul && w.length === 1 && nazwa(w[0]) === tytul) tytul = '';
       return tytul ? `<h3 class="admin-grupa-nazwa">${esc(tytul)}</h3>${w.map(b => przycisk(b, '')).join('')}`
         : w.map(b => przycisk(b, i && zGrupami ? ' osobno' : '')).join('');
     }).join('') : '';

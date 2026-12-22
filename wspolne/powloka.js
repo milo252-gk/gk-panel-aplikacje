@@ -955,6 +955,35 @@
     w.addEventListener('click', () => (stan.wiecejOtwarte ? zamknijWiecej() : otworzWiecej()));
     nav.insertBefore(w, stopka);
     stopkaInstrukcji(stopka);
+    przypnijDol(nav);
+  }
+
+  /* Audyt 22.12 (pkt 4): na komputerze po rozwinięciu „Więcej” lista menu była dłuższa niż okno (1366 × 860) i stopka z wersją wychodziła
+     pod dolną krawędź. Teraz lista się przewija, a dół — kreska z Ustawieniami, Instrukcja, Wyloguj i wersja — stoi zawsze widoczny, jak
+     w szufladzie telefonu. Pozycje dołu są dziećmi tego samego <nav> (wygląd z hala.css idzie po `.hala-menu > :is(a, button)`), więc
+     zamiast owijać je w osobny blok przyklejamy każdą (position: sticky, powloka.css) z odległością od dołu równą wysokości tego, co stoi
+     pod nią. Telefon (pasek dolny) — bez przyklejania. Liczymy po każdym rysowaniu menu, po zmianie stopki (wersja dochodzi później) i okna. */
+  function przypnijDol(nav) {
+    if (!nav) return;
+    const komputer = !!(global.matchMedia && global.matchMedia('(min-width: 821px)').matches);
+    const dzieci = [...nav.children];
+    const start = dzieci.findIndex(x => x.classList.contains('gk-powloka-kreska'));
+    let dol = 0;
+    for (let i = dzieci.length - 1; i >= 0; i--) {
+      const x = dzieci[i];
+      const wDole = komputer && (x.classList.contains('hala-menu-stopka') || (start >= 0 && i >= start));
+      x.classList.toggle('gk-powloka-przypiete', wDole);
+      if (!wDole) { x.style.removeProperty('--gk-dol'); continue; }
+      x.style.setProperty('--gk-dol', dol + 'px');
+      dol += x.getBoundingClientRect().height;      // schowana pozycja (Więcej telefonu) ma 0
+    }
+    if (!nav.gkPrzypiety) {
+      nav.gkPrzypiety = true;
+      const znowu = () => przypnijDol(nav);
+      global.addEventListener('resize', znowu);
+      const st = nav.querySelector('.hala-menu-stopka');
+      if (st && global.ResizeObserver) new global.ResizeObserver(znowu).observe(st);
+    }
   }
 
 
@@ -984,9 +1013,13 @@
       w.id = 'powloka-wersja';
       stopka.append(w);
     }
-    if (w.dataset.modul !== stan.glowny && global.HalaAktualizacja) {
-      w.dataset.modul = stan.glowny;
-      global.HalaAktualizacja.wpiszWersje(w, stan.glowny);
+    // 22.12 (właściciel): data wydania serwera — hala modułu głównego pyta hub (/api/v1/info); ramka zgłasza się chwilę po pierwszym
+    // rysowaniu menu, więc wersję wpisujemy jeszcze raz, gdy hala już jest.
+    const halaGlownego = (stan.moduly_[stan.glowny] || {}).hala || null;
+    const klucz = stan.glowny + (halaGlownego ? ':hala' : '');
+    if (w.dataset.modul !== klucz && global.HalaAktualizacja) {
+      w.dataset.modul = klucz;
+      global.HalaAktualizacja.wpiszWersje(w, stan.glowny, halaGlownego);
     }
   }
 

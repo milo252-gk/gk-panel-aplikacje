@@ -418,7 +418,8 @@
        HalaKonto.przyciskPersonalizacji(b, hala, { aplikacja, komunikat, wyloguj })   // przycisk w nagłówku — widoczny TYLKO na koncie ekranu
        HalaKonto.personalizacja(hala, { aplikacja, komunikat })                       // okno „Personalizacja” (konto ekranu; zgodność)
        HalaKonto.sekcjaKonta(el, hala, { aplikacja, komunikat, wyloguj, odrzucone })   // „Moje konto” z „Wyglądem” w Ustawieniach (konto ekranu — nic)
-       HalaKonto.ekranUstawien(el, hala, { aplikacja, komunikat, wyloguj, grupy })      // ekran „Ustawienia” Lidera, UR i KJ (telefon)
+       HalaKonto.ekranUstawien(el, hala, { aplikacja, komunikat, wyloguj, grupy, konto })   // ekran „Ustawienia” Lidera, UR i KJ (konto: wiersz „Moje konto” ze strzałką)
+       HalaKonto.ekranKonta(el, hala, { aplikacja, komunikat, wyloguj })                // osobny ekran „Moje konto” (wejście z wiersza w Ustawieniach)
        HalaKonto.mojeKonto(hala, opcje)   // zgodność ze starym kodem: otwiera Personalizację
      Konto ekranu: okno ma tylko tryb urządzenia (gk.motyw) i „Wyloguj” — konta ekranu nie ma gdzie zapisać wyglądu, a menu monitora nie
      ma Ustawień. Wygląd konta obowiązuje tylko zalogowaną osobę (HalaMotyw.bezKonta — dlaczego, w motyw.js). Bez gk-motywy.js (stara
@@ -784,6 +785,8 @@
      (decyzja właściciela 10.12, pkt 5): „Moje konto” (sekcjaKonta) zawsze pierwsza, potem grupy aplikacji — tylko niepuste.
      opcje.grupy: [{ tytul: 'Ludzie', pozycje: [{ tekst, ikona, adres } | { tekst, ikona, akcja: () => … }] }];
      opcje.lista / opcje.klasa — znacznik listy i pozycji jak w „Więcej” tej aplikacji (UR/KJ `.menu` + `.przycisk`, GK Produkcja `.menu-wiecej`).
+     opcje.konto: { adres: '#konto' } albo { akcja: () => … } — 22.12 (właściciel: „wiersz »Moje konto« ze strzałką wszędzie”, jak Zakład i Strefa):
+     „Moje konto” to wiersz, który otwiera osobny ekran (ekranKonta, z powrotem „Ustawienia” (powrót)). Bez opcji — dawna karta w treści.
      Aplikacja woła to przy każdym przerysowaniu (zmiana w hali, słowniki) — ekran rysuje się od nowa tylko, gdy zmieniła się osoba albo
      lista pozycji (odcisk); inaczej nic nie dotyka: fokus na „Zmień hasło”/„Wyloguj” zostaje, nie przybywa słuchaczy (recenzja 11.12, R6). */
   function ekranUstawien(el, hala, opcje) {
@@ -792,23 +795,39 @@
     const grupy = (o.grupy || []).filter(g => g && (g.pozycje || []).length);
     el.halaGrupy = grupy;   // akcje z ostatniego wywołania (domknięcia aplikacji) — kliknięcie czyta je stąd
     const p = hala.pracownik || {};
+    const wierszKonta = !!(o.konto && (o.konto.adres || o.konto.akcja));
     const odcisk = JSON.stringify([p.id || null, p.nazwa || '', p.role || [], o.tytul, o.lista, o.klasa, o.aplikacja || '', !!o.kody,
+      wierszKonta ? ['konto', o.konto.adres || ''] : null,
       (o.dodatki || []).map(x => x && [x.tekst, x.ikona || '', !!x.tylkoKomputer]),
       grupy.map(g => [g.tytul, g.pozycje.map(x => [x.tekst, x.ikona || '', x.adres || ''])])]);
+    el.halaKonto = o.konto;
     const konto = el.querySelector('[data-moje-konto]');
-    if (konto && el.dataset.odcisk === odcisk) return;
+    if (el.dataset.odcisk === odcisk && (konto || el.querySelector('[data-konto-ustawien]'))) return;
     if (konto && konto.halaOdepnij) konto.halaOdepnij();
     el.dataset.odcisk = odcisk;
     const ik = n => ikonaKonta(n || 'wiecej', 20);
+    // 22.12 (właściciel: Ustawienia „jak w Strefie”): wiersz = ikona, napis, na końcu szara strzałka › (.hala-ustawienia-wiersz, hala.css).
+    const wiersz = (ikona, tekst) => `${ik(ikona)}<span class="hala-ustawienia-napis">${esc(tekst)}</span>${ikonaKonta('szewron-prawo', 18)}`;
+    const klasa = esc(o.klasa) + ' hala-ustawienia-wiersz';
     el.innerHTML = `<h1>${esc(o.tytul)}</h1>
-      <section class="hala-ustawienia-grupa" aria-labelledby="hala-ustawienia-konto"><h2 id="hala-ustawienia-konto">Moje konto</h2><div data-moje-konto></div>${
-        // 21.12 (właściciel): na komputerze „Kody QR aplikacji” osobną pozycją pod Moje konto (nie w środku karty); na telefonie są na górze „Więcej”.
-        o.kody ? `<nav class="${esc(o.lista)} tylko-komputer"><button type="button" class="${esc(o.klasa)}" data-kody-ustawien>${ik('telefon')}Kody QR aplikacji</button></nav>` : ''}</section>
+      <section class="hala-ustawienia-grupa" aria-labelledby="hala-ustawienia-konto"><h2 id="hala-ustawienia-konto"${
+        // Na telefonie grupa ma sam wiersz „Moje konto” (Kody QR tylko na komputerze) — bez powtórzonego nagłówka, jak lista Zakładu.
+        wierszKonta ? ' class="tylko-komputer"' : ''}>Moje konto</h2>${
+        // 22.12: „Moje konto” ze strzałką wierszem (osobny ekran), jak w Zakładzie i w Strefie; bez opcji konto — dawna karta w treści.
+        wierszKonta ? '' : '<div data-moje-konto></div>'}${
+        // 21.12 (właściciel): „Kody QR aplikacji” osobną pozycją pod Moje konto (nie w środku karty) — tylko komputer; 22.12 (właściciel:
+        // „Tylko w menu”): na telefonie są na górze „Więcej”, bez dubla w Ustawieniach.
+        wierszKonta || o.kody ? `<nav class="${esc(o.lista)}">${wierszKonta ? (o.konto.adres
+          ? `<a class="${klasa}" href="${esc(o.konto.adres)}" data-konto-ustawien>${wiersz('osoba', 'Moje konto')}</a>`
+          : `<button type="button" class="${klasa}" data-konto-ustawien>${wiersz('osoba', 'Moje konto')}</button>`) : ''}${
+          o.kody ? `<button type="button" class="${klasa} tylko-komputer" data-kody-ustawien>${wiersz('telefon', 'Kody QR aplikacji')}</button>` : ''}</nav>` : ''}</section>
       ${grupy.map((g, i) => `<section class="hala-ustawienia-grupa" aria-labelledby="hala-ustawienia-g${i}"><h2 id="hala-ustawienia-g${i}">${esc(g.tytul)}</h2>
         <nav class="${esc(o.lista)}">${g.pozycje.map((x, j) => x.adres
-          ? `<a class="${esc(o.klasa)}" href="${esc(x.adres)}">${ik(x.ikona)}${esc(x.tekst)}</a>`
-          : `<button type="button" class="${esc(o.klasa)}" data-pozycja="${i}.${j}">${ik(x.ikona)}${esc(x.tekst)}</button>`).join('')}</nav></section>`).join('')}`;
-    sekcjaKonta(el.querySelector('[data-moje-konto]'), hala, o);
+          ? `<a class="${klasa}" href="${esc(x.adres)}">${wiersz(x.ikona, x.tekst)}</a>`
+          : `<button type="button" class="${klasa}" data-pozycja="${i}.${j}">${wiersz(x.ikona, x.tekst)}</button>`).join('')}</nav></section>`).join('')}`;
+    if (!wierszKonta) sekcjaKonta(el.querySelector('[data-moje-konto]'), hala, o);
+    const wejscie = el.querySelector('button[data-konto-ustawien]');
+    if (wejscie) wejscie.addEventListener('click', () => { const k = el.halaKonto; if (k && k.akcja) k.akcja(); });
     const kody = el.querySelector('[data-kody-ustawien]');
     if (kody) kody.addEventListener('click', () => aplikacjeNaTelefon(hala, o));
     // Podpięcie do przycisków, nie do el — po zmianie odcisku el dostaje nową treść, a słuchacz na el zostałby podwójnie.
@@ -816,6 +835,22 @@
       const [i, j] = b.dataset.pozycja.split('.').map(Number);
       b.addEventListener('click', () => { const x = el.halaGrupy[i] && el.halaGrupy[i].pozycje[j]; if (x && x.akcja) x.akcja(); });
     }
+  }
+
+  /* Ekran „Moje konto” Lidera, UR i KJ (22.12, właściciel: wiersz „Moje konto” ze strzałką wszędzie — jak Zakład i Strefa): tytuł i ta sama karta
+     co dawniej w Ustawieniach (sekcjaKonta: kto, rola, Wygląd, Zmień hasło, Wyloguj). Link powrotu („Ustawienia” (powrót)) stawia aplikacja.
+     Rysuje się od nowa tylko po zmianie osoby — fokus na „Zmień hasło” zostaje przy przerysowaniach hali (jak ekranUstawien, R6). */
+  function ekranKonta(el, hala, opcje) {
+    if (!el) return;
+    const o = Object.assign({ tytul: 'Moje konto' }, opcje || {});
+    const p = hala.pracownik || {};
+    const odcisk = JSON.stringify(['konto', p.id || null, p.nazwa || '', p.role || [], o.tytul, o.aplikacja || '']);
+    const konto = el.querySelector('[data-moje-konto]');
+    if (konto && el.dataset.odcisk === odcisk) return;
+    if (konto && konto.halaOdepnij) konto.halaOdepnij();
+    el.dataset.odcisk = odcisk;
+    el.innerHTML = `<h1>${esc(o.tytul)}</h1><div data-moje-konto></div>`;
+    sekcjaKonta(el.querySelector('[data-moje-konto]'), hala, o);
   }
 
   /* ---------------------------------------------------------------- 📱 Aplikacje na telefon (D57, 2026-10-13)
@@ -1314,7 +1349,7 @@
     const w = document.createElement('p');
     w.className = 'hala-menu-wersja';
     stopka.append(w);
-    if (global.HalaAktualizacja) global.HalaAktualizacja.wpiszWersje(w, o.aplikacja);
+    if (global.HalaAktualizacja) global.HalaAktualizacja.wpiszWersje(w, o.aplikacja, hala);   // 22.12: data wydania serwera
     // 16.12.2026: okno „Co nowego” raz po wydaniu i role dla Instrukcji zależnej od uprawnień (gk-instrukcja.js).
     if (global.GKCoNowego && o.instrukcja) global.GKCoNowego.zHala(hala, { aplikacja: o.aplikacja, instrukcja: o.instrukcja });
   }
@@ -1344,11 +1379,11 @@
     }
     const b = lista.querySelector('[data-aplikacje]');
     if (b) b.addEventListener('click', () => aplikacjeNaTelefon(hala, o));
-    if (global.HalaAktualizacja) global.HalaAktualizacja.wpiszWersje(el.querySelector('[data-wersja]'), o.aplikacja);
+    if (global.HalaAktualizacja) global.HalaAktualizacja.wpiszWersje(el.querySelector('[data-wersja]'), o.aplikacja, hala);
   }
 
   global.HalaKonto = { komunikatWejscia, pilnujWejscia, aplikacjeNaTelefon, wierszeAplikacji, arkuszKodow, bezKodu, drukujKodyAplikacji, drukujKody, drukujArkusz, wczytajZXing, svgQR, zmienHaslo, ustawKonto, zaloguj, poleLogowania, przycisk, bledyHasla, trescUstawienia,
-                       bezSieci, mojeKonto, personalizacja, trescPersonalizacji, trescWygladu, przyciskPersonalizacji, sekcjaKonta, trescSekcjiKonta, trescRoliKonta, roleKontaZKontraktu, ekranUstawien,
+                       bezSieci, mojeKonto, personalizacja, trescPersonalizacji, trescWygladu, przyciskPersonalizacji, sekcjaKonta, trescSekcjiKonta, trescRoliKonta, roleKontaZKontraktu, ekranUstawien, ekranKonta,
                        opisSynchronizacji, trescCudzych, IKONA_KONTA, powiadomienia, trescPowiadomien, ETYKIETY,
                        synchronizujWyglad, wyslijWyglad, pilnujWygladu,
                        oknoPowiadomien, dzwonek, dodajPowiadomienie, oznaczPrzeczytane, dopiszPowiadomienie, nowychPowiadomien, trescListyPowiadomien,

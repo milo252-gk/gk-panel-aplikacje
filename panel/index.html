@@ -385,10 +385,11 @@
         <div class="admin-grupa" data-grupa="serwer_gk" role="group" aria-label="Aktualizacja serwera">
         <button type="button" class="chip" data-czesc="serwer_gk" aria-pressed="false"><span class="ik" data-ikona="pobierz" data-rozmiar="16"></span>Aktualizacja serwera</button>
         </div>
-        <div class="admin-grupa" data-grupa="konto" role="group" aria-label="Moje konto">
+        <!-- 22.12 (właściciel: „jak w Strefie”): grupa „Moje konto” z nagłówkiem — Moje konto i Kody QR aplikacji (Kody tylko na komputerze — telefon: „Więcej”, właściciel 22.12). -->
+        <div class="admin-grupa" data-grupa="konto" role="group" aria-label="Moje konto"><span class="admin-grupa-nazwa" aria-hidden="true">Moje konto</span>
         <button type="button" class="chip" data-czesc="konto" aria-pressed="true"><span class="ik" data-ikona="osoba" data-rozmiar="16"></span>Moje konto</button>
         <!-- 21.12 (właściciel): na komputerze „Kody QR aplikacji” osobną pozycją Ustawień pod „Moje konto” (nie w menu bocznym i nie w środku
-             Moje konto); otwiera okno kodów aplikacji. Telefon: pierwsza pozycja „Więcej”, tu bez dubla (tylko-komputer, bez części). -->
+             Moje konto); otwiera okno kodów aplikacji (bez części). Na telefonie tylko na górze „Więcej” (właściciel 22.12: „Tylko w menu”). -->
         <button type="button" class="chip tylko-komputer" data-kody-aplikacji><span class="ik" data-ikona="telefon" data-rozmiar="16"></span>Kody QR aplikacji</button>
         </div>
         <div class="admin-grupa" data-grupa="ludzie" role="group" aria-label="Ludzie"><span class="admin-grupa-nazwa" aria-hidden="true">Ludzie</span>

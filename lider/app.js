@@ -757,7 +757,7 @@
     Lider.stan.ekran = nazwa;
     // Ekrany schowane w „Więcej” (D74) podświetlają w menu „Więcej”.
     const wMenu = nazwa === 'spedycja' && W.spedycjaNaPasku(hala.pracownik) ? 'spedycja'
-      : ['koniec', 'moje', 'rcp', 'spedycja', 'odrzucone', 'ustawienia'].includes(nazwa) ? 'wiecej' : nazwa;      // 19.12: KPI (wyniki) na pasku
+      : ['koniec', 'moje', 'rcp', 'spedycja', 'konto', 'odrzucone', 'ustawienia'].includes(nazwa) ? 'wiecej' : nazwa;      // 19.12: KPI (wyniki) na pasku
     for (const b of document.querySelectorAll('.dolny [data-ekran]')) {
       if (b.dataset.ekran === wMenu) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     }
@@ -771,6 +771,8 @@
   document.querySelector('.ekrany').addEventListener('click', ev => {
     const a = ev.target.closest('a.wstecz[href="#wiecej"]');
     if (a) { ev.preventDefault(); Lider.pokazEkran('wiecej'); }
+    // 22.12: z ekranu „Moje konto” powrót do Ustawień (link „Ustawienia” (powrót)).
+    if (ev.target.closest('a.wstecz[href="#ustawienia"]')) { ev.preventDefault(); Lider.pokazEkran('ustawienia'); }
     // Kafelek „Moje zadania w terminie” na ekranie Zmiana (wyniki.js → kafelekMoich) prowadzi do Moich wyników.
     if (ev.target.closest('a[data-moje-wyniki]')) { ev.preventDefault(); Lider.pokazEkran('wyniki'); }
   });
@@ -884,11 +886,22 @@
   Lider.ekrany.ustawienia = { rysuj: zPowrotem(el => {
     const zespol = HalaZespol.rolaZespolu((hala.pracownik || {}).role, (hala.kontrakt || {}).stale);
     HalaKonto.ekranUstawien(el, hala, { aplikacja: 'lider', kody: true, komunikat: Lider.komunikat, wyloguj, lista: 'menu-wiecej',
+      konto: HalaKonto.ekranKonta ? { akcja: () => Lider.pokazEkran('konto') } : null,   // 22.12: wiersz „Moje konto” ze strzałką (osobny ekran)
       grupy: [
         { tytul: 'Ludzie', pozycje: zespol ? [{ tekst: 'Mój zespół', ikona: 'konta', akcja: () => HalaZespol.otworz(hala, { komunikat: Lider.komunikat }) }] : [] },
         { tytul: 'Więcej ustawień', pozycje: Hala.skrotyDoPanelu(hala.pracownik).map(x => ({ tekst: x.tekst, ikona: 'ustawienia', adres: x.adres })) },
       ] });
   }) };
+  /* Moje konto (22.12, właściciel: wiersz „Moje konto” ze strzałką wszędzie — jak Zakład i Strefa): osobny ekran z powrotem „Ustawienia” (powrót);
+     z Ustawień powrót do „Więcej” jak dotąd. Przycisk Wstecz telefonu wraca tą samą drogą (historia, wHistorii). */
+  Lider.ekrany.konto = { rysuj: el => {
+    let tresc = el.querySelector(':scope > .ekran-tresc');
+    const powrot = el.querySelector(':scope > a.wstecz');
+    if (tresc && (!powrot || powrot.getAttribute('href') !== '#ustawienia')) tresc = null;
+    if (!tresc) { el.innerHTML = `<a class="wstecz" href="#ustawienia">${Lider.ik('szewron-lewo', 18)}Ustawienia</a><div class="ekran-tresc"></div>`; tresc = el.lastElementChild; }
+    if (!HalaKonto.ekranKonta) { Lider.pokazEkran('ustawienia'); return; }
+    HalaKonto.ekranKonta(tresc, hala, { aplikacja: 'lider', komunikat: Lider.komunikat, wyloguj });
+  } };
   // D98: terminowość i liczba zleceń tej osoby (wspolne/wyniki.js — ten sam ekran w UR i KJ; w Panelu pełny raport).
   // Właściciel 19.12: KPI — moje i zespołu (HalaWyniki, sekcja Zespół z serwera); pozycja paska, więc bez powrotu do „Więcej”.
   Lider.ekrany.wyniki = { rysuj: el => HalaWyniki.rysuj(el, hala, { tryb: 'moje', klucz: 'lider-wyniki', tytul: 'KPI' }) };
