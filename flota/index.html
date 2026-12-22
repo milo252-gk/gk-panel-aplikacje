@@ -58,8 +58,8 @@
 })();
 </script>
 <!-- Motywy wyglądu rodziny GK (gk-motywy.js — kopia 1:1 z huba wspolne/klient) — przed pierwszym obrazem personalizacji. -->
-<script src="gk-motywy.js?v=flotex-519fedb5466c"></script>
-<script src="gk-personalizacja.js?v=flotex-519fedb5466c"></script>
+<script src="gk-motywy.js?v=flotex-eb24104a7137"></script>
+<script src="gk-personalizacja.js?v=flotex-eb24104a7137"></script>
 <script>
 /* Personalizacja (decyzja właściciela 10.12.2026 wieczór, telefon i komputer, każda rola; od 12.12 jeden motyw GK Factory): Jak w systemie /
    Jasny / Ciemny / Wysoki kontrast, wielkość tekstu. Zapisana na KONCIE (/api/personalizacja), a w tym urządzeniu kopia pod NOWYM kluczem
@@ -86,30 +86,33 @@
 })();
 </script>
 <title>GK Flota</title>
-<link rel="manifest" href="manifest.webmanifest?v=flotex-519fedb5466c">
-<!-- Ikona na komputerze (właściciel 21.12.2026: rysunek był za mały). Chrome na Macu kładzie do Docka ikonę „maskable”
-     w całości, a ikona-maskable-512.png Androida ma rysunek zmniejszony do strefy bezpiecznej koła. Komputer (myszka, ekran
-     > 900 px, nie Android ani Chromebook) dostaje manifest-komputer.webmanifest z ikona-komputer-maskable-512.png — te same
-     pola, ten sam adres, start_url i scope (zainstalowana aplikacja zostaje tą samą). Reguła jak w GK Produkcja
-     (wspolne/klient/ikona-komputera.js) i GK Strefa Płyt; stempel ?v= zostaje. -->
+<link rel="manifest" href="manifest-komputer.webmanifest?v=flotex-eb24104a7137">
+<!-- Ikona na komputerze (właściciel 21.12.2026: rysunek był za mały). Chrome i Safari na Macu kładą do Docka ikonę
+     „maskable” w całości, a ikona-maskable-512.png Androida ma rysunek zmniejszony do strefy bezpiecznej koła. Link wskazuje
+     więc manifest-komputer.webmanifest z ikona-komputer-maskable-512.png (Safari bierze manifest z kodu strony i nie widzi
+     podmiany skryptem), a skrypt niżej na telefonie (nie myszka, ekran do 900 px, Android, Chromebook) podmienia go na
+     manifest.webmanifest — te same pola, ten sam adres, start_url i scope (zainstalowana aplikacja zostaje tą samą).
+     Reguła jak w GK Produkcja (wspolne/klient/ikona-komputera.js) i GK Strefa Płyt; stempel ?v= zostaje. -->
 <script>
 (function () {
+  var l = document.querySelector('link[rel=manifest]');
+  var naTelefon = function () {
+    if (l) l.setAttribute('href', String(l.getAttribute('href') || '').replace('manifest-komputer.webmanifest', 'manifest.webmanifest'));
+  };
   try {
     var pasuje = function (q) { return window.matchMedia(q).matches; };
     var ekran = Math.max(window.screen && screen.width || 0, window.screen && screen.height || 0);
     var ua = (window.navigator && window.navigator.userAgent) || '';
     var komputer = typeof window.matchMedia === 'function' && pasuje('(pointer: fine)')
       && pasuje('(hover: hover)') && ekran > 900 && !/Android|CrOS/.test(ua);
-    if (!komputer) return;
-    var l = document.querySelector('link[rel=manifest]');
-    if (l) l.setAttribute('href', String(l.getAttribute('href') || '').replace('manifest.webmanifest', 'manifest-komputer.webmanifest'));
-  } catch (e) { /* starsza przeglądarka: zostaje manifest telefonu */ }
+    if (!komputer) naTelefon();
+  } catch (e) { naTelefon(); /* w razie wątpliwości plik ze strefą bezpieczną */ }
 })();
 </script>
-<link rel="icon" href="ikona.svg?v=flotex-519fedb5466c">
+<link rel="icon" href="ikona.svg?v=flotex-eb24104a7137">
 <!-- iPhone nie bierze ikony z manifestu ani z SVG: na ekran początkowy
      dodaje to, co wskazuje apple-touch-icon, i to musi być PNG. -->
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=flotex-519fedb5466c">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=flotex-eb24104a7137">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="GK Flota">
@@ -117,9 +120,9 @@
      nie pod nią. Odstępy env(safe-area-inset-top) w .gora i podglądzie zdjęcia
      zostają — przy „black” są po prostu zerowe. -->
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<link rel="stylesheet" href="style.css?v=flotex-519fedb5466c">
+<link rel="stylesheet" href="style.css?v=flotex-eb24104a7137">
 <!-- Barwy motywów firmowych i karty wyboru (kopia 1:1 z huba) — po style.css, bo nadpisuje jego tokeny. -->
-<link rel="stylesheet" href="gk-motywy.css?v=flotex-519fedb5466c">
+<link rel="stylesheet" href="gk-motywy.css?v=flotex-eb24104a7137">
 <!-- Instrukcja do telefonu (przycisk „Instrukcja” na dole menu) to osobna strona: instrukcja.html (kopia offline w sw.js). -->
 </head>
 <body>
@@ -129,7 +132,7 @@
      tokenu. Bez klasy 'ukryty' formularz mrugałby przy każdym wejściu. -->
 <div id="ekran-logowania" class="logowanie ukryty">
   <form class="karta-logowania" id="form-logowania">
-    <img class="znak-logo" src="logo-gkf.png?v=flotex-519fedb5466c"
+    <img class="znak-logo" src="logo-gkf.png?v=flotex-eb24104a7137"
          alt="GK Factory" width="666" height="374">
     <h1>GK Flota</h1>
     <p class="pod">Zaloguj się imieniem i&nbsp;nazwiskiem i&nbsp;<span class="bez-lamania">hasłem</span></p>
@@ -200,7 +203,7 @@
        lokalny plik, bo program musi wstać bez internetu. -->
   <nav class="menu" id="menu">
     <div class="menu-naglowek">
-      <img class="menu-logo" src="logo-gkf.png?v=flotex-519fedb5466c" alt="GK Factory"
+      <img class="menu-logo" src="logo-gkf.png?v=flotex-eb24104a7137" alt="GK Factory"
            width="666" height="374">
       <div class="menu-imie" id="menu-imie"></div>
       <!-- 2026-11-23: trzy linie jak w aplikacjach hali — imię i nazwisko, NAZWA ROLI osoby (app.js → wejdzDoAplikacji), STAŁA nazwa programu. -->
@@ -294,26 +297,26 @@
      w sw.js. Pominięcie w sw.js daje program, który działa przy zasięgu,
      a bez zasięgu nie wstaje wcale. -->
 <!-- Wspólne dźwięki GK (kopia 1:1 z huba, .github/spojnosc.py) — przed app.js, który je podpina. -->
-<script src="gk-dzwieki.js?v=flotex-519fedb5466c"></script>
-<script src="gk-reakcje.js?v=flotex-519fedb5466c"></script>
+<script src="gk-dzwieki.js?v=flotex-eb24104a7137"></script>
+<script src="gk-reakcje.js?v=flotex-eb24104a7137"></script>
 <!-- Wspólny zestaw ikon liniowych menu (kopia 1:1 z huba, .github/spojnosc.py) — przed app.js (menuDlaRoli). -->
-<script src="gk-ikony.js?v=flotex-519fedb5466c"></script>
-<script src="gk-instrukcja.js?v=flotex-519fedb5466c"></script>
+<script src="gk-ikony.js?v=flotex-eb24104a7137"></script>
+<script src="gk-instrukcja.js?v=flotex-eb24104a7137"></script>
 <!-- Excel i PDF, import tankowań i kosztów (właściciel 2026-12-10, decyzje 4 i 5): wspólny moduł plików GK (kopia 1:1 z huba). -->
-<script src="gk-pliki.js?v=flotex-519fedb5466c"></script>
-<script src="kolejka.js?v=flotex-519fedb5466c"></script>
-<script src="gk-offline.js?v=flotex-519fedb5466c"></script>
-<script src="zdjecia.js?v=flotex-519fedb5466c"></script>
-<script src="podpis.js?v=flotex-519fedb5466c"></script>
-<script src="skrot.js?v=flotex-519fedb5466c"></script>
-<script src="app.js?v=flotex-519fedb5466c"></script>
-<script src="pojazdy.js?v=flotex-519fedb5466c"></script>
-<script src="przeglady.js?v=flotex-519fedb5466c"></script>
-<script src="awaria.js?v=flotex-519fedb5466c"></script>
-<script src="zaproszenie.js?v=flotex-519fedb5466c"></script>
-<script src="kierowca.js?v=flotex-519fedb5466c"></script>
-<script src="ustawienia.js?v=flotex-519fedb5466c"></script>
-<script src="konta.js?v=flotex-519fedb5466c"></script>
-<script src="administracja.js?v=flotex-519fedb5466c"></script>
+<script src="gk-pliki.js?v=flotex-eb24104a7137"></script>
+<script src="kolejka.js?v=flotex-eb24104a7137"></script>
+<script src="gk-offline.js?v=flotex-eb24104a7137"></script>
+<script src="zdjecia.js?v=flotex-eb24104a7137"></script>
+<script src="podpis.js?v=flotex-eb24104a7137"></script>
+<script src="skrot.js?v=flotex-eb24104a7137"></script>
+<script src="app.js?v=flotex-eb24104a7137"></script>
+<script src="pojazdy.js?v=flotex-eb24104a7137"></script>
+<script src="przeglady.js?v=flotex-eb24104a7137"></script>
+<script src="awaria.js?v=flotex-eb24104a7137"></script>
+<script src="zaproszenie.js?v=flotex-eb24104a7137"></script>
+<script src="kierowca.js?v=flotex-eb24104a7137"></script>
+<script src="ustawienia.js?v=flotex-eb24104a7137"></script>
+<script src="konta.js?v=flotex-eb24104a7137"></script>
+<script src="administracja.js?v=flotex-eb24104a7137"></script>
 </body>
 </html>
