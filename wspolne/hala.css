@@ -1387,6 +1387,8 @@ dialog.ma-x :is(h2, h3):first-of-type { padding-right: 44px; }
      dla rzędu — liczby sąsiadów stoją na jednej linii, także gdy podpis jednego łamie się na dwa wiersze. */
   :is(.pulpit-kafelki, .moje-wyniki-kafel).gk-kafelki { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 160px;
     overflow-x: auto; scroll-snap-type: x proximity; overscroll-behavior-x: contain; }
+  /* 28.12 (jak w GK Strefa Płyt): bez tego przyciąganie zjada odstęp karty i pierwszy kafelek dotyka jej lewej krawędzi. */
+  :is(.pulpit-kafelki, .moje-wyniki-kafel).gk-kafelki:not(.bez-karty) { scroll-padding-inline: var(--odstep-8); }
   /* Decyzja właściciela 22.12: przy 1–2 kafelkach wypełniają całą kartę (jeden — cała szerokość, dwa — po połowie); od 3 rząd po 160 px. */
   :is(.pulpit-kafelki, .moje-wyniki-kafel).gk-kafelki:not(:has(> .gk-kafelek:nth-child(3))) { grid-auto-columns: minmax(0, 1fr); }
   :is(.pulpit-kafelki, .moje-wyniki-kafel).gk-kafelki > .gk-kafelek { grid-column: auto; scroll-snap-align: start; }
