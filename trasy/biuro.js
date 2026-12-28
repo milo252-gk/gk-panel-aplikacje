@@ -4541,7 +4541,8 @@ EKRANY.klienci = {
    robiony w ciemno konczy sie kartoteka do recznego sprzatania.            */
 /* Import z pliku (15.12, §6.17): pola sprzedaży i stan wiersza wobec kartoteki. */
 const NAZWY_POL_SPRZEDAZY = { opiekun: 'Opiekun', status: 'Status klienta', zrodlo: 'Źródło', kwota_dostawy: 'Kwota za dostawę',
-  zwolniony_transport: 'Zwolniony z transportu', warunki: 'Warunki handlowe' };
+  zwolniony_transport: 'Zwolniony z transportu', warunki: 'Warunki handlowe', obrot_roczny: 'Roczny obrót (zł)',
+  miesiace_zakupowe: 'Miesiące zakupowe w roku' };
 function stanWierszaImportu(s) {
   const [n, k] = ({ nowy: ['nowy', 'p-planowana'], polaczony: ['połączony', 'p-dostarczone'], bez_zmian: ['bez zmian', 'p-oczekuje'],
     konflikt: ['konflikt', 'p-uwaga'] })[s] || [s || '', 'p-oczekuje'];
@@ -4600,8 +4601,8 @@ function oknoImportuPliku() {
               ${opcje((podglad.mapowanie_sprzedazy || {})[pole])}
             </select></label>`).join('')}
       </div>` : ''}
-      ${podglad.kolumny_sprzedazy_pominiete ? '<p class="male slaby">Kolumny sprzedaży (opiekun, status, źródło, warunki) zapisze tylko Szef Sprzedaży.</p>' : ''}
-      ${(podglad.konflikty || []).length ? `<details class="jak-dziala"><summary>Konflikty: ${podglad.konflikty.length} — zostaje wartość z kartoteki</summary>
+      ${podglad.kolumny_sprzedazy_pominiete ? '<p class="male slaby">Kolumny sprzedaży (opiekun, status, źródło, warunki, obrót) zapisze tylko Szef Sprzedaży.</p>' : ''}
+      ${(podglad.konflikty || []).length ? `<details class="jak-dziala"><summary>Konflikty: ${podglad.konflikty.length} — zostaje wartość z kartoteki, różnica trafi do historii klienta</summary>
         <div class="male">${podglad.konflikty.slice(0, 50).map(k => `${escHtml(k.nazwa)}: ${escHtml(NAZWY_POL_KLIENTA[k.pole] || NAZWY_POL_SPRZEDAZY[k.pole] || k.pole)}
           „${escHtml(String(k.w_trasach))}” (w pliku „${escHtml(String(k.w_pliku))}”)`).join('<br>')}</div></details>` : ''}
       <p class="male slaby" style="margin-top:12px">Pierwsze wiersze z pliku:</p>

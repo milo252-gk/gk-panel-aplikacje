@@ -3,6 +3,65 @@
   "opis": "Co nowego w GK Strefa Płyt. Okno pokazuje raz najnowszy wpis (najwyżej 5 punktów dla ról osoby, w tej kolejności); historia jest w Instrukcji. dla = role (puste = wszyscy): kierowca, biuro (Spedytor), admin (Szef Sprzedaży / Menedżer), podglad, prezes, podglad_spedytora, handlowiec, przedstawiciel, sprzedaz (ekran Sprzedaży). Punkty ułożone tak, że każda kombinacja ról mieści się w 5.",
   "wpisy": [
     {
+      "id": "2026.12.28",
+      "data": "2026-12-28",
+      "tytul": "Dosprzedaż i cele KPI na każdy miesiąc",
+      "okno": false,
+      "punkty": [
+        {
+          "tekst": "Sprzedaż → „Dosprzedaż”: stałe trasy z listą klientów. Co tydzień wyznaczona osoba dostaje telefony do nich, a liczba klientów jest celem rozmów w KPI. W święto możesz wybrać inny dzień.",
+          "dla": [
+            "admin",
+            "prezes"
+          ]
+        },
+        {
+          "tekst": "Cele KPI ustawiasz osobno na każdy miesiąc (Ustawienia → Sprzedaż), z przyciskiem „Skopiuj z poprzedniego miesiąca”. Nowe liczniki Dosprzedaży: zamówienia, wartość, skuteczność.",
+          "dla": [
+            "admin"
+          ]
+        },
+        {
+          "tekst": "Zadania → „Dosprzedaż”: telefony do klientów stałej trasy. Po telefonie zaznacz, czy rozmowa się odbyła, czy jest zamówienie i na jaką kwotę.",
+          "dla": [
+            "handlowiec",
+            "przedstawiciel",
+            "sprzedaz"
+          ]
+        },
+        {
+          "tekst": "Wczytywanie klientów i obrotów z pliku tylko dodaje: istniejące dane zostają, a różnice zapisują się w historii klienta. Przed zapisem powstaje kopia bazy.",
+          "dla": [
+            "admin"
+          ]
+        },
+        {
+          "tekst": "KPI: „Następny miesiąc” pokazuje cele na kolejny miesiąc.",
+          "dla": [
+            "prezes",
+            "handlowiec",
+            "przedstawiciel"
+          ]
+        },
+        {
+          "tekst": "Po odświeżeniu strony wraca ekran, który był ostatnio otwarty.",
+          "dla": [
+            "biuro",
+            "podglad",
+            "podglad_spedytora",
+            "admin",
+            "prezes"
+          ]
+        },
+        {
+          "tekst": "Czarne zdjęcie (zasłonięty obiektyw) program odrzuca — zrób je jeszcze raz.",
+          "dla": [
+            "kierowca"
+          ]
+        }
+      ]
+    },
+    {
       "id": "2026.12.18-2",
       "data": "2026-12-18",
       "tytul": "KPI dla zespołu, nowe paski na telefonie, WZ i załadunek",
