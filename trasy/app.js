@@ -1,7 +1,7 @@
 /* Rdzen aplikacji: logowanie, przelaczanie ekranow, rozmowa z serwerem
    i wysylanie kolejki offline.                                              */
 
-const WERSJA_SKRYPTU = 'trasex-69f4c002cd2a';   // stempluje zbuduj.py
+const WERSJA_SKRYPTU = 'trasex-d814190da8bf';   // stempluje zbuduj.py
 
 /* Pamięć przeglądarki (localStorage) — wyłącznie przez Pamiec i ZAWSZE
    z przedrostkiem „gk-trasy.”.
@@ -971,7 +971,8 @@ function oznaczSerwer(odpowiada) {
 const PAMIEC_ODPOWIEDZI = 'odp:';
 const MAKS_ODPOWIEDZI = 2 * 1024 * 1024;        // znaków JSON-a
 const MAKS_ODPOWIEDZI_OSOBY = 300;
-const BEZ_PAMIECI = /^\/api\/(zyje|zdarzenia|push\/|zaproszenie|pages\/|kopia|kopie|alarmy|blokady|gk\/|eksport|szukaj|raporty\/podpowiedz|raporty\/podzial|ikol\/|rcp\/|kamery|personalizacja)|\/mapa-link$/;
+const BEZ_PAMIECI = /^\/api\/(zyje|zdarzenia|push\/|zaproszenie|pages\/|kopia|kopie|alarmy|blokady|gk\/|eksport|szukaj|raporty\/podpowiedz|raporty\/podzial|ikol\/|rcp\/|kamery|personalizacja|portfel\/)|\/mapa-link$/;
+// portfel (28.12): obroty i marże klientów nie zostają w pamięci urządzenia.
 // personalizacja (11.12, jak GK Flota): stara kopia odpowiedzi cofnęłaby wygląd zmieniony w urządzeniu — bez programu zostaje kopia wyglądu.
 const KODY_BEZ_PROGRAMU = [502, 503, 504, 530];
 const ODSTEP_PROBY_PROGRAMU_MS = 30 * 1000;
@@ -2398,7 +2399,9 @@ function maEkranSprzedazy() {
   return jestAdministratorem() || jestPrezesem() || (!!stan.uz && stan.uz.rola === 'biuro' && funkcjeSprzedazy().includes('handlowiec'))
     || (jestPodglademSpedytora() && funkcjeSprzedazy().some(f => f === 'handlowiec' || f === 'przedstawiciel'));
 }
-const EKRANY_SPRZEDAWCY = ['dzis', 'zadania', 'szanse', 'wizyty', 'klienci', 'ustawienia', 'dostawyklientow', 'zamowienia', 'kpi'];
+const EKRANY_SPRZEDAWCY = ['dzis', 'zadania', 'szanse', 'wizyty', 'klienci', 'ustawienia', 'dostawyklientow', 'zamowienia', 'kpi', 'portfel'];
+// Portfel i finanse (28.12): każda funkcja sprzedaży i kierownictwo; Spedytor i kierowca nie. Serwer egzekwuje to samo (trasy_portfel.py).
+function maPortfel() { return tylkoSprzedaz() || maEkranSprzedazy(); }
 /* Ekran „KPI” (18.12, zgłoszenie Szefa Sprzedaży): realizację KPI całego zespołu widzą handlowcy, przedstawiciele, Szef Sprzedaży,
    Menedżer, Prezes i Spedytor (biuro, także bez funkcji sprzedaży; Podgląd Spedycji jak Spedytor). Podgląd tras i kierowca — nie.
    Serwer egzekwuje to samo (trasex.py: a_sprz_kpi, _sp_kpi_bez_funkcji). */
@@ -2441,11 +2444,11 @@ const EKRANY_PODGLADU = ['pulpit', 'trasy', 'trasa', 'ustawienia'];
 // (ekran chowa zaznaczanie i „Wyznacz nadrobienie” każdemu podglądowi; zapis /api/zalegle/przenies serwer odrzuca 403).
 const EKRANY_PREZESA = EKRANY_PODGLADU.concat(['kpi', 'zalegle']);
 // Sprzedaż (15.12): Prezes ogląda całą sprzedaż (do odczytu) — ekran Sprzedaż i Klienci (karta z historią kontaktów).
-const EKRANY_PODGLADU_SPEDYTORA = EKRANY_PODGLADU.concat(['zalegle', 'klienci', 'raporty', 'zamowienia', 'sprzedaz', 'kpi']);
+const EKRANY_PODGLADU_SPEDYTORA = EKRANY_PODGLADU.concat(['zalegle', 'klienci', 'raporty', 'zamowienia', 'sprzedaz', 'kpi', 'portfel']);
 function ekranyPodgladu() {
   if (jestPodglademSpedytora()) return maEkranSprzedazy() ? EKRANY_PODGLADU_SPEDYTORA      // bez funkcji sprzedaży — bez Sprzedaży i Zamówień
-    : EKRANY_PODGLADU_SPEDYTORA.filter(e => e !== 'sprzedaz' && e !== 'zamowienia');
-  return jestPrezesem() ? EKRANY_PREZESA.concat(['sprzedaz', 'klienci']) : EKRANY_PODGLADU;
+    : EKRANY_PODGLADU_SPEDYTORA.filter(e => e !== 'sprzedaz' && e !== 'zamowienia' && e !== 'portfel');
+  return jestPrezesem() ? EKRANY_PREZESA.concat(['sprzedaz', 'klienci', 'portfel']) : EKRANY_PODGLADU;
 }
 
 /* 18.12 (przegląd po wydaniu): adres wpisany ręcznie („#moja”, „#dzis”, „#pulpit”…) otwiera tylko ekran z zestawu roli.
@@ -2512,7 +2515,7 @@ function menuDlaRoli() {
   // „handlowiec”, „przedstawiciel”. Handlowiec i przedstawiciel nie widzą Tras ani pozycji kierowcy.
   document.querySelectorAll('.menu [data-sprzedaz]').forEach(e => {
     const dla = e.dataset.sprzedaz;
-    const widac = dla === 'panel' ? maEkranSprzedazy() : dla === 'sprzedawca' ? sprzedawca : dla === 'kpi' ? widziKpi()
+    const widac = dla === 'panel' ? maEkranSprzedazy() : dla === 'sprzedawca' ? sprzedawca : dla === 'kpi' ? widziKpi() : dla === 'portfel' ? maPortfel()
       : dla === 'handlowiec' ? jestHandlowcem() : dla === 'przedstawiciel' ? jestPrzedstawicielem() : false;
     e.classList.toggle('ukryty', !widac);
   });

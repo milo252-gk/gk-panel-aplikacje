@@ -789,6 +789,7 @@ function spWierszWizyty(v, nr, o) {
 
 /* Kliknięcia wspólnych wierszy (zadanie, szansa, wizyta) w dowolnym polu. */
 function spPodepnijListy(pole) {
+  pole.querySelectorAll('[data-sp-po-kolei]').forEach(b => b.onclick = () => spDzwonPoKolei(b.dataset.spPoKolei.split(',').map(Number)));
   pole.querySelectorAll('[data-sp-zrobione]').forEach(b => b.onclick = async ev => {
     ev.stopPropagation();
     spZrobione(Number(b.dataset.spZrobione));
@@ -1448,16 +1449,26 @@ function spPodepnijWynik(pole, z, pre, przycisk, poZapisie) {
   return zapisz;
 }
 
-function oknoZrobione(z, poZapisie) {
+/* „Dzwoń po kolei” (28.12, z testowego CRM): po zapisaniu wyniku od razu otwiera się następny klient z listy. „Pomiń” nic nie zapisuje. */
+async function spDzwonPoKolei(kolejka) {
+  const [id, ...reszta] = kolejka;
+  if (id == null) { komunikat('To już wszystkie telefony z tej listy', 'ok'); return spOdswiez(); }
+  const z = await spPobierzZadanie(id);
+  if (!z) { komunikat('Nie udało się wczytać telefonu — sprawdź połączenie i spróbuj jeszcze raz', 'blad'); return spOdswiez(); }
+  if (z.stan !== 'otwarte') return spDzwonPoKolei(reszta);
+  oknoZrobione(z, () => spDzwonPoKolei(reszta), { zostalo: reszta.length, pomin: () => spDzwonPoKolei(reszta) });
+}
+function oknoZrobione(z, poZapisie, kolejno) {
   let zapisz = null;
   okno({
-    tytul: 'Zakończ i zarejestruj wynik',
-    tresc: `<p class="slaby">${escHtml([z.temat, spNazwaTypu(z.typ), spPole(z, 'klient_nazwa'), z.dzien ? spData(z.dzien) : ''].filter(Boolean).join(' · '))}</p>
-      ${z.dosprzedaz ? spPrzyciskTelefonu(z) : ''}
+    tytul: kolejno ? z.klient_nazwa || 'Telefon' : 'Zakończ i zarejestruj wynik',
+    tresc: `${kolejno ? `<p class="male slaby">${escHtml(kolejno.zostalo ? 'Po tym zostaje: ' + spIle(kolejno.zostalo, 'telefon', 'telefony', 'telefonów') : 'To ostatni telefon z listy')}</p>` : ''}<p class="slaby">${escHtml([z.temat, spNazwaTypu(z.typ), spPole(z, 'klient_nazwa'), z.dzien ? spData(z.dzien) : ''].filter(Boolean).join(' · '))}</p>
+      ${z.dosprzedaz ? spPrzyciskTelefonu(z) + (z.dosprzedaz_cel ? `<p><strong>Cel:</strong> ${escHtml(z.dosprzedaz_cel)}</p>` : '') : ''}
       ${spHtmlWyniku(z, 'zz')}`,
     przyciski: [
-      { napis: 'Anuluj', klik: o => { spZatrzymajDyktowanie(); o(); } },
-      { napis: 'Zakończ zadanie', klasa: 'glowny', klik: () => zapisz && zapisz() },
+      { napis: kolejno ? 'Zakończ dzwonienie' : 'Anuluj', klik: o => { spZatrzymajDyktowanie(); o(); if (kolejno) spOdswiez(); } },
+      ...(kolejno && kolejno.zostalo ? [{ napis: 'Pomiń', klik: o => { spZatrzymajDyktowanie(); o(); kolejno.pomin(); } }] : []),
+      { napis: !kolejno ? 'Zakończ zadanie' : kolejno.zostalo ? 'Zapisz i następny' : 'Zapisz', klasa: 'glowny', klik: () => zapisz && zapisz() },
     ],
     poOtwarciu: pole => {
       zapisz = spPodepnijWynik(pole, z, 'zz', null, () => { zamknijOkno(); if (poZapisie) poZapisie(); else spOdswiez(); });
@@ -1560,10 +1571,59 @@ function spListaDosprzedazy(lista) {
   return [...grupy.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([, g]) => {
     const zrob = g.filter(z => z.stan === 'zrobione').length;
     const kolejno = g.filter(z => z.stan !== 'zrobione').concat(g.filter(z => z.stan === 'zrobione'));
+    const czekaja = g.filter(z => z.stan !== 'zrobione').map(z => z.id);
     return `<section class="karta"><h2>${escHtml('Trasa ' + (g[0].dosprzedaz_nazwa || ''))}${spLicznikNaglowka(`${zrob}/${g.length}`, 'zrobione / wszystkie')}</h2>
       <p class="male slaby">${escHtml('Wyjazd ' + spDzienKrotko(g[0].dosprzedaz_data) + '. Kolejność telefonów jest dowolna.')}</p>
+      ${g[0].dosprzedaz_cel ? `<p><strong>Cel:</strong> ${escHtml(g[0].dosprzedaz_cel)}</p>` : ''}
+      ${czekaja.length > 1 && spMozeZmieniac() ? `<div class="przyciski sp-po-kolei"><button type="button" class="glowny" data-sp-po-kolei="${escHtml(czekaja.join(','))}">${ikonka('telefon-sluchawka')}Dzwoń po kolei</button></div>` : ''}
       <div class="sp-lista">${kolejno.map(z => spWierszZadania(z)).join('')}</div></section>`;
   }).join('');
+}
+
+/* Wyniki osób za miesiąc albo kwartał (28.12, z testowego CRM). Okres liczy się po dniu trasy, jak tygodnie na karcie trasy. */
+function spOkresDosprzedazy(o) {
+  const [r, m] = o.miesiac.split('-').map(Number), ile = o.rodzaj === 'kwartal' ? 3 : 1, start = ile === 3 ? m - (m - 1) % 3 : m;
+  const dzien = (mm, d) => dataLokalna(new Date(r, mm, d, 12));
+  return { od: dzien(start - 1, 1), do: dzien(start - 1 + ile, 0), nazwa: ile === 3 ? `${['I', 'II', 'III', 'IV'][(start - 1) / 3]} kwartał ${r}` : spNazwaMiesiaca(o.miesiac) };
+}
+const SP_KOLUMNY_DOSP = [['wykonane', 'Wykonane', w => `${w.wykonane} z ${w.wszystkie}`], ['w_terminie', 'W terminie', w => w.w_terminie], ['po_terminie', 'Po terminie', w => w.po_terminie],
+  ['rozmowy', 'Rozmowy', w => w.rozmowy], ['zamowienia', 'Zamówienia', w => w.zamowienia],
+  ['skutecznosc', 'Skuteczność', w => (w.skutecznosc == null ? '—' : spKpiLiczba(w.skutecznosc) + '%')], ['wartosc', 'Wartość', w => spZl(w.wartosc)]];
+async function rysujWynikiDosprzedazy(pole) {
+  const o = stan._spOkresDosp = stan._spOkresDosp || { rodzaj: 'miesiac', miesiac: spMiesiac() };
+  const okres = spOkresDosprzedazy(o);
+  let w;
+  try { w = await SP.get(`/dosprzedaz/raport?od=${okres.od}&do=${okres.do}`); } catch (e) { return spPokazBlad(pole, e); }
+  if (!pole.isConnected) return;
+  const osoby = spLista(w, 'osoby');
+  const wiersz = (nazwa, x, razem) => `<tr${razem ? ' class="sp-razem"' : ''}><td data-etykieta="Osoba"><strong>${escHtml(nazwa)}</strong></td>${
+    SP_KOLUMNY_DOSP.map(([, n, f]) => `<td data-etykieta="${escHtml(n)}">${escHtml(f(x))}</td>`).join('')}</tr>`;
+  pole.innerHTML = `<div class="karta-gora"><h2>Wyniki Dosprzedaży</h2>${osoby.length && typeof menuPobierz === 'function' ? menuPobierz([{ co: 'dosprzedaz', nazwa: '', formaty: 'xlsx pdf csv'.split(' ') }]) : ''}</div>
+    <div class="pasek-narzedzi"><label>Okres<select id="sp-dw-rodzaj">${spOpcje([['miesiac', 'Miesiąc'], ['kwartal', 'Kwartał']], o.rodzaj)}</select></label>
+      <div class="tydzien-nawigacja">${nawigacjaOkresu({ wstecz: 'sp-dw-wstecz', srodek: 'sp-dw-ten', dalej: 'sp-dw-dalej' }, o.rodzaj === 'kwartal' ? 'kwartał' : 'miesiąc',
+        o.rodzaj === 'kwartal' ? 'Ten kwartał' : 'Ten miesiąc', okres.od <= dzisiaj() && dzisiaj() <= okres.do)}<span class="tydzien-zakres">${escHtml(okres.nazwa)}</span></div></div>
+    ${osoby.length ? `<div class="tabela-przewijana"><table class="tabela-karty sp-tabela"><thead><tr><th>Osoba</th>${SP_KOLUMNY_DOSP.map(([, n]) => `<th>${escHtml(n)}</th>`).join('')}</tr></thead>
+      <tbody>${osoby.map(x => wiersz(x.imie, x)).join('')}${osoby.length > 1 ? wiersz('Razem', w.razem, true) : ''}</tbody></table></div>
+      <p class="male slaby">Skuteczność = zamówienia z rozmów. „Po terminie” = wykonane po terminie albo dotąd niewykonane.</p>` : spPusto('W tym okresie nie było telefonów dosprzedażowych.')}`;
+  const ustaw = zm => { Object.assign(o, zm); rysujWynikiDosprzedazy(pole); };
+  const krok = n => { const [r, m] = o.miesiac.split('-').map(Number); ustaw({ miesiac: dataLokalna(new Date(r, m - 1 + n * (o.rodzaj === 'kwartal' ? 3 : 1), 1, 12)).slice(0, 7) }); };
+  const el = id => pole.querySelector('#' + id);
+  el('sp-dw-rodzaj').onchange = () => ustaw({ rodzaj: el('sp-dw-rodzaj').value });
+  el('sp-dw-wstecz').onclick = () => krok(-1);
+  el('sp-dw-dalej').onclick = () => krok(1);
+  el('sp-dw-ten').onclick = () => ustaw({ miesiac: spMiesiac() });
+  if (typeof GKPliki !== 'undefined') GKPliki.podepnij(pole, async x => {
+    const akt = spOkresDosprzedazy(o);
+    const kolumny = [{ nazwa: 'Osoba' }, { nazwa: 'Telefony', typ: 'liczba' }, { nazwa: 'Wykonane', typ: 'liczba' }, { nazwa: 'W terminie', typ: 'liczba' }, { nazwa: 'Po terminie', typ: 'liczba' },
+      { nazwa: 'Rozmowy', typ: 'liczba' }, { nazwa: 'Zamówienia', typ: 'liczba' }, { nazwa: 'Skuteczność', typ: 'procent' }, { nazwa: 'Wartość (zł)', typ: 'kwota' }];
+    const dane = (n, y) => [n, y.wszystkie, y.wykonane, y.w_terminie, y.po_terminie, y.rozmowy, y.zamowienia, y.skutecznosc, y.wartosc];
+    const tytul = `Wyniki Dosprzedaży — ${akt.nazwa}`;
+    try {
+      const p = await GKPliki.zapisz(x.format, { tytul, podtytul: GKPliki.podpis('GK Strefa Płyt'), poziomo: true,
+        bloki: [{ typ: 'tabela', nazwa: 'Dosprzedaż', kolumny, wiersze: osoby.map(y => dane(y.imie, y)).concat(osoby.length > 1 ? [dane('Razem', w.razem)] : []) }] }, `dosprzedaz-${akt.od}-${akt.do}`);
+      if (!p.druk) komunikat('Pobrano: ' + p.nazwa, 'ok');
+    } catch (e) { komunikat((e && e.message) || 'Nie udało się zapisać pliku.', 'blad'); }
+  });
 }
 
 /* Sprzedaż → Dosprzedaż (Szef układa trasy, Prezes ogląda). */
@@ -1573,6 +1633,7 @@ async function rysujDosprzedaz(pole) {
   spZapamietaj(trasy.reduce((a, t) => a.concat(t.zadania || []), []), []);
   const szef = spSzef() && spMozeZmieniac();
   const krotko = n => SP_DNI_KROTKO[n % 7];
+  const inni = t => [...new Set(t.klienci.filter(k => k.handlowiec && k.handlowiec_aktywny && k.handlowiec !== t.handlowiec).map(k => k.handlowiec_imie))].join(', ');
   const karta = t => {
     const n = t.najblizsza;
     const tyg = n && n.zalozone ? t.tygodnie.find(x => x.data === n.data) : null;
@@ -1585,6 +1646,8 @@ async function rysujDosprzedaz(pole) {
         !t.aktywna ? '<span class="plakietka p-oczekuje">Wyłączona</span>' : !t.handlowiec_aktywny ? '<span class="plakietka p-nieudane">Konto osoby wyłączone</span>' : ''}</div>
       <p>${escHtml(`Trasa ${SP_DNI_CO[t.dzien_trasy]} · telefony ${t.dni_telefonow.map(krotko).join(', ')} · ${t.handlowiec_imie || '—'} · ${
         spIle(t.klienci.length, 'klient', 'klientów', 'klientów')}`)}</p>
+      ${t.cel ? `<p><strong>Cel:</strong> ${escHtml(t.cel)}</p>` : ''}
+      ${inni(t) ? `<p class="slaby">${escHtml('Do części klientów dzwonią też: ' + inni(t))}</p>` : ''}
       ${stanT ? `<p class="slaby">${escHtml(stanT)}</p>` : ''}
       ${bezDnia ? `<p class="slaby">${escHtml(`${spDzienKrotko(bezDnia.stala)} to święto: bez telefonów i bez celu, dopóki nie wybierzesz innego dnia (Najbliższe tygodnie → Zmień dzień).`)}</p>` : ''}
       ${spLista(t, 'kalendarz').length ? `<details id="sp-dosp-k-${escHtml(t.id)}"><summary>Najbliższe tygodnie</summary><div class="sp-lista">${t.kalendarz.map(x => `<div class="sp-wiersz"><span class="sp-srodek">
@@ -1601,7 +1664,9 @@ async function rysujDosprzedaz(pole) {
   };
   pole.innerHTML = `<div class="pasek-narzedzi sp-pasek"><p class="slaby">Stałe trasy z listą klientów. Przed każdym wyjazdem wyznaczona osoba dostaje w Zadaniach telefony do tych klientów, a ich liczba jest jej celem w KPI.</p>
       ${szef ? '<button type="button" class="glowny" id="sp-dosp-nowa">+ Nowa trasa</button>' : ''}</div>
-    ${trasy.length ? trasy.map(karta).join('') : `<div class="karta">${spPusto('Nie ma jeszcze tras dosprzedażowych.')}</div>`}`;
+    ${trasy.length ? trasy.map(karta).join('') : `<div class="karta">${spPusto('Nie ma jeszcze tras dosprzedażowych.')}</div>`}
+    ${trasy.length ? '<section class="karta" id="sp-dosp-wyniki"></section>' : ''}`;
+  if (trasy.length) rysujWynikiDosprzedazy(pole.querySelector('#sp-dosp-wyniki'));
   const nowa = pole.querySelector('#sp-dosp-nowa');
   if (nowa) nowa.onclick = () => oknoDosprzedazy(null);
   pole.querySelectorAll('[data-sp-dosp-dzien]').forEach(b => b.onclick = () => {
@@ -1639,7 +1704,7 @@ function oknoDniaDosprzedazy(t, x) {
 
 async function oknoDosprzedazy(t) {
   await spKlienci(); await spOsoby();
-  const m = t ? { nazwa: t.nazwa, dzien: t.dzien_trasy, dni: new Set(t.dni_telefonow), klienci: t.klienci.slice() }
+  const m = t ? { nazwa: t.nazwa, dzien: t.dzien_trasy, dni: new Set(t.dni_telefonow), klienci: t.klienci.map(k => Object.assign({}, k, { dni: spLista(k, 'dni').slice() })) }
     : { nazwa: '', dzien: 4, dni: new Set([1, 2, 3]), klienci: [] };
   okno({
     tytul: t ? 'Trasa ' + t.nazwa : 'Nowa trasa dosprzedażowa',
@@ -1649,19 +1714,23 @@ async function oknoDosprzedazy(t) {
         <label>Dzień trasy<select id="dt-dzien">${spOpcje(SP_DNI_PELNE, m.dzien)}</select></label></div>
       <div class="sp-pole-dni"><span id="dt-dni-n">Dni telefonów (przed trasą)</span><div class="chipy" role="group" aria-labelledby="dt-dni-n" id="dt-dni"></div></div>
       <label>Kto dzwoni<select id="dt-osoba">${spOpcjeOsob(t ? t.handlowiec : '', '— wybierz —')}</select></label>
+      <label>Cel / produkt <span class="slaby">(opcjonalnie — osoba dzwoniąca zobaczy to przy telefonie)</span><input id="dt-cel" maxlength="300" placeholder="np. okucia, nowe dekory" value="${escHtml((t && t.cel) || '')}"></label>
       ${t ? `<label class="plaska"><input type="checkbox" id="dt-aktywna" ${t.aktywna ? 'checked' : ''}> Trasa działa (odznacz, żeby nie zakładać nowych telefonów)</label>` : ''}
       <section class="sp-dosp-klienci"><h3 id="dt-ile"></h3>
         <label>Dodaj klienta<input type="search" id="dt-klient" autocomplete="off" placeholder="nazwa albo miejscowość"></label>
         <div class="sp-lista" id="dt-wyniki" aria-live="polite"></div><h4>Na trasie</h4><div class="sp-lista" id="dt-klienci"></div>
         </section>
       <details class="sp-dosp-klienci" id="dt-podpowiedz"><summary>Podpowiedz klientów z okolicy</summary>
+        <label>Przez miejscowości <span class="slaby">(opcjonalnie, po kolei; puste = z nazwy trasy)</span><input id="dt-przez" placeholder="np. Leszno, Rydzyna, Gostyń"></label>
+        <label class="plaska"><input type="checkbox" id="dt-bez-okuc"> Ukryj klientów, którzy już kupują okucia</label>
         <div class="sp-dosp-dodaj"><label>Odległość w linii prostej<select id="dt-km">${spOpcje([[10, 'do 10 km'], [20, 'do 20 km'], [30, 'do 30 km'], [50, 'do 50 km']], 20)}</select></label>
           <button type="button" class="maly" id="dt-szukaj">Pokaż</button></div><div id="dt-blisko"></div></details>`,
     przyciski: [
       { napis: 'Anuluj', klik: z => z() },
       { napis: 'Zapisz', klasa: 'glowny', klik: async z => {
         const dane = { nazwa: val('dt-nazwa').trim(), dzien_trasy: m.dzien, dni_telefonow: [...m.dni].sort(), handlowiec: Number(val('dt-osoba')) || null,
-                       klienci: m.klienci.map(k => k.id) };
+                       cel: val('dt-cel').trim(),
+                       klienci: m.klienci.map(k => ({ id: k.id, handlowiec: k.handlowiec || null, dni: spLista(k, 'dni') })) };
         if (!dane.nazwa) return komunikat('Podaj nazwę trasy, np. Leszno', 'blad');
         if (!m.dni.size) return komunikat('Wybierz co najmniej jeden dzień telefonów', 'blad');
         if (!dane.handlowiec) return komunikat('Wybierz, kto dzwoni', 'blad');
@@ -1685,15 +1754,42 @@ async function oknoDosprzedazy(t) {
           dni();
         });
       };
+      const wlasne = k => {
+        const imie = k.handlowiec ? spImie(k.handlowiec) || k.handlowiec_imie || '—' : '';
+        const d = spLista(k, 'dni').filter(n => n !== m.dzien);
+        return [imie ? 'dzwoni ' + imie : '', d.length ? 'telefon: ' + d.map(n => SP_DNI_KROTKO[n % 7]).join(', ') : ''].filter(Boolean).join(' · ');
+      };
       const klienci = () => {
         el('dt-ile').textContent = `Klienci trasy — cel tygodnia: ${spIle(m.klienci.filter(k => k.aktywny !== 0).length, 'rozmowa', 'rozmowy', 'rozmów')}`;
         el('dt-klienci').innerHTML = m.klienci.length ? m.klienci.map(k => `<div class="sp-wiersz"><span class="sp-srodek"><span class="sp-tytul">${escHtml(k.nazwa)}</span>
-          <span class="sp-opis">${escHtml([k.miasto, k.aktywny === 0 ? 'w archiwum — bez telefonów' : ''].filter(Boolean).join(' · '))}</span></span>
+          <span class="sp-opis">${escHtml([k.miasto, k.aktywny === 0 ? 'w archiwum — bez telefonów' : '', wlasne(k)].filter(Boolean).join(' · '))}</span></span>
+          <button type="button" class="maly" data-dt-kto="${escHtml(k.id)}" aria-label="${escHtml('Kto i kiedy dzwoni: ' + k.nazwa)}">Kto i kiedy</button>
           <button type="button" class="ikona-btn" data-dt-usun="${escHtml(k.id)}" aria-label="${escHtml('Usuń z trasy: ' + k.nazwa)}">${ikonka('kosz')}</button></div>`).join('')
           : '<p class="male slaby">Jeszcze nikogo — wpisz nazwę albo miejscowość i dodaj klientów.</p>';
+        pole.querySelectorAll('[data-dt-kto]').forEach(b => b.onclick = () => {
+          const w = b.closest('.sp-wiersz'), k = m.klienci.find(x => String(x.id) === b.dataset.dtKto);
+          if (w.nextElementSibling && w.nextElementSibling.matches('.sp-dosp-wlasne')) return klienci();
+          const e = document.createElement('div');
+          e.className = 'sp-dosp-wlasne';
+          const rys = () => {
+            e.innerHTML = `<label>Kto dzwoni<select>${spOpcjeOsob(k.handlowiec || '', 'jak cała trasa')}</select></label>
+              <div class="chipy" role="group" aria-label="Dni telefonów do tego klienta (nic nie zaznaczone = jak cała trasa)">${SP_DNI_PELNE.filter(([n]) => n !== m.dzien).map(([n, d]) =>
+                `<button type="button" class="chip${k.dni.includes(n) ? ' wybrany' : ''}" data-n="${n}" aria-pressed="${k.dni.includes(n)}">${escHtml(d)}</button>`).join('')}</div>
+              <p class="male slaby">Bez zaznaczonych dni — dni telefonów jak cała trasa.</p>`;
+            const opis = () => { w.querySelector('.sp-opis').textContent = [k.miasto, wlasne(k)].filter(Boolean).join(' · '); };
+            e.querySelector('select').onchange = x => { k.handlowiec = Number(x.target.value) || null; opis(); };
+            e.querySelectorAll('[data-n]').forEach(c => c.onclick = () => {
+              const n = Number(c.dataset.n);
+              k.dni = k.dni.includes(n) ? k.dni.filter(x => x !== n) : k.dni.concat(n).sort();
+              opis(); rys();
+            });
+          };
+          rys();
+          w.after(e);
+        });
         pole.querySelectorAll('[data-dt-usun]').forEach(b => b.onclick = () => { m.klienci = m.klienci.filter(k => String(k.id) !== b.dataset.dtUsun); klienci(); wyniki(); });
       };
-      const dodaj = k => { if (!m.klienci.some(x => String(x.id) === String(k.id))) m.klienci.push(k); klienci(); };
+      const dodaj = k => { if (!m.klienci.some(x => String(x.id) === String(k.id))) m.klienci.push(Object.assign({}, k, { handlowiec: null, dni: [] })); klienci(); };
       el('dt-dzien').onchange = () => { m.dzien = Number(el('dt-dzien').value); dni(); };
       // Szef Sprzedaży 28.12: klientów trasy wybiera się ręcznie. Pole zostaje po dodaniu — z jednej miejscowości dodaje się kilku.
       const wyniki = () => {
@@ -1716,15 +1812,18 @@ async function oknoDosprzedazy(t) {
         if (b) b.click();
       };
       el('dt-szukaj').onclick = async () => {
-        const w = await sprobuj(() => SP.get('/dosprzedaz/w-poblizu?' + new URLSearchParams({ nazwa: val('dt-nazwa'), km: val('dt-km'), klienci: m.klienci.map(k => k.id).join(',') })));
+        const w = await sprobuj(() => SP.get('/dosprzedaz/w-poblizu?' + new URLSearchParams({ nazwa: val('dt-nazwa'), przez: val('dt-przez'), km: val('dt-km'), klienci: m.klienci.map(k => k.id).join(',') })));
         if (!w) return;
-        const lista = spLista(w, 'klienci');
-        el('dt-blisko').innerHTML = !w.srodek ? '<p class="male slaby">Wpisz w nazwie trasy miejscowość, w której masz klienta, albo dodaj najpierw jednego klienta ręcznie.</p>'
+        const bezOkuc = el('dt-bez-okuc').checked;
+        const lista = spLista(w, 'klienci').filter(k => !bezOkuc || k.okucia !== true);
+        const nieznane = spLista(w, 'nieznane').length ? `<p class="male slaby">${escHtml('Nie znam położenia: ' + w.nieznane.join(', ') + ' (nie ma tam klienta z miejscem na mapie).')}</p>` : '';
+        el('dt-blisko').innerHTML = nieznane + (!w.srodek ? '<p class="male slaby">Wpisz w nazwie trasy miejscowość, w której masz klienta, albo dodaj najpierw jednego klienta ręcznie.</p>'
           : !lista.length ? `<p class="male slaby">${escHtml('Nie ma innych klientów w tej odległości od: ' + w.srodek + '.')}</p>`
           : `<p class="male slaby">${escHtml('Odległość od: ' + w.srodek + '.')}</p><div class="sp-lista">${lista.map(k => `<div class="sp-wiersz"><span class="sp-srodek">
             <span class="sp-tytul">${escHtml(k.nazwa)}</span><span class="sp-opis">${escHtml([k.miasto, spKpiLiczba(k.km) + ' km', k.opiekun_imie ? 'opiekun: ' + k.opiekun_imie : '',
-              k.trasy ? 'jest już na trasie: ' + k.trasy : ''].filter(Boolean).join(' · '))}</span></span>
-            <button type="button" class="maly" data-dt-blisko="${escHtml(k.id)}">Dodaj</button></div>`).join('')}</div>`;
+              k.obrot != null ? 'obrót 12 mies.: ' + spZl(k.obrot) : '', k.okucia === true ? 'kupuje okucia' : k.okucia === false ? 'nie kupuje okuć' : '',
+              k.ostatni_kontakt ? 'ostatni kontakt ' + spData(k.ostatni_kontakt) : 'bez kontaktu w historii', k.trasy ? 'jest już na trasie: ' + k.trasy : ''].filter(Boolean).join(' · '))}</span></span>
+            <button type="button" class="maly" data-dt-blisko="${escHtml(k.id)}">Dodaj</button></div>`).join('')}</div>`);
         pole.querySelectorAll('[data-dt-blisko]').forEach(b => b.onclick = () => {
           dodaj(lista.find(k => String(k.id) === b.dataset.dtBlisko));
           b.closest('.sp-wiersz').remove();
@@ -2372,6 +2471,16 @@ async function spZapiszKarte() {
 /* Czy handlowiec może zmieniać sprzedaż tego klienta (stopka „Zapisz” w karcie bez uprawnień biura). */
 function spMozeZmieniacKarte(k) { return !!k && spMaSprzedaz() && spMozeZmieniac() && (spSzef() || spMoj(k)); }
 
+/* Dosprzedaż na karcie klienta (28.12): na których trasach jest, wynik z roku i ostatnie telefony. */
+function spKartaDosprzedazy(x) {
+  if (!x) return '';
+  const r = x.rok || {};
+  return `<h3 class="sp-sekcja">${ikonka('telefon-sluchawka')}Dosprzedaż</h3>
+    ${spLista(x, 'trasy').map(t => `<p>${escHtml(`Trasa ${t.nazwa} ${SP_DNI_CO[t.dzien_trasy]} · dzwoni ${t.handlowiec_imie || '—'}${t.cel ? ' · cel: ' + t.cel : ''}`)}</p>`).join('')
+      || '<p class="slaby">Teraz nie jest na żadnej trasie.</p>'}
+    ${Number(r.wszystkie) ? `<p class="slaby">${escHtml(`Ostatnie 12 miesięcy: wykonane ${r.wykonane} z ${r.wszystkie}, zamówienia ${r.zamowienia}${Number(r.wartosc) ? ' za ok. ' + spZl(r.wartosc) : ''}.`)}</p>` : ''}
+    ${spLista(x, 'ostatnie').length ? `<ul class="male">${x.ostatnie.map(z => `<li>${escHtml(`${spData(z.zrobiono_o)}: ${spWynikDosprzedazy(z)} (${z.odpowiedzialny_imie || '—'})`)}</li>`).join('')}</ul>` : ''}`;
+}
 async function spDolaczDoKarty(k) {
   spKarta = null;
   if (!k || !k.id || !spMaSprzedaz()) return;
@@ -2472,6 +2581,8 @@ async function spDolaczDoKarty(k) {
       <button type="button" class="maly" id="sk-wizyta">+ Wizyta</button></div>` : ''}
     ${zadania.length || wizyty.length ? `<div class="sp-lista">${spNajpierwPilne(zadania, spPoziomZadania).map(z => spWierszZadania(z)).join('')}${
       spNajpierwPilne(wizyty, spPoziomWizyty).map(v => spWierszWizyty(v)).join('')}</div>` : '<p class="male slaby">Brak otwartych zadań i wyjazdów.</p>'}
+
+    ${spKartaDosprzedazy(d.dosprzedaz)}
 
     ${dostawy.length ? `<h3 class="sp-sekcja">${ikonka('ciezarowka')}Dostawy</h3>${spDostawyHtml(dostawy)}` : ''}
 

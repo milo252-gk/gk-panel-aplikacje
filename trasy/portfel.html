@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Portfel i finanse – GK Strefa Płyt</title>
+<!-- 28.12.2026: ekran „Portfel i finanse” (z testowego CRM) — stoi w ramce programu, zob. portfel.js. Kolory bierze z motywu programu (portfel-most.js). -->
+<link rel="stylesheet" href="vendor/leaflet.css?v=trasex-d814190da8bf">
+<link rel="stylesheet" href="portfel.css?v=trasex-d814190da8bf">
+</head>
+<body>
+<div class="app">
+<nav class="nav" aria-label="Portfel i finanse – części">
+ <a href="#dzien"><span data-ikona="dom" data-rozmiar="16"></span><span class="lbl">Mój dzień</span><span class="cnt" id="cntCalls" hidden></span></a>
+ <a href="#portfel"><span data-ikona="raporty" data-rozmiar="16"></span><span class="lbl">Portfel klientów</span></a>
+ <a href="#miesiac"><span data-ikona="przeglady" data-rozmiar="16"></span><span class="lbl">Przegląd miesięczny</span></a>
+ <a href="#analiza"><span data-ikona="trend" data-rozmiar="16"></span><span class="lbl">Analiza portfela</span></a>
+ <a href="#prospecting"><span data-ikona="filtr" data-rozmiar="16"></span><span class="lbl">Leady</span></a>
+ <a href="#wyjazdy"><span data-ikona="mapa" data-rozmiar="16"></span><span class="lbl">Planer wyjazdów</span></a>
+ <a href="#kierownik"><span data-ikona="kpi" data-rozmiar="16"></span><span class="lbl">Widok kierownika</span></a>
+ <a href="#import"><span data-ikona="pobierz" data-rozmiar="16"></span><span class="lbl">Import danych</span></a>
+ <a href="#ustawienia"><span data-ikona="ustawienia" data-rozmiar="16"></span><span class="lbl">Ustawienia</span></a>
+</nav>
+<div class="content">
+ <div class="top">
+  <label class="row sm mut" style="gap:8px">Pracuję jako<select id="me" style="width:auto"></select></label>
+  <div style="flex:1 1 240px;max-width:420px;position:relative"><input id="q" type="search" placeholder="Szukaj klienta (nazwa, miasto, NIP)…" aria-label="Szukaj klienta" autocomplete="off"><div id="qres" class="card" style="position:absolute;top:44px;left:0;right:0;padding:6px;gap:0;display:none;z-index:600;max-height:360px;overflow:auto"></div></div>
+  <span class="sm mut" style="margin-left:auto" id="topInfo"></span>
+ </div>
+ <main class="page" id="view"></main>
+</div>
+</div>
+<div id="modal"></div>
+<datalist id="townList"></datalist>
+<script src="gk-ikony.js?v=trasex-d814190da8bf"></script>
+<script src="vendor/leaflet.js?v=trasex-d814190da8bf"></script>
+<script src="portfel-most.js?v=trasex-d814190da8bf"></script>
+<script src="portfel-ekran.js?v=trasex-d814190da8bf"></script>
+</body>
+</html>

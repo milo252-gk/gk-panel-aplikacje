@@ -13,7 +13,7 @@
 
 :root{
   color-scheme:light;
-  --wersja-arkusza:'trasex-69f4c002cd2a';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
+  --wersja-arkusza:'trasex-d814190da8bf';   /* stempluje zbuduj.py — NIGDY dwa razy w tym pliku */
 
   /* ---- A) BARWY MARKI -------------------------------------------------
      Wzięte wprost z firmowych znaków — próbkowane z plików logo, nie dobrane
@@ -1537,6 +1537,8 @@ button[data-wz-wewnetrzny] > .ik:only-child{margin-right:6px}
 @media (max-width:820px){
   /* P-10: na telefonie każdy rząd kafelków to jeden poziomo przewijany rząd (bez łamania na dwie kolumny). */
   .pulpit-sp .gk-kafelki{display:flex; overflow-x:auto; scroll-snap-type:x proximity; overscroll-behavior-x:contain}
+  /* 28.12 (właściciel): bez tego przyciąganie zjadało odstęp karty i pierwszy kafelek dotykał jej lewej krawędzi. */
+  .pulpit-sp .gk-kafelki:not(.bez-karty){scroll-padding-inline:var(--odstep-8)}
   .pulpit-sp .gk-kafelki > .gk-kafelek{flex:0 0 160px; scroll-snap-align:start}
   .pulpit-rytm-wiersz{grid-template-columns:minmax(72px, 112px) minmax(0, 1fr) 56px; gap:var(--odstep-8)}
 }
@@ -2033,6 +2035,19 @@ details.sp-dosp-klienci summary{display:flex; align-items:center; min-height:var
 .sp-dosp-dodaj{display:flex; align-items:flex-end; gap:var(--odstep-8); margin:var(--odstep-8) 0}
 .sp-dosp-dodaj label{flex:1 1 auto; margin:0; min-width:0}
 .sp-dosp-dodaj button{flex:none}
+.sp-dosp-wlasne{padding:var(--odstep-8) 0 var(--odstep-12); border-bottom:1px solid var(--ramka)}
+.sp-dosp-wlasne label{margin:0 0 var(--odstep-8)}
+/* 28.12: Portfel i finanse — ramka ekranu (portfel.html), „Zgodność z kartoteką” i sekcja na karcie klienta. */
+.portfel-ramka{width:100%; border:1px solid var(--ramka); border-radius:var(--promien); background:var(--tlo); display:block; height:calc(100vh - 190px); min-height:560px}
+.portfel-wybor{display:flex; flex-direction:row; align-items:center; gap:var(--odstep-8); min-height:44px; cursor:pointer}
+.portfel-wybor input{width:20px; height:20px; margin:0; flex:none}
+.portfel-kand{display:flex; gap:var(--odstep-8); align-items:center; flex-wrap:wrap}
+.portfel-kand select{max-width:340px}
+.portfel-osoba{padding:var(--odstep-8) 0; border-bottom:1px solid var(--ramka)}
+.portfel-liczby{display:flex; gap:var(--odstep-16) var(--odstep-24); flex-wrap:wrap; margin:var(--odstep-8) 0}
+.portfel-liczby b{display:block; font-size:var(--pismo-18)}
+@media (max-width:820px){ .portfel-ramka{height:calc(100vh - 142px - env(safe-area-inset-bottom)); min-height:420px} }
+.sp-po-kolei{margin-bottom:var(--odstep-12)}
 .sp-nastepny-krok{padding-left:var(--odstep-12); border-left:3px solid var(--ramka); margin-bottom:var(--odstep-8)}
 .sp-blok{display:block}
 .sp-pasek{flex-wrap:wrap; align-items:center; gap:var(--odstep-8)}

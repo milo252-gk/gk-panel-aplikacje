@@ -3,6 +3,58 @@
   "opis": "Co nowego w GK Strefa Płyt. Okno pokazuje raz najnowszy wpis (najwyżej 5 punktów dla ról osoby, w tej kolejności); historia jest w Instrukcji. dla = role (puste = wszyscy): kierowca, biuro (Spedytor), admin (Szef Sprzedaży / Menedżer), podglad, prezes, podglad_spedytora, handlowiec, przedstawiciel, sprzedaz (ekran Sprzedaży). Punkty ułożone tak, że każda kombinacja ról mieści się w 5.",
   "wpisy": [
     {
+      "id": "2026.12.28-2",
+      "data": "2026-12-28",
+      "tytul": "Portfel i finanse, więcej w Dosprzedaży",
+      "okno": false,
+      "punkty": [
+        {
+          "tekst": "Nowy ekran „Portfel i finanse”: obroty i marża klientów, rozmowy z handlowcem, przegląd miesięczny, leady i planer wyjazdów.",
+          "dla": [
+            "admin",
+            "prezes",
+            "handlowiec",
+            "przedstawiciel"
+          ]
+        },
+        {
+          "tekst": "Obroty wgrywasz z Excela w „Portfel i finanse” → „Import danych”. Wgranie tylko dodaje, a gdy plik ma inną wartość, sam wybierasz, którą zostawić. „Zgodność z kartoteką” łączy klientów portfela z kartoteką.",
+          "dla": [
+            "admin"
+          ]
+        },
+        {
+          "tekst": "Dosprzedaż: cel trasy, inna osoba albo inne dni telefonów dla wybranego klienta, podpowiedzi klientów wzdłuż kilku miejscowości.",
+          "dla": [
+            "admin"
+          ]
+        },
+        {
+          "tekst": "Sprzedaż → „Dosprzedaż”: wyniki osób za miesiąc i kwartał, z pobieraniem do Excela i PDF.",
+          "dla": [
+            "admin",
+            "prezes"
+          ]
+        },
+        {
+          "tekst": "Zadania → „Dosprzedaż” → „Dzwoń po kolei”: po zapisaniu wyniku od razu otwiera się następny klient.",
+          "dla": [
+            "handlowiec",
+            "przedstawiciel"
+          ]
+        },
+        {
+          "tekst": "Pulpit na telefonie: pierwszy kafelek trzyma odstęp od lewej krawędzi.",
+          "dla": [
+            "kierowca",
+            "biuro",
+            "podglad",
+            "podglad_spedytora"
+          ]
+        }
+      ]
+    },
+    {
       "id": "2026.12.28",
       "data": "2026-12-28",
       "tytul": "Dosprzedaż i cele KPI na każdy miesiąc",

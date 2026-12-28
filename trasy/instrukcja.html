@@ -201,7 +201,7 @@
   <section class="gki-sekcja" id="zadania-sprzedazy" data-dla="sprzedaz">
     <h2><span data-ikona="zlecenia"></span>Zadania</h2>
     <p>Telefony, zadania i wyjazdy (Tydzień, Dziś, Jutro, Zaległe, Do zaplanowania, Bez oferty, Dosprzedaż, Wszystkie).</p>
-    <p><b>Dosprzedaż</b> — telefony do klientów stałej trasy, np. Leszno. Pojawiają się same co tydzień, od poniedziałku (przed trasą z początku tygodnia — już w poprzednim), z terminem na ostatni dzień przed trasą; kolejność jest dowolna. Po telefonie zaznacz, czy rozmowa się odbyła i czy jest zamówienie, a przy zamówieniu podaj przybliżoną wartość. Gdy klient nie odebrał, telefon zostaje na liście do ponowienia. Pomyłkę poprawisz do dnia trasy: otwórz telefon i wybierz „Popraw wynik” (później poprawia Szef Sprzedaży). Wynik trafia do historii klienta i do KPI. To nie jest zamówienie dla Spedytora — wpisz je jak dotąd.</p>
+    <p><b>Dosprzedaż</b> — telefony do klientów stałej trasy, np. Leszno. Pojawiają się same co tydzień, od poniedziałku (przed trasą z początku tygodnia — już w poprzednim), z terminem na ostatni dzień przed trasą; kolejność jest dowolna. <b>Dzwoń po kolei</b> po zapisaniu wyniku od razu otwiera następnego klienta. Po telefonie zaznacz, czy rozmowa się odbyła i czy jest zamówienie, a przy zamówieniu podaj przybliżoną wartość. Gdy klient nie odebrał, telefon zostaje na liście do ponowienia. Pomyłkę poprawisz do dnia trasy: otwórz telefon i wybierz „Popraw wynik” (później poprawia Szef Sprzedaży). Wynik trafia do historii klienta i do KPI. To nie jest zamówienie dla Spedytora — wpisz je jak dotąd.</p>
     <p>Po rozmowie otwórz zadanie i wybierz <b>Zakończ i zarejestruj wynik</b>: zaznacz „Wysłano ofertę / złożył zamówienie”, wpisz notatkę (trafi do historii klienta) i od razu „Zaplanuj następny krok”. Zadanie zakończone z wynikiem liczy się do KPI „Telefony”.</p>
     <p>Wynik wyjazdu „Złożył zamówienie” liczy się do „Zamówienia ze spotkań” (i jako oferta) — jak w dawnym CRM.</p>
     <figure data-zrzut="trasy-zakoncz-wynik"><figcaption>Zakończ i zarejestruj wynik</figcaption></figure>
@@ -224,10 +224,17 @@
     <p>Kiedy przyjedzie dostawa: wybierz klienta — widać dzień, okno godzin i stan dostawy. Bez wyboru — najbliższe dostawy Twoich klientów.</p>
   </section>
 
+  <section class="gki-sekcja" id="portfel-i-finanse" data-dla="handlowiec przedstawiciel admin prezes">
+    <h2><span data-ikona="raporty"></span>Portfel i finanse</h2>
+    <p>Obroty, marża i rabaty klientów, ich segment i sygnały. <b>Karta klienta</b> ma oś czasu, obroty, retrobonus, plan i „Rozmowę z handlowcem” na każdy kwartał. Obok: Przegląd miesięczny, Analiza portfela, Leady i Planer wyjazdów. Handlowiec i przedstawiciel widzą swoich klientów.</p>
+    <p data-dla="admin"><b>Import danych</b>: obroty z Excela (NAZWA, miesiące 1–12, Wartość, Marża). Wgranie tylko dodaje: brakujące miesiące i nowych klientów. Gdy plik ma inną wartość niż portfel, zostaje dotychczasowa, a program pokazuje różnice i pyta, które wziąć z pliku. Przed wgraniem powstaje kopia bazy. „Dołącz ustalenia z kopii” dopisuje rozmowy i plany z pliku kopii.</p>
+    <p data-dla="admin"><b>Zgodność z kartoteką</b>: połącz klientów portfela z klientami z kartoteki i nazwiska z pliku z kontami osób.</p>
+  </section>
+
   <section class="gki-sekcja" id="szef-sprzedazy" data-dla="admin prezes">
     <h2><span data-ikona="wskazniki"></span>Szef Sprzedaży</h2>
     <p><b>Macierz</b> (grupy klientów → „Wrzuć handlowcowi do koszyka „Do zaplanowania””), <b>Faktury transportowe</b>, <b>KPI → Sprzedaż</b> (marża, prospecting, spotkania i telefony; „Drukuj / PDF”).</p>
-    <p><b>Sprzedaż → Dosprzedaż</b>: stałe trasy z klientami i wynik telefonów z każdego tygodnia.<span data-dla="admin"> „+ Nowa trasa”: nazwa, dzień trasy, dni telefonów, kto dzwoni i klienci (wpisz nazwę albo miejscowość i „Dodaj”). Telefony powstają co tydzień, dopóki trasa działa; gdy dzień trasy wypada w święto, w tym tygodniu ich nie ma, chyba że w „Najbliższe tygodnie” wybierzesz inny dzień. Cel rozmów w KPI liczy się sam z liczby klientów na trasach osoby.</span></p>
+    <p><b>Sprzedaż → Dosprzedaż</b>: stałe trasy z klientami i wynik telefonów z każdego tygodnia.<span data-dla="admin"> „+ Nowa trasa”: nazwa, dzień trasy, dni telefonów, kto dzwoni i klienci (wpisz nazwę albo miejscowość i „Dodaj”). Telefony powstają co tydzień, dopóki trasa działa; gdy dzień trasy wypada w święto, w tym tygodniu ich nie ma, chyba że w „Najbliższe tygodnie” wybierzesz inny dzień. Cel rozmów w KPI liczy się sam z liczby klientów na trasach osoby. „Kto i kiedy” przy kliencie ustawia mu inną osobę albo inne dni telefonów, a „Podpowiedz klientów z okolicy” szuka wzdłuż podanych miejscowości.</span> „Wyniki Dosprzedaży” pokazują każdą osobę w miesiącu albo kwartale; „Pobierz” zapisuje je do pliku.</p>
     <p data-dla="admin"><b>Ustawienia → Sprzedaż</b>: statusy, lejki, powody, cele KPI i Import z CRM. Wgranie pliku (JSON z CRM albo arkusz w Klientach, także z kolumną „Obrót roczny”) tylko dodaje: puste pola uzupełnia, wypełnionych nie zmienia, różnice zapisuje w historii klienta, a przed zapisem robi kopię bazy. <b>Cele KPI</b> ustawiasz osobno na każdy miesiąc: wybierz miesiąc, „Skopiuj z poprzedniego miesiąca”, popraw liczby i zapisz. Dla Dosprzedaży możesz dodać cele: zamówienia, wartość i skuteczność; celu rozmów nie wpisujesz.</p>
     <p data-dla="prezes" class="gki-opis">Prezes ogląda i pobiera, niczego nie zmienia.</p>
   </section>
