@@ -703,6 +703,7 @@ function spWierszZadania(z, o) {
       <span class="sp-opis">${escHtml(opis.filter(Boolean).join(' · '))}</span>
       <span class="sp-opis">${escHtml(spNazwaTypu(z.typ))} · ${escHtml(z.dosprzedaz && z.dzien ? 'do ' + termin : termin)}${poziom ? ' <span class="plakietka p-nieudane">Po terminie</span>' : ''}</span>
       ${z.dosprzedaz && (zrobione || z.proby) ? `<span class="sp-opis">${escHtml(spWynikDosprzedazy(z))}</span>` : ''}
+      ${!z.dosprzedaz && zrobione && spWynikKpi(z) ? `<span class="sp-opis">${escHtml(spWynikKpi(z))}</span>` : ''}
       ${meta ? `<span class="sp-opis sp-meta">${escHtml(meta)}</span>` : ''}
     </button>
     ${!zrobione && spMozeZmieniac() ? `<button type="button" class="maly sp-odhacz" data-sp-zrobione="${escHtml(z.id)}" aria-label="Zakończ i zarejestruj wynik"
@@ -1304,6 +1305,7 @@ async function oknoZadania(id, klient, dzien) {
   // 28.12: pomyłkę w wyniku Dosprzedaży poprawia dzwoniący (do dnia trasy) albo Szef (zawsze); ślad zostaje w historii klienta.
   const doPoprawy = !!z.dosprzedaz && z.stan === 'zrobione' && spMozeZmieniac()
     && (spSzef() || (String(z.odpowiedzialny) === String(spJa()) && dzisiaj() <= String(z.dosprzedaz_data || '')));
+  const doUzupelnienia = !!id && spZadanieDoUzupelnienia(z);
   okno({
     tytul: id ? (z.temat || 'Zadanie') : 'Nowe zadanie',
     tresc: `
@@ -1316,7 +1318,8 @@ async function oknoZadania(id, klient, dzien) {
         `<button type="button" class="chip" data-zd-termin="${d}">${escHtml(n)}</button>`).join('')}</div>` : ''}</div>
       ${spWidziWszystkich() ? `<label>Odpowiedzialny<select id="zd-osoba" ${mozna ? '' : 'disabled'}>${spOpcjeOsob(z.odpowiedzialny, '— ja —')}</select></label>` : ''}
       <label>Uwagi<textarea id="zd-uwagi" ${dis}>${escHtml(z.uwagi || '')}</textarea></label>
-      ${z.stan === 'zrobione' ? `<p class="male slaby">${ikonka('haczyk')}Zrobione ${escHtml(dataZGodzina(z.zrobiono_o) || '')}</p>` : ''}
+      ${z.stan === 'zrobione' ? `<p class="male slaby">${ikonka('haczyk')}Zrobione ${escHtml([dataZGodzina(z.zrobiono_o), z.dosprzedaz ? '' : spWynikKpi(z)].filter(Boolean).join(' · '))}</p>${
+        doUzupelnienia ? '<p class="male slaby">Ofertę, zamówienie albo umówione spotkanie dopiszesz przyciskiem „Uzupełnij wynik” do końca miesiąca.</p>' : ''}` : ''}
       ${z.dosprzedaz ? `<p class="male slaby">${escHtml('Trasa ' + (z.dosprzedaz_nazwa || '') + ' — ' + spDzienKrotko(z.dosprzedaz_data)
         + (spWynikDosprzedazy(z) ? ' · ' + spWynikDosprzedazy(z) : ''))}</p>${z.stan === 'otwarte' ? spPrzyciskTelefonu(z) : ''}` : ''}
       ${id ? `<p class="male slaby sp-meta">${escHtml([z.zlecil && String(z.zlecil) !== String(z.odpowiedzialny) && z.zlecil_imie ? 'od: ' + z.zlecil_imie : '',
@@ -1341,6 +1344,7 @@ async function oknoZadania(id, klient, dzien) {
     przyciski: mozna ? [
       { napis: 'Anuluj', klik: zz => zz() },
       ...(doPoprawy ? [{ napis: 'Popraw wynik', klik: zz => { zz(); oknoPoprawyWyniku(z); } }] : []),
+      ...(doUzupelnienia ? [{ napis: 'Uzupełnij wynik', klik: zz => { zz(); spUzupelnijZadanie(z); } }] : []),
       ...(id && z.stan === 'otwarte' ? [{ napis: 'Anuluj zadanie', klasa: 'niszczacy', klik: async zz => {
         if (!await potwierdz('Anulować zadanie?', 'Zostanie na liście „Wszystkie” jako anulowane.', { tak: 'Anuluj zadanie', nie: 'Zostaw' })) return;
         if (await sprobuj(() => SP.put('/zadania/' + id, { stan: 'anulowane' }), 'Anulowane')) { zz(); spOdswiez(); }
@@ -1374,12 +1378,89 @@ async function spZrobione(id, poZapisie) {
    przyjmuje kpi_na_miejscu, kpi_oferta i notatkę (trafia do historii kontaktów klienta: telefon → „Telefon”, wyjazd → „Spotkanie”)
    oraz `nastepny` — nowe zadanie u tego samego klienta („Zaplanuj następny krok”). Zadanie zamknięte z wynikiem liczy się do KPI
    „Telefony”, „Wysłano ofertę / złożył zamówienie” — do ofert. Notatka jest obowiązkowa przy zadaniu z klientem (jak w CRM). */
+/* 29.12 (Szef Sprzedaży): „Umówione spotkanie” na karcie telefonu — po zaznaczeniu pojawiają się pola wizyty. Wizyta zapisuje się
+   razem z wynikiem jednym żądaniem, więc bez zasięgu nie zostaje sam wynik bez spotkania. Kto jedzie, wybiera Szef. */
+function spHtmlUmowienia(z, pre) {
+  return `<label class="plaska"><input type="checkbox" id="${pre}-umowione"> Umówione spotkanie</label>
+      <div class="sp-nastepny-krok ukryty" id="${pre}-umowione-pola">
+        <div class="dwie"><label>Dzień spotkania<input type="date" id="${pre}-um-dzien" value="${escHtml(spPrzesun(dzisiaj(), 1))}"></label>
+          <label>Godzina (opcjonalnie)<input type="time" id="${pre}-um-godzina"></label></div>
+        ${spSzef() ? `<label>Kto jedzie<select id="${pre}-um-osoba">${spOpcjeOsob(z.odpowiedzialny, '— ja —')}</select></label>` : ''}
+        <label>Cel spotkania<input id="${pre}-um-cel" placeholder="np. prezentacja frontów, omówienie oferty"></label>
+        <p class="male slaby">Spotkanie trafi do Wizyt i na „Dziś” osoby, która jedzie.</p></div>`;
+}
+/* Zwraca funkcję, która dopisuje spotkanie do `dane` albo oddaje komunikat, czego brakuje. */
+function spPodepnijUmowienie(pole, pre) {
+  const um = pole.querySelector('#' + pre + '-umowione');
+  if (!um) return () => '';
+  um.onchange = () => pole.querySelector('#' + pre + '-umowione-pola').classList.toggle('ukryty', !um.checked);
+  return dane => {
+    if (!um.checked) return '';
+    const dzien = val(pre + '-um-dzien');
+    if (!dzien) return 'Podaj dzień umówionego spotkania';
+    dane.spotkanie = { dzien, godzina: val(pre + '-um-godzina') || null, cel: val(pre + '-um-cel') };
+    const os = pole.querySelector('#' + pre + '-um-osoba');
+    if (os && os.value) dane.spotkanie.osoba = Number(os.value);
+    return '';
+  };
+}
+/* Wynik wykonanego telefonu, wyjazdu albo wizyty słowami (lista i okno zadania). */
+function spWynikKpi(z) {
+  return [z.kpi_oferta ? (z.typ === 'telefon' || z.typ === 'zadanie' ? 'oferta / zamówienie' : 'oferta') : '',
+    z.kpi_zamowienie ? 'zamówienie' : '', z.kpi_spotkanie ? 'umówione spotkanie' : ''].filter(Boolean).join(' · ');
+}
+/* 29.12: ofertę i zamówienie dopisuje się do końca miesiąca, w którym liczy się spotkanie albo telefon; potem tylko Szef (serwer
+   sprawdza to samo). `dzien` — dzień wizyty albo wykonania zadania. */
+function spMoznaUzupelnic(dzien) { return spSzef() || String(dzien || '').slice(0, 7) >= spMiesiac(); }
+function spZadanieDoUzupelnienia(z) {
+  return z.stan === 'zrobione' && !z.dosprzedaz && !!z.klient && (z.typ !== 'zadanie' || z.kpi_oferta != null) && spMozeZmieniac()
+    && (spSzef() || String(z.odpowiedzialny) === String(spJa())) && spMoznaUzupelnic(z.zrobiono_o);
+}
+/* „Uzupełnij wynik”: o — zadanie (co = 'zadania') albo wizyta (co = 'wizyty'). */
+function oknoUzupelnieniaWyniku(o, co) {
+  const telefon = co === 'zadania' && o.typ !== 'wyjazd';
+  let umowienie = null;
+  let trwa = false;
+  okno({
+    tytul: 'Uzupełnij wynik',
+    tresc: `<p class="slaby">${escHtml([o.klient_nazwa, telefon ? spNazwaTypu(o.typ) : 'Spotkanie', spData(co === 'wizyty' ? o.dzien : o.zrobiono_o)].filter(Boolean).join(' · '))}</p>
+      <div class="sp-wynik-kpi"><label class="plaska"><input type="checkbox" id="uw-oferta" ${o.kpi_oferta ? 'checked' : ''}> ${telefon ? 'Wysłano ofertę / złożył zamówienie' : 'Wysłano ofertę'}</label>
+      ${telefon ? (o.kpi_spotkanie ? '<p class="male slaby">Spotkanie jest już umówione — znajdziesz je w Wizytach.</p>' : spHtmlUmowienia(o, 'uw'))
+        : `<label class="plaska"><input type="checkbox" id="uw-zamowienie" ${o.kpi_zamowienie ? 'checked' : ''}> Złożył zamówienie</label>`}</div>
+      <p class="male slaby">Wynik liczy się do KPI w dniu ${telefon ? 'telefonu' : 'spotkania'}, nie w dniu uzupełnienia.</p>`,
+    przyciski: [
+      { napis: 'Anuluj', klik: z => z() },
+      { napis: 'Zapisz', klasa: 'glowny', klik: async z => {
+        if (trwa) return;
+        const dane = { kpi_oferta: document.getElementById('uw-oferta').checked ? 1 : 0 };
+        const zam = document.getElementById('uw-zamowienie');
+        if (zam) dane.kpi_zamowienie = zam.checked ? 1 : 0;
+        const blad = umowienie(dane);
+        if (blad) return komunikat(blad, 'blad');
+        trwa = true;
+        const w = await sprobuj(() => SP.post(`/${co}/${o.id}/wynik`, dane), 'Wynik uzupełniony');
+        trwa = false;
+        if (w) { z(); spOdswiez(); }
+      } },
+    ],
+    poOtwarciu: pole => { umowienie = spPodepnijUmowienie(pole, 'uw'); },
+  });
+}
+async function spUzupelnijZadanie(z) {
+  if (z.typ !== 'wyjazd' || !z.wizyta_id) return oknoUzupelnieniaWyniku(z, 'zadania');
+  const v = await spPobierzWizyte(Number(z.wizyta_id));      // wyjazd zamknięty wizytą: wynik jest w wizycie
+  if (!v) return komunikat('Nie udało się wczytać wizyty — sprawdź połączenie i spróbuj jeszcze raz', 'blad');
+  if (v.stan !== 'zrobiona') return oknoWizyty(v.id);
+  oknoUzupelnieniaWyniku(v, 'wizyty');
+}
+
 function spHtmlWyniku(z, pre) {
   const zKlientem = !!z.klient;
   const wyjazd = z.typ === 'wyjazd';
   return `${z.dosprzedaz ? spHtmlWynikuDosprzedazy(pre) : zKlientem ? `<div class="sp-wynik-kpi"><div class="okno-inne-tytul">${wyjazd ? 'Wynik wyjazdu (KPI)' : 'Wynik telefonu / zadania (KPI)'}</div>
       ${wyjazd ? `<label class="plaska"><input type="checkbox" id="${pre}-na-miejscu" checked> Klient był na miejscu</label>` : ''}
       <label class="plaska"><input type="checkbox" id="${pre}-oferta"> Wysłano ofertę / złożył zamówienie</label>
+      ${wyjazd ? '' : spHtmlUmowienia(z, pre)}
       ${wyjazd ? `<label class="plaska"><input type="checkbox" id="${pre}-zamowienie"> Złożył zamówienie</label>` : ''}</div>
     <label>Notatka z rozmowy <span class="slaby">(wymagana — trafi do historii kontaktów klienta)</span>
       <textarea id="${pre}-notatka" placeholder="Co ustaliliście? Czego dotyczyła rozmowa?"></textarea></label>
@@ -1408,6 +1489,7 @@ function spPodepnijWynik(pole, z, pre, przycisk, poZapisie) {
   });
   spPodepnijDyktowanie(pole);
   const dosprzedaz = z.dosprzedaz ? spPodepnijWynikDosprzedazy(pole, pre) : null;
+  const umowienie = spPodepnijUmowienie(pole, pre);
   let trwa = false;
   const zapisz = async () => {
     if (trwa) return;
@@ -1420,6 +1502,8 @@ function spPodepnijWynik(pole, z, pre, przycisk, poZapisie) {
       if (!notatka) { pole.querySelector('#' + pre + '-notatka').focus(); return komunikat('Wpisz notatkę z rozmowy — trafi do historii klienta', 'blad'); }
       dane.kpi_oferta = pole.querySelector('#' + pre + '-oferta').checked ? 1 : 0;
       dane.notatka = notatka;
+      const brak = umowienie(dane);
+      if (brak) return komunikat(brak, 'blad');
       if (z.typ === 'wyjazd') {
         dane.kpi_na_miejscu = pole.querySelector('#' + pre + '-na-miejscu').checked ? 1 : 0;
         /* 16.12 (właściciel: „Zamówienia ze spotkań” — „tak jak w CRM”): w dawnym CRM wyjazd z ofertą miał wynik „zamówienie”
@@ -1440,7 +1524,7 @@ function spPodepnijWynik(pole, z, pre, przycisk, poZapisie) {
     trwa = true;
     if (przycisk) przycisk.disabled = true;
     const w = await spZapisTerenowy('POST', `/zadania/${z.id}/zrobione`, dane,
-      z.dosprzedaz && dane.rozmowa === 0 ? 'Zapisane — telefon zostaje do ponowienia' : dane.nastepny ? 'Zakończone — następny krok zaplanowany' : 'Zakończone', 'Zadanie zakończone: ' + (z.temat || ''));
+      z.dosprzedaz && dane.rozmowa === 0 ? 'Zapisane — telefon zostaje do ponowienia' : dane.spotkanie ? 'Zakończone — spotkanie jest w Wizytach' : dane.nastepny ? 'Zakończone — następny krok zaplanowany' : 'Zakończone', 'Zadanie zakończone: ' + (z.temat || ''));
     trwa = false;
     if (przycisk) przycisk.disabled = false;
     if (w) poZapisie();
@@ -1992,7 +2076,8 @@ async function oknoWizyty(id) {
         if (w) { z(); spOdswiez(); }
       } },
       { napis: 'Na miejscu', klasa: 'glowny', klik: async z => { z(); await spNaMiejscu(v); } },
-    ] : mozna && v.stan === 'na_miejscu' ? [{ napis: 'Zakończ wizytę', klasa: 'glowny', klik: z => { z(); oknoZakonczeniaWizyty(v); } }] : []),
+    ] : mozna && v.stan === 'na_miejscu' ? [{ napis: 'Zakończ wizytę', klasa: 'glowny', klik: z => { z(); oknoZakonczeniaWizyty(v); } }]
+      : mozna && v.stan === 'zrobiona' && spMoznaUzupelnic(v.dzien) ? [{ napis: 'Uzupełnij wynik', klasa: 'glowny', klik: z => { z(); oknoUzupelnieniaWyniku(v, 'wizyty'); } }] : []),
   });
 }
 
@@ -3389,8 +3474,8 @@ function spBlokiStatystyk(czesc, d) {
         'Na ilu spotkaniach z klientem na miejscu wysłano ofertę.', s.oferty ? 'sp:oferty' : ''),
       spKafel('Zamówienia ze spotkań', s.zamowienia != null ? s.zamowienia : '—', '', '', 'Zakończone wizyty i wyjazdy z odpowiedzią „Złożył zamówienie” (jak w CRM).',
         s.zamowienia ? 'sp:zamowienia' : ''),
-      spKafel('Telefony', tel.zapisane != null ? tel.zapisane : '—', '', 'zadania i szybkie notatki',
-        'Zrobione zadania „Telefon”, zadania zakończone z wynikiem (jak „KPI Telefonu/Zadania” w CRM) i notatki kontaktu z rodzajem „Telefon”.', tel.zapisane ? 'tel:wszystkie' : ''),
+      spKafel('Telefony', tel.zapisane != null ? tel.zapisane : '—', '', tel.z_dosprzedazy ? `w tym Dosprzedaż: ${tel.z_dosprzedazy}` : 'zadania i szybkie notatki',
+        'Zrobione zadania „Telefon”, zadania zakończone z wynikiem (jak „KPI Telefonu/Zadania” w CRM) i notatki kontaktu z rodzajem „Telefon”. Do celu „Wykonane telefony” nie wchodzą telefony Dosprzedaży — mają własny cel.', tel.zapisane ? 'tel:wszystkie' : ''),
       spKafel('Telefony z Macierzy z ofertą', spProc(tel.macierz_proc), '', tel.z_macierzy != null ? `${tel.macierz_z_oferta || 0} z ${tel.z_macierzy}` : '',
         'Telefony przydzielone z Macierzy, po których klient dostał ofertę.', tel.z_macierzy ? 'tel:macierz' : ''),
     ]) + '<p class="male slaby sp-podpowiedz-listy">Kliknij liczbę, aby zobaczyć listę.</p>';
@@ -3500,7 +3585,7 @@ function spPodepnijListyStatystyk(pole, st) {
     okno({
       tytul: tytul + (kto ? ' — ' + kto : ''),
       tresc: pozycje.length ? `<p class="male slaby">${escHtml(spIle(pozycje.length, 'pozycja', 'pozycje', 'pozycji'))}</p><div class="sp-lista">${pozycje.map(x => {
-        const flagi = zrodlo === 'tel' ? [x.macierz ? 'z Macierzy' : '', x.kpi_oferta ? 'oferta' : '', x.rodzaj === 'notatka' ? 'notatka kontaktu' : '']
+        const flagi = zrodlo === 'tel' ? [x.macierz ? 'z Macierzy' : '', x.dosprzedaz ? 'Dosprzedaż' : '', spWynikKpi(x), x.rodzaj === 'notatka' ? 'notatka kontaktu' : '']
           : [x.rodzaj === 'wizyta' ? 'wizyta' : 'wyjazd', x.stan === 'zrobiona' ? (x.kpi_na_miejscu ? 'klient na miejscu' : 'klienta nie było') : 'niezamknięte',
              x.kpi_oferta ? 'oferta' : '', x.kpi_zamowienie ? 'zamówienie' : ''];
         return `<div class="sp-wiersz"><span class="sp-ikona" aria-hidden="true">${ikonka(zrodlo === 'tel' ? 'telefon-sluchawka' : 'kalendarz')}</span>
@@ -3543,9 +3628,13 @@ function spPodepnijStatystyki(pole, miesiac, przerysuj) {
 
 /* ================================================================== USTAWIENIA → SPRZEDAŻ (Szef Sprzedaży, Menedżer) */
 
-const SP_MIERNIKI = [['spotkania_na_miejscu', 'Spotkania z klientem na miejscu'], ['oferty_ze_spotkan', 'Oferty ze spotkań'],
-  ['telefony', 'Telefony'], ['telefony_macierz_z_oferta', 'Telefony z Macierzy z ofertą'], ['trasy_z_wyprzedzeniem', 'Trasy zaplanowane z wyprzedzeniem (z Tras)'],
-  ['nowi_klienci', 'Nowi klienci'], ['szanse_wygrane', 'Wygrane szanse'],
+const SP_MIERNIKI = [['spotkania_na_miejscu', 'Spotkania z klientem na miejscu'], ['spotkania_macierz', 'Spotkania z klientem z Macierzy'],
+  ['telefony', 'Wykonane telefony'], ['telefony_macierz', 'Wykonane telefony z Macierzy'],
+  ['spotkania_efekt', 'Spotkania zakończone ofertą lub zamówieniem'], ['spotkania_macierz_efekt', 'Spotkania z Macierzy zakończone ofertą lub zamówieniem'],
+  ['telefony_efekt', 'Telefony zakończone ofertą, zamówieniem lub spotkaniem'],
+  ['telefony_macierz_efekt', 'Telefony z Macierzy zakończone ofertą, zamówieniem lub spotkaniem'],
+  ['dosprzedaz_rozmowy', 'Dosprzedaż: rozmowy z klientami'],
+  ['trasy_z_wyprzedzeniem', 'Trasy zaplanowane z wyprzedzeniem (z Tras)'], ['szanse_wygrane', 'Wygrane szanse'],
   ['dosprzedaz_zamowienia', 'Dosprzedaż: zamówienia'], ['dosprzedaz_wartosc', 'Dosprzedaż: wartość zamówień (zł)'],
   ['dosprzedaz_skutecznosc', 'Dosprzedaż: rozmowy zakończone zamówieniem']];
 
@@ -3554,7 +3643,12 @@ async function rysujUstawieniaSprzedazy(pole) {
   let celeMiesiac = stan._spMiesiacCelow || spMiesiac();   // 28.12: cele ustawia się osobno na każdy miesiąc
   try { [d, cele] = await Promise.all([SP.get('/ustawienia'), SP.get('/cele?miesiac=' + celeMiesiac)]); } catch (e) { return spPokazBlad(pole, e); }
   stan._spOsoby = spLista(d, 'osoby');
-  const mierniki = spLista(d, 'mierniki').length ? spLista(d, 'mierniki').map(x => [x.kod, x.nazwa]) : SP_MIERNIKI;
+  const mierniki = spLista(d, 'mierniki').length ? spLista(d, 'mierniki').filter(x => !x.dawny).map(x => [x.kod, x.nazwa]) : SP_MIERNIKI;
+  // 29.12: licznik zastąpiony nowym zostaje na liście tylko przy celu, który już go używa.
+  const miernikiCelu = kod => {
+    const dawny = spLista(d, 'mierniki').find(x => x.dawny && x.kod === kod);
+    return dawny ? [[dawny.kod, dawny.nazwa + ' (dawny)']].concat(mierniki) : mierniki;
+  };
   // Model do edycji (kopia): statusy, lejki z etapami i listami, powody utraty, cele KPI, progi macierzy.
   const m = {
     statusy: spLista(d, 'statusy').map(s => Object.assign({ aktywny: 1 }, s)),
@@ -3620,13 +3714,13 @@ async function rysujUstawieniaSprzedazy(pole) {
           <label>Skąd wynik<select data-p="cele.${i}.zrodlo">${spOpcje([['crm', 'Liczy program'], ['reczne', 'Wpisywany ręcznie']], c.zrodlo || 'crm')}</select></label>
           ${c.zrodlo === 'reczne'
             ? `<label>Kto wpisuje<select data-p="cele.${i}.kto_wpisuje">${spOpcjeOsob(c.kto_wpisuje, '— wybierz —')}</select></label>`
-            : `<label class="sp-ust-cel-licznik">Licznik<select data-p="cele.${i}.miernik">${spOpcje(mierniki, c.miernik, '— wybierz —')}</select></label>`}
+            : `<label class="sp-ust-cel-licznik">Licznik<select data-p="cele.${i}.miernik">${spOpcje(miernikiCelu(c.miernik), c.miernik, '— wybierz —')}</select></label>`}
           <label>Format<select data-p="cele.${i}.format">${spOpcje([['liczba', 'Liczba'], ['procent', 'Procent (x z y)']], c.format || 'liczba')}</select></label>
           <label class="plaska"><input type="checkbox" data-p="cele.${i}.aktywny" ${c.aktywny ? 'checked' : ''}> aktywny</label></div>`)).join('')
         : `<p class="male slaby">${celeOsoba ? 'Ta osoba nie ma celów w tym miesiącu — „Skopiuj z poprzedniego miesiąca”, „Wczytaj cele startowe” albo „+ Dodaj cel”.' : 'Brak celów w tym miesiącu.'}</p>`}
         <button type="button" class="maly sp-dodaj" data-dodaj="cele">+ Dodaj cel</button>
-        <p class="male slaby">Celu rozmów Dosprzedaży nie wpisujesz — liczy się sam z klientów na trasach i jest w KPI → Cele.</p>
-        ${jakDziala('Miesiąc dzielimy na tygodnie T1–T5 (poniedziałek–niedziela, przycięte do miesiąca). Cel tygodnia = cel miesiąca × dni tygodnia ÷ dni miesiąca. Stan: w rytmie od 100 %, lekko za tempem 80–99 %, poza rytmem poniżej 80 %. Cel „wpisywany ręcznie” uzupełnia co tydzień wskazana osoba (KPI → Cele).')}`, 'u-sp-cele')}
+        <p class="male slaby">Cel rozmów Dosprzedaży liczy się sam z klientów na trasach. Dodaj go tutaj tylko wtedy, gdy ma być inny — wtedy obowiązuje Twoja liczba.</p>
+        ${jakDziala('„Z Macierzy” to telefony i wyjazdy przydzielone w Sprzedaż → Macierz oraz spotkania umówione z takich telefonów. Spotkanie liczy się, gdy klient był na miejscu, a telefon po zakończeniu zadania. Ofertę, zamówienie i umówione spotkanie można dopisać do końca miesiąca. Telefony Dosprzedaży liczą się tylko do Dosprzedaży. Miesiąc dzielimy na tygodnie T1–T5 (poniedziałek–niedziela, przycięte do miesiąca). Cel tygodnia = cel miesiąca × dni tygodnia ÷ dni miesiąca. Stan: w rytmie od 100 %, lekko za tempem 80–99 %, poza rytmem poniżej 80 %. Cel „wpisywany ręcznie” uzupełnia co tydzień wskazana osoba (KPI → Cele).')}`, 'u-sp-cele')}
       ${zwin('Progi Macierzy', '', `<div class="dwie"><label>Wysoki roczny obrót od (zł)<input data-p="macierz_progi.obrot" inputmode="decimal" value="${escHtml(m.macierz_progi.obrot)}"></label>
           <label>Wysoka częstotliwość od (miesięcy zakupowych w roku)<input data-p="macierz_progi.miesiace" inputmode="numeric" value="${escHtml(m.macierz_progi.miesiace)}"></label></div>`, 'u-sp-macierz')}
       <div class="przyciski"><button type="button" class="glowny" id="u-sp-zapisz">Zapisz</button></div>
@@ -3638,13 +3732,15 @@ async function rysujUstawieniaSprzedazy(pole) {
     pole.querySelectorAll('[data-p]').forEach(el => {
       const zmien = () => {
         const v = el.type === 'checkbox' ? (el.checked ? 1 : 0) : el.value;
+        const bylo = spCzytajSciezke(m, el.dataset.p);
         spUstawSciezke(m, el.dataset.p, v);
         if (/^cele\.\d+\.zrodlo$/.test(el.dataset.p)) rysuj();
         if (/^cele\.\d+\.miernik$/.test(el.dataset.p)) {
           // 28.12: licznik programu ma swój format (liczba / procent), a nazwa celu podpowiada się z licznika.
           const c = m.cele[Number(el.dataset.p.split('.')[1])];
           const opis = spLista(d, 'mierniki').find(x => x.kod === v);
-          if (opis) { c.format = opis.format; if (!c.nazwa) c.nazwa = opis.nazwa; rysuj(); }
+          const stary = spLista(d, 'mierniki').find(x => x.kod === bylo);
+          if (opis) { c.format = opis.format; if (!c.nazwa || (stary && stary.kod !== v && c.nazwa === stary.nazwa)) c.nazwa = opis.nazwa; rysuj(); }
         }
       };
       el.oninput = zmien; el.onchange = zmien;

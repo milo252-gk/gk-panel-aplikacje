@@ -3,6 +3,63 @@
   "opis": "Co nowego w GK Strefa Płyt. Okno pokazuje raz najnowszy wpis (najwyżej 5 punktów dla ról osoby, w tej kolejności); historia jest w Instrukcji. dla = role (puste = wszyscy): kierowca, biuro (Spedytor), admin (Szef Sprzedaży / Menedżer), podglad, prezes, podglad_spedytora, handlowiec, przedstawiciel, sprzedaz (ekran Sprzedaży). Punkty ułożone tak, że każda kombinacja ról mieści się w 5.",
   "wpisy": [
     {
+      "id": "2026.12.29",
+      "data": "2026-12-29",
+      "tytul": "Cele KPI Szefa Sprzedaży, uzupełnianie wyników",
+      "okno": false,
+      "punkty": [
+        {
+          "tekst": "Nowe liczniki celów KPI: spotkania i telefony, osobno te z Macierzy, oraz zakończone ofertą, zamówieniem albo umówionym spotkaniem. Cele ustawione wcześniej liczą się dalej.",
+          "dla": [
+            "admin",
+            "prezes"
+          ]
+        },
+        {
+          "tekst": "Portfel i finanse → Analiza → „Rytm zakupów” pokazuje wszystkich klientów, nie tylko 25 największych.",
+          "dla": [
+            "admin",
+            "prezes"
+          ]
+        },
+        {
+          "tekst": "Karta telefonu: „Umówione spotkanie” od razu zapisuje wizytę.",
+          "dla": [
+            "admin",
+            "handlowiec",
+            "przedstawiciel"
+          ]
+        },
+        {
+          "tekst": "„Uzupełnij wynik” w wykonanym telefonie i wizycie: ofertę, zamówienie albo spotkanie dopiszesz do końca miesiąca.",
+          "dla": [
+            "admin",
+            "handlowiec",
+            "przedstawiciel"
+          ]
+        },
+        {
+          "tekst": "Telefony Dosprzedaży liczą się tylko do celu Dosprzedaży, nie do „Wykonane telefony”.",
+          "dla": [
+            "admin",
+            "prezes",
+            "handlowiec",
+            "przedstawiciel",
+            "sprzedaz",
+            "biuro",
+            "podglad_spedytora"
+          ]
+        },
+        {
+          "tekst": "Zmiany z tego dnia dotyczą sprzedaży — Twoje ekrany działają jak dotąd.",
+          "dla": [
+            "kierowca",
+            "podglad"
+          ]
+        }
+      ]
+    },
+    {
       "id": "2026.12.28-2",
       "data": "2026-12-28",
       "tytul": "Portfel i finanse, więcej w Dosprzedaży",
