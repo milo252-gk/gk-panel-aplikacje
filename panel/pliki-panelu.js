@@ -1,8 +1,8 @@
 /* Panel Zarządczy GK — co trafia do Excela, PDF i Worda (właściciel 2026-12-10, decyzja 4).
 
-   Czyste funkcje: z tych samych danych co ekran (Wyniki — HalaWyniki.wiersze, RCP — dni z serwera, Raporty zmian — PanelWidok.raporty)
+   Czyste funkcje: z tych samych danych co ekran (RCP — dni z serwera, Raporty zmian — PanelWidok.raporty; „Praca osób” ma swój dokument w praca-osob.js)
    robią dokument wspólnego modułu plików GK (../wspolne/gk-pliki.js: tytul, podtytul, bloki z tabelami). Nic nie liczą od nowa —
-   ten sam plik CSV, ekran i Excel mają te same liczby. Testy: wspolne/testy/pliki-testy.js (Node i Edge). */
+   ekran i Excel mają te same liczby. Testy: wspolne/testy/pliki-testy.js (Node i Edge). */
 (function (global) {
   'use strict';
   const P = () => global.GKPliki;
@@ -10,27 +10,9 @@
   /* Dzień zakładu „RRRR-MM-DD” z chwili w ms (strefa zakładu, nie telefonu) — jak nazwy plików CSV Wyników. */
   const dzienZakladu = ms => { const l = global.Hala.lokalny(ms); return `${l.rok}-${dwa(l.miesiac)}-${dwa(l.dzien)}`; };
 
-  // ------------------------------------------------------------ Wyniki: te same kolumny i wiersze co „Do Excela (CSV)”
-  const TYPY_WYNIKOW = ['tekst', 'tekst', 'tekst', 'liczba', 'liczba', 'procent', 'liczba', 'liczba', 'liczba', 'liczba', 'procent', 'liczba', 'liczba',
-    'liczba', 'liczba', 'liczba'];
-  /* zadaniaOsob (audyt 11.12, właściciel): [{ osoba, dzial, zadania: HalaWyniki.mojeZadania(…, {osoba}) }] — drugi arkusz „Zadania osób”:
-     każde zadanie, które liczy się osobie w tym okresie (ta sama reguła co kafelki), z oceną tak/nie. CSV zostaje jedną tabelą Wyników. */
-  const STAN_ZADANIA = { 'w-terminie': 'W terminie', 'po-terminie': 'Po terminie', niewykonane: 'Niewykonane', 'w-toku': 'W toku', wykonane: 'Wykonane' };
-  function dokumentWynikow(wiersze, okno, naglowki, kiedy, zadaniaOsob) {
-    const kol = (naglowki || []).map((n, i) => ({ nazwa: n, typ: TYPY_WYNIKOW[i] || 'tekst' }));
-    const w = (wiersze || []).map(x => [x.rodzaj, x.nazwa, x.dzial, x.zadane, x.zrobione, x.procZrobionych, x.wTerminie, x.poTerminie, x.niewykonane,
-      x.wToku, x.proc, x.srednio, x.wMiesiacu, x.wziete, x.zwrocone, x.zwroconePozycje]);
-    const bloki = [{ typ: 'tabela', nazwa: 'Wyniki', kolumny: kol, wiersze: w, pusto: 'Brak zadań w tym okresie.' }];
-    if (zadaniaOsob) {
-      const czas = ms => (typeof ms === 'number' ? P().dataCzasPl(new Date(ms).toISOString()) : '');
-      bloki.push({ typ: 'tabela', nazwa: 'Zadania osób', pusto: 'Brak zadań z osobą w tym okresie.',
-        kolumny: [{ nazwa: 'Osoba' }, { nazwa: 'Dział' }, { nazwa: 'Numer' }, { nazwa: 'Zadanie' }, { nazwa: 'Termin' }, { nazwa: 'Wykonano' },
-          { nazwa: 'W terminie' }, { nazwa: 'Stan' }],
-        wiersze: zadaniaOsob.flatMap(o => (o.zadania || []).map(z => [o.osoba, o.dzial || '', z.numer || '', z.tytul || '', czas(z.termin), czas(z.wykonano),
-          z.ocena === true ? 'tak' : z.ocena === false ? 'nie' : '', STAN_ZADANIA[z.stan] || z.stan])) });
-    }
-    return { tytul: `Wyniki — ${(okno && okno.nazwa) || ''}`.replace(/ — $/, ''), podtytul: P().podpis('GK Produkcja', kiedy), bloki };
-  }
+  /* Data i godzina chwili ISO (UTC) w czasie zakładu. gk-pliki bierze godzinę z tekstu bez przeliczania strefy, więc „Zamknięta” w pliku
+     Raportów zmian była o 1–2 godziny wcześniejsza niż na ekranie (1.01.2027). */
+  const chwilaPl = t => { const l = global.Hala.lokalny(Date.parse(t)); return `${dwa(l.dzien)}.${dwa(l.miesiac)}.${l.rok} ${dwa(l.godz)}:${dwa(l.min)}`; };
 
   // ------------------------------------------------------------ RCP: dni z serwera (godziny jako liczby — płace liczą w arkuszu)
   const godzinyZMin = m => (typeof m === 'number' && isFinite(m) ? Math.round(m / 60 * 100) / 100 : '');
@@ -94,7 +76,7 @@
       wiersze: r.map(x => [x.zmianaOpis, x.liniaNazwa || '', x.lider || '', x.obsada ? `${x.obsada.obecna ?? '—'} z ${x.obsada.planowana ?? '—'}` : '',
         x.checklista && x.checklista.wszystkie !== null ? `${x.checklista.zrobione}/${x.checklista.wszystkie}${x.checklista.opoznione ? `, po czasie ${x.checklista.opoznione}` : ''}` : '',
         x.awarie || 0, x.awarie ? Math.round(+x.przestojMin || 0) : '', x.proby && x.proby.liczba ? `${x.proby.braki}/${x.proby.sprawdzone}` : '', x.bhp || '',
-        x.czas ? P().dataCzasPl(x.czas) : '']),
+        x.czas ? chwilaPl(x.czas) : '']),
     };
     const bloki = [zestawienie];
     for (const x of r) {
@@ -104,7 +86,7 @@
       linie.push(`Zadanie cykliczne: ${x.checklista && x.checklista.wszystkie !== null ? `${x.checklista.zrobione}/${x.checklista.wszystkie}, opóźnione: ${x.checklista.opoznione}, pominięte: ${x.checklista.pominiete}` : '—'}`);
       linie.push(`Próby: ${x.proby && x.proby.liczba ? `${x.proby.liczba}, sprawdzone ${x.proby.sprawdzone}, braki ${x.proby.braki}` : 'brak'}`);
       if (x.bhp) linie.push(`BHP: ${x.bhp}`);
-      if (x.czas) linie.push(`Zamknięta: ${P().dataCzasPl(x.czas)}`);
+      if (x.czas) linie.push(`Zamknięta: ${chwilaPl(x.czas)}`);
       bloki.push({ typ: 'akapit', tekst: linie.join('\n') });
       bloki.push((x.awarieLista || []).length
         ? { typ: 'lista', pozycje: x.awarieLista.map(a => `Awaria: ${nazwaMaszyny(a.maszyna)} · ${minuty(a.przestojMin)}${a.numer ? ` (${a.numer})` : ''}`) }
@@ -114,7 +96,7 @@
     return { tytul: 'Raporty zmian', podtytul: P().podpis(`GK Produkcja · ${okres || 'ostatnie dwa dni'}`, kiedy), poziomo: true, bloki };
   }
 
-  const PanelPliki = { dzienZakladu, dokumentWynikow, dokumentRcpDni, dokumentRcpZestawienia, dokumentRaportow };
+  const PanelPliki = { dzienZakladu, dokumentRcpDni, dokumentRcpZestawienia, dokumentRaportow };
   global.PanelPliki = PanelPliki;
   if (typeof module !== 'undefined' && module.exports) module.exports = PanelPliki;
 })(typeof window !== 'undefined' ? window : globalThis);

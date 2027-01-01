@@ -282,50 +282,29 @@
     </section>
   </div>
 
-  <!-- KPI (dawne Statystyki, właściciel 19.12): zakładki Zakład (kod 'wyniki', wyniki-widok.js + kpi-zakladu.js) · Ludzie (KPI osób) · Raporty (rysujRaporty, proby.js) · Pliki (HalaEksport) — każda ma własny okres,
+  <!-- KPI (dawne Statystyki, właściciel 19.12): zakładki Wyniki (wyniki-widok.js + praca-osob.js, kpi-zakladu.js) · Raporty (rysujRaporty, proby.js) · Pliki (HalaEksport) — każda ma własny okres,
        więc zakładki, a „Pobierz” otwartej zakładki stoi w nagłówku. Kod widoku 'wyniki' bez zmian (pamięć ekranu, stare adresy). -->
   <div id="wyniki" class="administracja-widok" data-zakladka="wyniki" hidden>
     <section aria-labelledby="t-statystyki" class="sekcja-wynikow">
       <div class="naglowek-raportow"><h2 id="t-statystyki">KPI</h2><div id="wyniki-pobierz" hidden></div><div id="raporty-pobierz"></div></div>
       <div class="tryb-zlecen" id="statystyki-zakladki" role="group" aria-label="Część KPI">
-        <button type="button" class="zakladka-trybu" data-zakladka="wyniki" aria-pressed="true">Zakład</button>
-        <button type="button" class="zakladka-trybu" data-zakladka="ludzie" aria-pressed="false">Ludzie</button>
+        <button type="button" class="zakladka-trybu" data-zakladka="wyniki" aria-pressed="true">Wyniki</button>
         <button type="button" class="zakladka-trybu" data-zakladka="raporty" aria-pressed="false">Raporty</button>
         <button type="button" class="zakladka-trybu" data-zakladka="pliki" aria-pressed="false">Eksport</button>
       </div>
+      <!-- Właściciel 1.01.2027: jeden ekran sterowany filtrami (wyniki-widok.js); listy Pokaż, Okres, Dział i Osoba wypełnia skrypt. -->
       <div id="statystyki-wyniki" data-czesc-statystyk="wyniki">
-        <div class="chipy wyniki-okresy" id="wyniki-okresy" role="group" aria-label="Okres">
-          <button type="button" class="chip" data-okres="zmiana" aria-pressed="false">Ta zmiana</button>
-          <button type="button" class="chip" data-okres="dzis" aria-pressed="false">Dziś</button>
-          <button type="button" class="chip" data-okres="tydzien" aria-pressed="false">Tydzień</button>
-          <button type="button" class="chip" data-okres="miesiac" aria-pressed="true">Miesiąc</button>
-          <button type="button" class="chip" data-okres="zakres" aria-pressed="false">Zakres</button>
-        </div>
-        <!-- D47: „Zakres” — od/do (dni zakładu, włącznie, najwyżej 366). -->
-        <div id="wyniki-zakres" hidden></div>
-        <form class="filtry-zlecen wyniki-filtry-panel" id="wyniki-filtry" autocomplete="off">
-          <label>Dział<select name="dzial"><option value="">wszystkie</option></select></label>
-          <label>Osoba<select name="osoba"><option value="">wszyscy</option></select></label>
+        <form class="filtry-zlecen wyniki-filtry-panel" id="wyniki-filtry" autocomplete="off" aria-label="Filtry KPI">
+          <label>Pokaż<select name="temat"></select></label>
+          <label>Okres<select name="okres"></select></label>
+          <label>Dział<select name="dzial"></select></label>
+          <label>Osoba<select name="osoba"></select></label>
+          <label>Sortuj<select name="sort"></select></label>
         </form>
+        <!-- D47: „Zakres dat” — od/do (dni zakładu, włącznie, najwyżej 366). -->
+        <div id="wyniki-zakres" hidden></div>
         <p class="slaby okres-opis" id="wyniki-opis"></p>
-        <nav class="wyniki-kotwice" id="wyniki-kotwice" aria-label="Części wyników">
-          <button type="button" class="maly" data-kotwica="zaklad">Zakład</button>
-          <button type="button" class="maly" data-kotwica="dzialy">Działy</button>
-          <button type="button" class="maly" data-kotwica="osoby">Osoby</button>
-          <button type="button" class="maly" data-kotwica="jakosc">Jakość</button>
-          <button type="button" class="maly" data-kotwica="awarie">Awarie</button>
-          <button type="button" class="maly" data-kotwica="przeglady">Przeglądy</button>
-          <button type="button" class="maly" data-kotwica="kj">KJ</button>
-          <button type="button" class="maly" data-kotwica="dyscyplina">Dyscyplina</button>
-          <button type="button" class="maly" data-kotwica="magazyn">Magazyn</button>
-          <button type="button" class="maly" data-kotwica="rcp">RCP</button>
-        </nav>
         <div id="wyniki-tresc"></div>
-      </div>
-      <!-- Właściciel 19.12: „Ludzie” — Moje KPI i karty wszystkich osób (GET /ja/kpi-zespolu, HalaWyniki.sekcjaZespolu; okres jak „Zakład”). -->
-      <div id="statystyki-ludzie" data-czesc-statystyk="ludzie" hidden>
-        <p class="slaby okres-opis" id="ludzie-opis"></p>
-        <div id="ludzie-tresc"></div>
       </div>
       <div id="raporty" data-czesc-statystyk="raporty" hidden>
         <h3 id="t-raporty">Raporty zmian</h3>
@@ -1020,6 +999,7 @@
 <script src="pliki-panelu.js"></script>
 <script src="eksport-okno.js"></script>
 <script src="kpi-zakladu.js"></script>
+<script src="praca-osob.js"></script>
 <script src="wyniki-widok.js"></script>
 <script src="administracja.js"></script>
 <script src="checklisty.js"></script>

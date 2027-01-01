@@ -548,7 +548,8 @@
       const f = el.querySelector('.wyniki-filtry');
       if (dost.dzialy && dost.dzialy.length === 1 && !st.dzial) st.dzial = dost.dzialy[0];
       const kodyRol = new Set((st.dzial ? dzialyDost.filter(d => d.kod === st.dzial) : dzialyDost).flatMap(d => d.role || []));
-      const osoby = (hala.pracownicy || []).filter(p => p && (p.role || []).some(r => kodyRol.has(r)));
+      // Usuniętych kont nie ma na liście (właściciel 1.01.2027); ich zadania dalej liczą się w zakładzie i dziale.
+      const osoby = (hala.pracownicy || []).filter(p => p && !p.usuniety && (p.role || []).some(r => kodyRol.has(r)));
       const opcjeD = (dost.dzialy && dost.dzialy.length === 1 ? '' : '<option value="">wszystkie</option>') + dzialyDost.map(d => `<option value="${esc(d.kod)}">${esc(d.nazwa)}</option>`).join('');
       const opcjeO = '<option value="">wszyscy</option>' + osoby.map(p => `<option value="${esc(p.id)}">${esc(p.nazwa)}</option>`).join('');
       if (f.dzial.dataset.html !== opcjeD) { f.dzial.innerHTML = opcjeD; f.dzial.dataset.html = opcjeD; }

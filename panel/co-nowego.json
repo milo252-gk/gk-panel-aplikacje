@@ -3,6 +3,55 @@
   "opis": "Co nowego w GK Produkcja (ekrany zakładu). Okno pokazuje raz najnowszy wpis (3–5 punktów dla ról osoby); historia jest w Instrukcji. dla = role (puste = wszyscy). Konto ekranu (monitor) okna nie dostaje — punkty mają jawne role.",
   "wpisy": [
     {
+      "id": "2027.01.01",
+      "data": "2027-01-01",
+      "tytul": "KPI: praca osób w miesiącu",
+      "okno": false,
+      "punkty": [
+        {
+          "tekst": "KPI w module Zakład to teraz jeden ekran z filtrami: co pokazać, okres, dział i osoba. Można wybrać każdy z ostatnich 12 miesięcy.",
+          "dla": [
+            "kierownik",
+            "admin",
+            "prezes",
+            "kierownik_ur",
+            "kierownik_kj",
+            "kierownik_mag"
+          ]
+        },
+        {
+          "tekst": "Praca osób: zadania każdej osoby w terminie, po terminie i niezrobione. Po dotknięciu nazwiska widać te zadania z datami.",
+          "dla": [
+            "kierownik",
+            "admin",
+            "prezes",
+            "kierownik_ur",
+            "kierownik_kj",
+            "kierownik_mag"
+          ]
+        },
+        {
+          "tekst": "Zadania, których nikt nie wziął, są osobno na liście „Nikt nie zrobił”, z działem, dniem i zmianą.",
+          "dla": [
+            "kierownik",
+            "admin",
+            "prezes",
+            "kierownik_ur",
+            "kierownik_kj",
+            "kierownik_mag"
+          ]
+        },
+        {
+          "tekst": "Pobierz (Excel, PDF, CSV) zapisuje dokładnie to, co wybrano w filtrach. Godziny w pliku Raportów zmian zgadzają się z ekranem.",
+          "dla": [
+            "kierownik",
+            "admin",
+            "prezes"
+          ]
+        }
+      ]
+    },
+    {
       "id": "2026.12.18-2",
       "data": "2026-12-18",
       "tytul": "Prezes we wszystkich modułach, magazyn według zmian, termin załadunku",

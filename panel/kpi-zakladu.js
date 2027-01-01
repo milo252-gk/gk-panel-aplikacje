@@ -1,23 +1,16 @@
-/* GK Produkcja — Panel → KPI → Zakład: wskaźniki kierownictwa z huba (GET /api/v1/panel/kpi-zakladu, panel/serwer/kpi_zakladu.py).
-   Właściciel 19.12: KPI zastępuje Statystyki; Kierownik zakładu, Menedżer i Prezes widzą w jednym miejscu także plan przeglądów
-   i typy usterek (dawne Statystyki UR), dyscyplinę zmian, jakość KJ (partie i alerty — próby, braki i wady są w części „Jakość”), magazyn i spedycję oraz RCP.
-   Liczy serwer (te same reguły co poranne podsumowanie, Raporty i eksport) — tu tylko pamięć na 5 min i HTML (tokeny, gk-kafelki).
+/* GK Produkcja — Panel → KPI: wskaźniki całego zakładu z huba (GET /api/v1/panel/kpi-zakladu, panel/serwer/kpi_zakladu.py) do tematów
+   „Awarie i przeglądy” (plan przeglądów, typy usterek), „Jakość” (partie i alerty — próby, braki i wady daje wskazniki.js) i „Magazyn”.
+   Serwer dalej liczy też dyscyplinę i RCP (endpoint bez zmian); od 1.01.2027 pokazuje je temat „Praca osób” i „Czas pracy”
+   (praca-osob.js) — na osobę i z filtrami, więc tu ich nie powtarzamy. Tu tylko pamięć na 5 min i HTML (tokeny, gk-kafelki).
    API:
-     PanelKpiZakladu.dni(okno, dzienZakladu) → { od, do } — dni zakładu okresu (koniec okna wyłącznie)
-     PanelKpiZakladu.dopisekDni(okno, dni, zLokalnego) → '' | „cały dzień 19.12” | „całe dni 19.12–20.12” (okres krótszy niż pełne dni)
-     PanelKpiZakladu.wczytaj(hala, od, do, ponow) → null (liczy się) | { dane } | { blad } | { brakTrasy }
-     PanelKpiZakladu.czesci(dane) → [{ kod, tytul, html }] — części do KPI → Zakład (czysta funkcja) */
+     PanelKpiZakladu.wczytaj(hala, od, do, ponow) → null (liczy się) | { dane } | { blad } | { brakTrasy }   (od, do — dni zakładu, włącznie)
+     PanelKpiZakladu.czesci(dane) → [{ kod, tytul, html }] (czysta funkcja) */
 (function (global) {
   'use strict';
   const TTL_MS = 5 * 60 * 1000;
   const esc = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const proc = (a, b) => (b ? Math.round(a * 100 / b) : null);
   const zProc = v => (v === null || v === undefined ? '—' : `${v} %`);
-  function godziny(min) {
-    const m = Math.round(Number(min) || 0);
-    if (m < 60) return `${m} min`;
-    return m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`;
-  }
 
   /* Właściciel 19.12: każdy kafel ma „i” z definicją (HalaMiary, wspolne/klient/miary.js — klucz `info`), jak kafle Zakład i Awarie. */
   function kafel(etykieta, wartosc, podpis, klasa, info) {
@@ -31,21 +24,6 @@
     return `<div class="tabela-przewijana"><table class="tabela-osob tabela-wynikow ${klasa || ''}">
       <thead><tr>${naglowki.map(n => `<th>${esc(n)}</th>`).join('')}</tr></thead>
       <tbody>${wiersze.map(w => `<tr><td class="osoba">${esc(w[0])}</td>${w.slice(1).map((v, i) => `<td data-et="${esc(naglowki[i + 1])}">${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
-  }
-
-  /* Dni zakładu okna {od, do} (ms; do wyłącznie) — endpoint liczy całe dni. */
-  function dni(okno, dzienZakladu) {
-    return { od: dzienZakladu(okno.od), do: dzienZakladu(Math.max(okno.od, okno.do - 1)) };
-  }
-
-  /* Test nocny 19.12: okres krótszy niż pełne dni (np. „Ta zmiana” III 22:00–6:00) — serwer liczy CAŁE dni zakładu, więc karta mówi to
-     wprost: „cały dzień 19.12” / „całe dni 19.12–20.12”. Okno z pełnych dni — '' (bez dopisku). zLokalnego = Hala.zLokalnego. */
-  function dopisekDni(okno, dniOkresu, zLokalnego) {
-    const czesci = t => String(t).split('-').map(Number);
-    const polnoc = (t, plus) => { const [r, m, d] = czesci(t); return zLokalnego(r, m, d + (plus || 0), 0, 0); };
-    if (okno.od === polnoc(dniOkresu.od) && okno.do === polnoc(dniOkresu.do, 1)) return '';
-    const pl = t => `${String(t).slice(8, 10)}.${String(t).slice(5, 7)}`;
-    return dniOkresu.od === dniOkresu.do ? `cały dzień ${pl(dniOkresu.od)}` : `całe dni ${pl(dniOkresu.od)}–${pl(dniOkresu.do)}`;
   }
 
   const pamiec = new Map(), wToku = new Set();
@@ -79,20 +57,6 @@
     return html;
   }
 
-  function czescDyscyplina(d) {
-    const x = d || {};
-    const pt = proc(x.w_terminie || 0, (x.w_terminie || 0) + (x.po_terminie || 0));
-    let html = kafelki([
-      kafel('Zadania w terminie', zProc(pt), x.zadania ? `${x.w_terminie} z ${(x.w_terminie || 0) + (x.po_terminie || 0)} ocenionych` : 'brak zadań', stanProc(pt), 'kpiz_terminowosc'),
-      kafel('Przepadłe zadania', x.przepadle || 0, '', ileKlasa(x.przepadle, 'pilne'), 'kpiz_przepadle'),
-      kafel('Zmiany bez raportu', `${x.bez_raportu || 0}/${x.zmiany || 0}`, '', ileKlasa(x.bez_raportu, 'pilne'), 'kpiz_bez_raportu'),
-      kafel('„Nie mogę”', x.nie_moge || 0, '', ileKlasa(x.nie_moge), 'kpiz_nie_moge'),
-    ]);
-    const rodzaje = (x.nie_moge_rodzaje || []).filter(r => r && (r.ile || r.liczba));
-    if (rodzaje.length) html += tabela(['Powód „Nie mogę”', 'Ile razy'], rodzaje.map(r => [r.nazwa || r.kod || r.rodzaj, r.ile || r.liczba]), 'bez-dzialu kpi-nie-moge');
-    return html;
-  }
-
   /* Właściciel 20.12 („Zostaw jeden kafel”): próby, braki w próbach i wady pokazuje wyżej część „Jakość” (wskazniki.js — kafle
      `braki` i `proby_okresu` z „i” oraz koło „Wady w próbach” z pełną listą). Tu tylko to, czego tam nie ma: partie i alerty.
      Serwer dalej wysyła proby/braki/wady (endpoint bez zmian) — ekran ich nie powtarza. */
@@ -115,34 +79,17 @@
     ]);
   }
 
-  function czescRcp(r) {
-    if (!r) return '<p class="slaby">RCP nie jest jeszcze włączone na tym serwerze.</p>';
-    let html = kafelki([
-      kafel('Dni pracy', r.dni || 0, '', ileKlasa(r.dni), 'kpiz_rcp_dni'),
-      kafel('Niezatwierdzone dni', r.niezatwierdzone || 0, '', ileKlasa(r.niezatwierdzone, 'pilne'), 'kpiz_rcp_niezatwierdzone'),
-      kafel('Spóźnienia', r.spoznienia || 0, r.spoznienia_min ? `razem ${godziny(r.spoznienia_min)}` : '', ileKlasa(r.spoznienia, 'pilne'), 'kpiz_rcp_spoznienia'),
-      kafel('Nadgodziny', godziny(r.nadgodziny_min), '', ileKlasa(r.nadgodziny_min), 'kpiz_rcp_nadgodziny'),
-      kafel('Bez odbicia wyjścia', r.bez_wyjscia || 0, '', ileKlasa(r.bez_wyjscia, 'pilne'), 'kpiz_rcp_bez_wyjscia'),
-    ]);
-    const osoby = r.osoby || [];
-    if (osoby.length) html += tabela(['Osoba', 'Spóźnienia', 'Czas spóźnień', 'Nadgodziny', 'Bez wyjścia'],
-      osoby.map(o => [o.nazwa, o.spoznienia, godziny(o.spoznienia_min), godziny(o.nadgodziny_min), o.bez_wyjscia]), 'bez-dzialu kpi-rcp');
-    return html;
-  }
-
-  /* Części KPI → Zakład w kolejności ekranu. Kody = kotwice (data-kotwica) w index.html. */
+  /* Części tematów KPI (wyniki-widok.js): przeglady → „Awarie i przeglądy”, kj → „Jakość”, magazyn → „Magazyn”. */
   function czesci(dane) {
     const d = dane || {};
     return [
       { kod: 'przeglady', tytul: 'Przeglądy i usterki', html: czescPlan(d.awarie) },
       { kod: 'kj', tytul: 'Kontrola jakości', html: czescJakosc(d.jakosc) },
-      { kod: 'dyscyplina', tytul: 'Dyscyplina zmian', html: czescDyscyplina(d.dyscyplina) },
       { kod: 'magazyn', tytul: 'Magazyn i spedycja', html: czescMagazyn(d.magazyn) },
-      { kod: 'rcp', tytul: 'Czas pracy (RCP)', html: czescRcp(d.rcp) },
     ];
   }
 
-  const api = { dni, dopisekDni, wczytaj, czesci, godziny };
+  const api = { wczytaj, czesci };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.PanelKpiZakladu = api;
 })(typeof window !== 'undefined' ? window : globalThis);
