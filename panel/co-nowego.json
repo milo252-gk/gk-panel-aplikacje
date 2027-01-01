@@ -3,6 +3,47 @@
   "opis": "Co nowego w GK Produkcja (ekrany zakładu). Okno pokazuje raz najnowszy wpis (3–5 punktów dla ról osoby); historia jest w Instrukcji. dla = role (puste = wszyscy). Konto ekranu (monitor) okna nie dostaje — punkty mają jawne role.",
   "wpisy": [
     {
+      "id": "2027.01.02",
+      "data": "2027-01-02",
+      "tytul": "KPI: każda pozycja zadania cyklicznego",
+      "okno": false,
+      "punkty": [
+        {
+          "tekst": "KPI, Praca osób: pozycje zadań cyklicznych mają osobne liczby. Przy każdej widać termin, godzinę wykonania, spóźnienie, notatkę i powód pominięcia.",
+          "dla": [
+            "kierownik",
+            "admin",
+            "prezes",
+            "kierownik_ur",
+            "kierownik_kj",
+            "kierownik_mag"
+          ]
+        },
+        {
+          "tekst": "Dotknij liczby, żeby zobaczyć, co się na nią składa. Nazwisko otwiera miesiąc osoby dzień po dniu.",
+          "dla": [
+            "kierownik",
+            "admin",
+            "prezes",
+            "kierownik_ur",
+            "kierownik_kj",
+            "kierownik_mag"
+          ]
+        },
+        {
+          "tekst": "Pobierz: Excel ma każdą pozycję i każde zadanie. PDF osoby ma podsumowanie, dni i to, co jest do omówienia.",
+          "dla": [
+            "kierownik",
+            "admin",
+            "prezes",
+            "kierownik_ur",
+            "kierownik_kj",
+            "kierownik_mag"
+          ]
+        }
+      ]
+    },
+    {
       "id": "2027.01.01",
       "data": "2027-01-01",
       "tytul": "KPI: praca osób w miesiącu",

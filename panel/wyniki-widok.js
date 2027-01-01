@@ -21,7 +21,7 @@
   const zapis = pamiec.czytaj();
   // okres: '' = bieżący miesiąc (liczony przy każdym rysowaniu, więc 1. dnia miesiąca sam się przesuwa) | RRRR-MM | dzis | tydzien | zakres.
   const st = { temat: 'praca', okres: zapis.wybrany ? 'zakres' : '', zakres: { od: zapis.od, do: zapis.do }, blad: '', dzial: '', osoba: '', sort: 'niezrobione',
-    stanZadan: '', wszystkieZadania: false, wszystkieNikt: false, bezOtwarte: false, zakladka: 'wyniki' };
+    lista: '', dzien: '', wszystkieLista: false, wszystkieNikt: false, bezOtwarte: false, zakladka: 'wyniki' };
   const inneOtwarte = { tak: false };       // „Co jest w »Inne«” pod kołem wad — rozwinięcie przeżywa przerysowania
   let ostatnie = '';                        // ostatnio narysowany HTML — bez zmian nie podmieniamy (fokus, przewinięcie)
 
@@ -136,7 +136,7 @@
   const adresPracy = (okno, szczegoly) => `/api/v1/panel/praca-osob?${new URLSearchParams(Object.assign({ od: okno.odData, do: okno.doData },
     st.dzial ? { dzial: st.dzial } : {}, st.osoba ? { osoba: st.osoba } : {}, szczegoly ? { szczegoly: '1' } : {}))}`;
   function danePracy(okno) {
-    const adres = adresPracy(okno, !!st.osoba), klucz = `${(hala.pracownik && hala.pracownik.id) || ''}|${adres}`, w = praca.get(klucz), dzial = st.dzial;
+    const adres = adresPracy(okno, !!st.osoba || (st.temat === 'praca' && !!st.lista)), klucz = `${(hala.pracownik && hala.pracownik.id) || ''}|${adres}`, w = praca.get(klucz), dzial = st.dzial;
     if ((!w || Date.now() - w.kiedy > (w.blad ? 30000 : PRACA_MS)) && !pracaWToku.has(klucz)) {
       pracaWToku.add(klucz);
       hala.zapytaj('GET', adres).then(dane => {
@@ -154,10 +154,16 @@
 
   // Do „Pobierz” — dane i filtry tego, co widać; null, gdy nie ma czego zapisać.
   let doPliku = null;
+  let poRysowaniu = null;       // przewinięcie po narysowaniu — dane osoby przychodzą z serwera chwilę po kliknięciu
 
   function pracaHtml(okno) {
     const w = danePracy(okno);
-    if (!w) return '<p class="pusto">Liczę na serwerze…</p>';
+    if (!w) {
+      // Lista po kliknięciu liczby potrzebuje szczegółów — do ich przyjścia zostają te same liczby, z „Wczytuję listę…”.
+      const bez = !st.osoba && st.lista ? praca.get(`${(hala.pracownik && hala.pracownik.id) || ''}|${adresPracy(okno, false)}`) : null;
+      if (bez && bez.dane) { doPliku = { okno }; return PO.ekranOsob(bez.dane, st); }
+      return '<p class="pusto">Liczę na serwerze…</p>';
+    }
     if (!w.dane) return `<p class="pusto">${esc(w.blad)}</p>`;
     doPliku = { okno };
     return (w.blad ? `<p class="wyniki-uwaga">${esc(w.blad)} Liczby z ${esc(W.godzina(Date.parse(w.dane.czas_serwera)))}.</p>` : '')
@@ -182,7 +188,11 @@
 
   function rysujWyniki(d) {
     const el = $('wyniki-tresc'), dost = HW.dostep(role(), d.stale || {});
-    const pokaz = html => { if (html !== ostatnie) { el.innerHTML = html; ostatnie = html; } rysujPobieranie(); };
+    const pokaz = html => {
+      if (html !== ostatnie) { el.innerHTML = html; ostatnie = html; }
+      rysujPobieranie();
+      if (poRysowaniu && el.querySelector('[data-czesc-wynikow]')) { const f = poRysowaniu; poRysowaniu = null; f(); }
+    };
     doPliku = null;
     if (dost.tryb !== 'zarzad') {
       $('wyniki-filtry').hidden = true; $('wyniki-zakres').hidden = true; $('wyniki-opis').textContent = '';
@@ -305,7 +315,9 @@
     $('wyniki-zakres').innerHTML = M.poleZakresu(z.blad ? { od: f.od.value, do: f.do.value } : st.zakres, st.blad);
     P.narysuj();
   });
-  const odNowa = () => { st.stanZadan = ''; st.wszystkieZadania = false; st.wszystkieNikt = false; };
+  const odNowa = () => { st.lista = ''; st.dzien = ''; st.wszystkieLista = false; st.wszystkieNikt = false; };
+  // Lista stoi niżej niż kliknięta liczba — przewijamy do niej, gdy jest poza ekranem (po wczytaniu rysuje się w tym samym miejscu).
+  const doListy = () => { const g = document.querySelector('#wyniki-tresc [data-czesc-wynikow="lista"]'); if (g && (g.getBoundingClientRect().top > window.innerHeight - 120 || g.getBoundingClientRect().top < 0)) g.scrollIntoView({ block: 'start' }); };
   const naGore = () => { const g = $('wyniki-filtry'); if (g.getBoundingClientRect().top < 0) g.scrollIntoView({ block: 'start' }); };
   $('wyniki-filtry').addEventListener('change', () => {
     const f = $('wyniki-filtry'), okres = f.okres.value;
@@ -320,13 +332,21 @@
   });
   $('wyniki-filtry').addEventListener('submit', ev => ev.preventDefault());
   $('wyniki-tresc').addEventListener('click', ev => {
-    const b = ev.target.closest('[data-praca-osoba], [data-praca-wroc], [data-praca-stan], [data-praca-wiecej]');
+    const b = ev.target.closest('[data-praca-osoba], [data-praca-wroc], [data-praca-lista], [data-praca-dzien], [data-praca-wiecej]');
     if (!b) return;
-    if (b.dataset.pracaOsoba !== undefined) { st.osoba = b.dataset.pracaOsoba; odNowa(); naGore(); }
-    else if (b.dataset.pracaWroc !== undefined) { st.osoba = ''; odNowa(); naGore(); }
-    else if (b.dataset.pracaStan !== undefined) { st.stanZadan = b.dataset.pracaStan; st.wszystkieZadania = false; }
-    else if (b.dataset.pracaWiecej === 'nikt') st.wszystkieNikt = true;
-    else st.wszystkieZadania = true;
+    const x = b.dataset;
+    let przewin = null;
+    if (x.pracaOsoba !== undefined) { st.osoba = x.pracaOsoba; odNowa(); st.lista = x.pracaLista || ''; przewin = st.lista ? doListy : naGore; }
+    else if (x.pracaWroc !== undefined) { st.osoba = ''; odNowa(); przewin = naGore; }
+    else if (x.pracaLista !== undefined) {
+      const kafel = b.classList.contains('praca-kafel');
+      st.lista = kafel && st.lista === x.pracaLista ? '' : x.pracaLista;      // drugi raz ten sam kafel — zamyka
+      st.wszystkieLista = false;
+      if (kafel && st.lista) przewin = doListy;
+    } else if (x.pracaDzien !== undefined) { st.dzien = st.dzien === x.pracaDzien ? '' : x.pracaDzien; st.wszystkieLista = false; if (st.dzien) { st.lista = ''; przewin = doListy; } }
+    else if (x.pracaWiecej === 'nikt') st.wszystkieNikt = true;
+    else st.wszystkieLista = true;
+    poRysowaniu = przewin;
     P.narysuj();
   });
   $('wyniki-tresc').addEventListener('toggle', ev => { if (ev.target.matches && ev.target.matches('details.wyniki-inne')) { if (ev.target.dataset.pracaOtwarte) st.bezOtwarte = ev.target.open; else inneOtwarte.tak = ev.target.open; } }, true);
